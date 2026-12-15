@@ -1305,9 +1305,7 @@ xxhash==4.1.0 \
     --hash=sha256:a329dcca18a3bf27b792e79f42f04ff746da2cbc04db9f582fc985412d9dbf08 \
     --hash=sha256:a37ddd3bae6fd44b6fb38becc609d51ebf343903963aa41e570da781e579a883 \
     --hash=sha256:a624fcf09597f21dff4948a5a3df1848faf3c35d463dad4fd5482baeae714970 \
-    --hash=sha256:a6warning: The requested Python version 3.13.18 is not available; 3.12.3 will be used to build dependencies instead.
-Resolved 73 packages in 23.72s
-f8fe95356c58ade81796bff67e84d7be8d26bbfe1f489c0d383c3cb67331ef \
+    --hash=sha256:a6f8fe95356c58ade81796bff67e84d7be8d26bbfe1f489c0d383c3cb67331ef \
     --hash=sha256:a7ed320365e41a10da4e3da797d75ee5395ce6d4a597063f96df909b3c5dab1d \
     --hash=sha256:a922d22687aad3367c5ccd9939447dde8fecc85e9cb19697f07f317b01485623 \
     --hash=sha256:aa672e07a471d487def31ed6eacbe36be0fd099a8a7f0006e28b521462e635b7 \
