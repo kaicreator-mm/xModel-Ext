@@ -119,6 +119,15 @@ def generate_teacher(args, torch):
                     "rows": rows, "peak": peak(torch), "scope": "ENGINEERING_ONLY"})
 
 
+def run_identity(args):
+    return canonical_hash({"teacher_receipt": sha256(args.run / "teacher.json"),
+                           "assets": sha256(HERE / "model-assets.json"),
+                           "lock": sha256(HERE / "requirements.lock"),
+                           "runner": sha256(Path(__file__)),
+                           "contract": sha256(HERE / "e3_contract.py"),
+                           "seed": SEED, "total_steps": TOTAL_STEPS})
+
+
 def identity_and_rows(args, tok):
     teacher = read_json(args.run / "teacher.json")
     require(teacher["fixture_hash"] == canonical_hash(FIXTURES), "fixture identity mismatch")
@@ -129,13 +138,7 @@ def identity_and_rows(args, tok):
         require(all(row[k] == f[k] for k in ("group", "direction", "prompt")),
                 "teacher group or prompt mismatch")
         expected.append(prompt_completion_ids(tok, row["prompt"], row["completion"], 128))
-    identity = canonical_hash({"teacher_receipt": sha256(args.run / "teacher.json"),
-                               "assets": sha256(HERE / "model-assets.json"),
-                               "lock": sha256(HERE / "requirements.lock"),
-                               "runner": sha256(Path(__file__)),
-                               "contract": sha256(HERE / "e3_contract.py"),
-                               "seed": SEED, "total_steps": TOTAL_STEPS})
-    return identity, rows, expected
+    return run_identity(args), rows, expected
 
 
 def train(args, torch, resume):
@@ -163,7 +166,7 @@ def train(args, torch, resume):
         per_device_train_batch_size=1, gradient_accumulation_steps=1,
         learning_rate=1e-4, optim="adamw_torch", max_grad_norm=1.0,
         save_strategy="steps", save_steps=2, save_only_model=False,
-        logging_steps=1, eval_strategy="no", report_to=[], seed=SEED,
+        logging_steps=1, logging_nan_inf_filter=False, eval_strategy="no", report_to=[], seed=SEED,
         data_seed=SEED, ignore_data_skip=False, dataloader_num_workers=0)
     lora = LoraConfig(r=4, lora_alpha=8, lora_dropout=0.0, bias="none",
                       target_modules=["q_proj", "v_proj"], task_type="CAUSAL_LM")
@@ -214,8 +217,11 @@ def train(args, torch, resume):
     require(trainer.state.global_step == step and
             [x["step"] for x in events] == ([3, 4] if resume else [1, 2]),
             "actual step witness mismatch")
-    require(all(torch.isfinite(torch.tensor(float(x["loss"]))).item()
-                for x in trainer.state.log_history if "loss" in x), "nonfinite loss")
+    losses = [x for x in trainer.state.log_history if "loss" in x and
+              x.get("step") in ([3, 4] if resume else [1, 2])]
+    require({x["step"] for x in losses} == set([3, 4] if resume else [1, 2]) and
+            all(torch.isfinite(torch.tensor(float(x["loss"]))).item() for x in losses),
+            "missing or nonfinite loss witness")
     frozen_after = parameter_digest(trainer.model, False)
     require(frozen_after == frozen_before, "frozen parameter mutation")
     ck = args.run / "training" / f"checkpoint-{step}"
@@ -263,7 +269,17 @@ def main():
     parser.add_argument("--run", type=Path, required=True)
     args = parser.parse_args()
     require(args.run.is_dir(), "pre-created isolated run directory required")
-    # Verify inputs before acquiring CUDA context; actual lease is external.
+    # Check checkpoint/receipt before acquiring CUDA context or loading weights.
+    # Actual exclusive resource admission is external to this research runner.
+    if args.stage in {"resume", "reload"}:
+        step = 2 if args.stage == "resume" else 4
+        verify_checkpoint(args.run / "training" / f"checkpoint-{step}",
+                          run_identity(args), step, True)
+    if args.stage != "teacher":
+        from transformers import AutoTokenizer
+        tok = AutoTokenizer.from_pretrained(args.student, local_files_only=True,
+                                             trust_remote_code=False)
+        identity_and_rows(args, tok)
     verify_assets(args.teacher if args.stage == "teacher" else args.student,
                   model_spec("teacher" if args.stage == "teacher" else "student"))
     torch = require_runtime()
