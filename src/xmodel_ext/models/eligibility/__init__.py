@@ -5,7 +5,7 @@ from datetime import date
 import hashlib
 
 from ...contracts import digest, read_json, require
-from ..registry import register_local
+from ..registry import register_local, _inspect, REVISION
 
 MAX_TOKENIZER_BYTES = 64 * 1024 * 1024
 
@@ -16,13 +16,24 @@ def _asset(path, root):
     return p
 
 
-def probe_local(path, samples=()):
+def probe_local(path, samples=(), *, cache_root=None):
     """Read metadata via native libraries; no model loading, weights hashing or download."""
     root = Path(path).resolve(strict=True)
-    meta = register_local(root)
+    asset_root = root
+    if cache_root is None:
+        meta = register_local(root)
+    else:
+        cache = Path(cache_root).resolve(strict=True)
+        require(root.is_relative_to(cache), "snapshot outside approved cache")
+        parts = root.relative_to(cache).parts
+        require(len(parts) == 3 and parts[0].startswith("models--") and
+                parts[1] == "snapshots" and REVISION.fullmatch(parts[2]), "invalid HF snapshot path")
+        asset_root = (cache / parts[0]).resolve(strict=True)
+        require(asset_root.parent == cache, "cache repository outside approved root")
+        meta = _inspect(root, asset_root, parts[2], parts[0].removeprefix("models--").replace("--", "/"))
     results, issues = [], []
     for w in meta["weights"]:
-        p = _asset(root / w["name"], root)
+        p = _asset(root / w["name"], asset_root)
         try:
             if p.suffix == ".safetensors":
                 from safetensors import safe_open
@@ -42,7 +53,7 @@ def probe_local(path, samples=()):
                 del f
             else:
                 issues.append({"name":p.name,"state":"UNKNOWN","reason":"binary metadata not probed"})
-        except (ImportError, OSError, ValueError, RuntimeError, IndexError, OverflowError) as exc:
+        except Exception as exc:
             issues.append({"name":p.name,"state":"UNKNOWN" if isinstance(exc,ImportError) else "INCOMPATIBLE",
                            "reason":type(exc).__name__})
     config = read_json(root/"config.json") if (root/"config.json").is_file() else {}
@@ -50,7 +61,7 @@ def probe_local(path, samples=()):
     if (root/"tokenizer.json").is_file():
         try:
             from tokenizers import Tokenizer
-            p = _asset(root/"tokenizer.json",root)
+            p = _asset(root/"tokenizer.json",asset_root)
             require(p.stat().st_size <= MAX_TOKENIZER_BYTES,"tokenizer too large")
             t = Tokenizer.from_file(str(p))
             require(len(samples)<=64 and all(isinstance(s,str) and len(s)<=4096 for s in samples),"sample limit")
@@ -123,14 +134,16 @@ def eligibility(record, role, *, backend, device, available_bytes=None, precisio
             "measured_peak_bytes":None,"runnable":False,"acquisition_policy":"NEVER"}
 
 
-def shortlist(records, *, role, backend, device, as_of, **options):
+def shortlist(records, *, role, backend, device, as_of, probes=None, **options):
     """Discovery ordering only: conditional local candidates, known release recency.
     Never convert Hub last_modified to release or score domain competence.
     """
     today=date.fromisoformat(as_of)
+    require(probes is None or isinstance(probes,dict),"invalid probe map")
     out=[]
     for record in records:
-        result=eligibility(record,role,backend=backend,device=device,**options)
+        selected = None if probes is None else probes.get(record.get("registry_digest"))
+        result=eligibility(record,role,backend=backend,device=device,probe=selected,**options)
         raw=record.get("dates",{}).get("release_date")
         age=None
         if isinstance(raw,str):

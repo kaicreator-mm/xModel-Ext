@@ -73,3 +73,23 @@ class EligibilityTests(unittest.TestCase):
         self.assertEqual(r[0]["model_id"],"dated")
         self.assertEqual(r[1]["freshness"],"UNKNOWN")
         self.assertTrue(all(x["state"]=="UNKNOWN" and x["domain_quality"] is None for x in r))
+
+    def test_native_cached_snapshot_and_shortlist(self):
+        from xmodel_ext.models.registry import discover_hf_cache
+        p=self.hf()
+        cache=self.root/"hub"; repo=cache/"models--owner--fixture"
+        blobs=repo/"blobs"; blobs.mkdir(parents=True)
+        snap=repo/"snapshots"/("a"*40);snap.mkdir(parents=True)
+        for f in p.iterdir():
+            target=blobs/f.name
+            f.rename(target)
+            (snap/f.name).symlink_to(target)
+        record=discover_hf_cache(cache)["records"][0]
+        probe=probe_local(snap,["hello"],cache_root=cache)
+        self.assertEqual(probe["registry_digest"],record["registry_digest"])
+        self.assertEqual(probe["stored_elements"],12)
+        self.assertEqual(probe["tokenizer"]["state"],"VERIFIED_METADATA")
+        result=shortlist([record],role="student",backend="transformers",device="cpu",
+                         as_of="2026-12-16",probes={record["registry_digest"]:probe})
+        self.assertEqual(result[0]["state"],"CONDITIONAL")
+        with self.assertRaises(ValueError): probe_local(snap,cache_root=p)
