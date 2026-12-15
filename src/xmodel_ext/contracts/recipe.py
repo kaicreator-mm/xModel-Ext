@@ -1,0 +1,250 @@
+"""Finite declarative recipe validation. No execution, filesystem or plugin loading."""
+from dataclasses import dataclass
+from types import MappingProxyType
+from math import isfinite
+import re
+from .legacy import require, canonical, loads, digest
+from .identity import VIEWS, sha256
+
+ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
+def identifier(x):
+    require(isinstance(x, str) and ID.fullmatch(x) is not None, "invalid identifier")
+
+def fields(obj, required, optional=()):
+    require(type(obj) is dict and set(required) <= obj.keys() <= set(required)|set(optional), "missing or unsupported fields")
+
+@dataclass(frozen=True, slots=True)
+class Port:
+    types: tuple[str, ...]
+    role: str | None = None
+    view: str | None = None
+
+@dataclass(frozen=True, slots=True)
+class CapabilityDefinition:
+    capability_id: str
+    version: str
+    owner: str
+    inputs: tuple[tuple[str, Port], ...]
+    outputs: tuple[tuple[str, Port], ...]
+    params: tuple[tuple[str, str], ...] = ()
+    input_views: tuple[tuple[str, str], ...] = ()
+
+def port(t, role=None, view=None):
+    return Port((t,) if isinstance(t, str) else t, role, view)
+
+MODEL = port("ModelRef")
+STUDENT = port("ModelRef", "student")
+TEACHER = port("ModelRef", "teacher")
+ARTIFACT = port("ModelArtifact")
+FIT = port("DatasetManifest", "FIT", "FIT_SOURCE_MANIFEST")
+DEV = port("DatasetManifest", "DEV_SELECTION", "DEV_SELECTION_EVAL_ONLY")
+MATCH_REF = port("DatasetManifest", "FIT", "FIT_MATCHED_REFERENCE")
+MATCH_TEACH = port("DatasetManifest", "FIT", "FIT_MATCHED_TEACHER")
+PROTOCOL = port("EvaluationProtocol")
+REPORT = port("EvaluationReport")
+BUDGET = port("MatchedBudgetPlan")
+TRAIN = port("TrainingReceipt")
+COMP = port("ComparisonReport")
+
+def cap(name, owner, inputs, outputs, params=None, views=None):
+    return CapabilityDefinition(name, "1", owner, tuple(inputs.items()), tuple(outputs.items()),
+                                tuple((params or {}).items()), tuple((views or {}).items()))
+
+CAPABILITIES = MappingProxyType({x.capability_id:x for x in (
+    cap("evaluation.generate_score", "E01", {"model":port(("ModelRef","ModelArtifact")), "data":DEV,"protocol":PROTOCOL}, {"report":REPORT}, {"max_new_tokens":"integer"}),
+    cap("evaluation.teacher_qualification", "E01", {"teacher":REPORT,"baseline":REPORT,"protocol":PROTOCOL,"selection":port("SelectionReceipt")},{"qualification":port("TeacherQualificationReceipt")}),
+    cap("generation.teacher_response", "G01", {"teacher":TEACHER,"fit":FIT,"qualification":port("TeacherQualificationReceipt")},{"raw":port("GeneratedDataset")},{"max_new_tokens":"integer"},{"fit":"FIT_PROMPTS_ONLY"}),
+    cap("data.match_supervision","D01",{"raw":port("GeneratedDataset"),"fit":FIT,"protocol":PROTOCOL},{"reference":MATCH_REF,"teacher":MATCH_TEACH,"budget":BUDGET}),
+    cap("training.lora_sft","T01",{"student":STUDENT,"data":port("DatasetManifest","FIT"),"budget":BUDGET},{"model":ARTIFACT,"receipt":TRAIN},{"rank":"integer","learning_rate":"number","max_steps":"integer"}),
+    cap("evaluation.compare","E01",{"base":REPORT,"teacher":REPORT,"reference":REPORT,"candidate":REPORT,"reference_training":TRAIN,"candidate_training":TRAIN,"budget":BUDGET},{"report":COMP}),
+    cap("model.export_reload","T01",{"model":ARTIFACT,"comparison":COMP},{"artifact":ARTIFACT,"receipt":port("ExportReceipt")}),
+)})
+GROUP = MappingProxyType({"evaluation":"METRIC","generation":"GEN","data":"DATA","training":"SFT","model":"SFT"})
+INPUT_TYPES = {"ModelRef", "DatasetManifest", "EvaluationProtocol", "SelectionReceipt"}
+@dataclass(frozen=True, slots=True)
+class AdapterSupport:
+    capability_id: str
+    adapter_version: str | None = None
+    evidence_digest: str | None = None
+    state: str = "UNQUALIFIED"
+    def __post_init__(self):
+        require(self.capability_id in CAPABILITIES, "unknown capability")
+        require(self.state in {"UNQUALIFIED","DISABLED","VERIFIED"}, "invalid support state")
+        if self.state == "VERIFIED":
+            require(isinstance(self.adapter_version, str) and bool(self.adapter_version.strip()), "version required")
+            sha256(self.evidence_digest)
+    @property
+    def has_evidence(self):
+        # Metadata alone is not an execution grant; W01 must resolve and authenticate evidence.
+        return self.state == "VERIFIED"
+
+def effective_registry():
+    return {"schema_version":1,
+            "capabilities":{k:{"definition_version":v.version,"owner":v.owner,"support":"UNQUALIFIED","runnable":False}
+                            for k,v in CAPABILITIES.items()},
+            "sources":{"local_jsonl":"REQUIRED_UNQUALIFIED","hub_metadata":"METADATA_ONLY_UNQUALIFIED",
+                       "json":"DISABLED","csv":"DISABLED","parquet":"DISABLED","hub_import":"DISABLED","synthesis":"DISABLED"},
+            "acquisition_policy":"NEVER"}
+
+def parse_port(value):
+    fields(value, ("type",), ("role","view"))
+    t,r,v=value["type"],value.get("role"),value.get("view")
+    require(t in INPUT_TYPES, "unsupported input type")
+    if t=="ModelRef":
+        require(r in {"student","teacher"} and v is None, "model role required")
+    elif t=="DatasetManifest":
+        require(r in VIEWS and v in VIEWS[r], "dataset role/view required")
+    else:
+        require(r is None and v is None, "unexpected role/view")
+    return port(t,r,v)
+
+def compatible(actual, expected):
+    return (set(actual.types)<=set(expected.types) and
+            (expected.role is None or actual.role==expected.role) and
+            (expected.view is None or actual.view==expected.view))
+
+def numeric(value, kind):
+    return (type(value) is int if kind=="integer" else
+            type(value) in (int,float) and (type(value) is int or isfinite(value)))
+
+def check_value(value, spec):
+    require(numeric(value,spec["type"]), "wrong parameter type")
+    for key,ok in (("minimum",lambda x:value>=x),("maximum",lambda x:value<=x),
+                   ("exclusiveMinimum",lambda x:value>x)):
+        if key in spec:
+            require(ok(spec[key]), "parameter bound violation")
+
+def check_param(spec):
+    fields(spec,("type",),("default","required","minimum","maximum","exclusiveMinimum"))
+    require(spec["type"] in {"integer","number"}, "unsupported parameter type")
+    require(type(spec.get("required",False)) is bool, "invalid required")
+    require("default" in spec or spec.get("required") is True, "parameter needs default or required")
+    for key in ("minimum","maximum","exclusiveMinimum"):
+        if key in spec:
+            require(numeric(spec[key],spec["type"]), "invalid parameter bound")
+    if "minimum" in spec and "maximum" in spec:
+        require(spec["minimum"]<=spec["maximum"], "inconsistent bounds")
+    if "exclusiveMinimum" in spec and "maximum" in spec:
+        require(spec["exclusiveMinimum"]<spec["maximum"], "inconsistent exclusive bound")
+    if "default" in spec:
+        check_value(spec["default"],spec)
+
+def native_parameter(name,value):
+    # Allowlisted native controls with invariant bounds, independent of imported preset schema.
+    if name=="rank":
+        require(type(value) is int and 1<=value<=64, "rank out of range")
+    elif name=="learning_rate":
+        require(numeric(value,"number") and value>0, "learning rate must be positive")
+    elif name in {"max_steps","max_new_tokens"}:
+        require(type(value) is int and value>=1, "positive integer required")
+    else:
+        require(False,"unregistered parameter")
+
+def validate_graph(value):
+    fields(value,("schema_version","recipe_id","revision","title","objective","method_refs","inputs","parameters","stages","execution"),
+           ("status","notes"))
+    require(type(value["schema_version"]) is int and value["schema_version"]==1, "unsupported schema")
+    identifier(value["recipe_id"])
+    require(isinstance(value["revision"],str) and re.fullmatch(r"\d+\.\d+\.\d+",value["revision"]), "invalid revision")
+    require(isinstance(value["title"],str) and bool(value["title"].strip()),"title required")
+    require(value["objective"]=="domain_specialization","unsupported objective")
+    require(type(value["method_refs"]) is list and all(isinstance(x,str) and re.fullmatch(r"R\d{2}",x) for x in value["method_refs"]), "invalid method refs")
+    require(type(value["inputs"]) is dict and type(value["parameters"]) is dict, "invalid inputs/params")
+    require(len(value["inputs"])<=64 and len(value["parameters"])<=64, "input/parameter limit")
+    for k in (*value["inputs"],*value["parameters"]): identifier(k)
+    inputs={k:parse_port(v) for k,v in value["inputs"].items()}
+    params=value["parameters"]
+    for spec in params.values(): check_param(spec)
+    expected_execution={"gpu_policy":"serial_resource_admission","acquisition_policy":"NEVER","on_error":"stop_affected_dependents","approval":"explicit_run","resume":"verified_stage_or_native_checkpoint"}
+    require(value["execution"]==expected_execution,"unsupported execution policy")
+    require(value.get("status","DESIGN_EXAMPLE_NOT_EXECUTABLE") in {"DESIGN_EXAMPLE_NOT_EXECUTABLE","CONTRACT_VALIDATED_NOT_EXECUTABLE"},"unsupported recipe status")
+    require(type(value.get("notes",[])) is list and all(isinstance(x,str) for x in value.get("notes",[])),"invalid notes")
+    require(type(value["stages"]) is list and 0<len(value["stages"])<=128,"invalid stage count")
+    stages={}
+    for stage in value["stages"]:
+        fields(stage,("id","capability","tool_group","inputs","outputs"),("parameters","input_view"))
+        identifier(stage["id"])
+        require(stage["id"] not in stages,"duplicate stage id")
+        require(isinstance(stage["capability"],str) and stage["capability"] in CAPABILITIES,"unknown capability")
+        definition=CAPABILITIES[stage["capability"]]
+        require(stage["tool_group"]==GROUP[stage["capability"].split(".")[0]],"wrong tool group")
+        require(stage["outputs"]=={k:v.types[0] for k,v in definition.outputs},"output port mismatch")
+        require(stage.get("input_view",{})==dict(definition.input_views),"required role-filter view mismatch")
+        stages[stage["id"]]=(stage,definition)
+    edges={k:set() for k in stages}
+    def resolve(ref, target):
+        require(isinstance(ref,str),"reference must be string")
+        parts=ref.split(".")
+        if len(parts)==2 and parts[0]=="input":
+            require(parts[1] in inputs,"missing input")
+            return inputs[parts[1]]
+        require(len(parts)==3 and parts[0]=="stage" and parts[1] in stages,"missing stage")
+        outputs=dict(stages[parts[1]][1].outputs)
+        require(parts[2] in outputs,"missing stage output")
+        edges[target].add(parts[1])
+        return outputs[parts[2]]
+    for sid,(stage,definition) in stages.items():
+        required=dict(definition.inputs)
+        fields(stage["inputs"],required)
+        for name,ref in stage["inputs"].items():
+            actual=resolve(ref,sid)
+            require(compatible(actual,required[name]),"port type/role/view mismatch")
+            if definition.capability_id=="training.lora_sft" and name=="data":
+                require(actual.view in {"FIT_MATCHED_REFERENCE","FIT_MATCHED_TEACHER"},"training requires matched FIT")
+        pmap=stage.get("parameters",{})
+        fields(pmap,dict(definition.params))
+        for name,ref in pmap.items():
+            require(isinstance(ref,str) and ref.startswith("param.") and ref[6:] in params,"missing parameter reference")
+            spec=params[ref[6:]]
+            require(spec["type"]==dict(definition.params)[name],"parameter type mismatch")
+            if "default" in spec: native_parameter(name,spec["default"])
+    pending={k:set(v) for k,v in edges.items()}
+    order=[]
+    while pending:
+        ready=sorted(k for k,v in pending.items() if not v)
+        require(bool(ready),"recipe cycle")
+        order.extend(ready)
+        for k in ready: del pending[k]
+        for v in pending.values(): v.difference_update(ready)
+    return tuple(order)
+
+@dataclass(frozen=True, slots=True)
+class RecipeDefinition:
+    canonical_json: str
+    def __post_init__(self):
+        require(isinstance(self.canonical_json,str),"canonical recipe required")
+        value=loads(self.canonical_json)
+        require(canonical(value).decode()==self.canonical_json,"recipe not canonical")
+        validate_graph(value)
+    @classmethod
+    def from_json(cls,text):
+        require(isinstance(text,str) and len(text.encode())<=1024*1024,"recipe import size")
+        return cls(canonical(loads(text)).decode())
+    @property
+    def identity(self):
+        return digest(loads(self.canonical_json))
+    @property
+    def order(self):
+        return validate_graph(loads(self.canonical_json))
+    def resolve_parameters(self, overrides):
+        value=loads(self.canonical_json)
+        specs=value["parameters"]
+        require(type(overrides) is dict and set(overrides)<=specs.keys(),"unsupported parameter override")
+        result={}
+        for key,spec in specs.items():
+            require(key in overrides or "default" in spec,"missing required parameter")
+            v=overrides[key] if key in overrides else spec["default"]
+            check_value(v,spec)
+            result[key]=v
+        for stage in value["stages"]:
+            for name,ref in stage.get("parameters",{}).items(): native_parameter(name,result[ref[6:]])
+        return result
+    def clone(self, revision, overrides):
+        value=loads(self.canonical_json)
+        require(revision!=value["revision"],"clone requires new revision")
+        require(type(overrides) is dict and set(overrides)<=value["parameters"].keys(),"unsupported override")
+        for key,v in overrides.items():
+            check_value(v,value["parameters"][key])
+            value["parameters"][key]["default"]=v
+        value["revision"]=revision
+        return RecipeDefinition.from_json(canonical(value).decode())
