@@ -28,8 +28,12 @@ def main():
     need(tok.eos_token_id==tok.pad_token_id==1,"expected PAD/EOS identity")
     expected=[]
     for row in CASES:
-        p=tok(row["prompt"],add_special_tokens=False)["input_ids"]
-        ids=tok(row["prompt"]+row["completion"]+tok.eos_token,add_special_tokens=False)["input_ids"]
+        # Native plain-text TRL tokenization applies this tokenizer's BOS policy.
+        plain_p=tok(row["prompt"],add_special_tokens=False)["input_ids"]
+        plain_ids=tok(row["prompt"]+row["completion"]+tok.eos_token,add_special_tokens=False)["input_ids"]
+        p=tok(row["prompt"],add_special_tokens=True)["input_ids"]
+        ids=tok(row["prompt"]+row["completion"]+tok.eos_token,add_special_tokens=True)["input_ids"]
+        need(tok.bos_token_id==0 and p==[0]+plain_p and ids==[0]+plain_ids,"unexpected native special-token policy")
         need(ids[:len(p)]==p and len(ids)>len(p)+1 and ids[-1]==1 and 1 not in ids[:-1],"prefix/EOS")
         expected.append((ids,[-100]*len(p)+ids[len(p):]))
         print("EXPECTED",len(p),len(ids),flush=True)
