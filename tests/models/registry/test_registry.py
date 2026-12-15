@@ -95,3 +95,31 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(r["state"],"METADATA_ONLY")
         self.assertFalse(r["runnable"])
         self.assertEqual(r["acquisition_policy"],"NEVER")
+
+    def test_date_provenance_and_full_config_metadata_digest(self):
+        p=self.make_model(self.root/"model")
+        a=register_local(p)
+        self.assertEqual(a["source"],"LOCAL")
+        self.assertIsNone(a["dates"]["release_date"])
+        self.assertEqual(a["availability"],"LOCAL_UNVERIFIED")
+        config=json.loads((p/"config.json").read_text())
+        config["hidden_size"]=128
+        (p/"config.json").write_text(json.dumps(config))
+        self.assertNotEqual(a["registry_digest"],register_local(p)["registry_digest"])
+        r=hub_metadata("owner/model",provider=lambda *a,**kw:SimpleNamespace(
+            sha="a"*40,last_modified="2026-10-01",created_at="2024-01-01",
+            card_data=SimpleNamespace(license="apache-2.0")))
+        self.assertEqual(r["dates"]["hub_updated_at"],"2026-10-01")
+        self.assertIsNone(r["dates"]["release_date"])
+        self.assertEqual(r["license"],"apache-2.0")
+        self.assertEqual(r["availability"],"REMOTE_METADATA_ONLY")
+
+    def test_metadata_failure_no_fallback(self):
+        calls=[]
+        def provider(*args,**kwargs):
+            calls.append(args)
+            raise ConnectionError("offline")
+        r=hub_metadata("owner/model",provider=provider)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(r["state"],"UNAVAILABLE")
+        self.assertFalse(r["runnable"])

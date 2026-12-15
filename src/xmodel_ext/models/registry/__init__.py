@@ -5,9 +5,10 @@ import json
 import re
 import struct
 from pathlib import Path
+from datetime import datetime, timezone
 from typing import Callable
 
-from ...contracts import digest, require
+from ...contracts import digest, require, read_json
 from .._legacy_metadata import inspect_local
 
 MAX_HEADER = 16 * 1024 * 1024
@@ -72,6 +73,7 @@ def _inspect(path: Path, root: Path, revision=None, model_id=None):
             if p.suffix == ".json":
                 require(target.stat().st_size <= MAX_HEADER, "config/index too large")
     legacy = inspect_local(path)
+    config = read_json(path / "config.json") if (path / "config.json").is_file() else {}
     headers, issues = [], []
     for p in entries:
         if p.suffix not in MODEL_SUFFIXES:
@@ -87,9 +89,14 @@ def _inspect(path: Path, root: Path, revision=None, model_id=None):
         except (OSError, ValueError, struct.error, UnicodeError) as e:
             issues.append({"name": p.name, "reason": str(e)})
     identity = {"model_id": model_id or path.name, "revision": revision,
-                "metadata_digest": legacy["metadata_digest"], "headers": headers}
+                "metadata_digest": legacy["metadata_digest"], "config_digest": digest(config), "headers": headers}
+    source = "HF_CACHE" if revision is not None else "LOCAL"
+    dates = {"release_date": None, "release_date_source": None,
+             "revision_published_at": None, "hub_created_at": None, "hub_updated_at": None}
     return dict(legacy, model_id=identity["model_id"], revision=revision,
-                registry_digest=digest(identity), headers=headers, inspection_issues=issues,
+                registry_digest=digest(identity), config_digest=identity["config_digest"], headers=headers, inspection_issues=issues,
+                source=source, availability="LOCAL_UNVERIFIED", dates=dates,
+                retrieved_at=datetime.now(timezone.utc).isoformat(),
                 identity_kind="METADATA_ONLY", identity_verified=False,
                 runnable=False, acquisition_policy="NEVER",
                 capability="INCOMPATIBLE_METADATA" if issues else legacy["capability"])
@@ -154,9 +161,28 @@ def hub_metadata(model_id: str, *, revision: str | None = None,
             return {"model_id": model_id, "state": "UNAVAILABLE", "reason": "huggingface_hub not installed",
                     "runnable": False, "acquisition_policy": "NEVER"}
         provider = HfApi().model_info
-    info = provider(model_id, revision=revision, files_metadata=False)
+    try:
+        info = provider(model_id, revision=revision, files_metadata=False)
+    except Exception as exc:
+        # A failed metadata lookup is a structured unavailable result, not a download fallback.
+        return {"model_id": model_id, "source": "HF_METADATA", "state": "UNAVAILABLE",
+                "reason": type(exc).__name__, "identity_verified": False,
+                "runnable": False, "acquisition_policy": "NEVER"}
+
+    def date_field(name):
+        value = getattr(info, name, None)
+        return value.isoformat() if isinstance(value, datetime) else value if isinstance(value, str) else None
+
+    card = getattr(info, "card_data", None)
+    license_name = getattr(card, "license", None) if card is not None else None
     fields = {"model_id": model_id, "revision": getattr(info, "sha", None),
               "pipeline_tag": getattr(info, "pipeline_tag", None),
-              "library_name": getattr(info, "library_name", None)}
+              "library_name": getattr(info, "library_name", None),
+              "source": "HF_METADATA", "availability": "REMOTE_METADATA_ONLY",
+              "license": license_name if isinstance(license_name, str) else None,
+              "dates": {"release_date": None, "release_date_source": None,
+                        "revision_published_at": None, "hub_created_at": date_field("created_at"),
+                        "hub_updated_at": date_field("last_modified")}}
     return dict(fields, registry_digest=digest(fields), state="METADATA_ONLY",
+                retrieved_at=datetime.now(timezone.utc).isoformat(),
                 identity_verified=False, runnable=False, acquisition_policy="NEVER")
