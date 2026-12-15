@@ -1,6 +1,6 @@
 # xModel-Ext 文档索引
 
-当前 0.1.x 产品验证阶段。产品范围以 [Issue #1](https://github.com/kaicreator-mm/xModel-Ext/issues/1) 的确切审查及未来 Owner Freeze 回执为准；以下文件仍为规划材料，不代表实现或发布。
+当前 0.1.x 产品验证阶段。产品范围以 [Issue #1](https://github.com/kaicreator-mm/xModel-Ext/issues/1) 的确切审查及 [Owner Freeze 回执](https://github.com/kaicreator-mm/xModel-Ext/issues/1#issuecomment-7728788304)为准；以下文件仍为规划材料，不代表实现或发布。
 
 | 文档 | 职责 |
 |---|---|
