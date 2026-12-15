@@ -4,7 +4,8 @@ from types import MappingProxyType
 from math import isfinite
 import re
 from .legacy import require, canonical, loads, digest
-from .identity import VIEWS, sha256
+from .identity import (VIEWS, sha256, ModelRef, DatasetManifest, EvaluationProtocol,
+                       SelectionReceipt, RunSpec, record_identity)
 
 ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 def identifier(x):
@@ -89,11 +90,11 @@ def effective_registry():
 def parse_port(value):
     fields(value, ("type",), ("role","view"))
     t,r,v=value["type"],value.get("role"),value.get("view")
-    require(t in INPUT_TYPES, "unsupported input type")
+    require(isinstance(t,str) and t in INPUT_TYPES, "unsupported input type")
     if t=="ModelRef":
-        require(r in {"student","teacher"} and v is None, "model role required")
+        require(isinstance(r,str) and r in {"student","teacher"} and v is None, "model role required")
     elif t=="DatasetManifest":
-        require(r in VIEWS and v in VIEWS[r], "dataset role/view required")
+        require(isinstance(r,str) and isinstance(v,str) and r in VIEWS and v in VIEWS[r], "dataset role/view required")
     else:
         require(r is None and v is None, "unexpected role/view")
     return port(t,r,v)
@@ -116,7 +117,7 @@ def check_value(value, spec):
 
 def check_param(spec):
     fields(spec,("type",),("default","required","minimum","maximum","exclusiveMinimum"))
-    require(spec["type"] in {"integer","number"}, "unsupported parameter type")
+    require(isinstance(spec["type"],str) and spec["type"] in {"integer","number"}, "unsupported parameter type")
     require(type(spec.get("required",False)) is bool, "invalid required")
     require("default" in spec or spec.get("required") is True, "parameter needs default or required")
     for key in ("minimum","maximum","exclusiveMinimum"):
@@ -191,6 +192,10 @@ def validate_graph(value):
             require(compatible(actual,required[name]),"port type/role/view mismatch")
             if definition.capability_id=="training.lora_sft" and name=="data":
                 require(actual.view in {"FIT_MATCHED_REFERENCE","FIT_MATCHED_TEACHER"},"training requires matched FIT")
+        if definition.capability_id=="training.lora_sft":
+            data_ref=stage["inputs"]["data"].split(".")
+            budget_ref=stage["inputs"]["budget"].split(".")
+            require(len(data_ref)==3 and len(budget_ref)==3 and data_ref[1]==budget_ref[1], "matched data and budget must share producer")
         pmap=stage.get("parameters",{})
         fields(pmap,dict(definition.params))
         for name,ref in pmap.items():
@@ -248,3 +253,34 @@ class RecipeDefinition:
             value["parameters"][key]["default"]=v
         value["revision"]=revision
         return RecipeDefinition.from_json(canonical(value).decode())
+
+    def build_plan(self, project_id, namespace, inputs, adapters, overrides):
+        """Build a typed immutable plan; W01 separately checks actual route and authority."""
+        value=loads(self.canonical_json)
+        fields(inputs,value["inputs"])
+        required_caps={stage["capability"] for stage in value["stages"]}
+        fields(adapters,required_caps)
+        classes={"ModelRef":ModelRef,"DatasetManifest":DatasetManifest,
+                 "EvaluationProtocol":EvaluationProtocol,"SelectionReceipt":SelectionReceipt}
+        identities={}
+        for key,raw in value["inputs"].items():
+            expected=parse_port(raw)
+            actual=inputs[key]
+            require(type(actual) is classes[expected.types[0]],"wrong input record type")
+            require(expected.role is None or actual.role==expected.role,"wrong input role")
+            require(expected.view is None or actual.view==expected.view,"wrong input view")
+            require(getattr(actual,"namespace",namespace)==namespace,"cross-namespace plan input")
+            if isinstance(actual, EvaluationProtocol):
+                require(actual.role=="DEV_SELECTION","research recipe requires DEV protocol")
+            identities[key]=record_identity(actual)
+        # A built-in selection must bind actual selected input identity; service provenance remains separate.
+        if {"teacher","student","dev","evaluation_protocol","selection"} <= inputs.keys():
+            s=inputs["selection"]
+            require(isinstance(s,SelectionReceipt) and isinstance(inputs["teacher"],ModelRef)
+                    and isinstance(inputs["student"],ModelRef) and isinstance(inputs["dev"],DatasetManifest)
+                    and isinstance(inputs["evaluation_protocol"],EvaluationProtocol)
+                    and s.teacher_digest==inputs["teacher"].content_digest
+                    and s.student_digest==inputs["student"].content_digest
+                    and s.dev_manifest_digest==inputs["dev"].manifest_digest
+                    and s.protocol_digest==inputs["evaluation_protocol"].protocol_digest,"selection identity mismatch")
+        return RunSpec.create(project_id,namespace,self.identity,identities,adapters,self.resolve_parameters(overrides))

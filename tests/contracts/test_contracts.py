@@ -85,3 +85,35 @@ class Contracts(unittest.TestCase):
         self.assertTrue(all(not v["runnable"] for v in r["capabilities"].values()))
         self.assertEqual(r["sources"]["csv"],"DISABLED")
         with self.assertRaises(ValueError): AdapterSupport("training.lora_sft",state="VERIFIED")
+
+    def test_typed_plan(self):
+        h="a"*64
+        inputs={"teacher":ModelRef("t",h,h,"teacher"),"student":ModelRef("s",h,h,"student"),
+                "fit":DatasetManifest(h,"FIT","FIT_SOURCE_MANIFEST","engineering_fixture"),
+                "dev":DatasetManifest(h,"DEV_SELECTION","DEV_SELECTION_EVAL_ONLY","engineering_fixture"),
+                "evaluation_protocol":EvaluationProtocol(h,"DEV_SELECTION"),
+                "selection":SelectionReceipt("engineering_fixture",h,h,h,h,h)}
+        adapters={k:"1" for k in CAPABILITIES}
+        args={"max_steps":4,"max_new_tokens":16}
+        plan=self.recipe.build_plan("p","engineering_fixture",inputs,adapters,args)
+        with self.assertRaises(ValueError):
+            self.recipe.build_plan("p","application",inputs,adapters,args)
+        with self.assertRaises(ValueError):
+            self.recipe.build_plan("p","engineering_fixture",inputs,{},args)
+        invalid=dict(inputs,selection=SelectionReceipt("engineering_fixture","b"*64,h,h,h,h))
+        with self.assertRaises(ValueError):
+            self.recipe.build_plan("p","engineering_fixture",invalid,adapters,args)
+        rec=StageReceipt(plan.identity,plan.namespace,"baseline",h,"1",(),(h,),"COMPLETE")
+        self.assertTrue(rec.matches_stage(plan,"baseline",h,"1",()))
+        self.assertFalse(rec.matches_stage(plan,"baseline",h,"2",()))
+        self.assertFalse(rec.matches_stage(plan,"baseline",h,"1",(h,)))
+        self.assertEqual(len(rec.identity),64)
+    def test_wrong_port_shape(self):
+        self.raw["inputs"]["student"]["role"]=[]
+        with self.assertRaises(ValueError): self.parse()
+    def test_mismatched_budget(self):
+        m=next(s for s in self.raw["stages"] if s["id"]=="match").copy()
+        m["id"]="match2"
+        self.raw["stages"].append(m)
+        next(s for s in self.raw["stages"] if s["id"]=="teacher_sft")["inputs"]["budget"]="stage.match2.budget"
+        with self.assertRaises(ValueError): self.parse()

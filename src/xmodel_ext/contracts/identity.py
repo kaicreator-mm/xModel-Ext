@@ -1,5 +1,5 @@
 """Versioned immutable identities; these are contracts, never runtime admission."""
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from typing import ClassVar
 import re
 from .legacy import require, digest, canonical, loads, ROLES
@@ -19,7 +19,7 @@ def sha256(x):
     require(isinstance(x, str) and re.fullmatch(r"[0-9a-f]{64}", x) is not None, "invalid SHA256")
 
 def namespace(x):
-    require(x in NAMESPACES, "invalid evidence namespace")
+    require(isinstance(x, str) and x in NAMESPACES, "invalid evidence namespace")
 
 @dataclass(frozen=True, slots=True)
 class ProjectSpec:
@@ -62,7 +62,7 @@ class DatasetManifest:
     schema_version: ClassVar[int] = 1
     def __post_init__(self):
         sha256(self.manifest_digest)
-        require(self.role in ROLES and self.view in VIEWS[self.role], "invalid dataset role/view")
+        require(isinstance(self.role,str) and isinstance(self.view,str) and self.role in ROLES and self.view in VIEWS[self.role], "invalid dataset role/view")
         namespace(self.namespace)
 
 @dataclass(frozen=True, slots=True)
@@ -181,3 +181,83 @@ class StageReceipt:
             require(bool(self.artifact_digests), "complete stage requires artifact identities")
     def matches_plan(self, plan):
         return isinstance(plan, RunSpec) and self.run_digest == plan.identity and self.namespace == plan.namespace
+
+    @property
+    def identity(self):
+        return record_identity(self)
+    def matches_stage(self, plan, stage_id, stage_input_digest, adapter_version, upstream_receipt_digests):
+        return (self.matches_plan(plan) and self.stage_id == stage_id and
+                self.stage_input_digest == stage_input_digest and self.adapter_version == adapter_version and
+                self.upstream_receipt_digests == upstream_receipt_digests)
+
+def record_identity(record):
+    """Stable typed digest; a declared record is not a service-authenticated receipt."""
+    return digest({"type":type(record).__name__,"schema_version":record.schema_version,"fields":asdict(record)})
+
+@dataclass(frozen=True, slots=True)
+class EvaluationReport:
+    namespace: str
+    role: str
+    protocol_digest: str
+    model_digest: str
+    manifest_digest: str
+    result_digest: str
+    schema_version: ClassVar[int] = 1
+    def __post_init__(self):
+        namespace(self.namespace)
+        require(self.role in {"DEV_SELECTION","INDEPENDENT_EVAL","RETENTION"}, "invalid evaluation role")
+        for x in (self.protocol_digest,self.model_digest,self.manifest_digest,self.result_digest): sha256(x)
+
+@dataclass(frozen=True, slots=True)
+class GeneratedDataset:
+    namespace: str
+    fit_prompt_digest: str
+    teacher_digest: str
+    qualification_digest: str
+    artifact_digest: str
+    schema_version: ClassVar[int] = 1
+    def __post_init__(self):
+        namespace(self.namespace)
+        for x in (self.fit_prompt_digest,self.teacher_digest,self.qualification_digest,self.artifact_digest): sha256(x)
+
+@dataclass(frozen=True, slots=True)
+class TrainingReceipt:
+    namespace: str
+    budget_digest: str
+    base_digest: str
+    manifest_digest: str
+    artifact_digest: str
+    actual_updates: int
+    actual_tokens: int
+    seed: int
+    schema_version: ClassVar[int] = 1
+    def __post_init__(self):
+        namespace(self.namespace)
+        for x in (self.budget_digest,self.base_digest,self.manifest_digest,self.artifact_digest): sha256(x)
+        require(type(self.actual_updates) is int and self.actual_updates>=0,"invalid updates")
+        require(type(self.actual_tokens) is int and self.actual_tokens>=0,"invalid tokens")
+        require(type(self.seed) is int,"invalid seed")
+
+@dataclass(frozen=True, slots=True)
+class ComparisonReport:
+    namespace: str
+    budget_digest: str
+    result_digest: str
+    comparable: bool
+    schema_version: ClassVar[int] = 1
+    def __post_init__(self):
+        namespace(self.namespace)
+        sha256(self.budget_digest)
+        sha256(self.result_digest)
+        require(type(self.comparable) is bool,"invalid comparison flag")
+
+@dataclass(frozen=True, slots=True)
+class ExportReceipt:
+    namespace: str
+    model_digest: str
+    artifact_digest: str
+    reload_evidence_digest: str
+    schema_version: ClassVar[int] = 1
+    def __post_init__(self):
+        namespace(self.namespace)
+        for x in (self.model_digest,self.artifact_digest,self.reload_evidence_digest): sha256(x)
