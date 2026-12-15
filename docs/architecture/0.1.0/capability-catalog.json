@@ -1,0 +1,318 @@
+{
+  "schema": "xmodel-ext.capability-catalog.v1",
+  "status": "PROPOSED_BASELINE_NOT_FROZEN",
+  "version": "0.1.0",
+  "base": "dd250bdde06bfa6a8d5b2f971fa5e5047e0b07c4",
+  "tools": [
+    {
+      "id": "REG",
+      "priority": "P0",
+      "tool": "Hugging Face Hub; Transformers AutoConfig/Tokenizer; Safetensors",
+      "owner": "M01/M02",
+      "capability": "Metadata discovery and local inspection; no automatic weight download",
+      "evidence": "PARTIAL_ACTUAL R6/R8/R11"
+    },
+    {
+      "id": "DATA",
+      "priority": "P0",
+      "tool": "Hugging Face Datasets",
+      "owner": "D01/D02",
+      "capability": "JSONL/JSON/CSV/Parquet, native map/filter, group split, provenance and quality checks",
+      "evidence": "PARTIAL_ACTUAL R7/R11"
+    },
+    {
+      "id": "GEN",
+      "priority": "P0",
+      "tool": "Transformers generate; existing llama.cpp if qualified",
+      "owner": "G01/D03",
+      "capability": "Native inference, template, finish reason, batch, cache, teacher response; no own decoder",
+      "evidence": "PARTIAL_ACTUAL R7/R10; structured GGUF route pending"
+    },
+    {
+      "id": "SYNTH",
+      "priority": "P0 conditional",
+      "tool": "EasyDistill 2 OR Distilabel",
+      "owner": "G01/D03",
+      "capability": "Seed expansion, quality filtering and SFT data; select one if actual useful gap vs native route; no paid API",
+      "evidence": "CANDIDATE; https://github.com/modelscope/easydistill/blob/main/docs/pipelines.md ; https://huggingface.co/docs/hub/datasets-distilabel"
+    },
+    {
+      "id": "SFT",
+      "priority": "P0",
+      "tool": "TRL SFTTrainer + PEFT + Transformers + Accelerate",
+      "owner": "T01/X01/V01",
+      "capability": "Ordinary and teacher-response SFT, LoRA, native checkpoint/resume/export",
+      "evidence": "PARTIAL_ACTUAL R5/R9; actual target GPU pending"
+    },
+    {
+      "id": "METRIC",
+      "priority": "P0",
+      "tool": "SacreBLEU + domain evaluator methods",
+      "owner": "E01/V01",
+      "capability": "Raw and strict completion-aware chrF/chrF++, direction, severe errors, retention and resource evidence",
+      "evidence": "PARTIAL_ACTUAL R7/R11; semantic reference pending"
+    },
+    {
+      "id": "UI",
+      "priority": "P0",
+      "tool": "React/TypeScript/Vite + mature component library (Ant Design candidate); FastAPI candidate",
+      "owner": "U01/W01/U02",
+      "capability": "Primary graphical workflow, thin API, native worker; CLI auxiliary",
+      "evidence": "CANDIDATE; exact stack/browser/API check pending"
+    },
+    {
+      "id": "EVAL_EXT",
+      "priority": "P1 0.1.x",
+      "tool": "lm-evaluation-harness; optional COMET",
+      "owner": "E01 expansion",
+      "capability": "Domain task adapters/calibrated semantic metrics, not sole judge",
+      "evidence": "CANDIDATE; no judge downloads"
+    },
+    {
+      "id": "SFT_ALT",
+      "priority": "P1 0.1.x",
+      "tool": "LLaMA-Factory",
+      "owner": "T01 expansion",
+      "capability": "Usability comparator and alternative backend if measured gap",
+      "evidence": "CANDIDATE"
+    },
+    {
+      "id": "KD_ADV",
+      "priority": "P1 0.1.x",
+      "tool": "TRL DistillationTrainer / DistillKit",
+      "owner": "later recipes",
+      "capability": "Token/on-policy KD only with actual native API and alignment/resource evidence",
+      "evidence": "CANDIDATE; current main docs not installed version proof"
+    },
+    {
+      "id": "PRUNE",
+      "priority": "P1 0.1.x outside 0.1.0",
+      "tool": "ModelOpt or qualified alternative",
+      "owner": "later compression",
+      "capability": "Physical depth/width reduction and teacher recovery",
+      "evidence": "CANDIDATE; https://github.com/NVIDIA/Model-Optimizer/blob/main/examples/pruning/README.md"
+    },
+    {
+      "id": "QUANT",
+      "priority": "P1 0.1.x outside 0.1.0",
+      "tool": "LLM Compressor / existing llama.cpp quantization",
+      "owner": "later compression",
+      "capability": "Deployment quantization, export/reload; distinguish bytes from parameters",
+      "evidence": "CANDIDATE; https://docs.vllm.ai/projects/llm-compressor/en/latest/guides/entrypoints/"
+    },
+    {
+      "id": "SCALE",
+      "priority": "P2 conditional",
+      "tool": "NeMo Curator",
+      "owner": "later gap",
+      "capability": "Large-scale data cleaning only if actual need",
+      "evidence": "CANDIDATE"
+    }
+  ],
+  "data_sources": [
+    {
+      "id": "D_LOCAL",
+      "priority": "P0",
+      "source": "User-owned local JSONL/JSON/CSV/Parquet",
+      "role": "FIT/DEV/EVAL/RETENTION as qualified",
+      "policy": "Local import preview, rights, hash/group roles; JSONL partial actual"
+    },
+    {
+      "id": "D_HUB",
+      "priority": "P0",
+      "source": "Hugging Face Datasets Hub",
+      "role": "Per-source role",
+      "policy": "Metadata first, exact revision/config/split and explicit import; adapter pending"
+    },
+    {
+      "id": "D_MT",
+      "priority": "P0",
+      "source": "MT-Pruning existing assets",
+      "role": "Candidate only",
+      "policy": "ALT110 source L02-only scope not transferred; 60-group/120-direction candidate pool metadata only; protected panels excluded"
+    },
+    {
+      "id": "D_DH",
+      "priority": "P0 reuse candidate",
+      "source": "Domain-Harness simulated data and methods",
+      "role": "Qualified structured decision scope, not translation by default",
+      "policy": "Reuse scenario generation/reference methods, no blind panel transfer"
+    },
+    {
+      "id": "D_SYN",
+      "priority": "P0",
+      "source": "User-authored seeds and selected open teacher",
+      "role": "Teacher output FIT only",
+      "policy": "Gap-driven generation, lineage, validation, cache, accepted/rejected; independent refs separate"
+    },
+    {
+      "id": "D_FLORES",
+      "priority": "P0 screening candidate",
+      "source": "OLDI FLORES+ Mandarin/Burmese",
+      "role": "DEV_SELECTION if qualified",
+      "policy": "CC BY-SA 4.0 card; revision/alignment/overlap/public exposure, no blind final test or FIT default; metadata only; https://huggingface.co/datasets/openlanguagedata/flores_plus"
+    },
+    {
+      "id": "D_OPUS",
+      "priority": "P1",
+      "source": "OPUS / corpus-specific sources (e.g. Tatoeba)",
+      "role": "Conditional training candidate",
+      "policy": "Per-corpus license, availability, quality and overlap; no assumed zh-my coverage; https://opus.nlpl.eu/OPUS-Tools"
+    },
+    {
+      "id": "D_DOC",
+      "priority": "P1",
+      "source": "User-owned documents/KB/tables/selected Drive exports",
+      "role": "Grounded seed candidate",
+      "policy": "Explicit file selection and rights, extraction/chunking/hash; no broad crawl"
+    },
+    {
+      "id": "D_SCOPE",
+      "priority": "P1",
+      "source": "ModelScope datasets",
+      "role": "Per-source qualification",
+      "policy": "Optional connector when actual need"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "R01",
+      "priority": "P0 0.1.0",
+      "method": "Sequence-Level KD (EMNLP 2016)",
+      "source": "https://aclanthology.org/D16-1139/",
+      "implementation": "Teacher free responses -> curated SFT vs ordinary matched reference SFT; inspired workflow not NMT paper replication",
+      "tools": [
+        "GEN",
+        "DATA",
+        "SFT",
+        "METRIC"
+      ],
+      "owner": "G01/T01/D03/V01"
+    },
+    {
+      "id": "R02",
+      "priority": "P0 0.1.0",
+      "method": "LoRA (2021/ICLR 2022)",
+      "source": "https://arxiv.org/abs/2106.09685",
+      "implementation": "Native PEFT, actual update/checkpoint/reload, target modules/dtype/labels",
+      "tools": [
+        "SFT"
+      ],
+      "owner": "T01/X01/V01"
+    },
+    {
+      "id": "R03",
+      "priority": "P0 bounded 0.1.0",
+      "method": "Self-Instruct (ACL 2023)",
+      "source": "https://aclanthology.org/2023.acl-long.754/",
+      "implementation": "Seed expansion and quality/dedup/coverage, one bounded recipe; not full replication",
+      "tools": [
+        "GEN",
+        "SYNTH",
+        "DATA"
+      ],
+      "owner": "G01/D02/D03"
+    },
+    {
+      "id": "R04",
+      "priority": "P1 0.1.x",
+      "method": "QLoRA (NeurIPS 2023)",
+      "source": "https://arxiv.org/abs/2305.14314",
+      "implementation": "Frozen 4-bit base adapter training, exact hardware/backend check; not GGUF training",
+      "tools": [
+        "SFT"
+      ],
+      "owner": "later recipe"
+    },
+    {
+      "id": "R05",
+      "priority": "P1 0.1.x",
+      "method": "Distilling Step-by-Step (ACL Findings 2023)",
+      "source": "https://aclanthology.org/2023.findings-acl.507/",
+      "implementation": "Answer-only vs concise verified rationale supervision where useful",
+      "tools": [
+        "GEN",
+        "SFT"
+      ],
+      "owner": "later recipe"
+    },
+    {
+      "id": "R06",
+      "priority": "P1 0.1.x",
+      "method": "GKD / On-Policy Distillation (ICLR 2024)",
+      "source": "https://proceedings.iclr.cc/paper_files/paper/2024/hash/5be69a584901a26c521c2b51e40a4c20-Abstract-Conference.html",
+      "implementation": "Student rollouts/teacher feedback; token alignment, actual API and memory; cached not on-policy",
+      "tools": [
+        "KD_ADV"
+      ],
+      "owner": "later recipe"
+    },
+    {
+      "id": "R07",
+      "priority": "P1 0.1.x",
+      "method": "DAPT/TAPT (ACL 2020)",
+      "source": "https://aclanthology.org/2020.acl-main.740/",
+      "implementation": "Domain continued pretraining if knowledge gap; encoder results not decoder proof",
+      "tools": [
+        "SFT"
+      ],
+      "owner": "later recipe"
+    },
+    {
+      "id": "R08",
+      "priority": "P1 0.1.x",
+      "method": "Minitron (2024)",
+      "source": "https://arxiv.org/abs/2407.14679 ; https://arxiv.org/abs/2408.11796",
+      "implementation": "Physical depth or width pruning with matched size/domain calibration and teacher recovery; actual export",
+      "tools": [
+        "PRUNE"
+      ],
+      "owner": "later compression"
+    },
+    {
+      "id": "R09",
+      "priority": "P1 0.1.x",
+      "method": "TrimLLM (ACL 2025)",
+      "source": "https://aclanthology.org/2025.acl-long.33/",
+      "implementation": "Domain layer-drop alternative if measured gap; use available implementation",
+      "tools": [
+        "PRUNE"
+      ],
+      "owner": "later compression"
+    },
+    {
+      "id": "R10",
+      "priority": "P1 0.1.x",
+      "method": "GPTQ / AWQ",
+      "source": "https://arxiv.org/abs/2210.17323 ; https://arxiv.org/abs/2306.00978",
+      "implementation": "Actual calibration, export/reload and size/quality/latency; not parameter deletion",
+      "tools": [
+        "QUANT"
+      ],
+      "owner": "later compression"
+    },
+    {
+      "id": "R11",
+      "priority": "P2 conditional",
+      "method": "MiniLLM / DistiLLM",
+      "source": "https://proceedings.iclr.cc/paper_files/paper/2024/hash/8ac015d409635f196f9e3e9dcfb9a94e-Abstract-Conference.html ; https://proceedings.mlr.press/v235/ko24c.html",
+      "implementation": "Advanced divergence/cached rollout only for measured KD gap",
+      "tools": [
+        "KD_ADV"
+      ],
+      "owner": "later research"
+    },
+    {
+      "id": "R12",
+      "priority": "P2 conditional",
+      "method": "EASY-EP / Shapley-MoE / DiEP / C-PRUNE / internal Loop-Engram",
+      "source": "L1-specialization-research-r1.md blob 0b9fabf8c25a199e46d5b539c014234cea15c072",
+      "implementation": "MoE/domain expert research after simple physical baseline; retain negatives",
+      "tools": [
+        "PRUNE"
+      ],
+      "owner": "later research"
+    }
+  ],
+  "rule": "P0 is scope target not verified runtime. Conditional tools not mandatory. Unknown routes disabled. No automatic weights acquisition or role admission."
+}
