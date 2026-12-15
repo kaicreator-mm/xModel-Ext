@@ -90,9 +90,16 @@ def main() -> None:
             require(h is not None and h == old["sha256"], "invalid cached receipt")
             matches = [(p, h)]
         else:
-            for p in package_dir.glob("*.whl"):
+            # Recover a wheel already moved into the durable root if the
+            # previous process stopped between rename and receipt commit.
+            wheel_prefix = name.replace("-", "_") + "-"
+            for p in WHEELS.glob(wheel_prefix + "*.whl"):
                 if h := valid_wheel(p, hashes):
                     matches.append((p, h))
+            if not matches:
+                for p in package_dir.glob("*.whl"):
+                    if h := valid_wheel(p, hashes):
+                        matches.append((p, h))
             if not matches:
                 req = package_dir / "requirement.txt"
                 atomic_text(req, entry)
