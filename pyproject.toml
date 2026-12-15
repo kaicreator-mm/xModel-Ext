@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xmodel-ext"
+version = "0.1.0"
+description = "Local specialization toolchain for open models"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+evaluation = ["sacrebleu==2.6.0"]
+registry = ["huggingface-hub==2.7.0"]
+data = ["datasets==5.2.0"]
+
+[project.scripts]
+xmodel = "xmodel_ext.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
