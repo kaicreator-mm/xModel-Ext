@@ -117,3 +117,139 @@ class Contracts(unittest.TestCase):
         self.raw["stages"].append(m)
         next(s for s in self.raw["stages"] if s["id"]=="teacher_sft")["inputs"]["budget"]="stage.match2.budget"
         with self.assertRaises(ValueError): self.parse()
+
+
+class LineageRepair(unittest.TestCase):
+    def setUp(self):
+        self.raw = json.loads(teacher_assisted_lora().canonical_json)
+        h, t = "a" * 64, "b" * 64
+        self.inputs = {
+            "teacher": ModelRef("t", t, h, "teacher"),
+            "student": ModelRef("s", h, h, "student"),
+            "fit": DatasetManifest(h, "FIT", "FIT_SOURCE_MANIFEST", "engineering_fixture"),
+            "dev": DatasetManifest(h, "DEV_SELECTION", "DEV_SELECTION_EVAL_ONLY", "engineering_fixture"),
+            "evaluation_protocol": EvaluationProtocol(h, "DEV_SELECTION"),
+            "selection": SelectionReceipt("engineering_fixture", t, h, h, h, h),
+        }
+        self.adapters = {k: "1" for k in CAPABILITIES}
+        self.args = {"max_steps": 4, "max_new_tokens": 16}
+
+    def stage(self, sid):
+        return next(s for s in self.raw["stages"] if s["id"] == sid)
+
+    def parse(self):
+        return RecipeDefinition.from_json(json.dumps(self.raw))
+
+    def plan(self):
+        return self.parse().build_plan("p", "engineering_fixture", self.inputs, self.adapters, self.args)
+
+    def rename_all(self):
+        inputs = {k: "external_" + k for k in self.raw["inputs"]}
+        stages = {s["id"]: "node_" + s["id"] for s in self.raw["stages"]}
+        self.raw["inputs"] = {inputs[k]: v for k, v in self.raw["inputs"].items()}
+        self.inputs = {inputs[k]: v for k, v in self.inputs.items()}
+        for s in self.raw["stages"]:
+            s["id"] = stages[s["id"]]
+            for k, ref in s["inputs"].items():
+                p = ref.split(".")
+                p[1] = (inputs if p[0] == "input" else stages)[p[1]]
+                s["inputs"][k] = ".".join(p)
+
+    def test_renamed_valid_graph_and_selection(self):
+        self.rename_all()
+        self.assertEqual(len(self.parse().order), 11)
+        self.assertEqual(len(self.plan().identity), 64)
+
+    def test_renamed_mismatched_selection(self):
+        self.rename_all()
+        s = self.inputs["external_selection"]
+        self.inputs["external_selection"] = SelectionReceipt(
+            s.namespace, "c"*64, s.student_digest, s.protocol_digest, s.route_digest, s.dev_manifest_digest)
+        with self.assertRaisesRegex(ValueError, "selection identity mismatch"):
+            self.plan()
+
+    def test_multiple_qualification_inputs_validate_selected_edge(self):
+        self.raw["inputs"]["alternative_selection"] = {"type": "SelectionReceipt"}
+        s = self.inputs["selection"]
+        self.inputs["alternative_selection"] = SelectionReceipt(
+            s.namespace, "c"*64, s.student_digest, s.protocol_digest, s.route_digest, s.dev_manifest_digest)
+        self.stage("teacher_qualify")["inputs"]["selection"] = "input.alternative_selection"
+        with self.assertRaisesRegex(ValueError, "selection identity mismatch"):
+            self.plan()
+
+    def test_wrong_generation_teacher(self):
+        self.raw["inputs"]["other_teacher"] = {"type":"ModelRef", "role":"teacher"}
+        self.stage("generate")["inputs"]["teacher"] = "input.other_teacher"
+        with self.assertRaisesRegex(ValueError, "generation teacher differs"):
+            self.parse()
+
+    def test_qualification_wrong_model_role(self):
+        self.stage("teacher_qualify")["inputs"]["teacher"] = "stage.baseline.report"
+        with self.assertRaises(ValueError):
+            self.parse()
+
+    def test_duplicate_training_arm(self):
+        self.stage("compare")["inputs"]["candidate_training"] = "stage.reference_sft.receipt"
+        with self.assertRaisesRegex(ValueError, "distinct training arms"):
+            self.parse()
+
+    def test_swapped_training_arms(self):
+        c = self.stage("compare")["inputs"]
+        c["reference_training"], c["candidate_training"] = c["candidate_training"], c["reference_training"]
+        with self.assertRaisesRegex(ValueError, "correct FIT views"):
+            self.parse()
+
+    def test_swapped_score_lineage(self):
+        c = self.stage("compare")["inputs"]
+        c["reference"], c["candidate"] = c["candidate"], c["reference"]
+        with self.assertRaisesRegex(ValueError, "score-to-training lineage"):
+            self.parse()
+
+    def test_unrelated_score_lineage(self):
+        self.stage("compare")["inputs"]["candidate"] = "stage.baseline.report"
+        with self.assertRaisesRegex(ValueError, "score-to-training lineage"):
+            self.parse()
+
+    def add_second_match(self):
+        m = self.stage("match").copy()
+        m["id"] = "match2"
+        self.raw["stages"].append(m)
+
+    def test_unrelated_comparison_budget(self):
+        self.add_second_match()
+        self.stage("compare")["inputs"]["budget"] = "stage.match2.budget"
+        with self.assertRaisesRegex(ValueError, "same matched budget"):
+            self.parse()
+
+    def test_split_matched_budgets(self):
+        self.add_second_match()
+        self.stage("teacher_sft")["inputs"]["budget"] = "stage.match2.budget"
+        self.stage("teacher_sft")["inputs"]["data"] = "stage.match2.teacher"
+        with self.assertRaisesRegex(ValueError, "same matched budget"):
+            self.parse()
+
+    def test_mismatched_resolved_training_controls(self):
+        self.raw["parameters"]["other_rank"] = {"type":"integer", "default":16}
+        self.stage("teacher_sft")["parameters"]["rank"] = "param.other_rank"
+        with self.assertRaisesRegex(ValueError, "mismatched resolved controls"):
+            self.plan()
+        self.args["other_rank"] = 8
+        self.assertEqual(len(self.plan().identity), 64)
+
+    def test_mismatched_resolved_evaluation_controls(self):
+        self.raw["parameters"]["other_tokens"] = {"type":"integer", "default":32}
+        self.stage("score_teacher")["parameters"]["max_new_tokens"] = "param.other_tokens"
+        with self.assertRaisesRegex(ValueError, "mismatched resolved controls"):
+            self.plan()
+
+    def test_mismatched_eval_protocol(self):
+        self.raw["inputs"]["other_protocol"] = {"type":"EvaluationProtocol"}
+        self.stage("score_teacher")["inputs"]["protocol"] = "input.other_protocol"
+        with self.assertRaisesRegex(ValueError, "mismatched evaluation manifest/protocol"):
+            self.parse()
+
+    def test_mismatched_comparison_student(self):
+        self.raw["inputs"]["other_student"] = {"type":"ModelRef", "role":"student"}
+        self.stage("teacher_sft")["inputs"]["student"] = "input.other_student"
+        with self.assertRaisesRegex(ValueError, "comparison student/base mismatch"):
+            self.parse()

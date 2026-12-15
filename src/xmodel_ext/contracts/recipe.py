@@ -141,6 +141,111 @@ def native_parameter(name,value):
     else:
         require(False,"unregistered parameter")
 
+def validate_relationships(value, resolved=None, records=None):
+    """Resolve semantic lineage through typed edges, never caller-chosen IDs.
+
+    This is a static/plan check, not authentication of actual worker receipts.
+    """
+    stages = {s["id"]: s for s in value["stages"]}
+    ports = value["inputs"]
+
+    def producer(ref, capability, output):
+        kind, sid, name = ref.split(".")
+        require(kind == "stage" and name == output and
+                stages[sid]["capability"] == capability, "unexpected lineage producer")
+        return stages[sid]
+
+    def external(ref, expected):
+        parts = ref.split(".")
+        require(len(parts) == 2 and parts[0] == "input" and
+                compatible(parse_port(ports[parts[1]]), expected),
+                "unresolved or ambiguous external lineage")
+        return parts[1]
+
+    def score(ref):
+        return producer(ref, "evaluation.generate_score", "report")
+
+    def controls_equal(a, b):
+        if resolved is not None:
+            aa = {k: resolved[v[6:]] for k, v in a.get("parameters", {}).items()}
+            bb = {k: resolved[v[6:]] for k, v in b.get("parameters", {}).items()}
+            require(aa == bb, "mismatched resolved controls")
+
+    def eval_equal(a, b):
+        require(a["inputs"]["data"] == b["inputs"]["data"] and
+                a["inputs"]["protocol"] == b["inputs"]["protocol"],
+                "mismatched evaluation manifest/protocol")
+        controls_equal(a, b)
+
+    def qualification(q):
+        qi = q["inputs"]
+        teacher, baseline = score(qi["teacher"]), score(qi["baseline"])
+        ti, bi = teacher["inputs"], baseline["inputs"]
+        teacher_key = external(ti["model"], TEACHER)
+        student_key = external(bi["model"], STUDENT)
+        dev_key = external(ti["data"], DEV)
+        protocol_key = external(qi["protocol"], PROTOCOL)
+        selection_key = external(qi["selection"], port("SelectionReceipt"))
+        eval_equal(teacher, baseline)
+        require(ti["protocol"] == qi["protocol"], "qualification protocol mismatch")
+        if records is not None:
+            s = records[selection_key]
+            require(s.teacher_digest == records[teacher_key].content_digest and
+                    s.student_digest == records[student_key].content_digest and
+                    s.dev_manifest_digest == records[dev_key].manifest_digest and
+                    s.protocol_digest == records[protocol_key].protocol_digest,
+                    "selection identity mismatch")
+        return teacher, baseline
+
+    def generation(g):
+        gi = g["inputs"]
+        q = producer(gi["qualification"], "evaluation.teacher_qualification", "qualification")
+        teacher, baseline = qualification(q)
+        require(gi["teacher"] == teacher["inputs"]["model"],
+                "generation teacher differs from qualified teacher")
+        return teacher, baseline
+
+    def match(m):
+        mi = m["inputs"]
+        g = producer(mi["raw"], "generation.teacher_response", "raw")
+        teacher, baseline = generation(g)
+        require(mi["fit"] == g["inputs"]["fit"] and
+                mi["protocol"] == baseline["inputs"]["protocol"],
+                "matched FIT/protocol lineage mismatch")
+        return teacher, baseline
+
+    for stage in stages.values():
+        cap_id = stage["capability"]
+        si = stage["inputs"]
+        if cap_id == "evaluation.teacher_qualification":
+            qualification(stage)
+        elif cap_id == "generation.teacher_response":
+            generation(stage)
+        elif cap_id == "data.match_supervision":
+            match(stage)
+        elif cap_id == "evaluation.compare":
+            reference = producer(si["reference_training"], "training.lora_sft", "receipt")
+            candidate = producer(si["candidate_training"], "training.lora_sft", "receipt")
+            ri, ci = reference["inputs"], candidate["inputs"]
+            require(reference["id"] != candidate["id"], "comparison requires distinct training arms")
+            budget = producer(si["budget"], "data.match_supervision", "budget")
+            prefix = "stage." + budget["id"] + "."
+            require(ri["budget"] == ci["budget"] == si["budget"] and
+                    ri["data"] == prefix + "reference" and ci["data"] == prefix + "teacher",
+                    "comparison arms must consume the same matched budget and correct FIT views")
+            require(ri["student"] == ci["student"], "comparison student/base mismatch")
+            controls_equal(reference, candidate)
+            teacher, baseline = match(budget)
+            require(si["teacher"] == "stage." + teacher["id"] + ".report" and
+                    si["base"] == "stage." + baseline["id"] + ".report" and
+                    ri["student"] == baseline["inputs"]["model"],
+                    "comparison baseline/teacher selection lineage mismatch")
+            for arm, score_port in ((reference, "reference"), (candidate, "candidate")):
+                report = score(si[score_port])
+                require(report["inputs"]["model"] == "stage." + arm["id"] + ".model",
+                        "comparison score-to-training lineage mismatch")
+                eval_equal(baseline, report)
+
 def validate_graph(value):
     fields(value,("schema_version","recipe_id","revision","title","objective","method_refs","inputs","parameters","stages","execution"),
            ("status","notes"))
@@ -211,6 +316,7 @@ def validate_graph(value):
         order.extend(ready)
         for k in ready: del pending[k]
         for v in pending.values(): v.difference_update(ready)
+    validate_relationships(value)
     return tuple(order)
 
 @dataclass(frozen=True, slots=True)
@@ -243,6 +349,7 @@ class RecipeDefinition:
             result[key]=v
         for stage in value["stages"]:
             for name,ref in stage.get("parameters",{}).items(): native_parameter(name,result[ref[6:]])
+        validate_relationships(value, resolved=result)
         return result
     def clone(self, revision, overrides):
         value=loads(self.canonical_json)
@@ -273,14 +380,6 @@ class RecipeDefinition:
             if isinstance(actual, EvaluationProtocol):
                 require(actual.role=="DEV_SELECTION","research recipe requires DEV protocol")
             identities[key]=record_identity(actual)
-        # A built-in selection must bind actual selected input identity; service provenance remains separate.
-        if {"teacher","student","dev","evaluation_protocol","selection"} <= inputs.keys():
-            s=inputs["selection"]
-            require(isinstance(s,SelectionReceipt) and isinstance(inputs["teacher"],ModelRef)
-                    and isinstance(inputs["student"],ModelRef) and isinstance(inputs["dev"],DatasetManifest)
-                    and isinstance(inputs["evaluation_protocol"],EvaluationProtocol)
-                    and s.teacher_digest==inputs["teacher"].content_digest
-                    and s.student_digest==inputs["student"].content_digest
-                    and s.dev_manifest_digest==inputs["dev"].manifest_digest
-                    and s.protocol_digest==inputs["evaluation_protocol"].protocol_digest,"selection identity mismatch")
-        return RunSpec.create(project_id,namespace,self.identity,identities,adapters,self.resolve_parameters(overrides))
+        parameters = self.resolve_parameters(overrides)
+        validate_relationships(value, resolved=parameters, records=inputs)
+        return RunSpec.create(project_id,namespace,self.identity,identities,adapters,parameters)
