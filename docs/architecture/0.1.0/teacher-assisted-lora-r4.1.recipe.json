@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "recipe_id": "teacher-assisted-lora",
+  "revision": "1.1.0",
+  "status": "DESIGN_EXAMPLE_NOT_EXECUTABLE",
+  "title": "教师辅助领域 LoRA 特化",
+  "objective": "domain_specialization",
+  "method_refs": [
+    "R01",
+    "R02"
+  ],
+  "inputs": {
+    "teacher": {
+      "type": "ModelRef",
+      "role": "teacher"
+    },
+    "student": {
+      "type": "ModelRef",
+      "role": "student"
+    },
+    "fit": {
+      "type": "DatasetManifest",
+      "role": "FIT",
+      "view": "FIT_SOURCE_MANIFEST"
+    },
+    "dev": {
+      "type": "DatasetManifest",
+      "role": "DEV_SELECTION",
+      "view": "DEV_SELECTION_EVAL_ONLY"
+    },
+    "evaluation_protocol": {
+      "type": "EvaluationProtocol"
+    },
+    "selection": {
+      "type": "SelectionReceipt"
+    }
+  },
+  "parameters": {
+    "rank": {
+      "type": "integer",
+      "default": 8,
+      "minimum": 1,
+      "maximum": 64
+    },
+    "learning_rate": {
+      "type": "number",
+      "default": 0.0001,
+      "exclusiveMinimum": 0
+    },
+    "max_steps": {
+      "type": "integer",
+      "minimum": 1,
+      "required": true
+    },
+    "max_new_tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "required": true
+    }
+  },
+  "stages": [
+    {
+      "id": "baseline",
+      "capability": "evaluation.generate_score",
+      "tool_group": "METRIC",
+      "inputs": {
+        "model": "input.student",
+        "data": "input.dev",
+        "protocol": "input.evaluation_protocol"
+      },
+      "outputs": {
+        "report": "EvaluationReport"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      }
+    },
+    {
+      "id": "teacher_baseline",
+      "capability": "evaluation.generate_score",
+      "tool_group": "METRIC",
+      "inputs": {
+        "model": "input.teacher",
+        "data": "input.dev",
+        "protocol": "input.evaluation_protocol"
+      },
+      "outputs": {
+        "report": "EvaluationReport"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      }
+    },
+    {
+      "id": "teacher_qualify",
+      "capability": "evaluation.teacher_qualification",
+      "tool_group": "METRIC",
+      "inputs": {
+        "teacher": "stage.teacher_baseline.report",
+        "baseline": "stage.baseline.report",
+        "protocol": "input.evaluation_protocol",
+        "selection": "input.selection"
+      },
+      "outputs": {
+        "qualification": "TeacherQualificationReceipt"
+      }
+    },
+    {
+      "id": "generate",
+      "capability": "generation.teacher_response",
+      "tool_group": "GEN",
+      "inputs": {
+        "teacher": "input.teacher",
+        "fit": "input.fit",
+        "qualification": "stage.teacher_qualify.qualification"
+      },
+      "outputs": {
+        "raw": "GeneratedDataset"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      },
+      "input_view": {
+        "fit": "FIT_PROMPTS_ONLY"
+      }
+    },
+    {
+      "id": "match",
+      "capability": "data.match_supervision",
+      "tool_group": "DATA",
+      "inputs": {
+        "raw": "stage.generate.raw",
+        "fit": "input.fit",
+        "protocol": "input.evaluation_protocol"
+      },
+      "outputs": {
+        "reference": "DatasetManifest",
+        "teacher": "DatasetManifest",
+        "budget": "MatchedBudgetPlan"
+      }
+    },
+    {
+      "id": "reference_sft",
+      "capability": "training.lora_sft",
+      "tool_group": "SFT",
+      "inputs": {
+        "student": "input.student",
+        "data": "stage.match.reference",
+        "budget": "stage.match.budget"
+      },
+      "outputs": {
+        "model": "ModelArtifact",
+        "receipt": "TrainingReceipt"
+      },
+      "parameters": {
+        "rank": "param.rank",
+        "learning_rate": "param.learning_rate",
+        "max_steps": "param.max_steps"
+      }
+    },
+    {
+      "id": "teacher_sft",
+      "capability": "training.lora_sft",
+      "tool_group": "SFT",
+      "inputs": {
+        "student": "input.student",
+        "data": "stage.match.teacher",
+        "budget": "stage.match.budget"
+      },
+      "outputs": {
+        "model": "ModelArtifact",
+        "receipt": "TrainingReceipt"
+      },
+      "parameters": {
+        "rank": "param.rank",
+        "learning_rate": "param.learning_rate",
+        "max_steps": "param.max_steps"
+      }
+    },
+    {
+      "id": "score_reference",
+      "capability": "evaluation.generate_score",
+      "tool_group": "METRIC",
+      "inputs": {
+        "model": "stage.reference_sft.model",
+        "data": "input.dev",
+        "protocol": "input.evaluation_protocol"
+      },
+      "outputs": {
+        "report": "EvaluationReport"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      }
+    },
+    {
+      "id": "score_teacher",
+      "capability": "evaluation.generate_score",
+      "tool_group": "METRIC",
+      "inputs": {
+        "model": "stage.teacher_sft.model",
+        "data": "input.dev",
+        "protocol": "input.evaluation_protocol"
+      },
+      "outputs": {
+        "report": "EvaluationReport"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      }
+    },
+    {
+      "id": "compare",
+      "capability": "evaluation.compare",
+      "tool_group": "METRIC",
+      "inputs": {
+        "base": "stage.baseline.report",
+        "teacher": "stage.teacher_baseline.report",
+        "reference": "stage.score_reference.report",
+        "candidate": "stage.score_teacher.report",
+        "reference_training": "stage.reference_sft.receipt",
+        "candidate_training": "stage.teacher_sft.receipt",
+        "budget": "stage.match.budget"
+      },
+      "outputs": {
+        "report": "ComparisonReport"
+      }
+    },
+    {
+      "id": "export",
+      "capability": "model.export_reload",
+      "tool_group": "SFT",
+      "inputs": {
+        "model": "stage.teacher_sft.model",
+        "comparison": "stage.compare.report"
+      },
+      "outputs": {
+        "artifact": "ModelArtifact",
+        "receipt": "ExportReceipt"
+      }
+    }
+  ],
+  "execution": {
+    "gpu_policy": "serial_resource_admission",
+    "acquisition_policy": "NEVER",
+    "on_error": "stop_affected_dependents",
+    "approval": "explicit_run",
+    "resume": "verified_stage_or_native_checkpoint"
+  },
+  "notes": [
+    "Design only, capability IDs/port schemas proposed. Qualification receipt and FIT prompt view are enforced at runtime, not caller-supplied claims. Model evaluation accepts ModelRef or ModelArtifact.",
+    "Matched FIT source groups and budgets before either arm; teacher qualification gates generation. Final independent EVAL/RETENTION outside DEV recipe.",
+    "Export research candidate, not release or adoption."
+  ]
+}
