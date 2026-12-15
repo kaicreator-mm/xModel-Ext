@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ...contracts import (DatasetManifest, EvaluationProtocol, GeneratedDataset,
                           MatchedBudgetPlan, ModelRef, canonical, digest, loads,
-                          require, ROLES)
+                          require, ROLES, record_identity)
 from ...contracts.identity import namespace, sha256
 from .._legacy_jsonl import read_rows, check_data, normalized
 
@@ -154,6 +154,8 @@ def match_supervision(fit, generated, raw_rows, protocol, student, controls):
     require(type(raw_rows) is list and generated.artifact_digest == digest(raw_rows),
             "generated artifact digest mismatch")
     source = fit.rows
+    require(all(r.get("origin") != "selected_teacher" for r in source),
+            "reference FIT cannot contain selected-teacher supervision")
     ids = {r["id"] for r in source}
     require(len(ids) == len(source), "duplicate FIT identity")
     by_id = {}
@@ -183,11 +185,13 @@ def match_supervision(fit, generated, raw_rows, protocol, student, controls):
               "matched_groups": len({r["group"] for r in retained}),
               "exclusions": exclusions, "data_admission": "UNKNOWN",
               "qualification": "DECLARED_NOT_AUTHENTICATED",
-              "protocol_digest": protocol.protocol_digest}
+              "protocol_digest": protocol.protocol_digest,
+              "generated_receipt_digest": record_identity(generated),
+              "controls": loads(canonical(controls).decode())}
     if not retained:
         return {"state": "INCOMPARABLE", "report": report, "budget": None,
                 "reference": None, "teacher": None}
-    common = digest({"fit": fit.manifest.manifest_digest, "generated": generated.artifact_digest,
+    common = digest({"fit": fit.manifest.manifest_digest, "generated": record_identity(generated),
                      "protocol": protocol.protocol_digest, "ids": [r["id"] for r in retained],
                      "exclusions": exclusions})
     reference = DataView.create(ns, "FIT", "FIT_MATCHED_REFERENCE", common, retained)

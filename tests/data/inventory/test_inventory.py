@@ -109,3 +109,15 @@ class InventoryTests(unittest.TestCase):
     def test_invalid_controls(self):
         self.controls["rank"]=0
         with self.assertRaises(ValueError): self.match([])
+
+    def test_reference_fit_not_teacher_generated(self):
+        self.rows[0]["origin"]="selected_teacher"
+        with self.assertRaisesRegex(ValueError,"reference FIT cannot"):
+            self.match([dict(id="a",status="COMPLETE",text="teacher")])
+
+    def test_match_binds_teacher_qualification_lineage(self):
+        raw=[dict(id="c",status="COMPLETE",text="C")]
+        a=self.match(raw)
+        b=self.match(raw,change={"qualification_digest":"b"*64})
+        self.assertNotEqual(a["budget"].common_fit_digest,b["budget"].common_fit_digest)
+        self.assertEqual(a["report"]["controls"],self.controls)
