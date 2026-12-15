@@ -1,0 +1,2 @@
+# xModel-Ext Web
+Local browser shell (U01). Node 22.12+ or 24; from apps/web: npm ci, npm test, npm run build, npm run dev. Browser API seam (candidate for W01 integration): GET /api/v1/workspace => {projects,resources,capabilities}, POST /api/v1/projects {name,domain} => {id,name,domain}. Same-origin only; no automatic acquisition, fabricated runs or mock service fallback. Dev server without backend shows connection error. W01 owns service and U02 owns actual browser end-to-end composition. Frontend lock owned here; no Python manifest changes.
