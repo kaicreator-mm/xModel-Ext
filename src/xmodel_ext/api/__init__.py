@@ -24,6 +24,10 @@ class DataPreview(LocalPath):
     limit:int=Field(default=20,ge=0,le=100)
 
 
+class FixtureRun(StrictBody):
+    request_key:str=Field(min_length=1,max_length=128)
+
+
 class RecipeInput(StrictBody):
     raw:str|None=None
     revision:str|None=None
@@ -36,7 +40,8 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.middleware("http")
     async def origin_guard(request:Request,call_next):
         host=request.headers.get("host","")
-        hostname=urlsplit("//"+host).hostname
+        try: hostname=urlsplit("//"+host).hostname
+        except ValueError: return JSONResponse({"detail":"host not allowed"},status_code=403)
         normalized="[::1]" if hostname=="::1" else hostname
         if normalized not in allowed_hosts:
             return JSONResponse({"detail":"host not allowed"},status_code=403)
@@ -79,5 +84,12 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def default_recipe():return service.recipe()
     @app.post("/api/v1/recipes/validate")
     def validate_recipe(body:RecipeInput):return service.recipe(body.raw,revision=body.revision,overrides=body.overrides)
+
+    @app.post("/api/v1/projects/{project_id}/engineering-fixture")
+    def run_fixture(project_id:str,body:FixtureRun):return service.run_fixture(project_id,body.request_key)
+    @app.get("/api/v1/runs/{run_id}")
+    def run_status(run_id:str):return service.run_status(run_id)
+    @app.post("/api/v1/runs/{run_id}/cancel")
+    def cancel(run_id:str,body:StrictBody):return service.cancel_run(run_id)
 
     return app

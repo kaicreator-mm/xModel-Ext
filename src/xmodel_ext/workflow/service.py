@@ -55,3 +55,20 @@ class ApplicationService:
         if revision is not None: recipe=recipe.clone(revision,overrides or {})
         return {"recipe":loads(recipe.canonical_json),"identity":recipe.identity,
                 "order":recipe.order,"runnable":False,"qualification":"PENDING"}
+
+    def run_fixture(self,project_id,request_key):
+        from .fixture import execute_fixture
+        # Keep CPU fixture execution explicit; no automatic background worker.
+        import importlib.util
+        from .state import StateConflict
+        if any(importlib.util.find_spec(n) is None for n in ("torch","transformers","trl","peft")):
+            raise StateConflict("native CPU runtime unavailable")
+        return execute_fixture(self,project_id,request_key)
+
+    def run_status(self,run_id):
+        self.store.reconcile()
+        return self.store.run(run_id)
+
+    def cancel_run(self,run_id):
+        self.store.request_cancel(run_id)
+        return self.store.run(run_id)
