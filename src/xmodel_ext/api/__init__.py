@@ -24,8 +24,14 @@ class DataPreview(LocalPath):
     limit:int=Field(default=20,ge=0,le=100)
 
 
-class FixtureRun(StrictBody):
+class FixturePlan(StrictBody):
+    raw:str|None=Field(default=None,max_length=1048576)
+    overrides:dict|None=None
+
+
+class FixtureRun(FixturePlan):
     request_key:str=Field(min_length=1,max_length=128)
+    expected_plan_id:str|None=None
 
 
 class RecipeInput(StrictBody):
@@ -85,10 +91,15 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/recipes/validate")
     def validate_recipe(body:RecipeInput):return service.recipe(body.raw,revision=body.revision,overrides=body.overrides)
 
+    @app.post("/api/v1/projects/{project_id}/engineering-fixture/plan")
+    def fixture_plan(project_id:str,body:FixturePlan):return service.fixture_plan(project_id,body.raw,body.overrides)
     @app.post("/api/v1/projects/{project_id}/engineering-fixture")
-    def run_fixture(project_id:str,body:FixtureRun):return service.run_fixture(project_id,body.request_key)
+    def run_fixture(project_id:str,body:FixtureRun):
+        return service.run_fixture(project_id,body.request_key,body.raw,body.overrides,body.expected_plan_id)
     @app.get("/api/v1/runs/{run_id}")
     def run_status(run_id:str):return service.run_status(run_id)
+    @app.get("/api/v1/runs/{run_id}/stages/{stage_id}")
+    def stage_result(run_id:str,stage_id:str):return service.stage_result(run_id,stage_id)
     @app.post("/api/v1/runs/{run_id}/cancel")
     def cancel(run_id:str,body:StrictBody):return service.cancel_run(run_id)
 

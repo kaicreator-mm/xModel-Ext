@@ -9,13 +9,14 @@ import importlib.metadata as metadata
 import os
 from uuid import uuid4
 
-from ..contracts import (ModelRef, SelectionReceipt, StageReceipt, digest, canonical,
+from ..contracts import (ModelRef, ModelArtifact, RecipeDefinition, SelectionReceipt, StageReceipt, digest, canonical,
                          loads, record_identity, require, teacher_assisted_lora)
 from ..data.inventory import import_jsonl, role_view, fit_prompts, match_supervision
 from ..data.generation import GenerationRequest, TransformersAdapter, teacher_responses
 from ..evaluation.directional import protocol_for, score, teacher_qualification, compare
 from ..adapters.training import TrainingSpec, train_cpu, reload_cpu, trainable_layout_digest
 from .state import StateConflict
+from .engine import Value, StageResult, run_graph
 
 
 def _model_digest(model):
@@ -37,7 +38,7 @@ def _plain(value):
     return value
 
 
-def _fixture_inputs():
+def _fixture_inputs(rank,learning_rate,max_steps):
     import torch
     from tokenizers import Tokenizer
     from tokenizers.models import WordLevel
@@ -72,13 +73,13 @@ def _fixture_inputs():
     student=student_base()
     tr=ModelRef("fixture-teacher",_model_digest(teacher),tok_digest,"teacher")
     sr=ModelRef("fixture-student",_model_digest(student),tok_digest,"student")
-    probe=get_peft_model(student_base(),LoraConfig(r=4,lora_alpha=8,lora_dropout=0,bias="none",
+    probe=get_peft_model(student_base(),LoraConfig(r=rank,lora_alpha=rank*2,lora_dropout=0,bias="none",
                          target_modules=["q_proj","v_proj"],task_type="CAUSAL_LM"))
-    controls={"seed":42,"rank":4,"learning_rate":.0001,"max_steps":4,
+    controls={"seed":42,"rank":rank,"learning_rate":learning_rate,"max_steps":max_steps,
               "trainable_parameters_digest":trainable_layout_digest(probe),"token_tolerance":0,"update_tolerance":0}
     versions={n:metadata.version(n) for n in ("torch","transformers","tokenizers","datasets","peft","trl","sacrebleu")}
     def route(ref):
-        return digest({"model":record_identity(ref),"versions":versions,"device":"cpu","renderer":"fixture-space-v1"})
+        return digest({"model":record_identity(ref),"versions":versions,"device":"cpu","renderer":"fixture-space-v2"})
     return teacher,student,student_base,tok,tr,sr,controls,versions,route
 
 
@@ -89,58 +90,87 @@ def _rows():
              "target":"dev_target","origin":"synthetic_fixture"}]
 
 
-def execute_fixture(service,project_id,request_key):
-    """Explicit synchronous bounded CPU run. No user-supplied executable plans."""
+def _prepare(service,project_id,raw=None,overrides=None):
     service.store.project(project_id)
-    # Reject unavailable native dependencies without inventing a successful run.
-    teacher,student,student_base,tok,tr,sr,controls,versions,route=_fixture_inputs()
+    recipe=teacher_assisted_lora() if raw is None else RecipeDefinition.from_json(raw)
+    definition=loads(recipe.canonical_json)
+    require(len(definition["stages"])<=16,"engineering fixture stage limit")
+    overrides=({"max_steps":4,"max_new_tokens":4}|(overrides or {})) if raw is None else (overrides or {})
+    params=recipe.resolve_parameters(overrides)
+    stage_params=[(s["capability"],{k:params[v[6:]] for k,v in s.get("parameters",{}).items()}) for s in definition["stages"]]
+    train=[p for c,p in stage_params if c=="training.lora_sft"]
+    tc=train[0] if train else {"rank":4,"learning_rate":.0001,"max_steps":4}
+    require(all(p==tc for p in train),"fixture requires one matched training control set")
+    require(1<=tc["rank"]<=8 and 2<=tc["max_steps"]<=4 and 0<tc["learning_rate"]<=.01,
+            "engineering fixture training limits")
+    evaluation_limits={p["max_new_tokens"] for c,p in stage_params if c=="evaluation.generate_score"}
+    require(len(evaluation_limits)<=1,"fixture requires one evaluation token limit")
+    require(all(2<=p["max_new_tokens"]<=8 for _,p in stage_params if "max_new_tokens" in p),
+            "engineering fixture generation limits")
+    teacher,student,student_base,tok,tr,sr,controls,versions,route=_fixture_inputs(tc["rank"],tc["learning_rate"],tc["max_steps"])
     fixture_root=service.root/"engineering-fixture"
     fixture_root.mkdir(exist_ok=True)
     require(not fixture_root.is_symlink(),"invalid fixture directory")
-    rows=_rows()
-    data_file=fixture_root/(digest(rows)+".jsonl")
+    rows=_rows();data_file=fixture_root/(digest(rows)+".jsonl")
     content="".join(canonical(r).decode()+"\n" for r in rows)
     try:
-        with data_file.open("x",encoding="utf-8") as f:
-            f.write(content);f.flush();os.fsync(f.fileno())
+        with data_file.open("x",encoding="utf-8") as f:f.write(content);f.flush();os.fsync(f.fileno())
     except FileExistsError:
         require(not data_file.is_symlink() and data_file.read_text()==content,"fixture data drift")
     inventory=import_jsonl(data_file,"engineering_fixture")
     fit,dev=role_view(inventory,"FIT"),role_view(inventory,"DEV_SELECTION")
     protocol=protocol_for("DEV_SELECTION",{"task":"synthetic exact token mapping","metric":"chrfpp",
                        "completion":"EOS nonempty","severity":"exact synthetic oracle","min_margin":1,
-                       "completion_floor":1,"severe_ceiling":0,"max_new_tokens":4})
+                       "completion_floor":1,"severe_ceiling":0,"max_new_tokens":next(iter(evaluation_limits),4)})
     selected=SelectionReceipt("engineering_fixture",tr.content_digest,sr.content_digest,
                     protocol.protocol_digest,digest({"teacher":route(tr),"student":route(sr)}),
                     dev.manifest.manifest_digest)
-    recipe=teacher_assisted_lora()
-    stages={s["id"]:s for s in loads(recipe.canonical_json)["stages"]}
-    adapters={s["capability"]:digest(versions) for s in stages.values()}
-    plan=recipe.build_plan(project_id,"engineering_fixture",
-                {"teacher":tr,"student":sr,"fit":fit.manifest,"dev":dev.manifest,
-                 "evaluation_protocol":protocol,"selection":selected},adapters,
-                {"rank":4,"learning_rate":.0001,"max_steps":4,"max_new_tokens":4})
+    inputs={}
+    for k,p in definition["inputs"].items():
+        t=p["type"];role=p.get("role");view=p.get("view")
+        if t=="ModelRef":
+            inputs[k]=Value(tr,teacher) if role=="teacher" else Value(sr,student)
+        elif t=="DatasetManifest":
+            if role=="FIT" and view=="FIT_SOURCE_MANIFEST":inputs[k]=Value(fit.manifest,fit)
+            elif role=="DEV_SELECTION" and view=="DEV_SELECTION_EVAL_ONLY":inputs[k]=Value(dev.manifest,dev)
+            else:raise ValueError("fixture does not supply requested data view")
+        elif t=="EvaluationProtocol":inputs[k]=Value(protocol)
+        elif t=="SelectionReceipt":inputs[k]=Value(selected)
+        else:raise ValueError("fixture input unavailable")
+    adapters={s["capability"]:digest({"runtime":versions,"fixture_adapter":"w01-graph-v2","capability":s["capability"]})
+              for s in definition["stages"]}
+    plan=recipe.build_plan(project_id,"engineering_fixture",{k:v.record for k,v in inputs.items()},adapters,params)
     service.store.save_plan(plan,executable=True)
+    return recipe,plan,inputs,student_base,tok,tr,sr,selected,controls,route
+
+
+def prepare_fixture(service,project_id,raw=None,overrides=None):
+    recipe,plan,*_=_prepare(service,project_id,raw,overrides)
+    return {"plan_id":plan.identity,"namespace":plan.namespace,"recipe_digest":recipe.identity,
+            "stages":recipe.order,"parameters":loads(plan.parameters_json),"state":"READY",
+            "scope":"engineering_fixture","application_runnable":False}
+
+
+def execute_fixture(service,project_id,request_key,raw=None,overrides=None,expected_plan_id=None):
+    """Explicit synchronous bounded CPU execution through the shared typed graph."""
+    recipe,plan,inputs,student_base,tok,tr,sr,selected,controls,route=_prepare(service,project_id,raw,overrides)
+    require(expected_plan_id is None or expected_plan_id==plan.identity,"prepared plan identity changed")
     run=service.store.start(plan.identity,request_key);rid=run["id"]
     if run["state"]!="QUEUED":return service.store.run(rid)
     owner=uuid4().hex
     generation=service.store.claim(rid,owner,ttl=300)
     root=service.root/"runs"/rid
-    receipts={}
     def check():
         if service.store.cancelled(rid,owner,generation):raise StateConflict("cancel requested")
         service.store.heartbeat(rid,owner,generation,ttl=300)
-    def commit(stage,value):
+    def persist(stage,input_digest,version,upstream,identities,result):
         check()
-        definition=stages[stage]
-        upstream=tuple(receipts[r.split(".")[1]].identity for r in definition["inputs"].values()
-                       if r.startswith("stage."))
-        input_digest=digest({"plan":plan.identity,"stage":definition,"upstream":upstream})
-        raw=canonical(_plain(value))
+        raw=canonical(_plain({**result.evidence,"output_identities":identities,
+                               "outputs":{k:v.record for k,v in result.outputs.items()}}))
         path=root/"stages"/(stage+".json")
         with path.open("xb") as f:f.write(raw);f.flush();os.fsync(f.fileno())
         artifact=hashlib.sha256(raw).hexdigest()
-        receipt=StageReceipt(plan.identity,plan.namespace,stage,input_digest,adapters[definition["capability"]],
+        receipt=StageReceipt(plan.identity,plan.namespace,stage,input_digest,version,
                              upstream,(artifact,),"COMPLETE")
         stored={"path":str(path.relative_to(root)),"sha256":artifact,"bytes":len(raw),
                 "stage_receipt":asdict(receipt),"receipt_digest":receipt.identity}
@@ -148,74 +178,85 @@ def execute_fixture(service,project_id,request_key):
             p=(root/x["path"]).resolve(strict=True)
             return p.is_relative_to(root.resolve()) and p.is_file() and p.stat().st_size==x["bytes"] and hashlib.sha256(p.read_bytes()).hexdigest()==x["sha256"]
         service.store.stage(rid,owner,generation,stage,stored,verify_artifact=verify)
-        receipts[stage]=receipt
-    def infer_score(model,ref,stage):
-        check()
-        adapter=TransformersAdapter(model,tok,ref,route(ref))
-        outputs=[adapter.generate(GenerationRequest(ref,route(ref),r["id"],_render(r),4)) for r in dev.rows]
-        by={r["id"]:r for r in dev.rows}
-        labels={o["id"]:"CLEAR" if o["status"]=="COMPLETE" and o["text"].strip()==by[o["id"]]["target"] else "SEVERE" for o in outputs}
-        value=score(dev.manifest,dev.rows,dev.source_digest,protocol,ref.content_digest,outputs,
-                    route_digest=route(ref),controls={"max_new_tokens":4,"do_sample":False},severe_labels=labels)
-        commit(stage,{"receipt":value.receipt,"report":value.report})
-        return value
+        return receipt.identity
     def fresh_base():
         m=student_base()
         require(_model_digest(m)==sr.content_digest,"student content drift")
         return m
-    try:
-        root.mkdir(parents=True,exist_ok=False)
-        (root/"stages").mkdir()
-        base=infer_score(student,sr,"baseline")
-        ts=infer_score(teacher,tr,"teacher_baseline")
-        q,qr=teacher_qualification(ts,base,selected,min_margin=1,completion_floor=1,severe_ceiling=0)
-        commit("teacher_qualify",{"receipt":q,"report":qr})
-        require(q.qualified,"synthetic teacher route did not meet declared fixture policy")
-        gen=TransformersAdapter(teacher,tok,tr,route(tr))
-        generated,raw=teacher_responses(fit_prompts(fit),tr,q,selected,
-                teacher_route_digest=route(tr),student_route_digest=route(sr),
-                infer=gen.generate,render_prompt=_render,max_new_tokens=4)
-        commit("generate",{"receipt":generated,"rows":raw})
-        matched=match_supervision(fit,generated,raw,protocol,sr,controls)
-        commit("match",{"state":matched["state"],"report":matched["report"],"budget":matched["budget"]})
-        require(matched["state"]=="MATCHED_PLAN","fixture matched data missing")
-        training={};specs={}
-        for arm,stage in (("reference","reference_sft"),("teacher","teacher_sft")):
-            check()
-            spec=TrainingSpec(sr,matched["budget"],matched[arm],arm,canonical(controls).decode(),("q_proj","v_proj"),32)
-            specs[arm]=spec
-            first=train_cpu(spec,fresh_base(),tok,root/arm,render_prompt=_render,stop_at=2)
-            require(first["state"]=="PAUSED","native pause mismatch")
-            check()
-            final=train_cpu(spec,fresh_base(),tok,root/arm,render_prompt=_render,resume_step=2)
-            training[arm]=final
-            commit(stage,{"phase1":first,"phase2":final})
+    def loaded(value):
+        if isinstance(value.record,ModelRef):
+            require(_model_digest(value.payload)==value.record.content_digest,"loaded model identity changed")
+            return value.payload,value.record
         from peft import PeftModel
         from ..adapters.training import _files
-        scores={}
-        for arm,stage in (("reference","score_reference"),("teacher","score_teacher")):
-            t=training[arm]
-            require(digest(_files(t["export"]))==t["artifact_digest"],"export content changed")
-            model=PeftModel.from_pretrained(fresh_base(),t["export"],is_trainable=False,local_files_only=True).eval()
-            ref=ModelRef("fixture-"+arm,t["artifact_digest"],sr.tokenizer_digest,"student")
-            scores[arm]=infer_score(model,ref,stage)
-        comparison,report=compare(base,ts,scores["reference"],scores["teacher"],
-             training["reference"]["training_receipt"],training["teacher"]["training_receipt"],
-             matched["budget"],controls,reference_actual_controls=training["reference"]["actual_controls"],
-             candidate_actual_controls=training["teacher"]["actual_controls"])
-        commit("compare",{"receipt":comparison,"report":report})
-        require(comparison.comparable,"fixture comparison budget mismatch")
-        ex,er=reload_cpu(specs["teacher"],fresh_base(),tok,training["teacher"]["export"],
-                         "fit_src",training["teacher"]["artifact_digest"])
-        commit("export",{"receipt":ex,"report":er,"scientific_adoption":"NOT_DETERMINED",
-                         "namespace":"engineering_fixture"})
-        require(set(receipts)==set(recipe.order),"incomplete recipe execution")
+        t=value.payload["training"]
+        require(digest(_files(t["export"]))==value.record.artifact_digest,"export content changed")
+        model=PeftModel.from_pretrained(fresh_base(),t["export"],is_trainable=False,local_files_only=True).eval()
+        return model,ModelRef("fixture-adapter",value.record.artifact_digest,sr.tokenizer_digest,"student")
+    def score_handler(stage,v,p):
+        model,ref=loaded(v["model"]);dev=v["data"].payload;protocol=v["protocol"].record
+        adapter=TransformersAdapter(model,tok,ref,route(ref))
+        outputs=[adapter.generate(GenerationRequest(ref,route(ref),r["id"],_render(r),p["max_new_tokens"])) for r in dev.rows]
+        by={r["id"]:r for r in dev.rows}
+        labels={o["id"]:"CLEAR" if o["status"]=="COMPLETE" and o["text"].strip()==by[o["id"]]["target"] else "SEVERE" for o in outputs}
+        value=score(dev.manifest,dev.rows,dev.source_digest,protocol,ref.content_digest,outputs,
+                    route_digest=route(ref),controls={"max_new_tokens":p["max_new_tokens"],"do_sample":False},severe_labels=labels)
+        return StageResult({"report":Value(value.receipt,value)},{"receipt":value.receipt,"report":value.report})
+    def qualify_handler(stage,v,p):
+        q,report=teacher_qualification(v["teacher"].payload,v["baseline"].payload,v["selection"].record,
+                                        min_margin=1,completion_floor=1,severe_ceiling=0)
+        # Keep a negative qualification as an actual completed evaluation; the
+        # generation adapter refuses to proceed on a nonpositive receipt.
+        return StageResult({"qualification":Value(q)},{"receipt":q,"report":report})
+    def generation_handler(stage,v,p):
+        model,ref=loaded(v["teacher"])
+        adapter=TransformersAdapter(model,tok,ref,route(ref))
+        generated,raw=teacher_responses(fit_prompts(v["fit"].payload),ref,v["qualification"].record,selected,
+                teacher_route_digest=route(ref),student_route_digest=route(sr),
+                infer=adapter.generate,render_prompt=_render,max_new_tokens=p["max_new_tokens"])
+        return StageResult({"raw":Value(generated,raw)},{"receipt":generated,"rows":raw})
+    def match_handler(stage,v,p):
+        m=match_supervision(v["fit"].payload,v["raw"].record,v["raw"].payload,v["protocol"].record,sr,controls)
+        require(m["state"]=="MATCHED_PLAN","fixture matched data missing")
+        return StageResult({"reference":Value(m["reference"].manifest,m["reference"]),
+                            "teacher":Value(m["teacher"].manifest,m["teacher"]),
+                            "budget":Value(m["budget"])},{"state":m["state"],"report":m["report"],"budget":m["budget"]})
+    def training_handler(stage,v,p):
+        require(all(p[k]==controls[k] for k in p),"native matched controls drift")
+        data=v["data"].payload;arm="reference" if data.manifest.view=="FIT_MATCHED_REFERENCE" else "teacher"
+        spec=TrainingSpec(v["student"].record,v["budget"].record,data,arm,canonical(controls).decode(),("q_proj","v_proj"),32)
+        pause=p["max_steps"]//2
+        first=train_cpu(spec,fresh_base(),tok,root/stage,render_prompt=_render,stop_at=pause)
+        require(first["state"]=="PAUSED","native pause mismatch")
+        check()
+        final=train_cpu(spec,fresh_base(),tok,root/stage,render_prompt=_render,resume_step=pause)
+        artifact=ModelArtifact(sr.content_digest,final["artifact_digest"],sr.tokenizer_digest)
+        return StageResult({"model":Value(artifact,{"training":final,"spec":spec}),
+                            "receipt":Value(final["training_receipt"],final["actual_controls"])},
+                           {"phase1":first,"phase2":final})
+    def compare_handler(stage,v,p):
+        c,report=compare(v["base"].payload,v["teacher"].payload,v["reference"].payload,v["candidate"].payload,
+             v["reference_training"].record,v["candidate_training"].record,v["budget"].record,controls,
+             reference_actual_controls=v["reference_training"].payload,candidate_actual_controls=v["candidate_training"].payload)
+        return StageResult({"report":Value(c,report)},{"receipt":c,"report":report})
+    def export_handler(stage,v,p):
+        require(v["comparison"].record.comparable,"fixture comparison budget mismatch")
+        t=v["model"].payload["training"]
+        ex,report=reload_cpu(v["model"].payload["spec"],fresh_base(),tok,t["export"],"fit_src",t["artifact_digest"])
+        return StageResult({"artifact":v["model"],"receipt":Value(ex)},
+                           {"receipt":ex,"report":report,"scientific_adoption":"NOT_DETERMINED","namespace":"engineering_fixture"})
+    handlers={"evaluation.generate_score":score_handler,"evaluation.teacher_qualification":qualify_handler,
+              "generation.teacher_response":generation_handler,"data.match_supervision":match_handler,
+              "training.lora_sft":training_handler,"evaluation.compare":compare_handler,
+              "model.export_reload":export_handler}
+    try:
+        root.mkdir(parents=True,exist_ok=False);(root/"stages").mkdir()
+        run_graph(recipe,plan,inputs,handlers,check=check,persist=persist)
         service.store.finish(rid,owner,generation,"COMPLETE","engineering fixture only")
     except Exception as exc:
         try:
             cancelled=service.store.cancelled(rid,owner,generation)
-            service.store.finish(rid,owner,generation,"CANCELLED" if cancelled else "FAILED",
-                                 type(exc).__name__+": "+str(exc)[:500])
+            service.store.finish(rid,owner,generation,"CANCELLED" if cancelled else "FAILED",type(exc).__name__+": "+str(exc)[:500])
         except StateConflict:
             service.store.reconcile()
     return service.store.run(rid)

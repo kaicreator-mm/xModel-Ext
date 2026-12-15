@@ -56,14 +56,35 @@ class ApplicationService:
         return {"recipe":loads(recipe.canonical_json),"identity":recipe.identity,
                 "order":recipe.order,"runnable":False,"qualification":"PENDING"}
 
-    def run_fixture(self,project_id,request_key):
-        from .fixture import execute_fixture
-        # Keep CPU fixture execution explicit; no automatic background worker.
+    @staticmethod
+    def _check_native_runtime():
         import importlib.util
         from .state import StateConflict
         if any(importlib.util.find_spec(n) is None for n in ("torch","transformers","trl","peft")):
             raise StateConflict("native CPU runtime unavailable")
-        return execute_fixture(self,project_id,request_key)
+
+    def fixture_plan(self,project_id,raw=None,overrides=None):
+        self._check_native_runtime()
+        from .fixture import prepare_fixture
+        return prepare_fixture(self,project_id,raw,overrides)
+
+    def run_fixture(self,project_id,request_key,raw=None,overrides=None,expected_plan_id=None):
+        self._check_native_runtime()
+        from .fixture import execute_fixture
+        return execute_fixture(self,project_id,request_key,raw,overrides,expected_plan_id)
+
+    def stage_result(self,run_id,stage_id):
+        import hashlib
+        row=self.store.run(run_id)
+        receipt=next((s["receipt"] for s in row["stages"] if s["stage_id"]==stage_id),None)
+        if receipt is None:raise KeyError("stage not found")
+        root=(self.root/"runs"/row["id"]).resolve(strict=True)
+        require(root.is_relative_to(self.root),"run root drift")
+        path=(root/receipt["path"]).resolve(strict=True)
+        require(path.is_relative_to(root) and path.is_file(),"stage artifact unavailable")
+        raw=path.read_bytes()
+        require(len(raw)==receipt["bytes"] and hashlib.sha256(raw).hexdigest()==receipt["sha256"],"stage artifact changed")
+        return {"stage_id":stage_id,"receipt":receipt,"result":loads(raw.decode())}
 
     def run_status(self,run_id):
         self.store.reconcile()
