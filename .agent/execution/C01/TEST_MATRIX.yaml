@@ -1,0 +1,8 @@
+{
+  "checks": [
+    "Python compile all changed source/tests",
+    "six R11 tests with SacreBLEU 2.6.0",
+    "contract tests: built-in, clone, second composition, invalid cycle/reference/type/role/parameter/script/duplicate/nonfinite/drift; namespace and registry fail-closed"
+  ],
+  "scope": "CPU fixtures; no real models"
+}

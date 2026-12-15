@@ -1,0 +1,2 @@
+# Independent review
+Verify exact source, immutable identity, supported schema and strict reference/type/role validation, explicit capability vs adapter qualification, namespace separation, R11 regression, no side-effect claim, package namespace compatibility and write-set.

@@ -1,0 +1,26 @@
+{
+  "pack_id": "v010-C01-50548064",
+  "task_id": "C01",
+  "repository": "kaicreator-mm/xModel-Ext",
+  "version": "0.1.0",
+  "base_sha": "50548064227ad298476c2686bba653e09ebe9c2c",
+  "task_pack_ref": "50548064227ad298476c2686bba653e09ebe9c2c:docs/architecture/0.1.0/R4_1_ACTIVATION_PREPARATION.md#c01-candidate-contract-first-ready-node-after-activation",
+  "branch": "task/v010-C01",
+  "parent_issue": "#10",
+  "agent_freedom": "F1_BOUNDED_IMPLEMENTATION",
+  "pinned_standard_revision": "933c4fd3e0e1b9f1a73ed6a9b552077baaf5376c",
+  "generated_by": "chatgpt-web:xmodel-r41-controller",
+  "generated_at": "2026-12-15T14:30:40.278Z",
+  "dependency_completion": [],
+  "core_artifacts": [
+    "MANIFEST.yaml",
+    "EXECUTION_CONTRACT.md",
+    "TEST_MATRIX.yaml",
+    "FAILURE_MATRIX.yaml",
+    "IMPLEMENTATION_MAP.md",
+    "REVIEW_CHECKLIST.md"
+  ],
+  "retention": "full-provenance",
+  "package_excluded": true,
+  "pack_state_at_generation": "PACK_CURRENT"
+}

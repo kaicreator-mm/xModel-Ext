@@ -1,0 +1,9 @@
+{
+  "failures": {
+    "missing_dependency": "use existing isolated CPU env or install exact permitted test dependency in isolated environment; otherwise report blocked",
+    "contract_failure": "repair within write set",
+    "architecture_conflict": "stop and route owning authority",
+    "stale_base": "stop and regenerate pack",
+    "unsupported_route": "remain unqualified"
+  }
+}

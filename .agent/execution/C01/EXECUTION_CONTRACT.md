@@ -1,0 +1,2 @@
+# C01
+Exact base 50548064227ad298476c2686bba653e09ebe9c2c; frozen binding 50548064227ad298476c2686bba653e09ebe9c2c:docs/architecture/0.1.0/R4_1_ACTIVATION_PREPARATION.md#c01-candidate-contract-first-ready-node-after-activation. CPU-only, F1. Implement immutable contracts and typed recipe graph, effective registry non-runnable until proof, migrate four R11 modules and preserve six regression tests. No CLI/manifest/lock, UI, model/data acquisition or GPU. No runtime qualification or product AC. Required independent contract review, actual pre-PR tests, no self-merge.

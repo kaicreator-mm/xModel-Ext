@@ -1,0 +1,2 @@
+# Exact migration
+R11 ad7dc07ef4c7ac0b4324538ed7af353f6e7afe4f; contracts.py -> contracts/legacy.py; models.py -> models/_legacy_metadata.py; data.py -> data/_legacy_jsonl.py; evaluation.py -> evaluation/_legacy_metrics.py; re-export legacy names. Correct parent imports, preserve tests/toolchain/test_core.py. New contracts under contracts/ and tests/contracts/. No changes outside frozen binding.
