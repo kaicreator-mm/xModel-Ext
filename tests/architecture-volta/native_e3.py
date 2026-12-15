@@ -275,13 +275,13 @@ def main():
         step = 2 if args.stage == "resume" else 4
         verify_checkpoint(args.run / "training" / f"checkpoint-{step}",
                           run_identity(args), step, True)
+    verify_assets(args.teacher if args.stage == "teacher" else args.student,
+                  model_spec("teacher" if args.stage == "teacher" else "student"))
     if args.stage != "teacher":
         from transformers import AutoTokenizer
         tok = AutoTokenizer.from_pretrained(args.student, local_files_only=True,
                                              trust_remote_code=False)
         identity_and_rows(args, tok)
-    verify_assets(args.teacher if args.stage == "teacher" else args.student,
-                  model_spec("teacher" if args.stage == "teacher" else "student"))
     torch = require_runtime()
     if args.stage == "teacher":
         generate_teacher(args, torch)
