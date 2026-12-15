@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "recipe_id": "teacher-assisted-lora",
+  "revision": "1.0.0",
+  "status": "DESIGN_EXAMPLE_NOT_EXECUTABLE",
+  "title": "教师辅助领域 LoRA 特化",
+  "objective": "domain_specialization",
+  "method_refs": [
+    "R01",
+    "R02"
+  ],
+  "inputs": {
+    "teacher": {
+      "type": "ModelRef",
+      "role": "teacher"
+    },
+    "student": {
+      "type": "ModelRef",
+      "role": "student"
+    },
+    "fit": {
+      "type": "DatasetManifest",
+      "role": "FIT"
+    },
+    "dev": {
+      "type": "DatasetManifest",
+      "role": "DEV_SELECTION"
+    },
+    "evaluation_protocol": {
+      "type": "EvaluationProtocol"
+    }
+  },
+  "parameters": {
+    "rank": {
+      "type": "integer",
+      "default": 8,
+      "minimum": 1,
+      "maximum": 64
+    },
+    "learning_rate": {
+      "type": "number",
+      "default": 0.0001,
+      "exclusiveMinimum": 0
+    },
+    "max_steps": {
+      "type": "integer",
+      "minimum": 1,
+      "required": true
+    },
+    "max_new_tokens": {
+      "type": "integer",
+      "minimum": 1,
+      "required": true
+    }
+  },
+  "stages": [
+    {
+      "id": "baseline",
+      "capability": "evaluation.generate_score",
+      "tool_group": "METRIC",
+      "inputs": {
+        "model": "input.student",
+        "data": "input.dev",
+        "protocol": "input.evaluation_protocol"
+      },
+      "outputs": {
+        "report": "EvaluationReport"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      }
+    },
+    {
+      "id": "teacher_baseline",
+      "capability": "evaluation.generate_score",
+      "tool_group": "METRIC",
+      "inputs": {
+        "model": "input.teacher",
+        "data": "input.dev",
+        "protocol": "input.evaluation_protocol"
+      },
+      "outputs": {
+        "report": "EvaluationReport"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      }
+    },
+    {
+      "id": "generate",
+      "capability": "generation.teacher_response",
+      "tool_group": "GEN",
+      "inputs": {
+        "teacher": "input.teacher",
+        "data": "input.fit"
+      },
+      "outputs": {
+        "raw": "GeneratedDataset"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      }
+    },
+    {
+      "id": "curate",
+      "capability": "data.curate_supervision",
+      "tool_group": "DATA",
+      "inputs": {
+        "raw": "stage.generate.raw",
+        "fit": "input.fit"
+      },
+      "outputs": {
+        "supervision": "DatasetManifest"
+      }
+    },
+    {
+      "id": "reference_sft",
+      "capability": "training.lora_sft",
+      "tool_group": "SFT",
+      "inputs": {
+        "student": "input.student",
+        "data": "input.fit"
+      },
+      "outputs": {
+        "model": "ModelArtifact",
+        "receipt": "TrainingReceipt"
+      },
+      "parameters": {
+        "rank": "param.rank",
+        "learning_rate": "param.learning_rate",
+        "max_steps": "param.max_steps"
+      }
+    },
+    {
+      "id": "teacher_sft",
+      "capability": "training.lora_sft",
+      "tool_group": "SFT",
+      "inputs": {
+        "student": "input.student",
+        "data": "stage.curate.supervision"
+      },
+      "outputs": {
+        "model": "ModelArtifact",
+        "receipt": "TrainingReceipt"
+      },
+      "parameters": {
+        "rank": "param.rank",
+        "learning_rate": "param.learning_rate",
+        "max_steps": "param.max_steps"
+      }
+    },
+    {
+      "id": "score_reference",
+      "capability": "evaluation.generate_score",
+      "tool_group": "METRIC",
+      "inputs": {
+        "model": "stage.reference_sft.model",
+        "data": "input.dev",
+        "protocol": "input.evaluation_protocol"
+      },
+      "outputs": {
+        "report": "EvaluationReport"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      }
+    },
+    {
+      "id": "score_teacher",
+      "capability": "evaluation.generate_score",
+      "tool_group": "METRIC",
+      "inputs": {
+        "model": "stage.teacher_sft.model",
+        "data": "input.dev",
+        "protocol": "input.evaluation_protocol"
+      },
+      "outputs": {
+        "report": "EvaluationReport"
+      },
+      "parameters": {
+        "max_new_tokens": "param.max_new_tokens"
+      }
+    },
+    {
+      "id": "compare",
+      "capability": "evaluation.compare",
+      "tool_group": "METRIC",
+      "inputs": {
+        "base": "stage.baseline.report",
+        "teacher": "stage.teacher_baseline.report",
+        "reference": "stage.score_reference.report",
+        "candidate": "stage.score_teacher.report",
+        "reference_training": "stage.reference_sft.receipt",
+        "candidate_training": "stage.teacher_sft.receipt"
+      },
+      "outputs": {
+        "report": "ComparisonReport"
+      }
+    },
+    {
+      "id": "export",
+      "capability": "model.export_reload",
+      "tool_group": "SFT",
+      "inputs": {
+        "model": "stage.teacher_sft.model",
+        "comparison": "stage.compare.report"
+      },
+      "outputs": {
+        "artifact": "ModelArtifact",
+        "receipt": "ExportReceipt"
+      }
+    }
+  ],
+  "execution": {
+    "gpu_policy": "serial_resource_admission",
+    "acquisition_policy": "NEVER",
+    "on_error": "stop_affected_dependents",
+    "approval": "explicit_run",
+    "resume": "verified_stage_or_native_checkpoint"
+  },
+  "notes": [
+    "Design example only: capability IDs and schemas are proposed; no registered adapters implied.",
+    "Developer/DEV evaluation only. Independent final EVAL and retention are separate locked application validation; never used to tune this recipe.",
+    "The compare stage reports budget/group equivalence and differences; export is a research candidate even for negative quality results. Product adoption remains separate."
+  ]
+}
