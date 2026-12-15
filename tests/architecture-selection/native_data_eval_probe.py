@@ -64,7 +64,7 @@ def main():
     ds = Dataset.from_list(rows)
     normal = ds.map(lambda r: {"source_nfc": normalize(r["source"]),
                                "target_nfc": normalize(r["target"]),
-                               "row_sha256": identity(r)})
+                               "row_sha256": identity(dict(r))})
     parts = {role: normal.filter(lambda r: r["role"] == role)
              for role in ("FIT","DEV_SELECTION","INDEPENDENT_EVAL")}
     groups = {k: set(v["group"]) for k,v in parts.items()}
