@@ -18,8 +18,8 @@ execution_foundation.configuration_secrets: applicable
 execution_foundation.workspace_artifact: applicable
 execution_foundation.external_systems: applicable when connecting worker/model sources
 execution_foundation.execution_context: when-material
-v4.adoption_level: A1_MANUAL_PROTOCOL
-v4.compatibility_mode: native-v4
+- `v4.adoption_level`: `A1_MANUAL_PROTOCOL`
+- `v4.compatibility_mode`: `native-v4`
 v4.assurance.default: manual-minimum
 v4.model_diversity.default_basis: none
 v4.interchange: disabled
