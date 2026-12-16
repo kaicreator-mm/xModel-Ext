@@ -87,6 +87,34 @@ class BuilderTests(unittest.TestCase):
         r=self.run_batch(r["plan_id"],0)
         self.assertEqual(r["accepted"],0)
         self.assertEqual(r["coverage"][0]["remaining_gap"],1)
+    def test_composed_methods_and_grounding_receipt(self):
+        root=Path(self.tmp.name)
+        seeds=root/"seed.jsonl";seeds.write_text(json.dumps(dict(role="FIT",direction="zh-my",source="SEED_SOURCE",target="SEED_TARGET"))+"\n")
+        doc=root/"knowledge.md";doc.write_text("GROUNDING_FACT: hospital registration requires a ticket")
+        strata=[dict(id="hard",description="difficult",direction="zh-my",target_groups=2)]
+        args=("p","travel","brief","translation","sft",strata,2,2,1024,self.adapter)
+        opts=dict(methods=["hard_cases","grounded","seed_expand"],seed_path=seeds,knowledge_path=doc,knowledge_query="hospital registration")
+        with self.assertRaises(ValueError):self.builder.plan_demand(*args,**opts)
+        r=self.builder.plan_demand(*args,**opts,include_context=True);p=r["plan_id"]
+        self.assertEqual(self.calls,[])
+        self.assertNotIn("prompt",r["spec"]["batches"][0])
+        self.assertNotIn("SEED_SOURCE",json.dumps(r))
+        self.responses=[json.dumps([dict(source="SEED_SOURCE",target="different"),dict(source="NEW_SOURCE",target="NEW_TARGET")])]
+        r=self.run_batch(p,0);self.assertEqual(r["accepted"],1)
+        prompt=self.calls[0]["messages"][0]["content"]
+        self.assertIn("SEED_SOURCE",prompt);self.assertIn("GROUNDING_FACT",prompt);self.assertIn("difficult cases",prompt)
+        row=json.loads(self.builder.export("p",p)["jsonl"]);self.assertEqual(row["generation_methods"],["seed_expand","grounded","hard_cases"])
+        self.assertEqual(row["generation_context_digest"],r["spec"]["batches"][0]["context_digest"])
+        self.assertEqual(r["coverage"][0]["remaining_gap"],1)
+        self.run_batch(p,0);self.assertEqual(len(self.calls),1)
+    def test_methods_reject_non_fit_and_preference(self):
+        p=Path(self.tmp.name)/"bad.jsonl";p.write_text(json.dumps(dict(role="RETENTION",instruction="x",input="",output="y")))
+        strata=[dict(id="core",description="common",direction=None,target_groups=1)]
+        args=("p","docs","brief","instruction","sft",strata,1,1,512,self.adapter)
+        with self.assertRaises(ValueError):self.builder.plan_demand(*args,methods=["seed_expand"],seed_path=p,include_context=True)
+        with self.assertRaises(ValueError):self.builder.plan_demand(*args,methods=["preference"])
+        r=self.builder.plan_demand(*args,methods=["self_instruct","augment"])
+        self.assertIn("Vary task wording",r["spec"]["batches"][0]["prompt"])
     def test_inflight_never_replayed(self):
         p=self.plan()["plan_id"]
         with self.builder._db() as db:db.execute("UPDATE batches SET state='IN_FLIGHT' WHERE plan=? AND idx=0",(p,))

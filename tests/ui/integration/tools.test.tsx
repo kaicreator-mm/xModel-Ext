@@ -160,3 +160,9 @@ test("local mapping and knowledge routes retain candidate boundaries",async()=>{
  assert.deepEqual(await c.intake("p","convert",{}),r);
  await assert.rejects(()=>toolClient(async()=>Response.json({...r,training_authorized:true})).intake("p","map",{}),/范围/);
 });
+
+test("composed generation methods are explicit plan inputs",async()=>{
+ const r={plan_id:"p",scope:"SYNTHETIC_FIT_CANDIDATE",state:"PENDING",data_admission:"UNKNOWN",training_authorized:false,spec:{},batches:[],preview:[],accepted:0,next_batch:null};
+ const c=toolClient(async(url,init)=>{assert.equal(url,"/api/v1/projects/p/dataset-builder/demand");const b=JSON.parse(String(init?.body));assert.deepEqual(b.methods,["seed_expand","hard_cases"]);assert.equal(b.include_context,true);return Response.json(r)});
+ await c.datasetDemand("p",{methods:["seed_expand","hard_cases"],include_context:true,seed_path:"/fit.jsonl"});
+});

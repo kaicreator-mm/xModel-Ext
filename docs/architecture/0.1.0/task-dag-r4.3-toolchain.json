@@ -67,7 +67,7 @@
         "DF01"
       ],
       "state": "COMPLETE_SCOPED",
-      "evidence": "PR44/45 discovery and FIT retrieval inherited; local JSON/JSONL/CSV field mapping, atomic candidate save/hash revalidation, document retrieval. Actual 4 passed / 1 skipped (PyArrow unavailable) job_01M9Z4KK3E00MV003TDP5DY9YV; frontend build 18/18 job_01M9Z4NN60000QMNPCMX2YEPHB. Parquet native and HTTP/browser verification open, no public corpus download.",
+      "evidence": "PR44/45 discovery and FIT retrieval inherited; local JSON/JSONL/CSV field mapping, atomic candidate save/hash revalidation, document retrieval. Actual 4 passed / 1 skipped (PyArrow unavailable) job_01M9Z4KK3E00MV003TDP5DY9YV; frontend build 18/18 job_01M9Z4NN60000QMNPCMX2YEPHB. Parquet native and HTTP/browser verification open, no public corpus download. V100 host via existing reverse SSH: actual PyArrow 26.0.1 / NumPy 2.5.5, all five intake tests passed (job_01M9Z5EGYB00P2V92TVWMEABWF); Python 3.14.4 outside declared 3.12–3.13, supplementary native backend evidence; exact supported interpreter/runtime still open.",
       "deliverable": "HF/OPUS及本地 JSONL/JSON/CSV/Parquet；字段映射、预览、选择导入；FIT 检索与用户选定知识资料",
       "acceptance": "实际小文件导入/统一映射/预览/检索；来源与权限明确；无自动下载"
     },
@@ -79,8 +79,8 @@
       "depends_on": [
         "DF01"
       ],
-      "state": "PARTIAL",
-      "evidence": "PR46/47",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "PR46/47 inherited; composable Self-Instruct, seed_expand, grounded, hard_cases, augment, explicit context sources, persisted context identity, duplicate seed exclusion, controlled DeepSeek transport. Builder 8/8 and demand 4/4; API/service compile job_01M9Z58JHT00FZZH5SQX7Z2HES; frontend build 19/19 job_01M9Z5AY1T00M19QNZFRTZNB07. Preference and labeling/repair executor not implemented; DF04 handles quality/repair; no live provider quality claims.",
       "deliverable": "DeepSeek Flash默认；种子扩展、Self-Instruct、知识依据生成、困难样本/偏好样本、任务模板；可扩展方法接口；扩展数据增强、自动标注、修复、文档依据生成，优先常用方法。",
       "acceptance": "至少种子扩展、知识依据、困难样本三条可组合方法；真实适配器接口受控测试；偏好数据仅对应 Recipe"
     },
@@ -269,7 +269,7 @@
       "resource": "CPU_TOOLCHAIN"
     }
   ],
-  "toolchain_completed": 3,
+  "toolchain_completed": 4,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",

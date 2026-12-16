@@ -42,6 +42,11 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [demandMode,setDemandMode]=useState(true);
   const [demandRecipe,setDemandRecipe]=useState("teacher-assisted-sft");
   const [demandExisting,setDemandExisting]=useState("");
+  const [generationMethods,setGenerationMethods]=useState<string[]>(["self_instruct"]);
+  const [seedPath,setSeedPath]=useState("");
+  const [groundingPath,setGroundingPath]=useState("");
+  const [groundingQuery,setGroundingQuery]=useState("");
+  const [contextAllowed,setContextAllowed]=useState(false);
   const [demandStrata,setDemandStrata]=useState('[{"id":"core","description":"核心常见场景","direction":"zh-my","target_groups":20},{"id":"hard","description":"困难边界场景","direction":"my-zh","target_groups":10}]');
   const [windowSize,setWindowSize]=useState(1);
   function rememberBuilder(r:Record<string,unknown>){setBuilder(r);const id=String(r.plan_id);setBuilderId(id);sessionStorage.setItem("xmodel.builder."+project,id);setBuilderApproved(false)}
@@ -317,9 +322,15 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
           <Input aria-label="现有 FIT 文件" value={demandExisting} disabled={running} onChange={e=>setDemandExisting(e.target.value)} placeholder="可选：已有 FIT-only JSONL，带 factory_stratum 标签"/>
           <Input.TextArea aria-label="领域覆盖需求 JSON" value={demandStrata} disabled={running} onChange={e=>setDemandStrata(e.target.value)} rows={5}/>
           <Typography.Text type="secondary">每个需求包含 id、description、direction、target_groups。通用指令的 direction 为 null。现有语料仅在本地计数及去重，不上传给教师。</Typography.Text>
+          <Typography.Text strong>生成方法组合</Typography.Text>
+          <Checkbox.Group value={generationMethods} disabled={running} onChange={v=>{setGenerationMethods(v as string[]);setContextAllowed(false)}} options={[{label:"Self-Instruct",value:"self_instruct"},{label:"种子扩展",value:"seed_expand"},{label:"知识依据生成",value:"grounded"},{label:"困难样本",value:"hard_cases"},{label:"数据增强",value:"augment"}]}/>
+          {generationMethods.includes("seed_expand")&&<Input aria-label="FIT 种子文件" value={seedPath} disabled={running} onChange={e=>{setSeedPath(e.target.value);setContextAllowed(false)}} placeholder="明确选择 FIT-only JSONL 种子"/>}
+          {generationMethods.includes("grounded")&&<><Input aria-label="知识依据文档" value={groundingPath} disabled={running} onChange={e=>{setGroundingPath(e.target.value);setContextAllowed(false)}} placeholder="明确选择 TXT / Markdown 知识文档"/><Input aria-label="知识依据查询" value={groundingQuery} disabled={running} onChange={e=>{setGroundingQuery(e.target.value);setContextAllowed(false)}} placeholder="检索知识依据的主题"/></>}
+          {(generationMethods.includes("seed_expand")||generationMethods.includes("grounded"))&&<Checkbox checked={contextAllowed} disabled={running} onChange={e=>setContextAllowed(e.target.checked)}>允许将明确选择的少量 FIT 示例 / 知识片段纳入教师请求；仅创建计划，不立即发送</Checkbox>}
+          <Typography.Text type="secondary">偏好对、独立评价及校准数据不在当前 SFT 生成路线中。</Typography.Text>
         </>}
         <Button type="primary" disabled={running||!builderInput.domain.trim()||!builderInput.brief.trim()} onClick={()=>action("dataset-plan",async()=>{
-          if(demandMode){const strata=JSON.parse(demandStrata);rememberBuilder(await client.datasetDemand(project,{domain:builderInput.domain,brief:builderInput.brief,schema_type:builderInput.schema_type,recipe_ref:demandRecipe,strata,budget:builderInput.count,batch_size:builderInput.batch_size,max_tokens:builderInput.max_tokens,existing_path:demandExisting.trim()||null}))}
+          if(demandMode){const strata=JSON.parse(demandStrata);rememberBuilder(await client.datasetDemand(project,{domain:builderInput.domain,brief:builderInput.brief,schema_type:builderInput.schema_type,recipe_ref:demandRecipe,strata,budget:builderInput.count,batch_size:builderInput.batch_size,max_tokens:builderInput.max_tokens,existing_path:demandExisting.trim()||null,methods:generationMethods,seed_path:generationMethods.includes("seed_expand")?seedPath.trim():null,knowledge_path:generationMethods.includes("grounded")?groundingPath.trim():null,knowledge_query:generationMethods.includes("grounded")?groundingQuery.trim():null,include_context:(generationMethods.includes("seed_expand")||generationMethods.includes("grounded"))&&contextAllowed}))}
           else rememberBuilder(await client.datasetPlan(project,{...builderInput,direction:builderInput.schema_type==="translation"?builderInput.direction:null}));
         })}>创建生成计划</Button>
         <Space.Compact block><Input aria-label="数据生成计划 ID" value={builderId} disabled={running} onChange={e=>{setBuilderId(e.target.value);setBuilder(null);setBuilderApproved(false)}}/><Button disabled={running||!builderId.trim()} onClick={()=>action("dataset-status",async()=>rememberBuilder(await client.datasetStatus(project,builderId.trim())))}>恢复/查询计划</Button></Space.Compact>
@@ -329,7 +340,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
           {Array.isArray(builder.preview)&&builder.preview.length>0&&<details open><summary>实际候选预览（最多 5 条）</summary><Json value={builder.preview}/></details>}
           {Array.isArray(builder.coverage)&&<Table size="small" rowKey="id" dataSource={builder.coverage} pagination={false} scroll={{x:650}} columns={[{title:"需求",dataIndex:"id"},{title:"目标",dataIndex:"target_groups"},{title:"已有",dataIndex:"existing_groups"},{title:"计划新增",dataIndex:"planned"},{title:"已生成",dataIndex:"generated_candidates"},{title:"剩余缺口",dataIndex:"remaining_gap"}]}/>}
           <Space>每次执行批次 <InputNumber min={1} max={4} disabled={running} value={windowSize} onChange={v=>{setWindowSize(v??1);setBuilderApproved(false)}}/></Space>
-          <Checkbox checked={builderApproved} disabled={running||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onChange={e=>setBuilderApproved(e.target.checked)}>确认执行最多 {windowSize} 批 DeepSeek 请求（可能产生费用）</Checkbox>
+          <Checkbox checked={builderApproved} disabled={running||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onChange={e=>setBuilderApproved(e.target.checked)}>确认执行最多 {windowSize} 批 DeepSeek 请求（可能产生费用，含已选择的上下文时将发送对应片段）</Checkbox>
           <Space wrap><Button type="primary" disabled={running||!builderApproved||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onClick={()=>action("dataset-advance",async()=>rememberBuilder(await client.datasetWindow(project,String(builder.plan_id),Number(builder.next_batch),windowSize)))}>执行生成批次</Button>
           <Button disabled={running||Number(builder.accepted)<=0} onClick={()=>action("dataset-export",async()=>{const r=await client.datasetExport(project,String(builder.plan_id));if(typeof r.jsonl!=="string")throw Error("无效 JSONL");const u=URL.createObjectURL(new Blob([r.jsonl],{type:"application/x-ndjson"}));const a=document.createElement("a");a.href=u;a.download=String(r.plan_id)+".jsonl";a.click();URL.revokeObjectURL(u)})}>导出候选 JSONL</Button></Space>
           <details><summary>计划、批次结果和教师回执</summary><Json value={builder}/></details>
