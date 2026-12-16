@@ -173,3 +173,10 @@ test("quality reports preserve candidate-only scope",async()=>{
  assert.deepEqual(await c.quality("p",{path:"/fit.jsonl",schema_type:"translation"}),r);
  await assert.rejects(()=>toolClient(async()=>Response.json({...r,semantic_quality:"PASS"})).quality("p",{}),/范围/);
 });
+
+test("quality refill terminal result cannot contain a successor",async()=>{
+ const r={scope:"FIT_REFILL_CANDIDATE",parent_plan_id:"p",feedback_id:"f",state:"TARGET_MET",data_admission:"UNKNOWN",training_authorized:false,semantic_quality:"NOT_EVALUATED",coverage:[],next_plan_id:null,next_plan:null};
+ const c=toolClient(async(url)=>{assert.equal(url,"/api/v1/projects/p/dataset-builder/p/refill");return Response.json(r)});
+ assert.deepEqual(await c.datasetRefill("p","p",{}),r);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...r,next_plan_id:"bad"})).datasetRefill("p","p",{}),/停止状态/);
+});

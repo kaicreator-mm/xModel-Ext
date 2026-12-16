@@ -118,3 +118,26 @@ class WorkspaceTests(unittest.TestCase):
         repaired=self.client.post(base+"quality",json={**repair,"expected_source":current["source_sha256"]})
         self.assertEqual(repaired.status_code,200,repaired.text)
         self.assertEqual(repaired.json()["accepted"],1)
+
+    def test_refill_actual_http(self):
+        from unittest.mock import patch
+        from xmodel_ext.data.generation.deepseek import DeepSeekAdapter
+        p=self.project();responses=["bad JSON",json.dumps([dict(source="医院",target="ဆေးရုံ")])];calls=[]
+        def send(key,body,timeout):
+            calls.append(body);return {"id":"response"+str(len(calls)),"model":"deepseek-flash","choices":[{"finish_reason":"stop","message":{"role":"assistant","content":responses.pop(0)}}]}
+        teacher=DeepSeekAdapter(api_key="controlled-only",allow_remote=True,send=send)
+        base=f"/api/v1/projects/{p}/dataset-builder"
+        payload=dict(domain="travel",brief="synthetic translation",schema_type="translation",recipe_ref="sft",strata=[dict(id="core",description="common",direction="zh-my",target_groups=1)],budget=1,batch_size=1,max_tokens=512)
+        with patch("xmodel_ext.data.generation.builder.configured_teacher",return_value=(teacher,True)):
+            plan=self.client.post(base+"/demand",json=payload)
+            self.assertEqual(plan.status_code,200,plan.text);pid=plan.json()["plan_id"]
+            self.assertEqual(self.client.post(base+"/"+pid+"/refill",json={"budget":1}).status_code,400)
+            self.assertEqual(self.client.post(base+"/"+pid+"/advance",json={"index":0,"approved":True}).status_code,200)
+            r=self.client.post(base+"/"+pid+"/refill",json={"budget":1})
+            self.assertEqual(r.status_code,200,r.text);self.assertEqual(r.json()["state"],"NEXT_PLAN_READY")
+            child=r.json()["next_plan_id"];self.assertEqual(len(calls),1)
+            self.assertEqual(self.client.post(base+"/"+pid+"/refill",json={"budget":1}).json()["next_plan_id"],child)
+            self.assertEqual(self.client.post(base+"/"+child+"/advance",json={"index":0,"approved":True}).status_code,200)
+            done=self.client.post(base+"/"+child+"/refill",json={"budget":1})
+            self.assertEqual(done.status_code,200,done.text);self.assertEqual(done.json()["state"],"TARGET_MET")
+            self.assertEqual(len(calls),2)

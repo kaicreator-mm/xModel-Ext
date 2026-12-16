@@ -110,7 +110,10 @@ def demand_spec(project,domain,brief,schema,recipe,strata,budget,batch_size,max_
           "batch_size":batch_size,"max_tokens":max_tokens,"teacher":asdict(adapter.identity),"route_digest":adapter.route_digest,
           "coverage":coverage,"existing_file_sha256":source_digest,"existing_rows":row_count,
           "existing_input_digests":sorted(keys),"batches":batches}
-    if method_meta is not None:spec["method_pool"]=method_meta
+    if method_meta is not None:
+        spec["method_pool"]=method_meta
+        if method_meta["includes_selected_context"]:
+            spec["method_contexts"]=[{"direction":d,"context":ctx} for d,ctx in contexts.items()]
     return digest(spec),spec
 
 def coverage_status(spec,records):

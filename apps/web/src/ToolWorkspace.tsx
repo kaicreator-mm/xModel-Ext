@@ -44,6 +44,11 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [demandMode,setDemandMode]=useState(true);
   const [demandRecipe,setDemandRecipe]=useState("teacher-assisted-sft");
   const [demandExisting,setDemandExisting]=useState("");
+  const [refillExisting,setRefillExisting]=useState("");
+  const [refillBudget,setRefillBudget]=useState(80);
+  const [refillThreshold,setRefillThreshold]=useState(.85);
+  const [refillLanguage,setRefillLanguage]=useState(true);
+  const [refillReport,setRefillReport]=useState<Record<string,unknown>|null>(null);
   const [generationMethods,setGenerationMethods]=useState<string[]>(["self_instruct"]);
   const [seedPath,setSeedPath]=useState("");
   const [groundingPath,setGroundingPath]=useState("");
@@ -51,7 +56,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [contextAllowed,setContextAllowed]=useState(false);
   const [demandStrata,setDemandStrata]=useState('[{"id":"core","description":"核心常见场景","direction":"zh-my","target_groups":20},{"id":"hard","description":"困难边界场景","direction":"my-zh","target_groups":10}]');
   const [windowSize,setWindowSize]=useState(1);
-  function rememberBuilder(r:Record<string,unknown>){setBuilder(r);const id=String(r.plan_id);setBuilderId(id);sessionStorage.setItem("xmodel.builder."+project,id);setBuilderApproved(false)}
+  function rememberBuilder(r:Record<string,unknown>){setRefillReport(null);setBuilder(r);const id=String(r.plan_id);setBuilderId(id);sessionStorage.setItem("xmodel.builder."+project,id);setBuilderApproved(false)}
   const [sourceProvider,setSourceProvider]=useState<"huggingface"|"opus">("huggingface");
   const [sourceQuery,setSourceQuery]=useState("flores_plus");
   const [sourceLang,setSourceLang]=useState("zh");
@@ -336,7 +341,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
           <Typography.Text type="secondary">偏好对、独立评价及校准数据不在当前 SFT 生成路线中。</Typography.Text>
         </>}
         <Button type="primary" disabled={running||!builderInput.domain.trim()||!builderInput.brief.trim()} onClick={()=>action("dataset-plan",async()=>{
-          if(demandMode){const strata=JSON.parse(demandStrata);rememberBuilder(await client.datasetDemand(project,{domain:builderInput.domain,brief:builderInput.brief,schema_type:builderInput.schema_type,recipe_ref:demandRecipe,strata,budget:builderInput.count,batch_size:builderInput.batch_size,max_tokens:builderInput.max_tokens,existing_path:demandExisting.trim()||null,methods:generationMethods,seed_path:generationMethods.includes("seed_expand")?seedPath.trim():null,knowledge_path:generationMethods.includes("grounded")?groundingPath.trim():null,knowledge_query:generationMethods.includes("grounded")?groundingQuery.trim():null,include_context:(generationMethods.includes("seed_expand")||generationMethods.includes("grounded"))&&contextAllowed}))}
+          if(demandMode){setRefillExisting(demandExisting.trim());const strata=JSON.parse(demandStrata);rememberBuilder(await client.datasetDemand(project,{domain:builderInput.domain,brief:builderInput.brief,schema_type:builderInput.schema_type,recipe_ref:demandRecipe,strata,budget:builderInput.count,batch_size:builderInput.batch_size,max_tokens:builderInput.max_tokens,existing_path:demandExisting.trim()||null,methods:generationMethods,seed_path:generationMethods.includes("seed_expand")?seedPath.trim():null,knowledge_path:generationMethods.includes("grounded")?groundingPath.trim():null,knowledge_query:generationMethods.includes("grounded")?groundingQuery.trim():null,include_context:(generationMethods.includes("seed_expand")||generationMethods.includes("grounded"))&&contextAllowed}))}
           else rememberBuilder(await client.datasetPlan(project,{...builderInput,direction:builderInput.schema_type==="translation"?builderInput.direction:null}));
         })}>创建生成计划</Button>
         <Space.Compact block><Input aria-label="数据生成计划 ID" value={builderId} disabled={running} onChange={e=>{setBuilderId(e.target.value);setBuilder(null);setBuilderApproved(false)}}/><Button disabled={running||!builderId.trim()} onClick={()=>action("dataset-status",async()=>rememberBuilder(await client.datasetStatus(project,builderId.trim())))}>恢复/查询计划</Button></Space.Compact>
@@ -347,6 +352,22 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
           {Number(builder.accepted)>0&&<QualityPanel key={project+":"+String(builder.plan_id)+":"+String(builder.accepted)} project={project} client={client} source={{plan_id:String(builder.plan_id),schema_type:String((builder.spec as Record<string,unknown>)?.schema)}} disabled={running} onSaved={p=>setDemandExisting(p)}/>}
 
           {Array.isArray(builder.coverage)&&<Table size="small" rowKey="id" dataSource={builder.coverage} pagination={false} scroll={{x:650}} columns={[{title:"需求",dataIndex:"id"},{title:"目标",dataIndex:"target_groups"},{title:"已有",dataIndex:"existing_groups"},{title:"计划新增",dataIndex:"planned"},{title:"已生成",dataIndex:"generated_candidates"},{title:"剩余缺口",dataIndex:"remaining_gap"}]}/>}
+          {builder.state==="FINISHED"&&Array.isArray(builder.coverage)&&<Card size="small" title="质量反馈 · 下一轮补缺">
+            <Alert type="info" message="累计原始候选重新筛选，按通过规则筛选的场景组补缺。仅创建下一轮计划，不调用教师。"/>
+            <Space direction="vertical" style={{width:"100%",marginTop:8}}>
+              <Input value={refillExisting} disabled={running||!!refillReport} onChange={e=>setRefillExisting(e.target.value)} placeholder="根计划最初的已有 FIT 文件；最初无文件则留空"/>
+              <Space wrap>新增候选上限 <InputNumber min={1} max={80} value={refillBudget} disabled={running||!!refillReport} onChange={v=>setRefillBudget(v??80)}/>近似阈值 <InputNumber min={.7} max={1} step={.05} value={refillThreshold} disabled={running||!!refillReport} onChange={v=>setRefillThreshold(v??.85)}/><Checkbox checked={refillLanguage} disabled={running||!!refillReport} onChange={e=>setRefillLanguage(e.target.checked)}>语种提示</Checkbox></Space>
+              <Button disabled={running||!!refillReport} onClick={()=>action("dataset-refill",async()=>setRefillReport(await client.datasetRefill(project,String(builder.plan_id),{existing_path:refillExisting.trim()||null,budget:refillBudget,near_threshold:refillThreshold,check_language:refillLanguage})))}>计算有效覆盖并生成补缺计划</Button>
+              {refillReport&&<>
+                <Typography.Text>累计 {text(refillReport.completed_rounds)} 轮 · 筛选后 {text(refillReport.accepted_rows)} 条 · 剩余缺口 {text(refillReport.remaining_gap)} · {text(refillReport.state)}</Typography.Text>
+                <Table size="small" rowKey="id" dataSource={Array.isArray(refillReport.coverage)?refillReport.coverage:[]} pagination={false} columns={[{title:"需求",dataIndex:"id"},{title:"目标",dataIndex:"target_groups"},{title:"有效候选组",dataIndex:"accepted_groups"},{title:"缺口",dataIndex:"remaining_gap"},{title:"计划",dataIndex:"planned"}]}/>
+                {refillReport.screened_path&&<Typography.Text copyable>累计筛选后文件：{text(refillReport.screened_path)}</Typography.Text>}
+                {refillReport.cumulative_path&&<Typography.Text copyable>累计原始文件（可在数据质量页人工修正）：{text(refillReport.cumulative_path)}</Typography.Text>}
+                <details><summary>质量反馈与历史失败统计</summary><Json value={refillReport}/></details>
+                {refillReport.next_plan&&<Button type="primary" disabled={running} onClick={()=>rememberBuilder(refillReport.next_plan as Record<string,unknown>)}>打开下一轮补缺计划</Button>}
+              </>}
+            </Space>
+          </Card>}
           <Space>每次执行批次 <InputNumber min={1} max={4} disabled={running} value={windowSize} onChange={v=>{setWindowSize(v??1);setBuilderApproved(false)}}/></Space>
           <Checkbox checked={builderApproved} disabled={running||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onChange={e=>setBuilderApproved(e.target.checked)}>确认执行最多 {windowSize} 批 DeepSeek 请求（可能产生费用，含已选择的上下文时将发送对应片段）</Checkbox>
           <Space wrap><Button type="primary" disabled={running||!builderApproved||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onClick={()=>action("dataset-advance",async()=>rememberBuilder(await client.datasetWindow(project,String(builder.plan_id),Number(builder.next_batch),windowSize)))}>执行生成批次</Button>

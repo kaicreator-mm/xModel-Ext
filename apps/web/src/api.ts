@@ -72,6 +72,7 @@ export interface ToolClient {
   deriveDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   studioProposal(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   datasetDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
+  datasetRefill(project:string,plan:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   datasetWindow(project:string,plan:string,start:number,maxBatches:number):Promise<Record<string,unknown>>;
   datasetPlan(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   datasetStatus(project:string,plan:string):Promise<Record<string,unknown>>;
@@ -169,6 +170,13 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
       return r;
     },
     datasetDemand:async(id,input)=>datasetCandidate(await request(project(id)+"/dataset-builder/demand",input)),
+    datasetRefill:async(id,plan,input)=>{
+      const r=record(await request(project(id)+"/dataset-builder/"+enc(plan)+"/refill",input));
+      if(r.scope!=="FIT_REFILL_CANDIDATE"||r.parent_plan_id!==plan||r.data_admission!=="UNKNOWN"||r.training_authorized!==false||r.semantic_quality!=="NOT_EVALUATED"||!str(r.feedback_id)||!Array.isArray(r.coverage)||!["NEXT_PLAN_READY","TARGET_MET","REVIEW_REQUIRED"].includes(String(r.state)))throw Error("迭代报告范围无效");
+      if(r.state==="NEXT_PLAN_READY"){if(!str(r.next_plan_id))throw Error("缺少补缺计划");datasetCandidate(r.next_plan,String(r.next_plan_id));}
+      else if(r.next_plan!==null||r.next_plan_id!==null)throw Error("停止状态不可继续执行");
+      return r;
+    },
     datasetWindow:async(id,plan,start,maxBatches)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)+"/window",{start,max_batches:maxBatches,approved:true}),plan),
     datasetPlan:async(id,input)=>datasetCandidate(await request(project(id)+"/dataset-builder/plan",input)),
     datasetStatus:async(id,plan)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)),plan),

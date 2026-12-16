@@ -113,6 +113,15 @@ class ApplicationService:
         r=builder.plan_demand(project_id,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing,methods=methods,seed_path=seed,knowledge_path=knowledge,knowledge_query=knowledge_query,include_context=include_context)
         return {**r,"remote_configured":enabled}
 
+    def dataset_refill(self,project_id,plan_id,*,existing_path=None,budget=80,near_threshold=.85,check_language=True):
+        from ..data.generation.builder import configured_teacher
+        adapter,enabled=configured_teacher()
+        builder=self._dataset_builder(project_id)
+        existing=self._candidate_source(project_id,existing_path) if existing_path else None
+        r=builder.refill(project_id,plan_id,adapter,self.root/"dataset-candidates"/project_id,existing=existing,budget=budget,near_threshold=near_threshold,check_language=check_language)
+        if r["next_plan"] is not None:r["next_plan"]={**r["next_plan"],"remote_configured":enabled}
+        return r
+
     def dataset_window(self,project_id,plan_id,start,max_batches,approved):
         from ..data.generation.builder import configured_teacher
         adapter,enabled=configured_teacher()
