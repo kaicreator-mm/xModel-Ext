@@ -68,6 +68,7 @@ export interface ToolClient {
   confirmPair(project:string,assessment:string,teacher:string,student:string):Promise<PairConfirmation>;
   scan(project:string,path:string,inspect?:boolean):Promise<Record<string,unknown>>;
   preview(project:string,path:string,role?:string):Promise<Record<string,unknown>>;
+  discoverData(project:string,provider:"huggingface"|"opus",query:string,source:string,target:string):Promise<Record<string,unknown>>;
   searchFit(project:string,path:string,query:string,direction:"zh-my"|"my-zh"):Promise<Record<string,unknown>>;
   recipe(raw?:string,revision?:string,overrides?:Record<string,number>):Promise<Record<string,unknown>>;
   plan(project:string,input:PlanInput):Promise<FixturePlan>;
@@ -136,6 +137,11 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
     },
     scan:async(id,path,inspect=false)=>record(await request(project(id)+"/models/"+(inspect?"inspect":"scan"),{path})),
     preview:async(id,path,role)=>record(await request(project(id)+"/data/preview",{path,role:role||null,limit:20})),
+    discoverData:async(id,provider,query,source,target)=>{
+      const r=record(await request(project(id)+"/data/discover",{provider,query,source,target,limit:10}));
+      if(r.provider!==provider||r.source!==source||r.target!==target||r.scope!=="PUBLIC_METADATA_ONLY"||r.download_authorized!==false||r.data_admission!=="UNKNOWN"||!Array.isArray(r.results)||r.results.length>10||r.results.some(v=>!v||v.provider!==provider||v.import_plan?.download_authorized!==false||v.import_plan?.training_authorized!==false))throw Error("数据发现范围错误");
+      return r;
+    },
     searchFit:async(id,path,query,direction)=>{
       const r=record(await request(project(id)+"/data/search",{path,query,direction,limit:5}));
       if(r.role!=="FIT"||r.direction!==direction||r.data_admission!=="UNKNOWN"||r.training_authorized!==false||!Array.isArray(r.results)||r.results.length>5||r.results.some(v=>!v||v.role!=="FIT"||v.direction!==direction))throw Error("检索结果范围错误");

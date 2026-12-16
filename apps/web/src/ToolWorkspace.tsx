@@ -13,6 +13,11 @@ function text(x:unknown){return typeof x==="string"?x:JSON.stringify(x)??"未知
 export function ToolWorkspace({project,page,client}:{project:string;page:string;client:ToolClient}){
   const [path,setPath]=useState("");
   const [role,setRole]=useState<string|undefined>();
+  const [sourceProvider,setSourceProvider]=useState<"huggingface"|"opus">("huggingface");
+  const [sourceQuery,setSourceQuery]=useState("flores_plus");
+  const [sourceLang,setSourceLang]=useState("zh");
+  const [targetLang,setTargetLang]=useState("my");
+  const [discovery,setDiscovery]=useState<Record<string,unknown>|null>(null);
   const [searchQuery,setSearchQuery]=useState("");
   const [searchDirection,setSearchDirection]=useState<"zh-my"|"my-zh">("zh-my");
   const [searchResult,setSearchResult]=useState<Record<string,unknown>|null>(null);
@@ -47,7 +52,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const inflight=useRef(false);
   const alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
-  useEffect(()=>{setAsset(null);setPath("");setRole(undefined);setSearchQuery("");setSearchResult(null);setResult(null);setError(null)},[page]);
+  useEffect(()=>{setAsset(null);setPath("");setRole(undefined);setSearchQuery("");setSearchResult(null);setDiscovery(null);setResult(null);setError(null)},[page]);
   function remember(value:Run){setRun(value);setRunId(value.id);sessionStorage.setItem("xmodel.run."+project,value.id)}
   useEffect(()=>{
     if(!runId || !run || terminal.has(run.state))return;
@@ -159,6 +164,20 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       {asset&&<><Typography.Text>实际匹配 {preview?.total??"未知"} 条，最多预览 20 条</Typography.Text><Table size="small" rowKey={(r)=>text(r.id)} dataSource={preview?.rows??[]} pagination={false} scroll={{x:700}} columns={[
         {title:"角色",dataIndex:"role"},{title:"方向",dataIndex:"direction"},{title:"输入",dataIndex:"source"},{title:"参考",dataIndex:"target"}]}/>
         <details><summary>结构检查、分组与重复报告</summary><Json value={asset}/></details></>}
+    </Card>}
+    {page==="data"&&<Card title="公开数据源发现">
+      <Alert type="info" message="只查询公开元数据；不下载语料、不使用凭据。语言标签、许可与版本是候选信息，不能代替导入和质量核验。"/>
+      <Space wrap className="tool-input">
+        <Select aria-label="数据源" value={sourceProvider} disabled={running} onChange={v=>{setSourceProvider(v);setSourceQuery(v==="huggingface"?"flores_plus":"");setDiscovery(null)}} options={[{value:"huggingface",label:"Hugging Face"},{value:"opus",label:"OPUS"}]}/>
+        <Input aria-label="数据源关键词" value={sourceQuery} disabled={running} maxLength={128} onChange={e=>{setSourceQuery(e.target.value);setDiscovery(null)}} placeholder="数据集或语料名称"/>
+        <Input aria-label="源语言" value={sourceLang} disabled={running} maxLength={8} onChange={e=>{setSourceLang(e.target.value);setDiscovery(null)}} style={{width:100}}/>
+        <Input aria-label="目标语言" value={targetLang} disabled={running} maxLength={8} onChange={e=>{setTargetLang(e.target.value);setDiscovery(null)}} style={{width:100}}/>
+        <Button type="primary" disabled={running||!sourceLang.trim()||!targetLang.trim()||(sourceProvider==="huggingface"&&!sourceQuery.trim())} loading={busy==="discover"} onClick={()=>action("discover",async()=>{setDiscovery(null);setDiscovery(await client.discoverData(project,sourceProvider,sourceQuery.trim(),sourceLang.trim(),targetLang.trim()))})}>查找数据源</Button>
+      </Space>
+      {discovery&&<><Typography.Text>返回 {text(discovery.returned)} 个元数据候选</Typography.Text>
+        <Table size="small" rowKey={r=>text(r.id)+":"+text(r.revision)} dataSource={Array.isArray(discovery.results)?discovery.results:[]} pagination={false} scroll={{x:850}} columns={[
+          {title:"数据集",dataIndex:"id"},{title:"版本",dataIndex:"revision",ellipsis:true},{title:"语言匹配",dataIndex:"language_pair"},{title:"许可标签",dataIndex:"license_tags",render:v=>Array.isArray(v)&&v.length?v.join(", "):"待确认"},{title:"访问",dataIndex:"access"},{title:"句对数",dataIndex:"pair_count"}]}/>
+        <details><summary>候选导入计划及缺口</summary><Json value={discovery}/></details></>}
     </Card>}
     {page==="data"&&<Card title="FIT 语料检索">
       <Alert type="info" message="仅检索上方指定的 FIT-only JSONL 文件。CPU 字符级 BM25，无模型加载或网络访问；结果仅供候选示例参考。"/>
