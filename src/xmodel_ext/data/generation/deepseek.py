@@ -49,13 +49,19 @@ class DeepSeekAdapter:
         self.route_digest=digest({"provider_identity":record_identity(self.identity),"endpoint":ENDPOINT,
                                   "adapter":VERSION,"thinking":"disabled","temperature":0,
                                   "message_format":"single-user-v1","stream":False})
-    def generate(self,request):
+    def _request_body(self,request):
         require(isinstance(request,GenerationRequest) and request.model==self.identity
                 and request.route_digest==self.route_digest,"provider generation route mismatch")
         require(request.max_new_tokens<=4096 and len(request.prompt.encode("utf-8"))<=65536,"bounded provider prompt required")
+        return {"model":self.identity.model_id,"messages":[{"role":"user","content":request.prompt}],
+                "thinking":{"type":"disabled"},"temperature":0,"max_tokens":request.max_new_tokens,"stream":False}
+
+    def effective_request_digest(self,request):
+        return digest(self._request_body(request))
+
+    def generate(self,request):
+        body=self._request_body(request)
         start=perf_counter()
-        body={"model":self.identity.model_id,"messages":[{"role":"user","content":request.prompt}],
-              "thinking":{"type":"disabled"},"temperature":0,"max_tokens":request.max_new_tokens,"stream":False}
         base={"id":request.row_id,"text":"","generated_tokens":None,"peak_vram_bytes":None,
               "provider":"deepseek","requested_model":self.identity.model_id,
               "documented_deployment":self.identity.deployment_label,

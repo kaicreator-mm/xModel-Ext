@@ -14,6 +14,7 @@ STATUSES=frozenset({"COMPLETE","LENGTH","FAILED","CANCELLED","BLOCKED","UNKNOWN"
 class TeacherProvider(Protocol):
     identity:ModelRef|ProviderModelRef
     route_digest:str
+    def effective_request_digest(self,request:GenerationRequest)->str: ...
     def generate(self,request:GenerationRequest)->dict: ...
 
 @dataclass(frozen=True,slots=True)
@@ -86,10 +87,38 @@ class TeacherTaskResult:
 
 def validate_binding(spec,provider):
     require(isinstance(spec,TeacherSpec) and getattr(provider,"identity",None)==spec.identity and
-            getattr(provider,"route_digest",None)==spec.route_digest and callable(getattr(provider,"generate",None)),"provider binding mismatch")
+            getattr(provider,"route_digest",None)==spec.route_digest and callable(getattr(provider,"generate",None))
+            and callable(getattr(provider,"effective_request_digest",None)),"provider binding mismatch")
     return provider
 
-def normalize_result(request,attempt_id,raw,*,validate_output):
+@dataclass(frozen=True,slots=True)
+class InvocationReceipt:
+    """Internal service-owned invocation receipt; never deserialize client input.
+
+    Attests the actual adapter invocation, not a provider-signed network receipt.
+    DF08.2 owns durable attempt reservation and replay fencing.
+    """
+    request_id:str
+    attempt_id:str
+    teacher_subject:str
+    effective_request_digest:str
+    raw_json:str
+    def __post_init__(self):
+        for x in (self.request_id,self.attempt_id,self.teacher_subject,self.effective_request_digest):sha256(x)
+        raw=loads(self.raw_json)
+        require(type(raw) is dict and canonical(raw).decode()==self.raw_json,"noncanonical invocation")
+        require(raw.get("request_digest")==self.effective_request_digest,"effective request mismatch")
+
+def invoke_provider(request,attempt_id,provider):
+    """Call a trusted bound adapter after service-owned admission/reservation."""
+    require(isinstance(request,TeacherTaskRequest),"typed task required");sha256(attempt_id)
+    validate_binding(request.teacher,provider)
+    expected=provider.effective_request_digest(request.generation);sha256(expected)
+    raw=provider.generate(request.generation)
+    require(type(raw) is dict and raw.get("request_digest")==expected,"effective request mismatch")
+    return InvocationReceipt(request.identity,attempt_id,request.teacher.subject,expected,canonical(raw).decode())
+
+def normalize_result(request,attempt_id,invocation,*,validate_output):
     """Normalize one observed response; never grant access or dispatch a request.
 
     Caller supplies trusted task-schema validator (DF08.3). Uncertain transport
@@ -97,7 +126,12 @@ def normalize_result(request,attempt_id,raw,*,validate_output):
     identity must match configured provider and model; alias-only is unverified.
     """
     sha256(attempt_id)
-    require(isinstance(request,TeacherTaskRequest) and type(raw) is dict and
+    require(isinstance(request,TeacherTaskRequest) and isinstance(invocation,InvocationReceipt)
+            and invocation.request_id==request.identity and invocation.attempt_id==attempt_id
+            and invocation.teacher_subject==request.teacher.subject,"invocation binding mismatch")
+    raw=loads(invocation.raw_json)
+    require(raw.get("request_digest")==invocation.effective_request_digest,"effective request mismatch")
+    require(type(raw) is dict and
             raw.get("id")==request.generation.row_id and raw.get("status") in STATUSES
             and isinstance(raw.get("text"),str),"invalid provider receipt")
     status=raw["status"];model=request.teacher.identity
@@ -132,6 +166,7 @@ def normalize_result(request,attempt_id,raw,*,validate_output):
           "route_digest","request_digest","response_id","system_fingerprint","version_evidence","usage",
           "finish_reason","response_digest","generated_tokens","error")
     evidence={k:raw[k] for k in keys if k in raw}
+    evidence["invocation_digest"]=digest({"request":invocation.request_id,"attempt":invocation.attempt_id,"teacher":invocation.teacher_subject,"effective_request":invocation.effective_request_digest,"raw":digest(raw)})
     evidence["observed_status"]=raw["status"]
     evidence["content_digest"]=digest(raw["text"])
     return TeacherTaskResult(request.identity,attempt_id,request.teacher.subject,status,
