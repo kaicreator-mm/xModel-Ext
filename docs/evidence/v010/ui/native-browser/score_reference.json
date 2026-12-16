@@ -1,0 +1,96 @@
+{
+  "stage_id": "score_reference",
+  "receipt": {
+    "bytes": 2079,
+    "path": "stages/score_reference.json",
+    "receipt_digest": "bcfbdc5076185beebfb12402f2c90c23f2968675cfc83efbc73dca1f8aab3607",
+    "sha256": "b36ab38ce60490170972bf1e8d33f35d1d83b915ffef1aa7b916dbc3aa2105e1",
+    "stage_receipt": {
+      "adapter_version": "3906e520f9005478332a78e8f21e302fbd95cc5c1bdfadbad667c0dfec3c4433",
+      "artifact_digests": [
+        "b36ab38ce60490170972bf1e8d33f35d1d83b915ffef1aa7b916dbc3aa2105e1"
+      ],
+      "namespace": "engineering_fixture",
+      "run_digest": "b6b88399ca0d8f597bfb8d3343f269e966287c9ad927e5053bd8b9feb07942fa",
+      "stage_id": "score_reference",
+      "stage_input_digest": "cf88ab01ea986988ab047d5249bb1ca2a82a40c8507aec8ffd5b1c0a1ae3a013",
+      "status": "COMPLETE",
+      "upstream_receipt_digests": [
+        "6f2f530fcb5d7b2b27c0544ea2ec9d9e3d144b0f6a02d48a24b1cbd5ac0196a4"
+      ]
+    }
+  },
+  "result": {
+    "output_identities": {
+      "report": "54da4db870cb7e8a7ffcad3b938456c109ebe7d87adc39cee0169738a92c57cd"
+    },
+    "outputs": {
+      "report": {
+        "manifest_digest": "ec00691a9ddc31b89cecd866864f94bea7e7308188b93f27864ec95051555a62",
+        "model_digest": "197ee1991f172e3f153d3b58c20a50dc096a26b9ee9cd8a6f4ee9cda05ccfbb8",
+        "namespace": "engineering_fixture",
+        "protocol_digest": "26c742072969ec59cdb55d0c4cecaa5c0f38a8fd75c0042698ed698963dc0334",
+        "result_digest": "d699adf781d1a0013e59f15a60f71a80cda52141e937fb40d531c428b58248c4",
+        "role": "DEV_SELECTION"
+      }
+    },
+    "receipt": {
+      "manifest_digest": "ec00691a9ddc31b89cecd866864f94bea7e7308188b93f27864ec95051555a62",
+      "model_digest": "197ee1991f172e3f153d3b58c20a50dc096a26b9ee9cd8a6f4ee9cda05ccfbb8",
+      "namespace": "engineering_fixture",
+      "protocol_digest": "26c742072969ec59cdb55d0c4cecaa5c0f38a8fd75c0042698ed698963dc0334",
+      "result_digest": "d699adf781d1a0013e59f15a60f71a80cda52141e937fb40d531c428b58248c4",
+      "role": "DEV_SELECTION"
+    },
+    "report": {
+      "authenticity": "DECLARED_NOT_AUTHENTICATED",
+      "controls_digest": "6a467891ad9e44e53e3929d8f8385204acd54c70184c90c14894924c94fd5676",
+      "data_admission": "UNKNOWN",
+      "directions": {
+        "zh-my": {
+          "adjudicated": 1,
+          "complete": 0,
+          "completion_rate": 0.0,
+          "domain_flags": {},
+          "groups": 1,
+          "n": 1,
+          "raw_chrfpp": 2.597402597402598,
+          "resources": {
+            "generated_tokens": 3,
+            "latency_ms_total": 6.926038999836237,
+            "latency_n": 1,
+            "peak_n": 0,
+            "peak_vram_bytes": null,
+            "tokens_n": 1
+          },
+          "severe_count": 1,
+          "severe_rate": 1.0,
+          "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+          "status_counts": {
+            "LENGTH": 1
+          },
+          "strict_chrf": 0.0,
+          "strict_chrfpp": 0.0
+        }
+      },
+      "manifest_digest": "ec00691a9ddc31b89cecd866864f94bea7e7308188b93f27864ec95051555a62",
+      "model_digest": "197ee1991f172e3f153d3b58c20a50dc096a26b9ee9cd8a6f4ee9cda05ccfbb8",
+      "namespace": "engineering_fixture",
+      "protocol_digest": "26c742072969ec59cdb55d0c4cecaa5c0f38a8fd75c0042698ed698963dc0334",
+      "role": "DEV_SELECTION",
+      "route_digest": "307ce61762b39938205f0a09079a9ca7adc27dd3d7a8abd0e92fda46c8c17bee",
+      "rows": [
+        {
+          "direction": "zh-my",
+          "flags": {},
+          "group": "dev-family",
+          "id": "dev-1",
+          "severity": "SEVERE",
+          "status": "LENGTH",
+          "text": "wrong wrong wrong"
+        }
+      ],
+      "schema": 1
+    }
+  }
+}

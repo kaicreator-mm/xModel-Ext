@@ -1,0 +1,63 @@
+{
+  "stage_id": "export",
+  "receipt": {
+    "bytes": 1380,
+    "path": "stages/export.json",
+    "receipt_digest": "8938058bf4e85ae43dd6a5ea0b47f883ba47ef000d88e0febea8b144df1806a6",
+    "sha256": "f0d8c36cc82796d969dac538a0fe64a523b9e8dd8a5e79751b37e79a9c24c915",
+    "stage_receipt": {
+      "adapter_version": "a362da92fd2ea24d9829b8967cb300ea4e11a47f49dddffad7cda6427b1d9086",
+      "artifact_digests": [
+        "f0d8c36cc82796d969dac538a0fe64a523b9e8dd8a5e79751b37e79a9c24c915"
+      ],
+      "namespace": "engineering_fixture",
+      "run_digest": "b6b88399ca0d8f597bfb8d3343f269e966287c9ad927e5053bd8b9feb07942fa",
+      "stage_id": "export",
+      "stage_input_digest": "b8a065ea49fc63847cb5c60f84c512c92cb7fff2051ecd9ffca068e0823608b3",
+      "status": "COMPLETE",
+      "upstream_receipt_digests": [
+        "723dc4089c2bf7f9dbf10ba30046b6646551785e34846fb347a7abae982f2cc9",
+        "15b7972251704256a140259d6fdc76c29a78a1396052f197a0712164b3cef342"
+      ]
+    }
+  },
+  "result": {
+    "namespace": "engineering_fixture",
+    "output_identities": {
+      "artifact": "9a874e7c42b0790c8d05f1abb0f50653a04f6e70ea23b2b597f13c6de852a3bc",
+      "receipt": "14469ed06f45d3b7211eb2ff656d1bf772bed539702587fcc42306baa5636b5b"
+    },
+    "outputs": {
+      "artifact": {
+        "artifact_digest": "c1e08dc1ed138852212c61287db5eae1c43b3778bc50296ecb2b6e85da62c352",
+        "base_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+        "tokenizer_digest": "4512fade7e6e328dcaca445043e69c3edb1a16d795d09053a0aceb0afc6b8f2e"
+      },
+      "receipt": {
+        "artifact_digest": "c1e08dc1ed138852212c61287db5eae1c43b3778bc50296ecb2b6e85da62c352",
+        "model_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+        "namespace": "engineering_fixture",
+        "reload_evidence_digest": "bf288beab9112c754b9970236657f49fb168d3c9a103e98c3e961835e3cd1cd3"
+      }
+    },
+    "receipt": {
+      "artifact_digest": "c1e08dc1ed138852212c61287db5eae1c43b3778bc50296ecb2b6e85da62c352",
+      "model_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+      "namespace": "engineering_fixture",
+      "reload_evidence_digest": "bf288beab9112c754b9970236657f49fb168d3c9a103e98c3e961835e3cd1cd3"
+    },
+    "report": {
+      "artifact": "c1e08dc1ed138852212c61287db5eae1c43b3778bc50296ecb2b6e85da62c352",
+      "finite": true,
+      "gpu_route": "UNKNOWN",
+      "route": "CPU_FP32_FORWARD",
+      "shape": [
+        1,
+        1,
+        9
+      ],
+      "spec": "f5f448826d31d8738dbca423e535d3599b10129de3cb2dd00dbcd3985d6d7912"
+    },
+    "scientific_adoption": "NOT_DETERMINED"
+  }
+}

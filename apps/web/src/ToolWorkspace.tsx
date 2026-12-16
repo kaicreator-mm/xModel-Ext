@@ -1,0 +1,126 @@
+import {useEffect,useRef,useState} from "react";
+import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
+import type {FixturePlan,PlanInput,Run,StageResult,ToolClient} from "./api.ts";
+
+const stagesByPage:Record<string,string[]>={
+  generation:["generate","teacher_qualify","match"],
+  evaluation:["baseline","teacher_baseline","score_reference","score_teacher","compare"],
+  artifacts:["export","reference_sft","teacher_sft"]
+};
+const terminal=new Set(["COMPLETE","FAILED","CANCELLED","PAUSED","INTERRUPTED","RECOVERY_REQUIRED"]);
+function Json({value}:{value:unknown}){return <pre className="result-json">{JSON.stringify(value,null,2)}</pre>}
+function text(x:unknown){return typeof x==="string"?x:JSON.stringify(x)??"未知"}
+export function ToolWorkspace({project,page,client}:{project:string;page:string;client:ToolClient}){
+  const [path,setPath]=useState("");
+  const [role,setRole]=useState<string|undefined>();
+  const [asset,setAsset]=useState<Record<string,unknown>|null>(null);
+  const [recipe,setRecipe]=useState<Record<string,unknown>|null>(null);
+  const [raw,setRaw]=useState("");
+  const [rank,setRank]=useState(4);
+  const [steps,setSteps]=useState(4);
+  const [tokens,setTokens]=useState(4);
+  const [lr,setLr]=useState(.0001);
+  const [plan,setPlan]=useState<FixturePlan|null>(null);
+  const [planInput,setPlanInput]=useState<PlanInput|null>(null);
+  const [approved,setApproved]=useState(false);
+  const [run,setRun]=useState<Run|null>(null);
+  const [runId,setRunId]=useState(()=>sessionStorage.getItem("xmodel.run."+project)??"");
+  const [result,setResult]=useState<StageResult|null>(null);
+  const [error,setError]=useState<string|null>(null);
+  const [busy,setBusy]=useState<string|null>(null);
+  const requestKey=useRef<string|null>(null);
+  const inflight=useRef(false);
+  const alive=useRef(true);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
+  useEffect(()=>{setAsset(null);setPath("");setRole(undefined);setResult(null);setError(null)},[page]);
+  function remember(value:Run){setRun(value);setRunId(value.id);sessionStorage.setItem("xmodel.run."+project,value.id)}
+  useEffect(()=>{
+    if(!runId || !run || terminal.has(run.state))return;
+    let stop=false;
+    async function refresh(){
+      try{const r=await client.status(runId);if(!stop)remember(r)}
+      catch(e){if(!stop)setError(e instanceof Error?e.message:"读取运行失败")}
+    }
+    void refresh();
+    const timer=setInterval(refresh,1500);
+    return()=>{stop=true;clearInterval(timer)};
+  },[runId,run?.id,run?.state,client]);
+  async function action(label:string,fn:()=>Promise<void>){
+    if(inflight.current)return;
+    inflight.current=true;setBusy(label);setError(null);
+    try{await fn()}catch(e){if(alive.current)setError(e instanceof Error?e.message:"操作失败")}
+    finally{inflight.current=false;if(alive.current)setBusy(null)}
+  }
+  function invalidate(){setPlan(null);setPlanInput(null);setApproved(false);requestKey.current=null}
+  function inputs():PlanInput{
+    // Imported recipes use their own validated parameters; default preset uses
+    // explicit native controls, all bounded by W01.
+    return raw.trim()?{raw:raw.trim(),overrides:{}}:{overrides:{rank,max_steps:steps,max_new_tokens:tokens,learning_rate:lr}};
+  }
+  const records:Record<string,unknown>[]=Array.isArray(asset?.records)?asset.records.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object"&&!Array.isArray(r)):[];
+  const preview=asset?.preview as {total?:number;rows?:Record<string,unknown>[]} | undefined;
+  const shown=run?.stages.filter(s=>page==="runs"||!stagesByPage[page]||stagesByPage[page].includes(s.stage_id))??[];
+  const running=!!busy;
+  return <Space direction="vertical" size="middle" style={{display:"flex"}}>
+    {error&&<Alert type="error" showIcon message={error} description="检查已授权目录、原生运行环境及输入后重试。"/>}
+    {page==="models"&&<Card title="本地模型发现">
+      <Alert type="info" message="仅检查本地文件和元数据；不自动下载，不代表模型可运行。"/>
+      <Space.Compact block className="tool-input"><Input aria-label="模型目录" value={path} onChange={e=>setPath(e.target.value)} placeholder="服务端已授权模型目录"/>
+      <Button type="primary" disabled={!path.trim()||running} loading={busy==="scan"} onClick={()=>action("scan",async()=>setAsset(await client.scan(project,path.trim())))}>扫描目录</Button>
+      <Button disabled={!path.trim()||running} onClick={()=>action("inspect",async()=>setAsset(await client.scan(project,path.trim(),true)))}>检查单个模型</Button></Space.Compact>
+      {asset&&(records.length?<Table size="small" rowKey={(r)=>text(r.model_id)} dataSource={records} pagination={false} columns={[
+        {title:"模型",render:(_,r)=>text(r.model_id)},{title:"来源",render:(_,r)=>text(r.source)},{title:"兼容状态",render:(_,r)=>text(r.capability)}]}/>:<Empty description={Array.isArray(asset.records)?"目录中没有发现模型":"单模型检查结果"}/>)}
+      {asset&&<details><summary>完整实际元数据及错误</summary><Json value={asset}/></details>}
+    </Card>}
+    {page==="data"&&<Card title="本地数据导入与预览">
+      <Alert type="info" message="JSONL 文件仅做结构、角色及重复检查；数据准入保持 UNKNOWN。"/>
+      <Row gutter={12} className="tool-input"><Col flex="auto"><Input aria-label="数据文件" value={path} onChange={e=>setPath(e.target.value)} placeholder="服务端已授权 JSONL 文件"/></Col>
+      <Col><Select aria-label="数据角色" allowClear placeholder="全部角色" style={{width:160}} value={role} onChange={setRole} options={["FIT","DEV_SELECTION","INDEPENDENT_EVAL","RETENTION"].map(x=>({value:x,label:x}))}/></Col>
+      <Col><Button type="primary" disabled={!path.trim()||running} loading={busy==="preview"} onClick={()=>action("preview",async()=>setAsset(await client.preview(project,path.trim(),role)))}>预览数据</Button></Col></Row>
+      {asset&&<><Typography.Text>实际匹配 {preview?.total??"未知"} 条，最多预览 20 条</Typography.Text><Table size="small" rowKey={(r)=>text(r.id)} dataSource={preview?.rows??[]} pagination={false} scroll={{x:700}} columns={[
+        {title:"角色",dataIndex:"role"},{title:"方向",dataIndex:"direction"},{title:"输入",dataIndex:"source"},{title:"参考",dataIndex:"target"}]}/>
+        <details><summary>结构检查、分组与重复报告</summary><Json value={asset}/></details></>}
+    </Card>}
+    {(page==="recipes"||page==="runs")&&<Card title="特化配方与工程运行计划">
+      <Alert type="warning" showIcon message="工程验证模式" description="仅运行服务内置微型合成 CPU 模型与数据，不使用上面浏览的真实资产。所选模型、GPU、领域质量仍未验证。"/>
+      <Space wrap className="tool-input">
+        <Button disabled={running} onClick={()=>action("recipe",async()=>setRecipe(await client.recipe()))}>查看默认教师辅助 LoRA</Button>
+        <Button disabled={!raw.trim()||running} onClick={()=>action("recipe",async()=>setRecipe(await client.recipe(raw.trim())))}>校验导入配方</Button>
+      </Space>
+      <Input.TextArea aria-label="自定义 Recipe JSON" disabled={running} rows={3} value={raw} onChange={e=>{setRaw(e.target.value);invalidate()}} placeholder="可选：导入声明式 Recipe JSON；留空使用默认配方"/>
+      {!raw.trim()&&<Row gutter={[12,12]} className="tool-input">
+        <Col xs={12} md={6}>LoRA Rank<InputNumber aria-label="LoRA Rank" min={1} max={8} disabled={running} value={rank} onChange={v=>{setRank(v??4);invalidate()}} style={{width:"100%"}}/></Col>
+        <Col xs={12} md={6}>训练步数<InputNumber aria-label="训练步数" min={2} max={4} disabled={running} value={steps} onChange={v=>{setSteps(v??4);invalidate()}} style={{width:"100%"}}/></Col>
+        <Col xs={12} md={6}>生成 Token 上限<InputNumber aria-label="生成 Token 上限" min={2} max={8} disabled={running} value={tokens} onChange={v=>{setTokens(v??4);invalidate()}} style={{width:"100%"}}/></Col>
+        <Col xs={12} md={6}>学习率<InputNumber aria-label="学习率" min={.000001} max={.01} step={.0001} disabled={running} value={lr} onChange={v=>{setLr(v??.0001);invalidate()}} style={{width:"100%"}}/></Col>
+      </Row>}
+      {recipe&&<details><summary>实际配方校验结果</summary><Json value={recipe}/></details>}
+      <Space wrap className="tool-input"><Button type="primary" disabled={running} loading={busy==="plan"} onClick={()=>action("plan",async()=>{
+        const input=inputs();const p=await client.plan(project,input);setPlan(p);setPlanInput(input);setApproved(false);requestKey.current=null
+      })}>生成运行计划</Button>{plan&&<Tag color="success">服务预检 READY</Tag>}</Space>
+      {plan&&<><Descriptions size="small" column={1} items={[{key:"id",label:"计划 ID",children:plan.plan_id},{key:"stage",label:"实际阶段",children:plan.stages.join(" → ")}]}/>
+      <Checkbox checked={approved} disabled={running} onChange={e=>setApproved(e.target.checked)}>我确认执行微型合成 CPU 工程测试（不下载模型）</Checkbox>
+      <div className="tool-input"><Button type="primary" disabled={!approved||running||!planInput} loading={busy==="start"} onClick={()=>action("start",async()=>{
+        requestKey.current??=crypto.randomUUID();remember(await client.start(project,planInput!,requestKey.current,plan.plan_id))
+      })}>启动工程验证</Button></div></>}
+      {busy==="start"&&<Alert type="info" message="服务正在同步执行原生工具链；返回实际运行 ID 后展示阶段结果。" description="当前接口不提供启动期间的实时进度；不会模拟百分比。"/>}
+    </Card>}
+    {["runs","generation","evaluation","artifacts"].includes(page)&&<Card title={page==="runs"?"运行状态与日志":"实际运行产物"}>
+      <Space.Compact block><Input aria-label="运行 ID" value={runId} onChange={e=>{setRunId(e.target.value);setRun(null);setResult(null)}} placeholder="已有运行 ID"/>
+      <Button disabled={!runId.trim()||running} loading={busy==="status"} onClick={()=>action("status",async()=>remember(await client.status(runId.trim())))}>查询运行</Button></Space.Compact>
+      {!run?<Empty description="尚无运行记录；先在特化配方中创建计划并执行"/>:<>
+      <Space wrap className="tool-input"><Tag color={run.state==="COMPLETE"?"success":run.state==="FAILED"?"error":"default"}>{run.state}</Tag>
+      <Typography.Text>{run.detail||"服务未返回附加说明"}</Typography.Text>
+      <Button danger disabled={running||!["QUEUED","RUNNING"].includes(run.state)} onClick={()=>action("cancel",async()=>remember(await client.cancel(run.id)))}>请求取消</Button></Space>
+      <Typography.Paragraph>已持久化阶段：{run.stages.length}{plan&&plan.plan_id===run.plan_id?" / "+plan.stages.length:""}</Typography.Paragraph>
+      {plan&&plan.plan_id===run.plan_id&&<Progress percent={Math.round(100*run.stages.length/plan.stages.length)} status={run.state==="FAILED"?"exception":"normal"}/>}
+      <Table rowKey="stage_id" size="small" dataSource={shown} pagination={false} columns={[{title:"阶段",dataIndex:"stage_id"},
+        {title:"证据",render:(_,s)=><Typography.Text ellipsis style={{maxWidth:180}}>{text(s.receipt.sha256)}</Typography.Text>},
+        {title:"操作",render:(_,s)=><Button type="link" disabled={running} onClick={()=>action("stage",async()=>setResult(await client.stage(run.id,s.stage_id)))}>查看实际结果</Button>}]}/>
+      {result&&<Card size="small" title={result.stage_id+" · 已校验产物"}><Json value={result.result}/></Card>}
+      {page==="runs"&&<><Divider>实际事件</Divider><Table rowKey="sequence" size="small" dataSource={run.events} pagination={false} columns={[{title:"序号",dataIndex:"sequence"},{title:"事件",dataIndex:"kind"},{title:"详情",render:(_,e)=>text(e.detail)}]}/>
+      <Typography.Paragraph type="secondary">内部原生检查点恢复已验证；外部中断运行的跨进程续跑接口尚未提供。</Typography.Paragraph></>}
+      </>}
+    </Card>}
+  </Space>
+}

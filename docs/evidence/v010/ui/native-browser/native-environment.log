@@ -1,0 +1,15 @@
+3.13.18 | packaged by conda-forge | (main, Oct 26 2026, 11:38:18) [GCC 15.3.0]
+/home/cc/venvs/xmodel-ext-v010-volta/bin/python
+torch 2.10.0+cu126
+transformers 5.24.1
+tokenizers 0.23.3
+datasets 5.2.0
+peft 0.21.2
+trl 1.18.0
+accelerate 1.13.0
+fastapi 0.121.3
+uvicorn 0.38.0
+httpx 0.29.0
+sacrebleu 2.6.0
+CUDA_VISIBLE_DEVICES None
+torch_cuda_available True

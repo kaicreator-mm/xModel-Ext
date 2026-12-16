@@ -46,3 +46,66 @@ export function httpClient(fetcher: typeof fetch = fetch): WorkspaceClient {
       headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}))
   };
 }
+
+export type PlanInput = { raw?: string; overrides?: Record<string,number> };
+export type FixturePlan = {plan_id:string; namespace:"engineering_fixture"; recipe_digest:string; stages:string[]; parameters:Record<string,unknown>; state:"READY"; application_runnable:false};
+export type Stage = {stage_id:string; receipt:Record<string,unknown>};
+export type Run = {id:string; plan_id:string; state:string; detail:string; cancel_requested:number; stages:Stage[]; events:{sequence:number;kind:string;detail:unknown}[]};
+export type StageResult = {stage_id:string; receipt:Record<string,unknown>; result:Record<string,unknown>};
+export interface ToolClient {
+  scan(project:string,path:string,inspect?:boolean):Promise<Record<string,unknown>>;
+  preview(project:string,path:string,role?:string):Promise<Record<string,unknown>>;
+  recipe(raw?:string,revision?:string,overrides?:Record<string,number>):Promise<Record<string,unknown>>;
+  plan(project:string,input:PlanInput):Promise<FixturePlan>;
+  start(project:string,input:PlanInput,key:string,planId:string):Promise<Run>;
+  status(id:string):Promise<Run>;
+  cancel(id:string):Promise<Run>;
+  stage(id:string,stage:string):Promise<StageResult>;
+}
+const enc=encodeURIComponent;
+function record(x:unknown):Record<string,unknown>{
+  if(!obj(x)) throw Error("应用服务返回无效对象");
+  return x;
+}
+function parsePlan(x:unknown):FixturePlan{
+  const p=record(x);
+  if(!str(p.plan_id)||!str(p.recipe_digest)||p.namespace!=="engineering_fixture"||p.application_runnable!==false||
+    p.state!=="READY"||!Array.isArray(p.stages)||!p.stages.every(str)||!obj(p.parameters))
+    throw Error("计划范围或格式无效");
+  return p as FixturePlan;
+}
+function parseRun(x:unknown):Run{
+  const r=record(x);
+  if(!str(r.id)||!str(r.plan_id)||!["QUEUED","RUNNING","COMPLETE","FAILED","CANCELLED","PAUSED","INTERRUPTED","RECOVERY_REQUIRED"].includes(String(r.state))||
+    typeof r.detail!=="string"||!Array.isArray(r.stages)||!Array.isArray(r.events)||
+    !r.stages.every(s=>obj(s)&&str(s.stage_id)&&obj(s.receipt))||
+    !r.events.every(e=>obj(e)&&typeof e.sequence==="number"&&str(e.kind)))
+    throw Error("运行状态格式无效");
+  return r as Run;
+}
+export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
+  async function request(path:string,body?:unknown):Promise<unknown>{
+    const response=await fetcher("/api/v1"+path,body===undefined?{headers:{Accept:"application/json"}}:
+      {method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(!response.headers.get("content-type")?.includes("application/json"))throw Error("无法连接本地 JSON API (HTTP "+response.status+")");
+    const result=await response.json();
+    if(!response.ok)throw Error("HTTP "+response.status+"："+(obj(result)&&typeof result.detail==="string"?result.detail:"请求未通过，请检查输入及服务状态"));
+    return result;
+  }
+  const project=(id:string)=>"/projects/"+enc(id);
+  const run=(id:string)=>"/runs/"+enc(id);
+  return {
+    scan:async(id,path,inspect=false)=>record(await request(project(id)+"/models/"+(inspect?"inspect":"scan"),{path})),
+    preview:async(id,path,role)=>record(await request(project(id)+"/data/preview",{path,role:role||null,limit:20})),
+    recipe:async(raw,revision,overrides)=>record(await (raw||revision?request("/recipes/validate",{raw:raw||null,revision:revision||null,overrides:overrides??{}}):request("/recipes/default"))),
+    plan:async(id,input)=>parsePlan(await request(project(id)+"/engineering-fixture/plan",input)),
+    start:async(id,input,key,planId)=>parseRun(await request(project(id)+"/engineering-fixture",{...input,request_key:key,expected_plan_id:planId})),
+    status:async id=>parseRun(await request(run(id))),
+    cancel:async id=>parseRun(await request(run(id)+"/cancel",{})),
+    stage:async(id,stage)=>{
+      const r=record(await request(run(id)+"/stages/"+enc(stage)));
+      if(r.stage_id!==stage||!obj(r.receipt)||!obj(r.result))throw Error("阶段产物身份或格式不符");
+      return r as StageResult;
+    }
+  };
+}

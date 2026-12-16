@@ -1,0 +1,105 @@
+{
+  "stage_id": "teacher_sft",
+  "receipt": {
+    "bytes": 2833,
+    "path": "stages/teacher_sft.json",
+    "receipt_digest": "15b7972251704256a140259d6fdc76c29a78a1396052f197a0712164b3cef342",
+    "sha256": "47156ffda37386f6f76b789a8871ca9caa6b529879fcd16bf9f09bfb05994a16",
+    "stage_receipt": {
+      "adapter_version": "c61bd60c833b619715fd146b9aad8f049cca855ec26bd8c98ec2538c1b9a4009",
+      "artifact_digests": [
+        "47156ffda37386f6f76b789a8871ca9caa6b529879fcd16bf9f09bfb05994a16"
+      ],
+      "namespace": "engineering_fixture",
+      "run_digest": "b6b88399ca0d8f597bfb8d3343f269e966287c9ad927e5053bd8b9feb07942fa",
+      "stage_id": "teacher_sft",
+      "stage_input_digest": "cff7a55b61c6e0ed0d765abc3088c972627008c304d33bba60d1879d49c825c4",
+      "status": "COMPLETE",
+      "upstream_receipt_digests": [
+        "a29c422771922ed2b839bc7a34a05ccd832ad25e339719139829b0fd55bded00",
+        "a29c422771922ed2b839bc7a34a05ccd832ad25e339719139829b0fd55bded00"
+      ]
+    }
+  },
+  "result": {
+    "output_identities": {
+      "model": "9a874e7c42b0790c8d05f1abb0f50653a04f6e70ea23b2b597f13c6de852a3bc",
+      "receipt": "f62831f8d263aa9123ba8efc3ccf0ff47da89d0ac59e5377219be3a6f7dfb486"
+    },
+    "outputs": {
+      "model": {
+        "artifact_digest": "c1e08dc1ed138852212c61287db5eae1c43b3778bc50296ecb2b6e85da62c352",
+        "base_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+        "tokenizer_digest": "4512fade7e6e328dcaca445043e69c3edb1a16d795d09053a0aceb0afc6b8f2e"
+      },
+      "receipt": {
+        "actual_tokens": 8,
+        "actual_updates": 4,
+        "artifact_digest": "c1e08dc1ed138852212c61287db5eae1c43b3778bc50296ecb2b6e85da62c352",
+        "base_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+        "budget_digest": "f73b9190e74bfbe4290d6c5ebc40dcef4a46b93f275aa7faad34afac535782e2",
+        "manifest_digest": "b7b5eb3ff64ab6647e6875c32176be47559057b1db27d32987ef8ed2f1a2eca6",
+        "namespace": "engineering_fixture",
+        "seed": 42
+      }
+    },
+    "phase1": {
+      "actual_controls": {
+        "learning_rate": 0.0002,
+        "max_steps": 4,
+        "rank": 2,
+        "seed": 42,
+        "token_tolerance": 0,
+        "trainable_parameters_digest": "ca12b90e0af024b942642daba0df9181d813e9af0227ad49b1479aa51daa5cb2",
+        "update_tolerance": 0
+      },
+      "actual_tokens": 4,
+      "checkpoint": "/home/cc/tmp/xmodel-ext-v010-u02/workspace-final-02/runs/0485713d50cc47f092a47eb008fd9ae4/teacher_sft/checkpoint-2",
+      "checkpoint_digest": "988c8bce29c5956d91dd36951cbf1af6e2ff8b3f1df896004c9012b3a1f2078b",
+      "frozen_digest": "f2550d382c90651441124d54b4880a502958108dfd767870152f77776120df72",
+      "gpu_route": "UNKNOWN",
+      "state": "PAUSED",
+      "step": 2,
+      "token_measure": "SUPERVISED_NEXT_TOKEN_POSITIONS",
+      "updates": [
+        1,
+        2
+      ]
+    },
+    "phase2": {
+      "actual_controls": {
+        "learning_rate": 0.0002,
+        "max_steps": 4,
+        "rank": 2,
+        "seed": 42,
+        "token_tolerance": 0,
+        "trainable_parameters_digest": "ca12b90e0af024b942642daba0df9181d813e9af0227ad49b1479aa51daa5cb2",
+        "update_tolerance": 0
+      },
+      "actual_tokens": 8,
+      "artifact_digest": "c1e08dc1ed138852212c61287db5eae1c43b3778bc50296ecb2b6e85da62c352",
+      "checkpoint": "/home/cc/tmp/xmodel-ext-v010-u02/workspace-final-02/runs/0485713d50cc47f092a47eb008fd9ae4/teacher_sft/checkpoint-4",
+      "checkpoint_digest": "2bcb044c586c0a4caf32f0a3e1cd2eb34c339ea84cac743c79a7d75e41ba4152",
+      "export": "/home/cc/tmp/xmodel-ext-v010-u02/workspace-final-02/runs/0485713d50cc47f092a47eb008fd9ae4/teacher_sft/export",
+      "frozen_digest": "f2550d382c90651441124d54b4880a502958108dfd767870152f77776120df72",
+      "gpu_route": "UNKNOWN",
+      "state": "COMPLETE",
+      "step": 4,
+      "token_measure": "SUPERVISED_NEXT_TOKEN_POSITIONS",
+      "training_receipt": {
+        "actual_tokens": 8,
+        "actual_updates": 4,
+        "artifact_digest": "c1e08dc1ed138852212c61287db5eae1c43b3778bc50296ecb2b6e85da62c352",
+        "base_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+        "budget_digest": "f73b9190e74bfbe4290d6c5ebc40dcef4a46b93f275aa7faad34afac535782e2",
+        "manifest_digest": "b7b5eb3ff64ab6647e6875c32176be47559057b1db27d32987ef8ed2f1a2eca6",
+        "namespace": "engineering_fixture",
+        "seed": 42
+      },
+      "updates": [
+        3,
+        4
+      ]
+    }
+  }
+}

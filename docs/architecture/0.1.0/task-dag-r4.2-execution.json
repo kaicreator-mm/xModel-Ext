@@ -1,0 +1,88 @@
+{
+  "schema": "xmodel-ext.execution-overlay.v1",
+  "version": "0.1.0",
+  "revision": "R4.2",
+  "status": "OWNER_APPROVED_ENGINEERING_FIRST",
+  "supersedes": "R4.1 execution ordering and affected write scopes only",
+  "baseline": "709d66ad23238be54463bd00fbb7997ada9e8110",
+  "authority": "Owner conversation: 调整，U02给出提示词; preceding R4.2 engineering-first proposal accepted",
+  "original_qualification_dag": "task-dag-r4.1.json",
+  "native_qualification_dependencies": "UNCHANGED",
+  "original_ac_count": 8,
+  "formal_nodes": 16,
+  "engineering_work": [
+    {
+      "id": "U02",
+      "issue": 20,
+      "depends_on": [
+        "U01",
+        "W01"
+      ],
+      "state": "NATIVE_BROWSER_VALIDATION_NEEDED",
+      "evidence": "PR30",
+      "deliverable": "Actual browser workflow and UI failure handling; explicit native CPU engineering scope"
+    },
+    {
+      "id": "D02",
+      "issue": 9,
+      "depends_on": [
+        "D01",
+        "E01"
+      ],
+      "state": "REUSE_AND_GAP_FILL_READY",
+      "evidence": "PR31",
+      "deliverable": "Reuse existing non-ALT synthetic candidates after source/role/semantic and exposure checks; no separate organizational reviewer required"
+    },
+    {
+      "id": "M03",
+      "issue": 12,
+      "depends_on": [
+        "M02",
+        "E01",
+        "W01",
+        "U01"
+      ],
+      "state": "ENGINEERING_INTEGRATION_READY",
+      "evidence": "PR32",
+      "deliverable": "Service-authenticated candidate comparison and explicit UI choice using engineering fixture; integrate branch after resolving overlap with U02",
+      "write_scope": [
+        "src/xmodel_ext/models/selection/**",
+        "tests/models/selection/**",
+        "src/xmodel_ext/workflow/**",
+        "src/xmodel_ext/api/**",
+        "apps/web/**",
+        "tests/api/**",
+        "tests/workflow/**",
+        "tests/ui/integration/**",
+        "docs/evidence/v010/model-selection/**"
+      ]
+    }
+  ],
+  "data_reuse": {
+    "candidate_groups_reported": 60,
+    "candidate_directions_reported": 120,
+    "initial_proposed_groups": {
+      "FIT": 36,
+      "DEV_SELECTION": 12,
+      "INDEPENDENT_EVAL": 6,
+      "RETENTION": 6
+    },
+    "actual_allocations": "NOT_RUN; check available source, rights, historical exposure and reference semantics first; exposed examples cannot be independent blind evaluation; replace missing clean roles with independently authored synthetic references as necessary",
+    "separate_independent_reviewer": "NOT_REQUIRED for personal synthetic research; independence of evaluation data and reference from teacher output/training remains required",
+    "no_automatic_acquisition": true
+  },
+  "qualification": {
+    "M03": "Actual application comparison and confirmed selected pair still requires D02 and U02; engineering fixture does not satisfy application selection",
+    "X01": "Actual selected model E3 preserved",
+    "D03": "Actual selected teacher inference and matched FIT preserved",
+    "V01": "All eight AC and actual application/UI loop preserved; negative science results report separately",
+    "Z01": "No release from engineering milestone alone"
+  },
+  "rules": [
+    "No repeat full ADS design review; ordinary technical self-check and actual applicable tests",
+    "No fabricated PASS; actual failed/missing evidence retained",
+    "No weights acquisition without explicit consent; no protected data access; no paid API",
+    "GPU only for actual appropriate tasks; no heavy tasks on aliyun-sg",
+    "Every actual attempt and failure recorded"
+  ]
+}
