@@ -147,11 +147,22 @@ def train_full_cpu(spec, model, tokenizer, output_root, *, available_bytes):
     Existing matched LoRA route remains unchanged. Full-SFT resume is not yet
     supported; a complete native checkpoint is retained for future integration.
     """
+    check = full_sft_preflight(spec, model, available_bytes=available_bytes)
+    require(check["state"] == "READY_FOR_EXPLICIT_PROBE", "full SFT preflight blocked")
+    return _train_prepared_sft_cpu(spec, model, tokenizer, output_root,
+                                  route=ROUTE, identity=spec.identity, artifact_kind="MODEL")
+
+
+def _train_prepared_sft_cpu(spec, model, tokenizer, output_root, *, route, identity, artifact_kind):
+    """Shared native SFT lifecycle; callers validate preparation and resources."""
     import torch
     from datasets import Dataset
     from trl import SFTConfig, SFTTrainer
-    check = full_sft_preflight(spec, model, available_bytes=available_bytes)
-    require(check["state"] == "READY_FOR_EXPLICIT_PROBE", "full SFT preflight blocked")
+    require(artifact_kind in {"MODEL", "PEFT_ADAPTER"}, "unknown artifact kind")
+    total = sum(p.numel() for p in model.parameters())
+    trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    require(trainable > 0, "empty trainable layout")
+    frozen_before = _parameter_digest(model, False)
     out = Path(output_root)
     require(not out.exists(), "existing training output")
     pairs = spec.data.pairs()
@@ -183,12 +194,15 @@ def train_full_cpu(spec, model, tokenizer, output_root, *, available_bytes):
             "native training incomplete or nonfinite")
     after = _parameter_digest(trainer.model, True)
     require(after != before, "no actual parameter update")
+    require(_parameter_digest(trainer.model, False) == frozen_before, "frozen parameters changed")
+    require(trainable_layout_digest(trainer.model) == layout, "trainable layout changed during training")
     require(all(torch.isfinite(p).all().item() for p in trainer.model.parameters()),
             "nonfinite trained parameter")
     checkpoint = out / f"checkpoint-{spec.max_steps}"
     require(loads((checkpoint / "trainer_state.json").read_text())["global_step"] == spec.max_steps,
             "checkpoint step mismatch")
-    for name in ("model.safetensors", "config.json", "optimizer.pt", "scheduler.pt"):
+    weights = ("adapter_model.safetensors", "adapter_config.json") if artifact_kind == "PEFT_ADAPTER" else ("model.safetensors", "config.json")
+    for name in (*weights, "optimizer.pt", "scheduler.pt"):
         require((checkpoint / name).is_file(), "incomplete native checkpoint: " + name)
     checkpoint_digest = digest(_files(checkpoint))
     export = out / "export"
@@ -196,11 +210,12 @@ def train_full_cpu(spec, model, tokenizer, output_root, *, available_bytes):
     trainer.model.save_pretrained(export, safe_serialization=True)
     tokenizer.save_pretrained(export)
     artifact = digest(_files(export))
-    body = {"scope": "FULL_SFT_NATIVE_RESULT", "state": "COMPLETE", "spec_digest": spec.identity,
+    body = {"scope": "FULL_SFT_NATIVE_RESULT", "state": "COMPLETE", "spec_digest": identity,
             "dataset_version": spec.data.version_id, "dataset_export_sha256": spec.data.export_sha256,
-            "base_subject_digest": record_identity(spec.student), "route": ROUTE,
+            "base_subject_digest": record_identity(spec.student), "route": route, "artifact_kind": artifact_kind,
             "actual_steps": trainer.state.global_step, "training_loss": result.training_loss,
-            "trainable_parameters": check["parameters"], "layout_digest": layout,
+            "trainable_parameters": trainable, "total_parameters": total, "frozen_unchanged": True,
+            "layout_digest": layout,
             "before_parameters": before, "after_parameters": after, "checkpoint": str(checkpoint),
             "checkpoint_digest": checkpoint_digest, "export": str(export), "artifact_digest": artifact,
             "resume_supported": False, "selected_model_qualified": False, "data_admission": "UNKNOWN"}
