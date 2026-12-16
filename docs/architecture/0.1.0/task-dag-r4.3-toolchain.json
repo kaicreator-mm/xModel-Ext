@@ -324,10 +324,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "统一方法、数据、教师、结构、硬件、参数、后端候选及证据描述；复用 C01 CapabilityDefinition/RecipeDefinition/AdapterSupport，不另建执行器",
       "acceptance": "四池目录、预检负例、可扩展定义；不将目录或元数据当作执行许可",
-      "evidence": ""
+      "evidence": "46 advisory method definitions, existing typed capability references, data/teacher/model/device constraints, advisory parameters and API. Actual 5/5 contract tests job_01M9ZBPAHX000C2BCYJ968YKRX; V100 CPU 5/5 + topology 1/1 + FastAPI ASGI 1/1 job_01M9ZBV27H00TB26WY3JPWK5YP. No native algorithms or runtime qualification claimed."
     },
     {
       "id": "ST01.1",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 7,
+  "toolchain_completed": 8,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
