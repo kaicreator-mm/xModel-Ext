@@ -1,0 +1,138 @@
+{
+  "schema": "xmodel-ext/application-candidate-metadata/v1",
+  "observed": "2026-12-16",
+  "scope": "R4.2 metadata only; no download, selected pair, application qualification, training or release",
+  "sources": [
+    "job_01M9YV8H5Y00TTJHTV978Z20XZ",
+    "job_01M9YV9BAS00K3TPTRH6NGCEQP"
+  ],
+  "host": {
+    "ram_available_bytes": 52213342208,
+    "home_free_bytes": 50454921216
+  },
+  "model_candidates": [
+    {
+      "id": "tencent/Hy-MT3-1.8B",
+      "revision": "3e6f986e50bc409f31168973183bf653b236174d",
+      "created": "2026-11-17T02:09:21.000Z",
+      "updated": "2026-11-27T09:50:06.000Z",
+      "license": "apache-2.0",
+      "weights": [
+        {
+          "name": "model.safetensors",
+          "bytes": 3582202056,
+          "sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6"
+        }
+      ],
+      "config": {
+        "architectures": [
+          "HunYuanDenseV1ForCausalLM"
+        ],
+        "model_type": "hunyuan_v1_dense",
+        "dtype": null,
+        "torch_dtype": "bfloat16",
+        "auto_map": null,
+        "quantization_config": null,
+        "hidden_size": 2048,
+        "num_hidden_layers": 32,
+        "max_position_embeddings": 262144,
+        "transformers_version": "4.57.1",
+        "num_attention_heads": 16,
+        "num_key_value_heads": 4,
+        "vocab_size": 120818
+      },
+      "native": {
+        "model": "tencent/Hy-MT3-1.8B",
+        "config_class": "HunYuanDenseV1Config",
+        "native_class": "HunYuanDenseV1ForCausalLM",
+        "state": "NATIVE_CLASS_RESOLVED_NO_WEIGHTS"
+      },
+      "weight_bytes": 3582202056,
+      "fp32_weight_estimate_bytes": 7164404112,
+      "conservative_load_estimate_bytes": 14865679136,
+      "observed_ram_route": "ESTIMATE_FITS_NOT_NATIVE_LOAD",
+      "role": "student",
+      "state": "METADATA_CANDIDATE_ONLY",
+      "downloaded": false
+    },
+    {
+      "id": "tencent/Hy-MT3-7B",
+      "revision": "769b1a2c00af445807aa1b623a43f21549b9feae",
+      "created": "2026-11-17T02:08:31.000Z",
+      "updated": "2026-11-27T09:50:22.000Z",
+      "license": "apache-2.0",
+      "weights": [
+        {
+          "name": "model-00001-of-00004.safetensors",
+          "bytes": 4975984632,
+          "sha256": "329711b5f676e499da5a334f81b76dfa5b0f4105383de944b806c0b8d9606aaf"
+        },
+        {
+          "name": "model-00002-of-00004.safetensors",
+          "bytes": 4915924424,
+          "sha256": "2efc09e614e3a0ec1c37b45ce90c3b77a0d05b404bce6470c264c931295cdf1c"
+        },
+        {
+          "name": "model-00003-of-00004.safetensors",
+          "bytes": 4915924448,
+          "sha256": "047b53342c4748d365a1a34eba90401223052e786cedf1efc4063056d52f9ea7"
+        },
+        {
+          "name": "model-00004-of-00004.safetensors",
+          "bytes": 201344544,
+          "sha256": "9ce6de4cbb09f8bdf8cf547fdf3be51fade8160e34e8a03ed88eb50a535e0292"
+        }
+      ],
+      "config": {
+        "architectures": [
+          "HunYuanDenseV1ForCausalLM"
+        ],
+        "model_type": "hunyuan_v1_dense",
+        "dtype": null,
+        "torch_dtype": "bfloat16",
+        "auto_map": null,
+        "quantization_config": null,
+        "hidden_size": 4096,
+        "num_hidden_layers": 32,
+        "max_position_embeddings": 262144,
+        "transformers_version": "4.57.1",
+        "num_attention_heads": 32,
+        "num_key_value_heads": 8,
+        "vocab_size": 128167
+      },
+      "native": {
+        "model": "tencent/Hy-MT3-7B",
+        "config_class": "HunYuanDenseV1Config",
+        "native_class": "HunYuanDenseV1ForCausalLM",
+        "state": "NATIVE_CLASS_RESOLVED_NO_WEIGHTS"
+      },
+      "weight_bytes": 15009178048,
+      "fp32_weight_estimate_bytes": 30018356096,
+      "conservative_load_estimate_bytes": 60573583104,
+      "observed_ram_route": "CURRENT_ESTIMATE_EXCEEDS_RAM",
+      "role": "teacher",
+      "state": "METADATA_CANDIDATE_ONLY",
+      "downloaded": false
+    }
+  ],
+  "weight_total_bytes": 18591380104,
+  "reference_candidate": {
+    "source": "https://huggingface.co/datasets/openlanguagedata/flores_plus",
+    "license": "CC BY-SA 4.0",
+    "languages": [
+      "cmn/Hans",
+      "mya/Mymr"
+    ],
+    "split": "dev",
+    "role": "PUBLIC_DEV_DIAGNOSTIC_CANDIDATE_ONLY",
+    "rows_accessed": 0,
+    "blind": false,
+    "reason": "Public benchmark exposure and model pretraining contamination unknown; no use of devtest or protected prior data."
+  },
+  "remaining": [
+    "Explicit model asset acquisition or existing exact local paths; no automatic acquisition",
+    "Teacher CPU memory efficient route actual validation; use native supported model-specific chat template and prompt with fixed comparable decoding",
+    "Fresh separate reference authorship, role isolation and bilingual adjudication before application qualification"
+  ],
+  "warning": "[transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='dynamic': {'alpha', 'mscale_all_dim', 'beta_slow', 'mscale', 'beta_fast'}\n[transformers] Unrecognized keys in `rope_parameters` for 'rope_type'='dynamic': {'alpha', 'mscale_all_dim', 'beta_slow', 'mscale', 'beta_fast'}\n"
+}
