@@ -78,6 +78,7 @@ export interface ToolClient {
   datasetStatus(project:string,plan:string):Promise<Record<string,unknown>>;
   datasetAdvance(project:string,plan:string,index:number):Promise<Record<string,unknown>>;
   datasetExport(project:string,plan:string):Promise<Record<string,unknown>>;
+  datasetRegistry(project:string,route:string,input?:Record<string,unknown>):Promise<Record<string,unknown>>;
   quality(project:string,input:Record<string,unknown>,save?:boolean):Promise<Record<string,unknown>>;
   intake(project:string,operation:"columns"|"map"|"convert"|"knowledge-search",input:Record<string,unknown>):Promise<Record<string,unknown>>;
   discoverData(project:string,provider:"huggingface"|"opus",query:string,source:string,target:string):Promise<Record<string,unknown>>;
@@ -180,6 +181,13 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
     datasetStatus:async(id,plan)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)),plan),
     datasetAdvance:async(id,plan,index)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)+"/advance",{index,approved:true}),plan),
     datasetExport:async(id,plan)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)+"/export"),plan),
+    datasetRegistry:async(id,route,input)=>{
+      const valid=/^(|\/(register|diff|merge)|\/[a-f0-9]{64}(\/export\?view=(full|training|calibration))?)$/.test(route);
+      if(!valid)throw Error("无效数据版本路由");
+      const r=record(await request(project(id)+"/datasets"+route,input));
+      if(!["FIT_DATASET_REGISTRY","FIT_DATASET_VERSION","FIT_DATASET_DIFF","FIT_DATASET_EXPORT"].includes(String(r.scope))||r.training_authorized!==false||r.data_admission!=="UNKNOWN")throw Error("数据版本范围无效");
+      return r;
+    },
     quality:async(id,input,save=false)=>{
       const r=record(await request(project(id)+"/data/"+(save?"quality-save":"quality"),input));
       if(r.scope!=="FIT_QUALITY_CANDIDATE"||r.training_authorized!==false||r.data_admission!=="UNKNOWN"||r.semantic_quality!=="NOT_EVALUATED"||!str(r.report_id)||!Array.isArray(r.findings)||!Array.isArray(r.review_preview)||r.state!==(save?"CANDIDATE_SAVED":"SCREENED"))throw Error("质量报告范围无效");

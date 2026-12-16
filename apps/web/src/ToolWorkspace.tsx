@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {QualityPanel} from "./QualityPanel.tsx";
 import {IterationPanel} from "./IterationPanel.tsx";
+import {DatasetRegistryPanel} from "./DatasetRegistryPanel.tsx";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
 import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput} from "./api.ts";
 
@@ -241,6 +242,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       <Space wrap><Select value={qualitySchema} onChange={setQualitySchema} disabled={running} options={[{value:"translation",label:"翻译"},{value:"instruction",label:"指令问答"}]}/><Typography.Text type="secondary">使用上方指定的标准化 FIT JSONL 文件</Typography.Text></Space>
       {path.trim()&&<QualityPanel key={project+":"+path+":"+qualitySchema} project={project} client={client} source={{path:path.trim(),schema_type:qualitySchema}} disabled={running} onSaved={p=>setDemandExisting(p)}/>}
     </Card>}
+    {page==="data"&&<Card title="数据资产与版本管理"><DatasetRegistryPanel key={project} project={project} client={client} suggestedPath={path||demandExisting} disabled={running} onUse={p=>{setPath(p);setDemandExisting(p)}}/></Card>}
     {page==="data"&&<Card title="公开数据源发现">
       <Alert type="info" message="只查询公开元数据；不下载语料、不使用凭据。语言标签、许可与版本是候选信息，不能代替导入和质量核验。"/>
       <Space wrap className="tool-input">

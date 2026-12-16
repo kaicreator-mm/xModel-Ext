@@ -51,6 +51,21 @@ class ApplicationService:
             return candidate_asset(p)
         return self.asset(path)
 
+    def _dataset_registry(self,project_id):
+        self.store.project(project_id)
+        from ..data.registry import DatasetRegistry
+        return DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates")
+
+    def dataset_register(self,project_id,name,schema,*,path=None,plan_id=None,tags=None,parents=None):
+        from ..data.quality import parse_fit
+        require(bool(path)!=bool(plan_id),"select exactly one file or generation plan")
+        registry=self._dataset_registry(project_id)
+        opts=dict(name=name,schema=schema,tags=tags,parents=parents)
+        if path:return registry.register_file(project_id,self._candidate_source(project_id,path),**opts)
+        source=self._dataset_builder(project_id).export(project_id,plan_id)
+        require(source["schema"]==schema,"generation schema mismatch")
+        return registry.register(project_id,parse_fit(source["jsonl"].encode()),source={"kind":"GENERATION_PLAN","plan_id":plan_id,"source_sha256":source["sha256"]},**opts)
+
     def data_columns(self,project_id,path):
         from ..data.intake import describe
         return describe(self._candidate_source(project_id,path))
