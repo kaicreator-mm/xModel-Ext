@@ -27,6 +27,25 @@ class ModelPreflight(LocalPath):
     role:str
 
 
+class DataMap(LocalPath):
+    schema_type:str
+    mapping:dict[str,str]
+    direction:str|None=None
+    group_field:str|None=None
+    stratum_field:str|None=None
+    expected_source:str|None=None
+
+
+class DataConvert(DataMap):
+    expected_source:str
+    expected_mapping:str
+
+
+class KnowledgeSearch(LocalPath):
+    query:str=Field(min_length=1,max_length=4096)
+    limit:int=Field(default=5,ge=1,le=20)
+
+
 class DataPreview(LocalPath):
     role:str|None=None
     limit:int=Field(default=20,ge=0,le=100)
@@ -190,6 +209,17 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.model_structure(project_id,body.path,body.available_bytes)
     @app.post("/api/v1/projects/{project_id}/models/preflight")
     def model_preflight(project_id:str,body:ModelPreflight):return service.model_preflight(project_id,body.path,body.role)
+    @app.post("/api/v1/projects/{project_id}/data/columns")
+    def data_columns(project_id:str,body:LocalPath):return service.data_columns(project_id,body.path)
+    @app.post("/api/v1/projects/{project_id}/data/map")
+    def data_map(project_id:str,body:DataMap):
+        return service.data_map(project_id,body.path,schema=body.schema_type,mapping=body.mapping,direction=body.direction,group_field=body.group_field,stratum_field=body.stratum_field,expected_source=body.expected_source)
+    @app.post("/api/v1/projects/{project_id}/data/convert")
+    def data_convert(project_id:str,body:DataConvert):
+        return service.data_convert(project_id,body.path,schema=body.schema_type,mapping=body.mapping,direction=body.direction,group_field=body.group_field,stratum_field=body.stratum_field,expected_source=body.expected_source,expected_mapping=body.expected_mapping)
+    @app.post("/api/v1/projects/{project_id}/data/knowledge-search")
+    def knowledge_search(project_id:str,body:KnowledgeSearch):
+        return service.knowledge_search(project_id,body.path,body.query,body.limit)
     @app.post("/api/v1/projects/{project_id}/data/preview")
     def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
     @app.get("/api/v1/projects/{project_id}/studio/demand-templates")

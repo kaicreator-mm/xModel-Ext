@@ -12,6 +12,17 @@ function Json({value}:{value:unknown}){return <pre className="result-json">{JSON
 function text(x:unknown){return typeof x==="string"?x:JSON.stringify(x)??"未知"}
 export function ToolWorkspace({project,page,client}:{project:string;page:string;client:ToolClient}){
   const [path,setPath]=useState("");
+  const [intakePath,setIntakePath]=useState("");
+  const [intakeSchema,setIntakeSchema]=useState("translation");
+  const [intakeDirection,setIntakeDirection]=useState("zh-my");
+  const [intakeColumns,setIntakeColumns]=useState<Record<string,unknown>|null>(null);
+  const [intakeMapping,setIntakeMapping]=useState<Record<string,string>>({});
+  const [intakeGroup,setIntakeGroup]=useState<string|undefined>();
+  const [intakeStratum,setIntakeStratum]=useState<string|undefined>();
+  const [intakeReport,setIntakeReport]=useState<Record<string,unknown>|null>(null);
+  const [knowledgePath,setKnowledgePath]=useState("");
+  const [knowledgeQuery,setKnowledgeQuery]=useState("");
+  const [knowledgeReport,setKnowledgeReport]=useState<Record<string,unknown>|null>(null);
   const [role,setRole]=useState<string|undefined>();
   const [studioDomain,setStudioDomain]=useState("");
   const [studioGoals,setStudioGoals]=useState<string[]>(["domain_quality"]);
@@ -196,6 +207,27 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       {asset&&<><Typography.Text>实际匹配 {preview?.total??"未知"} 条，最多预览 20 条</Typography.Text><Table size="small" rowKey={(r)=>text(r.id)} dataSource={preview?.rows??[]} pagination={false} scroll={{x:700}} columns={[
         {title:"角色",dataIndex:"role"},{title:"方向",dataIndex:"direction"},{title:"输入",dataIndex:"source"},{title:"参考",dataIndex:"target"}]}/>
         <details><summary>结构检查、分组与重复报告</summary><Json value={asset}/></details></>}
+    </Card>}
+    {page==="data"&&<Card title="数据转换 · 字段映射">
+      <Alert type="info" message="导入已选择的本地 JSONL / JSON / CSV / Parquet，统一转换为 FIT 候选。不会自动准入或训练；Parquet 依赖本机后端。"/>
+      <Space direction="vertical" style={{width:"100%",marginTop:12}}>
+        <Space.Compact block><Input aria-label="候选原始文件" value={intakePath} disabled={running} onChange={e=>{setIntakePath(e.target.value);setIntakeColumns(null);setIntakeMapping({});setIntakeReport(null);setIntakeGroup(undefined);setIntakeStratum(undefined)}} placeholder="本地原始文件路径"/><Button disabled={running||!intakePath.trim()} onClick={()=>action("data-columns",async()=>{setIntakeReport(null);setIntakeColumns(await client.intake(project,"columns",{path:intakePath.trim()}))})}>读取字段</Button></Space.Compact>
+        <Space wrap><Select value={intakeSchema} disabled={running} onChange={v=>{setIntakeSchema(v);setIntakeMapping({});setIntakeReport(null)}} options={[{label:"翻译",value:"translation"},{label:"指令问答",value:"instruction"}]}/>{intakeSchema==="translation"&&<Select value={intakeDirection} disabled={running} onChange={v=>{setIntakeDirection(v);setIntakeReport(null)}} options={[{label:"中→缅",value:"zh-my"},{label:"缅→中",value:"my-zh"}]}/>}</Space>
+        {intakeColumns&&<>
+          {(intakeSchema==="translation"?["source","target"]:["instruction","input","output"]).map(k=><Space key={k}>{k}<Select allowClear aria-label={"映射 "+k} style={{width:220}} value={intakeMapping[k]} disabled={running} onChange={v=>{setIntakeMapping(old=>{const next={...old};if(v)next[k]=v;else delete next[k];return next});setIntakeReport(null)}} options={(Array.isArray(intakeColumns.fields)?intakeColumns.fields:[]).map((c:any)=>({label:String(c.name),value:String(c.name)}))}/></Space>)}
+          <Space wrap>场景组<Select allowClear style={{width:180}} value={intakeGroup} disabled={running} onChange={v=>{setIntakeGroup(v);setIntakeReport(null)}} options={(Array.isArray(intakeColumns.fields)?intakeColumns.fields:[]).map((c:any)=>({label:String(c.name),value:String(c.name)}))}/>覆盖标签<Select allowClear style={{width:180}} value={intakeStratum} disabled={running} onChange={v=>{setIntakeStratum(v);setIntakeReport(null)}} options={(Array.isArray(intakeColumns.fields)?intakeColumns.fields:[]).map((c:any)=>({label:String(c.name),value:String(c.name)}))}/></Space>
+          <Button disabled={running} onClick={()=>action("data-map",async()=>setIntakeReport(await client.intake(project,"map",{path:intakePath.trim(),schema_type:intakeSchema,mapping:intakeMapping,direction:intakeSchema==="translation"?intakeDirection:null,group_field:intakeGroup??null,stratum_field:intakeStratum??null,expected_source:intakeColumns.source_sha256})))}>预览映射与错误</Button>
+          {intakeReport&&<><Typography.Text>接受 {text(intakeReport.accepted)} / {text(intakeReport.rows)} 条</Typography.Text><details open><summary>转换预览及拒绝原因</summary><Json value={intakeReport}/></details>
+          <Button disabled={running||!Number(intakeReport.accepted)||intakeReport.state==="CANDIDATE_SAVED"} onClick={()=>action("data-convert",async()=>{const r=await client.intake(project,"convert",{path:intakePath.trim(),schema_type:intakeSchema,mapping:intakeMapping,direction:intakeSchema==="translation"?intakeDirection:null,group_field:intakeGroup??null,stratum_field:intakeStratum??null,expected_source:intakeReport.source_sha256,expected_mapping:intakeReport.mapping_id});setIntakeReport(r);setDemandExisting(String(r.candidate_path));setPath(String(r.candidate_path))})}>保存候选并供 Dataset Factory 复用</Button></>}
+        </>}
+      </Space>
+    </Card>}
+    {page==="data"&&<Card title="领域知识资料检索">
+      <Alert type="info" message="本地 TXT / Markdown 资料按字符分块检索；结果带来源与位置，不自动发送给教师。"/>
+      <Space direction="vertical" style={{width:"100%",marginTop:12}}><Input aria-label="知识资料路径" value={knowledgePath} disabled={running} onChange={e=>{setKnowledgePath(e.target.value);setKnowledgeReport(null)}} placeholder="已授权的 UTF-8 文档路径"/>
+      <Input.TextArea aria-label="知识检索查询" value={knowledgeQuery} maxLength={4096} disabled={running} onChange={e=>{setKnowledgeQuery(e.target.value);setKnowledgeReport(null)}}/>
+      <Button disabled={running||!knowledgePath.trim()||!knowledgeQuery.trim()} onClick={()=>action("knowledge-search",async()=>setKnowledgeReport(await client.intake(project,"knowledge-search",{path:knowledgePath.trim(),query:knowledgeQuery})))}>检索知识片段</Button>
+      {knowledgeReport&&<Table size="small" rowKey="chunk_id" dataSource={Array.isArray(knowledgeReport.results)?knowledgeReport.results:[]} pagination={false} columns={[{title:"知识片段",dataIndex:"text"},{title:"位置",dataIndex:"start"},{title:"相似度",dataIndex:"score"}]}/>}</Space>
     </Card>}
     {page==="data"&&<Card title="公开数据源发现">
       <Alert type="info" message="只查询公开元数据；不下载语料、不使用凭据。语言标签、许可与版本是候选信息，不能代替导入和质量核验。"/>
