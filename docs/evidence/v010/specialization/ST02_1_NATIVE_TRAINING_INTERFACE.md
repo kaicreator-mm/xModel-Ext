@@ -1,0 +1,19 @@
+# ST02.1 — Unified native training interface
+
+ADS 4.19.0; version 0.1.0 R4.3; exact base f6d300e5c0424aaac73142d4fe0f35cace4644d9; date 2026-12-16. Scope: COMPLETE_SCOPED on actual merge of this candidate.
+
+## Implemented
+
+- Reuse DF06 DatasetRegistry training export, immutable version/content identity, explicit FIT-only translation and instruction schema mapping, denominator and export integrity checks. Plain renderer v1; existing prompt/completion mask and EOS helper reused. No silently relabeled evaluation data or implicit training admission.
+- FullSFTSpec and CPU FP32 preflight; memory screening is a heuristic (24 bytes/parameter + 512 MiB), not a peak bound or GPU qualification. Existing matched-arm TRL/PEFT LoRA path remains unchanged. Full SFT uses the same upstream SFTTrainer, no new training engine.
+- Actual full-parameter update, finite parameters/loss, native checkpoint including optimizer/scheduler, safetensors export plus tokenizer and identity-verified local reload. Full-SFT one-shot route only; existing matched LoRA supports native resume. Small single-shard checkpoint scope; full resume, sharded checkpoint handling, selected production model, service-issued execution admission and UI remain open/downstream. Caller/service binds actual loaded model/tokenizer identity and resource observation; this adapter does not authenticate caller-declared ModelRef or qualify FIT data.
+
+## Actual execution and all attempts
+
+1. Read exact current branch and prior ST01.1 merge, DAG ST02.1, existing T01 training adapter and tests, DF06 registry and related dependencies. Previous turn was source investigation only; no claimed implementation or test. Retain T01 native matched LoRA and reuse shared helpers rather than replace it.
+2. Host job job_01M9ZGRSHY00JHBMFVNK1W5H9W: existing project Python 3.13.18; V100 in use 13499 MiB / 58%, RAM available 59579 MiB. Use existing project venv, single CPU thread, CUDA_VISIBLE_DEVICES empty, offline HF/Transformers, no package/model downloads. aliyun-sg only reverse-SSH jump.
+3. Previous ST01.1 git clone reset history: skip repeated full clone. Exact GitHub connector staged 16 inherited files; verified Git blob hashes on target. Jobs job_01M9ZGSE7F00KDFAZSW1GED3FF (6), job_01M9ZGSZ20004S22V4PWMJKNFS (5), job_01M9ZGTCCY00X9ZWHXYPBV4DS1 (5). No modifications to existing native environment.
+4. Actual supported native CPU tests job_01M9ZGWJXK00D25NN0RSKSP9CH exit 0. compileall on staged subset; 7/7 unittest: 2 new full-SFT tests and 5 inherited training tests. Native GPT2 synthetic instruction fixture: 2 actual full-parameter optimizer updates, training loss 1.532, parameter hash changed, finite model, checkpoint with optimizer/scheduler, save and reload logits [1,1,5]. Actual registry translation/instruction view mapping, asset drift, wrong project/export identity, insufficient/unknown memory, frozen parameters and output reuse rejected. Existing Qwen3 tiny native LoRA pause 2 -> resume 4, frozen-base hash unchanged and reload pass. Native deprecation warnings for gradient_checkpointing/is_gradient_checkpointing on pinned Transformers, nonblocking; consider activation_checkpointing when moving to Transformers v6. No full project suite, paid requests, GPU training or domain-quality claim.
+5. Tested changed Git blobs full_sft.py 14d88851ac47e4b8fc7dd46e24e3c984d693560f; test_full_sft.py 98d3a6f1420b9facdf0a4dbec6f7b9d78e040f72.
+
+KEEP: reuse native upstream SFTTrainer, DF06 immutable views and T01 loss-mask/artifact contracts. ADAPT: route independent generic FIT supervision separately from matched experiment arms; preflight memory remains explicit estimate and selected model qualification remains separate. DROP: fabricating matched teacher arms for ordinary full SFT or building a second optimizer/training engine. ST01.2/1.3 and ST02.2/2.3 can consume scoped native interface evidence after merge.

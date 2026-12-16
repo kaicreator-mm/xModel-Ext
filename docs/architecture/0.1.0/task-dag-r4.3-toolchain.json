@@ -393,10 +393,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "Transformers/TRL/PEFT/Accelerate；数据映射、SFT/full、checkpoint/export；继承 T01",
       "acceptance": "真实微型 SFT/full 或既有精确证据加接口回归；资源预检、重载",
-      "evidence": ""
+      "evidence": "Native registry training export (translation/instruction) -> FullSFTSpec -> TRL full CPU FP32, actual 2 updates and finite loss, checkpoint/export and verified native reload. Inherited matched LoRA 2->4 resume/reload and identity tests rerun. 7/7 actual supported Python 3.13.18 tests + compileall staged subset, job_01M9ZGWJXK00D25NN0RSKSP9CH. CPU memory preflight heuristic, full SFT resume/sharded export, service/UI and selected-model qualification remain separate. Evidence ST02_1_NATIVE_TRAINING_INTERFACE.md."
     },
     {
       "id": "ST02.2",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 9,
+  "toolchain_completed": 10,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
