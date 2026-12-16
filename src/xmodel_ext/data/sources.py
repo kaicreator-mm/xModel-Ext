@@ -8,7 +8,7 @@ from ..contracts import digest, require
 
 MAX_RESPONSE=2*1024*1024
 HF="https://huggingface.co/api/datasets"
-OPUS="https://opus.nlpl.eu/opusapi/"
+OPUS="https://opus.nlpl.eu/opusapi"
 LANG=re.compile(r"[a-z]{2,3}(?:_[A-Za-z]{4})?\Z")
 REV=re.compile(r"[0-9a-f]{40}\Z")
 REPO=re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?\Z")
