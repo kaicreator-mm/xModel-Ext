@@ -366,10 +366,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "同词表/映射条件、温度、KL、mask、teacher freeze、资源；优先成熟 trainer",
       "acceptance": "实际微型 logits 对齐与 loss/梯度测试；不兼容后端阻塞，禁止伪造 logits",
-      "evidence": ""
+      "evidence": "Actual fixed FIT sequence CPU FP32 forward KL T² + hard CE through native Transformers Trainer; two updates, loss 0.7885->0.7707, teacher unchanged/no gradients, masked gradient and finite reload verified; 7/7 tests + staged compileall job_01M9ZKN31500DXAD529YXG3AD8. Hosted logits and cross-tokenizer mapping HOLD; memory heuristic, GPU/real models not qualified. TRL 1.18.0 online DistillationTrainer inspected, deferred to ST01.4. Evidence ST01_3_TOKEN_LOGITS_KD.md."
     },
     {
       "id": "ST01.4",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 11,
+  "toolchain_completed": 12,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
