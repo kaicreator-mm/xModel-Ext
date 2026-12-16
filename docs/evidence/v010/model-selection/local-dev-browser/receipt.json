@@ -1,0 +1,452 @@
+{
+  "plan": {
+    "state": "READY",
+    "plan_id": "91c4109129bb2691c48c5df20e206fc33706cf6a5b2cae97e50283fa95455afe",
+    "namespace": "engineering_fixture",
+    "scope": "EXPOSED_SYNTHETIC_DEV_ONLY",
+    "application_runnable": false,
+    "selection_authorized": false,
+    "training_authorized": false,
+    "identity_scope": "METADATA_INTENT_ONLY_ACTUAL_CONTENT_SEALED_DURING_RUN",
+    "teacher": {
+      "state": "READY_FOR_EXPLICIT_NATIVE_PROBE",
+      "model_id": "teacher",
+      "role": "teacher",
+      "registry_digest": "b39e7faffe070377ed662b55a7d02903a8acb7bd86f4adf2b7064cd803f41905",
+      "probe_digest": "234e8a10ab7ffa94fa53cec3b7f2458cb6294c396976d1929c0e113acdf643ff",
+      "metadata": {
+        "model_id": "teacher",
+        "registry_digest": "b39e7faffe070377ed662b55a7d02903a8acb7bd86f4adf2b7064cd803f41905",
+        "role": "teacher",
+        "backend": "transformers",
+        "device": "cpu",
+        "precision": "fp32",
+        "state": "CONDITIONAL",
+        "reasons": [
+          "ACTUAL_NATIVE_ROUTE_NOT_RUN"
+        ],
+        "excluded": false,
+        "disk_bytes": 23736,
+        "estimated_weight_bytes": 22208,
+        "reserve_bytes": 536870912,
+        "available_bytes": 43386589184,
+        "measured_peak_bytes": null,
+        "runnable": false,
+        "acquisition_policy": "NEVER"
+      },
+      "estimated_load_bytes": 536915328,
+      "available_bytes": 43386589184,
+      "native_load": "NOT_RUN",
+      "runnable": false,
+      "training_authorized": false,
+      "acquisition_policy": "NEVER",
+      "encoder_decoder": false
+    },
+    "student": {
+      "state": "READY_FOR_EXPLICIT_NATIVE_PROBE",
+      "model_id": "student",
+      "role": "student",
+      "registry_digest": "54f65b1506292b8a7f5800923c65cd28a3d29a81a566d204675460aa7e5258a7",
+      "probe_digest": "31a6c2653c30484b06a06d78175a14b03cb7ac4ffd1d4ab7374c176f63410317",
+      "metadata": {
+        "model_id": "student",
+        "registry_digest": "54f65b1506292b8a7f5800923c65cd28a3d29a81a566d204675460aa7e5258a7",
+        "role": "student",
+        "backend": "transformers",
+        "device": "cpu",
+        "precision": "fp32",
+        "state": "CONDITIONAL",
+        "reasons": [
+          "ACTUAL_NATIVE_ROUTE_NOT_RUN"
+        ],
+        "excluded": false,
+        "disk_bytes": 23736,
+        "estimated_weight_bytes": 22208,
+        "reserve_bytes": 536870912,
+        "available_bytes": 43386589184,
+        "measured_peak_bytes": null,
+        "runnable": false,
+        "acquisition_policy": "NEVER"
+      },
+      "estimated_load_bytes": 536915328,
+      "available_bytes": 43386589184,
+      "native_load": "NOT_RUN",
+      "runnable": false,
+      "training_authorized": false,
+      "acquisition_policy": "NEVER",
+      "encoder_decoder": false
+    },
+    "dev_file_sha256": "5e449e1f948483aeff11ba433c59c576d0beaf49e83a4e866712147e19b91c65",
+    "dev_rows": 2,
+    "dev_groups": 1,
+    "manifest": {
+      "manifest_digest": "8881636f9da142095cd0279f869ef35d3e2acf7c95aeb66b8baf0371f403514c",
+      "role": "DEV_SELECTION",
+      "view": "DEV_SELECTION_EVAL_ONLY",
+      "namespace": "engineering_fixture"
+    },
+    "max_new_tokens": 4
+  },
+  "run": {
+    "id": "683784fb5898489581cea496cf4fe02d",
+    "plan_id": "91c4109129bb2691c48c5df20e206fc33706cf6a5b2cae97e50283fa95455afe",
+    "request_key": "9093de60-e4a5-4907-add7-df7d62158329",
+    "state": "COMPLETE",
+    "owner": null,
+    "generation": 1,
+    "expires": null,
+    "cancel_requested": 0,
+    "detail": "exposed DEV diagnostic only; no selection or training qualification",
+    "events": [
+      {
+        "sequence": 1,
+        "kind": "QUEUED",
+        "detail": {}
+      },
+      {
+        "sequence": 2,
+        "kind": "CLAIMED",
+        "detail": {
+          "generation": 1,
+          "owner": "dc2cac3cccba4e2a8a226c4ea1ed7b49"
+        }
+      },
+      {
+        "sequence": 3,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "ae85f17b0a6e5cd524e2ba20047c44cd36164c5c3e6112e549594d0c41ebd7df",
+          "stage_id": "local_dev_diagnostic"
+        }
+      },
+      {
+        "sequence": 4,
+        "kind": "COMPLETE",
+        "detail": {
+          "detail": "exposed DEV diagnostic only; no selection or training qualification"
+        }
+      }
+    ],
+    "stages": [
+      {
+        "stage_id": "local_dev_diagnostic",
+        "receipt": {
+          "bytes": 6909,
+          "path": "stages/local_dev_diagnostic.json",
+          "receipt_digest": "bddbd0646af65355ecc4fcd00ef9381bd30615e223225b3ac8503be091bec9bc",
+          "sha256": "e24ba0b5210efc2be392f9a7cb2948d595f40fe70f8f55c9984498c7170c9312",
+          "stage_receipt": {
+            "adapter_version": "local-dev-diagnostic-v1",
+            "artifact_digests": [
+              "e24ba0b5210efc2be392f9a7cb2948d595f40fe70f8f55c9984498c7170c9312"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "91c4109129bb2691c48c5df20e206fc33706cf6a5b2cae97e50283fa95455afe",
+            "stage_id": "local_dev_diagnostic",
+            "stage_input_digest": "207af200577bfad7b97a08850ae7a044aefe64656c7ad284d9239154997a86ad",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": []
+          }
+        }
+      }
+    ]
+  },
+  "result": {
+    "acquisition_policy": "NEVER",
+    "application_qualified": false,
+    "controls": {
+      "do_sample": false,
+      "max_new_tokens": 4,
+      "renderer": "zh-my-explicit-translation-v1"
+    },
+    "data_admission": "UNKNOWN",
+    "diagnostic_digest": "de46056feb564c1368217340289f349f3b8a8f0330a150475e9f5a9c620646bc",
+    "directions": {
+      "my-zh": {
+        "groups": 1,
+        "margin": -93.33333333333333,
+        "n": 1,
+        "student_completion": 1,
+        "student_severe_rate": null,
+        "student_strict_chrfpp": 100,
+        "teacher_completion": 1,
+        "teacher_severe_rate": null,
+        "teacher_strict_chrfpp": 6.666666666666667
+      },
+      "zh-my": {
+        "groups": 1,
+        "margin": 93.33333333333333,
+        "n": 1,
+        "student_completion": 1,
+        "student_severe_rate": null,
+        "student_strict_chrfpp": 6.666666666666667,
+        "teacher_completion": 1,
+        "teacher_severe_rate": null,
+        "teacher_strict_chrfpp": 100
+      }
+    },
+    "manifest": {
+      "manifest_digest": "8881636f9da142095cd0279f869ef35d3e2acf7c95aeb66b8baf0371f403514c",
+      "namespace": "engineering_fixture",
+      "role": "DEV_SELECTION",
+      "view": "DEV_SELECTION_EVAL_ONLY"
+    },
+    "models": {
+      "student": {
+        "content_digest": "4b9554a7df52a3cd84d8614bea2f1414ccbf079fb6238e810e2cc3e722a7396c",
+        "model_id": "student",
+        "role": "student",
+        "tokenizer_digest": "402dee55d3d36725050ffa96fbc7b940242ca145b3d3ae2d4ecabda51f8767fe"
+      },
+      "teacher": {
+        "content_digest": "0e5029a3f3ac48f9520a7f3bafb0a17749f06f41d2bf4d6cb32fedb7fb9bbda8",
+        "model_id": "teacher",
+        "role": "teacher",
+        "tokenizer_digest": "402dee55d3d36725050ffa96fbc7b940242ca145b3d3ae2d4ecabda51f8767fe"
+      }
+    },
+    "namespace": "engineering_fixture",
+    "protocol": {
+      "protocol_digest": "cbac8500ad4bbeaf61a37591412859ae113dcda1a36b4643d636e01836baa499",
+      "role": "DEV_SELECTION"
+    },
+    "scope": "EXPOSED_SYNTHETIC_DEV_ONLY",
+    "scores": {
+      "student": {
+        "inference_digest": "0c7220420f734fc52a4d0e7626baa9ae3bea2c4e2d84f2808973e1f310d7bf75",
+        "model_seal_digest": "9b784337a072bb257071f1848fa40ae44aff9904eb8d825141c454158c9fb5dc",
+        "outputs": [
+          {
+            "generated_tokens": 2,
+            "id": "zh-my",
+            "latency_ms": 5.61478900090151,
+            "peak_vram_bytes": null,
+            "status": "COMPLETE",
+            "text": "hello"
+          },
+          {
+            "generated_tokens": 2,
+            "id": "my-zh",
+            "latency_ms": 4.278500999134849,
+            "peak_vram_bytes": null,
+            "status": "COMPLETE",
+            "text": "hello"
+          }
+        ],
+        "receipt": {
+          "manifest_digest": "8881636f9da142095cd0279f869ef35d3e2acf7c95aeb66b8baf0371f403514c",
+          "model_digest": "4b9554a7df52a3cd84d8614bea2f1414ccbf079fb6238e810e2cc3e722a7396c",
+          "namespace": "engineering_fixture",
+          "protocol_digest": "cbac8500ad4bbeaf61a37591412859ae113dcda1a36b4643d636e01836baa499",
+          "result_digest": "6a10659ba3c84a610973bf4a70724657ac69b6f412154ed85bcf49b776803deb",
+          "role": "DEV_SELECTION"
+        },
+        "report": {
+          "authenticity": "DECLARED_NOT_AUTHENTICATED",
+          "controls_digest": "85866bd799211b0f8fe8e9756b62c6e4efa9055601b10a26c4f97a546589b03a",
+          "data_admission": "UNKNOWN",
+          "directions": {
+            "my-zh": {
+              "adjudicated": 0,
+              "complete": 1,
+              "completion_rate": 1,
+              "domain_flags": {},
+              "groups": 1,
+              "n": 1,
+              "raw_chrfpp": 100,
+              "resources": {
+                "generated_tokens": 2,
+                "latency_ms_total": 4.278500999134849,
+                "latency_n": 1,
+                "peak_n": 0,
+                "peak_vram_bytes": null,
+                "tokens_n": 1
+              },
+              "severe_count": 0,
+              "severe_rate": null,
+              "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+              "status_counts": {
+                "COMPLETE": 1
+              },
+              "strict_chrf": 100,
+              "strict_chrfpp": 100
+            },
+            "zh-my": {
+              "adjudicated": 0,
+              "complete": 1,
+              "completion_rate": 1,
+              "domain_flags": {},
+              "groups": 1,
+              "n": 1,
+              "raw_chrfpp": 6.666666666666667,
+              "resources": {
+                "generated_tokens": 2,
+                "latency_ms_total": 5.61478900090151,
+                "latency_n": 1,
+                "peak_n": 0,
+                "peak_vram_bytes": null,
+                "tokens_n": 1
+              },
+              "severe_count": 0,
+              "severe_rate": null,
+              "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+              "status_counts": {
+                "COMPLETE": 1
+              },
+              "strict_chrf": 8,
+              "strict_chrfpp": 6.666666666666667
+            }
+          },
+          "manifest_digest": "8881636f9da142095cd0279f869ef35d3e2acf7c95aeb66b8baf0371f403514c",
+          "model_digest": "4b9554a7df52a3cd84d8614bea2f1414ccbf079fb6238e810e2cc3e722a7396c",
+          "namespace": "engineering_fixture",
+          "protocol_digest": "cbac8500ad4bbeaf61a37591412859ae113dcda1a36b4643d636e01836baa499",
+          "role": "DEV_SELECTION",
+          "route_digest": "3e38f9dabdcfed0028f83bb2f102484efcd1f7c0d2f5b0485e849c537f5bf8ae",
+          "rows": [
+            {
+              "direction": "my-zh",
+              "flags": {},
+              "group": "pair",
+              "id": "my-zh",
+              "severity": "UNKNOWN",
+              "status": "COMPLETE",
+              "text": "hello"
+            },
+            {
+              "direction": "zh-my",
+              "flags": {},
+              "group": "pair",
+              "id": "zh-my",
+              "severity": "UNKNOWN",
+              "status": "COMPLETE",
+              "text": "hello"
+            }
+          ],
+          "schema": 1
+        }
+      },
+      "teacher": {
+        "inference_digest": "6cdf2e65c065f05ed1cd8ca1fdbe509167a27b1f91bf6b4c2b1e6b913b2d5e13",
+        "model_seal_digest": "9e9f80d028df7c1609027bf33bef30546b8c3644be41489c99e599792d7e0e90",
+        "outputs": [
+          {
+            "generated_tokens": 2,
+            "id": "zh-my",
+            "latency_ms": 13.13120600025286,
+            "peak_vram_bytes": null,
+            "status": "COMPLETE",
+            "text": "world"
+          },
+          {
+            "generated_tokens": 2,
+            "id": "my-zh",
+            "latency_ms": 3.636736999396817,
+            "peak_vram_bytes": null,
+            "status": "COMPLETE",
+            "text": "world"
+          }
+        ],
+        "receipt": {
+          "manifest_digest": "8881636f9da142095cd0279f869ef35d3e2acf7c95aeb66b8baf0371f403514c",
+          "model_digest": "0e5029a3f3ac48f9520a7f3bafb0a17749f06f41d2bf4d6cb32fedb7fb9bbda8",
+          "namespace": "engineering_fixture",
+          "protocol_digest": "cbac8500ad4bbeaf61a37591412859ae113dcda1a36b4643d636e01836baa499",
+          "result_digest": "4d1a1a707428ee0c522ac25994e4c031c3c8acd08ea64c525839efbd8506ef10",
+          "role": "DEV_SELECTION"
+        },
+        "report": {
+          "authenticity": "DECLARED_NOT_AUTHENTICATED",
+          "controls_digest": "85866bd799211b0f8fe8e9756b62c6e4efa9055601b10a26c4f97a546589b03a",
+          "data_admission": "UNKNOWN",
+          "directions": {
+            "my-zh": {
+              "adjudicated": 0,
+              "complete": 1,
+              "completion_rate": 1,
+              "domain_flags": {},
+              "groups": 1,
+              "n": 1,
+              "raw_chrfpp": 6.666666666666667,
+              "resources": {
+                "generated_tokens": 2,
+                "latency_ms_total": 3.636736999396817,
+                "latency_n": 1,
+                "peak_n": 0,
+                "peak_vram_bytes": null,
+                "tokens_n": 1
+              },
+              "severe_count": 0,
+              "severe_rate": null,
+              "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+              "status_counts": {
+                "COMPLETE": 1
+              },
+              "strict_chrf": 8,
+              "strict_chrfpp": 6.666666666666667
+            },
+            "zh-my": {
+              "adjudicated": 0,
+              "complete": 1,
+              "completion_rate": 1,
+              "domain_flags": {},
+              "groups": 1,
+              "n": 1,
+              "raw_chrfpp": 100,
+              "resources": {
+                "generated_tokens": 2,
+                "latency_ms_total": 13.13120600025286,
+                "latency_n": 1,
+                "peak_n": 0,
+                "peak_vram_bytes": null,
+                "tokens_n": 1
+              },
+              "severe_count": 0,
+              "severe_rate": null,
+              "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+              "status_counts": {
+                "COMPLETE": 1
+              },
+              "strict_chrf": 100,
+              "strict_chrfpp": 100
+            }
+          },
+          "manifest_digest": "8881636f9da142095cd0279f869ef35d3e2acf7c95aeb66b8baf0371f403514c",
+          "model_digest": "0e5029a3f3ac48f9520a7f3bafb0a17749f06f41d2bf4d6cb32fedb7fb9bbda8",
+          "namespace": "engineering_fixture",
+          "protocol_digest": "cbac8500ad4bbeaf61a37591412859ae113dcda1a36b4643d636e01836baa499",
+          "role": "DEV_SELECTION",
+          "route_digest": "1a0e53b8fb8f44da2770afcd2203215a7b3187edadd7d8f66c1beefe2aebd24a",
+          "rows": [
+            {
+              "direction": "my-zh",
+              "flags": {},
+              "group": "pair",
+              "id": "my-zh",
+              "severity": "UNKNOWN",
+              "status": "COMPLETE",
+              "text": "world"
+            },
+            {
+              "direction": "zh-my",
+              "flags": {},
+              "group": "pair",
+              "id": "zh-my",
+              "severity": "UNKNOWN",
+              "status": "COMPLETE",
+              "text": "world"
+            }
+          ],
+          "schema": 1
+        }
+      }
+    },
+    "selection_authorized": false,
+    "severity": "UNADJUDICATED",
+    "source_file_sha256": "5e449e1f948483aeff11ba433c59c576d0beaf49e83a4e866712147e19b91c65",
+    "state": "DIAGNOSTIC_COMPLETE",
+    "training_authorized": false
+  },
+  "browser": "159.0.8154.6",
+  "page_errors": []
+}
