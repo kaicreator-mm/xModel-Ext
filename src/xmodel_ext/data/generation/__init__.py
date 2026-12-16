@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Callable
-from ...contracts import (ModelRef, SelectionReceipt, TeacherQualificationReceipt,
+from ...contracts import (ModelRef, ProviderModelRef, model_subject_digest, SelectionReceipt, TeacherQualificationReceipt,
                           GeneratedDataset, digest, record_identity, require, canonical, loads)
 from ...contracts.identity import sha256
 from ..inventory import DataView
@@ -10,14 +10,14 @@ from ..inventory import DataView
 
 @dataclass(frozen=True, slots=True)
 class GenerationRequest:
-    model: ModelRef
+    model: ModelRef | ProviderModelRef
     route_digest: str
     row_id: str
     prompt: str
     max_new_tokens: int = 32
 
     def __post_init__(self):
-        require(isinstance(self.model, ModelRef), "model reference required")
+        require(isinstance(self.model, (ModelRef,ProviderModelRef)), "model reference required")
         sha256(self.route_digest)
         require(isinstance(self.row_id,str) and bool(self.row_id.strip()), "row id required")
         require(isinstance(self.prompt,str) and bool(self.prompt.strip()), "prompt required")
@@ -107,11 +107,11 @@ def teacher_responses(prompts: DataView, teacher: ModelRef, qualification: Teach
     prompt renderer version into the exact route digest. No data admission here.
     """
     require(isinstance(prompts,DataView) and prompts.manifest.view=="FIT_PROMPTS_ONLY","FIT prompt view required")
-    require(isinstance(teacher,ModelRef) and teacher.role=="teacher","teacher required")
+    require(isinstance(teacher,(ModelRef,ProviderModelRef)) and teacher.role=="teacher","teacher required")
     require(isinstance(qualification,TeacherQualificationReceipt),"qualification required")
     qualification.require_for(selection)
     require(selection.namespace==prompts.manifest.namespace and
-            teacher.content_digest==selection.teacher_digest,"teacher/namespace mismatch")
+            model_subject_digest(teacher)==selection.teacher_digest,"teacher/namespace mismatch")
     sha256(teacher_route_digest);sha256(student_route_digest)
     require(selection.route_digest==digest({"teacher":teacher_route_digest,"student":student_route_digest}),
             "selected route mismatch")
@@ -124,9 +124,10 @@ def teacher_responses(prompts: DataView, teacher: ModelRef, qualification: Teach
         item=cache.run(req,infer)
         # D01 accepts COMPLETE/FAILED/etc; LENGTH is never promoted to complete.
         status=item["status"]
-        raw.append({"id":row["id"],"status":"FAILED" if status=="LENGTH" else status,
-                    "text":item["text"],"finish_reason":status,
-                    "inference_digest":digest(item)})
+        entry={"id":row["id"],"status":"FAILED" if status=="LENGTH" else status,
+               "text":item["text"],"finish_reason":status,"inference_digest":digest(item)}
+        if isinstance(teacher,ProviderModelRef):entry["provider_evidence"]=item
+        raw.append(entry)
     receipt=GeneratedDataset(prompts.manifest.namespace,prompts.manifest.manifest_digest,
-                             teacher.content_digest,record_identity(qualification),digest(raw))
+                             model_subject_digest(teacher),record_identity(qualification),digest(raw))
     return receipt,raw
