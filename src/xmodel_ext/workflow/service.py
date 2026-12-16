@@ -68,6 +68,22 @@ class ApplicationService:
         from ..data.knowledge import search_document
         return search_document(self.asset(path),query,limit)
 
+    def data_quality(self,project_id,schema,*,path=None,plan_id=None,near_threshold=.85,check_language=True,repairs=None,expected_report=None,expected_source=None):
+        from ..data.quality import read_fit,parse_fit,assess,save_screened
+        require(bool(path)!=bool(plan_id),"select exactly one FIT file or generation plan")
+        if plan_id:
+            source=self._dataset_builder(project_id).export(project_id,plan_id)
+            require(source["schema"]==schema,"generation schema mismatch")
+            rows,sha=parse_fit(source["jsonl"].encode()),source["sha256"]
+        else:
+            rows,sha=read_fit(self._candidate_source(project_id,path))
+        require(not repairs or expected_source is not None,"bind repair to a screened source")
+        require(expected_source is None or expected_source==sha,"quality source changed; screen again")
+        report,clean=assess(rows,schema,source_sha256=sha,near_threshold=near_threshold,check_language=check_language,repairs=repairs)
+        if expected_report is not None:
+            return save_screened(report,clean,self.root/"dataset-candidates"/project_id,expected_report)
+        return report
+
     def data_preview(self,project_id,path,role=None,limit=20):
         self.store.project(project_id)
         # Only explicitly chosen approved local file. No background corpus discovery.

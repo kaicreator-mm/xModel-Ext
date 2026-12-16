@@ -77,6 +77,7 @@ export interface ToolClient {
   datasetStatus(project:string,plan:string):Promise<Record<string,unknown>>;
   datasetAdvance(project:string,plan:string,index:number):Promise<Record<string,unknown>>;
   datasetExport(project:string,plan:string):Promise<Record<string,unknown>>;
+  quality(project:string,input:Record<string,unknown>,save?:boolean):Promise<Record<string,unknown>>;
   intake(project:string,operation:"columns"|"map"|"convert"|"knowledge-search",input:Record<string,unknown>):Promise<Record<string,unknown>>;
   discoverData(project:string,provider:"huggingface"|"opus",query:string,source:string,target:string):Promise<Record<string,unknown>>;
   searchFit(project:string,path:string,query:string,direction:"zh-my"|"my-zh"):Promise<Record<string,unknown>>;
@@ -173,6 +174,12 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
     datasetStatus:async(id,plan)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)),plan),
     datasetAdvance:async(id,plan,index)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)+"/advance",{index,approved:true}),plan),
     datasetExport:async(id,plan)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)+"/export"),plan),
+    quality:async(id,input,save=false)=>{
+      const r=record(await request(project(id)+"/data/"+(save?"quality-save":"quality"),input));
+      if(r.scope!=="FIT_QUALITY_CANDIDATE"||r.training_authorized!==false||r.data_admission!=="UNKNOWN"||r.semantic_quality!=="NOT_EVALUATED"||!str(r.report_id)||!Array.isArray(r.findings)||!Array.isArray(r.review_preview)||r.state!==(save?"CANDIDATE_SAVED":"SCREENED"))throw Error("质量报告范围无效");
+      if(save&&(!str(r.candidate_path)||!str(r.candidate_sha256)))throw Error("候选资产无效");
+      return r;
+    },
     intake:async(id,operation,input)=>{
       const r=record(await request(project(id)+"/data/"+operation,input));
       if(r.scope!==(operation==="knowledge-search"?"LOCAL_KNOWLEDGE_CANDIDATE":"LOCAL_FIT_CANDIDATE")||r.training_authorized!==false||r.data_admission!=="UNKNOWN"||!str(r.source_sha256))throw Error("候选数据范围无效");

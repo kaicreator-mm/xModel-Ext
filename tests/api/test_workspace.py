@@ -94,3 +94,27 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(self.client.get(base+"/"+pid+"/export").json()["rows"],1)
             self.client.post(base+"/"+pid+"/advance",json={"index":0,"approved":True})
             self.assertEqual(len(calls),1)
+
+    def test_quality_actual_http_and_save(self):
+        p=self.project();f=self.assets/"quality.jsonl"
+        rows=[dict(id=str(i),group=str(i),role="FIT",origin="fixture",direction="zh-my",source="医院",target="ဆေးရုံ") for i in range(2)]
+        f.write_text("".join(json.dumps(r)+"\n" for r in rows))
+        base=f"/api/v1/projects/{p}/data/"
+        body=dict(path=str(f),schema_type="translation")
+        r=self.client.post(base+"quality",json=body)
+        self.assertEqual(r.status_code,200,r.text);self.assertEqual(r.json()["accepted"],1)
+        report=r.json()["report_id"]
+        s=self.client.post(base+"quality-save",json={**body,"expected_report":report})
+        self.assertEqual(s.status_code,200,s.text);self.assertEqual(s.json()["state"],"CANDIDATE_SAVED")
+        path=s.json()["candidate_path"]
+        self.assertEqual(self.client.post(base+"quality",json={"path":path,"schema_type":"translation"}).json()["accepted"],1)
+        rows[1]["target"]="ဆေးခန်း";f.write_text("".join(json.dumps(r)+"\n" for r in rows))
+        self.assertEqual(self.client.post(base+"quality-save",json={**body,"expected_report":report}).status_code,400)
+        self.assertEqual(self.client.post(base+"quality",json=body).json()["review"],2)
+        repair={**body,"repairs":[{"row":0,"changes":{"target":"ဆေးခန်း"}}]}
+        self.assertEqual(self.client.post(base+"quality",json=repair).status_code,400)
+        self.assertEqual(self.client.post(base+"quality",json={**repair,"expected_source":r.json()["source_sha256"]}).status_code,400)
+        current=self.client.post(base+"quality",json=body).json()
+        repaired=self.client.post(base+"quality",json={**repair,"expected_source":current["source_sha256"]})
+        self.assertEqual(repaired.status_code,200,repaired.text)
+        self.assertEqual(repaired.json()["accepted"],1)

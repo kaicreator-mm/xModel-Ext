@@ -92,10 +92,8 @@ def candidate_asset(path):
     require(hashlib.sha256(p.read_bytes()).hexdigest()==p.stem,"candidate asset drift")
     return p
 
-def convert(path,output_root,*,schema,mapping,direction=None,group_field=None,stratum_field=None,expected_source,expected_mapping):
-    report,rows=mapped(path,schema,mapping,direction,group_field,stratum_field,expected_source)
-    require(report["mapping_id"]==expected_mapping,"mapping changed since preview")
-    require(bool(rows),"no valid candidate rows")
+def publish_rows(rows,output_root):
+    require(bool(rows),"no candidate rows")
     payload=b"".join(canonical(r)+b"\n" for r in rows)
     require(len(payload)<=MAX_BYTES,"converted data too large")
     sha=hashlib.sha256(payload).hexdigest()
@@ -111,4 +109,10 @@ def convert(path,output_root,*,schema,mapping,direction=None,group_field=None,st
         try:os.link(tmp,dest)
         except FileExistsError:candidate_asset(dest)
     finally:os.unlink(tmp)
+    return dest,sha
+
+def convert(path,output_root,*,schema,mapping,direction=None,group_field=None,stratum_field=None,expected_source,expected_mapping):
+    report,rows=mapped(path,schema,mapping,direction,group_field,stratum_field,expected_source)
+    require(report["mapping_id"]==expected_mapping,"mapping changed since preview")
+    dest,sha=publish_rows(rows,output_root)
     return {**report,"candidate_path":str(dest),"candidate_sha256":sha,"schema":schema,"state":"CANDIDATE_SAVED"}
