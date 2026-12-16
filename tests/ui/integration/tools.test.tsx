@@ -76,3 +76,17 @@ test("local DEV diagnostic is explicit and does not authorize application",async
  assert.deepEqual(JSON.parse(calls[1][1].body),{...input,expected_plan_id:"local-plan",request_key:"key",approved:true});
  await assert.rejects(()=>toolClient(async()=>Response.json({...p,training_authorized:true})).localDevPlan("p",input),/范围/);
 });
+
+test("hosted DEV plan binds provider identity and explicit confirmation",async()=>{
+ const input={teacher:"provider:deepseek-flash",student:"/student",dev:"/dev.jsonl",max_new_tokens:64};
+ const teacher={provider:"deepseek",model_id:"deepseek-flash",live_request:"NOT_RUN",native_load:"NOT_APPLICABLE",training_authorized:false,runnable:false,remote_configured:true};
+ const p={state:"READY",plan_id:"mixed-plan",namespace:"engineering_fixture",scope:"EXPOSED_SYNTHETIC_DEV_ONLY",application_runnable:false,selection_authorized:false,training_authorized:false,dev_rows:24,teacher_route:"hosted",teacher,student:{}};
+ const calls:any[]=[];
+ const c=toolClient(async(url,init)=>{calls.push([url,init]);return Response.json(String(url).endsWith("/plan")?p:{...run,plan_id:"mixed-plan"});});
+ assert.equal((await c.localDevPlan("p",input)).teacher_route,"hosted");
+ assert.equal(calls.length,1);
+ assert.equal((await c.localDevRun("p",input,"mixed-plan","key")).state,"COMPLETE");
+ assert.deepEqual(JSON.parse(calls[1][1].body),{...input,expected_plan_id:"mixed-plan",request_key:"key",approved:true});
+ for(const wrong of [{...p,teacher:{...teacher,model_id:"deepseek-v4-pro"}},{...p,teacher_route:"local"},{...p,teacher:{...teacher,remote_configured:false}}])
+  await assert.rejects(()=>toolClient(async()=>Response.json(wrong)).localDevPlan("p",input),/身份/);
+});

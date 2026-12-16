@@ -96,3 +96,43 @@ class NativeLocalDevTests(unittest.TestCase):
             self.assertEqual(actual["models"],r["models"])
             self.assertEqual(client.post(url+"/run",json=runbody).json()["id"],run["id"])
             self.assertFalse(svc.store.busy())
+
+            # Hosted teacher uses the same durable diagnostic route; controlled
+            # response is not live-provider or application qualification.
+            import os
+            from unittest.mock import patch
+            remote={**body,"teacher":"provider:deepseek-flash"}
+            with patch.dict(os.environ,{"XMODEL_EXT_ALLOW_REMOTE":"0","DEEPSEEK_API_KEY":""}):
+                held=client.post(url+"/plan",json=remote)
+                self.assertEqual(held.status_code,200,held.text)
+                self.assertEqual(held.json()["state"],"HOLD")
+            response={"id":"controlled-response","model":"deepseek-flash",
+                      "choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"world"}}],
+                      "usage":{"prompt_tokens":8,"completion_tokens":1,"total_tokens":9}}
+            with patch.dict(os.environ,{"XMODEL_EXT_ALLOW_REMOTE":"1","DEEPSEEK_API_KEY":"controlled-test-only"}),patch(
+                    "xmodel_ext.data.generation.deepseek._send",return_value=response) as send:
+                q=client.post(url+"/plan",json=remote)
+                self.assertEqual(q.status_code,200,q.text)
+                mixed=q.json()
+                self.assertEqual(mixed["state"],"READY")
+                self.assertEqual(mixed["teacher"]["live_request"],"NOT_RUN")
+                send.assert_not_called()
+                self.assertNotIn("controlled-test-only",q.text)
+                runbody={**remote,"expected_plan_id":mixed["plan_id"],"request_key":"mixed-native-test","approved":True}
+                self.assertEqual(client.post(url+"/run",json={**runbody,"approved":False}).status_code,400)
+                send.assert_not_called()
+                q=client.post(url+"/run",json=runbody)
+                self.assertEqual(q.status_code,200,q.text)
+                run=q.json()
+                self.assertEqual(run["state"],"COMPLETE",run)
+                self.assertEqual(send.call_count,2)
+                artifact=client.get(f"/api/v1/runs/{run['id']}/stages/local_dev_diagnostic")
+                self.assertEqual(artifact.status_code,200,artifact.text)
+                actual=artifact.json()["result"]
+                self.assertEqual(actual["models"]["teacher"]["model_id"],"deepseek-flash")
+                self.assertFalse(actual["application_qualified"])
+                self.assertFalse(actual["training_authorized"])
+                self.assertEqual(actual["scores"]["teacher"]["outputs"][0]["response_id"],"controlled-response")
+                self.assertEqual(client.post(url+"/run",json=runbody).json()["id"],run["id"])
+                self.assertEqual(send.call_count,2)
+                self.assertFalse(svc.store.busy())
