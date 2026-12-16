@@ -68,6 +68,7 @@ export interface ToolClient {
   confirmPair(project:string,assessment:string,teacher:string,student:string):Promise<PairConfirmation>;
   scan(project:string,path:string,inspect?:boolean):Promise<Record<string,unknown>>;
   preview(project:string,path:string,role?:string):Promise<Record<string,unknown>>;
+  deriveDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   studioProposal(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   datasetDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   datasetWindow(project:string,plan:string,start:number,maxBatches:number):Promise<Record<string,unknown>>;
@@ -149,6 +150,11 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
     },
     scan:async(id,path,inspect=false)=>record(await request(project(id)+"/models/"+(inspect?"inspect":"scan"),{path})),
     preview:async(id,path,role)=>record(await request(project(id)+"/data/preview",{path,role:role||null,limit:20})),
+    deriveDemand:async(id,input)=>{
+      const r=record(await request(project(id)+"/studio/derive-demand",input));
+      if(r.state!=="DEMAND_ONLY"||r.training_authorized!==false||r.data_admission!=="UNKNOWN"||!str(r.demand_id)||!Array.isArray(r.requirements)||(r.generation!==null&&!obj(r.generation)))throw Error("数据需求范围无效");
+      return r;
+    },
     studioProposal:async(id,input)=>{
       const r=record(await request(project(id)+"/studio/proposal",input));
       if(r.state!=="PROPOSAL_ONLY"||r.runnable!==false||r.training_authorized!==false||!str(r.proposal_id)||!Array.isArray(r.steps)||!r.steps.every(s=>obj(s)&&s.runnable===false)||!Array.isArray(r.data_requirements))throw Error("特化方案范围无效");

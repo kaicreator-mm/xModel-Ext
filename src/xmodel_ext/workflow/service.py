@@ -99,6 +99,20 @@ class ApplicationService:
         from ..data.retrieval import search_fit
         return search_fit(self.asset(path),query,direction,limit=limit,exclude_group=exclude_group)
 
+    def demand_templates(self,project_id):
+        self.store.project(project_id)
+        from ..contracts.demand import templates
+        return {"templates":templates(),"training_authorized":False}
+
+    def derive_demand(self,project_id,domain,preset,directions,scale=1,brief=None,proposal=None,recipe_raw=None):
+        self.store.project(project_id)
+        from ..contracts.demand import derive_requirements,derive_proposal
+        require(proposal is None or recipe_raw is None,"choose one demand source")
+        args=dict(domain=domain,preset=preset,directions=directions,scale=scale,brief=brief)
+        if proposal is not None:return derive_proposal(proposal,**args)
+        recipe=teacher_assisted_lora() if recipe_raw is None else RecipeDefinition.from_json(recipe_raw)
+        return derive_requirements(recipe,**args)
+
     def studio_proposal(self,project_id,domain,goals,**constraints):
         self.store.project(project_id)
         from ..contracts.studio import plan_goal

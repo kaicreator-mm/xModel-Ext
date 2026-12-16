@@ -21,6 +21,9 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [studioSize,setStudioSize]=useState<number|null>(null);
   const [studioMemory,setStudioMemory]=useState<number|null>(null);
   const [studioProposal,setStudioProposal]=useState<Record<string,unknown>|null>(null);
+  const [demandPreset,setDemandPreset]=useState<"translation"|"instruction">("translation");
+  const [demandScale,setDemandScale]=useState(1);
+  const [derivedDemand,setDerivedDemand]=useState<Record<string,unknown>|null>(null);
   const [builderInput,setBuilderInput]=useState({domain:"",brief:"",schema_type:"translation",direction:"zh-my",count:10,batch_size:4,max_tokens:2048});
   const [builder,setBuilder]=useState<Record<string,unknown>|null>(null);
   const [builderId,setBuilderId]=useState(()=>sessionStorage.getItem("xmodel.builder."+project)??"");
@@ -220,8 +223,13 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
           <Col xs={12} md={6}>部署体积（MiB）<InputNumber min={1} value={studioSize} onChange={v=>{setStudioSize(v);setStudioProposal(null)}} disabled={running} style={{width:"100%"}}/></Col>
           <Col xs={12} md={6}>可用内存/显存（MiB）<InputNumber min={1} value={studioMemory} onChange={v=>{setStudioMemory(v);setStudioProposal(null)}} disabled={running} style={{width:"100%"}}/></Col>
         </Row>
-        <Button type="primary" disabled={running||!studioDomain.trim()||studioGoals.length===0} onClick={()=>action("studio-proposal",async()=>setStudioProposal(await client.studioProposal(project,{domain:studioDomain.trim(),goals:studioGoals,teacher:studioTeacher,base_parameters:studioBase===null?null:Math.round(studioBase*1e6),target_parameters:studioTarget===null?null:Math.round(studioTarget*1e6),target_bytes:studioSize===null?null:Math.round(studioSize*1048576),available_bytes:studioMemory===null?null:Math.round(studioMemory*1048576)})))}>规划特化路线</Button>
-        {studioProposal&&<><Table size="small" rowKey="index" dataSource={Array.isArray(studioProposal.steps)?studioProposal.steps:[]} pagination={false} columns={[{title:"方法",dataIndex:"method"},{title:"类别",dataIndex:"family"},{title:"状态",dataIndex:"state"}]}/><details open><summary>数据需求及前置条件</summary><Json value={studioProposal}/></details></>}
+        <Button type="primary" disabled={running||!studioDomain.trim()||studioGoals.length===0} onClick={()=>action("studio-proposal",async()=>{setDerivedDemand(null);setStudioProposal(await client.studioProposal(project,{domain:studioDomain.trim(),goals:studioGoals,teacher:studioTeacher,base_parameters:studioBase===null?null:Math.round(studioBase*1e6),target_parameters:studioTarget===null?null:Math.round(studioTarget*1e6),target_bytes:studioSize===null?null:Math.round(studioSize*1048576),available_bytes:studioMemory===null?null:Math.round(studioMemory*1048576)}))})}>规划特化路线</Button>
+        {studioProposal&&<><Table size="small" rowKey="index" dataSource={Array.isArray(studioProposal.steps)?studioProposal.steps:[]} pagination={false} columns={[{title:"方法",dataIndex:"method"},{title:"类别",dataIndex:"family"},{title:"状态",dataIndex:"state"}]}/><details open><summary>数据需求及前置条件</summary><Json value={studioProposal}/></details>
+          <Space wrap><Select aria-label="数据需求模板" value={demandPreset} onChange={v=>{setDemandPreset(v);setDerivedDemand(null)}} options={[{label:"双向中缅翻译",value:"translation"},{label:"领域指令问答",value:"instruction"}]}/>覆盖倍率 <InputNumber min={1} max={100} value={demandScale} onChange={v=>{setDemandScale(v??1);setDerivedDemand(null)}}/>
+          <Button disabled={running} onClick={()=>action("derive-demand",async()=>setDerivedDemand(await client.deriveDemand(project,{domain:studioProposal.domain,preset:demandPreset,directions:demandPreset==="translation"?["zh-my","my-zh"]:[null],scale:demandScale,proposal:studioProposal})))}>派生数据建设需求</Button></Space>
+          {derivedDemand&&<><details open><summary>训练、校准及评价数据要求</summary><Json value={derivedDemand}/></details>
+          {derivedDemand.generation!==null&&<Button disabled={running} onClick={()=>action("demand-to-builder",async()=>{const g=derivedDemand.generation as Record<string,unknown>;rememberBuilder(await client.datasetDemand(project,g))})}>创建候选生成计划（在数据生成页查看）</Button>}</>}
+        </>}
       </Space>
     </Card>}
     {(page==="recipes"||page==="runs")&&<Card title="特化配方与工程运行计划">
