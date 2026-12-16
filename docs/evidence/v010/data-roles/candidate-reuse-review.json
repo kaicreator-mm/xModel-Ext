@@ -1,0 +1,837 @@
+{
+  "schema": "xmodel-ext/d02/candidate-reuse-review/v1",
+  "revision": "R4.2",
+  "scope": "PERSONAL_SYNTHETIC_CANDIDATE_PREPARATION",
+  "source": {
+    "repository": "kaicreator-mm/mt-pruning-platform",
+    "commit": "1a9dfce8b7a8b184fe8eec49a09eb138aeda2f60",
+    "files": [
+      {
+        "path": "docs/research/r38-r4/data/synthetic-candidates-v1.jsonl",
+        "blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065"
+      },
+      {
+        "path": "docs/research/r38-r4/data/synthetic-candidates-v2-additional.jsonl",
+        "blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4"
+      }
+    ],
+    "original_status": "CANDIDATE_ONLY_DATA_PREPARATION_ONLY",
+    "original_provenance": "ORIGINAL_ASSISTANT_AUTHORED_SYNTHETIC_20261213"
+  },
+  "checks": {
+    "groups": 60,
+    "possible_directions": 120,
+    "unique_group_ids": 60,
+    "unique_nfc_zh": 60,
+    "unique_nfc_my": 60,
+    "reviewed_groups": 60,
+    "accepted_candidates": 53,
+    "hold_correction": 7,
+    "role_proposal_counts": {
+      "FIT_CANDIDATE": 36,
+      "DEV_SELECTION_EXPOSED": 12,
+      "RESERVE": 5,
+      "HOLD": 7
+    },
+    "dev_families": 12,
+    "fit_families": 12,
+    "blind_evaluation_eligible_from_this_pool": 0
+  },
+  "roles": "PROPOSAL_ONLY_NOT_MATERIALIZED",
+  "reference_independence": "NOT_ESTABLISHED; current review is first-pass assistant review, not blind",
+  "historical_isolation": "UNVERIFIED",
+  "application_qualification": "NOT_GRANTED",
+  "fresh_reference_gap": {
+    "INDEPENDENT_EVAL": {
+      "groups": 6,
+      "directional_examples": 12
+    },
+    "RETENTION": {
+      "groups": 6,
+      "directional_examples": 12
+    },
+    "note": "Proposed engineering/research pilot minima, not statistically adequate for final translation superiority; separate author should create new examples without seeing model outputs or prior candidates, keep reference custody and provenance separate."
+  },
+  "groups": [
+    {
+      "group_id": "SYN-R4-NEW-001",
+      "family": "negation",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-002",
+      "family": "negation",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-003",
+      "family": "negation",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "HOLD_CORRECTION",
+      "reason": "Chinese says door is unlocked; Burmese adds not-yet implication. Prefer wording with unlocked state, not temporal expectation.",
+      "proposed_role": "HOLD",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-004",
+      "family": "negation",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-005",
+      "family": "quantity",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-006",
+      "family": "quantity",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-007",
+      "family": "quantity",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-008",
+      "family": "quantity",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-009",
+      "family": "time",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "HOLD_CORRECTION",
+      "reason": "Meeting moved to next Tuesday: prefer destination-day phrasing over until Tuesday.",
+      "proposed_role": "HOLD",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-010",
+      "family": "time",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-011",
+      "family": "time",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-012",
+      "family": "time",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-013",
+      "family": "condition",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-014",
+      "family": "condition",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-015",
+      "family": "condition",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-016",
+      "family": "condition",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-017",
+      "family": "relation",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-018",
+      "family": "relation",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-019",
+      "family": "relation",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "HOLD_CORRECTION",
+      "reason": "Explicit lend-to relation should use ငှားပေး rather than potentially ambiguous ငှား.",
+      "proposed_role": "HOLD",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-020",
+      "family": "relation",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-021",
+      "family": "correction",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-022",
+      "family": "correction",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-023",
+      "family": "correction",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-024",
+      "family": "correction",
+      "source_blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-025",
+      "family": "commerce",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-026",
+      "family": "commerce",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "HOLD_CORRECTION",
+      "reason": "Formal invoice versus receipt: ပြေစာ can mean receipt; distinguish invoice/receipt explicitly.",
+      "proposed_role": "HOLD",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-027",
+      "family": "commerce",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-028",
+      "family": "commerce",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-029",
+      "family": "commerce",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-030",
+      "family": "commerce",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "HOLD_CORRECTION",
+      "reason": "Refund credited to account versus simply received; preserve credit-to-account meaning.",
+      "proposed_role": "HOLD",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-031",
+      "family": "logistics",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-032",
+      "family": "logistics",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-033",
+      "family": "logistics",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-034",
+      "family": "logistics",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-035",
+      "family": "logistics",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "RESERVE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-036",
+      "family": "logistics",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-037",
+      "family": "technical",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-038",
+      "family": "technical",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-039",
+      "family": "technical",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-040",
+      "family": "technical",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-041",
+      "family": "technical",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "RESERVE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-042",
+      "family": "technical",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-043",
+      "family": "travel",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "HOLD_CORRECTION",
+      "reason": "车站 unspecified versus specific bus stop; align station type or clarify source.",
+      "proposed_role": "HOLD",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-044",
+      "family": "travel",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-045",
+      "family": "travel",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-046",
+      "family": "travel",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-047",
+      "family": "travel",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-048",
+      "family": "travel",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-049",
+      "family": "work",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-050",
+      "family": "work",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "HOLD_CORRECTION",
+      "reason": "最紧急 versus most important; preserve urgency rather than importance.",
+      "proposed_role": "HOLD",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-051",
+      "family": "work",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-052",
+      "family": "work",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-053",
+      "family": "work",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "RESERVE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-054",
+      "family": "work",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-055",
+      "family": "daily",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-056",
+      "family": "daily",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-057",
+      "family": "daily",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "FIT_CANDIDATE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-058",
+      "family": "daily",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "RESERVE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-059",
+      "family": "daily",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "RESERVE",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    },
+    {
+      "group_id": "SYN-R4-NEW-060",
+      "family": "daily",
+      "source_blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4",
+      "review": "ACCEPT_CANDIDATE_NONINDEPENDENT",
+      "reason": "Meaning consistent in first-pass bilingual review; no independent quality claim.",
+      "proposed_role": "DEV_SELECTION_EXPOSED",
+      "historical_isolation": "UNVERIFIED",
+      "directions": [
+        "zh-my",
+        "my-zh"
+      ]
+    }
+  ]
+}
