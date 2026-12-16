@@ -20,7 +20,7 @@ def _provider_teacher(selector):
     identity=teacher_ref(model)
     key=os.environ.get("DEEPSEEK_API_KEY")
     enabled=os.environ.get("XMODEL_EXT_ALLOW_REMOTE")=="1"
-    valid=bool(key and key.strip()==key and "\\n" not in key and "\\r" not in key)
+    valid=bool(key and key.strip()==key and chr(10) not in key and chr(13) not in key)
     adapter=DeepSeekAdapter(identity,api_key=key if valid and enabled else None,
                             allow_remote=enabled and valid)
     return adapter,enabled and valid
