@@ -18,7 +18,7 @@
         "U01",
         "W01"
       ],
-      "state": "NATIVE_BROWSER_VALIDATION_NEEDED",
+      "state": "COMPLETE_SCOPED",
       "evidence": "PR30",
       "deliverable": "Actual browser workflow and UI failure handling; explicit native CPU engineering scope"
     },
@@ -29,8 +29,8 @@
         "D01",
         "E01"
       ],
-      "state": "REUSE_AND_GAP_FILL_READY",
-      "evidence": "PR31",
+      "state": "CANDIDATE_BUNDLE_MATERIALIZED_REFERENCE_QUALIFICATION_OPEN",
+      "evidence": "PR31/34/35",
       "deliverable": "Reuse existing non-ALT synthetic candidates after source/role/semantic and exposure checks; no separate organizational reviewer required"
     },
     {
@@ -42,9 +42,9 @@
         "W01",
         "U01"
       ],
-      "state": "ENGINEERING_INTEGRATION_READY",
-      "evidence": "PR32",
-      "deliverable": "Service-authenticated candidate comparison and explicit UI choice using engineering fixture; integrate branch after resolving overlap with U02",
+      "state": "ENGINEERING_COMPLETE_APPLICATION_ROUTE_ADAPTER_NEEDED",
+      "evidence": "PR32/36/37/38/39",
+      "deliverable": "Preserve completed local diagnostic and selection UI; add remote teacher adapter, actual mixed-route DEV evaluation and evidence-bound selection",
       "write_scope": [
         "src/xmodel_ext/models/selection/**",
         "tests/models/selection/**",
@@ -54,7 +54,11 @@
         "tests/api/**",
         "tests/workflow/**",
         "tests/ui/integration/**",
-        "docs/evidence/v010/model-selection/**"
+        "docs/evidence/v010/model-selection/**",
+        "src/xmodel_ext/data/generation/**",
+        "tests/data/generation/**",
+        "src/xmodel_ext/contracts/**",
+        "tests/contracts/**"
       ]
     }
   ],
@@ -67,7 +71,7 @@
       "INDEPENDENT_EVAL": 6,
       "RETENTION": 6
     },
-    "actual_allocations": "NOT_RUN; check available source, rights, historical exposure and reference semantics first; exposed examples cannot be independent blind evaluation; replace missing clean roles with independently authored synthetic references as necessary",
+    "actual_allocations": "Materialized candidate bundle 36 FIT/12 exposed DEV/6 evaluation candidates/6 retention candidates, 120 rows; structural coverage PASS, application admission and independent reference provenance remain unverified.",
     "separate_independent_reviewer": "NOT_REQUIRED for personal synthetic research; independence of evaluation data and reference from teacher output/training remains required",
     "no_automatic_acquisition": true
   },
@@ -84,5 +88,41 @@
     "No weights acquisition without explicit consent; no protected data access; no paid API",
     "GPU only for actual appropriate tasks; no heavy tasks on aliyun-sg",
     "Every actual attempt and failure recorded"
-  ]
+  ],
+  "application_model_route": {
+    "status": "OWNER_TEACHER_PROVIDER_DECIDED_APPLICATION_NOT_QUALIFIED",
+    "decision": "教师模型用deepseek",
+    "teacher": {
+      "provider": "deepseek",
+      "transport": "HTTPS_CHAT_COMPLETIONS",
+      "base_url": "https://api.deepseek.com",
+      "preferred_model": "deepseek-v4-pro",
+      "documented_version": "DeepSeek-V4-Pro-0813",
+      "optional_model": "deepseek-flash",
+      "optional_documented_version": "DeepSeek-V4.1-Flash-1214",
+      "model_choice_basis": "Implementation default for quality-first teacher, no translation superiority claim; optional model requires separate evaluation and explicit choice",
+      "thinking": "disabled for initial translation pilot",
+      "identity": "Provider/deployed model/version and response evidence; never claim local weight/tokenizer hash",
+      "credentials": "Backend runtime secret injection; no credentials in repository, browser, receipts or logs",
+      "live_calls": "NOT_RUN",
+      "local_teacher_weights_required": false
+    },
+    "student": {
+      "id": "tencent/Hy-MT3-1.8B",
+      "revision": "3e6f986e50bc409f31168973183bf653b236174d",
+      "state": "CANDIDATE_ONLY_NO_WEIGHTS_ACQUIRED"
+    },
+    "superseded_teacher": {
+      "id": "tencent/Hy-MT3-7B",
+      "state": "NOT_ACTIVE_CANDIDATE",
+      "reason": "Owner chose DeepSeek teacher; remove local 7B acquisition and memory route from current critical path"
+    },
+    "execution": [
+      "G01/M03: provider-neutral generation adapter with separate remote model identity and verified provider route; no fake local model digest. Reuse common generation/evaluation contracts where valid, extend only affected identity fields.",
+      "M03: compare selected DeepSeek provider route and local student on same eligible DEV groups, preserve actual provider version, finish status and token usage; do not expose held-out references or treat teacher as independent judge.",
+      "D03: teacher generation on admitted FIT prompts only; matched teacher/reference training arms.",
+      "X01: student-only V100 feasibility, native FP16 LoRA checkpoint/export. Existing DAG and eight AC unchanged."
+    ],
+    "external_api": "No live billable API call or data transmission performed; existing no-paid-API rule not silently overridden. Gateway contains a DeepSeek secret record; applicable project configuration and actual service call not yet validated."
+  }
 }
