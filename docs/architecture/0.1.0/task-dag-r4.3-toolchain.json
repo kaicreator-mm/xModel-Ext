@@ -6,14 +6,14 @@
   "parent_issue": 1,
   "tracking_issue": 48,
   "base_commit": "4fa4910e6285087db38496aee99c478bf5e5f837",
-  "authority": "Owner instructions 2026-12-16: no large-scale scheduling; distillation, fine-tuning, pruning, quantization tool adapters; rich and easy data construction. Preserve R4.1 actual application evidence.; Owner explicitly adopts Small Model Specialization Studio and preceding five-node architecture on 2026-12-16.",
+  "authority": "Owner instructions 2026-12-16: no large-scale scheduling; distillation, fine-tuning, pruning, quantization tool adapters; rich and easy data construction. Preserve R4.1 actual application evidence.; Owner explicitly adopts Small Model Specialization Studio and preceding five-node architecture on 2026-12-16.; Owner directed ST01–ST04 detailed split and continued execution, 2026-12-16.",
   "original_dag": "task-dag-r4.1.json",
   "original_execution_overlay": "task-dag-r4.2-execution.json",
   "original_formal_nodes": 16,
   "original_formal_completed": 10,
   "original_ac_count": 8,
-  "node_count": 16,
-  "edge_count": 31,
+  "node_count": 33,
+  "edge_count": 81,
   "topological_layers": [
     [
       "DF01",
@@ -22,12 +22,8 @@
     [
       "DF02",
       "DF03",
-      "ST01",
-      "ST02",
-      "ST03",
-      "ST04",
-      "ST06",
-      "EV01"
+      "EV01",
+      "ST00"
     ],
     [
       "DF04"
@@ -37,9 +33,38 @@
       "DF06"
     ],
     [
-      "AR01"
+      "AR01",
+      "ST01.1",
+      "ST02.1",
+      "ST03.1",
+      "ST04.1"
     ],
     [
+      "ST01.2",
+      "ST01.3",
+      "ST02.2",
+      "ST02.3",
+      "ST03.2",
+      "ST03.3",
+      "ST04.2"
+    ],
+    [
+      "ST01.4",
+      "ST02.4",
+      "ST03.4",
+      "ST04.3"
+    ],
+    [
+      "ST01",
+      "ST02",
+      "ST03",
+      "ST04.4"
+    ],
+    [
+      "ST04"
+    ],
+    [
+      "ST06",
       "EX01"
     ],
     [
@@ -126,55 +151,71 @@
     },
     {
       "id": "ST01",
-      "title": "蒸馏工具适配",
+      "title": "蒸馏方法能力池",
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
       "depends_on": [
-        "DF01"
+        "ST01.1",
+        "ST01.2",
+        "ST01.3",
+        "ST01.4"
       ],
       "state": "PARTIAL",
       "evidence": "既有 G01/T01 及 PR42/46",
       "deliverable": "序列级KD、教师答案/可验证解释；本地可用 logits/token KD 与 TRL DistillationTrainer 或 DistillKit 候选；区分 hosted API 不提供 logits",
-      "acceptance": "工具能力契约、兼容检查、原生接口代表性验证，教师响应与 logits 路线区分；不可用后端明确"
+      "acceptance": "工具能力契约、兼容检查、原生接口代表性验证，教师响应与 logits 路线区分；不可用后端明确；子任务 P0 代表性原生证据与明确未支持项，P1/P2 不强制全量实现。",
+      "kind": "AGGREGATE"
     },
     {
       "id": "ST02",
-      "title": "微调工具适配",
+      "title": "微调方法能力池",
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
       "depends_on": [
-        "DF01"
+        "ST02.1",
+        "ST02.2",
+        "ST02.3",
+        "ST02.4"
       ],
       "state": "PARTIAL",
       "evidence": "既有 T01",
       "deliverable": "TRL/PEFT/Transformers/Accelerate；SFT、LoRA、全参/QLoRA按资源与实际支持；复用 checkpoint/export",
-      "acceptance": "复用既有 SFT/LoRA 实证；真实参数映射、数据格式和导出；不重写训练器；资源不满足明示"
+      "acceptance": "复用既有 SFT/LoRA 实证；真实参数映射、数据格式和导出；不重写训练器；资源不满足明示；子任务 P0 代表性原生证据与明确未支持项，P1/P2 不强制全量实现。",
+      "kind": "AGGREGATE"
     },
     {
       "id": "ST03",
-      "title": "剪枝工具适配",
+      "title": "剪枝方法能力池",
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
       "depends_on": [
-        "DF01"
+        "ST03.1",
+        "ST03.2",
+        "ST03.3",
+        "ST03.4"
       ],
       "state": "OPEN",
       "evidence": "既有能力目录候选",
       "deliverable": "结构化深度/宽度/专家裁剪优先；ModelOpt 或兼容替代；模型结构、校准集、物理参数变化、导出与重载接口；不宣称已支持目标模型",
-      "acceptance": "至少一条可用原生工具实际小型结构剪枝或明确后端阻塞；参数实测、导出重载；目标模型资格单列"
+      "acceptance": "至少一条可用原生工具实际小型结构剪枝或明确后端阻塞；参数实测、导出重载；目标模型资格单列；子任务 P0 代表性原生证据与明确未支持项，P1/P2 不强制全量实现。",
+      "kind": "AGGREGATE"
     },
     {
       "id": "ST04",
-      "title": "量化工具适配",
+      "title": "量化方法能力池",
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
       "depends_on": [
-        "DF01"
+        "ST04.1",
+        "ST04.2",
+        "ST04.3",
+        "ST04.4"
       ],
       "state": "OPEN",
       "evidence": "既有能力目录候选",
       "deliverable": "LLM Compressor 或 llama.cpp 等成熟实现；PTQ 及校准、格式、位宽、后端兼容、体积/质量/重载；V100能力检查",
-      "acceptance": "至少一条可用原生工具实际小型量化或明确后端阻塞；格式/体积/重载实际验证；不宣称未测硬件兼容"
+      "acceptance": "至少一条可用原生工具实际小型量化或明确后端阻塞；格式/体积/重载实际验证；不宣称未测硬件兼容；子任务 P0 代表性原生证据与明确未支持项，P1/P2 不强制全量实现。",
+      "kind": "AGGREGATE"
     },
     {
       "id": "UX01",
@@ -214,7 +255,12 @@
       "title": "Specialization Advisor：目标分析与方法推荐",
       "depends_on": [
         "ST05",
-        "DF01"
+        "DF01",
+        "ST00",
+        "ST01",
+        "ST02",
+        "ST03",
+        "ST04"
       ],
       "state": "PARTIAL",
       "evidence": "Initial pure goal planner + UI; job_01M9Z2VBDQ00FVGXBA2RBP1TA4 3/3, job_01M9Z2XG16007VV73H4P6BPXHR frontend build/15 tests; inspector and native capability evidence not connected.",
@@ -259,14 +305,251 @@
         "ST03",
         "ST04",
         "EV01",
-        "AR01"
+        "AR01",
+        "ST00"
       ],
       "state": "PARTIAL",
       "evidence": "C01 typed capability and recipe",
-      "deliverable": "复用 CapabilityDefinition/AdapterSupport/Recipe；统一 Python 扩展契约，方法/数据/评价/后端元数据与证据；保存成功/失败条件和经验供建议使用，不做插件市场。",
+      "deliverable": "复用 CapabilityDefinition/AdapterSupport/Recipe；统一 Python 扩展契约，方法/数据/评价/后端元数据与证据；保存成功/失败条件和经验供建议使用，不做插件市场。；继承 ST00 基础契约，不重复建设。",
       "acceptance": "至少一个实际扩展示例，未验证插件不变可运行；实际经验可查询，保留负结果，关联确切资产/版本/证据。",
       "priority": "P1",
       "resource": "CPU_TOOLCHAIN"
+    },
+    {
+      "id": "ST00",
+      "title": "统一 Method / Adapter 规划契约与方法目录",
+      "depends_on": [
+        "DF01",
+        "ST05"
+      ],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "OPEN",
+      "deliverable": "统一方法、数据、教师、结构、硬件、参数、后端候选及证据描述；复用 C01 CapabilityDefinition/RecipeDefinition/AdapterSupport，不另建执行器",
+      "acceptance": "四池目录、预检负例、可扩展定义；不将目录或元数据当作执行许可",
+      "evidence": ""
+    },
+    {
+      "id": "ST01.1",
+      "title": "蒸馏接口与教师能力识别",
+      "depends_on": [
+        "ST00",
+        "DF06"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "教师响应/解释/logits/hidden states 及 tokenizer 对齐；原生后端探测和数据血缘",
+      "acceptance": "托管响应和本地 logits 路线明确区分；真实能力探测与不可用原因",
+      "evidence": ""
+    },
+    {
+      "id": "ST01.2",
+      "title": "响应、序列与解释蒸馏",
+      "depends_on": [
+        "ST01.1",
+        "ST02.1"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "复用 G01/T01、DeepSeek Flash、FIT 响应与 SFT；显式解释正确性验证",
+      "acceptance": "至少真实受控教师输出→训练输入→原生微型训练/导出；解释无验证不得宣称合格",
+      "evidence": ""
+    },
+    {
+      "id": "ST01.3",
+      "title": "Token / Logits KD",
+      "depends_on": [
+        "ST01.1",
+        "ST02.1"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "同词表/映射条件、温度、KL、mask、teacher freeze、资源；优先成熟 trainer",
+      "acceptance": "实际微型 logits 对齐与 loss/梯度测试；不兼容后端阻塞，禁止伪造 logits",
+      "evidence": ""
+    },
+    {
+      "id": "ST01.4",
+      "title": "高级蒸馏扩展",
+      "depends_on": [
+        "ST01.3"
+      ],
+      "priority": "P1",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "GKD、feature、progressive、multi-teacher、self-distill 的适用性和插件候选",
+      "acceptance": "候选目录与扩展契约；按可用性选一个小实验，不要求全量实现",
+      "evidence": ""
+    },
+    {
+      "id": "ST02.1",
+      "title": "统一原生训练接口",
+      "depends_on": [
+        "ST00",
+        "DF06"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "Transformers/TRL/PEFT/Accelerate；数据映射、SFT/full、checkpoint/export；继承 T01",
+      "acceptance": "真实微型 SFT/full 或既有精确证据加接口回归；资源预检、重载",
+      "evidence": ""
+    },
+    {
+      "id": "ST02.2",
+      "title": "参数高效与选择性训练",
+      "depends_on": [
+        "ST02.1"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "LoRA、QLoRA、指定层/模块/专家、可训练参数量与显存；V100 实测兼容",
+      "acceptance": "原生微型 LoRA/选择性训练，QLoRA 依赖/硬件明确；实际 trainable count 和导出",
+      "evidence": ""
+    },
+    {
+      "id": "ST02.3",
+      "title": "领域继续预训练",
+      "depends_on": [
+        "ST02.1"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "DAPT/TAPT 因果 LM 文本、packing、loss、数据视图、领域/保留评价",
+      "acceptance": "真实微型 continued pretraining；FIT text 视图不混入参考",
+      "evidence": ""
+    },
+    {
+      "id": "ST02.4",
+      "title": "高级训练扩展",
+      "depends_on": [
+        "ST02.2",
+        "ST02.3"
+      ],
+      "priority": "P1",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "DPO/ORPO、DoRA/AdaLoRA、trainable tokens、adapter composition、GRPO 候选",
+      "acceptance": "偏好与奖励独立契约；选一个有收益且依赖可用的代表性验证，余项候选",
+      "evidence": ""
+    },
+    {
+      "id": "ST03.1",
+      "title": "重要性分析及裁剪结构计划",
+      "depends_on": [
+        "ST00",
+        "ST05",
+        "DF06"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "权重/激活重要性、层/宽度/注意力/专家结构映射，校准角色与候选排序",
+      "acceptance": "实际小型 Dense/MoE 分析；明确 GQA、tied weights、router 等约束",
+      "evidence": ""
+    },
+    {
+      "id": "ST03.2",
+      "title": "物理结构化剪枝",
+      "depends_on": [
+        "ST03.1"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "深度、FFN、attention head；ModelOpt 或兼容原生结构手术；配置和 shape 一致",
+      "acceptance": "至少一条微型实际物理剪枝、参数减少、导出重载；其余路线明确条件",
+      "evidence": ""
+    },
+    {
+      "id": "ST03.3",
+      "title": "MoE 专家剪枝",
+      "depends_on": [
+        "ST03.1"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "专家重要性、router/top-k、shared expert、专家重映射及可重载",
+      "acceptance": "微型 MoE 实际专家减少与路由/重载，目标模型另行资格；不可用原因明确",
+      "evidence": ""
+    },
+    {
+      "id": "ST03.4",
+      "title": "迭代剪枝与能力恢复",
+      "depends_on": [
+        "ST03.2",
+        "ST03.3",
+        "ST01.2",
+        "ST02.2",
+        "EV01"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "迭代裁剪→KD/SFT→评价与回滚；联合 depth-width、稀疏和结构搜索为候选",
+      "acceptance": "真实小型组合 Recipe 证据与基线/参数/保留评价；不得用 mask 冒充物理压缩",
+      "evidence": ""
+    },
+    {
+      "id": "ST04.1",
+      "title": "量化格式与原生后端能力",
+      "depends_on": [
+        "ST00",
+        "ST05",
+        "DF06"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "Safetensors/packed/GGUF、RTN/PTQ、GPU compute/CPU backend、V100 实测能力",
+      "acceptance": "格式/位宽/后端/硬件矩阵；安装、加载和有效运行区分",
+      "evidence": ""
+    },
+    {
+      "id": "ST04.2",
+      "title": "常用 PTQ 与部署量化",
+      "depends_on": [
+        "ST04.1"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "RTN/INT8/INT4、GPTQ/AWQ、GGUF Q8/Q4，优先一条实际可用 native route",
+      "acceptance": "实际微型量化、文件字节和重载/推理；其余后端阻塞明确",
+      "evidence": ""
+    },
+    {
+      "id": "ST04.3",
+      "title": "领域校准及混合精度",
+      "depends_on": [
+        "ST04.2",
+        "EV01"
+      ],
+      "priority": "P0",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "代表性 FIT inputs、importance matrix、敏感度和混合位宽，质量/体积比较",
+      "acceptance": "真实微型校准和质量对照；不使用评价参考校准",
+      "evidence": ""
+    },
+    {
+      "id": "ST04.4",
+      "title": "高级量化扩展",
+      "depends_on": [
+        "ST04.3"
+      ],
+      "priority": "P1",
+      "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
+      "state": "OPEN",
+      "deliverable": "AutoRound、SmoothQuant、QAT、KV cache、2/3-bit 候选",
+      "acceptance": "扩展契约、实际支持探查，选一条适用验证；未验证不执行",
+      "evidence": ""
     }
   ],
   "toolchain_completed": 7,
@@ -279,13 +562,16 @@
   },
   "scope_rules": [
     "No large-scale scheduling, distributed queue, cluster, GPU orchestration or new generic workflow engine; reuse existing SQLite and simple sequential batch execution/state recovery.",
-    "CPU work proceeds independently; no model weights download, paid API, or actual student model training without explicit route approval. V100 currently busy, aliyun-sg only lightweight work.",
+    "CPU work proceeds independently; V100 host for unavailable native tests, GPU only for justified tiny fixture or separately selected actual task; no model weights download, paid API, or actual selected student training without explicit route approval. aliyun-sg lightweight only.",
     "Four specialization tool families now in 0.1.0 adapter/toolchain scope; actual selected-model pruning/quantization performance qualification not falsely included or required before CPU tooling can progress.",
     "Reuse existing implementation and mature native tools; no redundant training engine, no unnecessary alternative integrations.",
     "Rich, easy UI is primary; common presets and guided forms first, JSON/CLI only advanced options.",
     "Teacher synthetic outputs FIT candidates only; evaluation references and calibration roles explicitly distinguished. No protected corpus transfer.",
     "One tracking issue #48; node state and actual evidence maintained in Git; no repeated independent reviews or low-value bureaucracy.",
-    "Do not introduce a parallel recipe engine. Advisor proposals are immutable planning artifacts, not executable RecipeDefinition or qualification receipts. Native tool candidates must pass actual adapter support checks."
+    "Do not introduce a parallel recipe engine. Advisor proposals are immutable planning artifacts, not executable RecipeDefinition or qualification receipts. Native tool candidates must pass actual adapter support checks.",
+    "ST00 and sixteen child nodes refine four existing parent lanes; aggregate parents close only after scoped children. P1 advanced lanes require catalog/contract and measured representative route where feasible, not every advanced algorithm. Preserve previous seven completions and original qualification. Tiny synthetic native fixtures may use V100 host when local unavailable; no production model downloads or paid API."
   ],
-  "product": "Small Model Specialization Studio"
+  "product": "Small Model Specialization Studio",
+  "parent_node_count": 16,
+  "parent_nodes_completed": 7
 }
