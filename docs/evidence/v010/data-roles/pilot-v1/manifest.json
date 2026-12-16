@@ -1,0 +1,101 @@
+{
+  "schema": "xmodel-ext/d02/pilot-candidate-bundle/v1",
+  "namespace": "engineering_fixture",
+  "domain": "zh-my personal synthetic translation pilot",
+  "status": "MATERIALIZED_CANDIDATES_NOT_APPLICATION_ADMISSION",
+  "source_review_commit": "1ab8cc65caf877da25a4e39299833f7c66fbc488",
+  "source": {
+    "repository": "kaicreator-mm/mt-pruning-platform",
+    "commit": "1a9dfce8b7a8b184fe8eec49a09eb138aeda2f60",
+    "files": [
+      {
+        "path": "docs/research/r38-r4/data/synthetic-candidates-v1.jsonl",
+        "blob": "c1c1f403c8c23cf51d0736b737f4e477ed01b065"
+      },
+      {
+        "path": "docs/research/r38-r4/data/synthetic-candidates-v2-additional.jsonl",
+        "blob": "55667b7d5efe677efa8c70752a451fa580f8e4f4"
+      }
+    ],
+    "original_status": "CANDIDATE_ONLY_DATA_PREPARATION_ONLY",
+    "original_provenance": "ORIGINAL_ASSISTANT_AUTHORED_SYNTHETIC_20261213"
+  },
+  "group_counts": {
+    "FIT": 36,
+    "DEV_SELECTION": 12,
+    "INDEPENDENT_EVAL": 6,
+    "RETENTION": 6
+  },
+  "row_counts": {
+    "FIT": 72,
+    "DEV_SELECTION": 24,
+    "INDEPENDENT_EVAL": 12,
+    "RETENTION": 12
+  },
+  "excluded": [
+    "SYN-R4-NEW-003",
+    "SYN-R4-NEW-009",
+    "SYN-R4-NEW-019",
+    "SYN-R4-NEW-026",
+    "SYN-R4-NEW-030",
+    "SYN-R4-NEW-035",
+    "SYN-R4-NEW-041",
+    "SYN-R4-NEW-043",
+    "SYN-R4-NEW-050",
+    "SYN-R4-NEW-053",
+    "SYN-R4-NEW-058",
+    "SYN-R4-NEW-059"
+  ],
+  "exact_cross_role_overlap": 0,
+  "source_exposure": "FIT and DEV historical candidate pool exposed; no blind claim",
+  "reference_provenance": "New synthetic pairs authored in current session before selected-model outputs; not independently authored or blind to assistant, no historical corpus isolation claim. Do not expose to candidate training or selection.",
+  "purpose": "Role-specific native import and prospective protocol engineering; no automatic application admission or model training",
+  "policy": {
+    "minima": [
+      [
+        "FIT",
+        "zh-my",
+        36
+      ],
+      [
+        "FIT",
+        "my-zh",
+        36
+      ],
+      [
+        "DEV_SELECTION",
+        "zh-my",
+        12
+      ],
+      [
+        "DEV_SELECTION",
+        "my-zh",
+        12
+      ],
+      [
+        "INDEPENDENT_EVAL",
+        "zh-my",
+        6
+      ],
+      [
+        "INDEPENDENT_EVAL",
+        "my-zh",
+        6
+      ],
+      [
+        "RETENTION",
+        "zh-my",
+        6
+      ],
+      [
+        "RETENTION",
+        "my-zh",
+        6
+      ]
+    ],
+    "min_teacher_margin": 1,
+    "completion_floor": 0.95,
+    "severe_ceiling": 0.05,
+    "reference_method": "synthetic pilot candidate references; semantic check before scientific use"
+  }
+}
