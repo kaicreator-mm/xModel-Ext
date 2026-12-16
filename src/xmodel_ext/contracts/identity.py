@@ -6,10 +6,10 @@ from .legacy import require, digest, canonical, loads, ROLES
 
 NAMESPACES = frozenset({"engineering_fixture", "application"})
 VIEWS = {
-    "FIT": frozenset({"FIT_SOURCE_MANIFEST", "FIT_PROMPTS_ONLY", "FIT_MATCHED_REFERENCE", "FIT_MATCHED_TEACHER"}),
-    "DEV_SELECTION": frozenset({"DEV_SELECTION_EVAL_ONLY"}),
+    "FIT": frozenset({"FIT_SOURCE_MANIFEST", "FIT_PROMPTS_ONLY", "FIT_MATCHED_REFERENCE", "FIT_MATCHED_TEACHER", "FIT_CORPUS_TEXT"}),
+    "DEV_SELECTION": frozenset({"DEV_SELECTION_EVAL_ONLY", "DEV_CORPUS_TEXT"}),
     "INDEPENDENT_EVAL": frozenset({"INDEPENDENT_EVAL_ONLY"}),
-    "RETENTION": frozenset({"RETENTION_ONLY"}),
+    "RETENTION": frozenset({"RETENTION_ONLY", "RETENTION_CORPUS_TEXT"}),
 }
 
 def nonempty(x):
