@@ -101,17 +101,18 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
         {key:"native",label:"实际加载",children:"未执行；不可视为已通过运行资格"}]}/>
         <details><summary>实际预检信息及限制</summary><Json value={localCheck}/></details></>}
     </Card>}
-    {page==="evaluation"&&<Card title="真实本地模型 · DEV 诊断">
-      <Alert type="warning" showIcon message="非盲合成开发数据诊断" description="顺序加载两个已存在的本地 CPU 模型，仅比较已暴露的合成 DEV 候选。不会训练、下载模型或授予应用选型资格。"/>
+    {page==="evaluation"&&<Card title="真实模型 · DEV 诊断">
+      <Alert type="warning" showIcon message="非盲合成开发数据诊断" description="可比较本地教师或 DeepSeek Flash 与本地学生，仅使用已暴露合成 DEV。远程请求须在服务端启用，可能产生费用；预检不发送请求。不会训练、下载模型或授予应用选型资格。"/>
       <Space direction="vertical" style={{width:"100%",marginTop:12}}>
-        <Input aria-label="诊断教师模型目录" placeholder="教师模型完整目录" value={devInput.teacher} disabled={running} onChange={e=>changeDev({teacher:e.target.value})}/>
+        <Button disabled={running} onClick={()=>changeDev({teacher:"provider:deepseek-flash"})}>选择默认教师 DeepSeek Flash</Button>
+        <Input aria-label="诊断教师模型目录" placeholder="本地教师目录或 provider:deepseek-flash" value={devInput.teacher} disabled={running} onChange={e=>changeDev({teacher:e.target.value})}/>
         <Input aria-label="诊断学生模型目录" placeholder="学生模型完整目录" value={devInput.student} disabled={running} onChange={e=>changeDev({student:e.target.value})}/>
         <Input aria-label="已暴露 DEV 文件" placeholder="已授权的 dev_selection.candidate.jsonl" value={devInput.dev} disabled={running} onChange={e=>changeDev({dev:e.target.value})}/>
         <Space wrap>生成 Token 上限 <InputNumber aria-label="诊断 Token 上限" min={1} max={128} value={devInput.max_new_tokens} disabled={running} onChange={v=>changeDev({max_new_tokens:v??64})}/>
         <Button disabled={running||![devInput.teacher,devInput.student,devInput.dev].every(v=>v.trim())} loading={busy==="dev-plan"} onClick={()=>action("dev-plan",async()=>{setDevApproved(false);devKey.current=null;setDevPlan(await client.localDevPlan(project,devInput))})}>预检真实模型对比</Button></Space>
         {devPlan&&<><Typography.Text>预检：{devPlan.state} · {devPlan.dev_rows} 条 / {devPlan.dev_groups} 组</Typography.Text>
         <details><summary>预检及精确计划标识</summary><Json value={devPlan}/></details>
-        <Checkbox checked={devApproved} disabled={running||devPlan.state!=="READY"} onChange={e=>setDevApproved(e.target.checked)}>确认在当前主机实际运行两个 CPU 模型（仅诊断）</Checkbox>
+        <Checkbox checked={devApproved} disabled={running||devPlan.state!=="READY"} onChange={e=>setDevApproved(e.target.checked)}>确认实际推理（仅诊断；远程教师可能产生费用）</Checkbox>
         <Button type="primary" disabled={running||!devApproved||devPlan.state!=="READY"} loading={busy==="dev-run"} onClick={()=>action("dev-run",async()=>{devKey.current??=crypto.randomUUID();const r=await client.localDevRun(project,devInput,devPlan.plan_id,devKey.current);remember(r);setResult(null);if(r.state==="COMPLETE")setResult(await client.stage(r.id,"local_dev_diagnostic"));})}>启动真实模型诊断</Button>
         {busy==="dev-run"&&<Alert type="info" message="正在同步执行实际模型推理；返回后显示持久化结果，不模拟实时进度。"/>}</>}
       </Space>

@@ -7,7 +7,7 @@ from dataclasses import asdict
 from pathlib import Path
 import hashlib
 
-from ...contracts import digest, record_identity, require, DIRECTIONS
+from ...contracts import digest, record_identity, require, DIRECTIONS, model_subject_digest, ProviderModelRef
 from ...data.inventory import import_jsonl, role_view
 from ...data.generation import GenerationRequest
 from ...evaluation.directional import score, protocol_for
@@ -52,7 +52,7 @@ def load_exposed_dev(path,*,expected_file_sha256):
 
 def compare_local_dev(teacher_path,student_path,dev_path,*,teacher_registry_digest,
                       student_registry_digest,expected_file_sha256,max_new_tokens=64,
-                      excluded_ids=(),check=lambda:None):
+                      excluded_ids=(),check=lambda:None,teacher_adapter=None):
     """Actually infer both models sequentially on a common, explicitly exposed DEV set.
 
     check is an internal caller's ownership/cancellation callback, not a user
@@ -60,13 +60,23 @@ def compare_local_dev(teacher_path,student_path,dev_path,*,teacher_registry_dige
     """
     require(type(max_new_tokens) is int and 1<=max_new_tokens<=128,"bounded decoding required")
     dev=load_exposed_dev(dev_path,expected_file_sha256=expected_file_sha256)
-    require(Path(teacher_path).resolve()!=Path(student_path).resolve(),"distinct local models required")
+    remote=teacher_adapter is not None
+    if remote:
+        from ...data.generation.deepseek import DeepSeekAdapter
+        require(isinstance(teacher_adapter,DeepSeekAdapter) and isinstance(teacher_adapter.identity,ProviderModelRef),
+                "explicit hosted teacher adapter required")
+        require(teacher_path is None and teacher_adapter.route_digest==teacher_registry_digest,
+                "hosted teacher route changed")
+    else:
+        require(Path(teacher_path).resolve()!=Path(student_path).resolve(),"distinct local models required")
     controls={"max_new_tokens":max_new_tokens,"do_sample":False,"renderer":RENDERER}
+    if remote:controls["teacher_decoding"]="remote temperature=0; thinking disabled; provider stop"
     protocol=protocol_for("DEV_SELECTION",{"scope":"EXPOSED_SYNTHETIC_DIAGNOSTIC_ONLY",
         "manifest":dev.manifest.manifest_digest,"source":dev.source_digest,"controls":controls,
         "metrics":"SacreBLEU chrF/chrF++ strict EOS nonempty; full denominator",
         "severity":"UNKNOWN_UNTIL_ACTUAL_BILINGUAL_ADJUDICATION"})
-    specs=[("teacher",teacher_path,teacher_registry_digest),("student",student_path,student_registry_digest)]
+    specs=[("student",student_path,student_registry_digest)] if remote else [
+        ("teacher",teacher_path,teacher_registry_digest),("student",student_path,student_registry_digest)]
     # Check both candidates before any loading; content hashing stays sequential.
     for role,path,expected in specs:
         check()
@@ -77,7 +87,7 @@ def compare_local_dev(teacher_path,student_path,dev_path,*,teacher_registry_dige
     for role,path,expected in specs:
         check()
         sealed=seal_local(path,role,expected_registry_digest=expected,excluded_ids=excluded_ids)
-        if role=="student":
+        if role=="student" and not remote:
             require(sealed["model"]["content_digest"]!=identities["teacher"]["content_digest"],
                     "identical model contents cannot form a comparison")
         with loaded_cpu(path,sealed,excluded_ids=excluded_ids) as adapter:
@@ -93,6 +103,22 @@ def compare_local_dev(teacher_path,student_path,dev_path,*,teacher_registry_dige
             scores[role]={"receipt":asdict(measured.receipt),"report":measured.report,
                           "inference_digest":digest(outputs),"outputs":outputs,
                           "model_seal_digest":sealed["seal_digest"]}
+    if remote:
+        # Run student first so an invalid local runtime cannot trigger paid requests.
+        # The provider receives rendered source prompts, never target references.
+        outputs=[]
+        for row in dev.rows:
+            check()
+            outputs.append(teacher_adapter.generate(GenerationRequest(teacher_adapter.identity,
+                           teacher_adapter.route_digest,row["id"],render(row),max_new_tokens)))
+        check()
+        measured=score(dev.manifest,dev.rows,dev.source_digest,protocol,
+                       model_subject_digest(teacher_adapter.identity),outputs,
+                       route_digest=teacher_adapter.route_digest,controls=controls)
+        identities["teacher"]=asdict(teacher_adapter.identity)
+        scores["teacher"]={"receipt":asdict(measured.receipt),"report":measured.report,
+                           "inference_digest":digest(outputs),"outputs":outputs,
+                           "provider_subject_digest":model_subject_digest(teacher_adapter.identity)}
     directions={}
     for d in sorted(DIRECTIONS):
         t=scores["teacher"]["report"]["directions"][d];s=scores["student"]["report"]["directions"][d]
