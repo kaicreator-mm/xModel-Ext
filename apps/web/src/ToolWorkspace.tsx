@@ -13,6 +13,9 @@ function text(x:unknown){return typeof x==="string"?x:JSON.stringify(x)??"未知
 export function ToolWorkspace({project,page,client}:{project:string;page:string;client:ToolClient}){
   const [path,setPath]=useState("");
   const [role,setRole]=useState<string|undefined>();
+  const [searchQuery,setSearchQuery]=useState("");
+  const [searchDirection,setSearchDirection]=useState<"zh-my"|"my-zh">("zh-my");
+  const [searchResult,setSearchResult]=useState<Record<string,unknown>|null>(null);
   const [modelPath,setModelPath]=useState("");
   const [modelRole,setModelRole]=useState<"teacher"|"student">("student");
   const [localCheck,setLocalCheck]=useState<LocalPreflight|null>(null);
@@ -44,7 +47,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const inflight=useRef(false);
   const alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
-  useEffect(()=>{setAsset(null);setPath("");setRole(undefined);setResult(null);setError(null)},[page]);
+  useEffect(()=>{setAsset(null);setPath("");setRole(undefined);setSearchQuery("");setSearchResult(null);setResult(null);setError(null)},[page]);
   function remember(value:Run){setRun(value);setRunId(value.id);sessionStorage.setItem("xmodel.run."+project,value.id)}
   useEffect(()=>{
     if(!runId || !run || terminal.has(run.state))return;
@@ -150,12 +153,23 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
     </Card>}
     {page==="data"&&<Card title="本地数据导入与预览">
       <Alert type="info" message="JSONL 文件仅做结构、角色及重复检查；数据准入保持 UNKNOWN。"/>
-      <Row gutter={12} className="tool-input"><Col flex="auto"><Input aria-label="数据文件" value={path} onChange={e=>setPath(e.target.value)} placeholder="服务端已授权 JSONL 文件"/></Col>
+      <Row gutter={12} className="tool-input"><Col flex="auto"><Input aria-label="数据文件" value={path} disabled={running} onChange={e=>{setPath(e.target.value);setSearchResult(null)}} placeholder="服务端已授权 JSONL 文件"/></Col>
       <Col><Select aria-label="数据角色" allowClear placeholder="全部角色" style={{width:160}} value={role} onChange={setRole} options={["FIT","DEV_SELECTION","INDEPENDENT_EVAL","RETENTION"].map(x=>({value:x,label:x}))}/></Col>
       <Col><Button type="primary" disabled={!path.trim()||running} loading={busy==="preview"} onClick={()=>action("preview",async()=>setAsset(await client.preview(project,path.trim(),role)))}>预览数据</Button></Col></Row>
       {asset&&<><Typography.Text>实际匹配 {preview?.total??"未知"} 条，最多预览 20 条</Typography.Text><Table size="small" rowKey={(r)=>text(r.id)} dataSource={preview?.rows??[]} pagination={false} scroll={{x:700}} columns={[
         {title:"角色",dataIndex:"role"},{title:"方向",dataIndex:"direction"},{title:"输入",dataIndex:"source"},{title:"参考",dataIndex:"target"}]}/>
         <details><summary>结构检查、分组与重复报告</summary><Json value={asset}/></details></>}
+    </Card>}
+    {page==="data"&&<Card title="FIT 语料检索">
+      <Alert type="info" message="仅检索上方指定的 FIT-only JSONL 文件。CPU 字符级 BM25，无模型加载或网络访问；结果仅供候选示例参考。"/>
+      <Space direction="vertical" style={{width:"100%",marginTop:12}}>
+        <Select aria-label="检索方向" value={searchDirection} disabled={running} onChange={v=>{setSearchDirection(v);setSearchResult(null)}} options={[{value:"zh-my",label:"中→缅"},{value:"my-zh",label:"缅→中"}]}/>
+        <Input.TextArea aria-label="检索文本" value={searchQuery} disabled={running} maxLength={4096} onChange={e=>{setSearchQuery(e.target.value);setSearchResult(null)}} placeholder="输入相似示例查询文本"/>
+        <Button disabled={running||!path.trim()||!searchQuery.trim()} loading={busy==="fit-search"} onClick={()=>action("fit-search",async()=>{setSearchResult(null);setSearchResult(await client.searchFit(project,path.trim(),searchQuery,searchDirection))})}>检索 FIT 示例</Button>
+        {searchResult&&<><Typography.Text>匹配 {text(searchResult.matched_rows)} 条（最多展示 5 个不同场景组）</Typography.Text>
+        <Table size="small" rowKey={r=>text(r.id)} dataSource={Array.isArray(searchResult.results)?searchResult.results:[]} pagination={false} scroll={{x:600}} columns={[{title:"源文本",dataIndex:"source"},{title:"参考文本",dataIndex:"target"},{title:"相似分数",dataIndex:"score"}]}/>
+        <details><summary>检索身份与来源记录</summary><Json value={searchResult}/></details></>}
+      </Space>
     </Card>}
     {(page==="recipes"||page==="runs")&&<Card title="特化配方与工程运行计划">
       <Alert type="warning" showIcon message="工程验证模式" description="仅运行服务内置微型合成 CPU 模型与数据，不使用上面浏览的真实资产。所选模型、GPU、领域质量仍未验证。"/>

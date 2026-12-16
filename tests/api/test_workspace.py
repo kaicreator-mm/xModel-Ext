@@ -57,3 +57,17 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(r.json()["native_load"],"NOT_RUN")
         self.assertEqual(self.client.post(url,json={"path":str(self.root),"role":"student"}).status_code,400)
         self.assertEqual(self.client.post(url,json={"path":str(root),"role":"student","available_bytes":2**40}).status_code,422)
+
+    def test_fit_search_api(self):
+        p=self.project();f=self.assets/"fit.jsonl"
+        row=dict(id="1",group="g",role="FIT",direction="zh-my",source="医院",target="ဆေးရုံ",origin="synthetic_fixture")
+        f.write_text(json.dumps(row)+"\n",encoding="utf-8")
+        url=f"/api/v1/projects/{p}/data/search"
+        body=dict(path=str(f),query="医院",direction="zh-my")
+        r=self.client.post(url,json=body)
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()["results"][0]["id"],"1")
+        self.assertFalse(r.json()["training_authorized"])
+        row["role"]="RETENTION";f.write_text(json.dumps(row)+"\n")
+        self.assertEqual(self.client.post(url,json=body).status_code,400)
+        self.assertEqual(self.client.post(url,json={**body,"path":str(self.root)}).status_code,400)

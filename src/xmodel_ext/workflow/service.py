@@ -50,6 +50,11 @@ class ApplicationService:
                 "duplicates":inventory["duplicates"],"groups":inventory["groups"],
                 "data_admission":"UNKNOWN"}
 
+    def data_search(self,project_id,path,query,direction,limit=5,exclude_group=None):
+        self.store.project(project_id)
+        from ..data.retrieval import search_fit
+        return search_fit(self.asset(path),query,direction,limit=limit,exclude_group=exclude_group)
+
     def recipe(self,raw=None,*,revision=None,overrides=None):
         recipe=teacher_assisted_lora() if raw is None else RecipeDefinition.from_json(raw)
         if revision is not None: recipe=recipe.clone(revision,overrides or {})
