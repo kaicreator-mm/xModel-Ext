@@ -1,0 +1,326 @@
+{
+  "tested_head": "639513e9c2a5916b47b783043db092a8ff31e9ab",
+  "exact_blobs": 34,
+  "datasets_version": "4.5.0",
+  "file_sha256": {
+    "FIT": "b56e32c1db7dfc41492ed399dce2cd2d1ce6e6d642dc5708a53a66ddc1b393cc",
+    "DEV_SELECTION": "c628cf69ce92b5b69915d7d49855a9293300733a30e63c7aeeed1000f9edd8e7",
+    "INDEPENDENT_EVAL": "2cea9d60dff17eea266fdd07dbd0479c8a443fa7ea87bff00e7bb9e69cc5ed0a",
+    "RETENTION": "77d2cd0519f689a67c976cd9c3feb2237889503612f9fd5d3e53367c0441ac1d"
+  },
+  "inventory": {
+    "schema": 1,
+    "rows": 120,
+    "groups": 60,
+    "role_counts": {
+      "DEV_SELECTION": 24,
+      "FIT": 72,
+      "INDEPENDENT_EVAL": 12,
+      "RETENTION": 12
+    },
+    "cross_role_exact_side_hashes": [],
+    "structural_status": "PASS_STRUCTURAL",
+    "data_admission": "UNKNOWN",
+    "records_digest": "6f683520bfd542221e8fd12883db0268509c0c7077a30d707a5c9b966b245b1f"
+  },
+  "coverage": {
+    "state": "STRUCTURAL_COVERAGE_MET",
+    "namespace": "engineering_fixture",
+    "source_digest": "6f683520bfd542221e8fd12883db0268509c0c7077a30d707a5c9b966b245b1f",
+    "admission": "UNKNOWN",
+    "coverage": [
+      {
+        "role": "DEV_SELECTION",
+        "direction": "my-zh",
+        "rows": 12,
+        "groups": 12,
+        "minimum_groups": 12,
+        "missing_groups": 0
+      },
+      {
+        "role": "DEV_SELECTION",
+        "direction": "zh-my",
+        "rows": 12,
+        "groups": 12,
+        "minimum_groups": 12,
+        "missing_groups": 0
+      },
+      {
+        "role": "FIT",
+        "direction": "my-zh",
+        "rows": 36,
+        "groups": 36,
+        "minimum_groups": 36,
+        "missing_groups": 0
+      },
+      {
+        "role": "FIT",
+        "direction": "zh-my",
+        "rows": 36,
+        "groups": 36,
+        "minimum_groups": 36,
+        "missing_groups": 0
+      },
+      {
+        "role": "INDEPENDENT_EVAL",
+        "direction": "my-zh",
+        "rows": 6,
+        "groups": 6,
+        "minimum_groups": 6,
+        "missing_groups": 0
+      },
+      {
+        "role": "INDEPENDENT_EVAL",
+        "direction": "zh-my",
+        "rows": 6,
+        "groups": 6,
+        "minimum_groups": 6,
+        "missing_groups": 0
+      },
+      {
+        "role": "RETENTION",
+        "direction": "my-zh",
+        "rows": 6,
+        "groups": 6,
+        "minimum_groups": 6,
+        "missing_groups": 0
+      },
+      {
+        "role": "RETENTION",
+        "direction": "zh-my",
+        "rows": 6,
+        "groups": 6,
+        "minimum_groups": 6,
+        "missing_groups": 0
+      }
+    ],
+    "protocols": {
+      "DEV_SELECTION": {
+        "protocol_digest": "7046c1636cede74992c6610902276715476153397a1a73465e2483cedcbe5434",
+        "specification": {
+          "source_digest": "6f683520bfd542221e8fd12883db0268509c0c7077a30d707a5c9b966b245b1f",
+          "manifest_digest": "72e7d0b2cb921d3025a1ce040c71a4d90fee13a4ebb9d97a530ccc8f47992061",
+          "role": "DEV_SELECTION",
+          "reference_method": "synthetic pilot candidate references; semantic check before scientific use",
+          "metrics": {
+            "chrf": {
+              "char_order": 6,
+              "word_order": 0,
+              "beta": 2
+            },
+            "chrfpp": {
+              "char_order": 6,
+              "word_order": 2,
+              "beta": 2
+            }
+          },
+          "completion": "EOS_NONEMPTY_ALL_EXPECTED_ROWS",
+          "normalization": "NFC_OVERLAP_RAW_EVAL",
+          "decoding": "GREEDY",
+          "severity": "INDEPENDENT_BILINGUAL_ADJUDICATION",
+          "min_teacher_margin": 1,
+          "completion_floor": 0.95,
+          "severe_ceiling": 0.05,
+          "coverage_policy": [
+            [
+              "DEV_SELECTION",
+              "my-zh",
+              12
+            ],
+            [
+              "DEV_SELECTION",
+              "zh-my",
+              12
+            ],
+            [
+              "FIT",
+              "my-zh",
+              36
+            ],
+            [
+              "FIT",
+              "zh-my",
+              36
+            ],
+            [
+              "INDEPENDENT_EVAL",
+              "my-zh",
+              6
+            ],
+            [
+              "INDEPENDENT_EVAL",
+              "zh-my",
+              6
+            ],
+            [
+              "RETENTION",
+              "my-zh",
+              6
+            ],
+            [
+              "RETENTION",
+              "zh-my",
+              6
+            ]
+          ]
+        }
+      },
+      "INDEPENDENT_EVAL": {
+        "protocol_digest": "5167e64452ee3cdf7afaf425f7eeea958fc61ff23e49b5334c302a211b08eef7",
+        "specification": {
+          "source_digest": "6f683520bfd542221e8fd12883db0268509c0c7077a30d707a5c9b966b245b1f",
+          "manifest_digest": "d83d2e4d83d06d948e017a73d4bd9346534cf34ae08ba4c64b25150818daf724",
+          "role": "INDEPENDENT_EVAL",
+          "reference_method": "synthetic pilot candidate references; semantic check before scientific use",
+          "metrics": {
+            "chrf": {
+              "char_order": 6,
+              "word_order": 0,
+              "beta": 2
+            },
+            "chrfpp": {
+              "char_order": 6,
+              "word_order": 2,
+              "beta": 2
+            }
+          },
+          "completion": "EOS_NONEMPTY_ALL_EXPECTED_ROWS",
+          "normalization": "NFC_OVERLAP_RAW_EVAL",
+          "decoding": "GREEDY",
+          "severity": "INDEPENDENT_BILINGUAL_ADJUDICATION",
+          "min_teacher_margin": 1,
+          "completion_floor": 0.95,
+          "severe_ceiling": 0.05,
+          "coverage_policy": [
+            [
+              "DEV_SELECTION",
+              "my-zh",
+              12
+            ],
+            [
+              "DEV_SELECTION",
+              "zh-my",
+              12
+            ],
+            [
+              "FIT",
+              "my-zh",
+              36
+            ],
+            [
+              "FIT",
+              "zh-my",
+              36
+            ],
+            [
+              "INDEPENDENT_EVAL",
+              "my-zh",
+              6
+            ],
+            [
+              "INDEPENDENT_EVAL",
+              "zh-my",
+              6
+            ],
+            [
+              "RETENTION",
+              "my-zh",
+              6
+            ],
+            [
+              "RETENTION",
+              "zh-my",
+              6
+            ]
+          ]
+        }
+      },
+      "RETENTION": {
+        "protocol_digest": "7d8c27f749665ce27c9fca64c345f704fa21fea7ff1883d1480bdcdf646282d6",
+        "specification": {
+          "source_digest": "6f683520bfd542221e8fd12883db0268509c0c7077a30d707a5c9b966b245b1f",
+          "manifest_digest": "11003c937b8080bd19580c0f327379102c5720f4db410299422277223a1f37dc",
+          "role": "RETENTION",
+          "reference_method": "synthetic pilot candidate references; semantic check before scientific use",
+          "metrics": {
+            "chrf": {
+              "char_order": 6,
+              "word_order": 0,
+              "beta": 2
+            },
+            "chrfpp": {
+              "char_order": 6,
+              "word_order": 2,
+              "beta": 2
+            }
+          },
+          "completion": "EOS_NONEMPTY_ALL_EXPECTED_ROWS",
+          "normalization": "NFC_OVERLAP_RAW_EVAL",
+          "decoding": "GREEDY",
+          "severity": "INDEPENDENT_BILINGUAL_ADJUDICATION",
+          "min_teacher_margin": 1,
+          "completion_floor": 0.95,
+          "severe_ceiling": 0.05,
+          "coverage_policy": [
+            [
+              "DEV_SELECTION",
+              "my-zh",
+              12
+            ],
+            [
+              "DEV_SELECTION",
+              "zh-my",
+              12
+            ],
+            [
+              "FIT",
+              "my-zh",
+              36
+            ],
+            [
+              "FIT",
+              "zh-my",
+              36
+            ],
+            [
+              "INDEPENDENT_EVAL",
+              "my-zh",
+              6
+            ],
+            [
+              "INDEPENDENT_EVAL",
+              "zh-my",
+              6
+            ],
+            [
+              "RETENTION",
+              "my-zh",
+              6
+            ],
+            [
+              "RETENTION",
+              "zh-my",
+              6
+            ]
+          ]
+        }
+      }
+    },
+    "role_manifest_digests": {
+      "DEV_SELECTION": "72e7d0b2cb921d3025a1ce040c71a4d90fee13a4ebb9d97a530ccc8f47992061",
+      "FIT": "cfedc754e9a7347c5d3d1922ebde6177160be70bb3b4191701fc4de61438b6fc",
+      "INDEPENDENT_EVAL": "d83d2e4d83d06d948e017a73d4bd9346534cf34ae08ba4c64b25150818daf724",
+      "RETENTION": "11003c937b8080bd19580c0f327379102c5720f4db410299422277223a1f37dc"
+    },
+    "independence": "NOT_ESTABLISHED",
+    "rights": "NOT_ESTABLISHED",
+    "semantic_quality": "NOT_ESTABLISHED"
+  },
+  "job_id": "job_01M9YMKY5S003PRGV8GBTR28KD",
+  "regression": {
+    "result": "PASS",
+    "tests": 5,
+    "stderr": "test_all_roles_and_directions_not_admission (test_coverage.CoverageTests.test_all_roles_and_directions_not_admission) ... ok\ntest_group_count_not_row_count (test_coverage.CoverageTests.test_group_count_not_row_count) ... ok\ntest_manifest_binds_protocol_before_outputs (test_coverage.CoverageTests.test_manifest_binds_protocol_before_outputs) ... ok\ntest_missing_group_and_no_resplit (test_coverage.CoverageTests.test_missing_group_and_no_resplit) ... ok\ntest_overlap_blocks_protocols (test_coverage.CoverageTests.test_overlap_blocks_protocols) ... ok\n\n----------------------------------------------------------------------\nRan 5 tests in 0.792s\n\nOK\n"
+  },
+  "boundary": "Engineering candidate bundle, no independent blind evaluation, application role qualification, selected-model execution or training authorization."
+}
