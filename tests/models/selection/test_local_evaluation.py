@@ -69,3 +69,30 @@ class NativeLocalDevTests(unittest.TestCase):
             self.assertTrue(all(x["status"]=="COMPLETE" for role in ("teacher","student") for x in r["scores"][role]["outputs"]),r)
             self.assertIsNone(r["directions"]["zh-my"]["teacher_severe_rate"])
             self.assertNotEqual(r["models"]["teacher"]["content_digest"],r["models"]["student"]["content_digest"])
+
+            # Actual API route, explicit start, durable stage and repeat request.
+            from fastapi.testclient import TestClient
+            from xmodel_ext.workflow import ApplicationService
+            from xmodel_ext.api import create_app
+            svc=ApplicationService(root/"state",approved_roots=[root])
+            project=svc.create_project("local models","synthetic diagnostic")["id"]
+            client=TestClient(create_app(svc),base_url="http://127.0.0.1")
+            url=f"/api/v1/projects/{project}/local-dev"
+            body={"teacher":str(t),"student":str(s),"dev":str(p),"max_new_tokens":4}
+            q=client.post(url+"/plan",json=body);self.assertEqual(q.status_code,200,q.text)
+            prepared=q.json();self.assertEqual(prepared["state"],"READY")
+            self.assertFalse(prepared["selection_authorized"])
+            runbody={**body,"expected_plan_id":prepared["plan_id"],"request_key":"local-native-test","approved":True}
+            self.assertEqual(client.post(url+"/run",json={**runbody,"approved":False}).status_code,400)
+            self.assertEqual(client.post(url+"/run",json={**runbody,"expected_plan_id":"a"*64}).status_code,400)
+            q=client.post(url+"/run",json=runbody);self.assertEqual(q.status_code,200,q.text)
+            run=q.json();self.assertEqual(run["state"],"COMPLETE",run)
+            self.assertEqual(len(run["stages"]),1)
+            artifact=client.get(f"/api/v1/runs/{run['id']}/stages/local_dev_diagnostic")
+            self.assertEqual(artifact.status_code,200,artifact.text)
+            actual=artifact.json()["result"]
+            self.assertEqual(actual["state"],"DIAGNOSTIC_COMPLETE")
+            self.assertFalse(actual["application_qualified"])
+            self.assertEqual(actual["models"],r["models"])
+            self.assertEqual(client.post(url+"/run",json=runbody).json()["id"],run["id"])
+            self.assertFalse(svc.store.busy())

@@ -63,3 +63,16 @@ test("local preflight cannot imply loaded or runnable model",async()=>{
  assert.equal((await c.preflight("p","/local","student")).native_load,"NOT_RUN");
  await assert.rejects(()=>toolClient(async()=>Response.json({...body,runnable:true})).preflight("p","/local","student"),/预检/);
 });
+
+test("local DEV diagnostic is explicit and does not authorize application",async()=>{
+ const input={teacher:"/teacher",student:"/student",dev:"/dev.jsonl",max_new_tokens:64};
+ const p={state:"READY",plan_id:"local-plan",namespace:"engineering_fixture",scope:"EXPOSED_SYNTHETIC_DEV_ONLY",application_runnable:false,selection_authorized:false,training_authorized:false,dev_rows:24,teacher:{},student:{}};
+ const calls:any[]=[];
+ const c=toolClient(async(url,init)=>{
+  calls.push([url,init]);return Response.json(String(url).endsWith("/plan")?p:{...run,plan_id:"local-plan"});
+ });
+ assert.equal((await c.localDevPlan("p",input)).dev_rows,24);
+ assert.equal((await c.localDevRun("p",input,"local-plan","key")).state,"COMPLETE");
+ assert.deepEqual(JSON.parse(calls[1][1].body),{...input,expected_plan_id:"local-plan",request_key:"key",approved:true});
+ await assert.rejects(()=>toolClient(async()=>Response.json({...p,training_authorized:true})).localDevPlan("p",input),/范围/);
+});
