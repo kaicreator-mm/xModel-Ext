@@ -49,6 +49,13 @@ class QualityTests(unittest.TestCase):
         a,b=report([row(1,"a","b"),row(1,"c","d")])
         self.assertEqual(a["rejected"],2)
         self.assertEqual(b,[])
+    def test_bounded_near_index(self):
+        from unittest.mock import patch
+        rows=[row(1,"请在医院窗口登记后领取预约号码并等待叫号","ဆေးရုံ"),row(2,"请在医院窗口登记后领取预约号码并等待叫号。","ဆေးခန်း")]
+        with patch("xmodel_ext.data.quality.MAX_INDEX_TERMS",1):
+            r,_=report(rows)
+        self.assertTrue(r["near_scan_truncated"])
+        self.assertEqual(r["near_comparisons"],0)
     def test_language_review_and_policy(self):
         rows=[row(1,"long English source","another English target")]
         a,_=report(rows);self.assertEqual(a["review"],1)

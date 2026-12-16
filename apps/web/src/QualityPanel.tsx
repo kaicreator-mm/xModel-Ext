@@ -7,6 +7,7 @@ export function QualityPanel({project,client,source,disabled,onSaved}:{project:s
   const [threshold,setThreshold]=useState(.85);
   const [language,setLanguage]=useState(true);
   const [report,setReport]=useState<Record<string,unknown>|null>(null);
+  const [sourceSha,setSourceSha]=useState<string|null>(null);
   const [repairs,setRepairs]=useState<Repair[]>([]);
   const [selected,setSelected]=useState<number|null>(null);
   const [changes,setChanges]=useState<Record<string,string>>({});
@@ -18,10 +19,10 @@ export function QualityPanel({project,client,source,disabled,onSaved}:{project:s
   async function run(save=false,next=repairs){
     setBusy(true);setError("");
     try{
-      const r=await client.quality(project,{...source,near_threshold:threshold,check_language:language,repairs:next,...(save?{expected_report:report?.report_id}:{})},save);
-      setReport(r);setSelected(null);setChanges({});setRepairs(next);
+      const r=await client.quality(project,{...source,near_threshold:threshold,check_language:language,repairs:next,...(sourceSha&&(save||next.length)?{expected_source:sourceSha}:{}),...(save?{expected_report:report?.report_id}:{})},save);
+      setSourceSha(String(r.source_sha256));setReport(r);setSelected(null);setChanges({});setRepairs(next);
       if(save)onSaved(String(r.candidate_path));
-    }catch(e){setReport(null);setError(e instanceof Error?e.message:String(e));}finally{setBusy(false)}
+    }catch(e){setReport(null);setSourceSha(null);setRepairs([]);setSelected(null);setChanges({});setError(e instanceof Error?e.message:String(e));}finally{setBusy(false)}
   }
   return <Space direction="vertical" style={{width:"100%",marginTop:12}}>
     <Alert type="info" message="规则质量筛选：精确重复排除，冲突及近似样本进入复核。未验证语义正确性；原始文件不改动。"/>

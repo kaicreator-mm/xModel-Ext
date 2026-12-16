@@ -111,3 +111,10 @@ class WorkspaceTests(unittest.TestCase):
         rows[1]["target"]="ဆေးခန်း";f.write_text("".join(json.dumps(r)+"\n" for r in rows))
         self.assertEqual(self.client.post(base+"quality-save",json={**body,"expected_report":report}).status_code,400)
         self.assertEqual(self.client.post(base+"quality",json=body).json()["review"],2)
+        repair={**body,"repairs":[{"row":0,"changes":{"target":"ဆေးခန်း"}}]}
+        self.assertEqual(self.client.post(base+"quality",json=repair).status_code,400)
+        self.assertEqual(self.client.post(base+"quality",json={**repair,"expected_source":r.json()["source_sha256"]}).status_code,400)
+        current=self.client.post(base+"quality",json=body).json()
+        repaired=self.client.post(base+"quality",json={**repair,"expected_source":current["source_sha256"]})
+        self.assertEqual(repaired.status_code,200,repaired.text)
+        self.assertEqual(repaired.json()["accepted"],1)

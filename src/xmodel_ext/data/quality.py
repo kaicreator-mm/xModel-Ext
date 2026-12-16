@@ -9,6 +9,7 @@ from .intake import MAX_BYTES,MAX_ROWS,FIELDS,publish_rows
 VERSION="fit-quality-v1"
 MAX_COMPARISONS=50000
 MAX_POSTINGS=512
+MAX_INDEX_TERMS=500000
 MIN_NEAR_CHARS=16
 
 def _clean(value):
@@ -110,11 +111,14 @@ def assess(rows,schema,*,source_sha256,near_threshold=.85,check_language=True,re
         representatives.append(first)
     # Candidate generation by shared trigrams, bounded postings and comparisons.
     # Missing near matches are possible, and never auto-delete lexical matches.
-    postings=defaultdict(list);sigs={};compared=0;truncated=False
+    postings=defaultdict(list);sigs={};compared=0;indexed_terms=0;truncated=False
     for i in sorted(representatives):
+        if compared>=MAX_COMPARISONS:truncated=True;break
         r=cleaned[i];direction=r.get("direction")
         grams=_grams("\n".join(r[k] for k in inputs))
         if not grams:continue
+        if indexed_terms+len(grams)>MAX_INDEX_TERMS:truncated=True;break
+        indexed_terms+=len(grams)
         possible=set()
         for g in sorted(grams):
             possible.update(postings[(direction,g)])
@@ -140,7 +144,7 @@ def assess(rows,schema,*,source_sha256,near_threshold=.85,check_language=True,re
             if isinstance(r.get("factory_stratum"),str) and r["factory_stratum"]:coverage[(r["factory_stratum"],r.get("direction"))].add(r["group"])
         elif len(review_preview)<20:
             review_preview.append({**decision,"content":{k:r.get(k) if isinstance(r.get(k),str) else "" for k in fields}})
-    policy={"version":VERSION,"schema":schema,"near_threshold":near_threshold,"check_language":check_language,"near_comparison_limit":MAX_COMPARISONS}
+    policy={"version":VERSION,"schema":schema,"near_threshold":near_threshold,"check_language":check_language,"near_comparison_limit":MAX_COMPARISONS,"near_index_term_limit":MAX_INDEX_TERMS}
     identity={"source_sha256":source_sha256,"rows_digest":digest(rows),"policy":policy,"repairs":sorted(repairs,key=lambda e:e["row"]),"decisions":decisions,"accepted_digest":digest(result)}
     report={"scope":"FIT_QUALITY_CANDIDATE","state":"SCREENED","report_id":digest(identity),"source_sha256":source_sha256,"policy":policy,
             "rows":len(rows),"accepted":counts["ACCEPT_CANDIDATE"],"review":counts["REVIEW"],"rejected":counts["REJECT"],"normalized":normalized_count,

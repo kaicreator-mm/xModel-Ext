@@ -53,6 +53,7 @@ class DataQuality(StrictBody):
     near_threshold:float=Field(default=.85,ge=.7,le=1)
     check_language:bool=True
     repairs:list[dict]|None=Field(default=None,max_length=100)
+    expected_source:str|None=Field(default=None,min_length=64,max_length=64)
 
 
 class DataQualitySave(DataQuality):
@@ -240,10 +241,10 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.knowledge_search(project_id,body.path,body.query,body.limit)
     @app.post("/api/v1/projects/{project_id}/data/quality")
     def data_quality(project_id:str,body:DataQuality):
-        return service.data_quality(project_id,body.schema_type,path=body.path,plan_id=body.plan_id,near_threshold=body.near_threshold,check_language=body.check_language,repairs=body.repairs)
+        return service.data_quality(project_id,body.schema_type,path=body.path,plan_id=body.plan_id,near_threshold=body.near_threshold,check_language=body.check_language,repairs=body.repairs,expected_source=body.expected_source)
     @app.post("/api/v1/projects/{project_id}/data/quality-save")
     def data_quality_save(project_id:str,body:DataQualitySave):
-        return service.data_quality(project_id,body.schema_type,path=body.path,plan_id=body.plan_id,near_threshold=body.near_threshold,check_language=body.check_language,repairs=body.repairs,expected_report=body.expected_report)
+        return service.data_quality(project_id,body.schema_type,path=body.path,plan_id=body.plan_id,near_threshold=body.near_threshold,check_language=body.check_language,repairs=body.repairs,expected_report=body.expected_report,expected_source=body.expected_source)
     @app.post("/api/v1/projects/{project_id}/data/preview")
     def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
     @app.get("/api/v1/projects/{project_id}/studio/demand-templates")
