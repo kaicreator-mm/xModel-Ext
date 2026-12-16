@@ -93,8 +93,8 @@
         "DF02",
         "DF03"
       ],
-      "state": "PARTIAL",
-      "evidence": "PR44/46/47",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Rule quality engine: structural and script checks, exact dedup, conflicting supervision and bounded lexical near-match review, immutable repaired candidate export and coverage counts. Final 6/6 quality + 5/5 intake + actual FastAPI quality/save 1/1 on V100 CPU (job_01M9Z6P7RR00C89GNEXB548MGV); frontend build + 20/20 (job_01M9Z6S3E0006CVF5XT9PC6RA6). Semantic teacher judgment not run, no reference/admission claim; Python 3.14 supplementary HTTP/native evidence.",
       "deliverable": "格式/语言/一致性、近似去重、冲突、规则与可选教师评价、候选修正；评价角色隔离；可配置规则、质量报告、用户预览与编辑交接。",
       "acceptance": "实际噪声/重复/冲突 fixture，输出接受拒绝原因；语义评价不冒充独立参考"
     },
@@ -269,7 +269,7 @@
       "resource": "CPU_TOOLCHAIN"
     }
   ],
-  "toolchain_completed": 4,
+  "toolchain_completed": 5,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
