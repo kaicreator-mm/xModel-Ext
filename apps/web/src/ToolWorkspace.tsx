@@ -43,6 +43,8 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [searchDirection,setSearchDirection]=useState<"zh-my"|"my-zh">("zh-my");
   const [searchResult,setSearchResult]=useState<Record<string,unknown>|null>(null);
   const [modelPath,setModelPath]=useState("");
+  const [structure,setStructure]=useState<Record<string,unknown>|null>(null);
+  const [structureMemory,setStructureMemory]=useState<number|null>(null);
   const [modelRole,setModelRole]=useState<"teacher"|"student">("student");
   const [localCheck,setLocalCheck]=useState<LocalPreflight|null>(null);
   const [devInput,setDevInput]=useState<LocalDevInput>({teacher:"provider:deepseek-flash",student:"",dev:"",max_new_tokens:64});
@@ -120,10 +122,19 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
     {page==="models"&&<Card title="本地权重 · 原生 CPU 路线预检">
       <Alert type="info" message="检查已选择的本地 Safetensors 模型及宿主机可用内存。不会加载权重、下载模型或启动训练。"/>
       <Space wrap className="tool-input">
-        <Input aria-label="预检模型目录" value={modelPath} disabled={running} onChange={e=>{setModelPath(e.target.value);setLocalCheck(null)}} placeholder="单个完整模型目录" style={{width:300}}/>
+        <Input aria-label="预检模型目录" value={modelPath} disabled={running} onChange={e=>{setModelPath(e.target.value);setLocalCheck(null);setStructure(null)}} placeholder="单个完整模型目录" style={{width:300}}/>
         <Select aria-label="预检模型角色" value={modelRole} disabled={running} options={[{label:"学生",value:"student"},{label:"教师",value:"teacher"}]} onChange={v=>{setModelRole(v);setLocalCheck(null)}}/>
         <Button disabled={!modelPath.trim()||running} loading={busy==="model-preflight"} onClick={()=>action("model-preflight",async()=>{setLocalCheck(null);setLocalCheck(await client.preflight(project,modelPath.trim(),modelRole))})}>CPU 路线预检</Button>
       </Space>
+      <Space wrap className="tool-input">可用内存/显存（MiB）<InputNumber min={1} value={structureMemory} disabled={running} onChange={v=>{setStructureMemory(v);setStructure(null)}}/>
+      <Button disabled={!modelPath.trim()||running} loading={busy==="model-structure"} onClick={()=>action("model-structure",async()=>setStructure(await client.modelStructure(project,modelPath.trim(),structureMemory===null?null:Math.round(structureMemory*1048576))))}>分析模型结构与特化候选</Button></Space>
+      {structure&&<Card size="small" title="Model Inspector · 权重头部分析">
+        <Alert type="info" message="存储元素数不等于去重后参数量或激活参数量；内存仅为权重估算，未执行原生加载。"/>
+        <Typography.Paragraph>状态：{text(structure.state)} · 存储元素：{text(structure.stored_elements)} · 文件字节：{text(structure.disk_bytes)}</Typography.Paragraph>
+        <Table size="small" rowKey="module" dataSource={Array.isArray(structure.distribution)?structure.distribution:[]} pagination={false} columns={[{title:"模块",dataIndex:"module"},{title:"张量",dataIndex:"tensor_count"},{title:"存储元素",dataIndex:"stored_elements"},{title:"载荷字节",dataIndex:"payload_bytes"}]}/>
+        <Table size="small" rowKey="method" dataSource={Array.isArray(structure.methods)?structure.methods:[]} pagination={false} columns={[{title:"特化方法",dataIndex:"method"},{title:"状态",dataIndex:"state"}]}/>
+        <details open><summary>结构、LoRA/剪枝候选、资源与限制</summary><Json value={structure}/></details>
+      </Card>}
       {localCheck&&<><Descriptions size="small" column={1} items={[
         {key:"state",label:"预检状态",children:localCheck.state==="READY_FOR_EXPLICIT_NATIVE_PROBE"?"可进一步执行实际加载验证":"当前路线不满足预检"},
         {key:"memory",label:"估算加载内存 / 当前可用内存",children:[localCheck.estimated_load_bytes,localCheck.available_bytes].map(v=>typeof v==="number"?(v/1073741824).toFixed(2)+" GiB":"未知").join(" / ")},

@@ -63,6 +63,7 @@ export type LocalDevPlan={state:"READY"|"HOLD";plan_id:string;scope:"EXPOSED_SYN
 export interface ToolClient {
   localDevPlan(project:string,input:LocalDevInput):Promise<LocalDevPlan>;
   localDevRun(project:string,input:LocalDevInput,planId:string,key:string):Promise<Run>;
+  modelStructure(project:string,path:string,availableBytes:number|null):Promise<Record<string,unknown>>;
   preflight(project:string,path:string,role:"teacher"|"student"):Promise<LocalPreflight>;
   assessPair(project:string,tokens:number):Promise<PairAssessment>;
   confirmPair(project:string,assessment:string,teacher:string,student:string):Promise<PairConfirmation>;
@@ -133,6 +134,11 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
       return p as LocalDevPlan;
     },
     localDevRun:async(id,input,planId,key)=>{const r=parseRun(await request(project(id)+"/local-dev/run",{...input,expected_plan_id:planId,request_key:key,approved:true}));if(r.plan_id!==planId)throw Error("诊断运行计划不符");return r;},
+    modelStructure:async(id,path,availableBytes)=>{
+      const r=record(await request(project(id)+"/models/structure",{path,available_bytes:availableBytes}));
+      if(r.scope!=="HEADER_METADATA_ONLY"||r.native_load!=="NOT_RUN"||r.runnable!==false||r.training_authorized!==false||!str(r.inspection_digest)||!Array.isArray(r.distribution)||!Array.isArray(r.methods)||!r.methods.every(x=>obj(x)&&x.runnable===false))throw Error("模型结构报告范围无效");
+      return r;
+    },
     preflight:async(id,path,role)=>{
       const p=record(await request(project(id)+"/models/preflight",{path,role}));
       if(!["READY_FOR_EXPLICIT_NATIVE_PROBE","HOLD"].includes(String(p.state))||p.role!==role||p.native_load!=="NOT_RUN"||p.runnable!==false||p.training_authorized!==false||!str(p.registry_digest)||!str(p.model_id)||!obj(p.metadata))throw Error("本地模型预检结果无效");

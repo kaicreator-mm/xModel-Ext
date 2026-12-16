@@ -146,3 +146,10 @@ test("recipe-derived demand is not training authority",async()=>{
  assert.deepEqual(await c.deriveDemand("p",{domain:"docs",preset:"instruction",directions:[null]}),r);
  await assert.rejects(()=>toolClient(async()=>Response.json({...r,training_authorized:true})).deriveDemand("p",{}),/范围/);
 });
+
+test("model inspector metadata never authorizes native execution",async()=>{
+ const r={inspection_digest:"d",scope:"HEADER_METADATA_ONLY",native_load:"NOT_RUN",runnable:false,training_authorized:false,distribution:[],methods:[{runnable:false}]};
+ const c=toolClient(async(url,init)=>{assert.equal(url,"/api/v1/projects/p/models/structure");return Response.json(r)});
+ assert.deepEqual(await c.modelStructure("p","/models/m",null),r);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...r,methods:[{runnable:true}]})).modelStructure("p","/models/m",null),/范围/);
+});
