@@ -338,10 +338,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "PARTIAL",
       "deliverable": "教师响应/解释/logits/hidden states 及 tokenizer 对齐；原生后端探测和数据血缘",
       "acceptance": "托管响应和本地 logits 路线明确区分；真实能力探测与不可用原因",
-      "evidence": ""
+      "evidence": "ST01.1 first native tensor witness: local supported Python 3.13.5/PyTorch 2.10.0+cpu, 5/5 isolated probe tests + compileall; hosted response-only boundary; actual finite logits and hidden state, identity mismatch and nonfinite rejection. V100 system Python 3.14.4 missing native packages, GPU in use job_01M9ZE7DMA00Q1HXGYETN31X9D. Native Transformers, authenticated tokenizer alignment and FIT binding still open. See docs/evidence/v010/specialization/ST01_1_TEACHER_OUTPUT_PROBE.md."
     },
     {
       "id": "ST01.2",
