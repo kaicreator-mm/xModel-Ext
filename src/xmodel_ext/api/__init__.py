@@ -111,6 +111,16 @@ class PairConfirmation(StrictBody):
     approved:bool=False
 
 
+class StudioGoal(StrictBody):
+    domain:str=Field(min_length=1,max_length=120)
+    goals:list[str]=Field(min_length=1,max_length=3)
+    teacher:str="deepseek-flash"
+    base_parameters:int|None=None
+    target_parameters:int|None=None
+    target_bytes:int|None=None
+    available_bytes:int|None=None
+
+
 class RecipeInput(StrictBody):
     raw:str|None=None
     revision:str|None=None
@@ -165,6 +175,9 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def model_preflight(project_id:str,body:ModelPreflight):return service.model_preflight(project_id,body.path,body.role)
     @app.post("/api/v1/projects/{project_id}/data/preview")
     def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
+    @app.post("/api/v1/projects/{project_id}/studio/proposal")
+    def studio_proposal(project_id:str,body:StudioGoal):
+        return service.studio_proposal(project_id,body.domain,body.goals,teacher=body.teacher,base_parameters=body.base_parameters,target_parameters=body.target_parameters,target_bytes=body.target_bytes,available_bytes=body.available_bytes)
     @app.post("/api/v1/projects/{project_id}/dataset-builder/plan")
     def dataset_plan(project_id:str,body:DatasetPlan):
         return service.dataset_plan(project_id,body.domain,body.brief,body.schema_type,body.direction,body.count,body.batch_size,body.max_tokens)

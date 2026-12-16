@@ -6,17 +6,18 @@
   "parent_issue": 1,
   "tracking_issue": 48,
   "base_commit": "4fa4910e6285087db38496aee99c478bf5e5f837",
-  "authority": "Owner instructions 2026-12-16: no large-scale scheduling; distillation, fine-tuning, pruning, quantization tool adapters; rich and easy data construction. Preserve R4.1 actual application evidence.",
+  "authority": "Owner instructions 2026-12-16: no large-scale scheduling; distillation, fine-tuning, pruning, quantization tool adapters; rich and easy data construction. Preserve R4.1 actual application evidence.; Owner explicitly adopts Small Model Specialization Studio and preceding five-node architecture on 2026-12-16.",
   "original_dag": "task-dag-r4.1.json",
   "original_execution_overlay": "task-dag-r4.2-execution.json",
   "original_formal_nodes": 16,
   "original_formal_completed": 10,
   "original_ac_count": 8,
-  "node_count": 11,
-  "edge_count": 16,
+  "node_count": 16,
+  "edge_count": 31,
   "topological_layers": [
     [
-      "DF01"
+      "DF01",
+      "ST05"
     ],
     [
       "DF02",
@@ -24,7 +25,9 @@
       "ST01",
       "ST02",
       "ST03",
-      "ST04"
+      "ST04",
+      "ST06",
+      "EV01"
     ],
     [
       "DF04"
@@ -32,6 +35,12 @@
     [
       "DF05",
       "DF06"
+    ],
+    [
+      "AR01"
+    ],
+    [
+      "EX01"
     ],
     [
       "UX01"
@@ -46,7 +55,7 @@
       "depends_on": [],
       "state": "PARTIAL",
       "evidence": "PR47",
-      "deliverable": "需求模板、目标场景/难度/任务/语言、已有覆盖与缺口；声明式可复用输入，非特定学生模型",
+      "deliverable": "需求模板、目标场景/难度/任务/语言、已有覆盖与缺口；声明式可复用输入，非特定学生模型；标准训练/偏好/校准需求描述；初始模板与 Recipe 需求绑定。",
       "acceptance": "实际两个领域及两种 schema；零缺口无生成；可从 Recipe 声明派生需求"
     },
     {
@@ -72,7 +81,7 @@
       ],
       "state": "PARTIAL",
       "evidence": "PR46/47",
-      "deliverable": "DeepSeek Flash默认；种子扩展、Self-Instruct、知识依据生成、困难样本/偏好样本、任务模板；可扩展方法接口",
+      "deliverable": "DeepSeek Flash默认；种子扩展、Self-Instruct、知识依据生成、困难样本/偏好样本、任务模板；可扩展方法接口；扩展数据增强、自动标注、修复、文档依据生成，优先常用方法。",
       "acceptance": "至少种子扩展、知识依据、困难样本三条可组合方法；真实适配器接口受控测试；偏好数据仅对应 Recipe"
     },
     {
@@ -86,7 +95,7 @@
       ],
       "state": "PARTIAL",
       "evidence": "PR44/46/47",
-      "deliverable": "格式/语言/一致性、近似去重、冲突、规则与可选教师评价、候选修正；评价角色隔离",
+      "deliverable": "格式/语言/一致性、近似去重、冲突、规则与可选教师评价、候选修正；评价角色隔离；可配置规则、质量报告、用户预览与编辑交接。",
       "acceptance": "实际噪声/重复/冲突 fixture，输出接受拒绝原因；语义评价不冒充独立参考"
     },
     {
@@ -178,12 +187,86 @@
         "ST01",
         "ST02",
         "ST03",
-        "ST04"
+        "ST04",
+        "ST06",
+        "EV01",
+        "AR01",
+        "EX01"
       ],
       "state": "OPEN",
       "evidence": "既有 W01/U02 及 PR44–47",
-      "deliverable": "引导式需求/数据构建/浏览编辑/质量报告/版本选择；四类特化工具的参数模板、兼容预检、数据需求自动产生、执行及结果对比；真实小型 fixture 接口闭环，不依赖 V100",
-      "acceptance": "至少数据构建->资产->四类工具 Recipe 规划/可用工具执行->结果对比；真实 API/浏览器验证；未验证能力不可标记可运行"
+      "deliverable": "引导式需求/数据构建/浏览编辑/质量报告/版本选择；四类特化工具的参数模板、兼容预检、数据需求自动产生、执行及结果对比；真实小型 fixture 接口闭环，不依赖 V100；Recipe Studio 常用配方向导，目标分析→模型检查→数据需求→数据工厂→方法执行→评价比较→资产导出/复用，原 API/Recipe 执行器为唯一执行路径。",
+      "acceptance": "至少数据构建->资产->四类工具 Recipe 规划/可用工具执行->结果对比；真实 API/浏览器验证；未验证能力不可标记可运行；不需要 CLI 完成主路径；至少一条原生小型可用工作流与不同目标的规划/清晰阻塞，所有未实测路线不可执行。"
+    },
+    {
+      "id": "ST05",
+      "title": "Model Inspector：模型结构与可特化性分析",
+      "depends_on": [],
+      "state": "PARTIAL",
+      "evidence": "M01/M02 native metadata",
+      "deliverable": "复用模型注册/探测；结构层/Attention/FFN/MoE/专家、存储参数分布与实际未知项、LoRA/剪枝候选模块、资源与后端能力匹配。元数据检查不加载权重。",
+      "acceptance": "至少两种结构 fixture、缺失配置/量化格式；标明估计与实际值；不伪造参数数或运行能力。",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN"
+    },
+    {
+      "id": "ST06",
+      "title": "Specialization Advisor：目标分析与方法推荐",
+      "depends_on": [
+        "ST05",
+        "DF01"
+      ],
+      "state": "PARTIAL",
+      "evidence": "Initial pure goal planner + UI; job_01M9Z2VBDQ00FVGXBA2RBP1TA4 3/3, job_01M9Z2XG16007VV73H4P6BPXHR frontend build/15 tests; inspector and native capability evidence not connected.",
+      "deliverable": "按目标、基础模型、教师可用性、资源与评价差距，规则优先推荐可解释的组合 Recipe；用户确认，生成数据需求；推荐与可执行资格分离。",
+      "acceptance": "覆盖领域增强、参数减少、部署体积降低、组合目标；无法执行的后端明确原因，不静默替换或执行。",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN"
+    },
+    {
+      "id": "EV01",
+      "title": "Evaluation Lab：统一评价、实验比较与反馈",
+      "depends_on": [
+        "DF01"
+      ],
+      "state": "PARTIAL",
+      "evidence": "E01 directional evaluation",
+      "deliverable": "复用原评价协议；领域/通用能力保持、完整分母、资源与压缩指标、匹配对照、错误分类与聚合缺口；仅用合适角色数据反馈。",
+      "acceptance": "真实小型评价 fixture 与配对比较、失败分母和数据需求反馈；不以训练数据当独立评价。",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN"
+    },
+    {
+      "id": "AR01",
+      "title": "Model & Artifact Registry：资产交付与复用",
+      "depends_on": [
+        "DF06",
+        "ST05"
+      ],
+      "state": "PARTIAL",
+      "evidence": "M01/T01 artifact contracts",
+      "deliverable": "本地内容身份与父子关系、基础模型/LoRA/剪枝/量化产物、Recipe/数据/评价关联，版本、导出重载与可用性状态。",
+      "acceptance": "实际注册、父子谱系、缺失/更改资产检测、导出与重载；不复制大权重、不假定互换格式。",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN"
+    },
+    {
+      "id": "EX01",
+      "title": "Method & Adapter SDK / Experience Library",
+      "depends_on": [
+        "ST01",
+        "ST02",
+        "ST03",
+        "ST04",
+        "EV01",
+        "AR01"
+      ],
+      "state": "PARTIAL",
+      "evidence": "C01 typed capability and recipe",
+      "deliverable": "复用 CapabilityDefinition/AdapterSupport/Recipe；统一 Python 扩展契约，方法/数据/评价/后端元数据与证据；保存成功/失败条件和经验供建议使用，不做插件市场。",
+      "acceptance": "至少一个实际扩展示例，未验证插件不变可运行；实际经验可查询，保留负结果，关联确切资产/版本/证据。",
+      "priority": "P1",
+      "resource": "CPU_TOOLCHAIN"
     }
   ],
   "toolchain_completed": 0,
@@ -201,6 +284,8 @@
     "Reuse existing implementation and mature native tools; no redundant training engine, no unnecessary alternative integrations.",
     "Rich, easy UI is primary; common presets and guided forms first, JSON/CLI only advanced options.",
     "Teacher synthetic outputs FIT candidates only; evaluation references and calibration roles explicitly distinguished. No protected corpus transfer.",
-    "One tracking issue #48; node state and actual evidence maintained in Git; no repeated independent reviews or low-value bureaucracy."
-  ]
+    "One tracking issue #48; node state and actual evidence maintained in Git; no repeated independent reviews or low-value bureaucracy.",
+    "Do not introduce a parallel recipe engine. Advisor proposals are immutable planning artifacts, not executable RecipeDefinition or qualification receipts. Native tool candidates must pass actual adapter support checks."
+  ],
+  "product": "Small Model Specialization Studio"
 }
