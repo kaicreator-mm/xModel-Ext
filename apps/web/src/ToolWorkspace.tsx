@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {QualityPanel} from "./QualityPanel.tsx";
 import {IterationPanel} from "./IterationPanel.tsx";
 import {DatasetRegistryPanel} from "./DatasetRegistryPanel.tsx";
+import {MethodPanel,ArtifactPanel,ExperiencePanel,ExperienceTable} from "./StudioPanels.tsx";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
 import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput} from "./api.ts";
 
@@ -36,6 +37,9 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [studioSize,setStudioSize]=useState<number|null>(null);
   const [studioMemory,setStudioMemory]=useState<number|null>(null);
   const [studioProposal,setStudioProposal]=useState<Record<string,unknown>|null>(null);
+  const [studioAdvice,setStudioAdvice]=useState<Record<string,unknown>|null>(null);
+  const [studioModelAdvice,setStudioModelAdvice]=useState<Record<string,unknown>|null>(null);
+  const [studioModelPath,setStudioModelPath]=useState("");
   const [demandPreset,setDemandPreset]=useState<"translation"|"instruction">("translation");
   const [demandScale,setDemandScale]=useState(1);
   const [derivedDemand,setDerivedDemand]=useState<Record<string,unknown>|null>(null);
@@ -272,6 +276,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       <Alert type="info" message="规则优先推荐路线；仅生成规划，不加载模型、不调用教师、不授权执行。实际资源与模型兼容性需验证。"/>
       <Space direction="vertical" style={{width:"100%",marginTop:12}}>
         <Input aria-label="特化领域" value={studioDomain} placeholder="领域或任务，如中缅翻译" maxLength={120} disabled={running} onChange={e=>{setStudioDomain(e.target.value);setStudioProposal(null)}}/>
+        <Space.Compact block><Input aria-label="规划模型目录" placeholder="可选：本地授权完整模型目录" value={studioModelPath} disabled={running} onChange={e=>{setStudioModelPath(e.target.value);setStudioProposal(null)}}/><Button disabled={running||!modelPath.trim()} onClick={()=>{setStudioModelPath(modelPath);setStudioProposal(null)}}>使用已选模型</Button></Space.Compact>
         <Checkbox.Group value={studioGoals} disabled={running} onChange={v=>{setStudioGoals(v as string[]);setStudioProposal(null)}} options={[{label:"增强领域能力",value:"domain_quality"},{label:"减少参数量",value:"parameter_reduction"},{label:"减少部署体积",value:"deployment_size"}]}/>
         <Space wrap>教师 <Select value={studioTeacher} disabled={running} onChange={v=>{setStudioTeacher(v);setStudioProposal(null)}} options={[{label:"DeepSeek Flash",value:"deepseek-flash"},{label:"本地教师",value:"local"},{label:"不使用教师",value:"none"}]}/></Space>
         <Row gutter={[12,12]}>
@@ -280,8 +285,10 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
           <Col xs={12} md={6}>部署体积（MiB）<InputNumber min={1} value={studioSize} onChange={v=>{setStudioSize(v);setStudioProposal(null)}} disabled={running} style={{width:"100%"}}/></Col>
           <Col xs={12} md={6}>可用内存/显存（MiB）<InputNumber min={1} value={studioMemory} onChange={v=>{setStudioMemory(v);setStudioProposal(null)}} disabled={running} style={{width:"100%"}}/></Col>
         </Row>
-        <Button type="primary" disabled={running||!studioDomain.trim()||studioGoals.length===0} onClick={()=>action("studio-proposal",async()=>{setDerivedDemand(null);setStudioProposal(await client.studioProposal(project,{domain:studioDomain.trim(),goals:studioGoals,teacher:studioTeacher,base_parameters:studioBase===null?null:Math.round(studioBase*1e6),target_parameters:studioTarget===null?null:Math.round(studioTarget*1e6),target_bytes:studioSize===null?null:Math.round(studioSize*1048576),available_bytes:studioMemory===null?null:Math.round(studioMemory*1048576)}))})}>规划特化路线</Button>
-        {studioProposal&&<><Table size="small" rowKey="index" dataSource={Array.isArray(studioProposal.steps)?studioProposal.steps:[]} pagination={false} columns={[{title:"方法",dataIndex:"method"},{title:"类别",dataIndex:"family"},{title:"状态",dataIndex:"state"}]}/><details open><summary>数据需求及前置条件</summary><Json value={studioProposal}/></details>
+        <Button type="primary" disabled={running||!studioDomain.trim()||studioGoals.length===0} onClick={()=>action("studio-proposal",async()=>{setDerivedDemand(null);setStudioProposal(null);setStudioAdvice(null);setStudioModelAdvice(null);const r=await client.studioExperience(project,{domain:studioDomain.trim(),goals:studioGoals,teacher:studioTeacher,model_path:studioModelPath.trim()||null,base_parameters:studioBase===null?null:Math.round(studioBase*1e6),target_parameters:studioTarget===null?null:Math.round(studioTarget*1e6),target_bytes:studioSize===null?null:Math.round(studioSize*1048576),available_bytes:studioMemory===null?null:Math.round(studioMemory*1048576)});setStudioProposal(r.proposal as Record<string,unknown>);setStudioAdvice(r.advice as Record<string,unknown>);setStudioModelAdvice((r.model_advice as Record<string,unknown>|undefined)??null)})}>规划特化路线</Button>
+        {studioProposal&&<><Table size="small" rowKey="index" dataSource={Array.isArray(studioModelAdvice?.steps)?studioModelAdvice.steps:Array.isArray(studioProposal.steps)?studioProposal.steps:[]} pagination={false} columns={[{title:"方法",dataIndex:"method"},{title:"类别",dataIndex:"family"},{title:"状态",dataIndex:"state"},{title:"候选后端 / 限制",render:(_,r)=><>{text(r.candidate_route)}<div>{text(r.reason)}</div></>}]}/><details open><summary>数据需求及前置条件</summary><Json value={studioProposal}/></details>
+          {studioModelAdvice&&<details open><summary>实际模型头部分析与后端建议（不可执行）</summary><Json value={studioModelAdvice}/></details>}
+          {studioAdvice&&<><Typography.Title level={5}>相关历史经验（含负结果）</Typography.Title><ExperienceTable records={Array.isArray(studioAdvice.records)?studioAdvice.records:[]}/></>}
           <Space wrap><Select aria-label="数据需求模板" value={demandPreset} onChange={v=>{setDemandPreset(v);setDerivedDemand(null)}} options={[{label:"双向中缅翻译",value:"translation"},{label:"领域指令问答",value:"instruction"}]}/>覆盖倍率 <InputNumber min={1} max={100} value={demandScale} onChange={v=>{setDemandScale(v??1);setDerivedDemand(null)}}/>
           <Button disabled={running} onClick={()=>action("derive-demand",async()=>setDerivedDemand(await client.deriveDemand(project,{domain:studioProposal.domain,preset:demandPreset,directions:demandPreset==="translation"?["zh-my","my-zh"]:[null],scale:demandScale,proposal:studioProposal})))}>派生数据建设需求</Button></Space>
           {derivedDemand&&<><details open><summary>训练、校准及评价数据要求</summary><Json value={derivedDemand}/></details>
@@ -289,6 +296,8 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
         </>}
       </Space>
     </Card>}
+    {page==="recipes"&&<MethodPanel project={project} client={client} disabled={running}/>}
+    {page==="artifacts"&&<><ArtifactPanel project={project} client={client} disabled={running} onUse={p=>{setStudioModelPath(p);setStudioProposal(null)}}/><ExperiencePanel project={project} client={client} disabled={running}/></>}
     {(page==="recipes"||page==="runs")&&<Card title="特化配方与工程运行计划">
       <Alert type="warning" showIcon message="工程验证模式" description="仅运行服务内置微型合成 CPU 模型与数据，不使用上面浏览的真实资产。所选模型、GPU、领域质量仍未验证。"/>
       <Space wrap className="tool-input">

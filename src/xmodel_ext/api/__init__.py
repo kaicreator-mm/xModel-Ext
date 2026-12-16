@@ -216,6 +216,25 @@ class StudioGoal(StrictBody):
     available_bytes:int|None=None
 
 
+class StudioExperienceGoal(StudioGoal):
+    model_path:str|None=Field(default=None,min_length=1,max_length=4096)
+
+
+class ArtifactRegister(StrictBody):
+    root:str=Field(min_length=1,max_length=4096)
+    path:str=Field(min_length=1,max_length=4096)
+    kind:str=Field(min_length=1,max_length=32)
+    parent_id:str|None=Field(default=None,min_length=64,max_length=64)
+    recipe_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    dataset_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    evaluation_digest:str|None=Field(default=None,min_length=64,max_length=64)
+
+
+class ArtifactStatus(StrictBody):
+    root:str=Field(min_length=1,max_length=4096)
+    asset_id:str=Field(min_length=64,max_length=64)
+
+
 class RecipeInput(StrictBody):
     raw:str|None=None
     revision:str|None=None
@@ -312,8 +331,17 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def experience_library(project_id:str,method:str|None=None,outcome:str|None=None):
         return service.experience_library(project_id,method,outcome)
     @app.post("/api/v1/projects/{project_id}/studio/experience-advice")
-    def experience_advice(project_id:str,body:StudioGoal):
+    def experience_advice(project_id:str,body:StudioExperienceGoal):
         return service.studio_experience(project_id,**body.model_dump())
+    @app.get("/api/v1/projects/{project_id}/studio/assets")
+    def artifact_catalog(project_id:str,root:str):
+        return service.artifact_catalog(project_id,root)
+    @app.post("/api/v1/projects/{project_id}/studio/assets/register")
+    def artifact_register(project_id:str,body:ArtifactRegister):
+        return service.artifact_register(project_id,**body.model_dump())
+    @app.post("/api/v1/projects/{project_id}/studio/assets/status")
+    def artifact_status(project_id:str,body:ArtifactStatus):
+        return service.artifact_status(project_id,**body.model_dump())
     @app.get("/api/v1/projects/{project_id}/studio/methods")
     def method_catalog(project_id:str):return service.method_catalog(project_id)
     @app.post("/api/v1/projects/{project_id}/studio/method-preflight")

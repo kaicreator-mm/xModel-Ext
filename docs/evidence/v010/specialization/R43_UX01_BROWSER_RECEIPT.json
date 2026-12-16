@@ -1,0 +1,181 @@
+{
+  "scope": "ENGINEERING_FIXTURE_UI_ONLY",
+  "browser": "160.0.8195.19",
+  "original_receipt_sha256": "13b50623e1f87654d8e29e5555689801fffc840e0908fc77d4db42bf20da8811",
+  "responses": [
+    {
+      "suffix": "/projects",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "suffix": "/studio/assets/register",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/studio/assets/status",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/studio/experience",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "suffix": "/data/preview",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/register",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/studio/experience-advice",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/studio/derive-demand",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/studio/methods",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "suffix": "/studio/method-preflight",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/studio/method-preflight",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/studio/method-preflight",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/studio/method-preflight",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/engineering-fixture/plan",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/engineering-fixture",
+      "method": "POST",
+      "status": 200
+    }
+  ],
+  "page_errors": [],
+  "asset_id": "fde7cd99701b7a10c51d18e8eb374a0840286b401b756807699678815a116bcb",
+  "dataset_version": "72f4a072d960dfe5273ec92e162a10789072bbe24245af823cc138cfe94b3856",
+  "proposal_id": "4c18b18ac349deecb0a17888abe0a9f952fa2d684f75316512ed8818f8f43985",
+  "demand_id": "bbddd297e1403339c025997726b02c5e4df76ca46ab6fa92d8a7c508fd2b791e",
+  "method_count": 46,
+  "preflights": [
+    {
+      "method": "response_kd",
+      "state": "BLOCKED_METADATA",
+      "runnable": false
+    },
+    {
+      "method": "lora_sft",
+      "state": "BLOCKED_METADATA",
+      "runnable": false
+    },
+    {
+      "method": "layer_prune",
+      "state": "BLOCKED_METADATA",
+      "runnable": false
+    },
+    {
+      "method": "int8_ptq",
+      "state": "BLOCKED_METADATA",
+      "runnable": false
+    }
+  ],
+  "plan_id": "8da372c6d7ab9f807d99ae942874886161e273e30728f9812c9ff38c1e7f46e6",
+  "run_id": "4d0b95ca002e4462881da7cb76f52579",
+  "run_state": "COMPLETE",
+  "stages": [
+    {
+      "stage": "baseline",
+      "receipt_digest": "0f12945154ec2ab2ecb92ff0b768250c539b94872351ce99bfde1d5b4d5bbc85"
+    },
+    {
+      "stage": "teacher_baseline",
+      "receipt_digest": "d0116ab361d1a5d2906abc597ece9a9a60cf4fe439139ef691487f6a54b31e11"
+    },
+    {
+      "stage": "teacher_qualify",
+      "receipt_digest": "f0fee4d96cb49e4ff0e0281d69df6dca72832d33183449f6e47c0005bb1c35eb"
+    },
+    {
+      "stage": "generate",
+      "receipt_digest": "b997f70cec8ee9304b8487a3e1e8981e78268ff48115857ff4862a93474f0b0d"
+    },
+    {
+      "stage": "match",
+      "receipt_digest": "99e3d08707eb7cc7fcc8ea25fafd61e7af1416b38f30b2810fefb937254afa22"
+    },
+    {
+      "stage": "reference_sft",
+      "receipt_digest": "0a371e48361b7e29bfc55ec1e2f4379bd8ffda7c5d75f7fbcec97c4d41e9f7dc"
+    },
+    {
+      "stage": "teacher_sft",
+      "receipt_digest": "b95b6f241ba7eee344ff98b132d38d1c05b82cb3c631bd18239d8aea20ff39a1"
+    },
+    {
+      "stage": "score_reference",
+      "receipt_digest": "8b1a4079287c98e0594b6b5066d1df9e058dbbf606a045e1b75abcba21558148"
+    },
+    {
+      "stage": "score_teacher",
+      "receipt_digest": "9697108d8871edeb48f2b2837084344a0f5ede77a2870f887cd03e3c5b09199a"
+    },
+    {
+      "stage": "compare",
+      "receipt_digest": "6c254f417c387ac311bbb300dc3fbf9846850075aa9f510b2065b7efb261f842"
+    },
+    {
+      "stage": "export",
+      "receipt_digest": "be1468d5279d2cc4fafbc8c214b7219b5c48d42e3a548e73358e58255577fdea"
+    }
+  ],
+  "comparison": {
+    "budget_digest": "f74db1157d4a91193fb3c659334b6594e85c78f56e5cdc6003b3b65598597edb",
+    "comparable": true,
+    "namespace": "engineering_fixture",
+    "result_digest": "167b09c9f24312a34347f09df4b8e85f7755391cbb06cf94409c0d97347ad06e"
+  },
+  "export": {
+    "artifact": "8ecd77692ce4206b42e128911f665a004364fcd9fd1426309602bbd2608640da",
+    "finite": true,
+    "gpu_route": "UNKNOWN",
+    "route": "CPU_FP32_FORWARD",
+    "shape": [
+      1,
+      1,
+      9
+    ],
+    "spec": "85dd364a3fb51ebde257643b58b35b7565a4eba25bf42f0ffb38339638cd0827"
+  },
+  "screenshots_sha256": {
+    "export.png": "596b2d7c2a442a7d682e396f9ff28dc42f0a28b0924d8315f74d7aa39380ec33",
+    "studio.png": "bf583fb37aebd38fbcfe2744a0df5a0cfc8126c8c4eeb003c75b122b834b7874"
+  }
+}

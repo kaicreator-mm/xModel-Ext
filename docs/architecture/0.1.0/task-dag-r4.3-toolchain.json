@@ -2,7 +2,7 @@
   "schema": "xmodel-ext.toolchain-dag.v1",
   "version": "0.1.0",
   "revision": "R4.3",
-  "status": "ACTIVE_OWNER_DIRECTED_SCOPE",
+  "status": "COMPLETE_SCOPED_ENGINEERING",
   "parent_issue": 1,
   "tracking_issue": 48,
   "base_commit": "4fa4910e6285087db38496aee99c478bf5e5f837",
@@ -234,8 +234,8 @@
         "AR01",
         "EX01"
       ],
-      "state": "PARTIAL",
-      "evidence": "EX01 experience query and advisory API integrated and tested on four goals; original proposal unchanged for strict demand recomputation. Existing UI/native browser evidence inherited, current R4.3 integrated UI and browser verification not yet executed. Remaining UX01 end-to-end integration and full regression. Evidence R43_EX01_SDK_EXPERIENCE.md.",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Actual Vite/Chromium + FastAPI UI workflow: registered local synthetic model and FIT dataset, selected model structure and experience-assisted goal planning, demand derivation, four family preflights (46-method catalog), explicit native engineering Recipe execution 11/11 stages, matched comparison and finite export. Browser job_01M9ZTWYGE002VQHTRM9SHK31K; Python 228/228 job_01M9ZTTRJ800020S1YC1Z556P2; UI tests 22/22 job_01M9ZTRTBV00J9QHQ8E97X4V17; build job_01M9ZSYT4N00Y38PFXV9NR6JZP. See R43_UX01_FINAL_STUDIO.md. Selected-model training and original application qualification remain unchanged.",
       "deliverable": "引导式需求/数据构建/浏览编辑/质量报告/版本选择；四类特化工具的参数模板、兼容预检、数据需求自动产生、执行及结果对比；真实小型 fixture 接口闭环，不依赖 V100；Recipe Studio 常用配方向导，目标分析→模型检查→数据需求→数据工厂→方法执行→评价比较→资产导出/复用，原 API/Recipe 执行器为唯一执行路径。",
       "acceptance": "至少数据构建->资产->四类工具 Recipe 规划/可用工具执行->结果对比；真实 API/浏览器验证；未验证能力不可标记可运行；不需要 CLI 完成主路径；至少一条原生小型可用工作流与不同目标的规划/清晰阻塞，所有未实测路线不可执行。"
     },
@@ -552,7 +552,7 @@
       "evidence": "Five advanced method extension contracts and actual installed backend inventory; native x86 Linear QAT fake-quant 2 AdamW updates, loss 1.013308->0.785452, INT8 conversion and finite native forward, 2048->512 weight payload bytes; not language-model QAT. AutoRound/SmoothQuant/KV/2-3-bit candidate-only; missing dependencies explicit. Job_01M9ZQ89KA00TZSY942K3TQ3QC. Evidence R43_ST034_ST044_POOL_CLOSEOUT.md."
     }
   ],
-  "toolchain_completed": 32,
+  "toolchain_completed": 33,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
@@ -573,5 +573,5 @@
   ],
   "product": "Small Model Specialization Studio",
   "parent_node_count": 16,
-  "parent_nodes_completed": 15
+  "parent_nodes_completed": 16
 }

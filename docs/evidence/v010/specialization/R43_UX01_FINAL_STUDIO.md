@@ -1,0 +1,28 @@
+# R4.3 UX01 — scoped Studio engineering closeout
+
+ADS 4.19.0; exact base 9985ba507e00de4d3e73871d4025fb1382de4855.
+Scope: Small Model Specialization Studio, not a general training cluster or production qualification.
+
+## Implementation and actual evidence
+
+- Existing React/Ant Design Recipe Studio, data factory, run management, comparison and export reused. Model-aware advisory report is separate from the unchanged original proposal used for strict demand derivation. No automatic teacher calls or execution grants.
+- Four method families exposed through the existing 46-method catalog, parameter schemas and metadata preflight. Historical success, negative and blocked records presented separately from execution readiness. Local artifact index uses authorized root, content digest, lineage and explicit byte recheck, no weight copy. Actual API integration tested with native base/pruned model, project/root checks and tamper detection.
+- Full current version frontend TypeScript and Vite production build passed (job_01M9ZSYT4N00Y38PFXV9NR6JZP; 1440 modules; 1.1166 MB JS before gzip). Vite chunk-size warning retained. Browser runtime isolated Playwright 1.66.0 / Chromium 160.0.8195.19 installed only in temporary workspace (job_01M9ZST8GC001BMV6TJ39HPBGG). npm 12.2.3/Node 22.22.1 compatibility warning and blocked optional esbuild install scripts recorded; actual build succeeded without changing dependency lock.
+- Actual loopback browser job_01M9ZTWYGE002VQHTRM9SHK31K exit 0: created project; registered real local tiny Qwen3 asset, verified its bytes, filtered three negative experiences; previewed and registered synthetic FIT data; inspected selected model and combined goal plan; derived data demand; loaded 46 methods and checked four family representatives, all nonrunnable; explicitly confirmed existing native engineering fixture; persisted 11/11 actual stages, viewed matched comparison and finite CPU export reload. No page errors. See R43_UX01_BROWSER_RECEIPT.json for exact observed identities and response statuses. Receipt is a compact projection; temporary original/screenshots are identified by hashes, not claimed to be archived in Git. Existing native fixture uses separate embedded synthetic model/data, not newly registered selected assets.
+- Full Python suite across separate directory subprocesses: 228/228 passed, 0 skips, 0 failed suites (job_01M9ZTTRJ800020S1YC1Z556P2). Frontend suite 22/22 passed (job_01M9ZTRTBV00J9QHQ8E97X4V17). Actual API + old contract regressions job_01M9ZTQJ820062RHCPEGX5JTK6 passed.
+
+## Attempts and lessons
+
+1. Prior remote clone/reset failures were superseded by successful exact branch clone, tree 0510615885e3a35adc16f706964a1958a92cd004; lockfile npm ci installed 91 packages (job_01M9ZSRMBZ005KZNX6YV6ZZF89). Native host environment reused; aliyun-sg only jump. Browser shell downloaded in isolated temporary directory, no model downloads or paid requests.
+2. Backend integration job_01M9ZSWS7S0043JDTQGFRPQVCH and frontend build job_01M9ZSYT4N00Y38PFXV9NR6JZP completed. Resumed unchanged exact base and worktree job_01M9ZTK0DV00N1TZZ04WJ052F8.
+3. First aggregate unittest discovery job_01M9ZTKD4Z00CBQQBMJANPGJDY failed on duplicate module basename test_registry. Run independent directory subprocesses rather than one global namespace. Initial complete 227-case attempt job_01M9ZTM4N600J76GVPNJPSX321 identified seven old fixture failures: adding a capability exposed that tests provided every capability rather than the recipe's required set. Updated fixtures only, added explicit rejection of extra capability, preserved production exact-key validation. Added native asset/advice API regression. Final 228/228 passed.
+4. Native browser launch job_01M9ZTNMSP00R1V70SD6JC3JFW passed. First browser workflow job_01M9ZTRMDW00ZJS83H1GNMVV5A successfully exercised asset/data/goal/demand/catalog before AntD selected-value span intercepted combobox pointer. Use actual keyboard focus/ArrowDown; no force clicks. Second job_01M9ZTTGTG00EHKBGSVCVYX58C completed four preflights and plan, failed due exact checkbox label omitting suffix. Use complete actual accessible name, preserve confirmation guard. Third job passed through native 11-stage workflow. All negative outcomes retained.
+5. Evidence extraction job_01M9ZTXWSA00MT7WPN3MH639DB; actual browser comparison comparable=true and export finite=true; no selected-model quality claim.
+
+KEEP typed Recipe execution, data/asset lineage, exact capability map and negative outcomes. ADAPT test discovery to independent module namespaces, browser selectors to actual accessible controls, and preserve the original proposal separate from advisory evidence. DROP treating a metadata candidate or synthetic native workflow as real model qualification.
+
+## Closure boundary
+
+33/33 expanded R4.3 nodes and 16/16 parent scopes COMPLETE_SCOPED. Original R4.1 formal application qualification remains 10/16; original eight AC and V01/Z01 remain unchanged. This is scoped engineering completion, not 0.1.0 production release or actual selected-model training, full model QAT/INT4/GPU quantization, universal pruning, generic plugin execution, or real domain quality. Historical experience remains immutable seed; future automatic experience ingestion not established. Native engineering workflow is available; unsupported or unwitnessed routes remain explicitly nonrunnable.
+
+6. First closeout staging job_01M9ZV0CQ1000M8T8GGYC64DA0: DAG test passed; explicit path staging hit ignored parent models directory. Confirm the source is already tracked, use git add -u for that exact tracked file, never stage model weights or node_modules.

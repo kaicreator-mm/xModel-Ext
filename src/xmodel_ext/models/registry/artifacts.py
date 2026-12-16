@@ -74,6 +74,18 @@ class ArtifactRegistry:
                       (project,r["asset_id"],canonical(r).decode()))
         return r
 
+    def catalog(self,project):
+        """Metadata-only listing; verify individual bytes explicitly on demand."""
+        with self._connect() as c:
+            ids=[r[0] for r in c.execute("SELECT id FROM artifacts WHERE project=? ORDER BY rowid",(project,))]
+        records=[]
+        for aid in ids:
+            r=self._record(project,aid)
+            # Do not disclose assets registered in another approved root.
+            if Path(r["path"]).is_relative_to(self.root):
+                records.append({**r,"availability":"NOT_RECHECKED","runnable":False})
+        return {"scope":"ARTIFACT_CATALOG","records":records,"runnable":False}
+
     def verify(self,project,asset_id):
         r=self._record(project,asset_id)
         p=self._path(r["path"])

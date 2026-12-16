@@ -104,10 +104,10 @@ class DeepSeekTests(unittest.TestCase):
         recipe=RecipeDefinition.from_json(json.dumps(raw))
         inputs={"teacher":a.identity,"student":ModelRef("student",S,H,"student"),"fit":fit.manifest,"dev":dev,
                 "evaluation_protocol":proto,"selection":selected}
-        plan=recipe.build_plan("p","engineering_fixture",inputs,{k:"1" for k in CAPABILITIES},{"max_steps":4,"max_new_tokens":8})
+        plan=recipe.build_plan("p","engineering_fixture",inputs,{stage["capability"]:"1" for stage in json.loads(recipe.canonical_json)["stages"]},{"max_steps":4,"max_new_tokens":8})
         self.assertEqual(len(plan.identity),64)
         inputs["selection"]=replace(selected,teacher_digest=H)
-        with self.assertRaises(ValueError):recipe.build_plan("p","engineering_fixture",inputs,{k:"1" for k in CAPABILITIES},{"max_steps":4,"max_new_tokens":8})
+        with self.assertRaises(ValueError):recipe.build_plan("p","engineering_fixture",inputs,{stage["capability"]:"1" for stage in json.loads(recipe.canonical_json)["stages"]},{"max_steps":4,"max_new_tokens":8})
         raw["inputs"]["student"]["type"]="ProviderModelRef"
         with self.assertRaises(ValueError):RecipeDefinition.from_json(json.dumps(raw))
     def test_mixed_candidate_subject(self):
