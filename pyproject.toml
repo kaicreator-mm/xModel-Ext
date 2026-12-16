@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xmodel-ext"
+version = "0.1.0"
+description = "Local model specialization platform"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi==0.121.3", "uvicorn==0.38.0",
+  "datasets==5.2.0", "sacrebleu==2.6.0",
+  "safetensors==0.8.0", "tokenizers==0.23.3", "gguf==0.19.0",
+  "huggingface-hub==2.7.0",
+]
+
+[project.optional-dependencies]
+native = [
+  "torch==2.10.0", "transformers==5.24.1",
+  "trl==1.18.0", "peft==0.21.2", "accelerate==1.13.0"
+]
+test = ["httpx>=0.28,<1"]
+
+[project.scripts]
+xmodel-ext = "xmodel_ext.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

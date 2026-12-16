@@ -1,0 +1,106 @@
+"""Local same-origin API, with no network-exposed execution by default."""
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from urllib.parse import urlsplit
+from ..workflow import ApplicationService, StateConflict
+
+
+class StrictBody(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+
+
+class ProjectInput(StrictBody):
+    name:str=Field(min_length=1,max_length=80)
+    domain:str=Field(min_length=1,max_length=120)
+
+
+class LocalPath(StrictBody):
+    path:str=Field(min_length=1,max_length=4096)
+
+
+class DataPreview(LocalPath):
+    role:str|None=None
+    limit:int=Field(default=20,ge=0,le=100)
+
+
+class FixturePlan(StrictBody):
+    raw:str|None=Field(default=None,max_length=1048576)
+    overrides:dict|None=None
+
+
+class FixtureRun(FixturePlan):
+    request_key:str=Field(min_length=1,max_length=128)
+    expected_plan_id:str|None=None
+
+
+class RecipeInput(StrictBody):
+    raw:str|None=None
+    revision:str|None=None
+    overrides:dict|None=None
+
+
+def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localhost","[::1]")):
+    app=FastAPI(title="xModel-Ext local API",docs_url=None,redoc_url=None,openapi_url=None)
+
+    @app.middleware("http")
+    async def origin_guard(request:Request,call_next):
+        host=request.headers.get("host","")
+        try: hostname=urlsplit("//"+host).hostname
+        except ValueError: return JSONResponse({"detail":"host not allowed"},status_code=403)
+        normalized="[::1]" if hostname=="::1" else hostname
+        if normalized not in allowed_hosts:
+            return JSONResponse({"detail":"host not allowed"},status_code=403)
+        origin=request.headers.get("origin")
+        if origin is not None:
+            try:
+                parsed=urlsplit(origin)
+                valid=parsed.scheme in {"http","https"} and parsed.netloc==host and not parsed.path and not parsed.query and not parsed.fragment
+            except ValueError: valid=False
+            if not valid:return JSONResponse({"detail":"origin not allowed"},status_code=403)
+        if request.method not in {"GET","HEAD","OPTIONS"} and request.url.path.startswith("/api/"):
+            if request.headers.get("content-type","").split(";")[0].strip().lower()!="application/json":
+                return JSONResponse({"detail":"JSON content type required"},status_code=415)
+        return await call_next(request)
+
+    @app.exception_handler(ValueError)
+    async def invalid(request,exc):
+        return JSONResponse({"detail":str(exc)},status_code=400)
+    @app.exception_handler(KeyError)
+    async def unknown(request,exc):
+        return JSONResponse({"detail":"record not found"},status_code=404)
+    @app.exception_handler(FileNotFoundError)
+    async def missing(request,exc):
+        return JSONResponse({"detail":"local asset not found"},status_code=404)
+    @app.exception_handler(StateConflict)
+    async def conflict(request,exc):
+        return JSONResponse({"detail":str(exc)},status_code=409)
+
+    @app.get("/api/v1/workspace")
+    def workspace(): return service.workspace()
+    @app.post("/api/v1/projects",status_code=201)
+    def create(body:ProjectInput):return service.create_project(body.name,body.domain)
+    @app.post("/api/v1/projects/{project_id}/models/scan")
+    def scan(project_id:str,body:LocalPath):return service.model_scan(project_id,body.path)
+    @app.post("/api/v1/projects/{project_id}/models/inspect")
+    def inspect(project_id:str,body:LocalPath):return service.model_inspect(project_id,body.path)
+    @app.post("/api/v1/projects/{project_id}/data/preview")
+    def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
+    @app.get("/api/v1/recipes/default")
+    def default_recipe():return service.recipe()
+    @app.post("/api/v1/recipes/validate")
+    def validate_recipe(body:RecipeInput):return service.recipe(body.raw,revision=body.revision,overrides=body.overrides)
+
+    @app.post("/api/v1/projects/{project_id}/engineering-fixture/plan")
+    def fixture_plan(project_id:str,body:FixturePlan):return service.fixture_plan(project_id,body.raw,body.overrides)
+    @app.post("/api/v1/projects/{project_id}/engineering-fixture")
+    def run_fixture(project_id:str,body:FixtureRun):
+        return service.run_fixture(project_id,body.request_key,body.raw,body.overrides,body.expected_plan_id)
+    @app.get("/api/v1/runs/{run_id}")
+    def run_status(run_id:str):return service.run_status(run_id)
+    @app.get("/api/v1/runs/{run_id}/stages/{stage_id}")
+    def stage_result(run_id:str,stage_id:str):return service.stage_result(run_id,stage_id)
+    @app.post("/api/v1/runs/{run_id}/cancel")
+    def cancel(run_id:str,body:StrictBody):return service.cancel_run(run_id)
+
+    return app

@@ -1,0 +1,95 @@
+"""Local application service used by both HTTP and CLI."""
+from pathlib import Path
+from ..contracts import require, teacher_assisted_lora, RecipeDefinition, loads
+from ..models.registry import register_local, discover_local
+from ..data.inventory import import_jsonl, preview
+from .state import StateStore
+
+
+class ApplicationService:
+    def __init__(self, state_root, *, approved_roots=()):
+        root=Path(state_root).expanduser().resolve()
+        root.mkdir(parents=True,exist_ok=True)
+        self.root=root
+        self.approved_roots=tuple(Path(p).expanduser().resolve(strict=True) for p in approved_roots)
+        require(all(p.is_dir() for p in self.approved_roots),"approved roots must be directories")
+        self.store=StateStore(root/"workspace.sqlite3")
+
+    def asset(self,path):
+        require(isinstance(path,str) and bool(path.strip()),"local path required")
+        p=Path(path).expanduser().resolve(strict=True)
+        require(any(p.is_relative_to(root) for root in self.approved_roots),"path outside approved roots")
+        return p
+
+    def workspace(self):
+        return {"projects":self.store.projects(),
+                "resources":[{"device":"CPU","state":"BUSY" if self.store.busy() else "AVAILABLE",
+                              "detail":"local service lease; native workflow qualification pending"},
+                             {"device":"GPU","state":"UNKNOWN","detail":"selected route not qualified"}],
+                "capabilities":{"projects":"SUPPORTED","models":"SUPPORTED","data":"SUPPORTED",
+                                "recipes":"SUPPORTED","generation":"PENDING","runs":"PENDING",
+                                "evaluation":"PENDING","artifacts":"PENDING",
+                                "pruning":"UNSUPPORTED","quantization":"UNSUPPORTED"}}
+
+    def create_project(self,name,domain):
+        return self.store.create_project(name,domain)
+
+    def model_scan(self,project_id,path):
+        self.store.project(project_id)
+        return discover_local(self.asset(path))
+
+    def model_inspect(self,project_id,path):
+        self.store.project(project_id)
+        return register_local(self.asset(path))
+
+    def data_preview(self,project_id,path,role=None,limit=20):
+        self.store.project(project_id)
+        # Only explicitly chosen approved local file. No background corpus discovery.
+        inventory=import_jsonl(self.asset(path),namespace_id="application")
+        return {"preview":preview(inventory,role,limit),"report":inventory["report"],
+                "duplicates":inventory["duplicates"],"groups":inventory["groups"],
+                "data_admission":"UNKNOWN"}
+
+    def recipe(self,raw=None,*,revision=None,overrides=None):
+        recipe=teacher_assisted_lora() if raw is None else RecipeDefinition.from_json(raw)
+        if revision is not None: recipe=recipe.clone(revision,overrides or {})
+        return {"recipe":loads(recipe.canonical_json),"identity":recipe.identity,
+                "order":recipe.order,"runnable":False,"qualification":"PENDING"}
+
+    @staticmethod
+    def _check_native_runtime():
+        import importlib.util
+        from .state import StateConflict
+        if any(importlib.util.find_spec(n) is None for n in ("torch","transformers","trl","peft")):
+            raise StateConflict("native CPU runtime unavailable")
+
+    def fixture_plan(self,project_id,raw=None,overrides=None):
+        self._check_native_runtime()
+        from .fixture import prepare_fixture
+        return prepare_fixture(self,project_id,raw,overrides)
+
+    def run_fixture(self,project_id,request_key,raw=None,overrides=None,expected_plan_id=None):
+        self._check_native_runtime()
+        from .fixture import execute_fixture
+        return execute_fixture(self,project_id,request_key,raw,overrides,expected_plan_id)
+
+    def stage_result(self,run_id,stage_id):
+        import hashlib
+        row=self.store.run(run_id)
+        receipt=next((s["receipt"] for s in row["stages"] if s["stage_id"]==stage_id),None)
+        if receipt is None:raise KeyError("stage not found")
+        root=(self.root/"runs"/row["id"]).resolve(strict=True)
+        require(root.is_relative_to(self.root),"run root drift")
+        path=(root/receipt["path"]).resolve(strict=True)
+        require(path.is_relative_to(root) and path.is_file(),"stage artifact unavailable")
+        raw=path.read_bytes()
+        require(len(raw)==receipt["bytes"] and hashlib.sha256(raw).hexdigest()==receipt["sha256"],"stage artifact changed")
+        return {"stage_id":stage_id,"receipt":receipt,"result":loads(raw.decode())}
+
+    def run_status(self,run_id):
+        self.store.reconcile()
+        return self.store.run(run_id)
+
+    def cancel_run(self,run_id):
+        self.store.request_cancel(run_id)
+        return self.store.run(run_id)
