@@ -17,6 +17,11 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [builder,setBuilder]=useState<Record<string,unknown>|null>(null);
   const [builderId,setBuilderId]=useState(()=>sessionStorage.getItem("xmodel.builder."+project)??"");
   const [builderApproved,setBuilderApproved]=useState(false);
+  const [demandMode,setDemandMode]=useState(true);
+  const [demandRecipe,setDemandRecipe]=useState("teacher-assisted-sft");
+  const [demandExisting,setDemandExisting]=useState("");
+  const [demandStrata,setDemandStrata]=useState('[{"id":"core","description":"核心常见场景","direction":"zh-my","target_groups":20},{"id":"hard","description":"困难边界场景","direction":"my-zh","target_groups":10}]');
+  const [windowSize,setWindowSize]=useState(1);
   function rememberBuilder(r:Record<string,unknown>){setBuilder(r);const id=String(r.plan_id);setBuilderId(id);sessionStorage.setItem("xmodel.builder."+project,id);setBuilderApproved(false)}
   const [sourceProvider,setSourceProvider]=useState<"huggingface"|"opus">("huggingface");
   const [sourceQuery,setSourceQuery]=useState("flores_plus");
@@ -220,25 +225,37 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       })}>启动工程验证</Button></div></>}
       {busy==="start"&&<Alert type="info" message="服务正在同步执行原生工具链；返回实际运行 ID 后展示阶段结果。" description="当前接口不提供启动期间的实时进度；不会模拟百分比。"/>}
     </Card>}
-    {page==="generation"&&<Card title="DeepSeek 数据集生成">
+    {page==="generation"&&<Card title="Dataset Factory · DeepSeek 数据集工厂">
       <Alert type="info" message="默认 DeepSeek Flash；生成合成 FIT 候选，不生成盲测数据。计划不调用 API，每批执行须确认，可能产生费用。"/>
       <Space direction="vertical" style={{width:"100%",marginTop:12}}>
         <Input aria-label="生成领域" placeholder="领域，例如旅游、客服、教育" maxLength={120} disabled={running} value={builderInput.domain} onChange={e=>setBuilderInput(v=>({...v,domain:e.target.value}))}/>
         <Input.TextArea aria-label="数据生成要求" placeholder="任务、场景、数据分布和质量要求" maxLength={3000} disabled={running} value={builderInput.brief} onChange={e=>setBuilderInput(v=>({...v,brief:e.target.value}))}/>
+        <Checkbox checked={demandMode} disabled={running} onChange={e=>setDemandMode(e.target.checked)}>需求驱动模式（按现有覆盖缺口分配生成任务）</Checkbox>
         <Space wrap><Select aria-label="数据格式" value={builderInput.schema_type} disabled={running} onChange={v=>setBuilderInput(x=>({...x,schema_type:v}))} options={[{value:"translation",label:"中缅翻译"},{value:"instruction",label:"通用指令 SFT"}]}/>
-        {builderInput.schema_type==="translation"&&<Select aria-label="生成方向" value={builderInput.direction} disabled={running} onChange={v=>setBuilderInput(x=>({...x,direction:v}))} options={[{value:"zh-my",label:"中→缅"},{value:"my-zh",label:"缅→中"}]}/>}
-        总条数 <InputNumber min={1} max={80} disabled={running} value={builderInput.count} onChange={v=>setBuilderInput(x=>({...x,count:v??10}))}/>
+        {!demandMode&&builderInput.schema_type==="translation"&&<Select aria-label="生成方向" value={builderInput.direction} disabled={running} onChange={v=>setBuilderInput(x=>({...x,direction:v}))} options={[{value:"zh-my",label:"中→缅"},{value:"my-zh",label:"缅→中"}]}/>}
+        {demandMode?"新增候选上限":"总条数"} <InputNumber min={1} max={80} disabled={running} value={builderInput.count} onChange={v=>setBuilderInput(x=>({...x,count:v??10}))}/>
         每批 <InputNumber min={1} max={8} disabled={running} value={builderInput.batch_size} onChange={v=>setBuilderInput(x=>({...x,batch_size:v??4}))}/>
         输出 token <InputNumber min={256} max={4096} disabled={running} value={builderInput.max_tokens} onChange={v=>setBuilderInput(x=>({...x,max_tokens:v??2048}))}/>
         </Space>
-        <Button type="primary" disabled={running||!builderInput.domain.trim()||!builderInput.brief.trim()} onClick={()=>action("dataset-plan",async()=>rememberBuilder(await client.datasetPlan(project,{...builderInput,direction:builderInput.schema_type==="translation"?builderInput.direction:null})))}>创建生成计划</Button>
+        {demandMode&&<>
+          <Input aria-label="Recipe 引用" value={demandRecipe} disabled={running} onChange={e=>setDemandRecipe(e.target.value)} placeholder="Recipe 标识或版本"/>
+          <Input aria-label="现有 FIT 文件" value={demandExisting} disabled={running} onChange={e=>setDemandExisting(e.target.value)} placeholder="可选：已有 FIT-only JSONL，带 factory_stratum 标签"/>
+          <Input.TextArea aria-label="领域覆盖需求 JSON" value={demandStrata} disabled={running} onChange={e=>setDemandStrata(e.target.value)} rows={5}/>
+          <Typography.Text type="secondary">每个需求包含 id、description、direction、target_groups。通用指令的 direction 为 null。现有语料仅在本地计数及去重，不上传给教师。</Typography.Text>
+        </>}
+        <Button type="primary" disabled={running||!builderInput.domain.trim()||!builderInput.brief.trim()} onClick={()=>action("dataset-plan",async()=>{
+          if(demandMode){const strata=JSON.parse(demandStrata);rememberBuilder(await client.datasetDemand(project,{domain:builderInput.domain,brief:builderInput.brief,schema_type:builderInput.schema_type,recipe_ref:demandRecipe,strata,budget:builderInput.count,batch_size:builderInput.batch_size,max_tokens:builderInput.max_tokens,existing_path:demandExisting.trim()||null}))}
+          else rememberBuilder(await client.datasetPlan(project,{...builderInput,direction:builderInput.schema_type==="translation"?builderInput.direction:null}));
+        })}>创建生成计划</Button>
         <Space.Compact block><Input aria-label="数据生成计划 ID" value={builderId} disabled={running} onChange={e=>{setBuilderId(e.target.value);setBuilder(null);setBuilderApproved(false)}}/><Button disabled={running||!builderId.trim()} onClick={()=>action("dataset-status",async()=>rememberBuilder(await client.datasetStatus(project,builderId.trim())))}>恢复/查询计划</Button></Space.Compact>
         {builder&&<>
           <Typography.Text>状态：{text(builder.state)} · 已接受 {text(builder.accepted)} 条 · 服务端远程配置 {builder.remote_configured?"已启用":"未启用"}</Typography.Text>
           <Typography.Text type="secondary">执行的是已保存计划；修改上方表单后请重新创建计划。生成结果仍需语义质量检查。</Typography.Text>
           {Array.isArray(builder.preview)&&builder.preview.length>0&&<details open><summary>实际候选预览（最多 5 条）</summary><Json value={builder.preview}/></details>}
-          <Checkbox checked={builderApproved} disabled={running||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onChange={e=>setBuilderApproved(e.target.checked)}>确认执行下一批 DeepSeek 请求（可能产生费用）</Checkbox>
-          <Space wrap><Button type="primary" disabled={running||!builderApproved||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onClick={()=>action("dataset-advance",async()=>rememberBuilder(await client.datasetAdvance(project,String(builder.plan_id),Number(builder.next_batch))))}>生成下一批</Button>
+          {Array.isArray(builder.coverage)&&<Table size="small" rowKey="id" dataSource={builder.coverage} pagination={false} scroll={{x:650}} columns={[{title:"需求",dataIndex:"id"},{title:"目标",dataIndex:"target_groups"},{title:"已有",dataIndex:"existing_groups"},{title:"计划新增",dataIndex:"planned"},{title:"已生成",dataIndex:"generated_candidates"},{title:"剩余缺口",dataIndex:"remaining_gap"}]}/>}
+          <Space>每次执行批次 <InputNumber min={1} max={4} disabled={running} value={windowSize} onChange={v=>{setWindowSize(v??1);setBuilderApproved(false)}}/></Space>
+          <Checkbox checked={builderApproved} disabled={running||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onChange={e=>setBuilderApproved(e.target.checked)}>确认执行最多 {windowSize} 批 DeepSeek 请求（可能产生费用）</Checkbox>
+          <Space wrap><Button type="primary" disabled={running||!builderApproved||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onClick={()=>action("dataset-advance",async()=>rememberBuilder(await client.datasetWindow(project,String(builder.plan_id),Number(builder.next_batch),windowSize)))}>执行生成批次</Button>
           <Button disabled={running||Number(builder.accepted)<=0} onClick={()=>action("dataset-export",async()=>{const r=await client.datasetExport(project,String(builder.plan_id));if(typeof r.jsonl!=="string")throw Error("无效 JSONL");const u=URL.createObjectURL(new Blob([r.jsonl],{type:"application/x-ndjson"}));const a=document.createElement("a");a.href=u;a.download=String(r.plan_id)+".jsonl";a.click();URL.revokeObjectURL(u)})}>导出候选 JSONL</Button></Space>
           <details><summary>计划、批次结果和教师回执</summary><Json value={builder}/></details>
         </>}

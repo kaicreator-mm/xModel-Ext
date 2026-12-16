@@ -122,3 +122,13 @@ test("dataset generation is explicit FIT candidate only",async()=>{
  assert.deepEqual(JSON.parse(calls[1][1].body),{index:0,approved:true});
  await assert.rejects(()=>toolClient(async()=>Response.json({...r,training_authorized:true})).datasetStatus("p","p1"),/范围/);
 });
+
+test("demand factory and bounded batch window endpoint contracts",async()=>{
+ const r={plan_id:"d1",scope:"SYNTHETIC_FIT_CANDIDATE",data_admission:"UNKNOWN",training_authorized:false};
+ const calls:any[]=[];const c=toolClient(async(url,init)=>{calls.push([url,init]);return Response.json(r)});
+ await c.datasetDemand("p",{recipe_ref:"sft",strata:[]});
+ await c.datasetWindow("p","d1",2,3);
+ assert.equal(calls[0][0],"/api/v1/projects/p/dataset-builder/demand");
+ assert.equal(calls[1][0],"/api/v1/projects/p/dataset-builder/d1/window");
+ assert.deepEqual(JSON.parse(calls[1][1].body),{start:2,max_batches:3,approved:true});
+});

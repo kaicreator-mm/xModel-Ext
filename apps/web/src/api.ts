@@ -68,6 +68,8 @@ export interface ToolClient {
   confirmPair(project:string,assessment:string,teacher:string,student:string):Promise<PairConfirmation>;
   scan(project:string,path:string,inspect?:boolean):Promise<Record<string,unknown>>;
   preview(project:string,path:string,role?:string):Promise<Record<string,unknown>>;
+  datasetDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
+  datasetWindow(project:string,plan:string,start:number,maxBatches:number):Promise<Record<string,unknown>>;
   datasetPlan(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   datasetStatus(project:string,plan:string):Promise<Record<string,unknown>>;
   datasetAdvance(project:string,plan:string,index:number):Promise<Record<string,unknown>>;
@@ -146,6 +148,8 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
     },
     scan:async(id,path,inspect=false)=>record(await request(project(id)+"/models/"+(inspect?"inspect":"scan"),{path})),
     preview:async(id,path,role)=>record(await request(project(id)+"/data/preview",{path,role:role||null,limit:20})),
+    datasetDemand:async(id,input)=>datasetCandidate(await request(project(id)+"/dataset-builder/demand",input)),
+    datasetWindow:async(id,plan,start,maxBatches)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)+"/window",{start,max_batches:maxBatches,approved:true}),plan),
     datasetPlan:async(id,input)=>datasetCandidate(await request(project(id)+"/dataset-builder/plan",input)),
     datasetStatus:async(id,plan)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)),plan),
     datasetAdvance:async(id,plan,index)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)+"/advance",{index,approved:true}),plan),
