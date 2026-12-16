@@ -1,0 +1,136 @@
+INFO:     Started server process [52077]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8765 (Press CTRL+C to quit)
+INFO:     127.0.0.1:50760 - "GET /api/v1/workspace HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50776 - "GET /api/v1/workspace HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47218 - "GET /api/v1/workspace HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47228 - "POST /api/v1/projects HTTP/1.1" 201 Created
+INFO:     127.0.0.1:47244 - "POST /api/v1/projects/934e8a05b9d84ab3a7327bef78c47fb8/models/scan HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47252 - "POST /api/v1/projects/934e8a05b9d84ab3a7327bef78c47fb8/models/scan HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47262 - "POST /api/v1/projects/934e8a05b9d84ab3a7327bef78c47fb8/models/scan HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:47268 - "POST /api/v1/projects/934e8a05b9d84ab3a7327bef78c47fb8/data/preview HTTP/1.1" 400 Bad Request
+INFO:     127.0.0.1:51794 - "POST /api/v1/projects/934e8a05b9d84ab3a7327bef78c47fb8/data/preview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51796 - "GET /api/v1/recipes/default HTTP/1.1" 200 OK
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]
+Filter: 100%|██████████| 2/2 [00:00<00:00, 863.11 examples/s]
+
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]
+Filter: 100%|██████████| 2/2 [00:00<00:00, 1417.47 examples/s]
+INFO:     127.0.0.1:51808 - "POST /api/v1/projects/934e8a05b9d84ab3a7327bef78c47fb8/engineering-fixture/plan HTTP/1.1" 200 OK
+
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]
+Filter: 100%|██████████| 2/2 [00:00<00:00, 1340.46 examples/s]
+
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]
+Filter: 100%|██████████| 2/2 [00:00<00:00, 1493.96 examples/s]
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+
+Adding EOS to train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Adding EOS to train dataset: 100%|██████████| 1/1 [00:00<00:00, 476.14 examples/s]
+
+Tokenizing train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Tokenizing train dataset: 100%|██████████| 1/1 [00:00<00:00, 342.03 examples/s]
+
+Building labels for train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Building labels for train dataset: 100%|██████████| 1/1 [00:00<00:00, 383.36 examples/s]
+
+Truncating train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Truncating train dataset: 100%|██████████| 1/1 [00:00<00:00, 459.20 examples/s]
+
+Dropping fully masked examples from train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Dropping fully masked examples from train dataset: 100%|██████████| 1/1 [00:00<00:00, 668.20 examples/s]
+{'loss': '2.125', 'grad_norm': '0.5989', 'learning_rate': '0.0002', 'entropy': '2.168', 'mean_token_accuracy': '0', 'num_tokens': '3', 'epoch': '1'}
+{'loss': '2.124', 'grad_norm': '0.5893', 'learning_rate': '0.00015', 'entropy': '2.168', 'mean_token_accuracy': '0', 'num_tokens': '6', 'epoch': '2'}
+{'train_runtime': '0.04', 'train_samples_per_second': '50.02', 'train_steps_per_second': '50.02', 'train_loss': '2.125', 'epoch': '2'}
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+
+Adding EOS to train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Adding EOS to train dataset: 100%|██████████| 1/1 [00:00<00:00, 632.43 examples/s]
+
+Tokenizing train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Tokenizing train dataset: 100%|██████████| 1/1 [00:00<00:00, 455.26 examples/s]
+
+Building labels for train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Building labels for train dataset: 100%|██████████| 1/1 [00:00<00:00, 372.63 examples/s]
+
+Truncating train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Truncating train dataset: 100%|██████████| 1/1 [00:00<00:00, 461.78 examples/s]
+
+Dropping fully masked examples from train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Dropping fully masked examples from train dataset: 100%|██████████| 1/1 [00:00<00:00, 730.33 examples/s]
+{'loss': '2.124', 'grad_norm': '0.5841', 'learning_rate': '0.0001', 'entropy': '2.167', 'mean_token_accuracy': '0', 'num_tokens': '3', 'epoch': '3'}
+{'loss': '2.124', 'grad_norm': '0.5808', 'learning_rate': '5e-05', 'entropy': '2.167', 'mean_token_accuracy': '0', 'num_tokens': '6', 'epoch': '4'}
+{'train_runtime': '0.0347', 'train_samples_per_second': '57.68', 'train_steps_per_second': '57.68', 'train_loss': '2.124', 'epoch': '4'}
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+
+Adding EOS to train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Adding EOS to train dataset: 100%|██████████| 1/1 [00:00<00:00, 621.47 examples/s]
+
+Tokenizing train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Tokenizing train dataset: 100%|██████████| 1/1 [00:00<00:00, 469.21 examples/s]
+
+Building labels for train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Building labels for train dataset: 100%|██████████| 1/1 [00:00<00:00, 501.17 examples/s]
+
+Truncating train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Truncating train dataset: 100%|██████████| 1/1 [00:00<00:00, 503.22 examples/s]
+
+Dropping fully masked examples from train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Dropping fully masked examples from train dataset: 100%|██████████| 1/1 [00:00<00:00, 708.02 examples/s]
+{'loss': '2.123', 'grad_norm': '0.7137', 'learning_rate': '0.0002', 'entropy': '2.166', 'mean_token_accuracy': '0', 'num_tokens': '3', 'epoch': '1'}
+{'loss': '2.122', 'grad_norm': '0.6994', 'learning_rate': '0.00015', 'entropy': '2.165', 'mean_token_accuracy': '0', 'num_tokens': '6', 'epoch': '2'}
+{'train_runtime': '0.0326', 'train_samples_per_second': '61.39', 'train_steps_per_second': '61.39', 'train_loss': '2.123', 'epoch': '2'}
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+
+Adding EOS to train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Adding EOS to train dataset: 100%|██████████| 1/1 [00:00<00:00, 665.97 examples/s]
+
+Tokenizing train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Tokenizing train dataset: 100%|██████████| 1/1 [00:00<00:00, 488.05 examples/s]
+
+Building labels for train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Building labels for train dataset: 100%|██████████| 1/1 [00:00<00:00, 506.93 examples/s]
+
+Truncating train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Truncating train dataset: 100%|██████████| 1/1 [00:00<00:00, 509.14 examples/s]
+
+Dropping fully masked examples from train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]
+Dropping fully masked examples from train dataset: 100%|██████████| 1/1 [00:00<00:00, 732.25 examples/s]
+{'loss': '2.122', 'grad_norm': '0.6908', 'learning_rate': '0.0001', 'entropy': '2.165', 'mean_token_accuracy': '0', 'num_tokens': '3', 'epoch': '3'}
+{'loss': '2.121', 'grad_norm': '0.6852', 'learning_rate': '5e-05', 'entropy': '2.164', 'mean_token_accuracy': '0', 'num_tokens': '6', 'epoch': '4'}
+{'train_runtime': '0.0342', 'train_samples_per_second': '58.47', 'train_steps_per_second': '58.47', 'train_loss': '2.122', 'epoch': '4'}
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+INFO:     127.0.0.1:51824 - "POST /api/v1/projects/934e8a05b9d84ab3a7327bef78c47fb8/engineering-fixture HTTP/1.1" 200 OK
+
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]
+Filter: 100%|██████████| 2/2 [00:00<00:00, 1312.98 examples/s]
+
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]
+Filter: 100%|██████████| 2/2 [00:00<00:00, 1533.85 examples/s]
+INFO:     127.0.0.1:51832 - "POST /api/v1/projects/934e8a05b9d84ab3a7327bef78c47fb8/engineering-fixture HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51836 - "GET /api/v1/runs/0485713d50cc47f092a47eb008fd9ae4/stages/score_reference HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51852 - "GET /api/v1/runs/0485713d50cc47f092a47eb008fd9ae4/stages/score_teacher HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51854 - "GET /api/v1/runs/0485713d50cc47f092a47eb008fd9ae4/stages/compare HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51862 - "GET /api/v1/runs/0485713d50cc47f092a47eb008fd9ae4/stages/reference_sft HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51874 - "GET /api/v1/runs/0485713d50cc47f092a47eb008fd9ae4/stages/teacher_sft HTTP/1.1" 200 OK
+INFO:     127.0.0.1:51880 - "GET /api/v1/runs/0485713d50cc47f092a47eb008fd9ae4/stages/export HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41566 - "GET /api/v1/workspace HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [52077]
