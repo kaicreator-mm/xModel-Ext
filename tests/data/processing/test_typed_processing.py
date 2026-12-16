@@ -90,3 +90,14 @@ class ProcessingTests(unittest.TestCase):
             (out/"extra").write_text("tamper")
             with self.assertRaises(ValueError):read_arrow(a,out,receipt)
             with self.assertRaises(ValueError):load_local("p",NS,"translation","FIT",p,expected_sha256=H)
+
+    def test_translation_prompt_preserves_direction_not_target(self):
+        a=asset("translation",[tr("z","g1"),{**tr("m","g2",source="မင်္ဂလာပါ"),"direction":"my-zh"}])
+        v=view(a,"FIT_PROMPTS_ONLY")
+        self.assertEqual([r["direction"] for r in v["rows"]],["zh-my","my-zh"])
+        self.assertTrue(all("target" not in r for r in v["rows"]))
+        self.assertEqual([r["source"] for r in v["rows"]],["hello","မင်္ဂလာပါ"])
+        self.assertEqual([r["ancestor_families"] for r in v["rows"]],[r["ancestor_families"] for r in a.rows])
+        b=asset("translation",[{**tr("z","g1"),"direction":"my-zh"},{**tr("m","g2",source="မင်္ဂလာပါ"),"direction":"my-zh"}])
+        self.assertNotEqual(v["view_digest"],view(b,"FIT_PROMPTS_ONLY")["view_digest"])
+        with self.assertRaises(ValueError):asset("translation",[{**tr("x","g"),"direction":"en-fr"}])

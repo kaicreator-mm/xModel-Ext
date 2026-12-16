@@ -8,7 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 from hashlib import sha256 as hash_bytes
 import unicodedata
-from ...contracts import canonical,digest,loads,require,ROLES
+from ...contracts import canonical,digest,loads,require,ROLES,DIRECTIONS
 from ...contracts.identity import sha256,namespace,nonempty
 
 FIELDS=MappingProxyType({
@@ -59,7 +59,7 @@ def _validate(kind,role,rows):
             v=r[k]
             require(isinstance(v,str) and len(v.encode("utf-8"))<=MAX_TEXT_BYTES and
                     (k=="input" or bool(v.strip())),"invalid "+k)
-        require(kind!="translation" or r["direction"].count("-")==1,"invalid translation direction")
+        require(kind!="translation" or r["direction"] in DIRECTIONS,"invalid translation direction")
         require(r["id"]==r["id"].strip() and r["id"] not in ids,"duplicate or noncanonical row id")
         ids.add(r["id"])
         if kind=="preference":require(r["chosen"]!=r["rejected"],"identical preference")
@@ -214,7 +214,9 @@ def view(asset,name):
         ("RETENTION_CORPUS_TEXT",) if asset.kind=="corpus" and asset.role=="RETENTION" else
         (EVAL_VIEWS[asset.role],))
     require(name in allowed,"incompatible consumer view")
-    fields=INPUTS[asset.kind] if name in {"FIT_PROMPTS_ONLY","FIT_CALIBRATION_SOURCE_ONLY"} else FIELDS[asset.kind]
+    # Language direction is task conditioning, not a training label.
+    # Keep normalized collision keys independent of prompt projection.
+    fields=(("direction","source") if asset.kind=="translation" else INPUTS[asset.kind]) if name in {"FIT_PROMPTS_ONLY","FIT_CALIBRATION_SOURCE_ONLY"} else FIELDS[asset.kind]
     ds=asset.native().select_columns([*META,*fields,"ancestor_families"])
     rows=list(ds)
     return {"asset_id":asset.identity,"kind":asset.kind,"role":asset.role,"view":name,
