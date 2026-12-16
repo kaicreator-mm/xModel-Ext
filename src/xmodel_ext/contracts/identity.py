@@ -44,6 +44,31 @@ class ModelRef:
         require(self.role in {"student", "teacher"}, "invalid model role")
 
 @dataclass(frozen=True, slots=True)
+class ProviderModelRef:
+    """Hosted teacher identity, not a claimed weight or tokenizer checksum.
+
+    deployment_label is documented configuration, not observed server identity.
+    expected_fingerprint is optional provider evidence pinned by the service.
+    """
+    provider: str
+    model_id: str
+    deployment_label: str
+    expected_fingerprint: str | None = None
+    role: str = "teacher"
+    schema_version: ClassVar[int] = 1
+    def __post_init__(self):
+        nonempty(self.provider)
+        nonempty(self.model_id)
+        nonempty(self.deployment_label)
+        require(self.role=="teacher","hosted route is teacher only")
+        if self.expected_fingerprint is not None:nonempty(self.expected_fingerprint)
+
+def model_subject_digest(model):
+    """Local subjects retain their exact content hash; remote subjects use a typed identity."""
+    require(isinstance(model,(ModelRef,ProviderModelRef)),"model reference required")
+    return model.content_digest if isinstance(model,ModelRef) else record_identity(model)
+
+@dataclass(frozen=True, slots=True)
 class ModelArtifact:
     base_digest: str
     artifact_digest: str

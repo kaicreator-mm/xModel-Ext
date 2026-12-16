@@ -4,7 +4,7 @@ from types import MappingProxyType
 from math import isfinite
 import re
 from .legacy import require, canonical, loads, digest
-from .identity import (VIEWS, sha256, ModelRef, DatasetManifest, EvaluationProtocol,
+from .identity import (VIEWS, sha256, ModelRef, ProviderModelRef, model_subject_digest, DatasetManifest, EvaluationProtocol,
                        SelectionReceipt, RunSpec, record_identity)
 
 ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
@@ -35,7 +35,7 @@ def port(t, role=None, view=None):
 
 MODEL = port("ModelRef")
 STUDENT = port("ModelRef", "student")
-TEACHER = port("ModelRef", "teacher")
+TEACHER = port(("ModelRef","ProviderModelRef"), "teacher")
 ARTIFACT = port("ModelArtifact")
 FIT = port("DatasetManifest", "FIT", "FIT_SOURCE_MANIFEST")
 DEV = port("DatasetManifest", "DEV_SELECTION", "DEV_SELECTION_EVAL_ONLY")
@@ -52,7 +52,7 @@ def cap(name, owner, inputs, outputs, params=None, views=None):
                                 tuple((params or {}).items()), tuple((views or {}).items()))
 
 CAPABILITIES = MappingProxyType({x.capability_id:x for x in (
-    cap("evaluation.generate_score", "E01", {"model":port(("ModelRef","ModelArtifact")), "data":DEV,"protocol":PROTOCOL}, {"report":REPORT}, {"max_new_tokens":"integer"}),
+    cap("evaluation.generate_score", "E01", {"model":port(("ModelRef","ProviderModelRef","ModelArtifact")), "data":DEV,"protocol":PROTOCOL}, {"report":REPORT}, {"max_new_tokens":"integer"}),
     cap("evaluation.teacher_qualification", "E01", {"teacher":REPORT,"baseline":REPORT,"protocol":PROTOCOL,"selection":port("SelectionReceipt")},{"qualification":port("TeacherQualificationReceipt")}),
     cap("generation.teacher_response", "G01", {"teacher":TEACHER,"fit":FIT,"qualification":port("TeacherQualificationReceipt")},{"raw":port("GeneratedDataset")},{"max_new_tokens":"integer"},{"fit":"FIT_PROMPTS_ONLY"}),
     cap("data.match_supervision","D01",{"raw":port("GeneratedDataset"),"fit":FIT,"protocol":PROTOCOL},{"reference":MATCH_REF,"teacher":MATCH_TEACH,"budget":BUDGET}),
@@ -61,7 +61,7 @@ CAPABILITIES = MappingProxyType({x.capability_id:x for x in (
     cap("model.export_reload","T01",{"model":ARTIFACT,"comparison":COMP},{"artifact":ARTIFACT,"receipt":port("ExportReceipt")}),
 )})
 GROUP = MappingProxyType({"evaluation":"METRIC","generation":"GEN","data":"DATA","training":"SFT","model":"SFT"})
-INPUT_TYPES = {"ModelRef", "DatasetManifest", "EvaluationProtocol", "SelectionReceipt"}
+INPUT_TYPES = {"ModelRef","ProviderModelRef", "DatasetManifest", "EvaluationProtocol", "SelectionReceipt"}
 @dataclass(frozen=True, slots=True)
 class AdapterSupport:
     capability_id: str
@@ -93,6 +93,8 @@ def parse_port(value):
     require(isinstance(t,str) and t in INPUT_TYPES, "unsupported input type")
     if t=="ModelRef":
         require(isinstance(r,str) and r in {"student","teacher"} and v is None, "model role required")
+    elif t=="ProviderModelRef":
+        require(r=="teacher" and v is None,"provider teacher role required")
     elif t=="DatasetManifest":
         require(isinstance(r,str) and isinstance(v,str) and r in VIEWS and v in VIEWS[r], "dataset role/view required")
     else:
@@ -190,7 +192,7 @@ def validate_relationships(value, resolved=None, records=None):
         require(ti["protocol"] == qi["protocol"], "qualification protocol mismatch")
         if records is not None:
             s = records[selection_key]
-            require(s.teacher_digest == records[teacher_key].content_digest and
+            require(s.teacher_digest == model_subject_digest(records[teacher_key]) and
                     s.student_digest == records[student_key].content_digest and
                     s.dev_manifest_digest == records[dev_key].manifest_digest and
                     s.protocol_digest == records[protocol_key].protocol_digest,
@@ -367,7 +369,7 @@ class RecipeDefinition:
         fields(inputs,value["inputs"])
         required_caps={stage["capability"] for stage in value["stages"]}
         fields(adapters,required_caps)
-        classes={"ModelRef":ModelRef,"DatasetManifest":DatasetManifest,
+        classes={"ModelRef":ModelRef,"ProviderModelRef":ProviderModelRef,"DatasetManifest":DatasetManifest,
                  "EvaluationProtocol":EvaluationProtocol,"SelectionReceipt":SelectionReceipt}
         identities={}
         for key,raw in value["inputs"].items():

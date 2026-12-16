@@ -5,7 +5,7 @@ models, grant data/runtime authority, auto-select a pair or launch training.
 """
 from dataclasses import dataclass, asdict
 from math import isfinite
-from ...contracts import (ModelRef, DatasetManifest, EvaluationProtocol, SelectionReceipt,
+from ...contracts import (ModelRef, ProviderModelRef, model_subject_digest, DatasetManifest, EvaluationProtocol, SelectionReceipt,
                           digest, record_identity, require, DIRECTIONS)
 from ...contracts.identity import sha256
 from ...evaluation.directional import Scored, teacher_qualification
@@ -13,19 +13,19 @@ from ...evaluation.directional import Scored, teacher_qualification
 
 @dataclass(frozen=True, slots=True)
 class Candidate:
-    model: ModelRef
+    model: ModelRef | ProviderModelRef
     route_digest: str
     inference_evidence_digest: str | None
     score: Scored | None
     excluded: bool = False
 
     def __post_init__(self):
-        require(isinstance(self.model,ModelRef),"model reference required")
+        require(isinstance(self.model,(ModelRef,ProviderModelRef)),"model reference required")
         sha256(self.route_digest)
         require(type(self.excluded) is bool,"explicit exclusion required")
         if self.inference_evidence_digest is not None:sha256(self.inference_evidence_digest)
         if self.score is not None:
-            require(isinstance(self.score,Scored) and self.score.receipt.model_digest==self.model.content_digest
+            require(isinstance(self.score,Scored) and self.score.receipt.model_digest==model_subject_digest(self.model)
                     and self.score.report["route_digest"]==self.route_digest,"candidate score subject mismatch")
 
     @property
@@ -99,8 +99,8 @@ def assess_pairs(candidates,dev,protocol,policy,*,data_evidence_digest=None,
     pairs=[]
     for t in (c for c in eligible if c.model.role=="teacher"):
         for s in (c for c in eligible if c.model.role=="student"):
-            if t.model.content_digest==s.model.content_digest:continue
-            selection=SelectionReceipt(dev.namespace,t.model.content_digest,s.model.content_digest,
+            if model_subject_digest(t.model)==model_subject_digest(s.model):continue
+            selection=SelectionReceipt(dev.namespace,model_subject_digest(t.model),model_subject_digest(s.model),
                 protocol.protocol_digest,digest({"teacher":t.route_digest,"student":s.route_digest}),dev.manifest_digest)
             try:
                 q,report=teacher_qualification(t.score,s.score,selection,min_margin=policy.min_margin,
