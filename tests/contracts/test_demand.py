@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 from pathlib import Path
 import json
 from xmodel_ext.contracts import teacher_assisted_lora
-from xmodel_ext.contracts.demand import derive_requirements,derive_proposal,templates
+from xmodel_ext.contracts.demand import derive_requirements,derive_proposal,templates,requirement_catalog
 from xmodel_ext.contracts.studio import plan_goal
 from xmodel_ext.data.generation.builder import DatasetBuilder
 from xmodel_ext.data.generation.deepseek import DeepSeekAdapter
@@ -50,4 +50,7 @@ class DemandTests(unittest.TestCase):
         with self.assertRaises(ValueError):derive_proposal(p,domain="docs",preset="instruction",directions=[None])
         with self.assertRaises(ValueError):derive_requirements(teacher_assisted_lora(),domain="d",preset="translation",directions=["zh-my","zh-my"])
         self.assertEqual(len(templates()),2)
+        catalog={r["purpose"]:r for r in requirement_catalog()}
+        self.assertEqual(catalog["preference"]["generation"],"NOT_IMPLEMENTED_DF03")
+        self.assertEqual(catalog["independent_reference"]["generation"],"NOT_ALLOWED_BY_FACTORY")
 if __name__=="__main__":unittest.main()

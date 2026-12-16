@@ -14,6 +14,17 @@ PRESETS={
     "instruction":{"schema":"instruction","domain":"领域问答","brief":"Produce grounded, self-contained synthetic task examples. Include concise correct responses and explicit uncertainty where appropriate.",
                    "strata":[("common","高频任务与常见问题",32),("domain","专业知识与领域操作",16),("hard","复杂条件、歧义及错误前提",8)]}
 }
+def requirement_catalog():
+    """Describe supported planning roles without promising an execution route."""
+    return [
+        {"purpose":"supervision","role":"FIT","schema":["translation","instruction"],"generation":"CANDIDATE_ONLY"},
+        {"purpose":"preference","role":"FIT","schema":["prompt_chosen_rejected"],"generation":"NOT_IMPLEMENTED_DF03"},
+        {"purpose":"calibration","role":"FIT","schema":["representative_inputs"],"generation":"EXISTING_INPUTS_ONLY"},
+        {"purpose":"evaluation_reference","role":"DEV_SELECTION","schema":["task_reference"],"generation":"NOT_ALLOWED_BY_FACTORY"},
+        {"purpose":"retention","role":"RETENTION","schema":["task_reference"],"generation":"NOT_ALLOWED_BY_FACTORY"},
+        {"purpose":"independent_reference","role":"INDEPENDENT_EVAL","schema":["task_reference"],"generation":"NOT_ALLOWED_BY_FACTORY"},
+    ]
+
 def templates():
     return [{"id":k,"schema":v["schema"],"domain":v["domain"],"brief":v["brief"],"strata":[{"id":s,"description":d,"target_groups":n} for s,d,n in v["strata"]]} for k,v in PRESETS.items()]
 

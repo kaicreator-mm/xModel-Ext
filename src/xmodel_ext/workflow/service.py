@@ -101,8 +101,8 @@ class ApplicationService:
 
     def demand_templates(self,project_id):
         self.store.project(project_id)
-        from ..contracts.demand import templates
-        return {"templates":templates(),"training_authorized":False}
+        from ..contracts.demand import templates,requirement_catalog
+        return {"templates":templates(),"requirements":requirement_catalog(),"training_authorized":False}
 
     def derive_demand(self,project_id,domain,preset,directions,scale=1,brief=None,proposal=None,recipe_raw=None):
         self.store.project(project_id)
