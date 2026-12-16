@@ -132,3 +132,10 @@ test("demand factory and bounded batch window endpoint contracts",async()=>{
  assert.equal(calls[1][0],"/api/v1/projects/p/dataset-builder/d1/window");
  assert.deepEqual(JSON.parse(calls[1][1].body),{start:2,max_batches:3,approved:true});
 });
+
+test("studio proposal is not executable",async()=>{
+ const r={proposal_id:"p",state:"PROPOSAL_ONLY",runnable:false,training_authorized:false,steps:[{runnable:false}],data_requirements:[]};
+ const c=toolClient(async(url,init)=>{assert.equal(url,"/api/v1/projects/p/studio/proposal");return Response.json(r)});
+ assert.deepEqual(await c.studioProposal("p",{domain:"translation",goals:["domain_quality"]}),r);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...r,runnable:true})).studioProposal("p",{}),/范围/);
+});

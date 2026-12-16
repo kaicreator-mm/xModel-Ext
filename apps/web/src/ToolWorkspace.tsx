@@ -13,6 +13,14 @@ function text(x:unknown){return typeof x==="string"?x:JSON.stringify(x)??"未知
 export function ToolWorkspace({project,page,client}:{project:string;page:string;client:ToolClient}){
   const [path,setPath]=useState("");
   const [role,setRole]=useState<string|undefined>();
+  const [studioDomain,setStudioDomain]=useState("");
+  const [studioGoals,setStudioGoals]=useState<string[]>(["domain_quality"]);
+  const [studioTeacher,setStudioTeacher]=useState("deepseek-flash");
+  const [studioBase,setStudioBase]=useState<number|null>(null);
+  const [studioTarget,setStudioTarget]=useState<number|null>(null);
+  const [studioSize,setStudioSize]=useState<number|null>(null);
+  const [studioMemory,setStudioMemory]=useState<number|null>(null);
+  const [studioProposal,setStudioProposal]=useState<Record<string,unknown>|null>(null);
   const [builderInput,setBuilderInput]=useState({domain:"",brief:"",schema_type:"translation",direction:"zh-my",count:10,batch_size:4,max_tokens:2048});
   const [builder,setBuilder]=useState<Record<string,unknown>|null>(null);
   const [builderId,setBuilderId]=useState(()=>sessionStorage.getItem("xmodel.builder."+project)??"");
@@ -198,6 +206,22 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
         {searchResult&&<><Typography.Text>匹配 {text(searchResult.matched_rows)} 条（最多展示 5 个不同场景组）</Typography.Text>
         <Table size="small" rowKey={r=>text(r.id)} dataSource={Array.isArray(searchResult.results)?searchResult.results:[]} pagination={false} scroll={{x:600}} columns={[{title:"源文本",dataIndex:"source"},{title:"参考文本",dataIndex:"target"},{title:"相似分数",dataIndex:"score"}]}/>
         <details><summary>检索身份与来源记录</summary><Json value={searchResult}/></details></>}
+      </Space>
+    </Card>}
+    {page==="recipes"&&<Card title="Small Model Specialization Studio · 目标规划">
+      <Alert type="info" message="规则优先推荐路线；仅生成规划，不加载模型、不调用教师、不授权执行。实际资源与模型兼容性需验证。"/>
+      <Space direction="vertical" style={{width:"100%",marginTop:12}}>
+        <Input aria-label="特化领域" value={studioDomain} placeholder="领域或任务，如中缅翻译" maxLength={120} disabled={running} onChange={e=>{setStudioDomain(e.target.value);setStudioProposal(null)}}/>
+        <Checkbox.Group value={studioGoals} disabled={running} onChange={v=>{setStudioGoals(v as string[]);setStudioProposal(null)}} options={[{label:"增强领域能力",value:"domain_quality"},{label:"减少参数量",value:"parameter_reduction"},{label:"减少部署体积",value:"deployment_size"}]}/>
+        <Space wrap>教师 <Select value={studioTeacher} disabled={running} onChange={v=>{setStudioTeacher(v);setStudioProposal(null)}} options={[{label:"DeepSeek Flash",value:"deepseek-flash"},{label:"本地教师",value:"local"},{label:"不使用教师",value:"none"}]}/></Space>
+        <Row gutter={[12,12]}>
+          <Col xs={12} md={6}>原始参数（百万）<InputNumber min={1} value={studioBase} onChange={v=>{setStudioBase(v);setStudioProposal(null)}} disabled={running} style={{width:"100%"}}/></Col>
+          <Col xs={12} md={6}>目标参数（百万）<InputNumber min={1} value={studioTarget} onChange={v=>{setStudioTarget(v);setStudioProposal(null)}} disabled={running} style={{width:"100%"}}/></Col>
+          <Col xs={12} md={6}>部署体积（MiB）<InputNumber min={1} value={studioSize} onChange={v=>{setStudioSize(v);setStudioProposal(null)}} disabled={running} style={{width:"100%"}}/></Col>
+          <Col xs={12} md={6}>可用内存/显存（MiB）<InputNumber min={1} value={studioMemory} onChange={v=>{setStudioMemory(v);setStudioProposal(null)}} disabled={running} style={{width:"100%"}}/></Col>
+        </Row>
+        <Button type="primary" disabled={running||!studioDomain.trim()||studioGoals.length===0} onClick={()=>action("studio-proposal",async()=>setStudioProposal(await client.studioProposal(project,{domain:studioDomain.trim(),goals:studioGoals,teacher:studioTeacher,base_parameters:studioBase===null?null:Math.round(studioBase*1e6),target_parameters:studioTarget===null?null:Math.round(studioTarget*1e6),target_bytes:studioSize===null?null:Math.round(studioSize*1048576),available_bytes:studioMemory===null?null:Math.round(studioMemory*1048576)})))}>规划特化路线</Button>
+        {studioProposal&&<><Table size="small" rowKey="index" dataSource={Array.isArray(studioProposal.steps)?studioProposal.steps:[]} pagination={false} columns={[{title:"方法",dataIndex:"method"},{title:"类别",dataIndex:"family"},{title:"状态",dataIndex:"state"}]}/><details open><summary>数据需求及前置条件</summary><Json value={studioProposal}/></details></>}
       </Space>
     </Card>}
     {(page==="recipes"||page==="runs")&&<Card title="特化配方与工程运行计划">
