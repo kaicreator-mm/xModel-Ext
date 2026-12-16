@@ -1,0 +1,196 @@
+{
+  "schema": "xmodel-ext.toolchain-dag.v1",
+  "version": "0.1.0",
+  "revision": "R4.4",
+  "product": "Teacher-driven Dataset Factory",
+  "status": "PROPOSED_REVIEW_PENDING",
+  "tracking_issue": 73,
+  "parent_issue": 1,
+  "base_commit": "bb5e2cb8734a6819084a93244f6460c3d0a1fa55",
+  "inherited_r4_3": {
+    "completed": 33,
+    "total": 33,
+    "parent_completed": 16,
+    "parent_total": 16,
+    "pr": 72
+  },
+  "original_formal_completed": 10,
+  "original_formal_nodes": 16,
+  "node_count": 10,
+  "edge_count": 15,
+  "toolchain_completed": 0,
+  "topological_layers": [
+    [
+      "DF07",
+      "DF08.1"
+    ],
+    [
+      "DF08.2"
+    ],
+    [
+      "DF08.3"
+    ],
+    [
+      "DF09"
+    ],
+    [
+      "DF10"
+    ],
+    [
+      "DF11"
+    ],
+    [
+      "DF12"
+    ],
+    [
+      "DF13"
+    ],
+    [
+      "DF14"
+    ]
+  ],
+  "nodes": [
+    {
+      "id": "DF07",
+      "title": "HF Datasets unified processing and typed text assets",
+      "depends_on": [],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "PROPOSED",
+      "review_policy": "required",
+      "write_scope": "src/xmodel_ext/data/processing; schema/registry integration boundary",
+      "acceptance": "Native Dataset/Features map/filter/select/concatenate/interleave and Arrow/Parquet round trip; source, schema, row/family identity and original roles preserved; group-aware deterministic split rejects cross-role collision; v1 import remains readable; actual translation and instruction plus corpus/calibration/preference/reward/eval schema tests."
+    },
+    {
+      "id": "DF08.1",
+      "title": "Teacher Model SDK and capability contract",
+      "depends_on": [],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "PROPOSED",
+      "review_policy": "required",
+      "write_scope": "src/xmodel_ext/teacher; existing identity/generation compatibility",
+      "acceptance": "Reuse ModelRef/ProviderModelRef/GenerationRequest and adapters; no provider string in task/method logic; exact identity/request/route binding, supported capabilities, explicit unknown/unsupported, typed result; existing local and hosted contract regression; two injected providers, mismatched route, unsupported logits rejected."
+    },
+    {
+      "id": "DF08.2",
+      "title": "Default DeepSeek Provider and bounded batch executor",
+      "depends_on": [
+        "DF08.1"
+      ],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "PROPOSED",
+      "review_policy": "recommended",
+      "write_scope": "teacher/provider binding and existing builder state",
+      "acceptance": "Reuse DeepSeek transport and local route; explicit model configuration, bounded sequential default with optional small concurrency, durable request/attempt receipt, cache completed only, no silent retry after ambiguous remote send, failure denominator and actual restart recovery; default deepseek-flash, no provider fallback; controlled transport first, actual provider only under existing permitted route."
+    },
+    {
+      "id": "DF08.3",
+      "title": "Teacher Tasks and data generation method pool",
+      "depends_on": [
+        "DF07",
+        "DF08.2"
+      ],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "PROPOSED",
+      "review_policy": "recommended",
+      "write_scope": "data/generation methods; typed processing input",
+      "acceptance": "Structured generation, seed expansion, Self-Instruct/Evol-inspired difficulty, paraphrase, hard cases, response distillation and back-translation; task/provider decoupling, schema validation, bounded preference/reward candidate routes; prompt/seed/provider lineage, actual generated synthetic fixture and invalid-output tests; no claim full paper reproduction."
+    },
+    {
+      "id": "DF09",
+      "title": "Quality, annotation and correction",
+      "depends_on": [
+        "DF07",
+        "DF08.3"
+      ],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "PROPOSED",
+      "review_policy": "recommended",
+      "write_scope": "data/quality and typed teacher tasks",
+      "acceptance": "Reuse rule engine and HF filter/map; exact duplicates/conflicts, bounded lexical near duplicate, deterministic validation, rubric-based teacher semantic assessment, annotation and correction as immutable candidates; keep original, reason, confidence/unknown and reject states; no self-judgment as independent reference; actual bad/duplicate/malformed fixtures and explicit negative case."
+    },
+    {
+      "id": "DF10",
+      "title": "Data selection, sampling and composition",
+      "depends_on": [
+        "DF07",
+        "DF09"
+      ],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "PROPOSED",
+      "review_policy": "recommended",
+      "write_scope": "data/composition",
+      "acceptance": "Use HF APIs, deterministic family-level stratification, quotas, weighted mixture, token/count reporting and retention training vs evaluation separation; DEITA-inspired quality/complexity/diversity selection, optional IFD only where native student/tokenizer and loss valid; no full algorithm equivalence; compare against seeded uniform baseline, replay exact manifest; no test leakage."
+    },
+    {
+      "id": "DF11",
+      "title": "Data Recipe integration with existing executor",
+      "depends_on": [
+        "DF08.3",
+        "DF10"
+      ],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "PROPOSED",
+      "review_policy": "required",
+      "write_scope": "contracts/recipe, workflow service and registered handlers",
+      "acceptance": "Typed source→generate→quality→compose→publish candidate flow through existing RecipeDefinition/run_graph/StateStore; no second engine, validate port roles, exact capability/version map, failure and restart behavior; actual recipe native data artifact and receipts; no automatic training authorization."
+    },
+    {
+      "id": "DF12",
+      "title": "Typed asset versions and experience reuse",
+      "depends_on": [
+        "DF07",
+        "DF09",
+        "DF11"
+      ],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "PROPOSED",
+      "review_policy": "required",
+      "write_scope": "data/registry and experience integration",
+      "acceptance": "Reuse SQLite and immutable content files; typed schemas/views, parent/operation/provider/prompt provenance, exact data bytes and manifest verification, diff/merge/export/reload, project isolation, v1 read compatibility and explicit migration; query useful and failed methods; no historical success as admission."
+    },
+    {
+      "id": "DF13",
+      "title": "Model-feedback-driven data evolution",
+      "depends_on": [
+        "DF11",
+        "DF12"
+      ],
+      "priority": "P0",
+      "resource": "CPU_OR_V100_NATIVE",
+      "state": "PROPOSED",
+      "review_policy": "recommended",
+      "write_scope": "evaluation feedback and existing training adapters",
+      "acceptance": "Actual matched baseline vs selected/augmented data micro-training using existing native SFT/LoRA, fixed student/seed/token budget, DEV-only aggregate gaps, independent evaluation untouched; record quality, retention, token cost and negative results; initial zh-my/my-zh case, reuse prior datasets where valid; no required improvement by fabricated metrics."
+    },
+    {
+      "id": "DF14",
+      "title": "Dataset Studio UI and cumulative engineering acceptance",
+      "depends_on": [
+        "DF13"
+      ],
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "state": "PROPOSED",
+      "review_policy": "recommended",
+      "write_scope": "existing API/React studio and end-to-end tests",
+      "acceptance": "Guided select provider/goal/schema, source/import, preview/generate, inspect quality, compose/version, run data Recipe and consume actual training/evaluation; real browser plus full Python/UI regression; unsupported capabilities visibly disabled; original application/release gates unchanged."
+    }
+  ],
+  "activation": "Required scoped Product Review and subsequent exact Product Freeze; L2 compatibility evidence and freeze before implementation. Candidate DAG not executable until activated.",
+  "scope_rules": [
+    "Text-first only; no PDF/Office/image/audio/video pipeline or general ETL.",
+    "DeepSeek Flash default provider, not business-code dependency; reuse current local adapter; compatible API extension only with verified endpoint and exact model identity.",
+    "HF Datasets 5.2.0 and Arrow/Parquet; no new heavy framework, no parallel runtime/scheduler.",
+    "No paid external calls or data transmission without explicit permitted route; no secret values in artifacts. Controlled transport and real native local fixtures distinguished from live remote.",
+    "FIT/DEV_SELECTION/INDEPENDENT_EVAL/RETENTION roles, family isolation, immutable data/teacher/recipe identity; independent and retention evaluation never feed generation.",
+    "Original R4.1 application and release qualification untouched. All attempts experienced; negative outcomes retained."
+  ]
+}
