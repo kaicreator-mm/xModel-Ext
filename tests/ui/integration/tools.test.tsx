@@ -153,3 +153,10 @@ test("model inspector metadata never authorizes native execution",async()=>{
  assert.deepEqual(await c.modelStructure("p","/models/m",null),r);
  await assert.rejects(()=>toolClient(async()=>Response.json({...r,methods:[{runnable:true}]})).modelStructure("p","/models/m",null),/范围/);
 });
+
+test("local mapping and knowledge routes retain candidate boundaries",async()=>{
+ const r={scope:"LOCAL_FIT_CANDIDATE",source_sha256:"d",data_admission:"UNKNOWN",training_authorized:false,candidate_path:"/candidate.jsonl",candidate_sha256:"e"};
+ const c=toolClient(async(url)=>{assert.equal(url,"/api/v1/projects/p/data/convert");return Response.json(r)});
+ assert.deepEqual(await c.intake("p","convert",{}),r);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...r,training_authorized:true})).intake("p","map",{}),/范围/);
+});

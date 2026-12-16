@@ -42,10 +42,34 @@ class ApplicationService:
         self.store.project(project_id)
         return register_local(self.asset(path))
 
+    def _candidate_source(self,project_id,path):
+        self.store.project(project_id)
+        p=Path(path).expanduser().resolve(strict=True)
+        root=self.root/"dataset-candidates"/project_id
+        if p.parent==root and p.suffix==".jsonl" and len(p.stem)==64:return p
+        return self.asset(path)
+
+    def data_columns(self,project_id,path):
+        from ..data.intake import describe
+        return describe(self._candidate_source(project_id,path))
+
+    def data_map(self,project_id,path,**options):
+        from ..data.intake import mapped
+        return mapped(self._candidate_source(project_id,path),**options)[0]
+
+    def data_convert(self,project_id,path,**options):
+        from ..data.intake import convert
+        return convert(self._candidate_source(project_id,path),self.root/"dataset-candidates"/project_id,**options)
+
+    def knowledge_search(self,project_id,path,query,limit=5):
+        self.store.project(project_id)
+        from ..data.knowledge import search_document
+        return search_document(self.asset(path),query,limit)
+
     def data_preview(self,project_id,path,role=None,limit=20):
         self.store.project(project_id)
         # Only explicitly chosen approved local file. No background corpus discovery.
-        inventory=import_jsonl(self.asset(path),namespace_id="application")
+        inventory=import_jsonl(self._candidate_source(project_id,path),namespace_id="application")
         return {"preview":preview(inventory,role,limit),"report":inventory["report"],
                 "duplicates":inventory["duplicates"],"groups":inventory["groups"],
                 "data_admission":"UNKNOWN"}
@@ -65,7 +89,7 @@ class ApplicationService:
         from ..data.generation.builder import configured_teacher
         adapter,enabled=configured_teacher()
         builder=self._dataset_builder(project_id)
-        existing=self.asset(existing_path) if existing_path else None
+        existing=self._candidate_source(project_id,existing_path) if existing_path else None
         r=builder.plan_demand(project_id,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing)
         return {**r,"remote_configured":enabled}
 
@@ -97,7 +121,7 @@ class ApplicationService:
     def data_search(self,project_id,path,query,direction,limit=5,exclude_group=None):
         self.store.project(project_id)
         from ..data.retrieval import search_fit
-        return search_fit(self.asset(path),query,direction,limit=limit,exclude_group=exclude_group)
+        return search_fit(self._candidate_source(project_id,path),query,direction,limit=limit,exclude_group=exclude_group)
 
     def demand_templates(self,project_id):
         self.store.project(project_id)
