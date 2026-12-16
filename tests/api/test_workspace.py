@@ -71,3 +71,26 @@ class WorkspaceTests(unittest.TestCase):
         row["role"]="RETENTION";f.write_text(json.dumps(row)+"\n")
         self.assertEqual(self.client.post(url,json=body).status_code,400)
         self.assertEqual(self.client.post(url,json={**body,"path":str(self.root)}).status_code,400)
+
+    def test_dataset_builder_no_model_runtime(self):
+        from unittest.mock import patch
+        from xmodel_ext.data.generation.deepseek import DeepSeekAdapter
+        p=self.project();calls=[]
+        def send(key,body,timeout):
+            calls.append(body)
+            return {"id":"test-response","model":"deepseek-flash","choices":[{"finish_reason":"stop","message":{"role":"assistant","content":json.dumps([{"source":"医院","target":"ဆေးရုံ"}])}}]}
+        teacher=DeepSeekAdapter(api_key="controlled-only",allow_remote=True,send=send)
+        base=f"/api/v1/projects/{p}/dataset-builder"
+        payload=dict(domain="travel",brief="synthetic translation",schema_type="translation",direction="zh-my",count=1,batch_size=1,max_tokens=512)
+        with patch("xmodel_ext.data.generation.builder.configured_teacher",return_value=(teacher,True)):
+            plan=self.client.post(base+"/plan",json=payload)
+            self.assertEqual(plan.status_code,200,plan.text)
+            pid=plan.json()["plan_id"];self.assertEqual(calls,[])
+            self.assertEqual(self.client.post(base+"/"+pid+"/advance",json={"index":0,"approved":False}).status_code,400)
+            result=self.client.post(base+"/"+pid+"/advance",json={"index":0,"approved":True})
+            self.assertEqual(result.status_code,200,result.text)
+            self.assertEqual(result.json()["accepted"],1)
+            self.assertEqual(self.client.get(base+"/"+pid).json()["accepted"],1)
+            self.assertEqual(self.client.get(base+"/"+pid+"/export").json()["rows"],1)
+            self.client.post(base+"/"+pid+"/advance",json={"index":0,"approved":True})
+            self.assertEqual(len(calls),1)

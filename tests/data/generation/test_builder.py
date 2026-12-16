@@ -46,6 +46,14 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(self.run_batch(p,0)["batches"][0]["state"],"FAILED")
         self.assertEqual(self.run_batch(p,1)["accepted"],1)
         self.assertEqual(json.loads(self.builder.export("p",p)["jsonl"])["instruction"],"Summarize")
+    def test_conflicting_input_and_partial_preview(self):
+        p=self.plan(count=2)["plan_id"]
+        self.responses=[json.dumps([dict(source="same",target="one"),dict(source="same",target="two")])]
+        r=self.run_batch(p,0)
+        self.assertEqual(r["accepted"],1)
+        self.assertEqual(r["batches"][0]["state"],"PARTIAL")
+        self.assertEqual(r["preview"][0]["target"],"one")
+        self.assertIn("conflicting supervision",r["batches"][0]["rejected"][0]["reason"])
     def test_inflight_never_replayed(self):
         p=self.plan()["plan_id"]
         with self.builder._db() as db:db.execute("UPDATE batches SET state='IN_FLIGHT' WHERE plan=? AND idx=0",(p,))

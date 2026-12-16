@@ -92,10 +92,11 @@ class DatasetBuilder:
         batches=[{"index":r["idx"],"state":r["state"],"accepted":len(loads(r["rows"])) if r["rows"] else 0,
                   "rejected":loads(r["rejected"]) if r["rejected"] else [],
                   "receipt":loads(r["receipt"]) if r["receipt"] else None} for r in records]
+        preview=[item for r in records if r["rows"] for item in loads(r["rows"])][:5]
         pending=[b["index"] for b in batches if b["state"]=="PENDING"]
         in_flight=any(b["state"]=="IN_FLIGHT" for b in batches)
         return {"plan_id":plan,"scope":"SYNTHETIC_FIT_CANDIDATE","spec":spec,"batches":batches,
-                "accepted":sum(b["accepted"] for b in batches),"next_batch":pending[0] if pending and not in_flight else None,
+                "accepted":sum(b["accepted"] for b in batches),"preview":preview,"next_batch":pending[0] if pending and not in_flight else None,
                 "state":"IN_FLIGHT" if in_flight else "PENDING" if pending else "FINISHED",
                 "data_admission":"UNKNOWN","training_authorized":False}
 
@@ -132,6 +133,7 @@ class DatasetBuilder:
             fields=("source","target") if spec["schema"]=="translation" else ("instruction","input","output")
             def key(row):return tuple(normalized(row[x]).casefold() for x in fields)
             seen={key(r) for r in prior}
+            input_keys={key(r)[:-1] for r in prior}
             if result.get("status")!="COMPLETE":
                 rejected.append({"reason":"INCOMPLETE_PROVIDER_RESPONSE","status":result.get("status")})
             else:
@@ -146,7 +148,8 @@ class DatasetBuilder:
                         clean={x:_text(item[x],4096,empty=x=="input") for x in fields}
                         k=key(clean)
                         require(k not in seen,"duplicate")
-                        seen.add(k)
+                        require(k[:-1] not in input_keys,"conflicting supervision for repeated input")
+                        seen.add(k);input_keys.add(k[:-1])
                         rid=plan[:20]+"-"+str(index)+"-"+str(i)
                         row={**clean,"id":rid,"group":rid,"role":"FIT","origin":"synthetic_teacher_candidate",
                              "generation_plan":plan,"generation_batch":index,"provider_receipt_digest":digest(receipt)}
