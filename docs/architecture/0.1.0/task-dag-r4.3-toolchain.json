@@ -66,8 +66,8 @@
       "depends_on": [
         "DF01"
       ],
-      "state": "PARTIAL",
-      "evidence": "PR44/45",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "PR44/45 discovery and FIT retrieval inherited; local JSON/JSONL/CSV field mapping, atomic candidate save/hash revalidation, document retrieval. Actual 4 passed / 1 skipped (PyArrow unavailable) job_01M9Z4KK3E00MV003TDP5DY9YV; frontend build 18/18 job_01M9Z4NN60000QMNPCMX2YEPHB. Parquet native and HTTP/browser verification open, no public corpus download.",
       "deliverable": "HF/OPUS及本地 JSONL/JSON/CSV/Parquet；字段映射、预览、选择导入；FIT 检索与用户选定知识资料",
       "acceptance": "实际小文件导入/统一映射/预览/检索；来源与权限明确；无自动下载"
     },
@@ -269,7 +269,7 @@
       "resource": "CPU_TOOLCHAIN"
     }
   ],
-  "toolchain_completed": 2,
+  "toolchain_completed": 3,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
