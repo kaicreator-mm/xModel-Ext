@@ -181,10 +181,44 @@ class ApplicationService:
         return {"experience":query_experiences(method=method,outcome=outcome),"sdk":extension_catalog(),
                 "runnable":False}
 
-    def studio_experience(self,project_id,domain,goals,**constraints):
+    def studio_experience(self,project_id,domain,goals,*,model_path=None,**constraints):
         from ..contracts.experience import experiences_for_proposal
         proposal=self.studio_proposal(project_id,domain,goals,**constraints)
-        return {"proposal":proposal,"advice":experiences_for_proposal(proposal),"runnable":False}
+        report={"proposal":proposal,"advice":experiences_for_proposal(proposal),"runnable":False}
+        if model_path is not None:
+            from ..contracts.advisor import advise_goal
+            import importlib.util
+            inspection=self.model_structure(project_id,model_path,constraints.get("available_bytes"))
+            if importlib.util.find_spec("torch") is not None:
+                from ..adapters.quantization.backends import backend_matrix
+                backend=backend_matrix()
+            else:
+                backend={"scope":"BACKEND_METADATA_ONLY","cpu_engine":None,"native_runtime":"UNAVAILABLE"}
+            report["model_advice"]=advise_goal(domain,goals,inspection=inspection,backend=backend,
+                                                teacher_available=None,**constraints)
+            report["inspection"]=inspection
+        return report
+
+    def _artifact_index(self,project_id,root):
+        self.store.project(project_id)
+        from ..models.registry.artifacts import ArtifactRegistry
+        return ArtifactRegistry(self.root/"artifact-index.sqlite3",self.asset(root))
+
+    def artifact_catalog(self,project_id,root):
+        return self._artifact_index(project_id,root).catalog(project_id)
+
+    def artifact_register(self,project_id,root,path,kind,**lineage):
+        reg=self._artifact_index(project_id,root)
+        record=reg.register(project_id,self.asset(path),kind,**lineage)
+        return {"scope":"ARTIFACT_REGISTRATION","record":record,"runnable":False}
+
+    def artifact_status(self,project_id,root,asset_id):
+        reg=self._artifact_index(project_id,root)
+        # Enforce selected root also for metadata lookups.
+        require(any(r["asset_id"]==asset_id for r in reg.catalog(project_id)["records"]),
+                "asset outside selected root")
+        return {"scope":"ARTIFACT_STATUS","record":reg.status(project_id,asset_id),
+                "lineage":reg.lineage(project_id,asset_id),"runnable":False}
 
     def method_catalog(self,project_id):
         self.store.project(project_id)

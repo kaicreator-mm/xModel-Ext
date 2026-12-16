@@ -71,6 +71,13 @@ export interface ToolClient {
   preview(project:string,path:string,role?:string):Promise<Record<string,unknown>>;
   deriveDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   studioProposal(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
+  studioExperience(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
+  experienceLibrary(project:string,outcome?:string):Promise<Record<string,unknown>>;
+  methodCatalog(project:string):Promise<Record<string,unknown>>;
+  methodPreflight(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
+  artifactCatalog(project:string,root:string):Promise<Record<string,unknown>>;
+  artifactRegister(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
+  artifactStatus(project:string,root:string,assetId:string):Promise<Record<string,unknown>>;
   datasetFeedback(project:string,plan:string,input:Record<string,unknown>,commit?:boolean):Promise<Record<string,unknown>>;
   datasetDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   datasetWindow(project:string,plan:string,start:number,maxBatches:number):Promise<Record<string,unknown>>;
@@ -168,6 +175,43 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
     studioProposal:async(id,input)=>{
       const r=record(await request(project(id)+"/studio/proposal",input));
       if(r.state!=="PROPOSAL_ONLY"||r.runnable!==false||r.training_authorized!==false||!str(r.proposal_id)||!Array.isArray(r.steps)||!r.steps.every(s=>obj(s)&&s.runnable===false)||!Array.isArray(r.data_requirements))throw Error("特化方案范围无效");
+      return r;
+    },
+    studioExperience:async(id,input)=>{
+      const r=record(await request(project(id)+"/studio/experience-advice",input));
+      const p=r.proposal,a=r.advice,m=r.model_advice;
+      if(r.runnable!==false||!obj(p)||p.state!=="PROPOSAL_ONLY"||p.runnable!==false||p.training_authorized!==false||!str(p.proposal_id)||!Array.isArray(p.steps)||!p.steps.every(s=>obj(s)&&s.runnable===false)||!Array.isArray(p.data_requirements)||!obj(a)||a.scope!=="ADVISORY_EXPERIENCE"||a.proposal_id!==p.proposal_id||a.runnable!==false||a.training_authorized!==false||!Array.isArray(a.records)||!a.records.every(s=>obj(s)&&s.runnable===false))throw Error("经验建议范围无效");
+      if(input.model_path && (!obj(m)||m.runnable!==false||m.training_authorized!==false||!Array.isArray(m.steps)||!m.steps.every(s=>obj(s)&&s.runnable===false)||!obj(r.inspection)||m.inspection_digest!==r.inspection.inspection_digest))throw Error("模型建议范围无效");
+      return r;
+    },
+    experienceLibrary:async(id,outcome)=>{
+      const r=record(await request(project(id)+"/studio/experience"+(outcome?"?outcome="+enc(outcome):"")));
+      if(r.runnable!==false||!obj(r.experience)||r.experience.scope!=="EXPERIENCE_LIBRARY"||r.experience.runnable!==false||!Array.isArray(r.experience.records)||!r.experience.records.every(x=>obj(x)&&x.runnable===false)||!obj(r.sdk)||r.sdk.runnable!==false)throw Error("经验库范围无效");
+      return r;
+    },
+    methodCatalog:async id=>{
+      const r=record(await request(project(id)+"/studio/methods"));
+      if(r.scope!=="METHOD_CATALOG_ONLY"||r.runnable!==false||r.training_authorized!==false||!Array.isArray(r.methods)||!r.methods.every(x=>obj(x)&&x.runnable===false))throw Error("方法目录范围无效");
+      return r;
+    },
+    methodPreflight:async(id,input)=>{
+      const r=record(await request(project(id)+"/studio/method-preflight",input));
+      if(r.scope!=="METHOD_PREFLIGHT_ONLY"||r.runnable!==false||r.training_authorized!==false||!obj(r.method)||r.method.method_id!==input.method_id||!Array.isArray(r.reasons))throw Error("方法预检范围无效");
+      return r;
+    },
+    artifactCatalog:async(id,root)=>{
+      const r=record(await request(project(id)+"/studio/assets?root="+enc(root)));
+      if(r.scope!=="ARTIFACT_CATALOG"||r.runnable!==false||!Array.isArray(r.records)||!r.records.every(x=>obj(x)&&x.runnable===false&&str(x.asset_id)))throw Error("资产目录范围无效");
+      return r;
+    },
+    artifactRegister:async(id,input)=>{
+      const r=record(await request(project(id)+"/studio/assets/register",input));
+      if(r.scope!=="ARTIFACT_REGISTRATION"||r.runnable!==false||!obj(r.record)||!str(r.record.asset_id))throw Error("资产注册范围无效");
+      return r;
+    },
+    artifactStatus:async(id,root,assetId)=>{
+      const r=record(await request(project(id)+"/studio/assets/status",{root,asset_id:assetId}));
+      if(r.scope!=="ARTIFACT_STATUS"||r.runnable!==false||!obj(r.record)||r.record.asset_id!==assetId||r.record.runnable!==false||!Array.isArray(r.lineage))throw Error("资产状态范围无效");
       return r;
     },
     datasetFeedback:async(id,plan,input,commit=false)=>{

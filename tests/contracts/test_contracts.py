@@ -93,9 +93,11 @@ class Contracts(unittest.TestCase):
                 "dev":DatasetManifest(h,"DEV_SELECTION","DEV_SELECTION_EVAL_ONLY","engineering_fixture"),
                 "evaluation_protocol":EvaluationProtocol(h,"DEV_SELECTION"),
                 "selection":SelectionReceipt("engineering_fixture",h,h,h,h,h)}
-        adapters={k:"1" for k in CAPABILITIES}
+        adapters={stage["capability"]:"1" for stage in json.loads(self.recipe.canonical_json)["stages"]}
         args={"max_steps":4,"max_new_tokens":16}
         plan=self.recipe.build_plan("p","engineering_fixture",inputs,adapters,args)
+        with self.assertRaises(ValueError):
+            self.recipe.build_plan("p","engineering_fixture",inputs,{**adapters,"pruning.depth_recovery":"1"},args)
         with self.assertRaises(ValueError):
             self.recipe.build_plan("p","application",inputs,adapters,args)
         with self.assertRaises(ValueError):
@@ -131,7 +133,7 @@ class LineageRepair(unittest.TestCase):
             "evaluation_protocol": EvaluationProtocol(h, "DEV_SELECTION"),
             "selection": SelectionReceipt("engineering_fixture", t, h, h, h, h),
         }
-        self.adapters = {k: "1" for k in CAPABILITIES}
+        self.adapters = {stage["capability"]: "1" for stage in self.raw["stages"]}
         self.args = {"max_steps": 4, "max_new_tokens": 16}
 
     def stage(self, sid):
