@@ -13,7 +13,7 @@ def _linear_paths(model):
     import torch
     return {n for n,m in model.named_modules() if n.startswith("model.layers.") and isinstance(m,torch.nn.Linear)}
 
-def export_int8_cpu(model,tokenizer,path):
+def export_int8_cpu(model,tokenizer,path,*,quantized_modules=None):
     import torch
     from torch.ao.quantization import quantize_dynamic
     from safetensors.torch import save_file
@@ -24,7 +24,10 @@ def export_int8_cpu(model,tokenizer,path):
     require(torch.backends.quantized.engine=="x86","x86 native backend required")
     require(all(p.device.type=="cpu" and p.dtype==torch.float32 for p in model.parameters()),"CPU FP32 required")
     require(all(torch.isfinite(p).all().item() for p in model.parameters()),"nonfinite base")
-    targets=_linear_paths(model);require(bool(targets),"no quantization targets")
+    available=_linear_paths(model)
+    require(quantized_modules is None or type(quantized_modules) is tuple and len(set(quantized_modules))==len(quantized_modules),"invalid quantization module list")
+    targets=available if quantized_modules is None else set(quantized_modules)
+    require(bool(targets) and targets<=available,"unsupported quantization targets")
     before=(_parameter_digest(model,True),_parameter_digest(model,False))
     mode=model.training
     try:
@@ -71,8 +74,9 @@ def reload_int8_cpu(path,expected_digest):
     cfg=Qwen3Config.from_pretrained(path,local_files_only=True)
     require(cfg.model_type=="qwen3" and not getattr(cfg,"quantization_config",None),"unsupported config")
     with torch.random.fork_rng(devices=[]):base=Qwen3ForCausalLM(cfg).cpu().eval()
-    targets=_linear_paths(base); rows=meta["modules"]
-    require(len(rows)==len(targets) and {r["module"] for r in rows}==targets,"quant target drift")
+    available=_linear_paths(base); rows=meta["modules"]
+    targets={r["module"] for r in rows}
+    require(bool(targets) and len(rows)==len(targets) and targets<=available,"quant target drift")
     state=base.state_dict();tensors=load_file(str(path/"packed.safetensors"),device="cpu")
     expected=set();skip=set()
     modules=dict(base.named_modules())
