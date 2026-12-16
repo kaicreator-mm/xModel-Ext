@@ -216,8 +216,8 @@
         "ST05",
         "DF01"
       ],
-      "state": "OPEN",
-      "evidence": "existing capability catalog",
+      "state": "PARTIAL",
+      "evidence": "Initial pure goal planner + UI; job_01M9Z2VBDQ00FVGXBA2RBP1TA4 3/3, job_01M9Z2XG16007VV73H4P6BPXHR frontend build/15 tests; inspector and native capability evidence not connected.",
       "deliverable": "按目标、基础模型、教师可用性、资源与评价差距，规则优先推荐可解释的组合 Recipe；用户确认，生成数据需求；推荐与可执行资格分离。",
       "acceptance": "覆盖领域增强、参数减少、部署体积降低、组合目标；无法执行的后端明确原因，不静默替换或执行。",
       "priority": "P0",

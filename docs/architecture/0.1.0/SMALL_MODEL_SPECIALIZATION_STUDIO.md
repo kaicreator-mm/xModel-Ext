@@ -31,9 +31,14 @@ Owner-approved product objective: easy, extensible small-model specialization, l
 - ST04 量化工具适配 — dependencies: DF01; OPEN
 - UX01 统一 Recipe、易用 UI 与平台验收 — dependencies: DF05, DF06, ST01, ST02, ST03, ST04, ST06, EV01, AR01, EX01; OPEN
 - ST05 Model Inspector：模型结构与可特化性分析 — dependencies: inherited baseline; PARTIAL
-- ST06 Specialization Advisor：目标分析与方法推荐 — dependencies: ST05, DF01; OPEN
+- ST06 Specialization Advisor：目标分析与方法推荐 — dependencies: ST05, DF01; PARTIAL
 - EV01 Evaluation Lab：统一评价、实验比较与反馈 — dependencies: DF01; PARTIAL
 - AR01 Model & Artifact Registry：资产交付与复用 — dependencies: DF06, ST05; PARTIAL
 - EX01 Method & Adapter SDK / Experience Library — dependencies: ST01, ST02, ST03, ST04, EV01, AR01; PARTIAL
 
 16 nodes, 31 edges, 7 layers. UX01 is the integrated engineering gate; Z01 retains original V01 plus UX01. No added full design review. Track actual evidence and blockers in #48.
+
+## Initial implementation evidence
+- `contracts/studio.py`: deterministic goal proposal, canonical ordered methods, teacher selection, numeric target checks, data needs and explicit non-runnable status; `/studio/proposal` and Recipe page entry. It does not replace the executable RecipeDefinition or claim native capability.
+- Actual 3/3 planner tests and service/API compilation: job_01M9Z2VBDQ00FVGXBA2RBP1TA4. Actual frontend production build and 15/15 tests: job_01M9Z2XG16007VV73H4P6BPXHR. Existing bundle-size warning retained.
+- ST06 remains PARTIAL. Inspector, actual backend capability results, concrete dataset needs and executable recipe binding still to be integrated. HTTP service runtime test not executed (FastAPI absent on jump host). No actual model/GPU/paid provider call. Planner uses user-declared numbers, not measured model parameters; calibration needs described as FIT representative inputs, not a new admitted evaluation role.
