@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {QualityPanel} from "./QualityPanel.tsx";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
 import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput} from "./api.ts";
 
@@ -12,6 +13,7 @@ function Json({value}:{value:unknown}){return <pre className="result-json">{JSON
 function text(x:unknown){return typeof x==="string"?x:JSON.stringify(x)??"未知"}
 export function ToolWorkspace({project,page,client}:{project:string;page:string;client:ToolClient}){
   const [path,setPath]=useState("");
+  const [qualitySchema,setQualitySchema]=useState("translation");
   const [intakePath,setIntakePath]=useState("");
   const [intakeSchema,setIntakeSchema]=useState("translation");
   const [intakeDirection,setIntakeDirection]=useState("zh-my");
@@ -234,6 +236,10 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       <Button disabled={running||!knowledgePath.trim()||!knowledgeQuery.trim()} onClick={()=>action("knowledge-search",async()=>setKnowledgeReport(await client.intake(project,"knowledge-search",{path:knowledgePath.trim(),query:knowledgeQuery})))}>检索知识片段</Button>
       {knowledgeReport&&<Table size="small" rowKey="chunk_id" dataSource={Array.isArray(knowledgeReport.results)?knowledgeReport.results:[]} pagination={false} columns={[{title:"知识片段",dataIndex:"text"},{title:"位置",dataIndex:"start"},{title:"相似度",dataIndex:"score"}]}/>}</Space>
     </Card>}
+    {page==="data"&&<Card title="FIT 数据质量">
+      <Space wrap><Select value={qualitySchema} onChange={setQualitySchema} disabled={running} options={[{value:"translation",label:"翻译"},{value:"instruction",label:"指令问答"}]}/><Typography.Text type="secondary">使用上方指定的标准化 FIT JSONL 文件</Typography.Text></Space>
+      {path.trim()&&<QualityPanel key={project+":"+path+":"+qualitySchema} project={project} client={client} source={{path:path.trim(),schema_type:qualitySchema}} disabled={running} onSaved={p=>setDemandExisting(p)}/>}
+    </Card>}
     {page==="data"&&<Card title="公开数据源发现">
       <Alert type="info" message="只查询公开元数据；不下载语料、不使用凭据。语言标签、许可与版本是候选信息，不能代替导入和质量核验。"/>
       <Space wrap className="tool-input">
@@ -338,6 +344,8 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
           <Typography.Text>状态：{text(builder.state)} · 已接受 {text(builder.accepted)} 条 · 服务端远程配置 {builder.remote_configured?"已启用":"未启用"}</Typography.Text>
           <Typography.Text type="secondary">执行的是已保存计划；修改上方表单后请重新创建计划。生成结果仍需语义质量检查。</Typography.Text>
           {Array.isArray(builder.preview)&&builder.preview.length>0&&<details open><summary>实际候选预览（最多 5 条）</summary><Json value={builder.preview}/></details>}
+          {Number(builder.accepted)>0&&<QualityPanel key={project+":"+String(builder.plan_id)+":"+String(builder.accepted)} project={project} client={client} source={{plan_id:String(builder.plan_id),schema_type:String((builder.spec as Record<string,unknown>)?.schema)}} disabled={running} onSaved={p=>setDemandExisting(p)}/>}
+
           {Array.isArray(builder.coverage)&&<Table size="small" rowKey="id" dataSource={builder.coverage} pagination={false} scroll={{x:650}} columns={[{title:"需求",dataIndex:"id"},{title:"目标",dataIndex:"target_groups"},{title:"已有",dataIndex:"existing_groups"},{title:"计划新增",dataIndex:"planned"},{title:"已生成",dataIndex:"generated_candidates"},{title:"剩余缺口",dataIndex:"remaining_gap"}]}/>}
           <Space>每次执行批次 <InputNumber min={1} max={4} disabled={running} value={windowSize} onChange={v=>{setWindowSize(v??1);setBuilderApproved(false)}}/></Space>
           <Checkbox checked={builderApproved} disabled={running||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onChange={e=>setBuilderApproved(e.target.checked)}>确认执行最多 {windowSize} 批 DeepSeek 请求（可能产生费用，含已选择的上下文时将发送对应片段）</Checkbox>

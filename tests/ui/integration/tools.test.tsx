@@ -166,3 +166,10 @@ test("composed generation methods are explicit plan inputs",async()=>{
  const c=toolClient(async(url,init)=>{assert.equal(url,"/api/v1/projects/p/dataset-builder/demand");const b=JSON.parse(String(init?.body));assert.deepEqual(b.methods,["seed_expand","hard_cases"]);assert.equal(b.include_context,true);return Response.json(r)});
  await c.datasetDemand("p",{methods:["seed_expand","hard_cases"],include_context:true,seed_path:"/fit.jsonl"});
 });
+
+test("quality reports preserve candidate-only scope",async()=>{
+ const r={scope:"FIT_QUALITY_CANDIDATE",report_id:"r",state:"SCREENED",training_authorized:false,data_admission:"UNKNOWN",semantic_quality:"NOT_EVALUATED",findings:[],review_preview:[]};
+ const c=toolClient(async(url)=>{assert.equal(url,"/api/v1/projects/p/data/quality");return Response.json(r)});
+ assert.deepEqual(await c.quality("p",{path:"/fit.jsonl",schema_type:"translation"}),r);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...r,semantic_quality:"PASS"})).quality("p",{}),/范围/);
+});
