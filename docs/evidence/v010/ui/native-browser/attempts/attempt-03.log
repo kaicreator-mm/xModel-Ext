@@ -1,0 +1,85 @@
+Traceback (most recent call last):
+  File "D:\xDev\xModel-Ext\xModel-Ext-tV010-U02-k3\tests\ui\integration\native_browser_smoke.py", line 102, in <module>
+    if __name__=="__main__":main()
+                            ~~~~^^
+  File "D:\xDev\xModel-Ext\xModel-Ext-tV010-U02-k3\tests\ui\integration\native_browser_smoke.py", line 38, in main
+    expect(page.get_by_text("暂无项目",exact=True)).to_be_visible()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "D:\xDev\_tmp\xmodel-ext-v010-r4-2-u02-native-browser-validation\browser-venv\Lib\site-packages\playwright\sync_api\_generated.py", line 15028, in to_be_visible
+    self._sync(
+    ~~~~~~~~~~^
+        self._impl_obj.to_be_visible(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            timeout=to_milliseconds(timeout), visible=visible
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        )
+        ^
+    )
+    ^
+  File "D:\xDev\_tmp\xmodel-ext-v010-r4-2-u02-native-browser-validation\browser-venv\Lib\site-packages\playwright\_impl\_sync_base.py", line 125, in _sync
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "D:\xDev\_tmp\xmodel-ext-v010-r4-2-u02-native-browser-validation\browser-venv\Lib\site-packages\playwright\_impl\assertions.py", line 869, in to_be_visible
+    await self._expect_impl(
+    ...<5 lines>...
+    )
+  File "D:\xDev\_tmp\xmodel-ext-v010-r4-2-u02-native-browser-validation\browser-venv\Lib\site-packages\playwright\_impl\assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+    ~~~~~~~~~~~~~~~~~~~~~^
+        AssertionError(
+        ^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        self._is_soft,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "D:\xDev\_tmp\xmodel-ext-v010-r4-2-u02-native-browser-validation\browser-venv\Lib\site-packages\playwright\_impl\_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to be visible
+Actual value: None
+Error: element(s) not found
+Call log:
+  - Expect "to_be_visible" get_by_text("暂无项目", exact=True) with timeout 5000ms
+  - waiting for get_by_text("暂无项目", exact=True)
+
+Aria snapshot:
+- complementary:
+  - strong: xModel-Ext
+  - text: 0.1.0 · 模型特化平台
+  - menu:
+    - menuitem "项目工作区"
+    - menuitem "模型库"
+    - menuitem "数据管理"
+    - menuitem "教师生成"
+    - menuitem "特化配方"
+    - menuitem "运行管理"
+    - menuitem "评价与对比"
+    - menuitem "产物与经验"
+  - text: 本地优先 · 不自动下载模型
+- banner:
+  - strong: 工作区
+  - combobox "当前项目"
+  - text: 选择项目 服务已连接
+  - button "刷 新"
+- main:
+  - heading "项目工作区" [level=2]
+  - text: 创建或打开本地特化项目 当前项目 尚未选择项目 计算资源 可用 CPU local service lease; native workflow qualification pending 未知 GPU selected route not qualified 已有项目
+  - table:
+    - rowgroup:
+      - row "名称 领域 操作":
+        - columnheader "名称"
+        - columnheader "领域"
+        - columnheader "操作"
+    - rowgroup:
+      - row "native-ui-85b79b28 synthetic engineering fixture 打开":
+        - cell "native-ui-85b79b28"
+        - cell "synthetic engineering fixture"
+        - cell "打开":
+          - button "打开"
+  - text: 创建项目 * 项目名称
+  - textbox "* 项目名称" [required]
+  - text: "* 特化领域"
+  - textbox "* 特化领域" [required]:
+    - /placeholder: 例如：中缅翻译
+  - button "创建项目"
+  - text: 仅通过应用服务创建；不会自动获取模型或开始训练。 未测量的质量、训练进度和资源数据保持未知。

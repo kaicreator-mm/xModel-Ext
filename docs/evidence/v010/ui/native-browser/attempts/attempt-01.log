@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "D:\xDev\xModel-Ext\xModel-Ext-tV010-U02-k3\tests\ui\integration\native_browser_smoke.py", line 102, in <module>
+    if __name__=="__main__":main()
+                            ~~~~^^
+  File "D:\xDev\xModel-Ext\xModel-Ext-tV010-U02-k3\tests\ui\integration\native_browser_smoke.py", line 51, in main
+    assert empty.value.status==200 and empty.value.json()["records"]==[]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

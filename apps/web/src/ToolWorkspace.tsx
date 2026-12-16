@@ -68,7 +68,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       <Space.Compact block className="tool-input"><Input aria-label="模型目录" value={path} onChange={e=>setPath(e.target.value)} placeholder="服务端已授权模型目录"/>
       <Button type="primary" disabled={!path.trim()||running} loading={busy==="scan"} onClick={()=>action("scan",async()=>setAsset(await client.scan(project,path.trim())))}>扫描目录</Button>
       <Button disabled={!path.trim()||running} onClick={()=>action("inspect",async()=>setAsset(await client.scan(project,path.trim(),true)))}>检查单个模型</Button></Space.Compact>
-      {asset&&(records.length?<Table size="small" rowKey={(_,i)=>String(i)} dataSource={records} pagination={false} columns={[
+      {asset&&(records.length?<Table size="small" rowKey={(r)=>text(r.model_id)} dataSource={records} pagination={false} columns={[
         {title:"模型",render:(_,r)=>text(r.model_id)},{title:"来源",render:(_,r)=>text(r.source)},{title:"兼容状态",render:(_,r)=>text(r.capability)}]}/>:<Empty description={Array.isArray(asset.records)?"目录中没有发现模型":"单模型检查结果"}/>)}
       {asset&&<details><summary>完整实际元数据及错误</summary><Json value={asset}/></details>}
     </Card>}
@@ -77,7 +77,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       <Row gutter={12} className="tool-input"><Col flex="auto"><Input aria-label="数据文件" value={path} onChange={e=>setPath(e.target.value)} placeholder="服务端已授权 JSONL 文件"/></Col>
       <Col><Select aria-label="数据角色" allowClear placeholder="全部角色" style={{width:160}} value={role} onChange={setRole} options={["FIT","DEV_SELECTION","INDEPENDENT_EVAL","RETENTION"].map(x=>({value:x,label:x}))}/></Col>
       <Col><Button type="primary" disabled={!path.trim()||running} loading={busy==="preview"} onClick={()=>action("preview",async()=>setAsset(await client.preview(project,path.trim(),role)))}>预览数据</Button></Col></Row>
-      {asset&&<><Typography.Text>实际匹配 {preview?.total??"未知"} 条，最多预览 20 条</Typography.Text><Table size="small" rowKey={(_,i)=>String(i)} dataSource={preview?.rows??[]} pagination={false} scroll={{x:700}} columns={[
+      {asset&&<><Typography.Text>实际匹配 {preview?.total??"未知"} 条，最多预览 20 条</Typography.Text><Table size="small" rowKey={(r)=>text(r.id)} dataSource={preview?.rows??[]} pagination={false} scroll={{x:700}} columns={[
         {title:"角色",dataIndex:"role"},{title:"方向",dataIndex:"direction"},{title:"输入",dataIndex:"source"},{title:"参考",dataIndex:"target"}]}/>
         <details><summary>结构检查、分组与重复报告</summary><Json value={asset}/></details></>}
     </Card>}
