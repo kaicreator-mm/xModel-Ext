@@ -30,6 +30,7 @@ def main():
     p.add_argument("--denied-root",required=True)
     p.add_argument("--evidence",required=True)
     p.add_argument("--browser-executable")
+    p.add_argument("--selection",action="store_true",help="exercise explicit M03 native pair selection")
     args=p.parse_args()
     from urllib.parse import urlsplit
     from playwright.sync_api import sync_playwright,expect
@@ -88,6 +89,27 @@ def main():
             expect(page.get_by_text("HTTP 400",exact=False).first).to_be_visible()
             page.screenshot(path=str(out/"models-denied.png"),full_page=True)
 
+            selection=None
+            if args.selection:
+                with page.expect_response(lambda r:r.url.endswith("/selection/evaluate"),timeout=120000) as evaluated:
+                    ready_button(page,"实际评价候选模型").click()
+                assessment=evaluated.value.json()
+                assert evaluated.value.status==200 and assessment["state"]=="PAIR_CONFIRMATION_REQUIRED",assessment
+                assert assessment["fixture_only"] and not assessment["training_authorized"]
+                assert len(assessment["evidence"])==2
+                page.get_by_label("候选教师学生组合").click()
+                page.get_by_role("option",name="fixture-teacher → fixture-student").click()
+                expect(page.get_by_role("button",name="确认选型")).to_be_disabled()
+                page.get_by_role("checkbox",name="确认此工程模型组合").check()
+                with page.expect_response(lambda r:r.url.endswith("/selection/confirm")) as chosen:
+                    ready_button(page,"确认选型").click()
+                selection=chosen.value.json()
+                assert chosen.value.status==200 and not selection["application_runnable"],selection
+                expect(page.get_by_text("已确认工程选型",exact=True)).to_be_visible()
+                (out/"selection-assessment.json").write_text(json.dumps(assessment,ensure_ascii=False,indent=2))
+                (out/"selection-confirmation.json").write_text(json.dumps(selection,ensure_ascii=False,indent=2))
+                page.screenshot(path=str(out/"selection.png"),full_page=True)
+
             page.get_by_role("menuitem",name="数据管理").click()
             page.get_by_label("数据文件").fill(args.empty_data)
             with page.expect_response(lambda r:r.url.endswith("/data/preview")) as empty_data:
@@ -113,7 +135,8 @@ def main():
             expect(page.get_by_text("实际配方校验结果")).to_be_visible()
             page.get_by_label("LoRA Rank").fill("2")
             page.get_by_label("训练步数").fill("4")
-            page.get_by_label("生成 Token 上限").fill("3")
+            if not args.selection:
+                page.get_by_label("生成 Token 上限").fill("3")
             page.get_by_label("学习率").fill("0.0002")
             with page.expect_response(lambda r:r.url.endswith("/engineering-fixture/plan"),timeout=120000) as plan_response:
                 ready_button(page,"生成运行计划").click()
@@ -121,7 +144,8 @@ def main():
             assert plan_response.value.status==200 and plan["namespace"]=="engineering_fixture"
             assert plan["application_runnable"] is False and len(plan["stages"])==11
             assert plan["parameters"]["rank"]==2 and plan["parameters"]["max_steps"]==4
-            assert plan["parameters"]["max_new_tokens"]==3 and plan["parameters"]["learning_rate"]==.0002
+            assert plan["parameters"]["max_new_tokens"]==(4 if args.selection else 3) and plan["parameters"]["learning_rate"]==.0002
+            if args.selection:assert plan["selection_id"]==selection["selection_id"]
             start=page.get_by_role("button",name="启动工程验证",exact=True)
             expect(start).to_be_disabled()
             page.get_by_role("checkbox",name="我确认执行微型合成 CPU 工程测试").check()
@@ -166,7 +190,7 @@ def main():
             assert not any("404 (Not Found)" in message for message in console),console
             (out/"receipt.json").write_text(json.dumps({"project":project,"plan":plan,"run":run,
                 "browser":browser.version,"page_errors":events,"console_errors":console,
-                "scope":"engineering_fixture_only","denied_root_http":400,"empty_model_count":0,
+                "scope":"engineering_fixture_only","selection":selection,"denied_root_http":400,"empty_model_count":0,
                 "discovered_models":[r["model_id"] for r in model_records],"empty_data_http":empty_data_status,
                 "data_preview_rows":data.value.json()["preview"]["total"],"viewed_stages":list(reports)},
                 ensure_ascii=False,indent=2))
