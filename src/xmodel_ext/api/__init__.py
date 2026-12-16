@@ -104,6 +104,7 @@ class DatasetFeedback(StrictBody):
 class DatasetRefill(DatasetFeedback):
     expected_feedback:str=Field(min_length=64,max_length=64)
     retry:bool=False
+    stop:bool=False
 
 
 class DatasetWindow(StrictBody):

@@ -81,6 +81,18 @@ def _prepare(builder,db,project,plan,adapter,existing,budget,near_threshold,chec
     public["feedback_id"]=digest({"parent":plan,"record":record})
     return record
 
+def committed_feedback(builder,project,plan,output_root):
+    from ..intake import candidate_asset
+    with builder._db() as db:
+        builder._spec(db,project,plan)
+        prior=db.execute("SELECT * FROM iterations WHERE project=? AND parent=?",(project,plan)).fetchone()
+        if prior is None:return None
+        record=_record(prior)
+    sha=record["effective_sha256"] if record["effective_rows"] else None
+    dest=Path(output_root)/(sha+".jsonl") if sha else None
+    if dest is not None and dest.exists():candidate_asset(dest)
+    return {**record["public"],"committed":True,"candidate_path":str(dest) if dest is not None and dest.exists() else None,"candidate_sha256":sha}
+
 def feedback(builder,project,plan,adapter,*,existing=None,budget=20,near_threshold=.85,check_language=True,repairs=None,expected_source=None):
     with builder._db() as db:
         builder._spec(db,project,plan)
@@ -89,8 +101,8 @@ def feedback(builder,project,plan,adapter,*,existing=None,budget=20,near_thresho
         record=_prepare(builder,db,project,plan,adapter,existing,budget,near_threshold,check_language,repairs,expected_source)
         return {**record["public"],"committed":False}
 
-def commit(builder,project,plan,adapter,output_root,*,expected_feedback,existing=None,budget=20,near_threshold=.85,check_language=True,repairs=None,expected_source=None,retry=False):
-    require(type(retry) is bool,"invalid retry decision")
+def commit(builder,project,plan,adapter,output_root,*,expected_feedback,existing=None,budget=20,near_threshold=.85,check_language=True,repairs=None,expected_source=None,retry=False,stop=False):
+    require(type(retry) is bool and type(stop) is bool and not (retry and stop),"invalid retry/stop decision")
     with builder._db() as db:
         db.execute("BEGIN IMMEDIATE");builder._spec(db,project,plan)
         prior=db.execute("SELECT * FROM iterations WHERE project=? AND parent=?",(project,plan)).fetchone()
@@ -98,7 +110,10 @@ def commit(builder,project,plan,adapter,output_root,*,expected_feedback,existing
         else:record=_prepare(builder,db,project,plan,adapter,existing,budget,near_threshold,check_language,repairs,expected_source)
         public=record["public"]
         require(public["feedback_id"]==expected_feedback,"iteration feedback changed")
-        require(public["state"]!="RETRY_REQUIRED" or retry or prior is not None,"no gap improvement; explicitly choose another round")
+        require(public["state"]!="RETRY_REQUIRED" or retry or stop or prior is not None,"no gap improvement; explicitly choose another round or stop")
+        if prior is None and stop and public["state"]!="TARGET_MET":
+            public.update(state="STOPPED",next_plan_id=None,stop_reason="USER_STOPPED_WITH_REMAINING_GAP")
+            record["child_spec"]=None
         effective=record["effective_rows"]
         if effective:
             dest,sha=publish_rows(effective,output_root)

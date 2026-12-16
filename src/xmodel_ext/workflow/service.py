@@ -113,15 +113,21 @@ class ApplicationService:
         r=builder.plan_demand(project_id,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing,methods=methods,seed_path=seed,knowledge_path=knowledge,knowledge_query=knowledge_query,include_context=include_context)
         return {**r,"remote_configured":enabled}
 
-    def dataset_feedback(self,project_id,plan_id,*,existing_path=None,budget=20,near_threshold=.85,check_language=True,repairs=None,expected_source=None,expected_feedback=None,retry=False):
+    def dataset_feedback(self,project_id,plan_id,*,existing_path=None,budget=20,near_threshold=.85,check_language=True,repairs=None,expected_source=None,expected_feedback=None,retry=False,stop=False):
         from ..data.generation.builder import configured_teacher
-        from ..data.generation.iteration import feedback,commit
+        from ..data.generation.iteration import feedback,commit,committed_feedback
         adapter,enabled=configured_teacher()
         builder=self._dataset_builder(project_id)
+        root=self.root/"dataset-candidates"/project_id
+        saved=committed_feedback(builder,project_id,plan_id,root)
+        if saved is not None:
+            if expected_feedback is None:return saved
+            require(expected_feedback==saved["feedback_id"],"iteration feedback changed")
+            return commit(builder,project_id,plan_id,adapter,root,expected_feedback=expected_feedback,retry=retry,stop=stop)
         existing=self._candidate_source(project_id,existing_path) if existing_path else None
         opts=dict(existing=existing,budget=budget,near_threshold=near_threshold,check_language=check_language,repairs=repairs,expected_source=expected_source)
         if expected_feedback is None:return feedback(builder,project_id,plan_id,adapter,**opts)
-        return commit(builder,project_id,plan_id,adapter,self.root/"dataset-candidates"/project_id,expected_feedback=expected_feedback,retry=retry,**opts)
+        return commit(builder,project_id,plan_id,adapter,self.root/"dataset-candidates"/project_id,expected_feedback=expected_feedback,retry=retry,stop=stop,**opts)
 
     def dataset_window(self,project_id,plan_id,start,max_batches,approved):
         from ..data.generation.builder import configured_teacher

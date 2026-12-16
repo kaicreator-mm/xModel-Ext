@@ -138,4 +138,7 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(review.status_code,200,review.text);self.assertEqual(review.json()["state"],"TARGET_MET")
             result=self.client.post(path+"/refill",json={"expected_feedback":review.json()["feedback_id"]})
             self.assertEqual(result.status_code,200,result.text);self.assertEqual(result.json()["effective_rows"],1)
+            recovered=self.client.post(path+"/feedback",json={})
+            self.assertEqual(recovered.status_code,200,recovered.text)
+            self.assertEqual(recovered.json(),result.json())
             self.assertEqual(len(calls),1)

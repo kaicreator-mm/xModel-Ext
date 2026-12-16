@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xmodel_ext.data.generation.builder import DatasetBuilder
 from xmodel_ext.data.generation.deepseek import DeepSeekAdapter
-from xmodel_ext.data.generation.iteration import feedback,commit
+from xmodel_ext.data.generation.iteration import feedback,commit,committed_feedback
 
 class IterationTests(unittest.TestCase):
     def setUp(self):
@@ -40,6 +40,20 @@ class IterationTests(unittest.TestCase):
         r=self.preview(p);self.assertEqual(r["state"],"RETRY_REQUIRED")
         with self.assertRaises(ValueError):self.commit(p,r)
         child=self.commit(p,r,retry=True)["next_plan_id"];self.assertNotEqual(p,child)
+        self.assertEqual(len(self.calls),1)
+    def test_manual_repair_stop_and_recovery(self):
+        p=self.plan(3);self.advance(p,[{"source":"医院","target":"ဆေးရုံ"},{"source":"english noise","target":"english noise"}])
+        r=self.preview(p)
+        repair=[{"row":1,"changes":{"source":"车站","target":"ဘူတာ"}}]
+        with self.assertRaises(ValueError):self.preview(p,repairs=repair)
+        opts=dict(repairs=repair,expected_source=r["quality"]["source_sha256"])
+        fixed=self.preview(p,**opts);self.assertEqual(fixed["effective_rows"],2)
+        saved=self.commit(p,fixed,stop=True,**opts)
+        self.assertEqual(saved["state"],"STOPPED");self.assertIsNone(saved["next_plan_id"])
+        self.assertEqual(saved["remaining_gap"],1)
+        recovered=committed_feedback(self.b,"p",p,self.root/"out")
+        self.assertEqual(recovered,saved)
+        self.assertEqual(self.commit(p,fixed),saved)
         self.assertEqual(len(self.calls),1)
     def test_original_baseline_and_source_binding(self):
         f=self.root/"fit.jsonl";row=dict(id="old",group="old",role="FIT",origin="fixture",direction="zh-my",source="医院",target="ဆေးရုံ",factory_stratum="core")
