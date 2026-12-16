@@ -56,7 +56,9 @@ export type PairCandidate={id:string;model_id:string;role:"teacher"|"student";st
 export type PairOption={teacher:string;student:string;state:string;directional_margin?:Record<string,number>;reasons?:unknown[]};
 export type PairAssessment={assessment_digest:string;namespace:"engineering_fixture";state:string;fixture_only:true;training_authorized:false;max_new_tokens:number;candidates_status:PairCandidate[];pairs:PairOption[];evidence:Record<string,{report:Record<string,unknown>}>};
 export type PairConfirmation={selection_id:string;assessment_digest:string;namespace:"engineering_fixture";application_runnable:false;receipt:Record<string,unknown>};
+export type LocalPreflight={state:"READY_FOR_EXPLICIT_NATIVE_PROBE"|"HOLD";model_id:string;role:"teacher"|"student";native_load:"NOT_RUN";runnable:false;training_authorized:false;estimated_load_bytes:number|null;available_bytes:number|null;registry_digest:string;metadata:Record<string,unknown>};
 export interface ToolClient {
+  preflight(project:string,path:string,role:"teacher"|"student"):Promise<LocalPreflight>;
   assessPair(project:string,tokens:number):Promise<PairAssessment>;
   confirmPair(project:string,assessment:string,teacher:string,student:string):Promise<PairConfirmation>;
   scan(project:string,path:string,inspect?:boolean):Promise<Record<string,unknown>>;
@@ -101,6 +103,11 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
   const project=(id:string)=>"/projects/"+enc(id);
   const run=(id:string)=>"/runs/"+enc(id);
   return {
+    preflight:async(id,path,role)=>{
+      const p=record(await request(project(id)+"/models/preflight",{path,role}));
+      if(!["READY_FOR_EXPLICIT_NATIVE_PROBE","HOLD"].includes(String(p.state))||p.role!==role||p.native_load!=="NOT_RUN"||p.runnable!==false||p.training_authorized!==false||!str(p.registry_digest)||!str(p.model_id)||!obj(p.metadata))throw Error("本地模型预检结果无效");
+      return p as LocalPreflight;
+    },
     assessPair:async(id,tokens)=>{
       const p=record(await request(project(id)+"/selection/evaluate",{max_new_tokens:tokens}));
       if(p.namespace!=="engineering_fixture"||p.fixture_only!==true||p.training_authorized!==false||!str(p.assessment_digest)||p.max_new_tokens!==tokens||!Array.isArray(p.candidates_status)||!Array.isArray(p.pairs)||!obj(p.evidence))throw Error("选型评价范围无效");

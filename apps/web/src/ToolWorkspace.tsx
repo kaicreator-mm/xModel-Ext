@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
-import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation} from "./api.ts";
+import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight} from "./api.ts";
 
 const stagesByPage:Record<string,string[]>={
   generation:["generate","teacher_qualify","match"],
@@ -13,6 +13,9 @@ function text(x:unknown){return typeof x==="string"?x:JSON.stringify(x)??"未知
 export function ToolWorkspace({project,page,client}:{project:string;page:string;client:ToolClient}){
   const [path,setPath]=useState("");
   const [role,setRole]=useState<string|undefined>();
+  const [modelPath,setModelPath]=useState("");
+  const [modelRole,setModelRole]=useState<"teacher"|"student">("student");
+  const [localCheck,setLocalCheck]=useState<LocalPreflight|null>(null);
   const [asset,setAsset]=useState<Record<string,unknown>|null>(null);
   const [recipe,setRecipe]=useState<Record<string,unknown>|null>(null);
   const [raw,setRaw]=useState("");
@@ -79,6 +82,19 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       {asset&&(records.length?<Table size="small" rowKey={(r)=>text(r.model_id)} dataSource={records} pagination={false} columns={[
         {title:"模型",render:(_,r)=>text(r.model_id)},{title:"来源",render:(_,r)=>text(r.source)},{title:"兼容状态",render:(_,r)=>text(r.capability)}]}/>:<Empty description={Array.isArray(asset.records)?"目录中没有发现模型":"单模型检查结果"}/>)}
       {asset&&<details><summary>完整实际元数据及错误</summary><Json value={asset}/></details>}
+    </Card>}
+    {page==="models"&&<Card title="本地权重 · 原生 CPU 路线预检">
+      <Alert type="info" message="检查已选择的本地 Safetensors 模型及宿主机可用内存。不会加载权重、下载模型或启动训练。"/>
+      <Space wrap className="tool-input">
+        <Input aria-label="预检模型目录" value={modelPath} disabled={running} onChange={e=>{setModelPath(e.target.value);setLocalCheck(null)}} placeholder="单个完整模型目录" style={{width:300}}/>
+        <Select aria-label="预检模型角色" value={modelRole} disabled={running} options={[{label:"学生",value:"student"},{label:"教师",value:"teacher"}]} onChange={v=>{setModelRole(v);setLocalCheck(null)}}/>
+        <Button disabled={!modelPath.trim()||running} loading={busy==="model-preflight"} onClick={()=>action("model-preflight",async()=>{setLocalCheck(null);setLocalCheck(await client.preflight(project,modelPath.trim(),modelRole))})}>CPU 路线预检</Button>
+      </Space>
+      {localCheck&&<><Descriptions size="small" column={1} items={[
+        {key:"state",label:"预检状态",children:localCheck.state==="READY_FOR_EXPLICIT_NATIVE_PROBE"?"可进一步执行实际加载验证":"当前路线不满足预检"},
+        {key:"memory",label:"估算加载内存 / 当前可用内存",children:[localCheck.estimated_load_bytes,localCheck.available_bytes].map(v=>typeof v==="number"?(v/1073741824).toFixed(2)+" GiB":"未知").join(" / ")},
+        {key:"native",label:"实际加载",children:"未执行；不可视为已通过运行资格"}]}/>
+        <details><summary>实际预检信息及限制</summary><Json value={localCheck}/></details></>}
     </Card>}
     {page==="models"&&<Card title="教师 / 学生选型 · 工程验证">
       <Alert type="warning" showIcon message="仅内置合成模型的原生 CPU 比较，不评价本地扫描的预训练模型。" description="方向标签是合成工程分组，不是中缅翻译质量。实际领域数据和模型资格尚待验证。"/>

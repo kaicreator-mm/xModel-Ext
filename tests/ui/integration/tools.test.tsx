@@ -52,3 +52,14 @@ test("selection evidence and explicit confirmed identity bind plan",async()=>{
  await assert.rejects(()=>c.plan("p",{}),/选型绑定/);
  await assert.rejects(()=>toolClient(async()=>Response.json({...assessment,training_authorized:true})).assessPair("p",4),/范围/);
 });
+
+test("local preflight cannot imply loaded or runnable model",async()=>{
+ const body={state:"READY_FOR_EXPLICIT_NATIVE_PROBE",model_id:"local",role:"student",registry_digest:"metadata",native_load:"NOT_RUN",runnable:false,training_authorized:false,estimated_load_bytes:1024,available_bytes:2048,metadata:{}};
+ const c=toolClient(async(url,init)=>{
+   assert.equal(url,"/api/v1/projects/p/models/preflight");
+   assert.deepEqual(JSON.parse(String(init?.body)),{path:"/local",role:"student"});
+   return Response.json(body);
+ });
+ assert.equal((await c.preflight("p","/local","student")).native_load,"NOT_RUN");
+ await assert.rejects(()=>toolClient(async()=>Response.json({...body,runnable:true})).preflight("p","/local","student"),/预检/);
+});

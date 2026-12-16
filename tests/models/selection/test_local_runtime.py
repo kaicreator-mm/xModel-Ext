@@ -30,6 +30,10 @@ class LocalRuntimeMetadataTests(unittest.TestCase):
         with patch("xmodel_ext.models.selection.local_runtime.available_cpu_bytes",return_value=2**30):
             seal=seal_local(self.root,"student",expected_registry_digest=p["registry_digest"])
         self.assertEqual(verify_seal(self.root,seal).role,"student")
+        from xmodel_ext.contracts import digest
+        forged={**seal,"model":{**seal["model"],"content_digest":"a"*64}}
+        forged["seal_digest"]=digest({k:v for k,v in forged.items() if k!="seal_digest"})
+        with self.assertRaises(ValueError):verify_seal(self.root,forged)
         with (self.root/"model.safetensors").open("ab") as f:f.write(b"x")
         with self.assertRaises(ValueError):verify_seal(self.root,seal)
     def test_reject_custom_code_and_symlink(self):

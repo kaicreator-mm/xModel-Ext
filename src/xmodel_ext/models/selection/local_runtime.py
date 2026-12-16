@@ -143,7 +143,10 @@ def verify_seal(path,sealed):
     require(str(root)==sealed["path"],"selected root changed")
     actual={p.name:_sha(p) for p in files}
     require(actual==sealed["assets"],"local model bytes changed")
-    return ModelRef(**sealed["model"])
+    ref=ModelRef(**sealed["model"])
+    require(ref==ModelRef(root.name,digest({k:v for k,v in actual.items() if k not in TOKENIZER_FILES}),
+                          digest({k:v for k,v in actual.items() if k in TOKENIZER_FILES}),ref.role),"sealed model identity mismatch")
+    return ref
 
 
 @contextmanager

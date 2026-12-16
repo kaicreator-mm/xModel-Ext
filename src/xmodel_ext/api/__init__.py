@@ -19,6 +19,10 @@ class LocalPath(StrictBody):
     path:str=Field(min_length=1,max_length=4096)
 
 
+class ModelPreflight(LocalPath):
+    role:str
+
+
 class DataPreview(LocalPath):
     role:str|None=None
     limit:int=Field(default=20,ge=0,le=100)
@@ -96,6 +100,8 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def scan(project_id:str,body:LocalPath):return service.model_scan(project_id,body.path)
     @app.post("/api/v1/projects/{project_id}/models/inspect")
     def inspect(project_id:str,body:LocalPath):return service.model_inspect(project_id,body.path)
+    @app.post("/api/v1/projects/{project_id}/models/preflight")
+    def model_preflight(project_id:str,body:ModelPreflight):return service.model_preflight(project_id,body.path,body.role)
     @app.post("/api/v1/projects/{project_id}/data/preview")
     def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
     @app.get("/api/v1/recipes/default")

@@ -37,3 +37,23 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/v1/projects",data={"name":"x","domain":"x"}).status_code,415)
         self.assertEqual(self.client.post(f"/api/v1/projects/{p}/models/scan",json={"path":str(self.root)}).status_code,400)
         self.assertEqual(self.client.post("/api/v1/projects/unknown/models/scan",json={"path":str(self.assets)}).status_code,404)
+
+    def test_local_cpu_preflight_actual_metadata(self):
+        from unittest.mock import patch
+        import numpy as np
+        from safetensors.numpy import save_file
+        from tokenizers import Tokenizer
+        from tokenizers.models import WordLevel
+        p=self.project();root=self.assets/"local";root.mkdir()
+        (root/"config.json").write_text(json.dumps({"model_type":"gpt2","architectures":["GPT2LMHeadModel"]}))
+        Tokenizer(WordLevel({"[UNK]":0,"hello":1},unk_token="[UNK]")).save(str(root/"tokenizer.json"))
+        save_file({"w":np.ones((2,4),dtype=np.float32)},str(root/"model.safetensors"))
+        url=f"/api/v1/projects/{p}/models/preflight"
+        with patch("xmodel_ext.models.selection.local_runtime.available_cpu_bytes",return_value=2**30):
+            r=self.client.post(url,json={"path":str(root),"role":"student"})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()["state"],"READY_FOR_EXPLICIT_NATIVE_PROBE")
+        self.assertFalse(r.json()["runnable"])
+        self.assertEqual(r.json()["native_load"],"NOT_RUN")
+        self.assertEqual(self.client.post(url,json={"path":str(self.root),"role":"student"}).status_code,400)
+        self.assertEqual(self.client.post(url,json={"path":str(root),"role":"student","available_bytes":2**40}).status_code,422)
