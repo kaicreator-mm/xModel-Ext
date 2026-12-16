@@ -160,8 +160,8 @@
         "ST01.3",
         "ST01.4"
       ],
-      "state": "PARTIAL",
-      "evidence": "既有 G01/T01 及 PR42/46",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Cumulative ST01.1–1.4 native scoped evidence: hosted response vs local logits/hidden states, native hard response/sequence SFT, fixed-sequence masked KL/CE, and TRL native on-policy GKD; exact scope includes explicit unsupported explanation verifier, cross-tokenizer mapping, live provider and GPU/real model quality. Other advanced KD candidate-only. Existing G01/T01 and RecipeDefinition preserved. Aggregate closure, not production qualification. ST01_4_ADVANCED_KD.md.",
       "deliverable": "序列级KD、教师答案/可验证解释；本地可用 logits/token KD 与 TRL DistillationTrainer 或 DistillKit 候选；区分 hosted API 不提供 logits",
       "acceptance": "工具能力契约、兼容检查、原生接口代表性验证，教师响应与 logits 路线区分；不可用后端明确；子任务 P0 代表性原生证据与明确未支持项，P1/P2 不强制全量实现。",
       "kind": "AGGREGATE"
@@ -379,10 +379,10 @@
       ],
       "priority": "P1",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "GKD、feature、progressive、multi-teacher、self-distill 的适用性和插件候选",
       "acceptance": "候选目录与扩展契约；按可用性选一个小实验，不要求全量实现",
-      "evidence": ""
+      "evidence": "Five existing method catalog entries extended with explicit backend/prerequisite contracts. Native TRL 1.18.0 on-policy student generation and divergence, 2 actual updates, frozen teacher, changed student, finite export reload; 4/4 new+inherited tests and staged compileall job_01M9ZM2QR400PPN1E6C88VVP9Z. Generated completions clipped ratio 1.0; no semantic quality claim. Feature/progressive/multi-teacher/self KD candidate-only. Evidence ST01_4_ADVANCED_KD.md."
     },
     {
       "id": "ST02.1",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 12,
+  "toolchain_completed": 14,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
@@ -573,5 +573,5 @@
   ],
   "product": "Small Model Specialization Studio",
   "parent_node_count": 16,
-  "parent_nodes_completed": 7
+  "parent_nodes_completed": 8
 }
