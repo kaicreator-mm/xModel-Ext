@@ -17,3 +17,7 @@ R4.3 / #48. Reuse PR44 CPU FIT retrieval and PR45 HF/OPUS public metadata discov
 6. Actual unavailable optional backends remain visibly unverified, do not install heavy dependencies on the jump host.
 
 DF02 COMPLETE_SCOPED for representative local intake, mapping, save, discovery and retrieval acceptance. Parquet native route, broad document formats, public corpus import and actual HTTP/browser verification are not claimed complete. Native Parquet validation remains open; UX01 real HTTP/browser work pending. R4.3 3/16; original qualification 10/16 unchanged.
+
+## V100 supplementary native verification (2026-12-16)
+- Existing reverse SSH reachable (job_01M9Z513FN00C9HBPWMANSP4C8); GPU observed 13477/16384 MiB, 53% utilization, not disturbed. Default Python and discovered existing venvs did not contain PyArrow/FastAPI/Datasets. Host Python 3.14.4; project requires >=3.12,<3.14. Disk 47 GiB free, 97% used; avoid installing model/large environment.
+- Isolated wheel-only PyArrow 26.0.1 / NumPy 2.5.5 install succeeded on V100 host, job_01M9Z5CCGK00358QSP4SMN2DS7. No GPU or changes to existing environment. Exact DF02 files staged from DF03 implementation head (DF02 unchanged). Actual 5/5 intake tests incl Parquet passed, job_01M9Z5EGYB00P2V92TVWMEABWF, CUDA_VISIBLE_DEVICES empty and single-thread CPU; temp test directory/dependencies removed on exit. This supersedes prior missing-PyArrow skip as native functional evidence, not supported-interpreter/locked runtime qualification. HTTP/browser and exact supported Python remain open for UX01.
