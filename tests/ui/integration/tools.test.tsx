@@ -179,3 +179,10 @@ test("iteration feedback and explicit continuation",async()=>{
  const c=toolClient(async(url,init)=>{assert.equal(url,"/api/v1/projects/p/dataset-builder/p1/refill");assert.equal(JSON.parse(String(init?.body)).expected_feedback,"f");return Response.json(r)});
  assert.deepEqual(await c.datasetFeedback("p","p1",{expected_feedback:"f"},true),r);
 });
+
+test("dataset registry remains candidate only",async()=>{
+ const r={scope:"FIT_DATASET_REGISTRY",versions:[],data_admission:"UNKNOWN",training_authorized:false};
+ const c=toolClient(async(url)=>{assert.equal(url,"/api/v1/projects/p/datasets");return Response.json(r)});
+ assert.deepEqual(await c.datasetRegistry("p",""),r);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...r,training_authorized:true})).datasetRegistry("p",""),/范围/);
+});

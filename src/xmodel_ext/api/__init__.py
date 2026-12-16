@@ -27,6 +27,24 @@ class ModelPreflight(LocalPath):
     role:str
 
 
+class DatasetRegister(StrictBody):
+    name:str=Field(min_length=1,max_length=120)
+    schema_type:str
+    path:str|None=Field(default=None,max_length=4096)
+    plan_id:str|None=Field(default=None,max_length=64)
+    tags:list[str]=Field(default_factory=list,max_length=20)
+    parents:list[str]=Field(default_factory=list,max_length=2)
+
+
+class DatasetPair(StrictBody):
+    left:str=Field(min_length=64,max_length=64)
+    right:str=Field(min_length=64,max_length=64)
+
+
+class DatasetMerge(DatasetPair):
+    tags:list[str]=Field(default_factory=list,max_length=20)
+
+
 class DataMap(LocalPath):
     schema_type:str
     mapping:dict[str,str]
@@ -243,6 +261,24 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.model_structure(project_id,body.path,body.available_bytes)
     @app.post("/api/v1/projects/{project_id}/models/preflight")
     def model_preflight(project_id:str,body:ModelPreflight):return service.model_preflight(project_id,body.path,body.role)
+    @app.get("/api/v1/projects/{project_id}/datasets")
+    def dataset_versions(project_id:str):
+        return service._dataset_registry(project_id).list(project_id)
+    @app.post("/api/v1/projects/{project_id}/datasets/register")
+    def dataset_register(project_id:str,body:DatasetRegister):
+        return service.dataset_register(project_id,body.name,body.schema_type,path=body.path,plan_id=body.plan_id,tags=body.tags,parents=body.parents)
+    @app.post("/api/v1/projects/{project_id}/datasets/diff")
+    def dataset_diff(project_id:str,body:DatasetPair):
+        return service._dataset_registry(project_id).diff(project_id,body.left,body.right)
+    @app.post("/api/v1/projects/{project_id}/datasets/merge")
+    def dataset_merge(project_id:str,body:DatasetMerge):
+        return service._dataset_registry(project_id).merge(project_id,body.left,body.right,tags=body.tags)
+    @app.get("/api/v1/projects/{project_id}/datasets/{version_id}")
+    def dataset_version(project_id:str,version_id:str):
+        return service._dataset_registry(project_id).get(project_id,version_id)
+    @app.get("/api/v1/projects/{project_id}/datasets/{version_id}/export")
+    def dataset_version_export(project_id:str,version_id:str,view:str="full"):
+        return service._dataset_registry(project_id).export(project_id,version_id,view)
     @app.post("/api/v1/projects/{project_id}/data/columns")
     def data_columns(project_id:str,body:LocalPath):return service.data_columns(project_id,body.path)
     @app.post("/api/v1/projects/{project_id}/data/map")
