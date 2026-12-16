@@ -286,3 +286,21 @@ class ExportReceipt:
     def __post_init__(self):
         namespace(self.namespace)
         for x in (self.model_digest,self.artifact_digest,self.reload_evidence_digest): sha256(x)
+
+@dataclass(frozen=True, slots=True)
+class RecoveryReceipt:
+    """Completed engineering experiment; never an adoption or export grant."""
+    namespace: str
+    base_digest: str
+    candidate_digest: str
+    fit_manifest_digest: str
+    dev_manifest_digest: str
+    retention_manifest_digest: str
+    result_digest: str
+    decision: str
+    schema_version: ClassVar[int] = 1
+    def __post_init__(self):
+        namespace(self.namespace)
+        for x in (self.base_digest,self.candidate_digest,self.fit_manifest_digest,
+                  self.dev_manifest_digest,self.retention_manifest_digest,self.result_digest): sha256(x)
+        require(self.decision in {"CANDIDATE_ONLY","ROLLBACK_TO_BASELINE"},"invalid recovery decision")

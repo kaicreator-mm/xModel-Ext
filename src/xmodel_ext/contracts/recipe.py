@@ -58,9 +58,10 @@ CAPABILITIES = MappingProxyType({x.capability_id:x for x in (
     cap("data.match_supervision","D01",{"raw":port("GeneratedDataset"),"fit":FIT,"protocol":PROTOCOL},{"reference":MATCH_REF,"teacher":MATCH_TEACH,"budget":BUDGET}),
     cap("training.lora_sft","T01",{"student":STUDENT,"data":port("DatasetManifest","FIT"),"budget":BUDGET},{"model":ARTIFACT,"receipt":TRAIN},{"rank":"integer","learning_rate":"number","max_steps":"integer"}),
     cap("evaluation.compare","E01",{"base":REPORT,"teacher":REPORT,"reference":REPORT,"candidate":REPORT,"reference_training":TRAIN,"candidate_training":TRAIN,"budget":BUDGET},{"report":COMP}),
+    cap("pruning.depth_recovery","ST03.4",{"student":STUDENT,"fit":FIT,"dev":port("DatasetManifest","DEV_SELECTION","DEV_CORPUS_TEXT"),"retention":port("DatasetManifest","RETENTION","RETENTION_CORPUS_TEXT")},{"receipt":port("RecoveryReceipt")},{"keep_layer":"integer","max_steps":"integer","learning_rate":"number","max_length":"integer"}),
     cap("model.export_reload","T01",{"model":ARTIFACT,"comparison":COMP},{"artifact":ARTIFACT,"receipt":port("ExportReceipt")}),
 )})
-GROUP = MappingProxyType({"evaluation":"METRIC","generation":"GEN","data":"DATA","training":"SFT","model":"SFT"})
+GROUP = MappingProxyType({"evaluation":"METRIC","generation":"GEN","data":"DATA","training":"SFT","model":"SFT","pruning":"PRUNE"})
 INPUT_TYPES = {"ModelRef","ProviderModelRef", "DatasetManifest", "EvaluationProtocol", "SelectionReceipt"}
 @dataclass(frozen=True, slots=True)
 class AdapterSupport:
@@ -138,6 +139,10 @@ def native_parameter(name,value):
         require(type(value) is int and 1<=value<=64, "rank out of range")
     elif name=="learning_rate":
         require(numeric(value,"number") and value>0, "learning rate must be positive")
+    elif name=="keep_layer":
+        require(type(value) is int and 0<=value<=4095,"layer index out of range")
+    elif name=="max_length":
+        require(type(value) is int and 8<=value<=4096,"length out of range")
     elif name in {"max_steps","max_new_tokens"}:
         require(type(value) is int and value>=1, "positive integer required")
     else:

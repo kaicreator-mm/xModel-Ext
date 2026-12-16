@@ -194,8 +194,8 @@
         "ST03.3",
         "ST03.4"
       ],
-      "state": "OPEN",
-      "evidence": "既有能力目录候选",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Cumulative scoped ST03.1–3.4: FIT importance and MoE routing, actual Dense depth and MoE expert physical reconstruction, native export/reload and actual typed Recipe recovery with negative rollback receipt. Other width/head/shared expert/search/sparse methods candidate-only. No target-model quality or universal architecture claim. Evidence R43_ST034_ST044_POOL_CLOSEOUT.md.",
       "deliverable": "结构化深度/宽度/专家裁剪优先；ModelOpt 或兼容替代；模型结构、校准集、物理参数变化、导出与重载接口；不宣称已支持目标模型",
       "acceptance": "至少一条可用原生工具实际小型结构剪枝或明确后端阻塞；参数实测、导出重载；目标模型资格单列；子任务 P0 代表性原生证据与明确未支持项，P1/P2 不强制全量实现。",
       "kind": "AGGREGATE"
@@ -211,8 +211,8 @@
         "ST04.3",
         "ST04.4"
       ],
-      "state": "OPEN",
-      "evidence": "既有能力目录候选",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Cumulative scoped ST04.1–4.4: native CPU INT8 and GGUF tensor Q8/Q4 probes, actual tiny Qwen3 INT8 artifact and reload, FIT-sensitive mixed FP32/INT8 actual exports and comparison, native Linear QAT witness plus advanced candidates. V100 SM70 observed; GPU quantization, full model INT4/GGUF runtime, actual QLoRA, torchao/ModelOpt/LLM Compressor and advanced full-model routes unqualified. Evidence R43_ST034_ST044_POOL_CLOSEOUT.md.",
       "deliverable": "LLM Compressor 或 llama.cpp 等成熟实现；PTQ 及校准、格式、位宽、后端兼容、体积/质量/重载；V100能力检查",
       "acceptance": "至少一条可用原生工具实际小型量化或明确后端阻塞；格式/体积/重载实际验证；不宣称未测硬件兼容；子任务 P0 代表性原生证据与明确未支持项，P1/P2 不强制全量实现。",
       "kind": "AGGREGATE"
@@ -491,10 +491,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "PARTIAL",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "迭代裁剪→KD/SFT→评价与回滚；联合 depth-width、稀疏和结构搜索为候选",
       "acceptance": "真实小型组合 Recipe 证据与基线/参数/保留评价；不得用 mask 冒充物理压缩",
-      "evidence": "PARTIAL: actual native Dense depth 2->1, Full SFT two updates, parameter count preserved 37408, baseline/pruned/recovered domain and retention NLL/PPL measured on separate declared text partitions. Actual ROLLBACK_TO_BASELINE because domain remains worse; baseline weights unchanged. Existing RecipeDefinition has no physical pruning/SFT-recovery typed composition route, so formal Recipe execution witness remains outstanding; do not close ST03 aggregate. Synthetic two-token evaluations only. Evidence R43_ST034_ST043_ST06_BATCH.md."
+      "evidence": "Existing RecipeDefinition and run_graph with typed pruning.depth_recovery capability and RecoveryReceipt (receipt-only, no automatic ModelArtifact output); server-owned local fixture inputs, native 74432->37408 prune, 2 SFT updates, separated domain/retention evaluation, actual ROLLBACK_TO_BASELINE; StateStore lease and durable stage receipt verified, baseline preserved. Native composed capability (single stage); general application API/UI integration remains UX01. Actual job_01M9ZQ89KA00TZSY942K3TQ3QC. Evidence R43_ST034_ST044_POOL_CLOSEOUT.md."
     },
     {
       "id": "ST04.1",
@@ -546,13 +546,13 @@
       ],
       "priority": "P1",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "AutoRound、SmoothQuant、QAT、KV cache、2/3-bit 候选",
       "acceptance": "扩展契约、实际支持探查，选一条适用验证；未验证不执行",
-      "evidence": ""
+      "evidence": "Five advanced method extension contracts and actual installed backend inventory; native x86 Linear QAT fake-quant 2 AdamW updates, loss 1.013308->0.785452, INT8 conversion and finite native forward, 2048->512 weight payload bytes; not language-model QAT. AutoRound/SmoothQuant/KV/2-3-bit candidate-only; missing dependencies explicit. Job_01M9ZQ89KA00TZSY942K3TQ3QC. Evidence R43_ST034_ST044_POOL_CLOSEOUT.md."
     }
   ],
-  "toolchain_completed": 27,
+  "toolchain_completed": 31,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
@@ -573,5 +573,5 @@
   ],
   "product": "Small Model Specialization Studio",
   "parent_node_count": 16,
-  "parent_nodes_completed": 12
+  "parent_nodes_completed": 14
 }
