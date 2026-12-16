@@ -28,6 +28,21 @@ class DataPreview(LocalPath):
     limit:int=Field(default=20,ge=0,le=100)
 
 
+class DatasetPlan(StrictBody):
+    domain:str=Field(min_length=1,max_length=120)
+    brief:str=Field(min_length=1,max_length=3000)
+    schema_type:str
+    direction:str|None=None
+    count:int=Field(default=10,ge=1,le=80)
+    batch_size:int=Field(default=4,ge=1,le=8)
+    max_tokens:int=Field(default=2048,ge=256,le=4096)
+
+
+class DatasetAdvance(StrictBody):
+    index:int=Field(ge=0)
+    approved:bool=False
+
+
 class SourceDiscovery(StrictBody):
     provider:str
     query:str=Field(default="",max_length=128)
@@ -132,6 +147,16 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def model_preflight(project_id:str,body:ModelPreflight):return service.model_preflight(project_id,body.path,body.role)
     @app.post("/api/v1/projects/{project_id}/data/preview")
     def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
+    @app.post("/api/v1/projects/{project_id}/dataset-builder/plan")
+    def dataset_plan(project_id:str,body:DatasetPlan):
+        return service.dataset_plan(project_id,body.domain,body.brief,body.schema_type,body.direction,body.count,body.batch_size,body.max_tokens)
+    @app.get("/api/v1/projects/{project_id}/dataset-builder/{plan_id}")
+    def dataset_status(project_id:str,plan_id:str):return service.dataset_status(project_id,plan_id)
+    @app.post("/api/v1/projects/{project_id}/dataset-builder/{plan_id}/advance")
+    def dataset_advance(project_id:str,plan_id:str,body:DatasetAdvance):
+        return service.dataset_advance(project_id,plan_id,body.index,body.approved)
+    @app.get("/api/v1/projects/{project_id}/dataset-builder/{plan_id}/export")
+    def dataset_export(project_id:str,plan_id:str):return service.dataset_export(project_id,plan_id)
     @app.post("/api/v1/projects/{project_id}/data/discover")
     def discover_data(project_id:str,body:SourceDiscovery):
         return service.discover_data_sources(project_id,body.provider,body.query,body.source,body.target,body.limit)

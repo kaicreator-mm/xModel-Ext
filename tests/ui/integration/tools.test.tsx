@@ -112,3 +112,13 @@ test("public dataset discovery is metadata only",async()=>{
  assert.deepEqual(await c.discoverData("p","opus","","zh","my"),r);
  await assert.rejects(()=>toolClient(async()=>Response.json({...r,download_authorized:true})).discoverData("p","opus","","zh","my"),/范围/);
 });
+
+test("dataset generation is explicit FIT candidate only",async()=>{
+ const r={plan_id:"p1",scope:"SYNTHETIC_FIT_CANDIDATE",data_admission:"UNKNOWN",training_authorized:false};
+ const calls:any[]=[];const c=toolClient(async(url,init)=>{calls.push([url,init]);return Response.json(r)});
+ await c.datasetPlan("p",{domain:"test",brief:"test"});
+ await c.datasetAdvance("p","p1",0);
+ assert.equal(calls[1][0],"/api/v1/projects/p/dataset-builder/p1/advance");
+ assert.deepEqual(JSON.parse(calls[1][1].body),{index:0,approved:true});
+ await assert.rejects(()=>toolClient(async()=>Response.json({...r,training_authorized:true})).datasetStatus("p","p1"),/范围/);
+});

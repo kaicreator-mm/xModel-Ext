@@ -50,6 +50,31 @@ class ApplicationService:
                 "duplicates":inventory["duplicates"],"groups":inventory["groups"],
                 "data_admission":"UNKNOWN"}
 
+    def _dataset_builder(self,project_id):
+        self.store.project(project_id)
+        from ..data.generation.builder import DatasetBuilder
+        return DatasetBuilder(self.root/"dataset-builder.sqlite3")
+
+    def dataset_plan(self,project_id,domain,brief,schema,direction,count,batch_size,max_tokens):
+        from ..data.generation.builder import configured_teacher
+        adapter,enabled=configured_teacher()
+        r=self._dataset_builder(project_id).plan(project_id,domain,brief,schema,direction,count,batch_size,max_tokens,adapter)
+        return {**r,"remote_configured":enabled}
+
+    def dataset_status(self,project_id,plan_id):
+        from ..data.generation.builder import configured_teacher
+        _,enabled=configured_teacher()
+        return {**self._dataset_builder(project_id).status(project_id,plan_id),"remote_configured":enabled}
+
+    def dataset_advance(self,project_id,plan_id,index,approved):
+        from ..data.generation.builder import configured_teacher
+        adapter,enabled=configured_teacher()
+        r=self._dataset_builder(project_id).advance(project_id,plan_id,index,adapter,approved=approved,remote_configured=enabled)
+        return {**r,"remote_configured":enabled}
+
+    def dataset_export(self,project_id,plan_id):
+        return self._dataset_builder(project_id).export(project_id,plan_id)
+
     def discover_data_sources(self,project_id,provider,query="",source="zh",target="my",limit=10):
         self.store.project(project_id)
         from ..data.sources import discover
