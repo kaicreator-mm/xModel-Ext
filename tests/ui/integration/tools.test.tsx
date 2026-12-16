@@ -139,3 +139,10 @@ test("studio proposal is not executable",async()=>{
  assert.deepEqual(await c.studioProposal("p",{domain:"translation",goals:["domain_quality"]}),r);
  await assert.rejects(()=>toolClient(async()=>Response.json({...r,runnable:true})).studioProposal("p",{}),/范围/);
 });
+
+test("recipe-derived demand is not training authority",async()=>{
+ const r={demand_id:"d",state:"DEMAND_ONLY",training_authorized:false,data_admission:"UNKNOWN",requirements:[],generation:null};
+ const c=toolClient(async(url)=>{assert.equal(url,"/api/v1/projects/p/studio/derive-demand");return Response.json(r)});
+ assert.deepEqual(await c.deriveDemand("p",{domain:"docs",preset:"instruction",directions:[null]}),r);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...r,training_authorized:true})).deriveDemand("p",{}),/范围/);
+});

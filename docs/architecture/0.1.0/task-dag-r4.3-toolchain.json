@@ -53,8 +53,8 @@
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
       "depends_on": [],
-      "state": "PARTIAL",
-      "evidence": "PR47",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "PR47 + DF01 recipe-derived demand implementation: actual recipe and two domain/schema cases, zero-gap SQLite plan, 4/4 demand and 6/6 builder tests job_01M9Z3EGQ800PWR7T9YRHRRHYE; frontend build/16 tests job_01M9Z3BTG800ST6KHK3Z33PJE5. Preference generation DF03; live HTTP/UI runtime UX01. No data or training admission.",
       "deliverable": "需求模板、目标场景/难度/任务/语言、已有覆盖与缺口；声明式可复用输入，非特定学生模型；标准训练/偏好/校准需求描述；初始模板与 Recipe 需求绑定。",
       "acceptance": "实际两个领域及两种 schema；零缺口无生成；可从 Recipe 声明派生需求"
     },
@@ -269,7 +269,7 @@
       "resource": "CPU_TOOLCHAIN"
     }
   ],
-  "toolchain_completed": 0,
+  "toolchain_completed": 1,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",

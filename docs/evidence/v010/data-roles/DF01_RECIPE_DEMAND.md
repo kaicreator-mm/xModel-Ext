@@ -1,0 +1,10 @@
+# DF01 — scoped engineering completion
+
+R4.3 / #48. Reuse PR47 gap compiler and SQLite DatasetBuilder; no separate engine. The existing executable RecipeDefinition is parsed and validated, and its DatasetManifest input role/view requirements are extracted. Goal proposals are recomputed and identity checked before deriving a demand. Translation (two directions, 6 strata) and instruction Q&A (3 strata) presets, configurable domain/brief/coverage multiplier. Shared compatible FIT supervision, calibration input needs and DEV/retention/independent references kept distinct. Preference schema is declared but generator explicitly NOT_IMPLEMENTED_DF03. Calibration uses representative FIT inputs, not generated independent evaluation data. No live API or training authorization.
+
+Actual checks:
+- Initial demand 4/4, builder regression 6/6, service/API py_compile: job_01M9Z39J6W00R722R2PK2VMTZ6.
+- Frontend production build and 16/16 tests: job_01M9Z3BTG800ST6KHK3Z33PJE5. Existing bundle-size warning. UI can derive proposal demands and create a saved candidate generation plan without live teacher calls. Test uses controlled API response, not actual browser/HTTP execution.
+- Final demand catalog increment: 4/4 demand and 6/6 builder tests: job_01M9Z3EGQ800PWR7T9YRHRRHYE. Actual builtin RecipeDefinition, two schema/domain fixtures, real SQLite zero-gap and 56-row instruction plan; quant-only avoids supervision generation, tampering rejected. No paid calls, no GPU, no weight access.
+
+Scope disposition: COMPLETE_SCOPED for DF01 contract and planner acceptance. DF03 preference generation, DF04 quality, DF05 iteration, DF06 versioning, native executable recipe/data binding and actual HTTP/browser validation remain downstream. ST05 remains PARTIAL; prior metadata probe can be extended without model loading. Original application qualification and eight AC unchanged. No claim of actual training/evaluation data qualification. Every attempt above recorded; no full independent review repeated.

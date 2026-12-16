@@ -111,6 +111,16 @@ class PairConfirmation(StrictBody):
     approved:bool=False
 
 
+class DemandDerive(StrictBody):
+    domain:str=Field(min_length=1,max_length=120)
+    preset:str
+    directions:list[str|None]=Field(min_length=1,max_length=2)
+    scale:int=Field(default=1,ge=1,le=100)
+    brief:str|None=Field(default=None,max_length=3000)
+    proposal:dict|None=None
+    recipe_raw:str|None=Field(default=None,max_length=1048576)
+
+
 class StudioGoal(StrictBody):
     domain:str=Field(min_length=1,max_length=120)
     goals:list[str]=Field(min_length=1,max_length=3)
@@ -175,6 +185,11 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def model_preflight(project_id:str,body:ModelPreflight):return service.model_preflight(project_id,body.path,body.role)
     @app.post("/api/v1/projects/{project_id}/data/preview")
     def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
+    @app.get("/api/v1/projects/{project_id}/studio/demand-templates")
+    def demand_templates(project_id:str):return service.demand_templates(project_id)
+    @app.post("/api/v1/projects/{project_id}/studio/derive-demand")
+    def derive_demand(project_id:str,body:DemandDerive):
+        return service.derive_demand(project_id,body.domain,body.preset,body.directions,body.scale,body.brief,body.proposal,body.recipe_raw)
     @app.post("/api/v1/projects/{project_id}/studio/proposal")
     def studio_proposal(project_id:str,body:StudioGoal):
         return service.studio_proposal(project_id,body.domain,body.goals,teacher=body.teacher,base_parameters=body.base_parameters,target_parameters=body.target_parameters,target_bytes=body.target_bytes,available_bytes=body.available_bytes)
