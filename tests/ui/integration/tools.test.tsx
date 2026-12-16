@@ -90,3 +90,14 @@ test("hosted DEV plan binds provider identity and explicit confirmation",async()
  for(const wrong of [{...p,teacher:{...teacher,model_id:"deepseek-v4-pro"}},{...p,teacher_route:"local"},{...p,teacher:{...teacher,remote_configured:false}}])
   await assert.rejects(()=>toolClient(async()=>Response.json(wrong)).localDevPlan("p",input),/身份/);
 });
+
+test("FIT search only accepts explicit role and direction",async()=>{
+ const body={role:"FIT",direction:"zh-my",data_admission:"UNKNOWN",training_authorized:false,results:[{id:"a",role:"FIT",direction:"zh-my"}]};
+ const c=toolClient(async(url,init)=>{
+  assert.equal(url,"/api/v1/projects/p/data/search");
+  assert.deepEqual(JSON.parse(String(init?.body)),{path:"/fit.jsonl",query:"医院",direction:"zh-my",limit:5});
+  return Response.json(body);
+ });
+ assert.deepEqual(await c.searchFit("p","/fit.jsonl","医院","zh-my"),body);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...body,results:[{role:"RETENTION",direction:"zh-my"}]})).searchFit("p","/fit.jsonl","医院","zh-my"),/范围/);
+});
