@@ -71,6 +71,7 @@ export interface ToolClient {
   preview(project:string,path:string,role?:string):Promise<Record<string,unknown>>;
   deriveDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   studioProposal(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
+  datasetFeedback(project:string,plan:string,input:Record<string,unknown>,commit?:boolean):Promise<Record<string,unknown>>;
   datasetDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   datasetWindow(project:string,plan:string,start:number,maxBatches:number):Promise<Record<string,unknown>>;
   datasetPlan(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
@@ -166,6 +167,11 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
     studioProposal:async(id,input)=>{
       const r=record(await request(project(id)+"/studio/proposal",input));
       if(r.state!=="PROPOSAL_ONLY"||r.runnable!==false||r.training_authorized!==false||!str(r.proposal_id)||!Array.isArray(r.steps)||!r.steps.every(s=>obj(s)&&s.runnable===false)||!Array.isArray(r.data_requirements))throw Error("特化方案范围无效");
+      return r;
+    },
+    datasetFeedback:async(id,plan,input,commit=false)=>{
+      const r=record(await request(project(id)+"/dataset-builder/"+enc(plan)+(commit?"/refill":"/feedback"),input));
+      if(r.scope!=="FIT_GAP_ITERATION"||r.parent_plan!==plan||r.training_authorized!==false||r.data_admission!=="UNKNOWN"||!str(r.feedback_id)||!Array.isArray(r.coverage)||!["TARGET_MET","NEXT_READY","RETRY_REQUIRED"].includes(String(r.state))||(commit&&r.committed!==true))throw Error("迭代反馈范围无效");
       return r;
     },
     datasetDemand:async(id,input)=>datasetCandidate(await request(project(id)+"/dataset-builder/demand",input)),

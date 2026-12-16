@@ -173,3 +173,9 @@ test("quality reports preserve candidate-only scope",async()=>{
  assert.deepEqual(await c.quality("p",{path:"/fit.jsonl",schema_type:"translation"}),r);
  await assert.rejects(()=>toolClient(async()=>Response.json({...r,semantic_quality:"PASS"})).quality("p",{}),/范围/);
 });
+
+test("iteration feedback and explicit continuation",async()=>{
+ const r={scope:"FIT_GAP_ITERATION",parent_plan:"p1",feedback_id:"f",state:"NEXT_READY",coverage:[],data_admission:"UNKNOWN",training_authorized:false,committed:true};
+ const c=toolClient(async(url,init)=>{assert.equal(url,"/api/v1/projects/p/dataset-builder/p1/refill");assert.equal(JSON.parse(String(init?.body)).expected_feedback,"f");return Response.json(r)});
+ assert.deepEqual(await c.datasetFeedback("p","p1",{expected_feedback:"f"},true),r);
+});

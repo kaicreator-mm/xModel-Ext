@@ -118,3 +118,24 @@ class WorkspaceTests(unittest.TestCase):
         repaired=self.client.post(base+"quality",json={**repair,"expected_source":current["source_sha256"]})
         self.assertEqual(repaired.status_code,200,repaired.text)
         self.assertEqual(repaired.json()["accepted"],1)
+
+    def test_iteration_actual_http(self):
+        from unittest.mock import patch
+        from xmodel_ext.data.generation.deepseek import DeepSeekAdapter
+        p=self.project();calls=[]
+        def send(key,body,timeout):
+            calls.append(body)
+            return {"id":"fixture","model":"deepseek-flash","choices":[{"finish_reason":"stop","message":{"role":"assistant","content":json.dumps([{"source":"医院","target":"ဆေးရုံ"}])}}]}
+        a=DeepSeekAdapter(api_key="controlled",allow_remote=True,send=send)
+        base=f"/api/v1/projects/{p}/dataset-builder"
+        payload=dict(domain="travel",brief="synthetic",schema_type="translation",recipe_ref="sft",strata=[dict(id="core",description="common",direction="zh-my",target_groups=1)],budget=1,batch_size=1,max_tokens=512)
+        with patch("xmodel_ext.data.generation.builder.configured_teacher",return_value=(a,True)):
+            r=self.client.post(base+"/demand",json=payload);self.assertEqual(r.status_code,200,r.text)
+            path=base+"/"+r.json()["plan_id"]
+            self.assertEqual(self.client.post(path+"/feedback",json={}).status_code,400)
+            self.assertEqual(self.client.post(path+"/advance",json={"index":0,"approved":True}).status_code,200)
+            review=self.client.post(path+"/feedback",json={})
+            self.assertEqual(review.status_code,200,review.text);self.assertEqual(review.json()["state"],"TARGET_MET")
+            result=self.client.post(path+"/refill",json={"expected_feedback":review.json()["feedback_id"]})
+            self.assertEqual(result.status_code,200,result.text);self.assertEqual(result.json()["effective_rows"],1)
+            self.assertEqual(len(calls),1)

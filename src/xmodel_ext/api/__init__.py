@@ -92,6 +92,20 @@ class DatasetDemand(StrictBody):
     include_context:bool=False
 
 
+class DatasetFeedback(StrictBody):
+    existing_path:str|None=Field(default=None,max_length=4096)
+    budget:int=Field(default=20,ge=1,le=80)
+    near_threshold:float=Field(default=.85,ge=.7,le=1)
+    check_language:bool=True
+    repairs:list[dict]|None=Field(default=None,max_length=100)
+    expected_source:str|None=Field(default=None,min_length=64,max_length=64)
+
+
+class DatasetRefill(DatasetFeedback):
+    expected_feedback:str=Field(min_length=64,max_length=64)
+    retry:bool=False
+
+
 class DatasetWindow(StrictBody):
     start:int=Field(ge=0)
     max_batches:int=Field(ge=1,le=4)
@@ -261,6 +275,12 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/dataset-builder/demand")
     def dataset_demand(project_id:str,body:DatasetDemand):
         return service.dataset_demand_plan(project_id,body.domain,body.brief,body.schema_type,body.recipe_ref,body.strata,body.budget,body.batch_size,body.max_tokens,body.existing_path,methods=body.methods,seed_path=body.seed_path,knowledge_path=body.knowledge_path,knowledge_query=body.knowledge_query,include_context=body.include_context)
+    @app.post("/api/v1/projects/{project_id}/dataset-builder/{plan_id}/feedback")
+    def dataset_feedback(project_id:str,plan_id:str,body:DatasetFeedback):
+        return service.dataset_feedback(project_id,plan_id,**body.model_dump())
+    @app.post("/api/v1/projects/{project_id}/dataset-builder/{plan_id}/refill")
+    def dataset_refill(project_id:str,plan_id:str,body:DatasetRefill):
+        return service.dataset_feedback(project_id,plan_id,**body.model_dump())
     @app.post("/api/v1/projects/{project_id}/dataset-builder/{plan_id}/window")
     def dataset_window(project_id:str,plan_id:str,body:DatasetWindow):
         return service.dataset_window(project_id,plan_id,body.start,body.max_batches,body.approved)
