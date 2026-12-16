@@ -1,0 +1,19 @@
+
+> @xmodel-ext/web@0.1.0 test
+> tsx --test ../../tests/ui/shell/*.test.tsx ../../tests/ui/integration/*.test.tsx
+
+✔ real service endpoint shapes: plan then explicit idempotent start (27.362676ms)
+✔ actual model/data/stage/cancel endpoint mapping (2.277021ms)
+✔ unknown scope and server errors are never promoted (1.879192ms)
+✔ selection evidence and explicit confirmed identity bind plan (1.627959ms)
+✔ workspace empty and unknown resources are honest (1.611146ms)
+✔ same-origin explicit project creation (30.347993ms)
+✔ offline, HTML and invalid response are not fallback data (1.355131ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 728.356811

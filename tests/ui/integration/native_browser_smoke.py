@@ -97,7 +97,7 @@ def main():
                 assert evaluated.value.status==200 and assessment["state"]=="PAIR_CONFIRMATION_REQUIRED",assessment
                 assert assessment["fixture_only"] and not assessment["training_authorized"]
                 assert len(assessment["evidence"])==2
-                page.get_by_label("候选教师学生组合").click()
+                page.get_by_role("combobox",name="候选教师学生组合").click()
                 page.get_by_role("option",name="fixture-teacher → fixture-student").click()
                 expect(page.get_by_role("button",name="确认选型")).to_be_disabled()
                 page.get_by_role("checkbox",name="确认此工程模型组合").check()

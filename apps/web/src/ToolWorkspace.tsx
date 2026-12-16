@@ -99,7 +99,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
           {title:"状态",dataIndex:"state"},{title:"方向 chrF++ 差值",render:(_,p)=>text(p.directional_margin)}]}/>
         <details><summary>实际原生评价报告、完成率和资源</summary><Json value={assessment.evidence}/></details>
         <Space direction="vertical" style={{width:"100%",marginTop:12}}>
-          <Select aria-label="候选教师学生组合" placeholder="选择可行组合" style={{width:"100%"}} disabled={running||!options.length} value={pair}
+          <Select virtual={false} aria-label="候选教师学生组合" placeholder="选择可行组合" style={{width:"100%"}} disabled={running||!options.length} value={pair}
             options={options.map(p=>({value:p.teacher+":"+p.student,label:candidateName(p.teacher)+" → "+candidateName(p.student)}))}
             onChange={v=>{setPair(v);setPairApproved(false);setConfirmed(null);invalidate()}}/>
           <Checkbox checked={pairApproved} disabled={!chosen||running} onChange={e=>setPairApproved(e.target.checked)}>确认此工程模型组合，仅用于合成 CPU Recipe</Checkbox>

@@ -1,0 +1,42 @@
+Traceback (most recent call last):
+  File "/tmp/xmodel-m03-browser-XAZCRd/repo/tests/ui/integration/native_browser_smoke.py", line 209, in <module>
+    if __name__=="__main__":main()
+                            ^^^^^^
+  File "/tmp/xmodel-m03-browser-XAZCRd/repo/tests/ui/integration/native_browser_smoke.py", line 101, in main
+    page.get_by_role("option",name="fixture-teacher → fixture-student").click()
+  File "/tmp/xmodel-m03-browser-XAZCRd/browser-venv/lib/python3.12/site-packages/playwright/sync_api/_generated.py", line 11227, in click
+    self._sync(
+  File "/tmp/xmodel-m03-browser-XAZCRd/browser-venv/lib/python3.12/site-packages/playwright/_impl/_sync_base.py", line 125, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/tmp/xmodel-m03-browser-XAZCRd/browser-venv/lib/python3.12/site-packages/playwright/_impl/locator.py", line 224, in click
+    return await self._frame.click(
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/xmodel-m03-browser-XAZCRd/browser-venv/lib/python3.12/site-packages/playwright/_impl/frame.py", line 575, in click
+    return await self._channel.click(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/xmodel-m03-browser-XAZCRd/browser-venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py", line 394, in finish
+    raise e from None
+  File "/tmp/xmodel-m03-browser-XAZCRd/browser-venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py", line 353, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/xmodel-m03-browser-XAZCRd/browser-venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py", line 58, in run_async
+    return await func()
+           ^^^^^^^^^^^^
+playwright._impl._errors.TimeoutError: Locator.click: Timeout 120000ms exceeded.
+Call log:
+  - waiting for get_by_role("option", name="fixture-teacher → fixture-student")
+    - locator resolved to <div role="option" aria-selected="false" id="rc_select_1_list_0" aria-label="fixture-teacher → fixture-student">84744b7c82e207cc0559316cb1369f851fccc8e8b09168af3…</div>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not stable
+    - retrying click action
+      - waiting 100ms
+    232 × waiting for element to be visible, enabled and stable
+        - element is not visible
+      - retrying click action
+        - waiting 500ms

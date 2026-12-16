@@ -1,0 +1,4 @@
+baseline_head 7dc460ac06702f6e09792a8c1504493cd8495289
+baseline_tree 21b6e5715caca2abe46311ea8f6e8c39a58145af
+06c42a05be66a1730023418ce3e1a753a966cd49 apps/web/src/ToolWorkspace.tsx
+0efa236dd6b7c90d58dfae5b820a9c1e6c8d374c tests/ui/integration/native_browser_smoke.py

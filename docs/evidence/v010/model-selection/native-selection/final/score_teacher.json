@@ -1,0 +1,130 @@
+{
+  "stage_id": "score_teacher",
+  "receipt": {
+    "bytes": 2663,
+    "path": "stages/score_teacher.json",
+    "receipt_digest": "ca7257e785871a45d323f5f6d1f36d19e64dc7a555dc859aeea04a2172fb2bab",
+    "sha256": "cc9f9e5b43eecfe7823117d1d4768d8013f8afe4f57592b72fe1f699333e28df",
+    "stage_receipt": {
+      "adapter_version": "3906e520f9005478332a78e8f21e302fbd95cc5c1bdfadbad667c0dfec3c4433",
+      "artifact_digests": [
+        "cc9f9e5b43eecfe7823117d1d4768d8013f8afe4f57592b72fe1f699333e28df"
+      ],
+      "namespace": "engineering_fixture",
+      "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+      "stage_id": "score_teacher",
+      "stage_input_digest": "1bfe8bd909744eefeffc188fed6357fd8a3c7436357c72ed544ea43e08a940c8",
+      "status": "COMPLETE",
+      "upstream_receipt_digests": [
+        "c51c50ff311c708f882ce808af0e400903d60259e846364f4913dffadf4c7f58"
+      ]
+    }
+  },
+  "result": {
+    "output_identities": {
+      "report": "500c753d2772d6deee2c1cc29a47c18c2a4081c857220bcb1f62837b29ec54d4"
+    },
+    "outputs": {
+      "report": {
+        "manifest_digest": "c1f3a2c6b90474f21278ff28af3182aaf48ecd2e3d8c60b72eaefa17a7bd61db",
+        "model_digest": "298422b5110231b0f67ff7125b9a8bd9f6ac07080a040eec8c3d78be49a83ef2",
+        "namespace": "engineering_fixture",
+        "protocol_digest": "a422d0d85f04852316111cddb1d5e144f812eb236c4e711265423a9041a19a1b",
+        "result_digest": "e79ab65af733f466d9016c0cebb0b26f84febc4a0c2477e1987decc174467344",
+        "role": "DEV_SELECTION"
+      }
+    },
+    "receipt": {
+      "manifest_digest": "c1f3a2c6b90474f21278ff28af3182aaf48ecd2e3d8c60b72eaefa17a7bd61db",
+      "model_digest": "298422b5110231b0f67ff7125b9a8bd9f6ac07080a040eec8c3d78be49a83ef2",
+      "namespace": "engineering_fixture",
+      "protocol_digest": "a422d0d85f04852316111cddb1d5e144f812eb236c4e711265423a9041a19a1b",
+      "result_digest": "e79ab65af733f466d9016c0cebb0b26f84febc4a0c2477e1987decc174467344",
+      "role": "DEV_SELECTION"
+    },
+    "report": {
+      "authenticity": "DECLARED_NOT_AUTHENTICATED",
+      "controls_digest": "efe8fb5d3e638e1fcf8521f79b3051cce38356cf4bc4f51eaf5599192bfd6176",
+      "data_admission": "UNKNOWN",
+      "directions": {
+        "my-zh": {
+          "adjudicated": 1,
+          "complete": 0,
+          "completion_rate": 0.0,
+          "domain_flags": {},
+          "groups": 1,
+          "n": 1,
+          "raw_chrfpp": 2.3809523809523814,
+          "resources": {
+            "generated_tokens": 4,
+            "latency_ms_total": 5.949950000285753,
+            "latency_n": 1,
+            "peak_n": 0,
+            "peak_vram_bytes": null,
+            "tokens_n": 1
+          },
+          "severe_count": 1,
+          "severe_rate": 1.0,
+          "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+          "status_counts": {
+            "LENGTH": 1
+          },
+          "strict_chrf": 0.0,
+          "strict_chrfpp": 0.0
+        },
+        "zh-my": {
+          "adjudicated": 1,
+          "complete": 0,
+          "completion_rate": 0.0,
+          "domain_flags": {},
+          "groups": 1,
+          "n": 1,
+          "raw_chrfpp": 2.3809523809523814,
+          "resources": {
+            "generated_tokens": 4,
+            "latency_ms_total": 6.123363999904541,
+            "latency_n": 1,
+            "peak_n": 0,
+            "peak_vram_bytes": null,
+            "tokens_n": 1
+          },
+          "severe_count": 1,
+          "severe_rate": 1.0,
+          "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+          "status_counts": {
+            "LENGTH": 1
+          },
+          "strict_chrf": 0.0,
+          "strict_chrfpp": 0.0
+        }
+      },
+      "manifest_digest": "c1f3a2c6b90474f21278ff28af3182aaf48ecd2e3d8c60b72eaefa17a7bd61db",
+      "model_digest": "298422b5110231b0f67ff7125b9a8bd9f6ac07080a040eec8c3d78be49a83ef2",
+      "namespace": "engineering_fixture",
+      "protocol_digest": "a422d0d85f04852316111cddb1d5e144f812eb236c4e711265423a9041a19a1b",
+      "role": "DEV_SELECTION",
+      "route_digest": "75f988d392b44c48d9732efa107e29ad0678363e13e50246bc87aae6e75c1040",
+      "rows": [
+        {
+          "direction": "my-zh",
+          "flags": {},
+          "group": "dev-family-2",
+          "id": "dev-2",
+          "severity": "SEVERE",
+          "status": "LENGTH",
+          "text": "wrong wrong wrong wrong"
+        },
+        {
+          "direction": "zh-my",
+          "flags": {},
+          "group": "dev-family",
+          "id": "dev-1",
+          "severity": "SEVERE",
+          "status": "LENGTH",
+          "text": "wrong wrong wrong wrong"
+        }
+      ],
+      "schema": 1
+    }
+  }
+}
