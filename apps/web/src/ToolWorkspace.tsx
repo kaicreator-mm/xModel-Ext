@@ -16,7 +16,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [modelPath,setModelPath]=useState("");
   const [modelRole,setModelRole]=useState<"teacher"|"student">("student");
   const [localCheck,setLocalCheck]=useState<LocalPreflight|null>(null);
-  const [devInput,setDevInput]=useState<LocalDevInput>({teacher:"",student:"",dev:"",max_new_tokens:64});
+  const [devInput,setDevInput]=useState<LocalDevInput>({teacher:"provider:deepseek-flash",student:"",dev:"",max_new_tokens:64});
   const [devPlan,setDevPlan]=useState<LocalDevPlan|null>(null);
   const [devApproved,setDevApproved]=useState(false);
   const devKey=useRef<string|null>(null);
@@ -112,7 +112,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
         <Button disabled={running||![devInput.teacher,devInput.student,devInput.dev].every(v=>v.trim())} loading={busy==="dev-plan"} onClick={()=>action("dev-plan",async()=>{setDevApproved(false);devKey.current=null;setDevPlan(await client.localDevPlan(project,devInput))})}>预检真实模型对比</Button></Space>
         {devPlan&&<><Typography.Text>预检：{devPlan.state} · {devPlan.dev_rows} 条 / {devPlan.dev_groups} 组</Typography.Text>
         <details><summary>预检及精确计划标识</summary><Json value={devPlan}/></details>
-        <Checkbox checked={devApproved} disabled={running||devPlan.state!=="READY"} onChange={e=>setDevApproved(e.target.checked)}>确认实际推理（仅诊断；远程教师可能产生费用）</Checkbox>
+        <Checkbox checked={devApproved} disabled={running||devPlan.state!=="READY"} onChange={e=>setDevApproved(e.target.checked)}>{devPlan.teacher_route==="hosted"?"确认实际远程教师推理（仅诊断，可能产生费用）":"确认在当前主机实际运行两个 CPU 模型（仅诊断）"}</Checkbox>
         <Button type="primary" disabled={running||!devApproved||devPlan.state!=="READY"} loading={busy==="dev-run"} onClick={()=>action("dev-run",async()=>{devKey.current??=crypto.randomUUID();const r=await client.localDevRun(project,devInput,devPlan.plan_id,devKey.current);remember(r);setResult(null);if(r.state==="COMPLETE")setResult(await client.stage(r.id,"local_dev_diagnostic"));})}>启动真实模型诊断</Button>
         {busy==="dev-run"&&<Alert type="info" message="正在同步执行实际模型推理；返回后显示持久化结果，不模拟实时进度。"/>}</>}
       </Space>
