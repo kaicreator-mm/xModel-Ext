@@ -36,6 +36,15 @@ def evaluate_fixture_candidates(service,project_id,max_new_tokens=4):
         verify_data=lambda m,p,pol,e: m==dev.manifest and p==protocol and pol==policy and e==data_id,
         verify_inference=lambda c: c.identity in evidence and evidence[c.identity]["witness"]==c.inference_evidence_digest,
         verify_score=lambda c,m,p: c.identity in evidence and evidence[c.identity]["receipt"]==record_identity(c.score.receipt))
+    # Preserve the strict teacher floor of the actual fixture Recipe.
+    # The permissive baseline pool cannot turn an incomplete teacher into a pair.
+    td=candidates[0].score.report["directions"]
+    if any(d["completion_rate"]!=1 or d["severe_rate"]!=0 for d in td.values()):
+        for pair in report["pairs"]:
+            if pair["state"]=="CANDIDATE":
+                pair["state"]="NO_MARGIN_OR_FLOOR"
+                pair["reasons"]=[["fixture","STRICT_TEACHER_FLOOR"]]
+        report["state"]="NO_ELIGIBLE_PAIR"
     # Bind actual evaluation evidence into the server-owned assessment identity.
     report.pop("assessment_digest")
     report["evidence"]=evidence

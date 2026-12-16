@@ -47,12 +47,18 @@ export function httpClient(fetcher: typeof fetch = fetch): WorkspaceClient {
   };
 }
 
-export type PlanInput = { raw?: string; overrides?: Record<string,number> };
-export type FixturePlan = {plan_id:string; namespace:"engineering_fixture"; recipe_digest:string; stages:string[]; parameters:Record<string,unknown>; state:"READY"; application_runnable:false};
+export type PlanInput = { raw?: string; overrides?: Record<string,number>; selection_id?:string };
+export type FixturePlan = {plan_id:string; namespace:"engineering_fixture"; recipe_digest:string; stages:string[]; parameters:Record<string,unknown>; state:"READY"; application_runnable:false; selection_id?:string|null};
 export type Stage = {stage_id:string; receipt:Record<string,unknown>};
 export type Run = {id:string; plan_id:string; state:string; detail:string; cancel_requested:number; stages:Stage[]; events:{sequence:number;kind:string;detail:unknown}[]};
 export type StageResult = {stage_id:string; receipt:Record<string,unknown>; result:Record<string,unknown>};
+export type PairCandidate={id:string;model_id:string;role:"teacher"|"student";state:string;reasons:string[]};
+export type PairOption={teacher:string;student:string;state:string;directional_margin?:Record<string,number>;reasons?:unknown[]};
+export type PairAssessment={assessment_digest:string;namespace:"engineering_fixture";state:string;fixture_only:true;training_authorized:false;max_new_tokens:number;candidates_status:PairCandidate[];pairs:PairOption[];evidence:Record<string,{report:Record<string,unknown>}>};
+export type PairConfirmation={selection_id:string;assessment_digest:string;namespace:"engineering_fixture";application_runnable:false;receipt:Record<string,unknown>};
 export interface ToolClient {
+  assessPair(project:string,tokens:number):Promise<PairAssessment>;
+  confirmPair(project:string,assessment:string,teacher:string,student:string):Promise<PairConfirmation>;
   scan(project:string,path:string,inspect?:boolean):Promise<Record<string,unknown>>;
   preview(project:string,path:string,role?:string):Promise<Record<string,unknown>>;
   recipe(raw?:string,revision?:string,overrides?:Record<string,number>):Promise<Record<string,unknown>>;
@@ -95,10 +101,20 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
   const project=(id:string)=>"/projects/"+enc(id);
   const run=(id:string)=>"/runs/"+enc(id);
   return {
+    assessPair:async(id,tokens)=>{
+      const p=record(await request(project(id)+"/selection/evaluate",{max_new_tokens:tokens}));
+      if(p.namespace!=="engineering_fixture"||p.fixture_only!==true||p.training_authorized!==false||!str(p.assessment_digest)||p.max_new_tokens!==tokens||!Array.isArray(p.candidates_status)||!Array.isArray(p.pairs)||!obj(p.evidence))throw Error("选型评价范围无效");
+      return p as PairAssessment;
+    },
+    confirmPair:async(id,assessment,teacher,student)=>{
+      const p=record(await request(project(id)+"/selection/confirm",{assessment_digest:assessment,teacher_id:teacher,student_id:student,approved:true}));
+      if(p.namespace!=="engineering_fixture"||p.application_runnable!==false||p.assessment_digest!==assessment||!str(p.selection_id)||!obj(p.receipt))throw Error("选型确认回执无效");
+      return p as PairConfirmation;
+    },
     scan:async(id,path,inspect=false)=>record(await request(project(id)+"/models/"+(inspect?"inspect":"scan"),{path})),
     preview:async(id,path,role)=>record(await request(project(id)+"/data/preview",{path,role:role||null,limit:20})),
     recipe:async(raw,revision,overrides)=>record(await (raw||revision?request("/recipes/validate",{raw:raw||null,revision:revision||null,overrides:overrides??{}}):request("/recipes/default"))),
-    plan:async(id,input)=>parsePlan(await request(project(id)+"/engineering-fixture/plan",input)),
+    plan:async(id,input)=>{const p=parsePlan(await request(project(id)+"/engineering-fixture/plan",input));if((p.selection_id??undefined)!==input.selection_id)throw Error("运行计划选型绑定不符");return p;},
     start:async(id,input,key,planId)=>parseRun(await request(project(id)+"/engineering-fixture",{...input,request_key:key,expected_plan_id:planId})),
     status:async id=>parseRun(await request(run(id))),
     cancel:async id=>parseRun(await request(run(id)+"/cancel",{})),

@@ -36,3 +36,19 @@ test("unknown scope and server errors are never promoted",async()=>{
  await assert.rejects(()=>unavailable.plan("p",{}),/409.*native CPU runtime unavailable/);
  await assert.rejects(()=>toolClient(async()=>Response.json({...run,state:"FAKE"})).status("run"),/状态/);
 });
+
+test("selection evidence and explicit confirmed identity bind plan",async()=>{
+ const calls:any[]=[];
+ const assessment={assessment_digest:"assessment",namespace:"engineering_fixture",state:"PAIR_CONFIRMATION_REQUIRED",fixture_only:true,training_authorized:false,max_new_tokens:4,candidates_status:[],pairs:[],evidence:{}};
+ const confirmation={selection_id:"sel",assessment_digest:"assessment",namespace:"engineering_fixture",application_runnable:false,receipt:{}};
+ const c=toolClient(async(url,init)=>{
+  calls.push([url,init]);return Response.json(String(url).endsWith("/evaluate")?assessment:String(url).endsWith("/confirm")?confirmation:{...plan,selection_id:"sel"});
+ });
+ assert.equal((await c.assessPair("p",4)).assessment_digest,"assessment");
+ assert.equal((await c.confirmPair("p","assessment","t","s")).selection_id,"sel");
+ assert.equal((await c.plan("p",{selection_id:"sel"})).selection_id,"sel");
+ assert.deepEqual(JSON.parse(calls[1][1].body),{assessment_digest:"assessment",teacher_id:"t",student_id:"s",approved:true});
+ assert.deepEqual(JSON.parse(calls[2][1].body),{selection_id:"sel"});
+ await assert.rejects(()=>c.plan("p",{}),/选型绑定/);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...assessment,training_authorized:true})).assessPair("p",4),/范围/);
+});
