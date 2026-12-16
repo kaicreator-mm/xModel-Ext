@@ -108,7 +108,7 @@ class DeepSeekAdapter:
         except HTTPError as exc:
             # No raw HTTP body, URL, headers or exception text in the receipt.
             return result("FAILED",error="HTTP_"+str(exc.code))
-        except (URLError,SocketTimeout,TimeoutError):
+        except (URLError,SocketTimeout,TimeoutError,OSError):
             return result("FAILED",error="TRANSPORT_ERROR")
         except (ValueError,TypeError,KeyError,UnicodeError,AttributeError):
             return result("FAILED",error="INVALID_PROVIDER_RESPONSE")
