@@ -308,6 +308,12 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.data_quality(project_id,body.schema_type,path=body.path,plan_id=body.plan_id,near_threshold=body.near_threshold,check_language=body.check_language,repairs=body.repairs,expected_report=body.expected_report,expected_source=body.expected_source)
     @app.post("/api/v1/projects/{project_id}/data/preview")
     def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
+    @app.get("/api/v1/projects/{project_id}/studio/experience")
+    def experience_library(project_id:str,method:str|None=None,outcome:str|None=None):
+        return service.experience_library(project_id,method,outcome)
+    @app.post("/api/v1/projects/{project_id}/studio/experience-advice")
+    def experience_advice(project_id:str,body:StudioGoal):
+        return service.studio_experience(project_id,**body.model_dump())
     @app.get("/api/v1/projects/{project_id}/studio/methods")
     def method_catalog(project_id:str):return service.method_catalog(project_id)
     @app.post("/api/v1/projects/{project_id}/studio/method-preflight")

@@ -6,7 +6,9 @@ from xmodel_ext.data.inventory import DataView
 from xmodel_ext.data.registry import DatasetRegistry
 from xmodel_ext.workflow.state import StateStore
 from xmodel_ext.workflow.engine import Value,run_graph
-from xmodel_ext.workflow.recovery import recovery_recipe,recovery_handler,recovery_fit_view,sealed_fixture_ref,CAP,VERSION
+from xmodel_ext.workflow.recovery import recovery_recipe,recovery_fit_view,sealed_fixture_ref,CAP,VERSION
+from xmodel_ext.contracts.extension_sdk import recovery_extension
+from xmodel_ext.workflow.extension_sdk import bind_recovery_fixture
 from xmodel_ext.adapters.quantization.advanced import extension_catalog,probe_qat_cpu
 from test_physical_ptq import fixture
 
@@ -29,7 +31,7 @@ class FinalPoolsTests(unittest.TestCase):
             sr=sealed_fixture_ref(base);records={"student":sr,"fit":fit.manifest,"dev":dev.manifest,"retention":ret.manifest}
             recipe=recovery_recipe();plan=recipe.build_plan(project,ns,records,{CAP:VERSION},{})
             inputs={"student":Value(sr),"fit":Value(fit.manifest),"dev":Value(dev.manifest,dev),"retention":Value(ret.manifest,ret)}
-            handler=recovery_handler(base_path=base,registry=registry,project=project,version_id=data["version_id"],
+            handlers=bind_recovery_fixture(recovery_extension(),ns,base_path=base,registry=registry,project=project,version_id=data["version_id"],
                                       output_root=root/"native",available_bytes=2**30)
             # Explicit server-owned fixture admission; generic service remains unqualified.
             pid=store.save_plan(plan,executable=True);run=store.start(pid,"recovery-fixture")
@@ -47,7 +49,7 @@ class FinalPoolsTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 run_graph(recipe,plan,inputs,{},check=check,persist=persist)
             self.assertFalse((root/"native").exists())
-            result=run_graph(recipe,plan,inputs,{CAP:handler},check=check,persist=persist)
+            result=run_graph(recipe,plan,inputs,handlers,check=check,persist=persist)
             value=result["recovery"]["receipt"];r=value.payload
             self.assertEqual(value.record.decision,"ROLLBACK_TO_BASELINE")
             self.assertEqual(r["training"]["actual_steps"],2)

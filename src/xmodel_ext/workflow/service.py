@@ -174,6 +174,18 @@ class ApplicationService:
         from ..data.retrieval import search_fit
         return search_fit(self._candidate_source(project_id,path),query,direction,limit=limit,exclude_group=exclude_group)
 
+    def experience_library(self,project_id,method=None,outcome=None):
+        self.store.project(project_id)
+        from ..contracts.experience import query_experiences
+        from ..contracts.extension_sdk import extension_catalog
+        return {"experience":query_experiences(method=method,outcome=outcome),"sdk":extension_catalog(),
+                "runnable":False}
+
+    def studio_experience(self,project_id,domain,goals,**constraints):
+        from ..contracts.experience import experiences_for_proposal
+        proposal=self.studio_proposal(project_id,domain,goals,**constraints)
+        return {"proposal":proposal,"advice":experiences_for_proposal(proposal),"runnable":False}
+
     def method_catalog(self,project_id):
         self.store.project(project_id)
         from ..contracts.method_pool import catalog
