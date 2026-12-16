@@ -461,10 +461,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "深度、FFN、attention head；ModelOpt 或兼容原生结构手术；配置和 shape 一致",
       "acceptance": "至少一条微型实际物理剪枝、参数减少、导出重载；其余路线明确条件",
-      "evidence": ""
+      "evidence": "Native Qwen3 dense depth 2->1 via exact layer remap and fresh model config; 74432->37408 unique params, 302696->153450 exported bytes, preserved tied embeddings/GQA, finite equivalent reload. Other FFN/head pruning not implemented. Native job_01M9ZNWSR1003W64D6N66PY7N8. Evidence R43_ST032_ST033_ST042_BATCH.md."
     },
     {
       "id": "ST03.3",
@@ -474,10 +474,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "专家重要性、router/top-k、shared expert、专家重映射及可重载",
       "acceptance": "微型 MoE 实际专家减少与路由/重载，目标模型另行资格；不可用原因明确",
-      "evidence": ""
+      "evidence": "Native Qwen3MoE fused gate/up/down and router expert axis exact subset [1,3], 4->2 experts, top-k 2 preserved; 75264->50432 params, 308457->207801 exported bytes, finite equivalent reload and router width. Initial missing layer_types fixed; mixed/shared experts unsupported, no selected-model quality claim. Native job_01M9ZNWSR1003W64D6N66PY7N8. Evidence R43_ST032_ST033_ST042_BATCH.md."
     },
     {
       "id": "ST03.4",
@@ -519,10 +519,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "RTN/INT8/INT4、GPTQ/AWQ、GGUF Q8/Q4，优先一条实际可用 native route",
       "acceptance": "实际微型量化、文件字节和重载/推理；其余后端阻塞明确",
-      "evidence": ""
+      "evidence": "Native x86 Qwen3 dense CPU dynamic INT8 PTQ, 14 Linear modules, actual int8 payload 73728 bytes; explicit XModel safetensors packed format with scales, reload native quantized Linear and finite inference; 302696->84731 bytes, logits MAE .00238287. No generic Transformers/GGUF interchange, no GPU/INT4/GPTQ/AWQ runtime. torch.ao deprecated, missing torchao/other backends inherited. Native job_01M9ZNWSR1003W64D6N66PY7N8. Evidence R43_ST032_ST033_ST042_BATCH.md."
     },
     {
       "id": "ST04.3",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 20,
+  "toolchain_completed": 23,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
