@@ -22,7 +22,7 @@ def input_digest(schema,direction,row):
     return digest({"schema":schema,"direction":direction,
                    "input":[normalized(row[k]).casefold() for k in fields]})
 
-def demand_spec(project,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing=None):
+def demand_spec(project,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing=None,*,methods=None,seed_path=None,knowledge_path=None,knowledge_query=None,include_context=False):
     domain=text(domain,120);brief=text(brief,3000)
     require(schema in {"translation","instruction"},"unknown dataset schema")
     require(isinstance(recipe,str) and RECIPE.fullmatch(recipe),"invalid recipe reference")
@@ -69,6 +69,13 @@ def demand_spec(project,domain,brief,schema,recipe,strata,budget,batch_size,max_
             # Repeated inputs are not independent coverage witnesses.
             if key not in keys and sid in demands:groups[sid].add(group)
             keys.add(key)
+    method_meta=None;contexts={}
+    if methods is not None:
+        from .methods import compile_methods
+        method_meta,contexts,seeds=compile_methods(methods,schema,list(dict.fromkeys(d["direction"] for d in demands.values())),seed_path=seed_path,knowledge_path=knowledge_path,knowledge_query=knowledge_query,include_context=include_context)
+        keys.update(input_digest(schema,d,row) for d,row in seeds)
+    else:
+        require(not seed_path and not knowledge_path and not knowledge_query and include_context is False,"explicit method selection required")
     coverage=[]
     for sid,d in demands.items():
         existing_count=len(groups[sid]);gap=max(0,d["target_groups"]-existing_count)
@@ -92,12 +99,18 @@ def demand_spec(project,domain,brief,schema,recipe,strata,budget,batch_size,max_
                     "Domain: "+domain+". Task: "+brief+". Coverage stratum: "+d["id"]+". "
                     "Requirement: "+d["description"]+". Direction: "+str(d["direction"])+". "
                     "Use diverse independent scenarios, slots "+str(d["existing_groups"]+start+1)+" to "+str(d["existing_groups"]+start+n)+".")
-            batches.append({"index":len(batches),"count":n,"prompt":prompt,"stratum":d["id"],"direction":d["direction"]})
+            batch={"index":len(batches),"count":n,"prompt":prompt,"stratum":d["id"],"direction":d["direction"]}
+            if method_meta is not None:
+                from .methods import extend_prompt
+                batch["prompt"]=extend_prompt(prompt,method_meta,contexts[d["direction"]])
+                batch["context_digest"]=digest(contexts[d["direction"]])
+            batches.append(batch)
     spec={"method":METHOD,"project_id":project,"domain":domain,"brief":brief,"schema":schema,"direction":None,
           "recipe_ref":recipe,"count":sum(d["planned"] for d in coverage),"generation_budget":budget,
           "batch_size":batch_size,"max_tokens":max_tokens,"teacher":asdict(adapter.identity),"route_digest":adapter.route_digest,
           "coverage":coverage,"existing_file_sha256":source_digest,"existing_rows":row_count,
           "existing_input_digests":sorted(keys),"batches":batches}
+    if method_meta is not None:spec["method_pool"]=method_meta
     return digest(spec),spec
 
 def coverage_status(spec,records):

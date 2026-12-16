@@ -87,12 +87,14 @@ class ApplicationService:
         r=self._dataset_builder(project_id).plan(project_id,domain,brief,schema,direction,count,batch_size,max_tokens,adapter)
         return {**r,"remote_configured":enabled}
 
-    def dataset_demand_plan(self,project_id,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,existing_path=None):
+    def dataset_demand_plan(self,project_id,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,existing_path=None,*,methods=None,seed_path=None,knowledge_path=None,knowledge_query=None,include_context=False):
         from ..data.generation.builder import configured_teacher
         adapter,enabled=configured_teacher()
         builder=self._dataset_builder(project_id)
         existing=self._candidate_source(project_id,existing_path) if existing_path else None
-        r=builder.plan_demand(project_id,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing)
+        seed=self._candidate_source(project_id,seed_path) if seed_path else None
+        knowledge=self.asset(knowledge_path) if knowledge_path else None
+        r=builder.plan_demand(project_id,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing,methods=methods,seed_path=seed,knowledge_path=knowledge,knowledge_query=knowledge_query,include_context=include_context)
         return {**r,"remote_configured":enabled}
 
     def dataset_window(self,project_id,plan_id,start,max_batches,approved):

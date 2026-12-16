@@ -80,8 +80,8 @@ class DatasetBuilder:
         pid,spec=make_plan(project,domain,brief,schema,direction,count,batch_size,max_tokens,adapter)
         return self._save(project,pid,spec)
 
-    def plan_demand(self,project,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing=None):
-        pid,spec=demand_spec(project,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing)
+    def plan_demand(self,project,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing=None,**method_options):
+        pid,spec=demand_spec(project,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing,**method_options)
         return self._save(project,pid,spec)
 
     def _save(self,project,pid,spec):
@@ -105,6 +105,8 @@ class DatasetBuilder:
         in_flight=any(b["state"]=="IN_FLIGHT" for b in batches)
         coverage=coverage_status(spec,[loads(r["rows"]) for r in records if r["rows"]]) if spec["method"]==METHOD else None
         public_spec={k:v for k,v in spec.items() if k!="existing_input_digests"}
+        if spec.get("method_pool",{}).get("includes_selected_context"):
+            public_spec["batches"]=[{k:v for k,v in b.items() if k!="prompt"}|{"prompt_digest":digest(b["prompt"])} for b in spec["batches"]]
         return {"plan_id":plan,"scope":"SYNTHETIC_FIT_CANDIDATE","spec":public_spec,"batches":batches,"coverage":coverage,
                 "accepted":sum(b["accepted"] for b in batches),"preview":preview,"next_batch":pending[0] if pending and not in_flight else None,
                 "state":"IN_FLIGHT" if in_flight else "PENDING" if pending else "FINISHED",
@@ -174,6 +176,7 @@ class DatasetBuilder:
                              "generation_plan":plan,"generation_batch":index,"provider_receipt_digest":digest(receipt)}
                         if spec["schema"]=="translation":row["direction"]=direction
                         if demand:row.update(factory_stratum=b["stratum"],recipe_ref=spec["recipe_ref"])
+                        if spec.get("method_pool"):row.update(generation_methods=spec["method_pool"]["methods"],generation_context_digest=b["context_digest"])
                         accepted.append(row)
                     except (ValueError,TypeError,KeyError) as exc:
                         rejected.append({"index":i,"reason":str(exc)})

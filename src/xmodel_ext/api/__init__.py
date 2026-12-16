@@ -71,6 +71,11 @@ class DatasetDemand(StrictBody):
     batch_size:int=Field(default=4,ge=1,le=8)
     max_tokens:int=Field(default=2048,ge=256,le=4096)
     existing_path:str|None=Field(default=None,max_length=4096)
+    methods:list[str]|None=Field(default=None,min_length=1,max_length=5)
+    seed_path:str|None=Field(default=None,max_length=4096)
+    knowledge_path:str|None=Field(default=None,max_length=4096)
+    knowledge_query:str|None=Field(default=None,max_length=4096)
+    include_context:bool=False
 
 
 class DatasetWindow(StrictBody):
@@ -235,7 +240,7 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.dataset_plan(project_id,body.domain,body.brief,body.schema_type,body.direction,body.count,body.batch_size,body.max_tokens)
     @app.post("/api/v1/projects/{project_id}/dataset-builder/demand")
     def dataset_demand(project_id:str,body:DatasetDemand):
-        return service.dataset_demand_plan(project_id,body.domain,body.brief,body.schema_type,body.recipe_ref,body.strata,body.budget,body.batch_size,body.max_tokens,body.existing_path)
+        return service.dataset_demand_plan(project_id,body.domain,body.brief,body.schema_type,body.recipe_ref,body.strata,body.budget,body.batch_size,body.max_tokens,body.existing_path,methods=body.methods,seed_path=body.seed_path,knowledge_path=body.knowledge_path,knowledge_query=body.knowledge_query,include_context=body.include_context)
     @app.post("/api/v1/projects/{project_id}/dataset-builder/{plan_id}/window")
     def dataset_window(project_id:str,plan_id:str,body:DatasetWindow):
         return service.dataset_window(project_id,plan_id,body.start,body.max_batches,body.approved)
