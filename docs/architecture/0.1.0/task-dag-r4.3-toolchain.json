@@ -275,8 +275,8 @@
       "depends_on": [
         "DF01"
       ],
-      "state": "PARTIAL",
-      "evidence": "E01 directional evaluation",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Reuse E01 native chrF++ and paired evaluation identity/denominator; per-direction quality, completion, failure transitions, resource observation coverage and file/parameter compression; separate domain/retention comparison and DEV_SELECTION-only aggregate feedback. Synthetic declared fixture outputs, actual scoring; no independent quality or matched-training claim. New 2/2 cross-module tests plus 7/7 E01 and 10/10 registry tests; final job_01M9ZP5ZF900JC451V9S6J7GYC. Evidence R43_EV01_AR01_BATCH.md.",
       "deliverable": "复用原评价协议；领域/通用能力保持、完整分母、资源与压缩指标、匹配对照、错误分类与聚合缺口；仅用合适角色数据反馈。",
       "acceptance": "真实小型评价 fixture 与配对比较、失败分母和数据需求反馈；不以训练数据当独立评价。",
       "priority": "P0",
@@ -289,8 +289,8 @@
         "DF06",
         "ST05"
       ],
-      "state": "PARTIAL",
-      "evidence": "M01/T01 artifact contracts",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "SQLite project-scoped content/lineage index, no weight copying; actual base/pruned/INT8/PEFT adapter registration and native finite reload 4/4, parent identity/path/format and changed/missing bytes rejection, exact file size and declared Recipe/data/evaluation associations. Connection lifecycle fixed and rerun 19/19 targeted tests. Single-shard native model and known INT8/PEFT routes; no general formats, service/UI, real-model quality or authenticated receipt claim. Evidence R43_EV01_AR01_BATCH.md.",
       "deliverable": "本地内容身份与父子关系、基础模型/LoRA/剪枝/量化产物、Recipe/数据/评价关联，版本、导出重载与可用性状态。",
       "acceptance": "实际注册、父子谱系、缺失/更改资产检测、导出与重载；不复制大权重、不假定互换格式。",
       "priority": "P0",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 23,
+  "toolchain_completed": 25,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
@@ -573,5 +573,5 @@
   ],
   "product": "Small Model Specialization Studio",
   "parent_node_count": 16,
-  "parent_nodes_completed": 9
+  "parent_nodes_completed": 11
 }
