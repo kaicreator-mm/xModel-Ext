@@ -107,3 +107,11 @@ class ApplicationService:
         self.store.project(project_id)
         from ..models.selection.local_runtime import preflight
         return preflight(self.asset(path),role)
+
+    def local_dev_plan(self,project_id,teacher,student,dev,max_new_tokens):
+        from .local_dev import prepare_local_dev
+        return prepare_local_dev(self,project_id,teacher,student,dev,max_new_tokens)
+
+    def run_local_dev(self,project_id,teacher,student,dev,max_new_tokens,expected_plan_id,request_key,approved):
+        from .local_dev import execute_local_dev
+        return execute_local_dev(self,project_id,teacher,student,dev,max_new_tokens,expected_plan_id,request_key,approved)

@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState} from "react";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
-import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight} from "./api.ts";
+import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput} from "./api.ts";
 
 const stagesByPage:Record<string,string[]>={
   generation:["generate","teacher_qualify","match"],
-  evaluation:["baseline","teacher_baseline","score_reference","score_teacher","compare"],
+  evaluation:["baseline","teacher_baseline","score_reference","score_teacher","compare","local_dev_diagnostic"],
   artifacts:["export","reference_sft","teacher_sft"]
 };
 const terminal=new Set(["COMPLETE","FAILED","CANCELLED","PAUSED","INTERRUPTED","RECOVERY_REQUIRED"]);
@@ -16,6 +16,11 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [modelPath,setModelPath]=useState("");
   const [modelRole,setModelRole]=useState<"teacher"|"student">("student");
   const [localCheck,setLocalCheck]=useState<LocalPreflight|null>(null);
+  const [devInput,setDevInput]=useState<LocalDevInput>({teacher:"",student:"",dev:"",max_new_tokens:64});
+  const [devPlan,setDevPlan]=useState<LocalDevPlan|null>(null);
+  const [devApproved,setDevApproved]=useState(false);
+  const devKey=useRef<string|null>(null);
+  function changeDev(patch:Partial<LocalDevInput>){setDevInput(v=>({...v,...patch}));setDevPlan(null);setDevApproved(false);devKey.current=null;}
   const [asset,setAsset]=useState<Record<string,unknown>|null>(null);
   const [recipe,setRecipe]=useState<Record<string,unknown>|null>(null);
   const [raw,setRaw]=useState("");
@@ -95,6 +100,21 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
         {key:"memory",label:"估算加载内存 / 当前可用内存",children:[localCheck.estimated_load_bytes,localCheck.available_bytes].map(v=>typeof v==="number"?(v/1073741824).toFixed(2)+" GiB":"未知").join(" / ")},
         {key:"native",label:"实际加载",children:"未执行；不可视为已通过运行资格"}]}/>
         <details><summary>实际预检信息及限制</summary><Json value={localCheck}/></details></>}
+    </Card>}
+    {page==="evaluation"&&<Card title="真实本地模型 · DEV 诊断">
+      <Alert type="warning" showIcon message="非盲合成开发数据诊断" description="顺序加载两个已存在的本地 CPU 模型，仅比较已暴露的合成 DEV 候选。不会训练、下载模型或授予应用选型资格。"/>
+      <Space direction="vertical" style={{width:"100%",marginTop:12}}>
+        <Input aria-label="诊断教师模型目录" placeholder="教师模型完整目录" value={devInput.teacher} disabled={running} onChange={e=>changeDev({teacher:e.target.value})}/>
+        <Input aria-label="诊断学生模型目录" placeholder="学生模型完整目录" value={devInput.student} disabled={running} onChange={e=>changeDev({student:e.target.value})}/>
+        <Input aria-label="已暴露 DEV 文件" placeholder="已授权的 dev_selection.candidate.jsonl" value={devInput.dev} disabled={running} onChange={e=>changeDev({dev:e.target.value})}/>
+        <Space wrap>生成 Token 上限 <InputNumber aria-label="诊断 Token 上限" min={1} max={128} value={devInput.max_new_tokens} disabled={running} onChange={v=>changeDev({max_new_tokens:v??64})}/>
+        <Button disabled={running||![devInput.teacher,devInput.student,devInput.dev].every(v=>v.trim())} loading={busy==="dev-plan"} onClick={()=>action("dev-plan",async()=>{setDevApproved(false);devKey.current=null;setDevPlan(await client.localDevPlan(project,devInput))})}>预检真实模型对比</Button></Space>
+        {devPlan&&<><Typography.Text>预检：{devPlan.state} · {devPlan.dev_rows} 条 / {devPlan.dev_groups} 组</Typography.Text>
+        <details><summary>预检及精确计划标识</summary><Json value={devPlan}/></details>
+        <Checkbox checked={devApproved} disabled={running||devPlan.state!=="READY"} onChange={e=>setDevApproved(e.target.checked)}>确认在当前主机实际运行两个 CPU 模型（仅诊断）</Checkbox>
+        <Button type="primary" disabled={running||!devApproved||devPlan.state!=="READY"} loading={busy==="dev-run"} onClick={()=>action("dev-run",async()=>{devKey.current??=crypto.randomUUID();const r=await client.localDevRun(project,devInput,devPlan.plan_id,devKey.current);remember(r);setResult(null);if(r.state==="COMPLETE")setResult(await client.stage(r.id,"local_dev_diagnostic"));})}>启动真实模型诊断</Button>
+        {busy==="dev-run"&&<Alert type="info" message="正在同步执行实际模型推理；返回后显示持久化结果，不模拟实时进度。"/>}</>}
+      </Space>
     </Card>}
     {page==="models"&&<Card title="教师 / 学生选型 · 工程验证">
       <Alert type="warning" showIcon message="仅内置合成模型的原生 CPU 比较，不评价本地扫描的预训练模型。" description="方向标签是合成工程分组，不是中缅翻译质量。实际领域数据和模型资格尚待验证。"/>

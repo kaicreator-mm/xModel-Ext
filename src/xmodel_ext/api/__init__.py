@@ -39,6 +39,19 @@ class FixtureRun(FixturePlan):
     expected_plan_id:str|None=None
 
 
+class LocalDevPlan(StrictBody):
+    teacher:str=Field(min_length=1,max_length=4096)
+    student:str=Field(min_length=1,max_length=4096)
+    dev:str=Field(min_length=1,max_length=4096)
+    max_new_tokens:int=Field(default=64,ge=1,le=128)
+
+
+class LocalDevRun(LocalDevPlan):
+    expected_plan_id:str=Field(min_length=64,max_length=64)
+    request_key:str=Field(min_length=1,max_length=128)
+    approved:bool=False
+
+
 class FixtureAssessment(StrictBody):
     max_new_tokens:int=Field(default=4,ge=2,le=8)
 
@@ -109,6 +122,13 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/recipes/validate")
     def validate_recipe(body:RecipeInput):return service.recipe(body.raw,revision=body.revision,overrides=body.overrides)
 
+    @app.post("/api/v1/projects/{project_id}/local-dev/plan")
+    def local_dev_plan(project_id:str,body:LocalDevPlan):
+        return service.local_dev_plan(project_id,body.teacher,body.student,body.dev,body.max_new_tokens)
+    @app.post("/api/v1/projects/{project_id}/local-dev/run")
+    def local_dev_run(project_id:str,body:LocalDevRun):
+        return service.run_local_dev(project_id,body.teacher,body.student,body.dev,body.max_new_tokens,
+                                     body.expected_plan_id,body.request_key,body.approved)
     @app.post("/api/v1/projects/{project_id}/selection/evaluate")
     def evaluate_candidates(project_id:str,body:FixtureAssessment):
         return service.evaluate_fixture_candidates(project_id,body.max_new_tokens)

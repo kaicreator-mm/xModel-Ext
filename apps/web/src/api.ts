@@ -57,7 +57,11 @@ export type PairOption={teacher:string;student:string;state:string;directional_m
 export type PairAssessment={assessment_digest:string;namespace:"engineering_fixture";state:string;fixture_only:true;training_authorized:false;max_new_tokens:number;candidates_status:PairCandidate[];pairs:PairOption[];evidence:Record<string,{report:Record<string,unknown>}>};
 export type PairConfirmation={selection_id:string;assessment_digest:string;namespace:"engineering_fixture";application_runnable:false;receipt:Record<string,unknown>};
 export type LocalPreflight={state:"READY_FOR_EXPLICIT_NATIVE_PROBE"|"HOLD";model_id:string;role:"teacher"|"student";native_load:"NOT_RUN";runnable:false;training_authorized:false;estimated_load_bytes:number|null;available_bytes:number|null;registry_digest:string;metadata:Record<string,unknown>};
+export type LocalDevInput={teacher:string;student:string;dev:string;max_new_tokens:number};
+export type LocalDevPlan={state:"READY"|"HOLD";plan_id:string;scope:"EXPOSED_SYNTHETIC_DEV_ONLY";namespace:"engineering_fixture";application_runnable:false;selection_authorized:false;training_authorized:false;dev_rows:number;dev_groups:number;teacher:LocalPreflight;student:LocalPreflight};
 export interface ToolClient {
+  localDevPlan(project:string,input:LocalDevInput):Promise<LocalDevPlan>;
+  localDevRun(project:string,input:LocalDevInput,planId:string,key:string):Promise<Run>;
   preflight(project:string,path:string,role:"teacher"|"student"):Promise<LocalPreflight>;
   assessPair(project:string,tokens:number):Promise<PairAssessment>;
   confirmPair(project:string,assessment:string,teacher:string,student:string):Promise<PairConfirmation>;
@@ -103,6 +107,12 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
   const project=(id:string)=>"/projects/"+enc(id);
   const run=(id:string)=>"/runs/"+enc(id);
   return {
+    localDevPlan:async(id,input)=>{
+      const p=record(await request(project(id)+"/local-dev/plan",input));
+      if(!["READY","HOLD"].includes(String(p.state))||p.scope!=="EXPOSED_SYNTHETIC_DEV_ONLY"||p.namespace!=="engineering_fixture"||p.application_runnable!==false||p.selection_authorized!==false||p.training_authorized!==false||!str(p.plan_id)||typeof p.dev_rows!=="number"||!obj(p.teacher)||!obj(p.student))throw Error("本地诊断范围无效");
+      return p as LocalDevPlan;
+    },
+    localDevRun:async(id,input,planId,key)=>{const r=parseRun(await request(project(id)+"/local-dev/run",{...input,expected_plan_id:planId,request_key:key,approved:true}));if(r.plan_id!==planId)throw Error("诊断运行计划不符");return r;},
     preflight:async(id,path,role)=>{
       const p=record(await request(project(id)+"/models/preflight",{path,role}));
       if(!["READY_FOR_EXPLICIT_NATIVE_PROBE","HOLD"].includes(String(p.state))||p.role!==role||p.native_load!=="NOT_RUN"||p.runnable!==false||p.training_authorized!==false||!str(p.registry_digest)||!str(p.model_id)||!obj(p.metadata))throw Error("本地模型预检结果无效");
