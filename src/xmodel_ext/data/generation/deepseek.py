@@ -49,6 +49,10 @@ class DeepSeekAdapter:
         self.route_digest=digest({"provider_identity":record_identity(self.identity),"endpoint":ENDPOINT,
                                   "adapter":VERSION,"thinking":"disabled","temperature":0,
                                   "message_format":"single-user-v1","stream":False})
+    @property
+    def transport_timeout_seconds(self):
+        return self._timeout
+
     def _request_body(self,request):
         require(isinstance(request,GenerationRequest) and request.model==self.identity
                 and request.route_digest==self.route_digest,"provider generation route mismatch")
