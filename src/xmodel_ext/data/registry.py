@@ -41,6 +41,7 @@ def _summary(rows):
     sources={k:sorted({r[k] for r in rows if k in r}) for k in ("source_sha256","generation_plan","provider_receipt_digest")}
     return {"rows":len(rows),"groups":len(groups),"role_counts":{"FIT":len(rows)},"origins":dict(sorted(counts.items())),
             "strata":[{"stratum":k[0],"direction":k[1],"rows":v} for k,v in sorted(strata.items(),key=lambda x:(x[0][0],str(x[0][1])))],
+            "row_provenance_status":"ROW_DECLARED_NOT_AUTHENTICATED",
             "row_provenance":{k:{"count":len(v),"digest":digest(v),"sample":v[:10]} for k,v in sources.items()}}
 
 class DatasetRegistry:
@@ -121,9 +122,9 @@ class DatasetRegistry:
             k=input_digest(schema,r.get("direction"),r)
             if k in inputs:
                 other=inputs[k]
-                # Do not silently discard alternate labels, metadata or scenario grouping.
-                require(all(other.get(t)==r.get(t) for t in (*FIELDS[schema],"group","factory_stratum","direction")),"input conflict; repair explicitly before merging")
-                continue
+                require(all(other.get(t)==r.get(t) for t in (*FIELDS[schema],"direction")),"input conflict; repair explicitly before merging")
+                # Identical supervision with distinct identities remains visible for
+                # DF04 screening, preserving both provenance and group identities.
             ids[rid]=r;inputs[k]=r;rows.append(r)
         return self.register(project,rows,name=a["name"],schema=schema,tags=tags,parents=[left,right],source={"kind":"MERGE","parents":[left,right]})
     def export(self,project,vid,view="full"):

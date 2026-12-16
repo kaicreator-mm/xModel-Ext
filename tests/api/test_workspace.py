@@ -155,3 +155,13 @@ class WorkspaceTests(unittest.TestCase):
         c=self.client.get(base+"/"+v+"/export?view=calibration")
         self.assertEqual(c.status_code,200,c.text);self.assertNotIn("target",json.loads(c.json()["jsonl"]))
         self.assertFalse(c.json()["training_authorized"])
+        row2={**row,"id":"2","group":"g2","source":"车站","target":"ဘူတာ"}
+        f.write_text(json.dumps(row2)+"\n")
+        w=self.client.post(base+"/register",json={"name":"travel","schema_type":"translation","path":str(f),"parents":[v]})
+        self.assertEqual(w.status_code,200,w.text);wid=w.json()["version_id"]
+        delta=self.client.post(base+"/diff",json={"left":v,"right":wid});self.assertEqual(delta.json()["counts"],{"added":1,"removed":1,"changed":0,"unchanged":0})
+        merged=self.client.post(base+"/merge",json={"left":v,"right":wid});self.assertEqual(merged.status_code,200,merged.text)
+        self.assertEqual(merged.json()["summary"]["rows"],2)
+        self.assertEqual(merged.json()["parents"],[v,wid])
+        row["role"]="RETENTION";f.write_text(json.dumps(row)+"\n")
+        self.assertEqual(self.client.post(base+"/register",json={"name":"travel","schema_type":"translation","path":str(f)}).status_code,400)

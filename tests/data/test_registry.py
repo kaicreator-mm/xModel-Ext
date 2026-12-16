@@ -20,7 +20,11 @@ class RegistryTests(unittest.TestCase):
         cal=self.reg.export("p",w["version_id"],"calibration");self.assertNotIn("target",json.loads(cal["jsonl"].splitlines()[0]))
         training=self.reg.export("p",w["version_id"],"training");self.assertIn("target",json.loads(training["jsonl"].splitlines()[0]))
         self.assertFalse(training["training_authorized"])
-        self.assertEqual(len(self.reg.list("p")["versions"]),2)
+        exported=self.root/"export.jsonl";exported.write_text(full["jsonl"])
+        restored=self.reg.register_file("p",exported,name="restored",schema="translation")
+        self.assertEqual(restored["content_sha256"],w["content_sha256"])
+        self.assertEqual(self.reg.get("p",restored["version_id"])["preview"],[a,b])
+        self.assertEqual(len(self.reg.list("p")["versions"]),3)
         with self.assertRaises(KeyError):self.reg.get("other",v["version_id"])
     def test_merge_conflicts(self):
         a=row("a","医院","ဆေးရုံ");b=row("b","车站","ဘူတာ")
@@ -28,6 +32,9 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(m["summary"]["rows"],2);self.assertEqual(m["parents"],[v["version_id"],w["version_id"]])
         x=self.regrows([{**a,"target":"different"}])
         with self.assertRaises(ValueError):self.reg.merge("p",v["version_id"],x["version_id"])
+        d=self.regrows([row("c","医院","ဆေးရုံ")]);merged=self.reg.merge("p",v["version_id"],d["version_id"])
+        self.assertEqual(merged["summary"]["rows"],2)
+        self.assertEqual(self.reg.export("p",merged["version_id"],"calibration")["rows"],1)
         y=self.regrows([row("c","医院","different")])
         with self.assertRaises(ValueError):self.reg.merge("p",v["version_id"],y["version_id"])
     def test_role_and_drift(self):
