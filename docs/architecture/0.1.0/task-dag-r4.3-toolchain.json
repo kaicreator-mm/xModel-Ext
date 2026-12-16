@@ -202,8 +202,8 @@
       "id": "ST05",
       "title": "Model Inspector：模型结构与可特化性分析",
       "depends_on": [],
-      "state": "PARTIAL",
-      "evidence": "M01/M02 native metadata",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Header-only model inspector using M01 registry. Dense/MoE/GGUF missing config/truncated payload: 4/4 plus registry 10/10 and API/service compile job_01M9Z3Y88S00TCQF7EHKFXTG02; frontend build and 17/17 job_01M9Z40E6D00H8P336SEFCCQRB. Native route qualification unchanged; Advisor integration ST06.",
       "deliverable": "复用模型注册/探测；结构层/Attention/FFN/MoE/专家、存储参数分布与实际未知项、LoRA/剪枝候选模块、资源与后端能力匹配。元数据检查不加载权重。",
       "acceptance": "至少两种结构 fixture、缺失配置/量化格式；标明估计与实际值；不伪造参数数或运行能力。",
       "priority": "P0",
@@ -269,7 +269,7 @@
       "resource": "CPU_TOOLCHAIN"
     }
   ],
-  "toolchain_completed": 1,
+  "toolchain_completed": 2,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",

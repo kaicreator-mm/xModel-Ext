@@ -171,6 +171,11 @@ class ApplicationService:
         require(approved is True,"explicit pair confirmation required")
         return self.store.save_confirmed_selection(project_id,assessment_digest,teacher_id,student_id)
 
+    def model_structure(self,project_id,path,available_bytes=None):
+        self.store.project(project_id)
+        from ..models.inspector import inspect_structure
+        return inspect_structure(self.asset(path),available_bytes=available_bytes)
+
     def model_preflight(self,project_id,path,role):
         self.store.project(project_id)
         from ..models.selection.local_runtime import preflight
