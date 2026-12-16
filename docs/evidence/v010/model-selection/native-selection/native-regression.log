@@ -1,0 +1,68 @@
+test_actual_native_selection_and_selected_recipe (test_selection_service.NativeSelectionTests.test_actual_native_selection_and_selected_recipe) ... /home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+Filter:   0%|          | 0/3 [00:00<?, ? examples/s]Filter: 100%|██████████| 3/3 [00:00<00:00, 274.77 examples/s]
+Filter:   0%|          | 0/3 [00:00<?, ? examples/s]Filter: 100%|██████████| 3/3 [00:00<00:00, 2211.41 examples/s]
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+Filter:   0%|          | 0/3 [00:00<?, ? examples/s]Filter: 100%|██████████| 3/3 [00:00<00:00, 1828.65 examples/s]
+Filter:   0%|          | 0/3 [00:00<?, ? examples/s]Filter: 100%|██████████| 3/3 [00:00<00:00, 2239.35 examples/s]
+Filter:   0%|          | 0/3 [00:00<?, ? examples/s]Filter: 100%|██████████| 3/3 [00:00<00:00, 2089.84 examples/s]
+Filter:   0%|          | 0/3 [00:00<?, ? examples/s]Filter: 100%|██████████| 3/3 [00:00<00:00, 2330.17 examples/s]
+Filter:   0%|          | 0/3 [00:00<?, ? examples/s]Filter: 100%|██████████| 3/3 [00:00<00:00, 2184.15 examples/s]
+Filter:   0%|          | 0/3 [00:00<?, ? examples/s]Filter: 100%|██████████| 3/3 [00:00<00:00, 2431.48 examples/s]
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+Adding EOS to train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Adding EOS to train dataset: 100%|██████████| 1/1 [00:00<00:00, 612.22 examples/s]
+Tokenizing train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Tokenizing train dataset: 100%|██████████| 1/1 [00:00<00:00, 441.78 examples/s]
+Building labels for train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Building labels for train dataset: 100%|██████████| 1/1 [00:00<00:00, 515.59 examples/s]
+Truncating train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Truncating train dataset: 100%|██████████| 1/1 [00:00<00:00, 518.90 examples/s]
+Dropping fully masked examples from train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Dropping fully masked examples from train dataset: 100%|██████████| 1/1 [00:00<00:00, 763.99 examples/s]
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+{'loss': '2.125', 'grad_norm': '0.5989', 'learning_rate': '0.0001', 'entropy': '2.168', 'mean_token_accuracy': '0', 'num_tokens': '3', 'epoch': '1'}
+{'loss': '2.125', 'grad_norm': '0.5941', 'learning_rate': '7.5e-05', 'entropy': '2.168', 'mean_token_accuracy': '0', 'num_tokens': '6', 'epoch': '2'}
+{'train_runtime': '0.0547', 'train_samples_per_second': '36.57', 'train_steps_per_second': '36.57', 'train_loss': '2.125', 'epoch': '2'}
+Adding EOS to train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Adding EOS to train dataset: 100%|██████████| 1/1 [00:00<00:00, 695.34 examples/s]
+Tokenizing train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Tokenizing train dataset: 100%|██████████| 1/1 [00:00<00:00, 499.14 examples/s]
+Building labels for train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Building labels for train dataset: 100%|██████████| 1/1 [00:00<00:00, 445.44 examples/s]
+Truncating train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Truncating train dataset: 100%|██████████| 1/1 [00:00<00:00, 511.13 examples/s]
+Dropping fully masked examples from train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Dropping fully masked examples from train dataset: 100%|██████████| 1/1 [00:00<00:00, 752.21 examples/s]
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+{'loss': '2.124', 'grad_norm': '0.5915', 'learning_rate': '5e-05', 'entropy': '2.168', 'mean_token_accuracy': '0', 'num_tokens': '3', 'epoch': '3'}
+{'loss': '2.124', 'grad_norm': '0.5898', 'learning_rate': '2.5e-05', 'entropy': '2.168', 'mean_token_accuracy': '0', 'num_tokens': '6', 'epoch': '4'}
+{'train_runtime': '0.03', 'train_samples_per_second': '66.56', 'train_steps_per_second': '66.56', 'train_loss': '2.124', 'epoch': '4'}
+Adding EOS to train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Adding EOS to train dataset: 100%|██████████| 1/1 [00:00<00:00, 686.13 examples/s]
+Tokenizing train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Tokenizing train dataset: 100%|██████████| 1/1 [00:00<00:00, 486.07 examples/s]
+Building labels for train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Building labels for train dataset: 100%|██████████| 1/1 [00:00<00:00, 504.85 examples/s]
+Truncating train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Truncating train dataset: 100%|██████████| 1/1 [00:00<00:00, 520.26 examples/s]
+Dropping fully masked examples from train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Dropping fully masked examples from train dataset: 100%|██████████| 1/1 [00:00<00:00, 742.88 examples/s]
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/training_args.py:1541: FutureWarning: `gradient_checkpointing` is deprecated and will be removed in v6. Use `activation_checkpointing` instead.
+  warnings.warn(f"`{old}` is deprecated and will be removed in v6. Use `{new}` instead.", FutureWarning)
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+{'loss': '2.123', 'grad_norm': '0.7137', 'learning_rate': '0.0001', 'entropy': '2.166', 'mean_token_accuracy': '0', 'num_tokens': '3', 'epoch': '1'}
+{'loss': '2.123', 'grad_norm': '0.7065', 'learning_rate': '7.5e-05', 'entropy': '2.166', 'mean_token_accuracy': '0', 'num_tokens': '6', 'epoch': '2'}
+{'train_runtime': '0.0281', 'train_samples_per_second': '71.26', 'train_steps_per_second': '71.26', 'train_loss': '2.123', 'epoch': '2'}
+Adding EOS to train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Adding EOS to train dataset: 100%|██████████| 1/1 [00:00<00:00, 695.23 examples/s]
+Tokenizing train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Tokenizing train dataset: 100%|██████████| 1/1 [00:00<00:00, 503.88 examples/s]
+Building labels for train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Building labels for train dataset: 100%|██████████| 1/1 [00:00<00:00, 517.88 examples/s]
+Truncating train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Truncating train dataset: 100%|██████████| 1/1 [00:00<00:00, 514.45 examples/s]
+Dropping fully masked examples from train dataset:   0%|          | 0/1 [00:00<?, ? examples/s]Dropping fully masked examples from train dataset: 100%|██████████| 1/1 [00:00<00:00, 751.94 examples/s]
+/home/cc/venvs/xmodel-ext-v010-volta/lib/python3.13/site-packages/transformers/modeling_utils.py:3312: FutureWarning: `is_gradient_checkpointing` is deprecated and will be removed in v6. Use `is_activation_checkpointing` instead.
+  warnings.warn(
+ok
+test_explicit_persistent_project_bound_selection (test_selection_service.SelectionStoreTests.test_explicit_persistent_project_bound_selection) ... ok
+test_tampered_assessment_rejected (test_selection_service.SelectionStoreTests.test_tampered_assessment_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 5.893s
+
+OK
+{'loss': '2.122', 'grad_norm': '0.7021', 'learning_rate': '5e-05', 'entropy': '2.165', 'mean_token_accuracy': '0', 'num_tokens': '3', 'epoch': '3'}
+{'loss': '2.122', 'grad_norm': '0.6993', 'learning_rate': '2.5e-05', 'entropy': '2.165', 'mean_token_accuracy': '0', 'num_tokens': '6', 'epoch': '4'}
+{'train_runtime': '0.0291', 'train_samples_per_second': '68.68', 'train_steps_per_second': '68.68', 'train_loss': '2.122', 'epoch': '4'}

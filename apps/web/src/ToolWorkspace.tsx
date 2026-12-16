@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
-import type {FixturePlan,PlanInput,Run,StageResult,ToolClient} from "./api.ts";
+import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation} from "./api.ts";
 
 const stagesByPage:Record<string,string[]>={
   generation:["generate","teacher_qualify","match"],
@@ -23,6 +23,10 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   const [plan,setPlan]=useState<FixturePlan|null>(null);
   const [planInput,setPlanInput]=useState<PlanInput|null>(null);
   const [approved,setApproved]=useState(false);
+  const [assessment,setAssessment]=useState<PairAssessment|null>(null);
+  const [pair,setPair]=useState<string|undefined>();
+  const [confirmed,setConfirmed]=useState<PairConfirmation|null>(null);
+  const [pairApproved,setPairApproved]=useState(false);
   const [run,setRun]=useState<Run|null>(null);
   const [runId,setRunId]=useState(()=>sessionStorage.getItem("xmodel.run."+project)??"");
   const [result,setResult]=useState<StageResult|null>(null);
@@ -55,12 +59,16 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   function inputs():PlanInput{
     // Imported recipes use their own validated parameters; default preset uses
     // explicit native controls, all bounded by W01.
-    return raw.trim()?{raw:raw.trim(),overrides:{}}:{overrides:{rank,max_steps:steps,max_new_tokens:tokens,learning_rate:lr}};
+    const base:PlanInput=raw.trim()?{raw:raw.trim(),overrides:{}}:{overrides:{rank,max_steps:steps,max_new_tokens:tokens,learning_rate:lr}};
+    return confirmed?{...base,selection_id:confirmed.selection_id}:base;
   }
   const records:Record<string,unknown>[]=Array.isArray(asset?.records)?asset.records.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object"&&!Array.isArray(r)):[];
   const preview=asset?.preview as {total?:number;rows?:Record<string,unknown>[]} | undefined;
   const shown=run?.stages.filter(s=>page==="runs"||!stagesByPage[page]||stagesByPage[page].includes(s.stage_id))??[];
   const running=!!busy;
+  const options=(assessment?.pairs??[]).filter(p=>p.state==="CANDIDATE");
+  const chosen=options.find(p=>p.teacher+":"+p.student===pair);
+  const candidateName=(id:string)=>assessment?.candidates_status.find(c=>c.id===id)?.model_id??id;
   return <Space direction="vertical" size="middle" style={{display:"flex"}}>
     {error&&<Alert type="error" showIcon message={error} description="检查已授权目录、原生运行环境及输入后重试。"/>}
     {page==="models"&&<Card title="本地模型发现">
@@ -71,6 +79,37 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       {asset&&(records.length?<Table size="small" rowKey={(r)=>text(r.model_id)} dataSource={records} pagination={false} columns={[
         {title:"模型",render:(_,r)=>text(r.model_id)},{title:"来源",render:(_,r)=>text(r.source)},{title:"兼容状态",render:(_,r)=>text(r.capability)}]}/>:<Empty description={Array.isArray(asset.records)?"目录中没有发现模型":"单模型检查结果"}/>)}
       {asset&&<details><summary>完整实际元数据及错误</summary><Json value={asset}/></details>}
+    </Card>}
+    {page==="models"&&<Card title="教师 / 学生选型 · 工程验证">
+      <Alert type="warning" showIcon message="仅内置合成模型的原生 CPU 比较，不评价本地扫描的预训练模型。" description="方向标签是合成工程分组，不是中缅翻译质量。实际领域数据和模型资格尚待验证。"/>
+      <Space wrap className="tool-input">
+        <Button type="primary" disabled={running} loading={busy==="assess"} onClick={()=>action("assess",async()=>{
+          setAssessment(null);setConfirmed(null);setPair(undefined);setPairApproved(false);invalidate();
+          setAssessment(await client.assessPair(project,tokens));
+        })}>实际评价候选模型</Button>
+        <Typography.Text type="secondary">使用当前工程生成 Token 上限：{tokens}</Typography.Text>
+      </Space>
+      {assessment&&<>
+        <Table size="small" rowKey="id" pagination={false} dataSource={assessment.candidates_status} columns={[
+          {title:"候选",dataIndex:"model_id"},{title:"角色",dataIndex:"role"},{title:"状态",dataIndex:"state"},
+          {title:"说明",render:(_,c)=>c.reasons.join("、")||"已返回实际 DEV 证据"}]}/>
+        <Typography.Paragraph>评价状态：{assessment.state}</Typography.Paragraph>
+        <Table size="small" rowKey={p=>p.teacher+":"+p.student} pagination={false} dataSource={assessment.pairs} columns={[
+          {title:"教师",render:(_,p)=>candidateName(p.teacher)},{title:"学生",render:(_,p)=>candidateName(p.student)},
+          {title:"状态",dataIndex:"state"},{title:"方向 chrF++ 差值",render:(_,p)=>text(p.directional_margin)}]}/>
+        <details><summary>实际原生评价报告、完成率和资源</summary><Json value={assessment.evidence}/></details>
+        <Space direction="vertical" style={{width:"100%",marginTop:12}}>
+          <Select virtual={false} aria-label="候选教师学生组合" placeholder="选择可行组合" style={{width:"100%"}} disabled={running||!options.length} value={pair}
+            options={options.map(p=>({value:p.teacher+":"+p.student,label:candidateName(p.teacher)+" → "+candidateName(p.student)}))}
+            onChange={v=>{setPair(v);setPairApproved(false);setConfirmed(null);invalidate()}}/>
+          <Checkbox checked={pairApproved} disabled={!chosen||running} onChange={e=>setPairApproved(e.target.checked)}>确认此工程模型组合，仅用于合成 CPU Recipe</Checkbox>
+          <Button type="primary" disabled={!chosen||!pairApproved||running} loading={busy==="confirm-pair"} onClick={()=>action("confirm-pair",async()=>{
+            const c=await client.confirmPair(project,assessment.assessment_digest,chosen!.teacher,chosen!.student);
+            setConfirmed(c);invalidate();
+          })}>确认选型</Button>
+          {confirmed&&<Alert type="success" message="已确认工程选型" description={"前往特化配方，运行计划将绑定回执："+confirmed.selection_id}/>}
+        </Space>
+      </>}
     </Card>}
     {page==="data"&&<Card title="本地数据导入与预览">
       <Alert type="info" message="JSONL 文件仅做结构、角色及重复检查；数据准入保持 UNKNOWN。"/>
@@ -91,9 +130,10 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       {!raw.trim()&&<Row gutter={[12,12]} className="tool-input">
         <Col xs={12} md={6}>LoRA Rank<InputNumber aria-label="LoRA Rank" min={1} max={8} disabled={running} value={rank} onChange={v=>{setRank(v??4);invalidate()}} style={{width:"100%"}}/></Col>
         <Col xs={12} md={6}>训练步数<InputNumber aria-label="训练步数" min={2} max={4} disabled={running} value={steps} onChange={v=>{setSteps(v??4);invalidate()}} style={{width:"100%"}}/></Col>
-        <Col xs={12} md={6}>生成 Token 上限<InputNumber aria-label="生成 Token 上限" min={2} max={8} disabled={running} value={tokens} onChange={v=>{setTokens(v??4);invalidate()}} style={{width:"100%"}}/></Col>
+        <Col xs={12} md={6}>生成 Token 上限<InputNumber aria-label="生成 Token 上限" min={2} max={8} disabled={running} value={tokens} onChange={v=>{setTokens(v??4);setConfirmed(null);setAssessment(null);setPair(undefined);setPairApproved(false);invalidate()}} style={{width:"100%"}}/></Col>
         <Col xs={12} md={6}>学习率<InputNumber aria-label="学习率" min={.000001} max={.01} step={.0001} disabled={running} value={lr} onChange={v=>{setLr(v??.0001);invalidate()}} style={{width:"100%"}}/></Col>
       </Row>}
+      {confirmed&&<Alert type="success" message="当前计划将绑定已确认工程选型" description={confirmed.selection_id} action={<Button size="small" disabled={running} onClick={()=>{setConfirmed(null);setPairApproved(false);invalidate()}}>清除绑定</Button>}/>}
       {recipe&&<details><summary>实际配方校验结果</summary><Json value={recipe}/></details>}
       <Space wrap className="tool-input"><Button type="primary" disabled={running} loading={busy==="plan"} onClick={()=>action("plan",async()=>{
         const input=inputs();const p=await client.plan(project,input);setPlan(p);setPlanInput(input);setApproved(false);requestKey.current=null

@@ -1,0 +1,453 @@
+{
+  "project": {
+    "id": "bfad58c4f843434088bbde9c86411cf5",
+    "name": "native-ui-563b1ea0",
+    "domain": "synthetic engineering fixture"
+  },
+  "plan": {
+    "plan_id": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+    "namespace": "engineering_fixture",
+    "recipe_digest": "62b2be7dd911440be9ae481c5130cb766157a4501a97fdc383ade5bd6f2d4d4f",
+    "stages": [
+      "baseline",
+      "teacher_baseline",
+      "teacher_qualify",
+      "generate",
+      "match",
+      "reference_sft",
+      "teacher_sft",
+      "score_reference",
+      "score_teacher",
+      "compare",
+      "export"
+    ],
+    "parameters": {
+      "learning_rate": 0.0002,
+      "max_new_tokens": 4,
+      "max_steps": 4,
+      "rank": 2
+    },
+    "state": "READY",
+    "scope": "engineering_fixture",
+    "application_runnable": false,
+    "selection_id": "de5f8a67a354ed303b9e8ea84e0fe0f7d355bc9d40b1a5c654e6c3c29dfc870c"
+  },
+  "run": {
+    "id": "a565d77fd3fa4fdcbd9e28de71036ef1",
+    "plan_id": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+    "request_key": "40ec11ab-d43f-4105-a0a0-a7dd3a406f51",
+    "state": "COMPLETE",
+    "owner": null,
+    "generation": 1,
+    "expires": null,
+    "cancel_requested": 0,
+    "detail": "engineering fixture only",
+    "events": [
+      {
+        "sequence": 1,
+        "kind": "QUEUED",
+        "detail": {}
+      },
+      {
+        "sequence": 2,
+        "kind": "CLAIMED",
+        "detail": {
+          "generation": 1,
+          "owner": "0a95cb49789c454880f591fe9a25e8c4"
+        }
+      },
+      {
+        "sequence": 3,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "04cbfd6c7555d92ae697182c6e34cfd34c760dd2c1db2e0195efc43bcb2ae922",
+          "stage_id": "baseline"
+        }
+      },
+      {
+        "sequence": 4,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "bdcda33e3a5a322263a4f3d5d71dbbe45004f8fd688b43c86a076104c7e61151",
+          "stage_id": "teacher_baseline"
+        }
+      },
+      {
+        "sequence": 5,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "21b786e795a7e3ecbc5f4cd45652d4ce1771d3effb7a2dcd0b9ec5e4ba83d10f",
+          "stage_id": "teacher_qualify"
+        }
+      },
+      {
+        "sequence": 6,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "c8806e6375ab53e664cc19f699467eeca6b2550ab42b36629eede554f209b9c7",
+          "stage_id": "generate"
+        }
+      },
+      {
+        "sequence": 7,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "2935651b914af712287ff9bbe71d56c848ae834cfe92e9f94920c546a7b3fae3",
+          "stage_id": "match"
+        }
+      },
+      {
+        "sequence": 8,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "1186794a3ddb78b39309dbfcfeaa32dcaaea0907aeb83951df8a5f6c3cfe6c0d",
+          "stage_id": "reference_sft"
+        }
+      },
+      {
+        "sequence": 9,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "971868caa625a5b764b1570e9faad55cdfc3df6d39f76218d8abd8c6d0489faa",
+          "stage_id": "teacher_sft"
+        }
+      },
+      {
+        "sequence": 10,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "7cc1caab4ce05475ac9ad2b18b83b07d11b7709256f563960c7739d65fbf453f",
+          "stage_id": "score_reference"
+        }
+      },
+      {
+        "sequence": 11,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "0c623254b2ea31f2da0ee51bfaba15ea39ea3670aa03e28048733967f04cdb8d",
+          "stage_id": "score_teacher"
+        }
+      },
+      {
+        "sequence": 12,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "35c696b8d592ebdb304ba51419892f1910855ffb875da00f24e1ff752ec16b30",
+          "stage_id": "compare"
+        }
+      },
+      {
+        "sequence": 13,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "02228f3d30ca1d1d8b84f31832e380fc3bc20510d7f32da5bf995c12dd53009d",
+          "stage_id": "export"
+        }
+      },
+      {
+        "sequence": 14,
+        "kind": "COMPLETE",
+        "detail": {
+          "detail": "engineering fixture only"
+        }
+      }
+    ],
+    "stages": [
+      {
+        "stage_id": "baseline",
+        "receipt": {
+          "bytes": 2664,
+          "path": "stages/baseline.json",
+          "receipt_digest": "959d4ee0a6b5237fa8f6d0f63992953b80f309da7fc81330ab7aa76169b427ef",
+          "sha256": "61ece8602f84a860a1505bfd94f6bcf93766c1dc8835fdcda87ed058de614141",
+          "stage_receipt": {
+            "adapter_version": "3906e520f9005478332a78e8f21e302fbd95cc5c1bdfadbad667c0dfec3c4433",
+            "artifact_digests": [
+              "61ece8602f84a860a1505bfd94f6bcf93766c1dc8835fdcda87ed058de614141"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "baseline",
+            "stage_input_digest": "61cd604a0bf8e8940689c2d4b4fc31cf539745ed1fcea8cd7e79acdee2958ee7",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": []
+          }
+        }
+      },
+      {
+        "stage_id": "teacher_baseline",
+        "receipt": {
+          "bytes": 2626,
+          "path": "stages/teacher_baseline.json",
+          "receipt_digest": "55bfc3f89fc6cacfe5ca681ec20fc6792e35bb7e2ce15b47e9fd009a57d8a494",
+          "sha256": "1811ed0b05b9ef286f9e2cd6bb29e6b8213cc09c0e117f17752141cecb08885b",
+          "stage_receipt": {
+            "adapter_version": "3906e520f9005478332a78e8f21e302fbd95cc5c1bdfadbad667c0dfec3c4433",
+            "artifact_digests": [
+              "1811ed0b05b9ef286f9e2cd6bb29e6b8213cc09c0e117f17752141cecb08885b"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "teacher_baseline",
+            "stage_input_digest": "178832a664777ae83c27dca19536ce2eb549da7740943add7f1e8a0998687d73",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": []
+          }
+        }
+      },
+      {
+        "stage_id": "teacher_qualify",
+        "receipt": {
+          "bytes": 1681,
+          "path": "stages/teacher_qualify.json",
+          "receipt_digest": "129da8f720afd0c9d83c9de73caf79b43c204a0f7308777f52f7cf9694f6fdd9",
+          "sha256": "ae69e621006124447ac9ef5a45cd305f1f39ae1ad225e7217b5a7fb673e85560",
+          "stage_receipt": {
+            "adapter_version": "ca48e1455b790e607f107948950072a0502a51338b5fcf140fa82eef2bd6e561",
+            "artifact_digests": [
+              "ae69e621006124447ac9ef5a45cd305f1f39ae1ad225e7217b5a7fb673e85560"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "teacher_qualify",
+            "stage_input_digest": "a7a9f7dcbe087353c221c45284738e1e3f89c47c8c69dd0a4dd7d0d8fe63492d",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": [
+              "959d4ee0a6b5237fa8f6d0f63992953b80f309da7fc81330ab7aa76169b427ef",
+              "55bfc3f89fc6cacfe5ca681ec20fc6792e35bb7e2ce15b47e9fd009a57d8a494"
+            ]
+          }
+        }
+      },
+      {
+        "stage_id": "generate",
+        "receipt": {
+          "bytes": 1066,
+          "path": "stages/generate.json",
+          "receipt_digest": "cceab80e2ce3435ddaa66800e4c7039c1c46eaaaab42937b31f77416f1c15821",
+          "sha256": "ea73d6c1116d1f65e10364b79a6d041676d6e0d4694a22d1e154c2b10c738b74",
+          "stage_receipt": {
+            "adapter_version": "402d1b9afe3e024f1b65fbe733adc1a4f9220e0766976a768693646a75a37b37",
+            "artifact_digests": [
+              "ea73d6c1116d1f65e10364b79a6d041676d6e0d4694a22d1e154c2b10c738b74"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "generate",
+            "stage_input_digest": "25141ebdfdce1a40dbaee69a3aeeb21e33af29ee777b6f7de8e3455dd2aeeed2",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": [
+              "129da8f720afd0c9d83c9de73caf79b43c204a0f7308777f52f7cf9694f6fdd9"
+            ]
+          }
+        }
+      },
+      {
+        "stage_id": "match",
+        "receipt": {
+          "bytes": 2347,
+          "path": "stages/match.json",
+          "receipt_digest": "e6ec2403df3b79e944afcef6dc11190f7444b7410f060d80b3cf21fb89a902a3",
+          "sha256": "280ec94718371212f95a74de20e42698ac639b7554a20f114b3dada33fd16da2",
+          "stage_receipt": {
+            "adapter_version": "feb7c9bbcea900f3a67b3092a31a79eddb0c88e87366dbcc3217a612bd31530a",
+            "artifact_digests": [
+              "280ec94718371212f95a74de20e42698ac639b7554a20f114b3dada33fd16da2"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "match",
+            "stage_input_digest": "39cd275d50479d11586eda05bce461bf663618c42d72010817973c80154b71ce",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": [
+              "cceab80e2ce3435ddaa66800e4c7039c1c46eaaaab42937b31f77416f1c15821"
+            ]
+          }
+        }
+      },
+      {
+        "stage_id": "reference_sft",
+        "receipt": {
+          "bytes": 2824,
+          "path": "stages/reference_sft.json",
+          "receipt_digest": "da1c11c1ae537c49cde08f6be3daccd9ae881a715a5b3343519317b7f5fc9ebe",
+          "sha256": "92142ec79dca69d9fa5d657006c917f30489ed1508a3432f1e250b68082e0198",
+          "stage_receipt": {
+            "adapter_version": "c61bd60c833b619715fd146b9aad8f049cca855ec26bd8c98ec2538c1b9a4009",
+            "artifact_digests": [
+              "92142ec79dca69d9fa5d657006c917f30489ed1508a3432f1e250b68082e0198"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "reference_sft",
+            "stage_input_digest": "69897320465c1be17a9b0227bf80dba3764b311d82d064607f423ac8106d8f03",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": [
+              "e6ec2403df3b79e944afcef6dc11190f7444b7410f060d80b3cf21fb89a902a3",
+              "e6ec2403df3b79e944afcef6dc11190f7444b7410f060d80b3cf21fb89a902a3"
+            ]
+          }
+        }
+      },
+      {
+        "stage_id": "teacher_sft",
+        "receipt": {
+          "bytes": 2818,
+          "path": "stages/teacher_sft.json",
+          "receipt_digest": "c51c50ff311c708f882ce808af0e400903d60259e846364f4913dffadf4c7f58",
+          "sha256": "fa3e4e716e2d5523e1a581caf86f6302bc04947d69ab1d8976d3e1b2d266a8af",
+          "stage_receipt": {
+            "adapter_version": "c61bd60c833b619715fd146b9aad8f049cca855ec26bd8c98ec2538c1b9a4009",
+            "artifact_digests": [
+              "fa3e4e716e2d5523e1a581caf86f6302bc04947d69ab1d8976d3e1b2d266a8af"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "teacher_sft",
+            "stage_input_digest": "58a987831c38f6e4e07666f8aa8823750dc76a33c0e18b6505ec46cbdf2f6c88",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": [
+              "e6ec2403df3b79e944afcef6dc11190f7444b7410f060d80b3cf21fb89a902a3",
+              "e6ec2403df3b79e944afcef6dc11190f7444b7410f060d80b3cf21fb89a902a3"
+            ]
+          }
+        }
+      },
+      {
+        "stage_id": "score_reference",
+        "receipt": {
+          "bytes": 2660,
+          "path": "stages/score_reference.json",
+          "receipt_digest": "d6f377793fddeb8070d1fc753d50837269005fcebb8c4e812d43edab0dffa796",
+          "sha256": "41cb62259d8a9ac89b0979d02a7febfaa957e81510a174fa7db009e89154cc2d",
+          "stage_receipt": {
+            "adapter_version": "3906e520f9005478332a78e8f21e302fbd95cc5c1bdfadbad667c0dfec3c4433",
+            "artifact_digests": [
+              "41cb62259d8a9ac89b0979d02a7febfaa957e81510a174fa7db009e89154cc2d"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "score_reference",
+            "stage_input_digest": "996a1e1aae10518094ef76b34dca71c2c4b7000b1c8aec547dd6348dd4b55a12",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": [
+              "da1c11c1ae537c49cde08f6be3daccd9ae881a715a5b3343519317b7f5fc9ebe"
+            ]
+          }
+        }
+      },
+      {
+        "stage_id": "score_teacher",
+        "receipt": {
+          "bytes": 2663,
+          "path": "stages/score_teacher.json",
+          "receipt_digest": "ca7257e785871a45d323f5f6d1f36d19e64dc7a555dc859aeea04a2172fb2bab",
+          "sha256": "cc9f9e5b43eecfe7823117d1d4768d8013f8afe4f57592b72fe1f699333e28df",
+          "stage_receipt": {
+            "adapter_version": "3906e520f9005478332a78e8f21e302fbd95cc5c1bdfadbad667c0dfec3c4433",
+            "artifact_digests": [
+              "cc9f9e5b43eecfe7823117d1d4768d8013f8afe4f57592b72fe1f699333e28df"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "score_teacher",
+            "stage_input_digest": "1bfe8bd909744eefeffc188fed6357fd8a3c7436357c72ed544ea43e08a940c8",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": [
+              "c51c50ff311c708f882ce808af0e400903d60259e846364f4913dffadf4c7f58"
+            ]
+          }
+        }
+      },
+      {
+        "stage_id": "compare",
+        "receipt": {
+          "bytes": 1958,
+          "path": "stages/compare.json",
+          "receipt_digest": "5c23f997916d3ea6728f7bcc0964d9babf6ea498fa2e149017da8f334d3f87ab",
+          "sha256": "2d9c3d5ca03d1f97196cf384d39f977d9cc2fe052d9e94cfa3f35599e1539b38",
+          "stage_receipt": {
+            "adapter_version": "46eaf5cd306c3c744f2d863cb2bffb8aeec23a0744ee44bbe5c0b276b37ea345",
+            "artifact_digests": [
+              "2d9c3d5ca03d1f97196cf384d39f977d9cc2fe052d9e94cfa3f35599e1539b38"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "compare",
+            "stage_input_digest": "f3204250c4f90d52a9932320665a4a9795faee1a9d9261a26ddd3170369637c7",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": [
+              "959d4ee0a6b5237fa8f6d0f63992953b80f309da7fc81330ab7aa76169b427ef",
+              "e6ec2403df3b79e944afcef6dc11190f7444b7410f060d80b3cf21fb89a902a3",
+              "ca7257e785871a45d323f5f6d1f36d19e64dc7a555dc859aeea04a2172fb2bab",
+              "c51c50ff311c708f882ce808af0e400903d60259e846364f4913dffadf4c7f58",
+              "d6f377793fddeb8070d1fc753d50837269005fcebb8c4e812d43edab0dffa796",
+              "da1c11c1ae537c49cde08f6be3daccd9ae881a715a5b3343519317b7f5fc9ebe",
+              "55bfc3f89fc6cacfe5ca681ec20fc6792e35bb7e2ce15b47e9fd009a57d8a494"
+            ]
+          }
+        }
+      },
+      {
+        "stage_id": "export",
+        "receipt": {
+          "bytes": 1380,
+          "path": "stages/export.json",
+          "receipt_digest": "fbfbe7126d7c62bcfd61586b2325680cde6c32bc3b171355d7653198b3aa1103",
+          "sha256": "ab159b06877795d0149ee01b5ed2da7eeb03290d5165bfcf74d848a840c895f7",
+          "stage_receipt": {
+            "adapter_version": "a362da92fd2ea24d9829b8967cb300ea4e11a47f49dddffad7cda6427b1d9086",
+            "artifact_digests": [
+              "ab159b06877795d0149ee01b5ed2da7eeb03290d5165bfcf74d848a840c895f7"
+            ],
+            "namespace": "engineering_fixture",
+            "run_digest": "8c134d11ea55820e5c39daedfe26b66160c3622a92582ba68d004ac907cf9869",
+            "stage_id": "export",
+            "stage_input_digest": "8ec5cd1f53134919b39155e6a0321f50901864db39da2b23ff36743187baa845",
+            "status": "COMPLETE",
+            "upstream_receipt_digests": [
+              "5c23f997916d3ea6728f7bcc0964d9babf6ea498fa2e149017da8f334d3f87ab",
+              "c51c50ff311c708f882ce808af0e400903d60259e846364f4913dffadf4c7f58"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "browser": "159.0.8154.6",
+  "page_errors": [],
+  "console_errors": [
+    "error: Failed to load resource: the server responded with a status of 400 (Bad Request)",
+    "error: Failed to load resource: the server responded with a status of 400 (Bad Request)"
+  ],
+  "scope": "engineering_fixture_only",
+  "selection": {
+    "selection_id": "de5f8a67a354ed303b9e8ea84e0fe0f7d355bc9d40b1a5c654e6c3c29dfc870c",
+    "assessment_digest": "7c5575d911120958a8d03b2670b7c0a9a5756b6ab22272c7159f49f8160b57a4",
+    "receipt": {
+      "namespace": "engineering_fixture",
+      "teacher_digest": "2c0f8c1ae9e6d7c8a0c49257c546b49a8ee0435b99d74092c02db3ddb9462b97",
+      "student_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+      "protocol_digest": "a422d0d85f04852316111cddb1d5e144f812eb236c4e711265423a9041a19a1b",
+      "route_digest": "b070681228257f084880b121e6c14a5551505cf1e8591385519f52788edfde2e",
+      "dev_manifest_digest": "c1f3a2c6b90474f21278ff28af3182aaf48ecd2e3d8c60b72eaefa17a7bd61db"
+    },
+    "namespace": "engineering_fixture",
+    "application_runnable": false
+  },
+  "denied_root_http": 400,
+  "empty_model_count": 0,
+  "discovered_models": [
+    "tiny-local"
+  ],
+  "empty_data_http": 400,
+  "data_preview_rows": 2,
+  "viewed_stages": [
+    "score_reference",
+    "score_teacher",
+    "compare",
+    "reference_sft",
+    "teacher_sft",
+    "export"
+  ]
+}

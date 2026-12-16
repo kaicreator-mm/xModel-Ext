@@ -1,0 +1,238 @@
+{
+  "dev": "c1f3a2c6b90474f21278ff28af3182aaf48ecd2e3d8c60b72eaefa17a7bd61db",
+  "protocol": "a422d0d85f04852316111cddb1d5e144f812eb236c4e711265423a9041a19a1b",
+  "namespace": "engineering_fixture",
+  "policy": {
+    "min_groups": 1,
+    "min_margin": 1.0,
+    "completion_floor": 0.0,
+    "severe_ceiling": 1.0
+  },
+  "data_evidence": "0daf98eace9e92841023179c92a6ded8cd7134f384b4660f4c2606ec5a7b6453",
+  "candidates": [
+    "0b50c24dcbf5c259dff23f3a167d1bf13e2e3cd109a73ba46a31339025df8dbf",
+    "858149852963e888599dacfffe364f436458d00eb9f57e7e7eb8477dc62f9310"
+  ],
+  "state": "PAIR_CONFIRMATION_REQUIRED",
+  "candidates_status": [
+    {
+      "id": "0b50c24dcbf5c259dff23f3a167d1bf13e2e3cd109a73ba46a31339025df8dbf",
+      "model_id": "fixture-teacher",
+      "role": "teacher",
+      "state": "ELIGIBLE_DEV",
+      "reasons": []
+    },
+    {
+      "id": "858149852963e888599dacfffe364f436458d00eb9f57e7e7eb8477dc62f9310",
+      "model_id": "fixture-student",
+      "role": "student",
+      "state": "ELIGIBLE_DEV",
+      "reasons": []
+    }
+  ],
+  "pairs": [
+    {
+      "teacher": "0b50c24dcbf5c259dff23f3a167d1bf13e2e3cd109a73ba46a31339025df8dbf",
+      "student": "858149852963e888599dacfffe364f436458d00eb9f57e7e7eb8477dc62f9310",
+      "state": "CANDIDATE",
+      "selection": {
+        "namespace": "engineering_fixture",
+        "teacher_digest": "2c0f8c1ae9e6d7c8a0c49257c546b49a8ee0435b99d74092c02db3ddb9462b97",
+        "student_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+        "protocol_digest": "a422d0d85f04852316111cddb1d5e144f812eb236c4e711265423a9041a19a1b",
+        "route_digest": "b070681228257f084880b121e6c14a5551505cf1e8591385519f52788edfde2e",
+        "dev_manifest_digest": "c1f3a2c6b90474f21278ff28af3182aaf48ecd2e3d8c60b72eaefa17a7bd61db"
+      },
+      "qualification_evidence": "b16944f985c648c002111f3b25bb17466b3e9e764458b29939d3fd61c94a591e",
+      "reasons": [],
+      "directional_margin": {
+        "my-zh": 100.0,
+        "zh-my": 100.0
+      }
+    }
+  ],
+  "scope": "DEV_SELECTION_ONLY",
+  "acquisition_policy": "NEVER",
+  "training_authorized": false,
+  "evidence": {
+    "0b50c24dcbf5c259dff23f3a167d1bf13e2e3cd109a73ba46a31339025df8dbf": {
+      "witness": "fa646ffbd59137b3e7cfe305ee2835bb042dadda87ba6570076e3ffe7cef1c7f",
+      "report": {
+        "authenticity": "DECLARED_NOT_AUTHENTICATED",
+        "controls_digest": "efe8fb5d3e638e1fcf8521f79b3051cce38356cf4bc4f51eaf5599192bfd6176",
+        "data_admission": "UNKNOWN",
+        "directions": {
+          "my-zh": {
+            "adjudicated": 1,
+            "complete": 1,
+            "completion_rate": 1.0,
+            "domain_flags": {},
+            "groups": 1,
+            "n": 1,
+            "raw_chrfpp": 100.0,
+            "resources": {
+              "generated_tokens": 2,
+              "latency_ms_total": 3.1061849995239754,
+              "latency_n": 1,
+              "peak_n": 0,
+              "peak_vram_bytes": null,
+              "tokens_n": 1
+            },
+            "severe_count": 0,
+            "severe_rate": 0.0,
+            "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+            "status_counts": {
+              "COMPLETE": 1
+            },
+            "strict_chrf": 100.0,
+            "strict_chrfpp": 100.0
+          },
+          "zh-my": {
+            "adjudicated": 1,
+            "complete": 1,
+            "completion_rate": 1.0,
+            "domain_flags": {},
+            "groups": 1,
+            "n": 1,
+            "raw_chrfpp": 100.0,
+            "resources": {
+              "generated_tokens": 2,
+              "latency_ms_total": 4.245850000188511,
+              "latency_n": 1,
+              "peak_n": 0,
+              "peak_vram_bytes": null,
+              "tokens_n": 1
+            },
+            "severe_count": 0,
+            "severe_rate": 0.0,
+            "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+            "status_counts": {
+              "COMPLETE": 1
+            },
+            "strict_chrf": 100.0,
+            "strict_chrfpp": 100.0
+          }
+        },
+        "manifest_digest": "c1f3a2c6b90474f21278ff28af3182aaf48ecd2e3d8c60b72eaefa17a7bd61db",
+        "model_digest": "2c0f8c1ae9e6d7c8a0c49257c546b49a8ee0435b99d74092c02db3ddb9462b97",
+        "namespace": "engineering_fixture",
+        "protocol_digest": "a422d0d85f04852316111cddb1d5e144f812eb236c4e711265423a9041a19a1b",
+        "role": "DEV_SELECTION",
+        "route_digest": "2b54b99c6fe3c52b090ea3b6ac9a44c26f2876ea4e920b0b5ad8daa20e6c32ba",
+        "rows": [
+          {
+            "direction": "my-zh",
+            "flags": {},
+            "group": "dev-family-2",
+            "id": "dev-2",
+            "severity": "CLEAR",
+            "status": "COMPLETE",
+            "text": "dev_target"
+          },
+          {
+            "direction": "zh-my",
+            "flags": {},
+            "group": "dev-family",
+            "id": "dev-1",
+            "severity": "CLEAR",
+            "status": "COMPLETE",
+            "text": "dev_target"
+          }
+        ],
+        "schema": 1
+      },
+      "receipt": "fa02bceccc9cc44e0b3209e4fe8590fa9e0ad5929e7fdf566091ae17f5d6438a"
+    },
+    "858149852963e888599dacfffe364f436458d00eb9f57e7e7eb8477dc62f9310": {
+      "witness": "dcb583109237cb639a75ecaa52cab398e459bf36d0d832e6d25e5e61f149fb70",
+      "report": {
+        "authenticity": "DECLARED_NOT_AUTHENTICATED",
+        "controls_digest": "efe8fb5d3e638e1fcf8521f79b3051cce38356cf4bc4f51eaf5599192bfd6176",
+        "data_admission": "UNKNOWN",
+        "directions": {
+          "my-zh": {
+            "adjudicated": 1,
+            "complete": 0,
+            "completion_rate": 0.0,
+            "domain_flags": {},
+            "groups": 1,
+            "n": 1,
+            "raw_chrfpp": 2.3809523809523814,
+            "resources": {
+              "generated_tokens": 4,
+              "latency_ms_total": 5.5981209998208215,
+              "latency_n": 1,
+              "peak_n": 0,
+              "peak_vram_bytes": null,
+              "tokens_n": 1
+            },
+            "severe_count": 1,
+            "severe_rate": 1.0,
+            "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+            "status_counts": {
+              "LENGTH": 1
+            },
+            "strict_chrf": 0.0,
+            "strict_chrfpp": 0.0
+          },
+          "zh-my": {
+            "adjudicated": 1,
+            "complete": 0,
+            "completion_rate": 0.0,
+            "domain_flags": {},
+            "groups": 1,
+            "n": 1,
+            "raw_chrfpp": 2.3809523809523814,
+            "resources": {
+              "generated_tokens": 4,
+              "latency_ms_total": 6.191283000589465,
+              "latency_n": 1,
+              "peak_n": 0,
+              "peak_vram_bytes": null,
+              "tokens_n": 1
+            },
+            "severe_count": 1,
+            "severe_rate": 1.0,
+            "signature": "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0",
+            "status_counts": {
+              "LENGTH": 1
+            },
+            "strict_chrf": 0.0,
+            "strict_chrfpp": 0.0
+          }
+        },
+        "manifest_digest": "c1f3a2c6b90474f21278ff28af3182aaf48ecd2e3d8c60b72eaefa17a7bd61db",
+        "model_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+        "namespace": "engineering_fixture",
+        "protocol_digest": "a422d0d85f04852316111cddb1d5e144f812eb236c4e711265423a9041a19a1b",
+        "role": "DEV_SELECTION",
+        "route_digest": "af561a957b6868a7bc85c48b39816997b6b90a67e1bfa2837f4a7f055ee9209e",
+        "rows": [
+          {
+            "direction": "my-zh",
+            "flags": {},
+            "group": "dev-family-2",
+            "id": "dev-2",
+            "severity": "SEVERE",
+            "status": "LENGTH",
+            "text": "wrong wrong wrong wrong"
+          },
+          {
+            "direction": "zh-my",
+            "flags": {},
+            "group": "dev-family",
+            "id": "dev-1",
+            "severity": "SEVERE",
+            "status": "LENGTH",
+            "text": "wrong wrong wrong wrong"
+          }
+        ],
+        "schema": 1
+      },
+      "receipt": "b0acc8fdf25c6410bc29b9a08bc6f940af4698472c79e0d19a3bde9356cc3d32"
+    }
+  },
+  "fixture_only": true,
+  "max_new_tokens": 4,
+  "assessment_digest": "7c5575d911120958a8d03b2670b7c0a9a5756b6ab22272c7159f49f8160b57a4"
+}

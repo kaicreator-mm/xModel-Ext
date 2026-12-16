@@ -1,0 +1,48 @@
+xModel-Ext
+0.1.0 · 模型特化平台
+项目工作区
+模型库
+数据管理
+教师生成
+特化配方
+运行管理
+评价与对比
+产物与经验
+本地优先 · 不自动下载模型
+工作区
+native-ui-741f9ac0
+服务已连接
+刷 新
+模型库
+注册本地资产、筛选教师与学生模型
+当前项目
+native-ui-741f9ac0
+领域：synthetic engineering fixture
+计算资源
+可用CPU local service lease; native workflow qualification pending
+未知GPU selected route not qualified
+本地模型发现
+仅检查本地文件和元数据；不自动下载，不代表模型可运行。
+扫描目录
+检查单个模型
+模型	来源	兼容状态
+tiny-local	LOCAL	CONDITIONAL_NATIVE_BACKEND_CHECK
+完整实际元数据及错误
+教师 / 学生选型 · 工程验证
+仅内置合成模型的原生 CPU 比较，不评价本地扫描的预训练模型。
+方向标签是合成工程分组，不是中缅翻译质量。实际领域数据和模型资格尚待验证。
+实际评价候选模型
+使用当前工程生成 Token 上限：4
+候选	角色	状态	说明
+fixture-teacher	teacher	ELIGIBLE_DEV	已返回实际 DEV 证据
+fixture-student	student	ELIGIBLE_DEV	已返回实际 DEV 证据
+评价状态：PAIR_CONFIRMATION_REQUIRED
+教师	学生	状态	方向 chrF++ 差值
+fixture-teacher	fixture-student	CANDIDATE	{"zh-my":100,"my-zh":100}
+实际原生评价报告、完成率和资源
+选择可行组合
+确认此工程模型组合，仅用于合成 CPU Recipe
+确认选型
+未测量的质量、训练进度和资源数据保持未知。
+84744b7c82e207cc0559316cb1369f851fccc8e8b09168af35b5ebcf9a945740:500d656cf76cb463e969d82deaa7de051d1578b23f242eb391287e4d75ba7214
+fixture-teacher → fixture-student

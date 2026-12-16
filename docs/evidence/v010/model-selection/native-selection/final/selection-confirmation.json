@@ -1,0 +1,14 @@
+{
+  "selection_id": "de5f8a67a354ed303b9e8ea84e0fe0f7d355bc9d40b1a5c654e6c3c29dfc870c",
+  "assessment_digest": "7c5575d911120958a8d03b2670b7c0a9a5756b6ab22272c7159f49f8160b57a4",
+  "receipt": {
+    "namespace": "engineering_fixture",
+    "teacher_digest": "2c0f8c1ae9e6d7c8a0c49257c546b49a8ee0435b99d74092c02db3ddb9462b97",
+    "student_digest": "0ddbdb0f13d8fe30a1d6ee896e0abc1da740a74069cb9b625a619be0689bdfe6",
+    "protocol_digest": "a422d0d85f04852316111cddb1d5e144f812eb236c4e711265423a9041a19a1b",
+    "route_digest": "b070681228257f084880b121e6c14a5551505cf1e8591385519f52788edfde2e",
+    "dev_manifest_digest": "c1f3a2c6b90474f21278ff28af3182aaf48ecd2e3d8c60b72eaefa17a7bd61db"
+  },
+  "namespace": "engineering_fixture",
+  "application_runnable": false
+}
