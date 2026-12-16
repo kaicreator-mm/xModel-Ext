@@ -165,3 +165,23 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(merged.json()["parents"],[v,wid])
         row["role"]="RETENTION";f.write_text(json.dumps(row)+"\n")
         self.assertEqual(self.client.post(base+"/register",json={"name":"travel","schema_type":"translation","path":str(f)}).status_code,400)
+
+    def test_method_pool_actual_http(self):
+        p=self.project()
+        base=f"/api/v1/projects/{p}/studio"
+        catalog=self.client.get(base+"/methods")
+        self.assertEqual(catalog.status_code,200,catalog.text)
+        self.assertEqual(len(catalog.json()["methods"]),46)
+        self.assertFalse(catalog.json()["runnable"])
+        body=dict(method_id="logits_kd",teacher="deepseek-flash",teacher_outputs=["logits"],architecture="dense",data_purposes=["supervision"],device="v100")
+        r=self.client.post(base+"/method-preflight",json=body)
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertIn("HOSTED_ROUTE_DOES_NOT_EXPOSE_REQUIRED_OUTPUT",r.json()["reasons"])
+        self.assertFalse(r.json()["runnable"])
+        body.update(teacher="local",parameters={"temperature":2.0})
+        r=self.client.post(base+"/method-preflight",json=body)
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()["state"],"CANDIDATE_METADATA_ONLY")
+        self.assertFalse(r.json()["training_authorized"])
+        body["parameters"]={"temperature":0}
+        self.assertEqual(self.client.post(base+"/method-preflight",json=body).status_code,400)

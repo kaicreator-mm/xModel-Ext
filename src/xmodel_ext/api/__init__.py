@@ -196,6 +196,16 @@ class DemandDerive(StrictBody):
     recipe_raw:str|None=Field(default=None,max_length=1048576)
 
 
+class MethodPreflight(StrictBody):
+    method_id:str=Field(min_length=1,max_length=64)
+    teacher:str="none"
+    teacher_outputs:list[str]=Field(default_factory=list,max_length=4)
+    architecture:str="unknown"
+    data_purposes:list[str]=Field(default_factory=list,max_length=5)
+    device:str="unknown"
+    parameters:dict=Field(default_factory=dict)
+
+
 class StudioGoal(StrictBody):
     domain:str=Field(min_length=1,max_length=120)
     goals:list[str]=Field(min_length=1,max_length=3)
@@ -298,6 +308,11 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.data_quality(project_id,body.schema_type,path=body.path,plan_id=body.plan_id,near_threshold=body.near_threshold,check_language=body.check_language,repairs=body.repairs,expected_report=body.expected_report,expected_source=body.expected_source)
     @app.post("/api/v1/projects/{project_id}/data/preview")
     def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
+    @app.get("/api/v1/projects/{project_id}/studio/methods")
+    def method_catalog(project_id:str):return service.method_catalog(project_id)
+    @app.post("/api/v1/projects/{project_id}/studio/method-preflight")
+    def method_preflight(project_id:str,body:MethodPreflight):
+        return service.method_preflight(project_id,**body.model_dump())
     @app.get("/api/v1/projects/{project_id}/studio/demand-templates")
     def demand_templates(project_id:str):return service.demand_templates(project_id)
     @app.post("/api/v1/projects/{project_id}/studio/derive-demand")
