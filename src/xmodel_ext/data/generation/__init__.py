@@ -42,9 +42,13 @@ class TransformersAdapter:
         self.model, self.tokenizer = model, tokenizer
         self.identity, self.route_digest = identity, route_digest
 
+    def effective_request_digest(self,request:GenerationRequest):
+        require(isinstance(request,GenerationRequest) and request.model==self.identity and
+                request.route_digest==self.route_digest,"generation route/model mismatch")
+        return request.identity
+
     def generate(self, request: GenerationRequest):
-        require(request.model == self.identity and request.route_digest == self.route_digest,
-                "generation route/model mismatch")
+        request_digest=self.effective_request_digest(request)
         import torch
         start=perf_counter()
         try:
@@ -71,10 +75,10 @@ class TransformersAdapter:
             stop="COMPLETE" if ids and ids[-1] in eos_ids else "LENGTH" if len(ids)>=request.max_new_tokens else "UNKNOWN"
             text=self.tokenizer.decode(ids,skip_special_tokens=True)
             if stop=="COMPLETE" and not text.strip():stop="FAILED"
-            return {"id":request.row_id,"status":stop,"text":text,"generated_tokens":len(ids),
+            return {"id":request.row_id,"request_digest":request_digest,"status":stop,"text":text,"generated_tokens":len(ids),
                     "latency_ms":(perf_counter()-start)*1000,"peak_vram_bytes":None}
         except (RuntimeError,ValueError,TypeError,IndexError,StopIteration) as exc:
-            return {"id":request.row_id,"status":"FAILED","text":"","generated_tokens":0,
+            return {"id":request.row_id,"request_digest":request_digest,"status":"FAILED","text":"","generated_tokens":0,
                     "latency_ms":(perf_counter()-start)*1000,"error":type(exc).__name__,
                     "peak_vram_bytes":None}
 
