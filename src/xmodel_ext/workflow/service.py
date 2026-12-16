@@ -61,6 +61,20 @@ class ApplicationService:
         r=self._dataset_builder(project_id).plan(project_id,domain,brief,schema,direction,count,batch_size,max_tokens,adapter)
         return {**r,"remote_configured":enabled}
 
+    def dataset_demand_plan(self,project_id,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,existing_path=None):
+        from ..data.generation.builder import configured_teacher
+        adapter,enabled=configured_teacher()
+        builder=self._dataset_builder(project_id)
+        existing=self.asset(existing_path) if existing_path else None
+        r=builder.plan_demand(project_id,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing)
+        return {**r,"remote_configured":enabled}
+
+    def dataset_window(self,project_id,plan_id,start,max_batches,approved):
+        from ..data.generation.builder import configured_teacher
+        adapter,enabled=configured_teacher()
+        r=self._dataset_builder(project_id).advance_window(project_id,plan_id,start,max_batches,adapter,approved=approved,remote_configured=enabled)
+        return {**r,"remote_configured":enabled}
+
     def dataset_status(self,project_id,plan_id):
         from ..data.generation.builder import configured_teacher
         _,enabled=configured_teacher()

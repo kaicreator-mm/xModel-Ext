@@ -9,6 +9,7 @@ from ...contracts import canonical, digest, loads, require, DIRECTIONS
 from .._legacy_jsonl import normalized
 from . import GenerationRequest
 from .deepseek import DeepSeekAdapter, teacher_ref
+from .factory import demand_spec, coverage_status, input_digest, METHOD
 
 VERSION="dataset-builder-v1"
 SCHEMAS={"translation","instruction"}
@@ -77,6 +78,13 @@ class DatasetBuilder:
 
     def plan(self,project,domain,brief,schema,direction,count,batch_size,max_tokens,adapter):
         pid,spec=make_plan(project,domain,brief,schema,direction,count,batch_size,max_tokens,adapter)
+        return self._save(project,pid,spec)
+
+    def plan_demand(self,project,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing=None):
+        pid,spec=demand_spec(project,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing)
+        return self._save(project,pid,spec)
+
+    def _save(self,project,pid,spec):
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("INSERT OR IGNORE INTO plans VALUES(?,?,?)",(pid,project,canonical(spec).decode()))
@@ -95,7 +103,9 @@ class DatasetBuilder:
         preview=[item for r in records if r["rows"] for item in loads(r["rows"])][:5]
         pending=[b["index"] for b in batches if b["state"]=="PENDING"]
         in_flight=any(b["state"]=="IN_FLIGHT" for b in batches)
-        return {"plan_id":plan,"scope":"SYNTHETIC_FIT_CANDIDATE","spec":spec,"batches":batches,
+        coverage=coverage_status(spec,[loads(r["rows"]) for r in records if r["rows"]]) if spec["method"]==METHOD else None
+        public_spec={k:v for k,v in spec.items() if k!="existing_input_digests"}
+        return {"plan_id":plan,"scope":"SYNTHETIC_FIT_CANDIDATE","spec":public_spec,"batches":batches,"coverage":coverage,
                 "accepted":sum(b["accepted"] for b in batches),"preview":preview,"next_batch":pending[0] if pending and not in_flight else None,
                 "state":"IN_FLIGHT" if in_flight else "PENDING" if pending else "FINISHED",
                 "data_admission":"UNKNOWN","training_authorized":False}
@@ -127,6 +137,8 @@ class DatasetBuilder:
         receipt={k:v for k,v in result.items() if k!="text"}
         receipt["text_digest"]=digest(result.get("text",""))
         accepted=[];rejected=[]
+        demand=spec["method"]==METHOD
+        direction=b["direction"] if demand else spec["direction"]
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             prior=[item for row in db.execute("SELECT rows FROM batches WHERE plan=? AND rows IS NOT NULL",(plan,)) for item in loads(row["rows"])]
@@ -134,6 +146,8 @@ class DatasetBuilder:
             def key(row):return tuple(normalized(row[x]).casefold() for x in fields)
             seen={key(r) for r in prior}
             input_keys={key(r)[:-1] for r in prior}
+            if demand:
+                known_inputs=set(spec["existing_input_digests"])|{input_digest(spec["schema"],r.get("direction"),r) for r in prior}
             if result.get("status")!="COMPLETE":
                 rejected.append({"reason":"INCOMPLETE_PROVIDER_RESPONSE","status":result.get("status")})
             else:
@@ -147,13 +161,19 @@ class DatasetBuilder:
                         require(type(item) is dict and set(item)==set(fields),"unexpected fields")
                         clean={x:_text(item[x],4096,empty=x=="input") for x in fields}
                         k=key(clean)
-                        require(k not in seen,"duplicate")
-                        require(k[:-1] not in input_keys,"conflicting supervision for repeated input")
-                        seen.add(k);input_keys.add(k[:-1])
+                        if demand:
+                            ik=input_digest(spec["schema"],direction,clean)
+                            require(ik not in known_inputs,"duplicate or conflicting existing/generated input")
+                            known_inputs.add(ik)
+                        else:
+                            require(k not in seen,"duplicate")
+                            require(k[:-1] not in input_keys,"conflicting supervision for repeated input")
+                            seen.add(k);input_keys.add(k[:-1])
                         rid=plan[:20]+"-"+str(index)+"-"+str(i)
                         row={**clean,"id":rid,"group":rid,"role":"FIT","origin":"synthetic_teacher_candidate",
                              "generation_plan":plan,"generation_batch":index,"provider_receipt_digest":digest(receipt)}
-                        if spec["schema"]=="translation":row["direction"]=spec["direction"]
+                        if spec["schema"]=="translation":row["direction"]=direction
+                        if demand:row.update(factory_stratum=b["stratum"],recipe_ref=spec["recipe_ref"])
                         accepted.append(row)
                     except (ValueError,TypeError,KeyError) as exc:
                         rejected.append({"index":i,"reason":str(exc)})
@@ -161,6 +181,17 @@ class DatasetBuilder:
             db.execute("UPDATE batches SET state=?,receipt=?,rows=?,rejected=? WHERE plan=? AND idx=? AND state='IN_FLIGHT'",
                        (state,canonical(receipt).decode(),canonical(accepted).decode(),canonical(rejected).decode(),plan,index))
         return self.status(project,plan)
+
+    def advance_window(self,project,plan,start,max_batches,adapter,*,approved,remote_configured):
+        require(approved is True and remote_configured is True,"explicit remote execution and configuration required")
+        require(type(start) is int and start>=0 and type(max_batches) is int and 1<=max_batches<=4,"invalid execution window")
+        status=self.status(project,plan)
+        require(start<len(status["batches"]),"invalid start index")
+        # Fixed indices: repeat the same window, never extend to new batches.
+        for index in range(start,min(start+max_batches,len(status["batches"]))):
+            status=self.advance(project,plan,index,adapter,approved=True,remote_configured=True)
+            if status["state"]=="IN_FLIGHT" or status["batches"][index]["state"] in {"FAILED","PARTIAL"}:break
+        return status
 
     def export(self,project,plan):
         with self._db() as db:

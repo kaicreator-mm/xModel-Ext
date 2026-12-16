@@ -38,6 +38,24 @@ class DatasetPlan(StrictBody):
     max_tokens:int=Field(default=2048,ge=256,le=4096)
 
 
+class DatasetDemand(StrictBody):
+    domain:str=Field(min_length=1,max_length=120)
+    brief:str=Field(min_length=1,max_length=3000)
+    schema_type:str
+    recipe_ref:str=Field(min_length=1,max_length=128)
+    strata:list[dict]=Field(min_length=1,max_length=20)
+    budget:int=Field(default=80,ge=1,le=80)
+    batch_size:int=Field(default=4,ge=1,le=8)
+    max_tokens:int=Field(default=2048,ge=256,le=4096)
+    existing_path:str|None=Field(default=None,max_length=4096)
+
+
+class DatasetWindow(StrictBody):
+    start:int=Field(ge=0)
+    max_batches:int=Field(ge=1,le=4)
+    approved:bool=False
+
+
 class DatasetAdvance(StrictBody):
     index:int=Field(ge=0)
     approved:bool=False
@@ -150,6 +168,12 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/dataset-builder/plan")
     def dataset_plan(project_id:str,body:DatasetPlan):
         return service.dataset_plan(project_id,body.domain,body.brief,body.schema_type,body.direction,body.count,body.batch_size,body.max_tokens)
+    @app.post("/api/v1/projects/{project_id}/dataset-builder/demand")
+    def dataset_demand(project_id:str,body:DatasetDemand):
+        return service.dataset_demand_plan(project_id,body.domain,body.brief,body.schema_type,body.recipe_ref,body.strata,body.budget,body.batch_size,body.max_tokens,body.existing_path)
+    @app.post("/api/v1/projects/{project_id}/dataset-builder/{plan_id}/window")
+    def dataset_window(project_id:str,plan_id:str,body:DatasetWindow):
+        return service.dataset_window(project_id,plan_id,body.start,body.max_batches,body.approved)
     @app.get("/api/v1/projects/{project_id}/dataset-builder/{plan_id}")
     def dataset_status(project_id:str,plan_id:str):return service.dataset_status(project_id,plan_id)
     @app.post("/api/v1/projects/{project_id}/dataset-builder/{plan_id}/advance")
