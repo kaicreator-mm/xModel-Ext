@@ -338,10 +338,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "教师响应/解释/logits/hidden states 及 tokenizer 对齐；原生后端探测和数据血缘",
       "acceptance": "托管响应和本地 logits 路线明确区分；真实能力探测与不可用原因",
-      "evidence": ""
+      "evidence": "Actual supported Python 3.13.18 / Transformers 5.24.1 CPU, sealed native teacher/student GPT2 FIT prompt probe, logits/hidden shape and tokenization alignment; same-size tokenizer drift and wrong FIT identity rejected. 8/8 probe + 4/4 local runtime + 8/8 controlled DeepSeek transport, compileall staged subset job_01M9ZEQ1GS007MZSBAEKS90EQD. No provider quality/selected-model execution qualification; service/UI integration later. Evidence ST01_1_TEACHER_OUTPUT_PROBE.md."
     },
     {
       "id": "ST01.2",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 8,
+  "toolchain_completed": 9,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
