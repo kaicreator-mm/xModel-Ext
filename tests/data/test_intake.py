@@ -1,7 +1,7 @@
 import unittest,json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from xmodel_ext.data.intake import describe,mapped,convert
+from xmodel_ext.data.intake import describe,mapped,convert,candidate_asset
 from xmodel_ext.data.knowledge import search_document
 class IntakeTests(unittest.TestCase):
     def setUp(self):
@@ -14,6 +14,10 @@ class IntakeTests(unittest.TestCase):
         out=convert(p,self.root/"out",**args,expected_source=r["source_sha256"],expected_mapping=r["mapping_id"])
         self.assertEqual(out,convert(p,self.root/"out",**args,expected_source=r["source_sha256"],expected_mapping=r["mapping_id"]))
         self.assertEqual(json.loads(Path(out["candidate_path"]).read_text().splitlines()[0])["factory_stratum"],"core")
+        saved=Path(out["candidate_path"]);self.assertEqual(candidate_asset(saved),saved)
+        saved.write_text("changed")
+        with self.assertRaises(ValueError):candidate_asset(saved)
+        with self.assertRaises(ValueError):convert(p,self.root/"out",**args,expected_source=r["source_sha256"],expected_mapping=r["mapping_id"])
         p.write_text("zh,my\nnew,new\n")
         with self.assertRaises(ValueError):convert(p,self.root/"out",**args,expected_source=r["source_sha256"],expected_mapping=r["mapping_id"])
     def test_json_and_jsonl_instruction(self):

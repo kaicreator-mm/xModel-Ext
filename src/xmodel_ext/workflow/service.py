@@ -46,7 +46,9 @@ class ApplicationService:
         self.store.project(project_id)
         p=Path(path).expanduser().resolve(strict=True)
         root=self.root/"dataset-candidates"/project_id
-        if p.parent==root and p.suffix==".jsonl" and len(p.stem)==64:return p
+        if p.parent==root:
+            from ..data.intake import candidate_asset
+            return candidate_asset(p)
         return self.asset(path)
 
     def data_columns(self,project_id,path):

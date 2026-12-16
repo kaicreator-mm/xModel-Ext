@@ -4,7 +4,7 @@ FIT only; no implicit evaluation role, admission, download or training.
 """
 from pathlib import Path
 from collections import Counter
-import csv,hashlib,io
+import csv,hashlib,io,os,re,tempfile
 from ..contracts import canonical,digest,loads,require,DIRECTIONS
 
 MAX_BYTES=16*1024*1024
@@ -86,6 +86,12 @@ def mapped(path,schema,mapping,direction=None,group_field=None,stratum_field=Non
     return {"scope":"LOCAL_FIT_CANDIDATE","mapping_id":mid,"source_sha256":source,"rows":len(raw),"accepted":len(accepted),
             "rejected":rejected,"preview":accepted[:5],"data_admission":"UNKNOWN","training_authorized":False},accepted
 
+def candidate_asset(path):
+    p=Path(path)
+    require(p.is_file() and not p.is_symlink() and p.suffix==".jsonl" and re.fullmatch(r"[0-9a-f]{64}",p.stem) and p.stat().st_size<=MAX_BYTES,"invalid candidate asset")
+    require(hashlib.sha256(p.read_bytes()).hexdigest()==p.stem,"candidate asset drift")
+    return p
+
 def convert(path,output_root,*,schema,mapping,direction=None,group_field=None,stratum_field=None,expected_source,expected_mapping):
     report,rows=mapped(path,schema,mapping,direction,group_field,stratum_field,expected_source)
     require(report["mapping_id"]==expected_mapping,"mapping changed since preview")
@@ -95,8 +101,14 @@ def convert(path,output_root,*,schema,mapping,direction=None,group_field=None,st
     sha=hashlib.sha256(payload).hexdigest()
     root=Path(output_root);root.mkdir(parents=True,exist_ok=True)
     dest=root/(sha+".jsonl")
+    # Publish complete immutable content, never leave a partially written hash path.
+    fd,tmp=tempfile.mkstemp(prefix=".candidate-",dir=root)
     try:
-        with dest.open("xb") as stream:stream.write(payload)
-    except FileExistsError:
-        require(dest.is_file() and not dest.is_symlink() and dest.stat().st_size==len(payload) and hashlib.sha256(dest.read_bytes()).hexdigest()==sha,"candidate asset drift")
+        with os.fdopen(fd,"wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:os.link(tmp,dest)
+        except FileExistsError:candidate_asset(dest)
+    finally:os.unlink(tmp)
     return {**report,"candidate_path":str(dest),"candidate_sha256":sha,"schema":schema,"state":"CANDIDATE_SAVED"}
