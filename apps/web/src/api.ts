@@ -68,6 +68,10 @@ export interface ToolClient {
   confirmPair(project:string,assessment:string,teacher:string,student:string):Promise<PairConfirmation>;
   scan(project:string,path:string,inspect?:boolean):Promise<Record<string,unknown>>;
   preview(project:string,path:string,role?:string):Promise<Record<string,unknown>>;
+  datasetPlan(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
+  datasetStatus(project:string,plan:string):Promise<Record<string,unknown>>;
+  datasetAdvance(project:string,plan:string,index:number):Promise<Record<string,unknown>>;
+  datasetExport(project:string,plan:string):Promise<Record<string,unknown>>;
   discoverData(project:string,provider:"huggingface"|"opus",query:string,source:string,target:string):Promise<Record<string,unknown>>;
   searchFit(project:string,path:string,query:string,direction:"zh-my"|"my-zh"):Promise<Record<string,unknown>>;
   recipe(raw?:string,revision?:string,overrides?:Record<string,number>):Promise<Record<string,unknown>>;
@@ -81,6 +85,11 @@ const enc=encodeURIComponent;
 function record(x:unknown):Record<string,unknown>{
   if(!obj(x)) throw Error("应用服务返回无效对象");
   return x;
+}
+function datasetCandidate(x:unknown,plan?:string):Record<string,unknown>{
+  const r=record(x);
+  if(r.scope!=="SYNTHETIC_FIT_CANDIDATE"||r.data_admission!=="UNKNOWN"||r.training_authorized!==false||!str(r.plan_id)||(plan&&r.plan_id!==plan))throw Error("数据集生成范围错误");
+  return r;
 }
 function parsePlan(x:unknown):FixturePlan{
   const p=record(x);
@@ -137,6 +146,10 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
     },
     scan:async(id,path,inspect=false)=>record(await request(project(id)+"/models/"+(inspect?"inspect":"scan"),{path})),
     preview:async(id,path,role)=>record(await request(project(id)+"/data/preview",{path,role:role||null,limit:20})),
+    datasetPlan:async(id,input)=>datasetCandidate(await request(project(id)+"/dataset-builder/plan",input)),
+    datasetStatus:async(id,plan)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)),plan),
+    datasetAdvance:async(id,plan,index)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)+"/advance",{index,approved:true}),plan),
+    datasetExport:async(id,plan)=>datasetCandidate(await request(project(id)+"/dataset-builder/"+enc(plan)+"/export"),plan),
     discoverData:async(id,provider,query,source,target)=>{
       const r=record(await request(project(id)+"/data/discover",{provider,query,source,target,limit:10}));
       if(r.provider!==provider||r.source!==source||r.target!==target||r.scope!=="PUBLIC_METADATA_ONLY"||r.download_authorized!==false||r.data_admission!=="UNKNOWN"||!Array.isArray(r.results)||r.results.length>10||r.results.some(v=>!v||v.provider!==provider||v.import_plan?.download_authorized!==false||v.import_plan?.training_authorized!==false))throw Error("数据发现范围错误");
