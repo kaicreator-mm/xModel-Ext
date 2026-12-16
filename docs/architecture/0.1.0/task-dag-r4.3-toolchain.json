@@ -106,8 +106,8 @@
       "depends_on": [
         "DF04"
       ],
-      "state": "OPEN",
-      "evidence": "PR47基础",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Quality-guided multi-round gap planning and manual repairs; durable SQLite parent/child feedback, explicit no-progress retry, stop, recovery, cross-round input exclusion and immutable candidate export. Initial 4/4 iteration + 8/8 builder job_01M9Z9QCQY00452HBTBMVE65WN; final V100 CPU 5/5 iteration + 8/8 builder + 6/6 quality + 3/3 FastAPI ASGI job_01M9Z9XKWD00MVFVX72KY5RD9E; frontend build/21 tests job_01M9ZA269Y00PQS3ZEPF0RH3JP. Controlled teacher transport only; Python 3.14 supplemental, browser and semantic qualification pending.",
       "deliverable": "按有效覆盖反馈补缺，复用优先、生成/评价/修正/停止；轻量本地顺序批次、保存状态、失败显式重试，无大规模调度",
       "acceptance": "小型多轮闭环，按质量有效覆盖更新缺口；终止/负结果真实；已完成批次不重复请求"
     },
@@ -269,7 +269,7 @@
       "resource": "CPU_TOOLCHAIN"
     }
   ],
-  "toolchain_completed": 5,
+  "toolchain_completed": 6,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
