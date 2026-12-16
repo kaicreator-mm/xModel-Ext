@@ -14,3 +14,7 @@ Actual attempts:
 KEEP durable attempt accounting, service-owned current eligibility, native provider interfaces and exact receipts. ADAPT local job store with OS-backed owner lock, finite workload not monetary quota, conservative unknown accounting. DROP automatic retry, cross-run alias cache and distributed scheduling. Scope of DF08.2 is native internal executor; DF08.3/DF11/DF14 must exercise actual typed data/Recipe/UI integration. No production qualification or selected model quality claim.
 
 - Staging job_01MA00WA5Q00T07DFZ57HZSY0P correctly stopped on trailing whitespace in evidence document; trimmed documentation whitespace only and reran staged diff check before commit.
+
+## Final self-check
+
+Before merge, classified malformed/unverifiable hosted responses as UNKNOWN rather than ordinary FAILED, preserving reservation and halting further sends pending explicit retry. Existing DF08.1 normalization remains unchanged; this is the durable dispatch boundary. Actual job_01MA00YNP500HX0WNTBAM16BA4 exit0: teacher12/12 (9 batch + 3 SDK), generation26/26, total38/38; malformed controlled response dispatched once, restart did not resend. Final tested batch blob a6d65317f354d156e6494946f70f5f05769e17be, test blob 8afb4a6a7889c5942ef29ff1a323a030324a7433. No live API. Prior evidence retained.

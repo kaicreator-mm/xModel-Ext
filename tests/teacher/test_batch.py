@@ -151,6 +151,19 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(c["stopped"],"WORKLOAD_LIMIT")
         self.assertEqual(c["totals"]["attempts"],2)
 
+    def test_invalid_hosted_response_is_ambiguous(self):
+        calls=[]
+        def malformed(*args):
+            calls.append(1)
+            return {"unexpected":"unverifiable response"}
+        p=make_provider(malformed);rs=requests(p);e=TeacherBatchExecutor(self.db)
+        a=run(e,p,rs)
+        self.assertEqual([x["state"] for x in a["attempts"]],["UNKNOWN"])
+        self.assertEqual(a["totals"]["unknown_reserved"],14)
+        b=run(e,p,rs)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(b["totals"]["attempts"],1)
+
     def test_cache_tamper(self):
         p=make_provider();e=TeacherBatchExecutor(self.db);run(e,p)
         with closing(sqlite3.connect(self.db)) as c:

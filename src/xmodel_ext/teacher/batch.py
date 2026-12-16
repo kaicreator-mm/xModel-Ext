@@ -5,7 +5,7 @@ requests, current eligibility and trusted output validators. No client-supplied
 invocation receipts, credentials, automatic retries or new scheduler.
 """
 from contextlib import contextmanager, closing
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 import sqlite3
 from time import time, monotonic
@@ -196,6 +196,10 @@ class TeacherBatchExecutor:
                     invocation=invoke_provider(request,aid,provider)
                     result=normalize_result(request,aid,invocation,validate_output=validator)
                     evidence=loads(result.provider_evidence_json);usage=evidence.get("usage")
+                    # A hosted transport may have accepted a request even
+                    # when the response cannot be parsed/authenticated.
+                    if isinstance(request.teacher.identity,ProviderModelRef) and evidence.get("error")=="INVALID_PROVIDER_RESPONSE":
+                        result=replace(result,status="UNKNOWN",output_json=None)
                     observed=None
                     if usage is not None:
                         observed=usage.get("total_tokens")
