@@ -177,8 +177,8 @@
         "ST02.3",
         "ST02.4"
       ],
-      "state": "PARTIAL",
-      "evidence": "既有 T01",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Cumulative ST02.1–2.4 scoped native Full SFT, LoRA/selection, DAPT/TAPT and DoRA plus extension contracts; actual V100 FP16 PEFT witness inherited from ST02.2. QLoRA missing bitsandbytes/native NF4, MoE grouping/generic resume/GPU trainer and remaining advanced methods not qualified. Aggregate scope closure only. Evidence R43_ST024_ST031_ST041_BATCH.md.",
       "deliverable": "TRL/PEFT/Transformers/Accelerate；SFT、LoRA、全参/QLoRA按资源与实际支持；复用 checkpoint/export",
       "acceptance": "复用既有 SFT/LoRA 实证；真实参数映射、数据格式和导出；不重写训练器；资源不满足明示；子任务 P0 代表性原生证据与明确未支持项，P1/P2 不强制全量实现。",
       "kind": "AGGREGATE"
@@ -433,10 +433,10 @@
       ],
       "priority": "P1",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "DPO/ORPO、DoRA/AdaLoRA、trainable tokens、adapter composition、GRPO 候选",
       "acceptance": "偏好与奖励独立契约；选一个有收益且依赖可用的代表性验证，余项候选",
-      "evidence": ""
+      "evidence": "Seven existing advanced methods with explicit contracts; separate FIT preference and reward/verifier schema; native DoRA Qwen3 288/9936 trainable, 2 updates, frozen weights unchanged, adapter export and finite reload. Six other methods candidate-only. Native batch job_01M9ZNJV1R00YW4PM2FWP3NZFF; inherited Full/LoRA/selective 4/4 regression job_01M9ZNKGJ0008DPN13328M9GFZ. Evidence R43_ST024_ST031_ST041_BATCH.md."
     },
     {
       "id": "ST03.1",
@@ -448,10 +448,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "权重/激活重要性、层/宽度/注意力/专家结构映射，校准角色与候选排序",
       "acceptance": "实际小型 Dense/MoE 分析；明确 GQA、tied weights、router 等约束",
-      "evidence": ""
+      "evidence": "Actual native Qwen3 dense and Qwen3MoE FIT prompt-only importance: linear input activation mean-square and weight mean-square, layer ranking, fused expert weights and router top-k counts, GQA and tied embeddings constraints. Tiny 2-token calibration; no physical prune or channel/head-level selection, architecture limited. Batch job_01M9ZNJV1R00YW4PM2FWP3NZFF. Evidence R43_ST024_ST031_ST041_BATCH.md."
     },
     {
       "id": "ST03.2",
@@ -506,10 +506,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "Safetensors/packed/GGUF、RTN/PTQ、GPU compute/CPU backend、V100 实测能力",
       "acceptance": "格式/位宽/后端/硬件矩阵；安装、加载和有效运行区分",
-      "evidence": ""
+      "evidence": "Actual installed-backend/hardware inventory; native x86 dynamic INT8 linear forward and GGUF Q8_0/Q4_0 pack/write/read/dequantize. Prior native Safetensors export/reload and V100 SM70 FP16 LoRA probe inherited, no GPU quantization or whole-model GGUF inference. Missing bitsandbytes/torchao/ModelOpt/LLM Compressor/llama.cpp runtime explicit. torch.ao deprecated. Batch job_01M9ZNJV1R00YW4PM2FWP3NZFF. Evidence R43_ST024_ST031_ST041_BATCH.md."
     },
     {
       "id": "ST04.2",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 16,
+  "toolchain_completed": 20,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
@@ -573,5 +573,5 @@
   ],
   "product": "Small Model Specialization Studio",
   "parent_node_count": 16,
-  "parent_nodes_completed": 8
+  "parent_nodes_completed": 9
 }
