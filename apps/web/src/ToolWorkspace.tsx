@@ -59,7 +59,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   function inputs():PlanInput{
     // Imported recipes use their own validated parameters; default preset uses
     // explicit native controls, all bounded by W01.
-    const base=raw.trim()?{raw:raw.trim(),overrides:{}}:{overrides:{rank,max_steps:steps,max_new_tokens:tokens,learning_rate:lr}};
+    const base:PlanInput=raw.trim()?{raw:raw.trim(),overrides:{}}:{overrides:{rank,max_steps:steps,max_new_tokens:tokens,learning_rate:lr}};
     return confirmed?{...base,selection_id:confirmed.selection_id}:base;
   }
   const records:Record<string,unknown>[]=Array.isArray(asset?.records)?asset.records.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object"&&!Array.isArray(r)):[];
