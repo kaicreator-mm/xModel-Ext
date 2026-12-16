@@ -36,6 +36,15 @@ CREATE TABLE IF NOT EXISTS stage_receipts (
  run_id TEXT NOT NULL REFERENCES runs(id), stage_id TEXT NOT NULL,
  receipt_json TEXT NOT NULL, PRIMARY KEY(run_id,stage_id)
 );
+CREATE TABLE IF NOT EXISTS selection_assessments (
+ project_id TEXT NOT NULL REFERENCES projects(id), id TEXT NOT NULL, report_json TEXT NOT NULL,
+ PRIMARY KEY(project_id,id)
+);
+CREATE TABLE IF NOT EXISTS confirmed_selections (
+ project_id TEXT NOT NULL REFERENCES projects(id), id TEXT NOT NULL, assessment_id TEXT NOT NULL,
+ receipt_json TEXT NOT NULL, PRIMARY KEY(project_id,id),
+ FOREIGN KEY(project_id,assessment_id) REFERENCES selection_assessments(project_id,id)
+);
 CREATE UNIQUE INDEX IF NOT EXISTS single_cpu_owner ON runs ((1)) WHERE state='RUNNING';
 """
 
@@ -234,3 +243,48 @@ class StateStore:
         self.reconcile()
         with self._db() as db:
             return db.execute("SELECT 1 FROM runs WHERE state IN ('RUNNING','RECOVERY_REQUIRED')").fetchone() is not None
+
+    def save_selection_assessment(self,project_id,report):
+        require(type(report) is dict and report.get("namespace")=="engineering_fixture","fixture assessment required")
+        aid=report.get("assessment_digest");sha256(aid)
+        require(digest({k:v for k,v in report.items() if k!="assessment_digest"})==aid,"assessment digest mismatch")
+        raw=canonical(report).decode()
+        with self._tx() as db:
+            self._one(db,"SELECT id FROM projects WHERE id=?",(project_id,))
+            db.execute("INSERT OR IGNORE INTO selection_assessments VALUES(?,?,?)",(project_id,aid,raw))
+            require(self._one(db,"SELECT report_json FROM selection_assessments WHERE project_id=? AND id=?",(project_id,aid))[0]==raw,"assessment conflict")
+        return aid
+
+    def selection_assessment(self,project_id,aid):
+        sha256(aid)
+        with self._db() as db:
+            r=loads(self._one(db,"SELECT report_json FROM selection_assessments WHERE project_id=? AND id=?",(project_id,aid))[0])
+        require(r["assessment_digest"]==aid and digest({k:v for k,v in r.items() if k!="assessment_digest"})==aid,"assessment integrity")
+        return r
+
+    def save_confirmed_selection(self,project_id,aid,teacher_id,student_id):
+        from dataclasses import asdict
+        from ..models.selection import confirm_pair
+        report=self.selection_assessment(project_id,aid)
+        # This method is reachable only through the explicit confirmation endpoint.
+        receipt=confirm_pair(report,teacher_id,student_id,expected_digest=aid,verify_confirmation=lambda *args: True)
+        require(receipt.namespace=="engineering_fixture","fixture selection required")
+        raw=canonical(asdict(receipt)).decode()
+        sid=digest({"project":project_id,"assessment":aid,"teacher":teacher_id,"student":student_id,"receipt":asdict(receipt)})
+        with self._tx() as db:
+            db.execute("INSERT OR IGNORE INTO confirmed_selections VALUES(?,?,?,?)",(project_id,sid,aid,raw))
+            require(self._one(db,"SELECT receipt_json FROM confirmed_selections WHERE project_id=? AND id=?",(project_id,sid))[0]==raw,"selection conflict")
+        return {"selection_id":sid,"assessment_digest":aid,"receipt":asdict(receipt),"namespace":"engineering_fixture","application_runnable":False}
+
+    def confirmed_selection(self,project_id,sid):
+        from ..contracts import SelectionReceipt
+        sha256(sid)
+        with self._db() as db:
+            row=self._one(db,"SELECT * FROM confirmed_selections WHERE project_id=? AND id=?",(project_id,sid))
+        receipt=SelectionReceipt(**loads(row["receipt_json"]))
+        report=self.selection_assessment(project_id,row["assessment_id"])
+        matches=[p for p in report["pairs"] if p["state"]=="CANDIDATE" and p["selection"]==loads(row["receipt_json"])
+                 and digest({"project":project_id,"assessment":row["assessment_id"],"teacher":p["teacher"],
+                             "student":p["student"],"receipt":p["selection"]})==sid]
+        require(len(matches)==1 and receipt.namespace=="engineering_fixture","confirmed selection integrity")
+        return receipt

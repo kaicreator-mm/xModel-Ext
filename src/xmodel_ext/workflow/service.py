@@ -63,15 +63,15 @@ class ApplicationService:
         if any(importlib.util.find_spec(n) is None for n in ("torch","transformers","trl","peft")):
             raise StateConflict("native CPU runtime unavailable")
 
-    def fixture_plan(self,project_id,raw=None,overrides=None):
+    def fixture_plan(self,project_id,raw=None,overrides=None,selection_id=None):
         self._check_native_runtime()
         from .fixture import prepare_fixture
-        return prepare_fixture(self,project_id,raw,overrides)
+        return prepare_fixture(self,project_id,raw,overrides,selection_id)
 
-    def run_fixture(self,project_id,request_key,raw=None,overrides=None,expected_plan_id=None):
+    def run_fixture(self,project_id,request_key,raw=None,overrides=None,expected_plan_id=None,selection_id=None):
         self._check_native_runtime()
         from .fixture import execute_fixture
-        return execute_fixture(self,project_id,request_key,raw,overrides,expected_plan_id)
+        return execute_fixture(self,project_id,request_key,raw,overrides,expected_plan_id,selection_id)
 
     def stage_result(self,run_id,stage_id):
         import hashlib
@@ -93,3 +93,12 @@ class ApplicationService:
     def cancel_run(self,run_id):
         self.store.request_cancel(run_id)
         return self.store.run(run_id)
+
+    def evaluate_fixture_candidates(self,project_id,max_new_tokens):
+        self._check_native_runtime()
+        from .selection import evaluate_fixture_candidates
+        return evaluate_fixture_candidates(self,project_id,max_new_tokens)
+
+    def confirm_fixture_pair(self,project_id,assessment_digest,teacher_id,student_id,approved):
+        require(approved is True,"explicit pair confirmation required")
+        return self.store.save_confirmed_selection(project_id,assessment_digest,teacher_id,student_id)

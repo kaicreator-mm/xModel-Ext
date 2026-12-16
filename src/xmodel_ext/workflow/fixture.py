@@ -83,14 +83,36 @@ def _fixture_inputs(rank,learning_rate,max_steps):
     return teacher,student,student_base,tok,tr,sr,controls,versions,route
 
 
-def _rows():
-    return [{"id":"fit-1","group":"fit-family","role":"FIT","direction":"zh-my","source":"fit_src",
+def _rows(bidirectional=False):
+    rows = [{"id":"fit-1","group":"fit-family","role":"FIT","direction":"zh-my","source":"fit_src",
              "target":"reference_fit","origin":"synthetic_fixture"},
             {"id":"dev-1","group":"dev-family","role":"DEV_SELECTION","direction":"zh-my","source":"dev_src",
              "target":"dev_target","origin":"synthetic_fixture"}]
+    if bidirectional:
+        rows.append({"id":"dev-2","group":"dev-family-2","role":"DEV_SELECTION","direction":"my-zh",
+                     "source":"dev_src dev_src","target":"dev_target","origin":"synthetic_fixture"})
+    return rows
 
 
-def _prepare(service,project_id,raw=None,overrides=None):
+def _fixture_data(service,bidirectional,max_new_tokens):
+    fixture_root=service.root/"engineering-fixture"
+    fixture_root.mkdir(exist_ok=True)
+    require(not fixture_root.is_symlink(),"invalid fixture directory")
+    rows=_rows(bidirectional);data_file=fixture_root/(digest(rows)+".jsonl")
+    content="".join(canonical(r).decode()+"\n" for r in rows)
+    try:
+        with data_file.open("x",encoding="utf-8") as f:f.write(content);f.flush();os.fsync(f.fileno())
+    except FileExistsError:
+        require(not data_file.is_symlink() and data_file.read_text()==content,"fixture data drift")
+    inventory=import_jsonl(data_file,"engineering_fixture")
+    fit,dev=role_view(inventory,"FIT"),role_view(inventory,"DEV_SELECTION")
+    protocol=protocol_for("DEV_SELECTION",{"task":"synthetic exact token mapping","metric":"chrfpp",
+                       "completion":"EOS nonempty","severity":"exact synthetic oracle","min_margin":1,
+                       "completion_floor":1,"severe_ceiling":0,"max_new_tokens":max_new_tokens})
+    return fit,dev,protocol
+
+
+def _prepare(service,project_id,raw=None,overrides=None,selection_id=None):
     service.store.project(project_id)
     recipe=teacher_assisted_lora() if raw is None else RecipeDefinition.from_json(raw)
     definition=loads(recipe.canonical_json)
@@ -108,23 +130,15 @@ def _prepare(service,project_id,raw=None,overrides=None):
     require(all(2<=p["max_new_tokens"]<=8 for _,p in stage_params if "max_new_tokens" in p),
             "engineering fixture generation limits")
     teacher,student,student_base,tok,tr,sr,controls,versions,route=_fixture_inputs(tc["rank"],tc["learning_rate"],tc["max_steps"])
-    fixture_root=service.root/"engineering-fixture"
-    fixture_root.mkdir(exist_ok=True)
-    require(not fixture_root.is_symlink(),"invalid fixture directory")
-    rows=_rows();data_file=fixture_root/(digest(rows)+".jsonl")
-    content="".join(canonical(r).decode()+"\n" for r in rows)
-    try:
-        with data_file.open("x",encoding="utf-8") as f:f.write(content);f.flush();os.fsync(f.fileno())
-    except FileExistsError:
-        require(not data_file.is_symlink() and data_file.read_text()==content,"fixture data drift")
-    inventory=import_jsonl(data_file,"engineering_fixture")
-    fit,dev=role_view(inventory,"FIT"),role_view(inventory,"DEV_SELECTION")
-    protocol=protocol_for("DEV_SELECTION",{"task":"synthetic exact token mapping","metric":"chrfpp",
-                       "completion":"EOS nonempty","severity":"exact synthetic oracle","min_margin":1,
-                       "completion_floor":1,"severe_ceiling":0,"max_new_tokens":next(iter(evaluation_limits),4)})
+    fit,dev,protocol=_fixture_data(service,selection_id is not None,next(iter(evaluation_limits),4))
     selected=SelectionReceipt("engineering_fixture",tr.content_digest,sr.content_digest,
                     protocol.protocol_digest,digest({"teacher":route(tr),"student":route(sr)}),
                     dev.manifest.manifest_digest)
+    if selection_id is not None:
+        confirmed=service.store.confirmed_selection(project_id,selection_id)
+        require(confirmed==selected,"confirmed selection does not match exact model, route, data or protocol; evaluate again")
+        require(any(p["type"]=="SelectionReceipt" for p in definition["inputs"].values()),"recipe has no selection input")
+        selected=confirmed
     inputs={}
     for k,p in definition["inputs"].items():
         t=p["type"];role=p.get("role");view=p.get("view")
@@ -144,16 +158,16 @@ def _prepare(service,project_id,raw=None,overrides=None):
     return recipe,plan,inputs,student_base,tok,tr,sr,selected,controls,route
 
 
-def prepare_fixture(service,project_id,raw=None,overrides=None):
-    recipe,plan,*_=_prepare(service,project_id,raw,overrides)
+def prepare_fixture(service,project_id,raw=None,overrides=None,selection_id=None):
+    recipe,plan,*_=_prepare(service,project_id,raw,overrides,selection_id)
     return {"plan_id":plan.identity,"namespace":plan.namespace,"recipe_digest":recipe.identity,
             "stages":recipe.order,"parameters":loads(plan.parameters_json),"state":"READY",
-            "scope":"engineering_fixture","application_runnable":False}
+            "scope":"engineering_fixture","application_runnable":False,"selection_id":selection_id}
 
 
-def execute_fixture(service,project_id,request_key,raw=None,overrides=None,expected_plan_id=None):
+def execute_fixture(service,project_id,request_key,raw=None,overrides=None,expected_plan_id=None,selection_id=None):
     """Explicit synchronous bounded CPU execution through the shared typed graph."""
-    recipe,plan,inputs,student_base,tok,tr,sr,selected,controls,route=_prepare(service,project_id,raw,overrides)
+    recipe,plan,inputs,student_base,tok,tr,sr,selected,controls,route=_prepare(service,project_id,raw,overrides,selection_id)
     require(expected_plan_id is None or expected_plan_id==plan.identity,"prepared plan identity changed")
     run=service.store.start(plan.identity,request_key);rid=run["id"]
     if run["state"]!="QUEUED":return service.store.run(rid)

@@ -27,11 +27,23 @@ class DataPreview(LocalPath):
 class FixturePlan(StrictBody):
     raw:str|None=Field(default=None,max_length=1048576)
     overrides:dict|None=None
+    selection_id:str|None=Field(default=None,max_length=64)
 
 
 class FixtureRun(FixturePlan):
     request_key:str=Field(min_length=1,max_length=128)
     expected_plan_id:str|None=None
+
+
+class FixtureAssessment(StrictBody):
+    max_new_tokens:int=Field(default=4,ge=2,le=8)
+
+
+class PairConfirmation(StrictBody):
+    assessment_digest:str=Field(min_length=64,max_length=64)
+    teacher_id:str=Field(min_length=64,max_length=64)
+    student_id:str=Field(min_length=64,max_length=64)
+    approved:bool=False
 
 
 class RecipeInput(StrictBody):
@@ -91,11 +103,18 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/recipes/validate")
     def validate_recipe(body:RecipeInput):return service.recipe(body.raw,revision=body.revision,overrides=body.overrides)
 
+    @app.post("/api/v1/projects/{project_id}/selection/evaluate")
+    def evaluate_candidates(project_id:str,body:FixtureAssessment):
+        return service.evaluate_fixture_candidates(project_id,body.max_new_tokens)
+    @app.post("/api/v1/projects/{project_id}/selection/confirm")
+    def confirm_pair(project_id:str,body:PairConfirmation):
+        return service.confirm_fixture_pair(project_id,body.assessment_digest,body.teacher_id,body.student_id,body.approved)
+
     @app.post("/api/v1/projects/{project_id}/engineering-fixture/plan")
-    def fixture_plan(project_id:str,body:FixturePlan):return service.fixture_plan(project_id,body.raw,body.overrides)
+    def fixture_plan(project_id:str,body:FixturePlan):return service.fixture_plan(project_id,body.raw,body.overrides,body.selection_id)
     @app.post("/api/v1/projects/{project_id}/engineering-fixture")
     def run_fixture(project_id:str,body:FixtureRun):
-        return service.run_fixture(project_id,body.request_key,body.raw,body.overrides,body.expected_plan_id)
+        return service.run_fixture(project_id,body.request_key,body.raw,body.overrides,body.expected_plan_id,body.selection_id)
     @app.get("/api/v1/runs/{run_id}")
     def run_status(run_id:str):return service.run_status(run_id)
     @app.get("/api/v1/runs/{run_id}/stages/{stage_id}")
