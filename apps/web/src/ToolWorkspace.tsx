@@ -35,7 +35,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
   useEffect(()=>{setAsset(null);setPath("");setRole(undefined);setResult(null);setError(null)},[page]);
   function remember(value:Run){setRun(value);setRunId(value.id);sessionStorage.setItem("xmodel.run."+project,value.id)}
   useEffect(()=>{
-    if(!runId || (run&&terminal.has(run.state)))return;
+    if(!runId || !run || terminal.has(run.state))return;
     let stop=false;
     async function refresh(){
       try{const r=await client.status(runId);if(!stop)remember(r)}
@@ -44,7 +44,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
     void refresh();
     const timer=setInterval(refresh,1500);
     return()=>{stop=true;clearInterval(timer)};
-  },[runId,run?.state,client]);
+  },[runId,run?.id,run?.state,client]);
   async function action(label:string,fn:()=>Promise<void>){
     if(inflight.current)return;
     inflight.current=true;setBusy(label);setError(null);
@@ -57,7 +57,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
     // explicit native controls, all bounded by W01.
     return raw.trim()?{raw:raw.trim(),overrides:{}}:{overrides:{rank,max_steps:steps,max_new_tokens:tokens,learning_rate:lr}};
   }
-  const records=Array.isArray(asset?.records)?asset.records:[];
+  const records:Record<string,unknown>[]=Array.isArray(asset?.records)?asset.records.filter((r):r is Record<string,unknown>=>!!r&&typeof r==="object"&&!Array.isArray(r)):[];
   const preview=asset?.preview as {total?:number;rows?:Record<string,unknown>[]} | undefined;
   const shown=run?.stages.filter(s=>page==="runs"||!stagesByPage[page]||stagesByPage[page].includes(s.stage_id))??[];
   const running=!!busy;
@@ -87,12 +87,12 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
         <Button disabled={running} onClick={()=>action("recipe",async()=>setRecipe(await client.recipe()))}>查看默认教师辅助 LoRA</Button>
         <Button disabled={!raw.trim()||running} onClick={()=>action("recipe",async()=>setRecipe(await client.recipe(raw.trim())))}>校验导入配方</Button>
       </Space>
-      <Input.TextArea aria-label="自定义 Recipe JSON" rows={3} value={raw} onChange={e=>{setRaw(e.target.value);invalidate()}} placeholder="可选：导入声明式 Recipe JSON；留空使用默认配方"/>
+      <Input.TextArea aria-label="自定义 Recipe JSON" disabled={running} rows={3} value={raw} onChange={e=>{setRaw(e.target.value);invalidate()}} placeholder="可选：导入声明式 Recipe JSON；留空使用默认配方"/>
       {!raw.trim()&&<Row gutter={[12,12]} className="tool-input">
-        <Col xs={12} md={6}>LoRA Rank<InputNumber aria-label="LoRA Rank" min={1} max={8} value={rank} onChange={v=>{setRank(v??4);invalidate()}} style={{width:"100%"}}/></Col>
-        <Col xs={12} md={6}>训练步数<InputNumber aria-label="训练步数" min={2} max={4} value={steps} onChange={v=>{setSteps(v??4);invalidate()}} style={{width:"100%"}}/></Col>
-        <Col xs={12} md={6}>生成 Token 上限<InputNumber aria-label="生成 Token 上限" min={2} max={8} value={tokens} onChange={v=>{setTokens(v??4);invalidate()}} style={{width:"100%"}}/></Col>
-        <Col xs={12} md={6}>学习率<InputNumber aria-label="学习率" min={.000001} max={.01} step={.0001} value={lr} onChange={v=>{setLr(v??.0001);invalidate()}} style={{width:"100%"}}/></Col>
+        <Col xs={12} md={6}>LoRA Rank<InputNumber aria-label="LoRA Rank" min={1} max={8} disabled={running} value={rank} onChange={v=>{setRank(v??4);invalidate()}} style={{width:"100%"}}/></Col>
+        <Col xs={12} md={6}>训练步数<InputNumber aria-label="训练步数" min={2} max={4} disabled={running} value={steps} onChange={v=>{setSteps(v??4);invalidate()}} style={{width:"100%"}}/></Col>
+        <Col xs={12} md={6}>生成 Token 上限<InputNumber aria-label="生成 Token 上限" min={2} max={8} disabled={running} value={tokens} onChange={v=>{setTokens(v??4);invalidate()}} style={{width:"100%"}}/></Col>
+        <Col xs={12} md={6}>学习率<InputNumber aria-label="学习率" min={.000001} max={.01} step={.0001} disabled={running} value={lr} onChange={v=>{setLr(v??.0001);invalidate()}} style={{width:"100%"}}/></Col>
       </Row>}
       {recipe&&<details><summary>实际配方校验结果</summary><Json value={recipe}/></details>}
       <Space wrap className="tool-input"><Button type="primary" disabled={running} loading={busy==="plan"} onClick={()=>action("plan",async()=>{

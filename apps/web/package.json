@@ -10,7 +10,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "tsx --test ../../tests/ui/shell/*.test.tsx"
+    "test": "tsx --test ../../tests/ui/shell/*.test.tsx ../../tests/ui/integration/*.test.tsx"
   },
   "dependencies": {
     "antd": "5.29.3",
