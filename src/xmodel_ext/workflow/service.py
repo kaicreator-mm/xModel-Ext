@@ -102,3 +102,8 @@ class ApplicationService:
     def confirm_fixture_pair(self,project_id,assessment_digest,teacher_id,student_id,approved):
         require(approved is True,"explicit pair confirmation required")
         return self.store.save_confirmed_selection(project_id,assessment_digest,teacher_id,student_id)
+
+    def model_preflight(self,project_id,path,role):
+        self.store.project(project_id)
+        from ..models.selection.local_runtime import preflight
+        return preflight(self.asset(path),role)
