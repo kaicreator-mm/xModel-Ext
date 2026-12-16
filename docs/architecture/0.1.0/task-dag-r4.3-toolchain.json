@@ -406,10 +406,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "LoRA、QLoRA、指定层/模块/专家、可训练参数量与显存；V100 实测兼容",
       "acceptance": "原生微型 LoRA/选择性训练，QLoRA 依赖/硬件明确；实际 trainable count 和导出",
-      "evidence": ""
+      "evidence": "Shared native TRL SFT lifecycle for Full/LoRA/exact selective parameters. Actual CPU Qwen3 LoRA 256/9904 and selective 1024/9648; two updates each, frozen hashes unchanged, checkpoint/export/finite reload. 12/12 tests (9 training + 3 response KD), staged compileall; jobs job_01M9ZMFWYV00P4419HCDJEBAS2 and job_01M9ZMGS4J00NY7PZQM3DHF3Y8. Actual V100 SM70 FP16 PEFT forward/backward/update job_01M9ZMHGRZ001N14MV61F61NG2, peak allocated 17076736 bytes, GPU released. QLoRA HOLD missing bitsandbytes/native 4-bit witness; exact dense module/parameter selection only, MoE-specific grouping not validated. Evidence ST02_2_EFFICIENT_SFT.md."
     },
     {
       "id": "ST02.3",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 14,
+  "toolchain_completed": 15,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",

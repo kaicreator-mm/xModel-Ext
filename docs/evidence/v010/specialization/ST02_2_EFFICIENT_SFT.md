@@ -1,0 +1,20 @@
+# ST02.2 — Parameter-efficient and selective native SFT
+
+ADS 4.19.0; exact base be2f87d14fa06f8ab69fb22e6375bd05c3810bfa; 2026-12-16. Scoped completion effective on merge.
+
+## Scope and reuse
+
+- Refactor ST02.1 into shared prepared-model native SFT lifecycle, preserving FullSFTSpec/train_full_cpu and matched T01 training. Reuse registry supervision, EOS/prompt loss-mask checks, native optimizer/scheduler/checkpoint and export; verify actual trainable layout and frozen weights. LoRA uses exact supported linear module paths, PEFT rank/alpha mapping, adapter-only export; selective training uses exact parameter names and full-model export. Reject ambiguous suffix targets and empty/nonselective layout. No new engine or custom optimizer.
+- Count actual total/trainable parameters and trainable fraction. CPU memory screens are conservative heuristic (initial screen deliberately uses full parameter budget, then prepared trainable estimate); not measured upper bounds or production resource admission. Generic MoE fused expert selection/grouping not validated. Existing matched LoRA resume unchanged; generic one-shot routes do not claim resume or sharded handling.
+- QLoRA explicit HOLD: actual project venv lacks bitsandbytes, V100 compute capability 7.0 observed. Native NF4 kernel and backward remain unverified; no dependency installation or QLoRA execution. Actual GPU smoke is standard FP16 PEFT, not QLoRA or an integrated GPU SFT route. Caller authenticates actual model/data identity. No service/UI integration or selected-model domain quality claim.
+
+## Attempts and evidence
+
+1. Exact branch and DAG checked. Host job job_01M9ZMCEVH00H45BF9TWPZ1PXE: V100-SXM2-16GB SM70, 0 MiB/0%; Torch 2.10.0+cu126, Transformers 5.24.1, TRL 1.18.0, PEFT 0.21.2, bitsandbytes NOT_INSTALLED. Existing environment reused, offline, no model downloads or paid calls. aliyun-sg only jump.
+2. Staged and individually Git blob verified 18 inherited files in jobs job_01M9ZMCZ4F00Z7GK5MQ9XW7GPR (6), job_01M9ZMDJ1N004Y6J6QBXDN76R1 (7), job_01M9ZMEA5G001A3H6E6CD20V2Y (5). Reuse connector transfer to avoid old clone failure.
+3. Native CPU job job_01M9ZMFWYV00P4419HCDJEBAS2 exit 0; staged compileall and 9/9 training tests. Tiny Qwen3 LoRA exact q_proj: 256/9904 trainable (2.5848%), 2 updates, adapter checkpoint/export/reload, frozen digest unchanged. Selective exact q_proj.weight: 1024/9648 (10.6136%), 2 updates, full checkpoint/export/reload, frozen digest unchanged. Negative tests for ambiguous/missing target, inadequate memory and QLoRA false-ready. Existing full SFT 2 steps, matched LoRA pause/resume 2->4 and contract regression pass. Transformers gradient checkpointing deprecation warnings retained.
+4. Additional 3 inherited files individually verified and ST01.2 response KD regression 3/3 job_01M9ZMGS4J00NY7PZQM3DHF3Y8. Total 12/12 targeted tests. Full project suite not run.
+5. Actual idle V100 GPU smoke job_01M9ZMHGRZ001N14MV61F61NG2 exit 0. Rechecked GPU memory 0 before dispatch; tiny local Qwen3 FP16 base with PEFT rank 4 q_proj, one actual AdamW update, finite loss 2.0372185707092285, finite adapter gradients, changed adapter weights, frozen base no gradients. 256 trainable; torch peak allocated 17076736 bytes, reserved 23068672 bytes; excludes CUDA context and external allocations. GPU 0 MiB/0% after process exit. This is a separate low-level native smoke, not integrated GPU trainer or NF4 qualification. No competing workload observed at precheck.
+6. Exact changed blobs full_sft.py 2663e4b4303447b014d73476c5a693622ab508c3; efficient.py 8058f02c79dcd5abe9050b19cb4e4e54d72d2b76; test_efficient.py 5d4c988248501f2e228ceae954427aa88021f228.
+
+KEEP shared native training lifecycle and exact selection/frozen checks. ADAPT memory estimates must distinguish trainable counts from actual measured GPU memory; current initial full-budget conservative screen can be relaxed after measured larger-model validation. DROP false QLoRA readiness based on compute capability or ordinary FP16 LoRA alone. Defer NF4 backend install/kernel test, MoE expert-specific targeting, generic resume, and service integration to later relevant scope.
