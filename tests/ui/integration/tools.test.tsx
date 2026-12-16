@@ -101,3 +101,14 @@ test("FIT search only accepts explicit role and direction",async()=>{
  assert.deepEqual(await c.searchFit("p","/fit.jsonl","医院","zh-my"),body);
  await assert.rejects(()=>toolClient(async()=>Response.json({...body,results:[{role:"RETENTION",direction:"zh-my"}]})).searchFit("p","/fit.jsonl","医院","zh-my"),/范围/);
 });
+
+test("public dataset discovery is metadata only",async()=>{
+ const r={provider:"opus",source:"zh",target:"my",scope:"PUBLIC_METADATA_ONLY",download_authorized:false,data_admission:"UNKNOWN",results:[{provider:"opus",import_plan:{download_authorized:false,training_authorized:false}}]};
+ const c=toolClient(async(url,init)=>{
+  assert.equal(url,"/api/v1/projects/p/data/discover");
+  assert.deepEqual(JSON.parse(String(init?.body)),{provider:"opus",query:"",source:"zh",target:"my",limit:10});
+  return Response.json(r);
+ });
+ assert.deepEqual(await c.discoverData("p","opus","","zh","my"),r);
+ await assert.rejects(()=>toolClient(async()=>Response.json({...r,download_authorized:true})).discoverData("p","opus","","zh","my"),/范围/);
+});

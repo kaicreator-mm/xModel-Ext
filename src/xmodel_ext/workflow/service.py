@@ -50,6 +50,11 @@ class ApplicationService:
                 "duplicates":inventory["duplicates"],"groups":inventory["groups"],
                 "data_admission":"UNKNOWN"}
 
+    def discover_data_sources(self,project_id,provider,query="",source="zh",target="my",limit=10):
+        self.store.project(project_id)
+        from ..data.sources import discover
+        return discover(provider,query,source,target,limit)
+
     def data_search(self,project_id,path,query,direction,limit=5,exclude_group=None):
         self.store.project(project_id)
         from ..data.retrieval import search_fit

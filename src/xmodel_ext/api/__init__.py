@@ -28,6 +28,14 @@ class DataPreview(LocalPath):
     limit:int=Field(default=20,ge=0,le=100)
 
 
+class SourceDiscovery(StrictBody):
+    provider:str
+    query:str=Field(default="",max_length=128)
+    source:str=Field(default="zh",max_length=8)
+    target:str=Field(default="my",max_length=8)
+    limit:int=Field(default=10,ge=1,le=20)
+
+
 class DataSearch(LocalPath):
     query:str=Field(min_length=1,max_length=4096)
     direction:str
@@ -124,6 +132,9 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def model_preflight(project_id:str,body:ModelPreflight):return service.model_preflight(project_id,body.path,body.role)
     @app.post("/api/v1/projects/{project_id}/data/preview")
     def data(project_id:str,body:DataPreview):return service.data_preview(project_id,body.path,body.role,body.limit)
+    @app.post("/api/v1/projects/{project_id}/data/discover")
+    def discover_data(project_id:str,body:SourceDiscovery):
+        return service.discover_data_sources(project_id,body.provider,body.query,body.source,body.target,body.limit)
     @app.post("/api/v1/projects/{project_id}/data/search")
     def data_search(project_id:str,body:DataSearch):
         return service.data_search(project_id,body.path,body.query,body.direction,body.limit,body.exclude_group)
