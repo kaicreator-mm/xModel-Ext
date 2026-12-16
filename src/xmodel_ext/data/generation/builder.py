@@ -53,6 +53,8 @@ class DatasetBuilder:
         with self._db() as db:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS plans(id TEXT PRIMARY KEY, project TEXT NOT NULL, spec TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS iterations(parent TEXT PRIMARY KEY,project TEXT NOT NULL,child TEXT UNIQUE,
+              record TEXT NOT NULL,record_digest TEXT NOT NULL,FOREIGN KEY(parent) REFERENCES plans(id),FOREIGN KEY(child) REFERENCES plans(id));
             CREATE TABLE IF NOT EXISTS batches(plan TEXT NOT NULL, idx INTEGER NOT NULL, state TEXT NOT NULL,
               receipt TEXT, rows TEXT, rejected TEXT, PRIMARY KEY(plan,idx), FOREIGN KEY(plan) REFERENCES plans(id));
             """)
@@ -84,13 +86,16 @@ class DatasetBuilder:
         pid,spec=demand_spec(project,domain,brief,schema,recipe,strata,budget,batch_size,max_tokens,adapter,existing,**method_options)
         return self._save(project,pid,spec)
 
+    def _insert(self,db,project,pid,spec):
+        db.execute("INSERT OR IGNORE INTO plans VALUES(?,?,?)",(pid,project,canonical(spec).decode()))
+        require(self._spec(db,project,pid)==spec,"plan identity collision")
+        for b in spec["batches"]:
+            db.execute("INSERT OR IGNORE INTO batches(plan,idx,state) VALUES(?,?,'PENDING')",(pid,b["index"]))
+
     def _save(self,project,pid,spec):
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
-            db.execute("INSERT OR IGNORE INTO plans VALUES(?,?,?)",(pid,project,canonical(spec).decode()))
-            require(self._spec(db,project,pid)==spec,"plan identity collision")
-            for b in spec["batches"]:
-                db.execute("INSERT OR IGNORE INTO batches(plan,idx,state) VALUES(?,?,'PENDING')",(pid,b["index"]))
+            self._insert(db,project,pid,spec)
         return self.status(project,pid)
 
     def status(self,project,plan):

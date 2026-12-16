@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {QualityPanel} from "./QualityPanel.tsx";
+import {IterationPanel} from "./IterationPanel.tsx";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
 import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput} from "./api.ts";
 
@@ -346,6 +347,7 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
           {Array.isArray(builder.preview)&&builder.preview.length>0&&<details open><summary>实际候选预览（最多 5 条）</summary><Json value={builder.preview}/></details>}
           {Number(builder.accepted)>0&&<QualityPanel key={project+":"+String(builder.plan_id)+":"+String(builder.accepted)} project={project} client={client} source={{plan_id:String(builder.plan_id),schema_type:String((builder.spec as Record<string,unknown>)?.schema)}} disabled={running} onSaved={p=>setDemandExisting(p)}/>}
 
+          {builder.state==="FINISHED"&&Array.isArray(builder.coverage)&&<IterationPanel key={project+":"+String(builder.plan_id)} project={project} client={client} plan={builder} existingPath={demandExisting} disabled={running} onSaved={p=>setDemandExisting(p)} onNext={rememberBuilder}/>}
           {Array.isArray(builder.coverage)&&<Table size="small" rowKey="id" dataSource={builder.coverage} pagination={false} scroll={{x:650}} columns={[{title:"需求",dataIndex:"id"},{title:"目标",dataIndex:"target_groups"},{title:"已有",dataIndex:"existing_groups"},{title:"计划新增",dataIndex:"planned"},{title:"已生成",dataIndex:"generated_candidates"},{title:"剩余缺口",dataIndex:"remaining_gap"}]}/>}
           <Space>每次执行批次 <InputNumber min={1} max={4} disabled={running} value={windowSize} onChange={v=>{setWindowSize(v??1);setBuilderApproved(false)}}/></Space>
           <Checkbox checked={builderApproved} disabled={running||builder.remote_configured!==true||typeof builder.next_batch!=="number"} onChange={e=>setBuilderApproved(e.target.checked)}>确认执行最多 {windowSize} 批 DeepSeek 请求（可能产生费用，含已选择的上下文时将发送对应片段）</Checkbox>
