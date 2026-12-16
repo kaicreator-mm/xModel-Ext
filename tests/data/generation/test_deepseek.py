@@ -1,7 +1,7 @@
 import json,unittest
 from dataclasses import replace
 from urllib.error import HTTPError,URLError
-from unittest.mock import patch,Mock
+from unittest.mock import patch,Mock,MagicMock
 from xmodel_ext.contracts import *
 from xmodel_ext.data.generation import GenerationRequest,teacher_responses
 from xmodel_ext.data.generation.deepseek import DeepSeekAdapter,teacher_ref,DEFAULT_MODEL,_send,ENDPOINT
@@ -76,7 +76,7 @@ class DeepSeekTests(unittest.TestCase):
     def test_real_http_request_shape_without_network(self):
         response_obj=Mock()
         response_obj.read.return_value=canonical(response())
-        opener=Mock();opener.open.return_value.__enter__.return_value=response_obj
+        opener=MagicMock();opener.open.return_value.__enter__.return_value=response_obj
         with patch("xmodel_ext.data.generation.deepseek.build_opener",return_value=opener):
             self.assertEqual(_send(KEY,{"model":DEFAULT_MODEL},10)["id"],"test-response")
             req=opener.open.call_args.args[0]
