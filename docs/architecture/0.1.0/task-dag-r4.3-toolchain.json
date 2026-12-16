@@ -419,10 +419,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "DAPT/TAPT 因果 LM 文本、packing、loss、数据视图、领域/保留评价",
       "acceptance": "真实微型 continued pretraining；FIT text 视图不混入参考",
-      "evidence": ""
+      "evidence": "Immutable text-only FIT_CORPUS_TEXT, DEV_CORPUS_TEXT and RETENTION_CORPUS_TEXT; role/schema and normalized exact text/group/id isolation. Native Transformers causal LM DAPT packed and TAPT unpacked tiny CPU runs, 2 updates each, 8/4 supervised tokens, checkpoint/export/finite reload and separate domain/retention NLL/PPL pre/post. 7/7 tests and staged compileall job_01M9ZMW8NF00YCM4EA98RDV2VJ. Packing masks document starts but permits cross-document attention; long documents rejected. No domain-quality claim, real corpus qualification, GPU or service integration. Evidence ST02_3_CONTINUED_PRETRAINING.md."
     },
     {
       "id": "ST02.4",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 15,
+  "toolchain_completed": 16,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",

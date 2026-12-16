@@ -1,0 +1,18 @@
+# ST02.3 — Native continued pretraining
+
+ADS 4.19.0; exact base ee2f05d47a5f3602da9e440d1e15fe3e89bbf77c; 2026-12-16. Scoped completion effective on merge.
+
+## Scope
+
+- Extend existing immutable DatasetManifest/DataView with explicit FIT_CORPUS_TEXT, DEV_CORPUS_TEXT and RETENTION_CORPUS_TEXT. Strict text-only row schema; do not turn supervision or evaluation answers into corpus. Reject cross-partition IDs, groups and case/whitespace-normalized exact texts. This is declared input validation, not semantic/near-duplicate or independent data qualification. Caller owns provenance and role authentication.
+- DAPT/TAPT share native Transformers Trainer causal-LM optimization and artifact helpers; method labels and data identities are distinct. Greedy whole-document EOS packing with document-start loss mask; cross-document attention remains allowed (not block-diagonal isolation). Reject overlength documents, no silent truncation. Unpacked domain and retention evaluation, token-weighted NLL and perplexity pre/post; no evaluation text fed to trainer. CPU FP32 one-shot, heuristic memory estimate, actual changed model, native checkpoint and finite export reload. No generic resume, sharded checkpoint, GPU route or service/UI integration.
+- Representative synthetic fixtures establish execution only. DAPT/TAPT use the same synthetic corpus with different packing settings, not separate real domain/task corpora or matched-token comparison. No selected-model quality, generalization or retention qualification.
+
+## Attempts and actual evidence
+
+1. Exact version and DAG checked. Host job job_01M9ZMS56H00MGPQ03E09BYWEF: Python 3.13.18, V100 0 MiB/0%; one CPU thread sufficient for tiny workloads, no GPU reservation or downloads. aliyun-sg jump only.
+2. Staged 11 inherited files via GitHub connector; each verified by Git blob hash, jobs job_01M9ZMSKXV00GAW12REEPV0DEB (6) and job_01M9ZMT4VZ00Z8Q1GZT4BA9XHB (5). Checked existing DatasetManifest view allowlist and recipe references; extend view vocabulary without changing existing port requirements. Avoid duplicate registry/training engine.
+3. Native CPU job job_01M9ZMW8NF00YCM4EA98RDV2VJ exit 0: staged compileall and 7/7 tests (2 corpus, 5 inherited T01 training). Actual packed DAPT 2 updates, 8 supervised tokens, loss 1.569; unpacked TAPT 2 updates, 4 supervised tokens, loss 1.514. Both finite export reloads and changed weights; actual checkpoint components verified. DAPT domain PPL 4.6833737896 -> 4.6618889679, retention 4.8300485516 -> 4.7961568750. TAPT domain 4.6833737896 -> 4.6656044613, retention 4.8300485516 -> 4.7940053041. Each evaluation only two supervised tokens; no quality conclusion. Packed labels [-100,4,2,-100,3,2], exact count 4 per packed block. Leakage/schema/role and insufficient memory rejection. Inherited matched LoRA pause/resume 2->4, mask and artifact tests pass. Native default ForCausalLMLoss warning and inherited gradient checkpointing deprecation warnings recorded; no version changes.
+4. Exact tested blobs identity.py e69b69793b6453a529dbcdb4ecb297e9de9cf718; corpus.py f482c03efc6aafdbfe487f934c5dfb9089f3643f; test_corpus.py 70f97015890b96bd918c4f5d798d18c0e9317d43. No full project suite, paid requests or GPU execution.
+
+KEEP text-only role separation and native causal trainer; token-weighted evaluation and immutable identities. ADAPT packing documents with explicit cross-document attention limitation; use matched token budgets and meaningful independent corpora for subsequent research. DROP converting eval answers into FIT text, overstating two-token perplexity, or treating packing variants as algorithm comparison. Next ST02.4 advanced training extension, then aggregate ST02.
