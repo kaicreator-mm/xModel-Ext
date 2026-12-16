@@ -1,0 +1,71 @@
+import hashlib,json,tempfile,unittest
+from pathlib import Path
+from xmodel_ext.models.selection.local_evaluation import load_exposed_dev,compare_local_dev,render
+from xmodel_ext.models.selection.local_runtime import preflight
+
+def write_dev(root,role="DEV_SELECTION"):
+    p=root/"dev.jsonl"
+    rows=[]
+    for d,s,t in [("zh-my","hello","world"),("my-zh","world","hello")]:
+        rows.append(dict(id=d,group="pair",role=role,direction=d,source=s,target=t,
+                         origin="original_synthetic_candidate",exposure="EXPOSED_CANDIDATE",qualification="PREPARATION_ONLY"))
+    p.write_text("".join(json.dumps(r)+"\n" for r in rows))
+    return p,hashlib.sha256(p.read_bytes()).hexdigest()
+
+class LocalDevContractTests(unittest.TestCase):
+    def test_dev_only_and_file_digest(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            p,h=write_dev(root)
+            v=load_exposed_dev(p,expected_file_sha256=h)
+            self.assertEqual(len(v.rows),2)
+            self.assertIn("Chinese text into Burmese",render(v.rows[0]))
+            self.assertIn("Burmese text into Chinese",render(v.rows[1]))
+            with self.assertRaises(ValueError):load_exposed_dev(p,expected_file_sha256="a"*64)
+            p,h=write_dev(root,"FIT")
+            with self.assertRaises(ValueError):load_exposed_dev(p,expected_file_sha256=h)
+    def test_unknown_provenance_and_missing_reverse(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);p,h=write_dev(root)
+            rows=[json.loads(x) for x in p.read_text().splitlines()]
+            for changed in ([{**rows[0],"exposure":"UNKNOWN"},rows[1]],rows[:1]):
+                p.write_text("".join(json.dumps(r)+"\n" for r in changed))
+                with self.assertRaises(ValueError):load_exposed_dev(p,expected_file_sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+
+class NativeLocalDevTests(unittest.TestCase):
+    def test_actual_two_local_models_diagnostic(self):
+        import torch
+        from tokenizers import Tokenizer
+        from tokenizers.models import WordLevel
+        from tokenizers.pre_tokenizers import Whitespace
+        from transformers import GPT2Config,GPT2LMHeadModel,PreTrainedTokenizerFast
+        torch.set_num_threads(1)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);p,h=write_dev(root)
+            paths=[]
+            for role,word in (("teacher",4),("student",3)):
+                folder=root/role;folder.mkdir()
+                raw=Tokenizer(WordLevel({"[UNK]":0,"[PAD]":1,"[EOS]":2,"hello":3,"world":4,":":5},unk_token="[UNK]"))
+                raw.pre_tokenizer=Whitespace()
+                tok=PreTrainedTokenizerFast(tokenizer_object=raw,unk_token="[UNK]",pad_token="[PAD]",eos_token="[EOS]")
+                model=GPT2LMHeadModel(GPT2Config(vocab_size=6,n_positions=128,n_embd=16,n_layer=1,n_head=2,
+                         bos_token_id=2,eos_token_id=2,pad_token_id=1,tie_word_embeddings=False)).cpu()
+                with torch.no_grad():
+                    for param in model.parameters():param.zero_()
+                    model.transformer.ln_f.weight.fill_(1)
+                    for i in range(6):model.transformer.wte.weight[i,i]=1
+                    model.lm_head.weight[word,5]=5
+                    model.lm_head.weight[2,word]=5
+                model.save_pretrained(folder,safe_serialization=True);tok.save_pretrained(folder)
+                del model,tok
+                paths.append(folder)
+            t,s=paths
+            r=compare_local_dev(t,s,p,teacher_registry_digest=preflight(t,"teacher")["registry_digest"],
+                student_registry_digest=preflight(s,"student")["registry_digest"],expected_file_sha256=h,max_new_tokens=4)
+            self.assertEqual(r["state"],"DIAGNOSTIC_COMPLETE")
+            self.assertFalse(r["selection_authorized"]);self.assertFalse(r["training_authorized"])
+            self.assertEqual(set(r["directions"]),{"zh-my","my-zh"})
+            self.assertEqual(len(r["scores"]["teacher"]["outputs"]),2)
+            self.assertTrue(all(x["status"]=="COMPLETE" for role in ("teacher","student") for x in r["scores"][role]["outputs"]),r)
+            self.assertIsNone(r["directions"]["zh-my"]["teacher_severe_rate"])
+            self.assertNotEqual(r["models"]["teacher"]["content_digest"],r["models"]["student"]["content_digest"])
