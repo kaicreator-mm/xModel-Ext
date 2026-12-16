@@ -15,6 +15,13 @@ class MethodPoolTests(unittest.TestCase):
         r=preflight("expert_prune",architecture="dense",device="cpu")
         self.assertIn("MOE_STRUCTURE_REQUIRED",r["reasons"]);self.assertIn("REQUIRED_DATA_VIEW_NOT_DECLARED",r["reasons"])
         self.assertIn("BACKEND_HARDWARE_SUPPORT_UNVERIFIED",preflight("qlora",architecture="dense",device="v100",data_purposes=["supervision"])["reasons"])
+    def test_parameters(self):
+        r=preflight("lora_sft",architecture="dense",device="cpu",data_purposes=["supervision"],parameters={"rank":16})
+        self.assertEqual(r["parameters"]["rank"],16)
+        self.assertEqual(r["parameters"]["max_steps"],100)
+        self.assertFalse(r["runnable"])
+        for parameters in ({"rank":True},{"rank":65},{"unknown":1}):
+            with self.assertRaises(ValueError):preflight("lora_sft",parameters=parameters)
     def test_extension_contract(self):
         m=MethodDefinition("new_method","ST02.4","P1","none","preference","candidate")
         self.assertFalse(build_catalog([m])["new_method"].public()["runnable"])

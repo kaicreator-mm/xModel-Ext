@@ -1,5 +1,6 @@
 """Advisory specialization methods; existing RecipeDefinition is the only execution contract."""
 from dataclasses import dataclass,asdict
+from math import isfinite
 from types import MappingProxyType
 from .legacy import require,digest
 from .recipe import CAPABILITIES
@@ -14,6 +15,41 @@ DATA=MappingProxyType({
  "calibration":("FIT","REPRESENTATIVE_INPUTS_ONLY"),
 })
 TEACHER_OUTPUTS=("responses","verified_explanations","logits","hidden_states")
+# UI/Recipe proposals only; concrete backend mappings and actual valid ranges
+# are established in the corresponding native adapter task.
+PARAMETERS=MappingProxyType({
+ "rank":("integer",1,64,8),"learning_rate":("number",1e-8,1.0,2e-4),
+ "max_steps":("integer",1,1000000,100),"temperature":("number",.1,20.0,2.0),
+ "kd_weight":("number",0.0,1.0,.5),"prune_fraction":("number",.01,.9,.2),
+ "calibration_samples":("integer",1,100000,128),"weight_bits":("integer",2,16,4),
+})
+PRESETS=MappingProxyType({
+ "response_kd":("learning_rate","max_steps"),"sequence_kd":("learning_rate","max_steps"),
+ "logits_kd":("temperature","kd_weight","learning_rate","max_steps"),
+ "full_sft":("learning_rate","max_steps"),"lora_sft":("rank","learning_rate","max_steps"),
+ "qlora":("rank","learning_rate","max_steps"),"selective_training":("learning_rate","max_steps"),
+ "dapt":("learning_rate","max_steps"),"tapt":("learning_rate","max_steps"),
+ "importance":("calibration_samples",),"layer_prune":("prune_fraction",),
+ "ffn_prune":("prune_fraction","calibration_samples"),"head_prune":("prune_fraction","calibration_samples"),
+ "expert_prune":("prune_fraction","calibration_samples"),"iterative_prune":("prune_fraction","calibration_samples"),
+ "rtn":("weight_bits",),"gptq":("weight_bits","calibration_samples"),"awq":("weight_bits","calibration_samples"),
+ "importance_matrix":("calibration_samples",),"mixed_precision":("calibration_samples",),
+})
+def parameter_spec(method_id):
+    return {k:{"type":PARAMETERS[k][0],"minimum":PARAMETERS[k][1],"maximum":PARAMETERS[k][2],"default":PARAMETERS[k][3]} for k in PRESETS.get(method_id,())}
+
+def resolve_parameters(method_id,parameters):
+    require(parameters is None or type(parameters) is dict,"invalid method parameters")
+    parameters=parameters or {};spec=parameter_spec(method_id)
+    require(set(parameters)<=set(spec),"unsupported advisory parameter")
+    result={}
+    for key,item in spec.items():
+        v=parameters.get(key,item["default"])
+        require(type(v) is int if item["type"]=="integer" else type(v) in (int,float) and isfinite(v),"invalid parameter type")
+        require(item["minimum"]<=v<=item["maximum"],"parameter out of proposal range")
+        result[key]=v
+    return result
+
 
 @dataclass(frozen=True,slots=True)
 class MethodDefinition:
@@ -38,6 +74,9 @@ class MethodDefinition:
     def public(self):
         role,view=DATA[self.data_purpose]
         return {**asdict(self),"existing_capabilities":list(self.existing_capabilities),"family":self.family,"data_role":role,"data_view":view,
+                "parameter_schema":parameter_spec(self.method_id),"parameter_scope":"ADVISORY_NOT_NATIVE_MAPPING",
+                "output_kind":{"distillation":"TRAINING_CANDIDATE_OR_MODEL","fine_tuning":"MODEL_OR_ADAPTER","pruning":"STRUCTURE_PLAN_OR_MODEL","quantization":"CALIBRATION_OR_DEPLOYMENT_ARTIFACT"}[self.family],
+                "evaluation_metrics":{"distillation":["domain_quality","retention","teacher_student_comparison"],"fine_tuning":["domain_quality","retention","trainable_parameters"],"pruning":["physical_parameters","domain_quality","retention","reload"],"quantization":["artifact_bytes","domain_quality","reload","runtime"]}[self.family],
                 "state":"CANDIDATE_ONLY","runnable":False,"native_verified":False}
 
 def build_catalog(definitions):
@@ -101,13 +140,14 @@ def catalog():
     body={"version":VERSION,"scope":"METHOD_CATALOG_ONLY","methods":methods,"execution_contract":"RecipeDefinition","runnable":False,"training_authorized":False}
     return {**body,"catalog_digest":digest(body)}
 
-def preflight(method_id,*,teacher="none",teacher_outputs=(),architecture="unknown",data_purposes=(),device="unknown"):
+def preflight(method_id,*,teacher="none",teacher_outputs=(),architecture="unknown",data_purposes=(),device="unknown",parameters=None):
     require(method_id in METHODS,"unknown method")
     require(teacher in {"none","deepseek-flash","local","other_hosted"},"unknown teacher")
     require(type(teacher_outputs) in (list,tuple) and all(x in TEACHER_OUTPUTS for x in teacher_outputs),"invalid teacher outputs")
     require(type(data_purposes) in (list,tuple) and all(x in DATA and x!="none" for x in data_purposes),"invalid data purposes")
     require(architecture in {"dense","moe","unknown"} and device in {"cpu","v100","other_gpu","unknown"},"invalid metadata")
     m=METHODS[method_id];reasons=[]
+    resolved=resolve_parameters(method_id,parameters)
     if m.teacher_output!="none":
         if teacher=="none":reasons.append("TEACHER_REQUIRED")
         elif teacher=="deepseek-flash" and m.teacher_output in {"logits","hidden_states"}:reasons.append("HOSTED_ROUTE_DOES_NOT_EXPOSE_REQUIRED_OUTPUT")
@@ -118,6 +158,6 @@ def preflight(method_id,*,teacher="none",teacher_outputs=(),architecture="unknow
     if device=="unknown":reasons.append("DEVICE_UNKNOWN")
     if method_id in {"qlora","gptq","awq","kv_quant","mixed_precision"}:reasons.append("BACKEND_HARDWARE_SUPPORT_UNVERIFIED")
     body={"version":VERSION,"scope":"METHOD_PREFLIGHT_ONLY","method":m.public(),"teacher":teacher,"teacher_outputs":sorted(set(teacher_outputs)),
-          "architecture":architecture,"data_purposes":sorted(set(data_purposes)),"device":device,"state":"BLOCKED_METADATA" if reasons else "CANDIDATE_METADATA_ONLY",
+          "architecture":architecture,"data_purposes":sorted(set(data_purposes)),"device":device,"parameters":resolved,"state":"BLOCKED_METADATA" if reasons else "CANDIDATE_METADATA_ONLY",
           "reasons":reasons+["NATIVE_ROUTE_AND_RECIPE_NOT_AUTHENTICATED"],"runnable":False,"training_authorized":False}
     return {**body,"preflight_digest":digest(body)}

@@ -174,6 +174,16 @@ class ApplicationService:
         from ..data.retrieval import search_fit
         return search_fit(self._candidate_source(project_id,path),query,direction,limit=limit,exclude_group=exclude_group)
 
+    def method_catalog(self,project_id):
+        self.store.project(project_id)
+        from ..contracts.method_pool import catalog
+        return catalog()
+
+    def method_preflight(self,project_id,method_id,**options):
+        self.store.project(project_id)
+        from ..contracts.method_pool import preflight
+        return preflight(method_id,**options)
+
     def demand_templates(self,project_id):
         self.store.project(project_id)
         from ..contracts.demand import templates,requirement_catalog
