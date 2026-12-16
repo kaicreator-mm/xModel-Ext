@@ -1,0 +1,206 @@
+{
+  "schema": "xmodel-ext.toolchain-dag.v1",
+  "version": "0.1.0",
+  "revision": "R4.3",
+  "status": "ACTIVE_OWNER_DIRECTED_SCOPE",
+  "parent_issue": 1,
+  "tracking_issue": 48,
+  "base_commit": "4fa4910e6285087db38496aee99c478bf5e5f837",
+  "authority": "Owner instructions 2026-12-16: no large-scale scheduling; distillation, fine-tuning, pruning, quantization tool adapters; rich and easy data construction. Preserve R4.1 actual application evidence.",
+  "original_dag": "task-dag-r4.1.json",
+  "original_execution_overlay": "task-dag-r4.2-execution.json",
+  "original_formal_nodes": 16,
+  "original_formal_completed": 10,
+  "original_ac_count": 8,
+  "node_count": 11,
+  "edge_count": 16,
+  "topological_layers": [
+    [
+      "DF01"
+    ],
+    [
+      "DF02",
+      "DF03",
+      "ST01",
+      "ST02",
+      "ST03",
+      "ST04"
+    ],
+    [
+      "DF04"
+    ],
+    [
+      "DF05",
+      "DF06"
+    ],
+    [
+      "UX01"
+    ]
+  ],
+  "nodes": [
+    {
+      "id": "DF01",
+      "title": "数据需求、覆盖与配方输入契约",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [],
+      "state": "PARTIAL",
+      "evidence": "PR47",
+      "deliverable": "需求模板、目标场景/难度/任务/语言、已有覆盖与缺口；声明式可复用输入，非特定学生模型",
+      "acceptance": "实际两个领域及两种 schema；零缺口无生成；可从 Recipe 声明派生需求"
+    },
+    {
+      "id": "DF02",
+      "title": "数据发现、导入、检索与知识源",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF01"
+      ],
+      "state": "PARTIAL",
+      "evidence": "PR44/45",
+      "deliverable": "HF/OPUS及本地 JSONL/JSON/CSV/Parquet；字段映射、预览、选择导入；FIT 检索与用户选定知识资料",
+      "acceptance": "实际小文件导入/统一映射/预览/检索；来源与权限明确；无自动下载"
+    },
+    {
+      "id": "DF03",
+      "title": "数据生成方法池",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF01"
+      ],
+      "state": "PARTIAL",
+      "evidence": "PR46/47",
+      "deliverable": "DeepSeek Flash默认；种子扩展、Self-Instruct、知识依据生成、困难样本/偏好样本、任务模板；可扩展方法接口",
+      "acceptance": "至少种子扩展、知识依据、困难样本三条可组合方法；真实适配器接口受控测试；偏好数据仅对应 Recipe"
+    },
+    {
+      "id": "DF04",
+      "title": "数据清洗、质量评价及修正",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF02",
+        "DF03"
+      ],
+      "state": "PARTIAL",
+      "evidence": "PR44/46/47",
+      "deliverable": "格式/语言/一致性、近似去重、冲突、规则与可选教师评价、候选修正；评价角色隔离",
+      "acceptance": "实际噪声/重复/冲突 fixture，输出接受拒绝原因；语义评价不冒充独立参考"
+    },
+    {
+      "id": "DF05",
+      "title": "需求驱动迭代数据建设",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF04"
+      ],
+      "state": "OPEN",
+      "evidence": "PR47基础",
+      "deliverable": "按有效覆盖反馈补缺，复用优先、生成/评价/修正/停止；轻量本地顺序批次、保存状态、失败显式重试，无大规模调度",
+      "acceptance": "小型多轮闭环，按质量有效覆盖更新缺口；终止/负结果真实；已完成批次不重复请求"
+    },
+    {
+      "id": "DF06",
+      "title": "数据资产与版本管理",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF04"
+      ],
+      "state": "OPEN",
+      "evidence": "PR46/47基础",
+      "deliverable": "数据集版本、来源、标签、分组及角色、生成回执、差分、合并、导出，通用训练/校准数据视图",
+      "acceptance": "实际版本注册、预览/差分/导出重载；角色保持隔离；无自动训练准入"
+    },
+    {
+      "id": "ST01",
+      "title": "蒸馏工具适配",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF01"
+      ],
+      "state": "PARTIAL",
+      "evidence": "既有 G01/T01 及 PR42/46",
+      "deliverable": "序列级KD、教师答案/可验证解释；本地可用 logits/token KD 与 TRL DistillationTrainer 或 DistillKit 候选；区分 hosted API 不提供 logits",
+      "acceptance": "工具能力契约、兼容检查、原生接口代表性验证，教师响应与 logits 路线区分；不可用后端明确"
+    },
+    {
+      "id": "ST02",
+      "title": "微调工具适配",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF01"
+      ],
+      "state": "PARTIAL",
+      "evidence": "既有 T01",
+      "deliverable": "TRL/PEFT/Transformers/Accelerate；SFT、LoRA、全参/QLoRA按资源与实际支持；复用 checkpoint/export",
+      "acceptance": "复用既有 SFT/LoRA 实证；真实参数映射、数据格式和导出；不重写训练器；资源不满足明示"
+    },
+    {
+      "id": "ST03",
+      "title": "剪枝工具适配",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF01"
+      ],
+      "state": "OPEN",
+      "evidence": "既有能力目录候选",
+      "deliverable": "结构化深度/宽度/专家裁剪优先；ModelOpt 或兼容替代；模型结构、校准集、物理参数变化、导出与重载接口；不宣称已支持目标模型",
+      "acceptance": "至少一条可用原生工具实际小型结构剪枝或明确后端阻塞；参数实测、导出重载；目标模型资格单列"
+    },
+    {
+      "id": "ST04",
+      "title": "量化工具适配",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF01"
+      ],
+      "state": "OPEN",
+      "evidence": "既有能力目录候选",
+      "deliverable": "LLM Compressor 或 llama.cpp 等成熟实现；PTQ 及校准、格式、位宽、后端兼容、体积/质量/重载；V100能力检查",
+      "acceptance": "至少一条可用原生工具实际小型量化或明确后端阻塞；格式/体积/重载实际验证；不宣称未测硬件兼容"
+    },
+    {
+      "id": "UX01",
+      "title": "统一 Recipe、易用 UI 与平台验收",
+      "priority": "P0",
+      "resource": "CPU_TOOLCHAIN",
+      "depends_on": [
+        "DF05",
+        "DF06",
+        "ST01",
+        "ST02",
+        "ST03",
+        "ST04"
+      ],
+      "state": "OPEN",
+      "evidence": "既有 W01/U02 及 PR44–47",
+      "deliverable": "引导式需求/数据构建/浏览编辑/质量报告/版本选择；四类特化工具的参数模板、兼容预检、数据需求自动产生、执行及结果对比；真实小型 fixture 接口闭环，不依赖 V100",
+      "acceptance": "至少数据构建->资产->四类工具 Recipe 规划/可用工具执行->结果对比；真实 API/浏览器验证；未验证能力不可标记可运行"
+    }
+  ],
+  "toolchain_completed": 0,
+  "qualification_dependencies": {
+    "original": "UNCHANGED",
+    "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
+    "D03": "Consume Dataset Factory output after appropriate application-specific data/teacher qualification; original actual qualification remains.",
+    "V01": "Preserve all 8 AC and actual application loop; R4.3 UX01 completion is an additional version delivery scope, not a replacement for application validation.",
+    "Z01": "Require R4.3 UX01 scope completion plus original V01. Blocked native routes explicitly reported; no release claim."
+  },
+  "scope_rules": [
+    "No large-scale scheduling, distributed queue, cluster, GPU orchestration or new generic workflow engine; reuse existing SQLite and simple sequential batch execution/state recovery.",
+    "CPU work proceeds independently; no model weights download, paid API, or actual student model training without explicit route approval. V100 currently busy, aliyun-sg only lightweight work.",
+    "Four specialization tool families now in 0.1.0 adapter/toolchain scope; actual selected-model pruning/quantization performance qualification not falsely included or required before CPU tooling can progress.",
+    "Reuse existing implementation and mature native tools; no redundant training engine, no unnecessary alternative integrations.",
+    "Rich, easy UI is primary; common presets and guided forms first, JSON/CLI only advanced options.",
+    "Teacher synthetic outputs FIT candidates only; evaluation references and calibration roles explicitly distinguished. No protected corpus transfer.",
+    "One tracking issue #48; node state and actual evidence maintained in Git; no repeated independent reviews or low-value bureaucracy."
+  ]
+}

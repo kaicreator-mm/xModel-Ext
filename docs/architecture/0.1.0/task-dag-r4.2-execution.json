@@ -124,5 +124,12 @@
       "X01: student-only V100 feasibility, native FP16 LoRA checkpoint/export. Existing DAG and eight AC unchanged."
     ],
     "external_api": "No live billable API call or data transmission performed; existing no-paid-API rule not silently overridden. Gateway contains a DeepSeek secret record; applicable project configuration and actual service call not yet validated."
+  },
+  "active_toolchain_extension": {
+    "revision": "R4.3",
+    "file": "task-dag-r4.3-toolchain.json",
+    "issue": 48,
+    "status": "ACTIVE",
+    "note": "Owner scope update: CPU data construction and four specialization adapter families; no large-scale scheduling. Original qualification unchanged; additional toolchain scope for 0.1.0."
   }
 }
