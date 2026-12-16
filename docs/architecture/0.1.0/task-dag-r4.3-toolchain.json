@@ -119,8 +119,8 @@
       "depends_on": [
         "DF04"
       ],
-      "state": "OPEN",
-      "evidence": "PR46/47基础",
+      "state": "COMPLETE_SCOPED",
+      "evidence": "Immutable FIT registry with local/generated source, tags, parents, diff, conflict-aware merge, full/training/calibration views, full export re-import and UI reuse. Final V100 CPU 4/4 registry + 6/6 quality + actual FastAPI ASGI 1/1 job_01M9ZAHJPF00VXQ85SFJRB4D2H; frontend production build and 22/22 job_01M9ZAMY4H00G9QARMC5XHX951. FIT candidate only, row-declared provenance not authenticated, non-FIT references remain separate; Python 3.14 supplemental.",
       "deliverable": "数据集版本、来源、标签、分组及角色、生成回执、差分、合并、导出，通用训练/校准数据视图",
       "acceptance": "实际版本注册、预览/差分/导出重载；角色保持隔离；无自动训练准入"
     },
@@ -269,7 +269,7 @@
       "resource": "CPU_TOOLCHAIN"
     }
   ],
-  "toolchain_completed": 6,
+  "toolchain_completed": 7,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
