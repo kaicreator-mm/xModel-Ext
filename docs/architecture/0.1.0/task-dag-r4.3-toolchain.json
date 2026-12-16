@@ -352,10 +352,10 @@
       ],
       "priority": "P0",
       "resource": "CPU_FIRST_NATIVE_V100_IF_NEEDED",
-      "state": "OPEN",
+      "state": "COMPLETE_SCOPED",
       "deliverable": "复用 G01/T01、DeepSeek Flash、FIT 响应与 SFT；显式解释正确性验证",
       "acceptance": "至少真实受控教师输出→训练输入→原生微型训练/导出；解释无验证不得宣称合格",
-      "evidence": ""
+      "evidence": "G01 actual local GPT2 3/3 complete teacher responses -> immutable DF06 candidate -> ST02.1 TRL native full SFT (2 updates, loss 1.708) -> artifact/reload. DeepSeek Flash controlled transport, group exclusion and lineage checks; explicit explanation HOLD without independent verifier. 8/8 tests + compileall staged subset job_01M9ZJKVY1004MKRJPEVMH06J6. Existing matched LoRA unchanged; live provider, actual domain quality and independent explanation verifier not qualified. Evidence ST01_2_RESPONSE_SEQUENCE_KD.md."
     },
     {
       "id": "ST01.3",
@@ -552,7 +552,7 @@
       "evidence": ""
     }
   ],
-  "toolchain_completed": 10,
+  "toolchain_completed": 11,
   "qualification_dependencies": {
     "original": "UNCHANGED",
     "engineering_start": "Completed C01/G01/D01/E01/T01/W01/U01/U02 assets reused; DF/ST nodes do not wait for M03/X01 or specific model availability.",
