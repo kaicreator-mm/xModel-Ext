@@ -1,6 +1,7 @@
-import {useState} from "react";
-import {Alert,Button,Card,Input,InputNumber,Select,Space,Table,Tag,Typography} from "antd";
-import type {ToolClient} from "./api.ts";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {Alert,Button,Card,Checkbox,Descriptions,Empty,Input,InputNumber,Progress,Select,Space,Table,Tag,Typography} from "antd";
+import {FactoryHttpError} from "./api.ts";
+import type {ToolClient,FactoryClient,FactoryMethod,FactoryVersion,FactoryAssetDetail,FactoryPlanPreview,FactorySettings,FactoryLimits,FactoryStatus,FactoryStageResult,FactoryExperience} from "./api.ts";
 type RecordValue=Record<string,unknown>;
 const rows=(v:unknown):RecordValue[]=>Array.isArray(v)?v.filter(x=>!!x&&typeof x==="object"&&!Array.isArray(x)):[];
 const text=(v:unknown)=>v==null?"—":typeof v==="string"?v:JSON.stringify(v);
@@ -76,4 +77,290 @@ export function ExperiencePanel({project,client,disabled}:{project:string;client
  <Space wrap className="tool-input"><Select aria-label="经验结果筛选" virtual={false} allowClear placeholder="全部结果" value={outcome} disabled={busy||disabled} onChange={v=>{setOutcome(v);setValue(null)}} options={["SCOPED_SUCCESS","NEGATIVE","BLOCKED"].map(x=>({value:x,label:x}))}/><Button disabled={busy||disabled} onClick={()=>void refresh()}>查询历史经验</Button></Space>
  {value&&<><ExperienceTable records={rows((value.experience as RecordValue).records)}/><details><summary>扩展 SDK 元数据</summary><Json value={value.sdk}/></details></>}
  </Card>
+}
+
+import {FACTORY_LABEL_METHODS,FACTORY_KIND_LABELS,FACTORY_IMPORT_KINDS,FACTORY_META_FIELDS,FACTORY_KIND_FIELDS,FACTORY_VIEWS_BY_KIND,DEFAULT_FACTORY_LIMITS,FACTORY_TERMINAL,FACTORY_ACTIVE,hex64,stored,remember,factorySourceKind,buildFactorySettings,factoryLimitsReason,factoryRunGate,factoryContribution} from "./factory-model.ts";
+export function DatasetStudioPanel({project,tools,factory,disabled}:{project:string;tools:ToolClient;factory:FactoryClient;disabled:boolean}){
+  const [methods,setMethods]=useState<FactoryMethod[]|null>(null);
+  const [methodId,setMethodId]=useState<string|undefined>();
+  const [kind,setKind]=useState("translation");
+  const [direction,setDirection]=useState<"zh-my"|"my-zh">("zh-my");
+  const [brief,setBrief]=useState("");
+  const [count,setCount]=useState(10);
+  const [maxNewTokens,setMaxNewTokens]=useState(512);
+  const [rowBudget,setRowBudget]=useState(10);
+  const [seed,setSeed]=useState(7);
+  const [threshold,setThreshold]=useState(.85);
+  const [checkLanguage,setCheckLanguage]=useState(true);
+  const [includeLabels,setIncludeLabels]=useState(false);
+  const [weightValue,setWeightValue]=useState<number|null>(null);
+  const [limits,setLimits]=useState<FactoryLimits>(DEFAULT_FACTORY_LIMITS);
+  const [importPath,setImportPath]=useState("");const [importName,setImportName]=useState("");const [importKind,setImportKind]=useState("translation");
+  const [columns,setColumns]=useState<RecordValue|null>(null);const [mapping,setMapping]=useState<Record<string,string>>({});
+  const [assets,setAssets]=useState<FactoryVersion[]|null>(null);
+  const [sourceId,setSourceId]=useState<string|undefined>();
+  const [detail,setDetail]=useState<FactoryAssetDetail|null>(null);
+  const [exportView,setExportView]=useState<string>("FIT_PROMPTS_ONLY");
+  const [seeds,setSeeds]=useState<string[]>([]);
+  const [plan,setPlan]=useState<FactoryPlanPreview|null>(null);
+  const [plannedSettings,setPlannedSettings]=useState<FactorySettings|null>(null);
+  const [planKey,setPlanKey]=useState<string|null>(null);
+  const [approved,setApproved]=useState(false);
+  const [background,setBackground]=useState(true);
+  const [runId,setRunId]=useState(()=>stored("xmodel.factory-run."+project));
+  const [status,setStatus]=useState<FactoryStatus|null>(null);
+  const [stageResult,setStageResult]=useState<FactoryStageResult|null>(null);
+  const [published,setPublished]=useState<FactoryAssetDetail|null>(null);
+  const [expOutcome,setExpOutcome]=useState<string|undefined>();
+  const [expMethod,setExpMethod]=useState<string|undefined>();
+  const [experiences,setExperiences]=useState<FactoryExperience[]|null>(null);
+  const [error,setError]=useState<string|null>(null);
+  const [busy,setBusy]=useState<string|null>(null);
+  const requestKey=useRef<string|null>(null);
+  const alive=useRef(true);
+  const locked=disabled||busy!==null;
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
+  const method=methods?.find(m=>m.id===methodId);
+  const sourceKind=method?factorySourceKind(method,kind):null;
+  const seedRequired=method?.requires_seed===true;
+  const assetOptions=(assets??[]).filter(a=>!sourceKind||a.asset.kind===sourceKind)
+    .map(a=>({value:a.version_id,label:a.name+" · "+a.asset.kind+" · "+a.version_id.slice(0,10)}));
+  const settingsKey=JSON.stringify([methodId,kind,direction,brief,count,maxNewTokens,rowBudget,seed,threshold,checkLanguage,includeLabels,weightValue,limits,seeds,sourceId??null]);
+  const currentKey=planKey===null?"":settingsKey;
+  const limitsReason=useMemo(()=>factoryLimitsReason(limits,count,maxNewTokens),[limits,count,maxNewTokens]);
+  const gate=plan===null||plannedSettings===null?"先生成精确计划预览":factoryRunGate({planKey,currentKey,approved,
+    remoteConfigured:plan.remote_configured,seedRequired,seedIds:seeds,seedRows:detail?.preview??[],kind,direction,
+    methodId:methodId??"",limitsReason});
+  const contribution=factoryContribution(experiences,assets);
+  const finalRef=status?.state==="COMPLETE"
+    ?status.operations.find(o=>o.stage_id==="publish"&&o.state==="COMMITTED")?.outputs?.candidate??null:null;
+  function touch(){setPlan(null);setPlannedSettings(null);setPlanKey(null);setApproved(false);requestKey.current=null;setStageResult(null);setPublished(null)}
+  function pickMethod(id:string|undefined){
+    const m=methods?.find(x=>x.id===id);
+    setMethodId(id);setKind(m?m.output_kinds[0]??"translation":"translation");
+    setSeeds([]);setIncludeLabels(false);setDetail(null);setSourceId(undefined);touch();
+  }
+  async function act(label:string,fn:()=>Promise<void>){
+    if(busy)return;
+    setBusy(label);setError(null);
+    try{await fn()}catch(e){if(alive.current)setError(e instanceof Error?e.message:String(e))}
+    finally{if(alive.current)setBusy(null)}
+  }
+  useEffect(()=>{
+    if(!runId||(status&&FACTORY_TERMINAL.has(status.state)))return;
+    let stop=false;
+    async function refresh(){
+      try{const s=await factory.status(project,runId);if(!stop)setStatus(s)}
+      catch(e){if(!stop)setError(e instanceof Error?e.message:"读取工厂运行失败")}
+    }
+    void refresh();
+    const timer=setInterval(refresh,1500);
+    return()=>{stop=true;clearInterval(timer)};
+  },[project,runId,status?.state,factory]);
+  function adoptRun(id:string){setRunId(id);remember("xmodel.factory-run."+project,id);setStatus(null);setStageResult(null);setPublished(null)}
+  async function dispatch(retry:boolean){
+    requestKey.current??=globalThis.crypto?.randomUUID?.()??("factory-"+Date.now());
+    try{const r=await factory.run(project,{settings:plannedSettings!,source_version:sourceId??null,
+      request_key:requestKey.current,expected_plan_id:plan!.plan_id,approved:true,...(retry?{retry:true}:{}),
+      ...(background?{background:true}:{})});
+      adoptRun(r.id);setError(null)}
+    catch(e){
+      if(e instanceof FactoryHttpError&&e.runId){adoptRun(e.runId);
+        throw new Error(e.message+"；已按返回的运行 ID 绑定，可轮询实际状态")}
+      throw e}
+  }
+  const viewOptions=(FACTORY_VIEWS_BY_KIND[detail?.asset.kind??(assets?.find(a=>a.version_id===sourceId)?.asset.kind??"")]??["FIT_PROMPTS_ONLY"]).map(v=>({value:v,label:v}));
+  const columnsSha=hex64(columns?.source_sha256)?String(columns?.source_sha256):null;
+  const fieldOptions=Array.isArray(columns?.fields)?(columns.fields as RecordValue[]).map(f=>String(f.name)):[];
+  const importFields=[...FACTORY_META_FIELDS,...(FACTORY_KIND_FIELDS[importKind]??[])];
+  const identityMapping=importFields.every(f=>(mapping[f]??f)===f);
+  const effectiveView=viewOptions.some(o=>o.value===exportView)?exportView:viewOptions[0]?.value??"FIT_PROMPTS_ONLY";
+  return <Card title="Dataset Studio · 数据集工厂（候选生成）">
+    <Alert type="info" message="默认教师 DeepSeek Flash；路由与密钥由服务端统一持有，此处不输入任何密钥。"
+      description="生成的是类型化 FIT 候选（CANDIDATE_ONLY，training_authorized=false），不是训练准入。计划不调用教师；每次执行需显式批准，可能产生费用。历史成功仅为经验记录。"/>
+    {error&&<Alert type="error" showIcon message={error} closable onClose={()=>setError(null)}/>}
+    <Typography.Title level={5}>方法目录（九种候选方法）</Typography.Title>
+    <Space wrap className="tool-input">
+      <Button disabled={locked} loading={busy==="factory-methods"} onClick={()=>act("factory-methods",async()=>{
+        const loaded=await factory.methods(project);setMethods(loaded.methods);
+        if(methodId&&!loaded.methods.some(m=>m.id===methodId))pickMethod(undefined)})}>加载方法目录</Button>
+      <Select aria-label="工厂方法" virtual={false} style={{minWidth:220}} placeholder="选择生成方法" value={methodId}
+        disabled={locked||!methods?.length} onChange={v=>pickMethod(v)}
+        options={(methods??[]).map(m=>({value:m.id,label:m.id+(m.requires_seed?" · 种子":"")}))}/>
+      {method&&<Select aria-label="工厂输出类型" virtual={false} value={method.output_kinds.includes(kind)?kind:method.output_kinds[0]}
+        disabled={locked} onChange={v=>{setKind(v);setSeeds([]);setDetail(null);setSourceId(undefined);touch()}}
+        options={method.output_kinds.map(k=>({value:k,label:FACTORY_KIND_LABELS[k]??k}))}/>}
+      {method&&kind==="translation"&&<Select aria-label="工厂生成方向" virtual={false} value={direction} disabled={locked}
+        onChange={v=>{setDirection(v);touch()}} options={[{value:"zh-my",label:"中→缅"},{value:"my-zh",label:"缅→中"}]}/>}
+    </Space>
+    {methods&&<Table size="small" rowKey="id" pagination={false} dataSource={methods} columns={[
+      {title:"方法",render:(_,m)=><>{text(m.id)}{methodId===m.id&&<Tag color="blue">已选</Tag>}</>},
+      {title:"支持",render:(_,m)=><Tag color={m.state==="SUPPORTED_CANDIDATE"?"success":"default"}>{text(m.state)}</Tag>},
+      {title:"需要种子",render:(_,m)=>m.requires_seed?"是":"否"},
+      {title:"输出类型",render:(_,m)=>m.output_kinds.map(k=>FACTORY_KIND_LABELS[k]??k).join("、")},
+      {title:"方法指令",render:(_,m)=><Typography.Text ellipsis style={{maxWidth:320}}>{text(m.instruction)}</Typography.Text>}]}/>}
+    {!methods&&<Typography.Text type="secondary">未加载方法目录；启动、导入与资产浏览不依赖教师配置。</Typography.Text>}
+    <Typography.Title level={5}>本地 FIT 导入（已授权路径）</Typography.Title>
+    <Space direction="vertical" style={{width:"100%"}} size={4}>
+      <Space.Compact block><Input aria-label="工厂导入文件" value={importPath} disabled={locked}
+        onChange={e=>{setImportPath(e.target.value);setColumns(null);setMapping({})}} placeholder="服务端已授权的 JSONL/JSON/CSV/Parquet 文件"/>
+      <Button disabled={locked||!importPath.trim()} loading={busy==="factory-columns"}
+        onClick={()=>act("factory-columns",async()=>{setColumns(null);setMapping({});setColumns(await tools.intake(project,"columns",{path:importPath.trim()}))})}>读取校验和与字段</Button></Space.Compact>
+      <Space wrap><Input aria-label="工厂导入名称" value={importName} maxLength={120} disabled={locked} onChange={e=>setImportName(e.target.value)} placeholder="数据集名称"/>
+      <Select aria-label="工厂导入类型" virtual={false} value={importKind} disabled={locked} onChange={v=>{setImportKind(v);setMapping({})}}
+        options={FACTORY_IMPORT_KINDS.map(k=>({value:k,label:FACTORY_KIND_LABELS[k]??k}))}/>
+      <Input aria-label="工厂导入哈希" value={columnsSha??""} readOnly style={{width:320}} placeholder="文件 SHA256（读取文件后自动填充）"/></Space>
+      {columns&&importFields.map(f=><Space key={f} className="factory-mapping">{f}→<Select allowClear aria-label={"工厂映射 "+f} style={{width:200}} disabled={locked}
+        value={mapping[f]} onChange={v=>setMapping(old=>{const next={...old};if(v)next[f]=v;else delete next[f];return next})}
+        options={fieldOptions.map(name=>({value:name,label:name}))}/></Space>)}
+      <Space wrap><Button type="primary" disabled={locked||!importPath.trim()||!importName.trim()||!columnsSha} loading={busy==="factory-import"}
+        onClick={()=>act("factory-import",async()=>{
+          const publishedVersion=await factory.importAsset(project,{path:importPath.trim(),name:importName.trim(),kind:importKind,
+            expected_sha256:columnsSha!,...(!identityMapping?{mapping:Object.fromEntries(importFields.map(f=>[f,mapping[f]??f]))}:{})});
+          setImportName("");setColumns(null);setMapping({});
+          setAssets(await factory.assets(project));setSourceId(publishedVersion.version_id);touch();
+        })}>导入为 FIT 候选版本</Button>
+      <Button disabled={locked} loading={busy==="factory-assets"} onClick={()=>act("factory-assets",async()=>{setAssets(await factory.assets(project))})}>加载 / 刷新资产</Button></Space>
+      <Typography.Text type="secondary">导入仅发布不可变候选版本（data_admission 保持 UNKNOWN）；映射可选，默认按字段名一一对应。</Typography.Text>
+    </Space>
+    <Typography.Title level={5}>源版本与资产</Typography.Title>
+    <Space wrap className="tool-input">
+      <Select aria-label="工厂源版本" virtual={false} style={{minWidth:280}} allowClear
+        placeholder={seedRequired&&sourceKind?"选择"+(FACTORY_KIND_LABELS[sourceKind]??sourceKind)+"种子版本":"可选源版本"}
+        value={sourceId} disabled={locked||!assetOptions.length}
+        onChange={v=>{setSourceId(v);setDetail(null);setSeeds([]);touch()}} options={assetOptions}/>
+      {sourceId&&<Button disabled={locked} loading={busy==="factory-detail"}
+        onClick={()=>act("factory-detail",async()=>{setDetail(await factory.assetDetail(project,sourceId));setSeeds([]);touch()})}>加载版本详情</Button>}
+    </Space>
+    {seedRequired&&sourceKind&&<Typography.Text type="secondary">当前方法需要明确种子：仅可选择 {FACTORY_KIND_LABELS[sourceKind]??sourceKind} 类型的 FIT 版本，并在详情预览中勾选种子。</Typography.Text>}
+    {detail&&<Card size="small" title={"版本详情 · "+detail.name}>
+      <Space wrap><Tag color="blue">CANDIDATE_ONLY</Tag><Tag>training_authorized=false</Tag><Tag>data_admission={text(detail.data_admission)}</Tag>
+      <Typography.Text type="secondary">{text(detail.asset.kind)} · {text(detail.asset.namespace)} · file_sha256 {detail.file_sha256.slice(0,12)}…</Typography.Text></Space>
+      <Table size="small" rowKey={r=>String(r.id)} pagination={false} dataSource={detail.preview}
+        rowSelection={seedRequired?{selectedRowKeys:seeds,onChange:keys=>{setSeeds(keys.map(String));touch()},selections:false}:undefined}
+        columns={(detail.preview[0]?Object.keys(detail.preview[0]):[]).slice(0,6).map(k=>({title:k,render:(_,r)=>text(r[k])}))}/>
+      <Typography.Text type="secondary">预览最多 10 行；种子只能从实际加载的预览行中选择；大版本请先拆分导入。</Typography.Text>
+      <Space wrap className="tool-input"><Select aria-label="导出视图" virtual={false} value={effectiveView} disabled={locked}
+        onChange={v=>setExportView(v)} options={viewOptions}/>
+      <Button disabled={locked||!sourceId} loading={busy==="factory-export"} onClick={()=>act("factory-export",async()=>{
+        const r=await factory.assetExport(project,sourceId!,effectiveView);
+        const u=URL.createObjectURL(new Blob([r.jsonl],{type:"application/x-ndjson"}));
+        const a=document.createElement("a");a.href=u;a.download=r.version_id.slice(0,16)+"-"+r.view+".jsonl";a.click();URL.revokeObjectURL(u)})}>导出视图 JSONL</Button></Space>
+      <details><summary>完整清单（provenance / tags / 父版本）</summary><pre className="result-json">{JSON.stringify(detail,null,2)}</pre></details>
+    </Card>}
+    <Typography.Title level={5}>生成设置与精确计划</Typography.Title>
+    <Space direction="vertical" style={{width:"100%"}} size={4}>
+      <Input.TextArea aria-label="工厂需求简介" value={brief} maxLength={4096} rows={3} disabled={locked}
+        onChange={e=>{setBrief(e.target.value);touch()}} placeholder="任务、场景、数据分布与质量要求（数据性描述，不是对教师的指令）"/>
+      <Space wrap>
+        候选数 <InputNumber aria-label="工厂候选数" min={1} max={80} value={count} disabled={locked} onChange={v=>{setCount(v??10);touch()}}/>
+        输出 Token 上限 <InputNumber aria-label="工厂输出Token" min={1} max={4096} value={maxNewTokens} disabled={locked} onChange={v=>{setMaxNewTokens(v??512);touch()}}/>
+        组合预算 <InputNumber aria-label="工厂组合预算" min={1} max={80} value={rowBudget} disabled={locked} onChange={v=>{setRowBudget(v??10);touch()}}/>
+        组合种子 <InputNumber aria-label="工厂组合种子" value={seed} disabled={locked} onChange={v=>{setSeed(v??7);touch()}}/>
+        近似阈值 <InputNumber aria-label="工厂近似阈值" min={.7} max={1} step={.01} value={threshold} disabled={locked} onChange={v=>{setThreshold(v??.85);touch()}}/>
+        <Checkbox checked={checkLanguage} disabled={locked} onChange={e=>{setCheckLanguage(e.target.checked);touch()}}>语言检查</Checkbox>
+        {method&&FACTORY_LABEL_METHODS.includes(method.id)&&<Checkbox checked={includeLabels} disabled={locked} onChange={e=>{setIncludeLabels(e.target.checked);touch()}}>包含种子标签（该类方法必须）</Checkbox>}
+        {kind==="translation"&&<Space>方向权重 <InputNumber aria-label="工厂方向权重" min={0} step={.1} value={weightValue} disabled={locked} onChange={v=>{setWeightValue(v);touch()}}/></Space>}
+      </Space>
+      <details><summary>有限资源上限（安全默认；均为硬上限）</summary>
+        <Space wrap>
+          行上限 <InputNumber aria-label="上限 rows" min={1} max={80} value={limits.rows} disabled={locked} onChange={v=>setLimits(old=>({...old,rows:v??old.rows}))}/>
+          请求上限 <InputNumber aria-label="上限 requests" min={1} max={80} value={limits.requests} disabled={locked} onChange={v=>setLimits(old=>({...old,requests:v??old.requests}))}/>
+          尝试上限 <InputNumber aria-label="上限 attempts" min={1} max={160} value={limits.attempts} disabled={locked} onChange={v=>setLimits(old=>({...old,attempts:v??old.attempts}))}/>
+          输入保留 <InputNumber aria-label="上限 input_tokens" min={1} max={65536} value={limits.input_tokens} disabled={locked} onChange={v=>setLimits(old=>({...old,input_tokens:v??old.input_tokens}))}/>
+          输出保留 <InputNumber aria-label="上限 output_tokens" min={1} max={4096} value={limits.output_tokens} disabled={locked} onChange={v=>setLimits(old=>({...old,output_tokens:v??old.output_tokens}))}/>
+          总保留 <InputNumber aria-label="上限 total_reserved_tokens" min={1} max={10000000} value={limits.total_reserved_tokens} disabled={locked} onChange={v=>setLimits(old=>({...old,total_reserved_tokens:v??old.total_reserved_tokens}))}/>
+          墙钟秒 <InputNumber aria-label="上限 wall_seconds" min={1} max={3540} value={limits.wall_seconds} disabled={locked} onChange={v=>setLimits(old=>({...old,wall_seconds:v??old.wall_seconds}))}/>
+          单调用秒 <InputNumber aria-label="上限 call_seconds" min={1} max={600} value={limits.call_seconds} disabled={locked} onChange={v=>setLimits(old=>({...old,call_seconds:v??old.call_seconds}))}/>
+        </Space>
+        <Typography.Text type="secondary">attempts_per_request 固定 2、input_bytes 固定 65536（服务端安全默认）。修改上限后需重新生成计划。</Typography.Text>
+      </details>
+      {limitsReason&&<Alert type="warning" message={limitsReason}/>}
+      <Button type="primary" disabled={locked||!method||!brief.trim()||!!limitsReason||(seedRequired&&(!seeds.length||!sourceId))}
+        loading={busy==="factory-plan"} onClick={()=>act("factory-plan",async()=>{
+          const settings=buildFactorySettings({method:method!,kind,direction,brief,count,maxNewTokens,rowBudget,seed,threshold,
+            checkLanguage,includeLabels,weightValue,seedIds:seeds,limits});
+          const p=await factory.plan(project,settings,sourceId??null);
+          setPlan(p);setPlannedSettings(settings);setPlanKey(settingsKey);setApproved(false);requestKey.current=null;setStageResult(null);setPublished(null);
+        })}>生成精确计划预览</Button>
+      <Typography.Text type="secondary">计划仅做本地编译与上限预检，不调用教师、不产生费用。</Typography.Text>
+      {plan&&<Card size="small" title="精确计划预览（服务端返回）">
+        <Descriptions size="small" column={1} items={[
+          {key:"plan",label:"计划 ID",children:text(plan.plan_id)},
+          {key:"order",label:"阶段顺序",children:plan.order.join(" → ")},
+          {key:"requests",label:"计划请求数",children:String(plan.planned_requests)},
+          {key:"teacher",label:"教师（服务端路由）",children:<>{text(plan.teacher_subject)} {plan.remote_configured?<Tag color="success">已配置</Tag>:<Tag color="warning">未配置：需在服务端配置教师路由后执行</Tag>}</>},
+          {key:"source",label:"源版本",children:plan.source_version?text(plan.source_version):"无（无种子方法）"},
+          {key:"recipe",label:"Recipe",children:text(plan.recipe_id)}]}/>
+        <Checkbox checked={approved} disabled={locked} onChange={e=>setApproved(e.target.checked)}>我确认按上述精确计划执行真实教师生成（可能产生费用）；结果仅为候选数据</Checkbox>
+        <Space wrap className="tool-input">
+          <Checkbox checked={background} disabled={locked} onChange={e=>setBackground(e.target.checked)}>后台执行（立即返回运行 ID 并轮询实际进度）</Checkbox>
+          <Button type="primary" disabled={locked||gate!==null} loading={busy==="factory-run"}
+            onClick={()=>act("factory-run",async()=>dispatch(false))}>启动工厂运行</Button>
+          {status?.retry_available&&status.plan_id===plan.plan_id&&
+            <Button danger disabled={locked||gate!==null} loading={busy==="factory-retry"}
+              onClick={()=>act("factory-retry",async()=>dispatch(true))}>显式重试失败/取消运行</Button>}
+        </Space>
+        {gate&&<Typography.Text type="secondary">执行条件：{gate}</Typography.Text>}
+        {!background&&<Typography.Text type="secondary">同步执行会阻塞请求直至完成或失败；失败响应可能带运行 ID，将自动绑定。</Typography.Text>}
+      </Card>}
+    </Space>
+    {status&&<Card size="small" title={"运行状态 · "+status.id.slice(0,12)+"…"}>
+      <Space wrap><Tag color={status.state==="COMPLETE"?"success":status.state==="FAILED"?"error":FACTORY_ACTIVE.has(status.state)?"processing":"default"}>{text(status.state)}</Tag>
+        <Typography.Text type="secondary">{status.detail||"无附加说明"}</Typography.Text>
+        {FACTORY_ACTIVE.has(status.state)&&<Button danger size="small" disabled={locked} loading={busy==="factory-cancel"}
+          onClick={()=>act("factory-cancel",async()=>{await factory.cancel(status.id);setStatus(await factory.status(project,status.id))})}>请求取消</Button>}
+        <Tag>training_authorized=false</Tag></Space>
+      <Progress percent={Math.round(100*status.progress.completed/status.progress.total)} size="small"
+        status={status.state==="FAILED"?"exception":"normal"}/>
+      <Typography.Text>已完成 {status.progress.completed}/{status.progress.total}{status.progress.next?"；下一阶段 "+text(status.progress.next):""}；显式重试可用：{status.retry_available?"是":"否"}</Typography.Text>
+      <Table size="small" rowKey="stage_id" pagination={false} dataSource={status.operations} columns={[
+        {title:"阶段",dataIndex:"stage_id"},
+        {title:"状态",render:(_,o)=><Tag color={o.state==="COMMITTED"?"success":"error"}>{text(o.state)}</Tag>},
+        {title:"回执摘要",render:(_,o)=>text(o.receipt_digest??o.evidence_digest??"").slice(0,16)+"…"},
+        {title:"产物",render:(_,o)=>o.outputs?Object.values(o.outputs).map(v=><Tag key={v.version_id}>{v.version_id.slice(0,10)}…</Tag>):o.candidate?<Tag color="orange">{o.candidate.version_id.slice(0,10)}…（部分候选）</Tag>:"—"},
+        {title:"操作",render:(_,o)=><Button size="small" disabled={locked} loading={busy==="factory-stage"}
+          onClick={()=>act("factory-stage",async()=>setStageResult(await factory.stage(project,status.id,o.stage_id)))}>查看阶段</Button>}]}/>
+      {status.matched_control&&<Typography.Paragraph>匹配对照版本（compose 基线）：<Tag color="blue">{status.matched_control.version_id.slice(0,16)}…</Tag></Typography.Paragraph>}
+      {status.latest_candidate&&<Typography.Paragraph>最新候选（含部分结果）：<Tag color="orange">{status.latest_candidate.version_id.slice(0,16)}…</Tag></Typography.Paragraph>}
+      {stageResult&&<Card size="small" title={"阶段 "+stageResult.stage_id+" · "+stageResult.state}>
+        {stageResult.state==="COMMITTED"?<Tag color="success">已提交回执 {stageResult.receipt_digest?.slice(0,12)}…</Tag>:<Tag color="error">失败证据 {stageResult.evidence_digest?.slice(0,12)}…</Tag>}
+        <pre className="result-json">{JSON.stringify(stageResult.state==="COMMITTED"?stageResult.receipt:stageResult.evidence,null,2)}</pre></Card>}
+      {finalRef&&<Card size="small" title="发布候选（最终产物）">
+        <Space wrap><Tag color="blue">CANDIDATE_ONLY</Tag><Tag>training_authorized=false</Tag><Tag color="blue">{finalRef.version_id.slice(0,16)}…</Tag>
+        <Button size="small" disabled={locked} loading={busy==="factory-published"}
+          onClick={()=>act("factory-published",async()=>setPublished(await factory.assetDetail(project,finalRef.version_id)))}>查看发布候选详情</Button></Space>
+        {published&&<><Table size="small" rowKey={r=>String(r.id)} pagination={false} dataSource={published.preview}
+          columns={(published.preview[0]?Object.keys(published.preview[0]):[]).slice(0,6).map(k=>({title:k,render:(_,r)=>text(r[k])}))}/>
+        <Typography.Text type="secondary">发布到注册表仅为候选存储；数据准入 UNKNOWN，不代表训练许可或语义质量合格。</Typography.Text></>}
+      </Card>}
+      {!FACTORY_TERMINAL.has(status.state)&&<Typography.Text type="secondary">正在按实际持久化进度轮询；不模拟百分比。</Typography.Text>}
+    </Card>}
+    <Typography.Title level={5}>经验与数据贡献（仅实际持久化证据）</Typography.Title>
+    <Space wrap className="tool-input">
+      <Select aria-label="工厂经验结果筛选" virtual={false} allowClear placeholder="全部结果" value={expOutcome} disabled={locked}
+        onChange={v=>{setExpOutcome(v);setExperiences(null)}} options={["SCOPED_SUCCESS","NEGATIVE","BLOCKED"].map(x=>({value:x,label:x}))}/>
+      <Select aria-label="工厂经验方法筛选" virtual={false} allowClear placeholder="全部方法" value={expMethod} disabled={locked}
+        onChange={v=>{setExpMethod(v);setExperiences(null)}} options={(methods??[]).map(m=>({value:m.id,label:m.id}))}/>
+      <Button disabled={locked} loading={busy==="factory-experience"}
+        onClick={()=>act("factory-experience",async()=>setExperiences(await factory.experiences(project,expMethod,expOutcome)))}>查询工厂经验</Button>
+    </Space>
+    {experiences&&<Table size="small" rowKey="experience_id" pagination={{pageSize:5}} dataSource={experiences} columns={[
+      {title:"方法",dataIndex:"method"},
+      {title:"结果",render:(_,e)=><Tag color={e.outcome==="SCOPED_SUCCESS"?"success":e.outcome==="BLOCKED"?"warning":"error"}>{text(e.outcome)}</Tag>},
+      {title:"条件 / 经验",render:(_,e)=><><div>{text(e.condition)}</div><Typography.Text type="secondary">{text(e.lesson)}</Typography.Text></>},
+      {title:"版本",render:(_,e)=>e.versions.length?e.versions.map(v=><Tag key={v}>{v.slice(0,10)}…</Tag>):"—"},
+      {title:"证据",render:(_,e)=><Typography.Text ellipsis style={{maxWidth:140}}>{e.evidence_digest.slice(0,12)}…</Typography.Text>},
+      {title:"复用",render:(_,e)=><Button size="small" disabled={locked||!methods?.some(m=>m.id===e.method)}
+        onClick={()=>pickMethod(e.method)}>按此方法设置</Button>}]}/>}
+    {contribution.versions.length||contribution.reports.length?
+      <Card size="small" title="实际数据贡献（来自持久化经验与资产）">
+        {contribution.versions.length?<Space wrap>{contribution.versions.map(v=><Tag key={v.version_id} color="blue">{v.name??"未知名称"} · {v.version_id.slice(0,12)}…</Tag>)}</Space>
+          :<Typography.Text type="secondary">暂无成功经验关联的版本。</Typography.Text>}
+        {contribution.reports.map((r,i)=><details key={i} open><summary>持久化演化报告{r.digest?"（证据摘要 "+r.digest.slice(0,12)+"…）":""}{r.adoption?" · adoption="+r.adoption:""}</summary>
+          <pre className="result-json">{JSON.stringify(r.value,null,2)}</pre></details>)}
+        <Typography.Text type="secondary">以上仅展示已持久化的版本与报告；历史成功不代表训练准入或自动采纳。</Typography.Text>
+      </Card>
+      :<Empty description="暂无实际数据贡献证据：以已持久化的工厂经验与资产版本为准；不显示推断或估计的指标，历史成功不代表训练准入。"/>}
+  </Card>;
 }
