@@ -100,7 +100,8 @@ test("contribution uses only persisted success versions and provenance reports",
   const empty=factoryContribution(null,null);
   assert.deepEqual(empty,{versions:[],reports:[],demands:[]});
   const comparisonExp={...exp("SCOPED_SUCCESS",[]),evidence:{comparison:{adoption:"NOT_DETERMINED",
-    includes_reference_text:false,my_zh_dev_delta:-3.203938897,feedback:{requests:[{id:"next-fit"}]}}}} as FactoryExperience;
+    includes_reference_text:false,dev:{metrics:{"my-zh":{delta_chrfpp:-3.203938897}}},
+    retention:{metrics:{"zh-my":{delta_chrfpp:1.371615384}}},feedback:{requests:[{id:"next-fit"}]}}}} as FactoryExperience;
   const report=factoryContribution([exp("SCOPED_SUCCESS",[]),comparisonExp],[
     asset({kind:"IMPORT",data_evolution_report:{report:"matched",evidence_digest:"d".repeat(64),adoption:"NOT_DETERMINED"}}),
     asset({kind:"IMPORT",provenance_note:"not a report"})]);
@@ -109,7 +110,7 @@ test("contribution uses only persisted success versions and provenance reports",
   assert.equal(report.reports[0].adoption,"NOT_DETERMINED");
   assert.match(report.reports[0].digest??"",/^d{64}$/);
   assert.equal(report.reports[1].adoption,"NOT_DETERMINED");
-  assert.deepEqual(report.reports[1].deltas,["my_zh_dev_delta: -3.203938897"],"负向差值必须原样显示");
+  assert.deepEqual(report.reports[1].deltas,["dev.my-zh.delta_chrfpp: -3.203938897","retention.zh-my.delta_chrfpp: 1.371615384"],"真实嵌套报告的正负差值必须原样显示");
   assert.deepEqual(report.demands,[{experience_id:C,requests:[{id:"next-fit"}]}]);
   const plain=factoryContribution([{...exp("SCOPED_SUCCESS",[A]),evidence:undefined}],[asset({kind:"IMPORT"})]);
   assert.deepEqual(plain.demands,[],"无 evidence 的经验不产生需求或报告");

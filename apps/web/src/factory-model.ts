@@ -118,5 +118,13 @@ export function factoryContribution(experiences:FactoryExperience[]|null,assets:
   return {versions,reports,demands};
 }
 function deltaLines(record:RecordValue):string[]{
-  return Object.entries(record).filter(([,v])=>typeof v==="number"&&isFinite(v))
-    .map(([k,v])=>k+": "+String(v));}
+  const lines=Object.entries(record).filter(([,v])=>typeof v==="number"&&isFinite(v))
+    .map(([k,v])=>k+": "+String(v));
+  for(const role of ["dev","retention"]){
+    const metrics=(record[role] as RecordValue|undefined)?.metrics;
+    if(!!metrics&&typeof metrics==="object"&&!Array.isArray(metrics))for(const [direction,value] of Object.entries(metrics)){
+      const delta=(value as RecordValue)?.delta_chrfpp;
+      if(typeof delta==="number"&&isFinite(delta))lines.push(role+"."+direction+".delta_chrfpp: "+String(delta));
+    }
+  }
+  return lines;}
