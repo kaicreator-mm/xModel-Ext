@@ -27,6 +27,50 @@ class ModelPreflight(LocalPath):
     role:str
 
 
+class FactoryLimits(StrictBody):
+    rows:int=Field(default=20,ge=1,le=80,strict=True)
+    requests:int=Field(default=20,ge=1,le=80,strict=True)
+    attempts:int=Field(default=20,ge=1,le=160,strict=True)
+    attempts_per_request:int=Field(default=2,ge=1,le=3,strict=True)
+    input_bytes:int=Field(default=65536,ge=1,le=65536,strict=True)
+    input_tokens:int=Field(default=8192,ge=1,le=65536,strict=True)
+    output_tokens:int=Field(default=2048,ge=1,le=4096,strict=True)
+    total_reserved_tokens:int=Field(default=204800,ge=1,le=10000000,strict=True)
+    wall_seconds:int=Field(default=1800,ge=1,le=3540,strict=True)
+    call_seconds:int=Field(default=120,ge=1,le=600,strict=True)
+
+class FactorySettings(StrictBody):
+    method:str=Field(min_length=1,max_length=64)
+    kind:str=Field(min_length=1,max_length=64)
+    brief:str=Field(min_length=1,max_length=4096)
+    count:int=Field(default=10,ge=1,le=80,strict=True)
+    seed_ids:list[str]|None=Field(default=None,max_length=80)
+    direction:str|None=None
+    include_seed_labels:bool=Field(default=False,strict=True)
+    max_new_tokens:int=Field(default=512,ge=1,le=4096,strict=True)
+    row_budget:int=Field(default=10,ge=1,le=80,strict=True)
+    seed:int=Field(default=7,strict=True)
+    weights:dict[str,float]|None=None
+    near_threshold:float=Field(default=.85,ge=.7,le=1)
+    check_language:bool=Field(default=True,strict=True)
+    limits:FactoryLimits=Field(default_factory=FactoryLimits)
+
+class FactoryPlanInput(StrictBody):
+    settings:FactorySettings
+    source_version:str|None=Field(default=None,min_length=64,max_length=64)
+
+class FactoryRunInput(FactoryPlanInput):
+    request_key:str=Field(min_length=1,max_length=128)
+    expected_plan_id:str=Field(min_length=64,max_length=64)
+    approved:bool=Field(strict=True)
+
+class FactoryImportInput(LocalPath):
+    name:str=Field(min_length=1,max_length=120)
+    kind:str=Field(min_length=1,max_length=64)
+    expected_sha256:str=Field(min_length=64,max_length=64)
+    mapping:dict[str,str]|None=None
+
+
 class DatasetRegister(StrictBody):
     name:str=Field(min_length=1,max_length=120)
     schema_type:str
@@ -355,6 +399,31 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/studio/proposal")
     def studio_proposal(project_id:str,body:StudioGoal):
         return service.studio_proposal(project_id,body.domain,body.goals,teacher=body.teacher,base_parameters=body.base_parameters,target_parameters=body.target_parameters,target_bytes=body.target_bytes,available_bytes=body.available_bytes)
+    @app.get("/api/v1/projects/{project_id}/dataset-factory/methods")
+    def factory_methods(project_id:str):return service.data_factory_methods(project_id)
+    @app.post("/api/v1/projects/{project_id}/dataset-factory/import")
+    def factory_import(project_id:str,body:FactoryImportInput):return service.data_factory_import(project_id,**body.model_dump())
+    @app.get("/api/v1/projects/{project_id}/dataset-factory/assets")
+    def factory_assets(project_id:str):return service.data_factory_assets(project_id)
+    @app.get("/api/v1/projects/{project_id}/dataset-factory/assets/{version_id}")
+    def factory_asset(project_id:str,version_id:str):return service.data_factory_asset(project_id,version_id)
+    @app.get("/api/v1/projects/{project_id}/dataset-factory/assets/{version_id}/export")
+    def factory_export(project_id:str,version_id:str,view:str="FIT_PROMPTS_ONLY"):
+        return service.data_factory_asset(project_id,version_id,view_name=view)
+    @app.post("/api/v1/projects/{project_id}/dataset-factory/plan")
+    def factory_plan(project_id:str,body:FactoryPlanInput):
+        return service.data_factory_plan(project_id,body.settings.model_dump(),source_version=body.source_version)
+    @app.post("/api/v1/projects/{project_id}/dataset-factory/run")
+    def factory_run(project_id:str,body:FactoryRunInput):
+        return service.data_factory_run(project_id,body.settings.model_dump(),body.request_key,source_version=body.source_version,
+                                        expected_plan_id=body.expected_plan_id,approved=body.approved)
+    @app.get("/api/v1/projects/{project_id}/dataset-factory/runs/{run_id}")
+    def factory_status(project_id:str,run_id:str):return service.data_factory_status(project_id,run_id)
+    @app.get("/api/v1/projects/{project_id}/dataset-factory/runs/{run_id}/stages/{stage_id}")
+    def factory_stage(project_id:str,run_id:str,stage_id:str):return service.data_factory_status(project_id,run_id,stage_id)
+    @app.get("/api/v1/projects/{project_id}/dataset-factory/experience")
+    def factory_experience(project_id:str,method:str|None=None,outcome:str|None=None):
+        return service.data_factory_experiences(project_id,method,outcome)
     @app.post("/api/v1/projects/{project_id}/dataset-builder/plan")
     def dataset_plan(project_id:str,body:DatasetPlan):
         return service.dataset_plan(project_id,body.domain,body.brief,body.schema_type,body.direction,body.count,body.batch_size,body.max_tokens)

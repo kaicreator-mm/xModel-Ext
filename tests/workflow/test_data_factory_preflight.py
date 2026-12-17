@@ -61,6 +61,7 @@ class FactoryPreflightTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.run_factory()
         self.assertEqual(len(self.calls),2)
         self.assertEqual(len(self.reg.list_typed(self.project)),1)
+        self.assertEqual(len(self.reg.query_data_experiences(self.project,outcome="NEGATIVE")),1)
     def test_wrong_lineage_role_project(self):
         recipe=factory_recipe();raw=loads(recipe.canonical_json)
         raw["stages"][2]["inputs"]["source"]="stage.generate.candidate"

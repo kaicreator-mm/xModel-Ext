@@ -56,6 +56,58 @@ class ApplicationService:
         from ..data.registry import DatasetRegistry
         return DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates")
 
+    def data_factory_methods(self,project_id):
+        self.store.project(project_id)
+        from ..data.generation.typed_methods import catalog
+        return {"methods":catalog(),"scope":"CANDIDATE_ONLY","training_authorized":False}
+
+    def data_factory_import(self,project_id,path,*,name,kind,expected_sha256,mapping=None):
+        """Explicit approved local text file, FIT candidate only."""
+        from ..data.processing import load_local
+        registry=self._dataset_registry(project_id)
+        asset=load_local(project_id,"application",kind,"FIT",self.asset(path),
+                         expected_sha256=expected_sha256,mapping=mapping)
+        return registry.publish_typed(project_id,asset,name=name,provenance={"kind":"IMPORT"})
+
+    def data_factory_assets(self,project_id):
+        registry=self._dataset_registry(project_id)
+        return [x for x in registry.list_typed(project_id) if x["asset"]["role"]=="FIT"]
+
+    def data_factory_asset(self,project_id,version_id,*,view_name=None):
+        registry=self._dataset_registry(project_id)
+        from .data_factory import ref_for
+        ref_for(project_id,registry,version_id)
+        return registry.get_typed(project_id,version_id) if view_name is None else registry.export_typed(project_id,version_id,view_name)
+
+    def data_factory_experiences(self,project_id,method=None,outcome=None):
+        return self._dataset_registry(project_id).query_data_experiences(project_id,method=method,outcome=outcome)
+
+    def data_factory_status(self,project_id,run_id,stage_id=None):
+        self.store.project(project_id)
+        from .data_factory import factory_recipe,ref_for
+        from ..contracts.data_factory import TypedDatasetRef
+        from ..contracts import digest
+        row=self.store.run(run_id)
+        with self.store._db() as db:
+            p=db.execute("SELECT project_id,spec_json FROM plans WHERE id=?",(row["plan_id"],)).fetchone()
+        if p is None or p["project_id"]!=project_id:raise KeyError("factory run not found")
+        spec=loads(p["spec_json"])
+        require(spec["recipe_digest"] in {factory_recipe(seeded=True).identity,factory_recipe(seeded=False).identity},
+                "not a factory run")
+        if stage_id is None:return row
+        stage=next((s for s in row["stages"] if s["stage_id"]==stage_id),None)
+        if stage is None:raise KeyError("factory stage not found")
+        receipt=stage["receipt"]
+        registry=self._dataset_registry(project_id)
+        for raw in receipt["outputs"].values():
+            ref=TypedDatasetRef(**raw)
+            require(ref_for(project_id,registry,ref.version_id)==ref,"factory stage artifact drift")
+        if stage_id=="compose":
+            baseline=receipt["evidence"]["baseline_version"]
+            require(ref_for(project_id,registry,baseline).asset_id==receipt["evidence"]["baseline_id"],
+                    "factory baseline artifact drift")
+        return {"stage_id":stage_id,"receipt":receipt,"receipt_digest":digest(receipt),"training_authorized":False}
+
     def _data_factory_context(self,project_id,settings,source_version):
         """Server-owned default teacher route and exact registered source."""
         from ..contracts import canonical
@@ -73,6 +125,11 @@ class ApplicationService:
         config=DataFactoryConfig(project_id,source.namespace if source else "application",
                                  teacher.subject,canonical(settings).decode())
         generation=compile_factory_generation(config,teacher,asset)
+        from ..teacher.batch import BatchLimits
+        limits=BatchLimits(**loads(config.settings_json)["limits"])
+        require(all(len(r.generation.prompt.encode("utf-8"))+256<=limits.input_tokens for r in generation.requests),
+                "input reservation too small for conservative prompt bound")
+        require(limits.wall_seconds<=3540,"service lease exceeds planned limit")
         recipe,_,plan=build_factory_plan(source,config)
         return registry,adapter,enabled,teacher,source,config,generation,recipe,plan
 
@@ -104,7 +161,7 @@ class ApplicationService:
                     "input reservation too small for conservative prompt bound")
             return limits.input_tokens
         for req in generation.requests:bound(req)
-        require(adapter.transport_timeout_seconds<=limits.call_seconds,"teacher timeout exceeds planned limit")
+        require(adapter.transport_timeout_seconds<=limits.call_seconds and limits.wall_seconds<=3540,"teacher timeout or service lease exceeds planned limit")
         def authorize(compiled,req):
             current,ok=configured_teacher()
             if not ok or current.identity!=teacher.identity or current.route_digest!=teacher.route_digest:return False
