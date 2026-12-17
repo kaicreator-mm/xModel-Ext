@@ -286,6 +286,10 @@ class CudaPolicyTests(unittest.TestCase):
         ampere = cuda_preflight({"capability": [8, 0]}, dtype="bfloat16")
         self.assertEqual(ampere["state"], "READY_FOR_EXPLICIT_GPU_RUN")
         self.assertEqual(train_route("float16"), "trl-peft-cuda-fp16-v1")
+        self.assertEqual(train_route("float32"), "trl-peft-cuda-fp32-v1")
+        fp32 = cuda_preflight({"capability": [7, 0]}, dtype="float32")
+        self.assertEqual(fp32["state"], "READY_FOR_EXPLICIT_GPU_RUN")
+        self.assertEqual(fp32["route"], "trl-peft-cuda-fp32-v1")
         with self.assertRaises(ValueError):
             train_route("int8")
 

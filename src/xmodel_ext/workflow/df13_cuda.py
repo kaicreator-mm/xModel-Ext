@@ -16,7 +16,7 @@ from ..adapters.training import (TrainingSpec, _files, prompt_completion_ids,
                                  trainable_layout_digest, _parameter_digest, seal_checkpoint)
 from .df13_arms import render_prompt, train_route
 
-CAPABILITY = {"float16": (7, 0), "bfloat16": (8, 0)}
+CAPABILITY = {"float32": (7, 0), "float16": (7, 0), "bfloat16": (8, 0)}
 
 
 def peek_cuda():
@@ -46,7 +46,7 @@ def cuda_preflight(peek, *, dtype):
 def load_base_cuda(student_dir, dtype):
     import torch
     from transformers import AutoModelForCausalLM
-    torch_dtype = {"float16": torch.float16, "bfloat16": torch.bfloat16}[dtype]
+    torch_dtype = {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[dtype]
     model = AutoModelForCausalLM.from_pretrained(str(student_dir), local_files_only=True,
         trust_remote_code=False, use_safetensors=True, dtype=torch_dtype).to("cuda")
     require(not getattr(model.config, "is_encoder_decoder", False), "causal LM required")
@@ -85,7 +85,7 @@ def train_cuda(spec, model, tokenizer, output_root):
     c = spec.controls
     maximum = c["max_steps"]
     suffix = spec.route.rsplit("-", 2)[-2]
-    dtype = {"fp16": "float16", "bf16": "bfloat16"}.get(suffix)
+    dtype = {"fp32": "float32", "fp16": "float16", "bf16": "bfloat16"}.get(suffix)
     require(dtype is not None and spec.route == train_route(dtype), "route/dtype mismatch")
     require(all(p.device.type == "cuda" for p in model.parameters()), "CUDA base required")
     out = Path(output_root)

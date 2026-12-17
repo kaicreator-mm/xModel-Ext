@@ -67,7 +67,7 @@ PILOT_FILES = {"FIT": "fit.candidate.jsonl", "DEV_SELECTION": "dev_selection.can
 FIT_FIELDS = ("id", "group", "role", "origin", "direction", "source", "target")
 LORA_SUFFIXES = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
 ARM_VIEWS = {"reference": "FIT_MATCHED_REFERENCE", "teacher": "FIT_MATCHED_TEACHER"}
-ROUTE_SUFFIX = {"float16": "fp16", "bfloat16": "bf16"}
+ROUTE_SUFFIX = {"float32": "fp32", "float16": "fp16", "bfloat16": "bf16"}
 
 
 def train_route(dtype):
@@ -500,7 +500,7 @@ def main(argv=None):
     common.add_argument("--max-new-tokens", type=int, default=96,
                         help="bounded greedy generation budget for scoring")
     common.add_argument("--dtype", choices=tuple(ROUTE_SUFFIX), default="float16",
-                        help="V100 supports float16; bfloat16 needs sm_80+")
+                        help="V100 supports float32/float16; bfloat16 needs sm_80+")
     subs = parser.add_subparsers(dest="cmd", required=True)
     subs.add_parser("preflight", parents=[common],
                     help="validate assets and build the plan on CPU only")
