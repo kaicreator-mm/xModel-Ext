@@ -266,3 +266,185 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
     }
   };
 }
+// DF14 Dataset Studio client: typed candidate data factory over the existing
+// /dataset-factory endpoints. The teacher route is server-owned (no secret
+// input); outputs stay CANDIDATE_ONLY with training_authorized=false.
+export type FactoryLimits={rows:number;requests:number;attempts:number;attempts_per_request:number;input_bytes:number;input_tokens:number;output_tokens:number;total_reserved_tokens:number;wall_seconds:number;call_seconds:number};
+export type FactorySettings={method:string;kind:string;brief:string;count:number;seed_ids:string[]|null;direction:string|null;include_seed_labels:boolean;max_new_tokens:number;row_budget:number;seed:number;weights:Record<string,number>|null;near_threshold:number;check_language:boolean;limits:FactoryLimits};
+export type FactoryMethod={id:string;output_kinds:string[];requires_seed:boolean;version:string;state:string;instruction:string};
+export type FactoryMethods={methods:FactoryMethod[];scope:"CANDIDATE_ONLY";training_authorized:false};
+export type FactoryVersion={version_id:string;version:string;name:string;tags:string[];parent_versions:string[];provenance:Record<string,unknown>;format:string;file_sha256:string;row_provenance_status:string;
+  asset:{project:string;namespace:string;kind:string;role:string;source_digest:string;parents:string[];operation_digest:Record<string,unknown>};
+  scope:"TYPED_DATASET_VERSION";data_admission:"UNKNOWN";training_authorized:false};
+export type FactoryAssetDetail=FactoryVersion&{preview:Record<string,unknown>[]};
+export type FactoryExport={version_id:string;asset_id:string;kind:string;role:string;view:string;rows:Record<string,unknown>[];view_digest:string;jsonl:string;sha256:string;data_admission:"UNKNOWN";training_authorized:false};
+export type FactoryPlanPreview={plan_id:string;recipe_id:string;generation_plan_id:string;order:string[];teacher_subject:string;source_version:string|null;planned_requests:number;remote_configured:boolean;requires_explicit_approval:true;training_authorized:false};
+export type TypedDatasetRef={project:string;namespace:string;version_id:string;asset_id:string;role:"FIT";view:"TYPED_FIT_CANDIDATE"};
+export type FactoryProgress={completed:number;total:number;next:string|null};
+export type FactoryOperation={stage_id:string;state:"COMMITTED"|"FAILED";receipt_digest?:string;outputs?:Record<string,TypedDatasetRef>;evidence_digest?:string;candidate?:TypedDatasetRef|null};
+export type FactoryStageReceipt={stage_id:string;receipt:Record<string,unknown>};
+export type FactoryRunRow={id:string;plan_id:string;state:string;detail:string;cancel_requested:number;stages:FactoryStageReceipt[];events:{sequence:number;kind:string;detail:unknown}[]};
+export type FactoryStatus=FactoryRunRow&{progress:FactoryProgress;latest_candidate:TypedDatasetRef|null;matched_control:{version_id:string;asset_id:string}|null;operations:FactoryOperation[];retry_available:boolean;training_authorized:false};
+export type FactoryRunAccepted={id:string;candidate:TypedDatasetRef|null;background:boolean;training_authorized:false};
+export type FactoryStageResult={stage_id:string;state:"COMMITTED"|"FAILED";receipt?:Record<string,unknown>;receipt_digest?:string;evidence?:Record<string,unknown>;evidence_digest?:string;training_authorized:false};
+export type FactoryExperience={experience_id:string;project:string;method:string;outcome:"SCOPED_SUCCESS"|"NEGATIVE"|"BLOCKED";condition:string;lesson:string;evidence_digest:string;versions:string[];runnable:false;training_authorized:false};
+export class FactoryHttpError extends Error{readonly runId:string|null;
+  constructor(message:string,runId:string|null){super(message);this.runId=runId}
+}
+const hex64=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+const bool=(x:unknown):x is boolean=>typeof x==="boolean";
+const int=(x:unknown):x is number=>typeof x==="number"&&Number.isInteger(x);
+function ref(x:unknown):TypedDatasetRef{
+  if(!obj(x)||!str(x.project)||!str(x.namespace)||!hex64(x.version_id)||!hex64(x.asset_id)||x.role!=="FIT"||x.view!=="TYPED_FIT_CANDIDATE")
+    throw Error("工厂候选引用无效");
+  return {project:x.project,namespace:x.namespace,version_id:x.version_id,asset_id:x.asset_id,role:"FIT",view:"TYPED_FIT_CANDIDATE"};
+}
+function refOrNull(x:unknown):TypedDatasetRef|null{return x===null?null:ref(x)}
+function version(x:unknown):FactoryVersion{
+  if(!obj(x)||!hex64(x.version_id)||x.version!=="typed-dataset-registry-v2"||!str(x.name)||!str(x.format)||
+     !hex64(x.file_sha256)||!str(x.row_provenance_status)||!Array.isArray(x.tags)||!x.tags.every(str)||
+     !Array.isArray(x.parent_versions)||!x.parent_versions.every(hex64)||!obj(x.provenance)||!obj(x.asset)||
+     !str(x.asset.project)||!str(x.asset.namespace)||!str(x.asset.kind)||x.asset.role!=="FIT"||
+     !hex64(x.asset.source_digest)||!Array.isArray(x.asset.parents)||!x.asset.parents.every(hex64)||!obj(x.asset.operation_digest)||
+     x.scope!=="TYPED_DATASET_VERSION"||x.data_admission!=="UNKNOWN"||x.training_authorized!==false)
+    throw Error("数据资产版本范围无效");
+  return x as unknown as FactoryVersion;
+}
+function runRow(x:unknown):FactoryRunRow{
+  if(!obj(x)||!str(x.id)||!str(x.plan_id)||typeof x.detail!=="string"||x.cancel_requested!==0&&x.cancel_requested!==1||
+     !Array.isArray(x.stages)||!x.stages.every(s=>obj(s)&&str(s.stage_id)&&obj(s.receipt))||
+     !Array.isArray(x.events)||!x.events.every(e=>obj(e)&&typeof e.sequence==="number"&&str(e.kind))||
+     !["QUEUED","RUNNING","COMPLETE","FAILED","CANCELLED","PAUSED","INTERRUPTED","RECOVERY_REQUIRED"].includes(String(x.state)))
+    throw Error("工厂运行状态格式无效");
+  return x as unknown as FactoryRunRow;
+}
+export function parseFactoryMethods(x:unknown):FactoryMethods{
+  if(!obj(x)||x.scope!=="CANDIDATE_ONLY"||x.training_authorized!==false||!Array.isArray(x.methods))throw Error("工厂方法目录范围无效");
+  const methods=x.methods.map((m):FactoryMethod=>{
+    if(!obj(m)||!str(m.id)||!str(m.version)||!str(m.state)||!str(m.instruction)||!Array.isArray(m.output_kinds)||
+       !m.output_kinds.every(str)||new Set(m.output_kinds).size!==m.output_kinds.length||!bool(m.requires_seed))
+      throw Error("工厂方法条目无效");
+    return {id:m.id,output_kinds:m.output_kinds,requires_seed:m.requires_seed,version:m.version,state:m.state,instruction:m.instruction};
+  });
+  if(new Set(methods.map(m=>m.id)).size!==methods.length)throw Error("工厂方法目录重复");
+  return {methods,scope:"CANDIDATE_ONLY",training_authorized:false};
+}
+export function parseFactoryAssets(x:unknown):FactoryVersion[]{
+  if(!Array.isArray(x))throw Error("工厂资产列表无效");
+  const ids=x.map(version);
+  if(new Set(ids.map(v=>v.version_id)).size!==ids.length)throw Error("工厂资产列表重复");
+  return ids;
+}
+export function parseFactoryAssetDetail(x:unknown):FactoryAssetDetail{
+  const v=version(x);
+  if(!obj(x)||!Array.isArray(x.preview)||!x.preview.every(row=>obj(row)))throw Error("工厂资产预览无效");
+  return {...v,preview:x.preview as Record<string,unknown>[]};
+}
+export function parseFactoryExport(x:unknown,versionId:string):FactoryExport{
+  if(!obj(x)||!hex64(x.version_id)||x.version_id!==versionId||!hex64(x.asset_id)||!str(x.kind)||x.role!=="FIT"||
+     !str(x.view)||!Array.isArray(x.rows)||!x.rows.every(r=>obj(r))||!str(x.view_digest)||
+     typeof x.jsonl!=="string"||!hex64(x.sha256)||x.data_admission!=="UNKNOWN"||x.training_authorized!==false)
+    throw Error("资产导出范围无效");
+  return x as unknown as FactoryExport;
+}
+export function parseFactoryPlan(x:unknown,sourceVersion:string|null):FactoryPlanPreview{
+  if(!obj(x)||!hex64(x.plan_id)||!hex64(x.recipe_id)||!hex64(x.generation_plan_id)||!Array.isArray(x.order)||
+     !x.order.every(str)||!x.order.length||!str(x.teacher_subject)||(x.source_version!==null&&!hex64(x.source_version))||
+     (x.source_version??null)!==sourceVersion||!int(x.planned_requests)||x.planned_requests<0||
+     !bool(x.remote_configured)||x.requires_explicit_approval!==true||x.training_authorized!==false)
+    throw Error("工厂计划预览范围无效");
+  return x as unknown as FactoryPlanPreview;
+}
+export function parseFactoryStatus(x:unknown):FactoryStatus{
+  const row=runRow(x);
+  if(!obj(x)||!obj(x.progress)||!int(x.progress.completed)||x.progress.completed<0||
+     !int(x.progress.total)||x.progress.total<1||(x.progress.next!==null&&!str(x.progress.next))||
+     x.progress.completed>x.progress.total||!Array.isArray(x.operations)||
+     !x.operations.every(o=>obj(o)&&str(o.stage_id)&&(o.state==="COMMITTED"||o.state==="FAILED")&&
+       (o.state!=="COMMITTED"||str(o.receipt_digest)&&obj(o.outputs))&&(o.state!=="FAILED"||str(o.evidence_digest)))||
+     !bool(x.retry_available)||x.training_authorized!==false)
+    throw Error("工厂进度状态范围无效");
+  const s=x as unknown as FactoryStatus;
+  s.latest_candidate=refOrNull(x.latest_candidate);
+  s.matched_control=obj(x.matched_control)&&hex64(x.matched_control.version_id)&&hex64(x.matched_control.asset_id)
+    ?{version_id:x.matched_control.version_id,asset_id:x.matched_control.asset_id}:null;
+  s.operations=(x.operations as FactoryOperation[]).map(o=>({...o,outputs:o.state==="COMMITTED"?Object.fromEntries(
+    Object.entries(o.outputs??{}).map(([k,v])=>[k,ref(v)])):undefined,candidate:o.state==="FAILED"?refOrNull(o.candidate??null):undefined}));
+  return s;
+}
+function parseRunAccepted(x:unknown):FactoryRunAccepted{
+  if(!obj(x)||x.training_authorized!==false||!obj(x.run))throw Error("工厂启动响应范围无效");
+  if(x.background===true){
+    const s=parseFactoryStatus(x.run);
+    if(x.candidate!==null)throw Error("后台启动不应携带候选");
+    return {id:s.id,candidate:null,background:true,training_authorized:false};
+  }
+  const row=runRow(x.run);
+  return {id:row.id,candidate:refOrNull(x.candidate),background:false,training_authorized:false};
+}
+export function parseFactoryStage(x:unknown,stageId:string):FactoryStageResult{
+  if(!obj(x)||!str(x.stage_id)||x.stage_id!==stageId||x.training_authorized!==false||
+     (x.state!=="COMMITTED"&&x.state!=="FAILED"))throw Error("工厂阶段结果范围无效");
+  if(x.state==="COMMITTED"&&!obj(x.receipt)||!str(x.receipt_digest)&&!str(x.evidence_digest))throw Error("工厂阶段结果范围无效");
+  return x as unknown as FactoryStageResult;
+}
+export function parseFactoryExperiences(x:unknown):FactoryExperience[]{
+  if(!Array.isArray(x))throw Error("工厂经验列表无效");
+  const ids=x.map((e):FactoryExperience=>{
+    if(!obj(e)||!hex64(e.experience_id)||!str(e.project)||!str(e.method)||
+       !["SCOPED_SUCCESS","NEGATIVE","BLOCKED"].includes(String(e.outcome))||!str(e.condition)||!str(e.lesson)||
+       !hex64(e.evidence_digest)||!Array.isArray(e.versions)||!e.versions.every(hex64)||e.runnable!==false||e.training_authorized!==false)
+      throw Error("工厂经验记录范围无效");
+    return e as unknown as FactoryExperience;
+  });
+  if(new Set(ids.map(e=>e.experience_id)).size!==ids.length)throw Error("工厂经验列表重复");
+  return ids;
+}
+export interface FactoryRunInput{settings:FactorySettings;source_version:string|null;request_key:string;expected_plan_id:string;approved:true;retry?:boolean;background?:boolean}
+export interface FactoryClient{
+  methods(project:string):Promise<FactoryMethods>;
+  importAsset(project:string,input:{path:string;name:string;kind:string;expected_sha256:string;mapping?:Record<string,string>}):Promise<FactoryVersion>;
+  assets(project:string):Promise<FactoryVersion[]>;
+  assetDetail(project:string,versionId:string):Promise<FactoryAssetDetail>;
+  assetExport(project:string,versionId:string,view:string):Promise<FactoryExport>;
+  plan(project:string,settings:FactorySettings,sourceVersion:string|null):Promise<FactoryPlanPreview>;
+  run(project:string,input:FactoryRunInput):Promise<FactoryRunAccepted>;
+  status(project:string,runId:string):Promise<FactoryStatus>;
+  stage(project:string,runId:string,stageId:string):Promise<FactoryStageResult>;
+  experiences(project:string,method?:string,outcome?:string):Promise<FactoryExperience[]>;
+  cancel(runId:string):Promise<FactoryRunRow>;
+}
+export function factoryClient(fetcher:typeof fetch=fetch):FactoryClient{
+  async function request(path:string,body?:unknown):Promise<unknown>{
+    const response=await fetcher("/api/v1"+path,body===undefined?{headers:{Accept:"application/json"}}:
+      {method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body)});
+    if(!response.headers.get("content-type")?.includes("application/json"))throw Error("无法连接本地 JSON API (HTTP "+response.status+")");
+    const result=await response.json();
+    if(!response.ok){
+      const detail=obj(result)&&typeof result.detail==="string"?result.detail:"请求未通过，请检查输入及服务状态";
+      const runId=obj(result)&&str(result.run_id)?result.run_id:null;
+      throw new FactoryHttpError("HTTP "+response.status+"："+detail,runId);
+    }
+    return result;
+  }
+  const base=(id:string)=>"/projects/"+enc(id)+"/dataset-factory";
+  return {
+    methods:async project=>parseFactoryMethods(await request(base(project)+"/methods")),
+    importAsset:async(project,input)=>version(await request(base(project)+"/import",{path:input.path,name:input.name,kind:input.kind,
+      expected_sha256:input.expected_sha256,...(input.mapping?{mapping:input.mapping}:{})})),
+    assets:async project=>parseFactoryAssets(await request(base(project)+"/assets")),
+    assetDetail:async(project,versionId)=>{if(!hex64(versionId))throw Error("无效数据版本");return parseFactoryAssetDetail(await request(base(project)+"/assets/"+enc(versionId)))},
+    assetExport:async(project,versionId,view)=>parseFactoryExport(await request(base(project)+"/assets/"+enc(versionId)+"/export?view="+enc(view)),versionId),
+    plan:async(project,settings,sourceVersion)=>parseFactoryPlan(await request(base(project)+"/plan",
+      {settings,source_version:sourceVersion}),sourceVersion),
+    run:async(project,input)=>parseRunAccepted(await request(base(project)+"/run",{
+      settings:input.settings,source_version:input.source_version,request_key:input.request_key,
+      expected_plan_id:input.expected_plan_id,approved:input.approved,
+      ...(input.retry?{retry:true}:{}),...(input.background?{background:true}:{})})),
+    status:async(project,runId)=>parseFactoryStatus(await request(base(project)+"/runs/"+enc(runId))),
+    stage:async(project,runId,stageId)=>parseFactoryStage(await request(base(project)+"/runs/"+enc(runId)+"/stages/"+enc(stageId)),stageId),
+    experiences:async(project,method,outcome)=>parseFactoryExperiences(await request(base(project)+"/experience"+
+      (method||outcome?"?"+[method?"method="+enc(method):"",outcome?"outcome="+enc(outcome):""].filter(Boolean).join("&"):""))),
+    cancel:async runId=>runRow(await request("/runs/"+enc(runId)+"/cancel",{}))
+  };
+}
