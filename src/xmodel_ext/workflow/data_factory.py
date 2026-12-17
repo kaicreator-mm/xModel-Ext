@@ -6,28 +6,32 @@ trusted internal fixture/service; no new external execution authority.
 from dataclasses import asdict
 from ..contracts import canonical,loads,digest,require,RecipeDefinition
 from ..contracts.data_factory import TypedDatasetRef,DataFactoryConfig
-from ..data.generation.typed_methods import compile_plan,execute_plan
+from ..data.generation.typed_methods import compile_plan,execute_plan,METHOD_POOL
 from ..data.typed_quality import screen
 from ..data.composition import compose
 from ..teacher.batch import BatchLimits
 from .engine import Value,StageResult,run_graph
 
 CAPS=("data.factory_generate","data.factory_screen","data.factory_compose","data.factory_publish")
-VERSION="factory-preflight-v1"
+ROOT_CAP="data.factory_generate_root"
+VERSION="factory-preflight-v2"
 
 class _PreflightPaused(Exception):
     pass
 
-def factory_recipe():
+def factory_recipe(*,seeded=True):
     stages=[]
     prev="input.source"
-    for name,cap in zip(("generate","screen","compose","publish"),CAPS):
-        stages.append({"id":name,"capability":cap,"tool_group":"DATA","inputs":{"source":prev,"config":"input.config"},"outputs":{"candidate":"TypedDatasetRef"}})
+    caps=CAPS if seeded else (ROOT_CAP,*CAPS[1:])
+    for name,cap in zip(("generate","screen","compose","publish"),caps):
+        inputs={"config":"input.config"}
+        if cap!=ROOT_CAP:inputs["source"]=prev
+        stages.append({"id":name,"capability":cap,"tool_group":"DATA","inputs":inputs,"outputs":{"candidate":"TypedDatasetRef"}})
         prev="stage."+name+".candidate"
     return RecipeDefinition.from_json(canonical({
         "schema_version":1,"recipe_id":"typed-data-factory","revision":"0.1.0",
         "title":"Typed candidate data factory","objective":"domain_specialization","method_refs":[],
-        "inputs":{"source":{"type":"TypedDatasetRef","role":"FIT","view":"TYPED_FIT_CANDIDATE"},"config":{"type":"DataFactoryConfig"}},
+        "inputs":{**({"source":{"type":"TypedDatasetRef","role":"FIT","view":"TYPED_FIT_CANDIDATE"}} if seeded else {}),"config":{"type":"DataFactoryConfig"}},
         "parameters":{},"stages":stages,
         "execution":{"gpu_policy":"serial_resource_admission","acquisition_policy":"NEVER",
                      "on_error":"stop_affected_dependents","approval":"explicit_run","resume":"verified_stage_or_native_checkpoint"}
@@ -57,14 +61,14 @@ def bind_factory(registry,executor,teacher,config,run_id,*,provider_for,authoriz
              provenance={"kind":kind,"operation":name,"receipt_digests":[digest(report)]})
         return ref_for(project,registry,m["version_id"])
     def generate(sid,values,params):
-        src,asset=load(values)
-        require(settings["method"] in {"seed_expand","paraphrase","evol_instruct","response_distillation","back_translation"},"preflight requires seeded method")
-        keys=("method","kind","brief","count","seed_ids","direction","include_seed_labels","max_new_tokens")
-        plan=compile_plan(project,config.namespace,teacher,parent=asset,**{k:settings[k] for k in keys})
+        require(values["config"].record==config,"factory config drift")
+        src,asset=load(values) if "source" in values else (None,None)
+        require(settings["method"] in METHOD_POOL and METHOD_POOL[settings["method"]][1]==(asset is not None),"factory seed requirement mismatch")
+        plan=compile_factory_generation(config,teacher,asset)
         candidate,report=execute_plan(plan,executor,run_id+":"+sid,BatchLimits(**settings["limits"]),
              provider_for=provider_for,authorize=authorize,token_bound=token_bound)
         require(candidate is not None and report["complete"]==report["planned"],"incomplete generation; no dependent publication")
-        return result(save(candidate,[src.version_id],"generated",report,"DERIVED"),report)
+        return result(save(candidate,[src.version_id] if src else [],"generated",report,"DERIVED" if src else "IMPORT"),report)
     def quality(sid,values,params):
         src,asset=load(values)
         candidate,report=screen(asset,near_threshold=settings["near_threshold"],check_language=settings["check_language"])
@@ -88,15 +92,47 @@ def bind_factory(registry,executor,teacher,config,run_id,*,provider_for,authoriz
             condition="candidate factory preflight",lesson="typed generated, screened and composed candidate; not semantic qualification",
             evidence_digest=digest(report),versions=[final.version_id])
         return result(final,{**report,"experience_id":experience["experience_id"]})
-    return dict(zip(CAPS,(generate,quality,mixture,publish)))
+    return {**dict(zip(CAPS,(generate,quality,mixture,publish))),ROOT_CAP:generate}
 
-def preflight_run(store,registry,executor,teacher,source,config,request_key,*,provider_for,authorize,token_bound,pause_after=None):
+def compile_factory_generation(config,teacher,asset):
+    require(isinstance(config,DataFactoryConfig) and teacher.subject==config.teacher_subject,"teacher config mismatch")
+    settings=loads(config.settings_json)
+    limits=BatchLimits(**settings["limits"])
+    require(type(settings["row_budget"]) is int and 1<=settings["row_budget"]<=settings["count"],
+            "composition budget exceeds generated count")
+    keys=("method","kind","brief","count","seed_ids","direction","include_seed_labels","max_new_tokens")
+    plan=compile_plan(config.project,config.namespace,teacher,parent=asset,**{k:settings[k] for k in keys})
+    require(len(plan.requests)<=limits.rows and len(plan.requests)<=limits.requests,
+            "planned generation exceeds workload")
+    require(all(len(r.generation.prompt.encode("utf-8"))<=limits.input_bytes and
+                r.generation.max_new_tokens<=limits.output_tokens for r in plan.requests),"planned per-call bounds exceeded")
+    return plan
+
+def build_factory_plan(source,config):
+    settings=loads(config.settings_json)
+    require(settings["method"] in METHOD_POOL,"unsupported factory method")
+    seeded=METHOD_POOL[settings["method"]][1]
+    require(seeded==(source is not None),"factory seed requirement mismatch")
+    recipe=factory_recipe(seeded=seeded)
+    records={"config":config}
+    if seeded:records["source"]=source
+    caps=CAPS if seeded else (ROOT_CAP,*CAPS[1:])
+    plan=recipe.build_plan(config.project,config.namespace,records,{cap:VERSION for cap in caps},{})
+    return recipe,records,plan
+
+def preflight_run(store,registry,executor,teacher,source,config,request_key,*,provider_for,authorize,token_bound,pause_after=None,expected_plan_id=None):
     """Internal fixture entry; actual StateStore receipts and replay, no API."""
-    recipe=factory_recipe();records={"source":source,"config":config}
-    adapters={cap:VERSION for cap in CAPS}
-    plan=recipe.build_plan(config.project,config.namespace,records,adapters,{})
+    recipe,records,plan=build_factory_plan(source,config)
+    require(expected_plan_id is None or plan.identity==expected_plan_id,"factory plan changed")
+    require(teacher.subject==config.teacher_subject,"teacher config mismatch")
     store.save_plan(plan,executable=True)
     row=store.start(plan.identity,request_key);rid=row["id"]
+    if row["state"]=="COMPLETE":
+        complete=store.run(rid)
+        last=next(s for s in complete["stages"] if s["stage_id"]=="publish")
+        ref=TypedDatasetRef(**last["receipt"]["outputs"]["candidate"])
+        require(ref_for(config.project,registry,ref.version_id)==ref,"completed output drift")
+        return complete,ref
     if row["state"]=="PAUSED":
         # Verify every previously committed output before re-queue; handlers
         # replay exact immutable stages and teacher same-run cache.

@@ -65,6 +65,7 @@ CAPABILITIES = MappingProxyType({x.capability_id:x for x in (
     cap("pruning.depth_recovery","ST03.4",{"student":STUDENT,"fit":FIT,"dev":port("DatasetManifest","DEV_SELECTION","DEV_CORPUS_TEXT"),"retention":port("DatasetManifest","RETENTION","RETENTION_CORPUS_TEXT")},{"receipt":port("RecoveryReceipt")},{"keep_layer":"integer","max_steps":"integer","learning_rate":"number","max_length":"integer"}),
     cap("model.export_reload","T01",{"model":ARTIFACT,"comparison":COMP},{"artifact":ARTIFACT,"receipt":port("ExportReceipt")}),
     cap("data.factory_generate","DF11",{"source":TYPED_FIT,"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
+    cap("data.factory_generate_root","DF11",{"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
     cap("data.factory_screen","DF11",{"source":TYPED_FIT,"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
     cap("data.factory_compose","DF11",{"source":TYPED_FIT,"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
     cap("data.factory_publish","DF11",{"source":TYPED_FIT,"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
@@ -238,10 +239,16 @@ def validate_relationships(value, resolved=None, records=None):
             config=external(si["config"],FACTORY_CONFIG)
             if cap_id=="data.factory_generate":
                 external(si["source"],TYPED_FIT)
+            elif cap_id=="data.factory_generate_root":
+                pass
             else:
                 predecessor={"data.factory_screen":"data.factory_generate",
                              "data.factory_compose":"data.factory_screen",
                              "data.factory_publish":"data.factory_compose"}[cap_id]
+                if cap_id=="data.factory_screen" and si["source"].startswith("stage."):
+                    parts=si["source"].split(".")
+                    if len(parts)==3 and parts[1] in stages and stages[parts[1]]["capability"]=="data.factory_generate_root":
+                        predecessor="data.factory_generate_root"
                 upstream=producer(si["source"],predecessor,"candidate")
                 require(upstream["inputs"]["config"]==si["config"],"factory config lineage mismatch")
         elif cap_id == "evaluation.teacher_qualification":

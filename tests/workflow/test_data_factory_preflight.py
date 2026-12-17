@@ -78,3 +78,50 @@ class FactoryPreflightTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.run_factory()
         self.assertEqual(len(self.calls),2)
         self.assertEqual(self.store.run(paused["id"])["state"],"PAUSED")
+
+    def test_unseeded_root_generation_and_terminal_replay(self):
+        settings=loads(self.cfg.settings_json)
+        settings.update(method="hard_cases",seed_ids=None)
+        cfg=replace(self.cfg,settings_json=canonical(settings).decode())
+        calls=[]
+        def send(key,body,timeout):
+            calls.append(body)
+            data={"source":("医院" if len(calls)==1 else "车站"),"target":"ဆေးရုံ"}
+            return {"model":body["model"],"id":"root-"+str(len(calls)),"system_fingerprint":"fixture",
+                "choices":[{"message":{"role":"assistant","content":canonical(data).decode()},"finish_reason":"stop"}],
+                "usage":{"prompt_tokens":100,"completion_tokens":20,"total_tokens":120}}
+        p=DeepSeekAdapter(api_key="fixture-not-real",allow_remote=True,send=send,timeout=1)
+        opts=dict(provider_for=lambda r:p,authorize=lambda plan,r:True,token_bound=lambda r:2048)
+        run,ref=preflight_run(self.store,self.reg,self.executor,self.teacher,None,cfg,"root-run",**opts)
+        self.assertEqual(run["state"],"COMPLETE")
+        self.assertEqual(len(calls),2)
+        self.assertEqual(len(self.reg.load_typed(self.project,ref.version_id).rows),1)
+        replay,again=preflight_run(self.store,self.reg,self.executor,self.teacher,None,cfg,"root-run",**opts)
+        self.assertEqual(again,ref);self.assertEqual(replay["id"],run["id"]);self.assertEqual(len(calls),2)
+        with self.assertRaises(ValueError):preflight_run(self.store,self.reg,self.executor,self.teacher,self.ref,cfg,"wrong-seed",**opts)
+
+    def test_application_service_exact_plan_and_explicit_approval(self):
+        from unittest.mock import patch
+        from xmodel_ext.workflow.service import ApplicationService
+        svc=ApplicationService(Path(self.tmp.name)/"app")
+        project=svc.create_project("app fixture","translation")["id"]
+        registry=svc._dataset_registry(project)
+        seed=import_rows(project,NS,"translation","FIT",H,[
+            dict(id="a",group="a",role="FIT",origin="fixture",direction="zh-my",source="医院",target="original1"),
+            dict(id="b",group="b",role="FIT",origin="fixture",direction="zh-my",source="车站",target="original2")])
+        version=registry.publish_typed(project,seed,name="seed",provenance={"kind":"IMPORT"})["version_id"]
+        settings=loads(self.cfg.settings_json)
+        with patch("xmodel_ext.data.generation.builder.configured_teacher",return_value=(self.provider,True)):
+            plan=svc.data_factory_plan(project,settings,source_version=version)
+            self.assertEqual(len(self.calls),0)
+            self.assertFalse(plan["training_authorized"])
+            with self.assertRaises(ValueError):svc.data_factory_run(project,settings,"svc",source_version=version,expected_plan_id=plan["plan_id"],approved=False)
+            with self.assertRaises(ValueError):svc.data_factory_run(project,{**settings,"seed":8},"svc",source_version=version,expected_plan_id=plan["plan_id"],approved=True)
+            self.assertEqual(len(self.calls),0)
+            result=svc.data_factory_run(project,settings,"svc",source_version=version,expected_plan_id=plan["plan_id"],approved=True)
+            self.assertEqual(result["run"]["state"],"COMPLETE")
+            self.assertEqual(len(self.calls),2)
+            self.assertFalse(result["training_authorized"])
+        with patch("xmodel_ext.data.generation.builder.configured_teacher",return_value=(self.provider,False)):
+            with self.assertRaises(ValueError):svc.data_factory_run(project,settings,"svc",source_version=version,expected_plan_id=plan["plan_id"],approved=True)
+        self.assertEqual(len(self.calls),2)

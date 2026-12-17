@@ -56,6 +56,64 @@ class ApplicationService:
         from ..data.registry import DatasetRegistry
         return DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates")
 
+    def _data_factory_context(self,project_id,settings,source_version):
+        """Server-owned default teacher route and exact registered source."""
+        from ..contracts import canonical
+        from ..contracts.data_factory import DataFactoryConfig
+        from ..data.generation.builder import configured_teacher
+        from ..data.generation.deepseek import VERSION
+        from ..teacher import TeacherSpec
+        from .data_factory import ref_for,compile_factory_generation,build_factory_plan
+        registry=self._dataset_registry(project_id)
+        adapter,enabled=configured_teacher()
+        teacher=TeacherSpec(adapter.identity,adapter.route_digest,VERSION,
+                            ("structured_generation","text_generation"))
+        source=ref_for(project_id,registry,source_version) if source_version is not None else None
+        asset=registry.load_typed(project_id,source_version) if source is not None else None
+        config=DataFactoryConfig(project_id,source.namespace if source else "application",
+                                 teacher.subject,canonical(settings).decode())
+        generation=compile_factory_generation(config,teacher,asset)
+        recipe,_,plan=build_factory_plan(source,config)
+        return registry,adapter,enabled,teacher,source,config,generation,recipe,plan
+
+    def data_factory_plan(self,project_id,settings,*,source_version=None):
+        """Preview an exact candidate-only run; never invokes a teacher."""
+        registry,adapter,enabled,teacher,source,config,generation,recipe,plan=self._data_factory_context(project_id,settings,source_version)
+        return {"plan_id":plan.identity,"recipe_id":recipe.identity,"generation_plan_id":generation.identity,
+                "order":recipe.order,"teacher_subject":teacher.subject,
+                "source_version":source.version_id if source else None,
+                "planned_requests":len(generation.requests),"remote_configured":enabled,
+                "requires_explicit_approval":True,"training_authorized":False}
+
+    def data_factory_run(self,project_id,settings,request_key,*,source_version=None,expected_plan_id,approved):
+        """Synchronous internal service path. No automatic remote execution."""
+        require(approved is True,"explicit approval of exact generation plan required")
+        from dataclasses import asdict
+        from ..teacher.batch import TeacherBatchExecutor,BatchLimits
+        from ..data.generation.builder import configured_teacher
+        from .data_factory import preflight_run,ref_for
+        registry,adapter,enabled,teacher,source,config,generation,recipe,plan=self._data_factory_context(project_id,settings,source_version)
+        require(plan.identity==expected_plan_id,"factory plan changed")
+        require(enabled is True,"remote teacher not configured")
+        limits=BatchLimits(**loads(config.settings_json)["limits"])
+        # Reserve the declared input ceiling, not a fake tokenizer estimate.
+        # The byte+overhead check is a conservative local guard, not a
+        # provider tokenizer proof; the executor stops on observed overrun.
+        def bound(req):
+            require(len(req.generation.prompt.encode("utf-8"))+256<=limits.input_tokens,
+                    "input reservation too small for conservative prompt bound")
+            return limits.input_tokens
+        for req in generation.requests:bound(req)
+        require(adapter.transport_timeout_seconds<=limits.call_seconds,"teacher timeout exceeds planned limit")
+        def authorize(compiled,req):
+            current,ok=configured_teacher()
+            if not ok or current.identity!=teacher.identity or current.route_digest!=teacher.route_digest:return False
+            if source is not None and ref_for(project_id,registry,source.version_id)!=source:return False
+            return compiled.identity==generation.identity and req in generation.requests
+        row,ref=preflight_run(self.store,registry,TeacherBatchExecutor(self.store.path),teacher,source,config,request_key,
+                              provider_for=lambda req:adapter,authorize=authorize,token_bound=bound,expected_plan_id=expected_plan_id)
+        return {"run":row,"candidate":asdict(ref) if ref else None,"training_authorized":False}
+
     def dataset_register(self,project_id,name,schema,*,path=None,plan_id=None,tags=None,parents=None):
         from ..data.quality import parse_fit
         require(bool(path)!=bool(plan_id),"select exactly one file or generation plan")
