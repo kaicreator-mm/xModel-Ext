@@ -87,6 +87,7 @@ class ApplicationService:
         from .data_factory import factory_recipe,ref_for
         from ..contracts.data_factory import TypedDatasetRef
         from ..contracts import digest
+        self.store.reconcile()
         row=self.store.run(run_id)
         with self.store._db() as db:
             p=db.execute("SELECT project_id,spec_json FROM plans WHERE id=?",(row["plan_id"],)).fetchone()
@@ -186,7 +187,10 @@ class ApplicationService:
                     if "run_id" not in launched:launched["error"]=exc
                     started.set()
             Thread(target=target,name="dataset-factory-request",daemon=True).start()
-            require(started.wait(30),"factory worker did not reach durable dispatch")
+            if not started.wait(30):
+                error=ValueError("factory dispatch is still pending; retry the same request key idempotently")
+                error.factory_request_key=request_key
+                raise error
             if "error" in launched:raise launched["error"]
             return {"run":self.data_factory_status(project_id,launched["run_id"]),"candidate":None,
                     "background":True,"training_authorized":False}

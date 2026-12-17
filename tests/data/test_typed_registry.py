@@ -66,7 +66,8 @@ class TypedRegistryTests(unittest.TestCase):
     def test_tamper_and_experience(self):
         v=self.publish(asset([row("a","医院","ဆေးရုံ")]))
         e=self.reg.record_data_experience("p",method="self_instruct",outcome="NEGATIVE",
-            condition="fixture",lesson="retain negative",evidence_digest=H,versions=[v["version_id"]])
+            condition="fixture",lesson="retain negative",evidence_digest=H,versions=[v["version_id"]],
+            evidence={"comparison":{"score":0,"scope":"synthetic fixture"}})
         self.assertEqual(self.reg.query_data_experiences("p",outcome="NEGATIVE"),[e])
         self.assertEqual(self.reg.query_data_experiences("other"),[])
         self.assertFalse(e["runnable"])

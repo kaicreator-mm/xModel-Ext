@@ -315,6 +315,8 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         body={"detail":str(exc)}
         run_id=getattr(exc,"factory_run_id",None)
         if run_id is not None:body["run_id"]=run_id
+        request_key=getattr(exc,"factory_request_key",None)
+        if request_key is not None:body["request_key"]=request_key
         return JSONResponse(body,status_code=400)
     @app.exception_handler(KeyError)
     async def unknown(request,exc):

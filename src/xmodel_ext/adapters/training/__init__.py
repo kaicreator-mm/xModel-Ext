@@ -24,6 +24,7 @@ class TrainingSpec:
     controls_json: str
     target_modules: tuple[str, ...]
     max_length: int = 128
+    route: str = "trl-peft-cpu-v1"
 
     def __post_init__(self):
         require(isinstance(self.student, ModelRef) and self.student.role=="student", "student required")
@@ -43,6 +44,7 @@ class TrainingSpec:
         require(type(self.target_modules) is tuple and self.target_modules and len(set(self.target_modules))==len(self.target_modules)
                 and all(isinstance(x,str) and x.isidentifier() for x in self.target_modules),"invalid target modules")
         require(type(self.max_length) is int and 8<=self.max_length<=4096,"invalid max_length")
+        require(isinstance(self.route,str) and bool(self.route.strip()),"invalid route")
         require(bool(self.data.rows),"empty training view")
 
     @property
@@ -54,7 +56,7 @@ class TrainingSpec:
         return digest({"student":record_identity(self.student),"budget":record_identity(self.budget),
                        "manifest":self.data.manifest.manifest_digest,"arm":self.arm,
                        "controls":self.controls,"modules":self.target_modules,"max_length":self.max_length,
-                       "route":"trl-peft-cpu-v1"})
+                       "route":self.route})
 
 
 def prompt_completion_ids(tokenizer,prompt,completion,max_length):
