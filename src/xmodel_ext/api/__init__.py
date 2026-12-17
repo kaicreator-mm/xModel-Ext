@@ -64,6 +64,7 @@ class FactoryRunInput(FactoryPlanInput):
     expected_plan_id:str=Field(min_length=64,max_length=64)
     approved:bool=Field(strict=True)
     retry:bool=Field(default=False,strict=True)
+    background:bool=Field(default=False,strict=True)
 
 class FactoryImportInput(LocalPath):
     name:str=Field(min_length=1,max_length=120)
@@ -420,7 +421,8 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/dataset-factory/run")
     def factory_run(project_id:str,body:FactoryRunInput):
         return service.data_factory_run(project_id,body.settings.model_dump(),body.request_key,source_version=body.source_version,
-                                        expected_plan_id=body.expected_plan_id,approved=body.approved,retry=body.retry)
+                                        expected_plan_id=body.expected_plan_id,approved=body.approved,retry=body.retry,
+                                        background=body.background)
     @app.get("/api/v1/projects/{project_id}/dataset-factory/runs/{run_id}")
     def factory_status(project_id:str,run_id:str):return service.data_factory_status(project_id,run_id)
     @app.get("/api/v1/projects/{project_id}/dataset-factory/runs/{run_id}/stages/{stage_id}")

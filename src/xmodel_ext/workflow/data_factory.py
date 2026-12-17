@@ -160,13 +160,14 @@ def build_factory_plan(source,config):
     plan=recipe.build_plan(config.project,config.namespace,records,{cap:VERSION for cap in caps},{})
     return recipe,records,plan
 
-def preflight_run(store,registry,executor,teacher,source,config,request_key,*,provider_for,authorize,token_bound,pause_after=None,expected_plan_id=None,retry=False):
+def preflight_run(store,registry,executor,teacher,source,config,request_key,*,provider_for,authorize,token_bound,pause_after=None,expected_plan_id=None,retry=False,on_start=None):
     """Internal fixture entry; actual StateStore receipts and replay, no API."""
     recipe,records,plan=build_factory_plan(source,config)
     require(expected_plan_id is None or plan.identity==expected_plan_id,"factory plan changed")
     require(teacher.subject==config.teacher_subject,"teacher config mismatch")
     store.save_plan(plan,executable=True)
     row=store.start(plan.identity,request_key);rid=row["id"]
+    if on_start is not None:on_start(row)
     def verified(r):
         for s in r["stages"]:
             for raw in s["receipt"]["outputs"].values():

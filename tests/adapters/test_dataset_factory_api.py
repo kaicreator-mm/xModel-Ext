@@ -1,4 +1,4 @@
-import hashlib,json,tempfile,unittest
+import hashlib,json,tempfile,time,unittest
 from pathlib import Path
 from unittest.mock import patch
 from fastapi.testclient import TestClient
@@ -29,9 +29,13 @@ class DatasetFactoryAPI(unittest.TestCase):
             vid=res.json()["version_id"]
             self.assertEqual(len(client.get(prefix+"/assets").json()),1)
             self.assertNotIn("target",client.get(prefix+"/assets/"+vid+"/export").json()["rows"][0])
-            calls=[];invalid={"value":False}
+            calls=[];invalid={"value":False};cancel={"value":False}
             def send(key,body,timeout):
                 calls.append(body)
+                if cancel["value"]:
+                    with svc.store._db() as db:
+                        rid=db.execute("SELECT id FROM runs WHERE request_key='api-background-cancel'").fetchone()[0]
+                    svc.store.request_cancel(rid);cancel["value"]=False
                 content="not json" if invalid["value"] else canonical({"target":"ဆေးရုံ"}).decode()
                 return {"model":body["model"],"id":"fixture-"+str(len(calls)),"system_fingerprint":"fixture",
                         "choices":[{"message":{"role":"assistant","content":content},"finish_reason":"stop"}],
@@ -95,5 +99,27 @@ class DatasetFactoryAPI(unittest.TestCase):
                 self.assertEqual(recovered.status_code,200,recovered.text)
                 self.assertEqual(recovered.json()["run"]["state"],"COMPLETE")
                 self.assertEqual(len(calls),6)
+                background=client.post(prefix+"/run",json={**run,"request_key":"api-background","approved":True,"background":True})
+                self.assertEqual(background.status_code,200,background.text)
+                self.assertTrue(background.json()["background"])
+                background_id=background.json()["run"]["id"]
+                for _ in range(100):
+                    background_status=client.get(prefix+"/runs/"+background_id).json()
+                    if background_status["state"]=="COMPLETE":break
+                    time.sleep(.02)
+                self.assertEqual(background_status["state"],"COMPLETE")
+                self.assertEqual(background_status["progress"]["completed"],4)
+                self.assertEqual(len(calls),8)
+                cancel["value"]=True
+                cancelled=client.post(prefix+"/run",json={**run,"request_key":"api-background-cancel","approved":True,"background":True})
+                self.assertEqual(cancelled.status_code,200,cancelled.text)
+                cancelled_id=cancelled.json()["run"]["id"]
+                for _ in range(100):
+                    cancelled_status=client.get(prefix+"/runs/"+cancelled_id).json()
+                    if cancelled_status["state"]=="CANCELLED":break
+                    time.sleep(.02)
+                self.assertEqual(cancelled_status["state"],"CANCELLED")
+                self.assertTrue(cancelled_status["retry_available"])
+                self.assertEqual(len(calls),10)
                 self.assertEqual(client.get(prefix+"/methods",headers={"origin":"https://example.invalid"}).status_code,403)
             # No live request or credential read from real environment.

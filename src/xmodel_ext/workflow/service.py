@@ -169,10 +169,27 @@ class ApplicationService:
                 "planned_requests":len(generation.requests),"remote_configured":enabled,
                 "requires_explicit_approval":True,"training_authorized":False}
 
-    def data_factory_run(self,project_id,settings,request_key,*,source_version=None,expected_plan_id,approved,retry=False):
-        """Synchronous internal service path. No automatic remote execution."""
+    def data_factory_run(self,project_id,settings,request_key,*,source_version=None,expected_plan_id,approved,retry=False,background=False,_on_start=None):
+        """Execute inline or on one request worker using the existing durable lease."""
         require(approved is True,"explicit approval of exact generation plan required")
-        require(type(retry) is bool,"explicit retry flag required")
+        require(type(retry) is bool and type(background) is bool,"explicit retry/background flags required")
+        if background:
+            from threading import Event,Thread
+            started=Event();launched={}
+            def ready(row):
+                launched["run_id"]=row["id"];started.set()
+            def target():
+                try:
+                    self.data_factory_run(project_id,settings,request_key,source_version=source_version,
+                        expected_plan_id=expected_plan_id,approved=approved,retry=retry,background=False,_on_start=ready)
+                except BaseException as exc:
+                    if "run_id" not in launched:launched["error"]=exc
+                    started.set()
+            Thread(target=target,name="dataset-factory-request",daemon=True).start()
+            require(started.wait(30),"factory worker did not reach durable dispatch")
+            if "error" in launched:raise launched["error"]
+            return {"run":self.data_factory_status(project_id,launched["run_id"]),"candidate":None,
+                    "background":True,"training_authorized":False}
         from dataclasses import asdict
         from ..teacher.batch import TeacherBatchExecutor,BatchLimits
         from ..data.generation.builder import configured_teacher
@@ -204,7 +221,7 @@ class ApplicationService:
             return compiled.identity==generation.identity and req in generation.requests
         row,ref=preflight_run(self.store,registry,TeacherBatchExecutor(self.store.path),teacher,source,config,request_key,
                               provider_for=lambda req:adapter,authorize=authorize,token_bound=bound,
-                              expected_plan_id=expected_plan_id,retry=retry)
+                              expected_plan_id=expected_plan_id,retry=retry,on_start=_on_start)
         return {"run":row,"candidate":asdict(ref) if ref else None,"training_authorized":False}
 
     def dataset_register(self,project_id,name,schema,*,path=None,plan_id=None,tags=None,parents=None):
