@@ -1,0 +1,16 @@
+
+> @xmodel-ext/web@0.1.0 dev /tmp/xmodel-r44-df14/apps/web
+> vite --host 127.0.0.1 --port 41782 --strictPort
+
+
+  VITE v7.2.2  ready in 233 ms
+
+  ➜  Local:   http://127.0.0.1:41782/
+4:13:42 PM [vite] (client) page reload src/api.ts
+4:14:59 PM [vite] (client) page reload src/StudioPanels.tsx
+4:17:36 PM [vite] (client) page reload src/factory-model.ts
+4:17:36 PM [vite] (client) page reload src/StudioPanels.tsx
+4:19:08 PM [vite] (client) page reload src/api.ts
+4:19:08 PM [vite] (client) page reload src/factory-model.ts
+4:19:08 PM [vite] (client) page reload src/StudioPanels.tsx
+4:22:00 PM [vite] (client) page reload src/StudioPanels.tsx

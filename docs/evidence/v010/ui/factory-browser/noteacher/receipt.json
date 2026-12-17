@@ -1,0 +1,304 @@
+{
+  "mode": "noteacher",
+  "browser": "160.0.8195.19",
+  "responses": [
+    {
+      "suffix": "/projects",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "suffix": "/dataset-factory/methods",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "suffix": "/data/columns",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/dataset-factory/import",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "suffix": "/dataset-factory/assets/70a94523055486018670881704f98e85be7653b179172bdc95b4b8178c3818f8",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "suffix": "/dataset-factory/plan",
+      "method": "POST",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "witness": {
+    "project": {
+      "id": "f97efd9e5efc44d18705ee632eb3a07a",
+      "name": "R44-df14-studio",
+      "domain": "translation"
+    },
+    "methods": {
+      "methods": [
+        {
+          "id": "self_instruct",
+          "output_kinds": [
+            "instruction",
+            "translation",
+            "response"
+          ],
+          "requires_seed": false,
+          "version": "typed-generation-v1",
+          "state": "SUPPORTED_CANDIDATE",
+          "instruction": "Generate diverse self-contained tasks and answers with varied scenarios."
+        },
+        {
+          "id": "seed_expand",
+          "output_kinds": [
+            "instruction",
+            "translation",
+            "response"
+          ],
+          "requires_seed": true,
+          "version": "typed-generation-v1",
+          "state": "SUPPORTED_CANDIDATE",
+          "instruction": "Create new scenarios based on the selected FIT examples; do not copy the examples."
+        },
+        {
+          "id": "evol_instruct",
+          "output_kinds": [
+            "instruction",
+            "translation",
+            "response"
+          ],
+          "requires_seed": true,
+          "version": "typed-generation-v1",
+          "state": "SUPPORTED_CANDIDATE",
+          "instruction": "Increase task difficulty by adding meaningful constraints, reasoning or context; keep a solvable task."
+        },
+        {
+          "id": "paraphrase",
+          "output_kinds": [
+            "instruction",
+            "translation",
+            "response"
+          ],
+          "requires_seed": true,
+          "version": "typed-generation-v1",
+          "state": "SUPPORTED_CANDIDATE",
+          "instruction": "Rewrite the example with distinct wording while preserving meaning; provide a matching answer."
+        },
+        {
+          "id": "hard_cases",
+          "output_kinds": [
+            "instruction",
+            "translation",
+            "response"
+          ],
+          "requires_seed": false,
+          "version": "typed-generation-v1",
+          "state": "SUPPORTED_CANDIDATE",
+          "instruction": "Emphasize difficult cases: ambiguity, negation, numbers, edge conditions, and plausible distractors; preserve correct answers."
+        },
+        {
+          "id": "response_distillation",
+          "output_kinds": [
+            "instruction",
+            "translation",
+            "response"
+          ],
+          "requires_seed": true,
+          "version": "typed-generation-v1",
+          "state": "SUPPORTED_CANDIDATE",
+          "instruction": "Respond to the given task without changing its input."
+        },
+        {
+          "id": "back_translation",
+          "output_kinds": [
+            "translation"
+          ],
+          "requires_seed": true,
+          "version": "typed-generation-v1",
+          "state": "SUPPORTED_CANDIDATE",
+          "instruction": "Translate the supplied target-language monolingual sentence into the source language, creating a synthetic source."
+        },
+        {
+          "id": "preference",
+          "output_kinds": [
+            "preference"
+          ],
+          "requires_seed": false,
+          "version": "typed-generation-v1",
+          "state": "SUPPORTED_CANDIDATE",
+          "instruction": "Produce a prompt and distinct plausible chosen and rejected responses; the chosen should be better."
+        },
+        {
+          "id": "reward_task",
+          "output_kinds": [
+            "reward"
+          ],
+          "requires_seed": false,
+          "version": "typed-generation-v1",
+          "state": "SUPPORTED_CANDIDATE",
+          "instruction": "Produce a task with a short, exactly checkable expected answer; use the exact verifier."
+        }
+      ],
+      "scope": "CANDIDATE_ONLY",
+      "training_authorized": false
+    },
+    "columns": {
+      "scope": "LOCAL_FIT_CANDIDATE",
+      "source_sha256": "1e93bd5b435c8c0177358b2d3f1d5a1f3896663cf0b245934b04a59d2b8a701d",
+      "rows": 2,
+      "fields": [
+        {
+          "name": "direction",
+          "present": 2,
+          "string_values": 2
+        },
+        {
+          "name": "group",
+          "present": 2,
+          "string_values": 2
+        },
+        {
+          "name": "id",
+          "present": 2,
+          "string_values": 2
+        },
+        {
+          "name": "origin",
+          "present": 2,
+          "string_values": 2
+        },
+        {
+          "name": "role",
+          "present": 2,
+          "string_values": 2
+        },
+        {
+          "name": "source",
+          "present": 2,
+          "string_values": 2
+        },
+        {
+          "name": "target",
+          "present": 2,
+          "string_values": 2
+        }
+      ],
+      "training_authorized": false,
+      "data_admission": "UNKNOWN"
+    },
+    "imported": {
+      "version_id": "70a94523055486018670881704f98e85be7653b179172bdc95b4b8178c3818f8",
+      "version": "typed-dataset-registry-v2",
+      "asset": {
+        "schema_version": 2,
+        "asset_id": "6fb4dc63be51b36a32de00cee63b563473976e3494c35bd76934be7437919c98",
+        "schema_digest": "078aa59953ba263cd7583986bdaa9ddd3e83051820d308e970ba960f6e8ddb9f",
+        "logical_digest": "6bde22e8455afd1955de1a8d62c1a5dc2e6793e8cbab2ba76b032498954d5dfb",
+        "project": "f97efd9e5efc44d18705ee632eb3a07a",
+        "namespace": "application",
+        "kind": "translation",
+        "role": "FIT",
+        "source_digest": "1e93bd5b435c8c0177358b2d3f1d5a1f3896663cf0b245934b04a59d2b8a701d",
+        "parents": [],
+        "operation_digest": "bfed05b5b38331dbdc15590d7ce7c24de0efe5dde9e65960570b464dfcd36f0b",
+        "rows": 2,
+        "data_admission": "UNKNOWN",
+        "training_authorized": false
+      },
+      "name": "smoke-fit",
+      "tags": [],
+      "parent_versions": [],
+      "provenance": {
+        "kind": "IMPORT"
+      },
+      "format": "parquet",
+      "file_sha256": "c87525cb09b8b35c48bc34145bf537ddc4531a2ddb2cfba45e73f83c9c1b282b",
+      "row_provenance_status": "TRUSTED_INTERNAL_DECLARATION_NOT_ADMISSION",
+      "scope": "TYPED_DATASET_VERSION",
+      "data_admission": "UNKNOWN",
+      "training_authorized": false
+    },
+    "detail": {
+      "version_id": "70a94523055486018670881704f98e85be7653b179172bdc95b4b8178c3818f8",
+      "asset": {
+        "asset_id": "6fb4dc63be51b36a32de00cee63b563473976e3494c35bd76934be7437919c98",
+        "data_admission": "UNKNOWN",
+        "kind": "translation",
+        "logical_digest": "6bde22e8455afd1955de1a8d62c1a5dc2e6793e8cbab2ba76b032498954d5dfb",
+        "namespace": "application",
+        "operation_digest": "bfed05b5b38331dbdc15590d7ce7c24de0efe5dde9e65960570b464dfcd36f0b",
+        "parents": [],
+        "project": "f97efd9e5efc44d18705ee632eb3a07a",
+        "role": "FIT",
+        "rows": 2,
+        "schema_digest": "078aa59953ba263cd7583986bdaa9ddd3e83051820d308e970ba960f6e8ddb9f",
+        "schema_version": 2,
+        "source_digest": "1e93bd5b435c8c0177358b2d3f1d5a1f3896663cf0b245934b04a59d2b8a701d",
+        "training_authorized": false
+      },
+      "file_sha256": "c87525cb09b8b35c48bc34145bf537ddc4531a2ddb2cfba45e73f83c9c1b282b",
+      "format": "parquet",
+      "name": "smoke-fit",
+      "parent_versions": [],
+      "provenance": {
+        "kind": "IMPORT"
+      },
+      "row_provenance_status": "TRUSTED_INTERNAL_DECLARATION_NOT_ADMISSION",
+      "tags": [],
+      "version": "typed-dataset-registry-v2",
+      "scope": "TYPED_DATASET_VERSION",
+      "data_admission": "UNKNOWN",
+      "training_authorized": false,
+      "preview": [
+        {
+          "ancestor_families": [
+            "1e3cd7b6c92f412dd49cc852493bc7a0ff9d575dd2bcad8571ee4a23fded40bf"
+          ],
+          "direction": "zh-my",
+          "group": "a",
+          "id": "a",
+          "origin": "fixture",
+          "role": "FIT",
+          "source": "医院",
+          "target": "original"
+        },
+        {
+          "ancestor_families": [
+            "57e000d29392830464877c7845119b79ba496c0bbbe079369ff33b200564382d"
+          ],
+          "direction": "zh-my",
+          "group": "b",
+          "id": "b",
+          "origin": "fixture",
+          "role": "FIT",
+          "source": "车站",
+          "target": "original"
+        }
+      ]
+    },
+    "plan": {
+      "plan_id": "fb923aadb789aa1befb6f32b6064620799c9a191eb28dde75f2c36841a69c8c6",
+      "recipe_id": "4a07cfd7fbbfc8f7a12896deea035534ccf360c6efea086eda0994114a74bfa9",
+      "generation_plan_id": "da7c410855722500d587dc88d2dcb0d6ffeb920918b853f9a75e8f0adb98054c",
+      "order": [
+        "generate",
+        "screen",
+        "compose",
+        "publish"
+      ],
+      "teacher_subject": "2c7ba69e12c2f66a81e93b249aa955e992ba94e9fe8af3f3b479472ed92c1c06",
+      "source_version": "70a94523055486018670881704f98e85be7653b179172bdc95b4b8178c3818f8",
+      "planned_requests": 2,
+      "remote_configured": false,
+      "requires_explicit_approval": true,
+      "training_authorized": false
+    },
+    "remoteConfigured": false
+  }
+}

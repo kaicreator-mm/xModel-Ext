@@ -1,0 +1,7 @@
+ASSET_ROOT=/tmp/factory-smoke-61heq0lc/assets
+FIT_SHA256=1e93bd5b435c8c0177358b2d3f1d5a1f3896663cf0b245934b04a59d2b8a701d
+TEACHER=controlled-local-stub
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]Filter: 100%|██████████| 2/2 [00:00<00:00, 879.12 examples/s]
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]Filter: 100%|██████████| 2/2 [00:00<00:00, 1057.30 examples/s]
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]Filter: 100%|██████████| 2/2 [00:00<00:00, 1117.14 examples/s]
+Filter:   0%|          | 0/2 [00:00<?, ? examples/s]Filter: 100%|██████████| 2/2 [00:00<00:00, 1125.23 examples/s]
