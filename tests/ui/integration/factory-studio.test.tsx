@@ -51,7 +51,10 @@ test("settings builder follows method contract: seeds, labels, direction, weight
 
 test("finite limits gate with safe defaults and concrete reasons",()=>{
   assert.equal(factoryLimitsReason(DEFAULT_FACTORY_LIMITS,10,512),null);
+  assert.equal(factoryLimitsReason(DEFAULT_FACTORY_LIMITS,10,512,10),null);
+  assert.equal(factoryLimitsReason(DEFAULT_FACTORY_LIMITS,4,512,10),"组合预算不能大于候选数量");
   assert.equal(factoryLimitsReason(DEFAULT_FACTORY_LIMITS,80,512),"请求/行上限不能低于候选数量");
+  assert.equal(factoryLimitsReason(DEFAULT_FACTORY_LIMITS,80,512,20),"请求/行上限不能低于候选数量");
   assert.equal(factoryLimitsReason({...DEFAULT_FACTORY_LIMITS,attempts:4},10,512),"尝试上限不能低于候选数量");
   assert.equal(factoryLimitsReason({...DEFAULT_FACTORY_LIMITS,output_tokens:256},10,512),"输出保留不能低于输出 Token 上限");
   assert.equal(factoryLimitsReason({...DEFAULT_FACTORY_LIMITS,total_reserved_tokens:5000},10,512),"总保留 Token 必须覆盖 候选数×(输入+输出)");
@@ -95,13 +98,20 @@ test("contribution uses only persisted success versions and provenance reports",
   assert.deepEqual(found.versions,[{version_id:A,name:"seed"}]);
   assert.deepEqual(found.reports,[]);
   const empty=factoryContribution(null,null);
-  assert.deepEqual(empty,{versions:[],reports:[]});
-  const report=factoryContribution([exp("SCOPED_SUCCESS",[])],[
+  assert.deepEqual(empty,{versions:[],reports:[],demands:[]});
+  const comparisonExp={...exp("SCOPED_SUCCESS",[]),evidence:{comparison:{adoption:"NOT_DETERMINED",
+    includes_reference_text:false,my_zh_dev_delta:-3.203938897,feedback:{requests:[{id:"next-fit"}]}}}} as FactoryExperience;
+  const report=factoryContribution([exp("SCOPED_SUCCESS",[]),comparisonExp],[
     asset({kind:"IMPORT",data_evolution_report:{report:"matched",evidence_digest:"d".repeat(64),adoption:"NOT_DETERMINED"}}),
     asset({kind:"IMPORT",provenance_note:"not a report"})]);
   assert.equal(report.versions.length,0,"没有版本关联时不显示贡献版本");
-  assert.equal(report.reports.length,1);
+  assert.equal(report.reports.length,2);
   assert.equal(report.reports[0].adoption,"NOT_DETERMINED");
   assert.match(report.reports[0].digest??"",/^d{64}$/);
+  assert.equal(report.reports[1].adoption,"NOT_DETERMINED");
+  assert.deepEqual(report.reports[1].deltas,["my_zh_dev_delta: -3.203938897"],"负向差值必须原样显示");
+  assert.deepEqual(report.demands,[{experience_id:C,requests:[{id:"next-fit"}]}]);
+  const plain=factoryContribution([{...exp("SCOPED_SUCCESS",[A]),evidence:undefined}],[asset({kind:"IMPORT"})]);
+  assert.deepEqual(plain.demands,[],"无 evidence 的经验不产生需求或报告");
 });
 

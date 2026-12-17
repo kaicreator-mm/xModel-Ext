@@ -287,7 +287,7 @@ export type FactoryRunRow={id:string;plan_id:string;state:string;detail:string;c
 export type FactoryStatus=FactoryRunRow&{progress:FactoryProgress;latest_candidate:TypedDatasetRef|null;matched_control:{version_id:string;asset_id:string}|null;operations:FactoryOperation[];retry_available:boolean;training_authorized:false};
 export type FactoryRunAccepted={id:string;candidate:TypedDatasetRef|null;background:boolean;training_authorized:false};
 export type FactoryStageResult={stage_id:string;state:"COMMITTED"|"FAILED";receipt?:Record<string,unknown>;receipt_digest?:string;evidence?:Record<string,unknown>;evidence_digest?:string;training_authorized:false};
-export type FactoryExperience={experience_id:string;project:string;method:string;outcome:"SCOPED_SUCCESS"|"NEGATIVE"|"BLOCKED";condition:string;lesson:string;evidence_digest:string;versions:string[];runnable:false;training_authorized:false};
+export type FactoryExperience={experience_id:string;project:string;method:string;outcome:"SCOPED_SUCCESS"|"NEGATIVE"|"BLOCKED";condition:string;lesson:string;evidence_digest:string;versions:string[];runnable:false;training_authorized:false;evidence?:Record<string,unknown>};
 export class FactoryHttpError extends Error{readonly runId:string|null;
   constructor(message:string,runId:string|null){super(message);this.runId=runId}
 }
@@ -305,7 +305,7 @@ function version(x:unknown):FactoryVersion{
      !hex64(x.file_sha256)||!str(x.row_provenance_status)||!Array.isArray(x.tags)||!x.tags.every(str)||
      !Array.isArray(x.parent_versions)||!x.parent_versions.every(hex64)||!obj(x.provenance)||!obj(x.asset)||
      !str(x.asset.project)||!str(x.asset.namespace)||!str(x.asset.kind)||x.asset.role!=="FIT"||
-     !hex64(x.asset.source_digest)||!Array.isArray(x.asset.parents)||!x.asset.parents.every(hex64)||!obj(x.asset.operation_digest)||
+     !hex64(x.asset.source_digest)||!Array.isArray(x.asset.parents)||!x.asset.parents.every(hex64)||!hex64(x.asset.operation_digest)||
      x.scope!=="TYPED_DATASET_VERSION"||x.data_admission!=="UNKNOWN"||x.training_authorized!==false)
     throw Error("数据资产版本范围无效");
   return x as unknown as FactoryVersion;
@@ -393,7 +393,8 @@ export function parseFactoryExperiences(x:unknown):FactoryExperience[]{
   const ids=x.map((e):FactoryExperience=>{
     if(!obj(e)||!hex64(e.experience_id)||!str(e.project)||!str(e.method)||
        !["SCOPED_SUCCESS","NEGATIVE","BLOCKED"].includes(String(e.outcome))||!str(e.condition)||!str(e.lesson)||
-       !hex64(e.evidence_digest)||!Array.isArray(e.versions)||!e.versions.every(hex64)||e.runnable!==false||e.training_authorized!==false)
+       !hex64(e.evidence_digest)||!Array.isArray(e.versions)||!e.versions.every(hex64)||e.runnable!==false||e.training_authorized!==false||
+       (e.evidence!==undefined&&e.evidence!==null&&!obj(e.evidence)))
       throw Error("工厂经验记录范围无效");
     return e as unknown as FactoryExperience;
   });

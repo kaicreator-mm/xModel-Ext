@@ -5,7 +5,7 @@ import {factoryClient,FactoryHttpError,type FactorySettings} from "../../../apps
 const A="a".repeat(64),B="b".repeat(64),C="c".repeat(64);
 const version={version_id:A,version:"typed-dataset-registry-v2",name:"seed",tags:[],parent_versions:[],
   provenance:{kind:"IMPORT"},format:"parquet",file_sha256:B,row_provenance_status:"TRUSTED_INTERNAL_DECLARATION_NOT_ADMISSION",
-  asset:{project:"p",namespace:"application",kind:"translation",role:"FIT",source_digest:C,parents:[],operation_digest:{}},
+  asset:{project:"p",namespace:"application",kind:"translation",role:"FIT",source_digest:C,parents:[],operation_digest:C},
   scope:"TYPED_DATASET_VERSION",data_admission:"UNKNOWN",training_authorized:false};
 const method={id:"response_distillation",output_kinds:["translation"],requires_seed:true,version:"typed-generation-v1",
   state:"SUPPORTED_CANDIDATE",instruction:"Respond to the given task."};

@@ -80,6 +80,10 @@ export function ExperiencePanel({project,client,disabled}:{project:string;client
 }
 
 import {FACTORY_LABEL_METHODS,FACTORY_KIND_LABELS,FACTORY_IMPORT_KINDS,FACTORY_META_FIELDS,FACTORY_KIND_FIELDS,FACTORY_VIEWS_BY_KIND,DEFAULT_FACTORY_LIMITS,FACTORY_TERMINAL,FACTORY_ACTIVE,hex64,stored,remember,factorySourceKind,buildFactorySettings,factoryLimitsReason,factoryRunGate,factoryContribution} from "./factory-model.ts";
+const FACTORY_PREVIEW_ORDER=["id","group","role","origin","direction","source","target","instruction","input","output","prompt","response","text","chosen","rejected","expected","verifier"];
+function previewColumns(rows:RecordValue[]){const keys=rows[0]?Object.keys(rows[0]):[];
+  const ordered=FACTORY_PREVIEW_ORDER.filter(k=>keys.includes(k)).concat(keys.filter(k=>!FACTORY_PREVIEW_ORDER.includes(k)));
+  return ordered.slice(0,8).map(k=>({title:k,render:(_:unknown,r:RecordValue)=>text(r[k])}));}
 export function DatasetStudioPanel({project,tools,factory,disabled}:{project:string;tools:ToolClient;factory:FactoryClient;disabled:boolean}){
   const [methods,setMethods]=useState<FactoryMethod[]|null>(null);
   const [methodId,setMethodId]=useState<string|undefined>();
@@ -127,7 +131,7 @@ export function DatasetStudioPanel({project,tools,factory,disabled}:{project:str
     .map(a=>({value:a.version_id,label:a.name+" · "+a.asset.kind+" · "+a.version_id.slice(0,10)}));
   const settingsKey=JSON.stringify([methodId,kind,direction,brief,count,maxNewTokens,rowBudget,seed,threshold,checkLanguage,includeLabels,weightValue,limits,seeds,sourceId??null]);
   const currentKey=planKey===null?"":settingsKey;
-  const limitsReason=useMemo(()=>factoryLimitsReason(limits,count,maxNewTokens),[limits,count,maxNewTokens]);
+  const limitsReason=useMemo(()=>factoryLimitsReason(limits,count,maxNewTokens,rowBudget),[limits,count,maxNewTokens,rowBudget]);
   const gate=plan===null||plannedSettings===null?"先生成精确计划预览":factoryRunGate({planKey,currentKey,approved,
     remoteConfigured:plan.remote_configured,seedRequired,seedIds:seeds,seedRows:detail?.preview??[],kind,direction,
     methodId:methodId??"",limitsReason});
@@ -238,7 +242,7 @@ export function DatasetStudioPanel({project,tools,factory,disabled}:{project:str
       <Typography.Text type="secondary">{text(detail.asset.kind)} · {text(detail.asset.namespace)} · file_sha256 {detail.file_sha256.slice(0,12)}…</Typography.Text></Space>
       <Table size="small" rowKey={r=>String(r.id)} pagination={false} dataSource={detail.preview}
         rowSelection={seedRequired?{selectedRowKeys:seeds,onChange:keys=>{setSeeds(keys.map(String));touch()},selections:false}:undefined}
-        columns={(detail.preview[0]?Object.keys(detail.preview[0]):[]).slice(0,6).map(k=>({title:k,render:(_,r)=>text(r[k])}))}/>
+        columns={previewColumns(detail.preview)}/>
       <Typography.Text type="secondary">预览最多 10 行；种子只能从实际加载的预览行中选择；大版本请先拆分导入。</Typography.Text>
       <Space wrap className="tool-input"><Select aria-label="导出视图" virtual={false} value={effectiveView} disabled={locked}
         onChange={v=>setExportView(v)} options={viewOptions}/>
@@ -331,7 +335,7 @@ export function DatasetStudioPanel({project,tools,factory,disabled}:{project:str
         <Button size="small" disabled={locked} loading={busy==="factory-published"}
           onClick={()=>act("factory-published",async()=>setPublished(await factory.assetDetail(project,finalRef.version_id)))}>查看发布候选详情</Button></Space>
         {published&&<><Table size="small" rowKey={r=>String(r.id)} pagination={false} dataSource={published.preview}
-          columns={(published.preview[0]?Object.keys(published.preview[0]):[]).slice(0,6).map(k=>({title:k,render:(_,r)=>text(r[k])}))}/>
+          columns={previewColumns(published.preview)}/>
         <Typography.Text type="secondary">发布到注册表仅为候选存储；数据准入 UNKNOWN，不代表训练许可或语义质量合格。</Typography.Text></>}
       </Card>}
       {!FACTORY_TERMINAL.has(status.state)&&<Typography.Text type="secondary">正在按实际持久化进度轮询；不模拟百分比。</Typography.Text>}
@@ -357,8 +361,10 @@ export function DatasetStudioPanel({project,tools,factory,disabled}:{project:str
       <Card size="small" title="实际数据贡献（来自持久化经验与资产）">
         {contribution.versions.length?<Space wrap>{contribution.versions.map(v=><Tag key={v.version_id} color="blue">{v.name??"未知名称"} · {v.version_id.slice(0,12)}…</Tag>)}</Space>
           :<Typography.Text type="secondary">暂无成功经验关联的版本。</Typography.Text>}
-        {contribution.reports.map((r,i)=><details key={i} open><summary>持久化演化报告{r.digest?"（证据摘要 "+r.digest.slice(0,12)+"…）":""}{r.adoption?" · adoption="+r.adoption:""}</summary>
+        {contribution.reports.map((r,i)=><details key={i} open><summary>持久化演化报告{r.digest?"（证据摘要 "+r.digest.slice(0,12)+"…）":""}{r.adoption?" · adoption="+r.adoption:"（无 adoption 字段）"}{r.deltas.length?" · "+r.deltas.join("；"):""}</summary>
           <pre className="result-json">{JSON.stringify(r.value,null,2)}</pre></details>)}
+        {contribution.demands.map(d=><details key={d.experience_id} open><summary>下一批 FIT 需求（仅持久化 DEV 反馈；{"共 "+d.requests.length+" 条请求"}；是否含参考文本以原始记录为准）</summary>
+          <pre className="result-json">{JSON.stringify(d.requests,null,2)}</pre></details>)}
         <Typography.Text type="secondary">以上仅展示已持久化的版本与报告；历史成功不代表训练准入或自动采纳。</Typography.Text>
       </Card>
       :<Empty description="暂无实际数据贡献证据：以已持久化的工厂经验与资产版本为准；不显示推断或估计的指标，历史成功不代表训练准入。"/>}

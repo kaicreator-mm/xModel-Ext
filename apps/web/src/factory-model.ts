@@ -54,7 +54,7 @@ export function buildFactorySettings(input:{method:FactoryMethod;kind:string;dir
     include_seed_labels:includeLabels,max_new_tokens:input.maxNewTokens,row_budget:input.rowBudget,seed:input.seed,
     weights,near_threshold:input.threshold,check_language:input.checkLanguage,limits:input.limits};
 }
-export function factoryLimitsReason(limits:FactoryLimits,count:number,maxNewTokens:number):string|null{
+export function factoryLimitsReason(limits:FactoryLimits,count:number,maxNewTokens:number,rowBudget:number=10):string|null{
   const checks:[boolean,string][]=[
     [!(Number.isInteger(limits.rows)&&limits.rows>=1&&limits.rows<=80),"行上限必须是 1..80"],
     [!(Number.isInteger(limits.requests)&&limits.requests>=1&&limits.requests<=80),"请求上限必须是 1..80"],
@@ -67,7 +67,8 @@ export function factoryLimitsReason(limits:FactoryLimits,count:number,maxNewToke
     [limits.rows<count||limits.requests<count,"请求/行上限不能低于候选数量"],
     [limits.attempts<count,"尝试上限不能低于候选数量"],
     [count*(limits.input_tokens+maxNewTokens)>limits.total_reserved_tokens,"总保留 Token 必须覆盖 候选数×(输入+输出)"],
-    [limits.output_tokens<maxNewTokens,"输出保留不能低于输出 Token 上限"]];
+    [limits.output_tokens<maxNewTokens,"输出保留不能低于输出 Token 上限"],
+    [rowBudget>count,"组合预算不能大于候选数量"]];
   return checks.find(([bad])=>bad)?.[1]??null;
 }
 export function factoryRunGate(input:{planKey:string|null;currentKey:string;approved:boolean;remoteConfigured:boolean|null;
@@ -86,11 +87,11 @@ export function factoryRunGate(input:{planKey:string|null;currentKey:string;appr
   }
   return null;
 }
-export function factoryContribution(experiences:FactoryExperience[]|null,assets:FactoryVersion[]|null):{versions:{version_id:string;name:string|null}[];reports:{digest:string|null;adoption:string|null;value:RecordValue}[]}{
+export function factoryContribution(experiences:FactoryExperience[]|null,assets:FactoryVersion[]|null):{versions:{version_id:string;name:string|null}[];reports:{digest:string|null;adoption:string|null;value:RecordValue;deltas:string[]}[];demands:{experience_id:string;requests:unknown[]}[]}{
   const versions:{version_id:string;name:string|null}[]=[];const seen=new Set<string>();
   for(const e of experiences??[])if(e.outcome==="SCOPED_SUCCESS")for(const v of e.versions)
     if(!seen.has(v)){seen.add(v);versions.push({version_id:v,name:assets?.find(a=>a.version_id===v)?.name??null})}
-  const reports:{digest:string|null;adoption:string|null;value:RecordValue}[]=[];
+  const reports:{digest:string|null;adoption:string|null;value:RecordValue;deltas:string[]}[]=[];
   const reportKeys=["data_evolution_report","next_fit_demand","compare_report","evolution_report","data_evolution"];
   for(const a of assets??[])for(const key of reportKeys){
     const value=a.provenance?.[key];
@@ -98,8 +99,24 @@ export function factoryContribution(experiences:FactoryExperience[]|null,assets:
       const record=value as RecordValue;
       reports.push({digest:typeof record.evidence_digest==="string"?record.evidence_digest:
         typeof record.digest==="string"?record.digest:null,
-        adoption:typeof record.adoption==="string"?record.adoption:null,value:record});
+        adoption:typeof record.adoption==="string"?record.adoption:null,value:record,deltas:deltaLines(record)});
     }
   }
-  return {versions,reports};
+  const demands:{experience_id:string;requests:unknown[]}[]=[];
+  for(const e of experiences??[]){
+    const comparison=(e.evidence as RecordValue|undefined)?.comparison;
+    if(!!comparison&&typeof comparison==="object"&&!Array.isArray(comparison)){
+      const record=comparison as RecordValue;
+      reports.push({digest:e.evidence_digest,adoption:typeof record.adoption==="string"?record.adoption:null,
+        value:{comparison:record},deltas:deltaLines(record)});
+      const feedback=record.feedback;
+      const requests=!!feedback&&typeof feedback==="object"&&Array.isArray((feedback as RecordValue).requests)
+        ?(feedback as RecordValue).requests as unknown[]:[];
+      if(requests.length)demands.push({experience_id:e.experience_id,requests});
+    }
+  }
+  return {versions,reports,demands};
 }
+function deltaLines(record:RecordValue):string[]{
+  return Object.entries(record).filter(([,v])=>typeof v==="number"&&isFinite(v))
+    .map(([k,v])=>k+": "+String(v));}
