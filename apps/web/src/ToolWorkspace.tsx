@@ -2,9 +2,9 @@ import {useEffect,useRef,useState} from "react";
 import {QualityPanel} from "./QualityPanel.tsx";
 import {IterationPanel} from "./IterationPanel.tsx";
 import {DatasetRegistryPanel} from "./DatasetRegistryPanel.tsx";
-import {MethodPanel,ArtifactPanel,ExperiencePanel,ExperienceTable} from "./StudioPanels.tsx";
+import {MethodPanel,ArtifactPanel,ExperiencePanel,ExperienceTable,DatasetStudioPanel} from "./StudioPanels.tsx";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
-import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput} from "./api.ts";
+import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput,FactoryClient} from "./api.ts";
 
 const stagesByPage:Record<string,string[]>={
   generation:["generate","teacher_qualify","match"],
@@ -14,7 +14,7 @@ const stagesByPage:Record<string,string[]>={
 const terminal=new Set(["COMPLETE","FAILED","CANCELLED","PAUSED","INTERRUPTED","RECOVERY_REQUIRED"]);
 function Json({value}:{value:unknown}){return <pre className="result-json">{JSON.stringify(value,null,2)}</pre>}
 function text(x:unknown){return typeof x==="string"?x:JSON.stringify(x)??"未知"}
-export function ToolWorkspace({project,page,client}:{project:string;page:string;client:ToolClient}){
+export function ToolWorkspace({project,page,client,factory}:{project:string;page:string;client:ToolClient;factory:FactoryClient}){
   const [path,setPath]=useState("");
   const [qualitySchema,setQualitySchema]=useState("translation");
   const [intakePath,setIntakePath]=useState("");
@@ -323,7 +323,8 @@ export function ToolWorkspace({project,page,client}:{project:string;page:string;
       })}>启动工程验证</Button></div></>}
       {busy==="start"&&<Alert type="info" message="服务正在同步执行原生工具链；返回实际运行 ID 后展示阶段结果。" description="当前接口不提供启动期间的实时进度；不会模拟百分比。"/>}
     </Card>}
-    {page==="generation"&&<Card title="Dataset Factory · DeepSeek 数据集工厂">
+    {page==="generation"&&<DatasetStudioPanel key={"dfs-"+project} project={project} tools={client} factory={factory} disabled={running}/>}
+    {page==="generation"&&<Card title="Dataset Factory · DeepSeek 数据集工厂（旧版）">
       <Alert type="info" message="默认 DeepSeek Flash；生成合成 FIT 候选，不生成盲测数据。计划不调用 API，每批执行须确认，可能产生费用。"/>
       <Space direction="vertical" style={{width:"100%",marginTop:12}}>
         <Input aria-label="生成领域" placeholder="领域，例如旅游、客服、教育" maxLength={120} disabled={running} value={builderInput.domain} onChange={e=>setBuilderInput(v=>({...v,domain:e.target.value}))}/>

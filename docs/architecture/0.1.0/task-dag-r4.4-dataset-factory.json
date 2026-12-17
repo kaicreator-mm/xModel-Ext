@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "revision": "R4.4",
   "product": "Teacher-driven Dataset Factory",
-  "status": "PRODUCT_FROZEN_L2_DELTA_REVIEW_PENDING",
+  "status": "COMPLETE_SCOPED_ENGINEERING",
   "tracking_issue": 73,
   "parent_issue": 1,
   "base_commit": "bb5e2cb8734a6819084a93244f6460c3d0a1fa55",
@@ -18,7 +18,7 @@
   "original_formal_nodes": 16,
   "node_count": 10,
   "edge_count": 15,
-  "toolchain_completed": 0,
+  "toolchain_completed": 10,
   "topological_layers": [
     [
       "DF07",
@@ -54,10 +54,11 @@
       "depends_on": [],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "required",
       "write_scope": "src/xmodel_ext/data/processing and shared typed v2 asset/role/view/lineage contract; no registry mutation",
-      "acceptance": "Native Dataset/Features map/filter/select/concatenate/interleave and Arrow/Parquet round trip; source, schema, row/family identity and original roles preserved; group-aware deterministic split rejects cross-role collision; v1 import remains readable; actual translation and instruction plus corpus/calibration/preference/reward/eval schema tests. Define shared v2 consumer matrix, canonical logical identity separate from physical file digest, family ancestry union and project-bound role partition; version-aware v1 consumer refusal for incompatible v2; DF12 owns registry persistence."
+      "acceptance": "Native Dataset/Features map/filter/select/concatenate/interleave and Arrow/Parquet round trip; source, schema, row/family identity and original roles preserved; group-aware deterministic split rejects cross-role collision; v1 import remains readable; actual translation and instruction plus corpus/calibration/preference/reward/eval schema tests. Define shared v2 consumer matrix, canonical logical identity separate from physical file digest, family ancestry union and project-bound role partition; version-aware v1 consumer refusal for incompatible v2; DF12 owns registry persistence.",
+      "evidence": "Merged typed HF/Arrow processing and role-safe v2 assets; R44_DF07_TYPED_PROCESSING.md."
     },
     {
       "id": "DF08.1",
@@ -65,10 +66,11 @@
       "depends_on": [],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "required",
       "write_scope": "src/xmodel_ext/teacher; existing identity/generation compatibility",
-      "acceptance": "Reuse ModelRef/ProviderModelRef/GenerationRequest and adapters; no provider string in task/method logic; exact identity/request/route binding, supported capabilities, explicit unknown/unsupported, typed result; existing local and hosted contract regression; two injected providers, mismatched route, unsupported logits rejected. Project/namespace/source/row/task/prompt/schema/model/route/decoding exact request identity, result status and version evidence; no capability inference; ambiguous transport classified UNKNOWN at execution boundary."
+      "acceptance": "Reuse ModelRef/ProviderModelRef/GenerationRequest and adapters; no provider string in task/method logic; exact identity/request/route binding, supported capabilities, explicit unknown/unsupported, typed result; existing local and hosted contract regression; two injected providers, mismatched route, unsupported logits rejected. Project/namespace/source/row/task/prompt/schema/model/route/decoding exact request identity, result status and version evidence; no capability inference; ambiguous transport classified UNKNOWN at execution boundary.",
+      "evidence": "Merged typed Teacher SDK and exact capability binding; R44_DF081_TEACHER_SDK.md."
     },
     {
       "id": "DF08.2",
@@ -78,10 +80,11 @@
       ],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "recommended",
       "write_scope": "teacher/provider binding and existing builder state",
-      "acceptance": "Reuse DeepSeek transport and local route; explicit model configuration, bounded sequential default with optional small concurrency, durable request/attempt receipt, cache completed only, no silent retry after ambiguous remote send, failure denominator and actual restart recovery; default deepseek-flash, no provider fallback; controlled transport first, actual provider only under existing permitted route. Durable RESERVED -> IN_FLIGHT -> terminal CAS, atomic reservation of finite limits and attempt index, explicit retry only, unknown usage conservatively reserved, never automatic resend after process restart; positive/negative and actual process-crash evidence."
+      "acceptance": "Reuse DeepSeek transport and local route; explicit model configuration, bounded sequential default with optional small concurrency, durable request/attempt receipt, cache completed only, no silent retry after ambiguous remote send, failure denominator and actual restart recovery; default deepseek-flash, no provider fallback; controlled transport first, actual provider only under existing permitted route. Durable RESERVED -> IN_FLIGHT -> terminal CAS, atomic reservation of finite limits and attempt index, explicit retry only, unknown usage conservatively reserved, never automatic resend after process restart; positive/negative and actual process-crash evidence.",
+      "evidence": "Merged bounded DeepSeek adapter and durable batch executor; R44_DF082_DURABLE_BATCH.md."
     },
     {
       "id": "DF08.3",
@@ -92,10 +95,11 @@
       ],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "recommended",
       "write_scope": "data/generation methods; typed processing input",
-      "acceptance": "Structured generation, seed expansion, Self-Instruct/Evol-inspired difficulty, paraphrase, hard cases, response distillation and back-translation; task/provider decoupling, schema validation, bounded preference/reward candidate routes; prompt/seed/provider lineage, actual generated synthetic fixture and invalid-output tests; no claim full paper reproduction."
+      "acceptance": "Structured generation, seed expansion, Self-Instruct/Evol-inspired difficulty, paraphrase, hard cases, response distillation and back-translation; task/provider decoupling, schema validation, bounded preference/reward candidate routes; prompt/seed/provider lineage, actual generated synthetic fixture and invalid-output tests; no claim full paper reproduction.",
+      "evidence": "Merged nine typed candidate generation methods; R44_DF083_TYPED_GENERATION.md."
     },
     {
       "id": "DF09",
@@ -106,10 +110,11 @@
       ],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "recommended",
       "write_scope": "data/quality and typed teacher tasks",
-      "acceptance": "Reuse rule engine and HF filter/map; exact duplicates/conflicts, bounded lexical near duplicate, deterministic validation, rubric-based teacher semantic assessment, annotation and correction as immutable candidates; keep original, reason, confidence/unknown and reject states; no self-judgment as independent reference; actual bad/duplicate/malformed fixtures and explicit negative case."
+      "acceptance": "Reuse rule engine and HF filter/map; exact duplicates/conflicts, bounded lexical near duplicate, deterministic validation, rubric-based teacher semantic assessment, annotation and correction as immutable candidates; keep original, reason, confidence/unknown and reject states; no self-judgment as independent reference; actual bad/duplicate/malformed fixtures and explicit negative case.",
+      "evidence": "Merged typed quality, annotation and correction candidates; R44_DF09_TYPED_QUALITY.md."
     },
     {
       "id": "DF10",
@@ -120,10 +125,11 @@
       ],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "recommended",
       "write_scope": "data/composition",
-      "acceptance": "Use HF APIs, deterministic family-level stratification, quotas, weighted mixture, token/count reporting and retention training vs evaluation separation; DEITA-inspired quality/complexity/diversity selection, optional IFD only where native student/tokenizer and loss valid; no full algorithm equivalence; compare against seeded uniform baseline, replay exact manifest; no test leakage."
+      "acceptance": "Use HF APIs, deterministic family-level stratification, quotas, weighted mixture, token/count reporting and retention training vs evaluation separation; DEITA-inspired quality/complexity/diversity selection, optional IFD only where native student/tokenizer and loss valid; no full algorithm equivalence; compare against seeded uniform baseline, replay exact manifest; no test leakage.",
+      "evidence": "Merged family-aware selection and matched composition; R44_DF10_COMPOSITION.md."
     },
     {
       "id": "DF11",
@@ -135,10 +141,11 @@
       ],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "required",
       "write_scope": "contracts/recipe, workflow service and registered handlers",
-      "acceptance": "Typed source→generate→quality→compose→publish candidate flow through existing RecipeDefinition/run_graph/StateStore; no second engine, validate port roles, exact capability/version map, failure and restart behavior; actual recipe native data artifact and receipts; no automatic training authorization. Consume DF12 registered v2 publication primitive rather than invent a second registry. Capture data Recipe operation experience using DF12 metadata contract."
+      "acceptance": "Typed source→generate→quality→compose→publish candidate flow through existing RecipeDefinition/run_graph/StateStore; no second engine, validate port roles, exact capability/version map, failure and restart behavior; actual recipe native data artifact and receipts; no automatic training authorization. Consume DF12 registered v2 publication primitive rather than invent a second registry. Capture data Recipe operation experience using DF12 metadata contract.",
+      "evidence": "PR82 merged a09e25c8b5e4abfd2b14e992ffd6e74bc71e0367. Required independent exact-head COMMENT PASS d05aed0818399adfcad4dc5a1422da77152e4583; nine methods, recovery, progress, cancellation and experiences. Full Python 284/284 at that checkpoint; operational follow-ups included in final integration."
     },
     {
       "id": "DF12",
@@ -149,10 +156,11 @@
       ],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "required",
       "write_scope": "data/registry: v2 persistence and typed asset consumer adapters; experience library metadata; no processing or Recipe wiring",
-      "acceptance": "Reuse SQLite and immutable content files; typed schemas/views, parent/operation/provider/prompt provenance, exact data bytes and manifest verification, diff/merge/export/reload, project isolation, v1 read compatibility and explicit migration; query useful and failed methods; no historical success as admission. Establish actual immutable v2 publish primitive before DF11 consumes it; old v1 storage remains unchanged; v1 methods reject v2 unless explicit lossless compatible projection; no automatic migration or relabeling."
+      "acceptance": "Reuse SQLite and immutable content files; typed schemas/views, parent/operation/provider/prompt provenance, exact data bytes and manifest verification, diff/merge/export/reload, project isolation, v1 read compatibility and explicit migration; query useful and failed methods; no historical success as admission. Establish actual immutable v2 publish primitive before DF11 consumes it; old v1 storage remains unchanged; v1 methods reject v2 unless explicit lossless compatible projection; no automatic migration or relabeling.",
+      "evidence": "PR81 merged 87efc8b4edef44f6b3e7ca1ce1940ca576ad16ee after required independent exact-head COMMENT PASS; V100 216/216 plus 11/11 probes. Typed registry, compatibility and experience reuse; R44_DF12_TYPED_REGISTRY.md."
     },
     {
       "id": "DF13",
@@ -163,10 +171,11 @@
       ],
       "priority": "P0",
       "resource": "CPU_OR_V100_NATIVE",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "recommended",
       "write_scope": "evaluation feedback and existing training adapters",
-      "acceptance": "Actual matched baseline vs selected/augmented data micro-training using existing native SFT/LoRA, fixed student/seed/token budget, DEV-only aggregate gaps, independent evaluation untouched; record quality, retention, token cost and negative results; initial zh-my/my-zh case, reuse prior datasets where valid; no required improvement by fabricated metrics."
+      "acceptance": "Actual matched baseline vs selected/augmented data micro-training using existing native SFT/LoRA, fixed student/seed/token budget, DEV-only aggregate gaps, independent evaluation untouched; record quality, retention, token cost and negative results; initial zh-my/my-zh case, reuse prior datasets where valid; no required improvement by fabricated metrics.",
+      "evidence": "PR83 merged 96b5e1c595dd5417cef0f51ed98f4b7464163f8f. Actual V100 FP32 matched 60-update arms, finite adapter reload, compare_data_arms comparable=true; DEV my-zh delta -3.203939 retained, adoption NOT_DETERMINED. Full Python 297/297. R44_DF13_MATCHED_EVOLUTION.md. Recommended review explicitly skipped."
     },
     {
       "id": "DF14",
@@ -176,10 +185,11 @@
       ],
       "priority": "P0",
       "resource": "CPU_TOOLCHAIN",
-      "state": "PROPOSED",
+      "state": "COMPLETE_SCOPED",
       "review_policy": "recommended",
       "write_scope": "existing API/React studio and end-to-end tests",
-      "acceptance": "Guided select provider/goal/schema, source/import, preview/generate, inspect quality, compose/version, run data Recipe and consume actual training/evaluation; real browser plus full Python/UI regression; unsupported capabilities visibly disabled; original application/release gates unchanged."
+      "acceptance": "Guided select provider/goal/schema, source/import, preview/generate, inspect quality, compose/version, run data Recipe and consume actual training/evaluation; real browser plus full Python/UI regression; unsupported capabilities visibly disabled; original application/release gates unchanged.",
+      "evidence": "Existing React Dataset Studio using ten factory APIs; 36/36 UI tests, TypeScript and Vite build PASS. Real Chromium positive/no-teacher plus production actual-DF13 contribution rendering PASS. DF11 recovery follow-ups and nested actual deltas integrated. docs/evidence/v010/ui/factory-browser/VALIDATION.md. Recommended review explicitly skipped."
     }
   ],
   "activation": "Product Freeze #73/7778636516 consumes exact product ACCEPT_SCOPED_PRODUCT #73/7778598629. L2 focused delta and native probe ready for independent acceptance; no implementation until L2/DAG freeze.",
@@ -190,5 +200,15 @@
     "No paid external calls or data transmission without explicit permitted route; no secret values in artifacts. Controlled transport and real native local fixtures distinguished from live remote.",
     "FIT/DEV_SELECTION/INDEPENDENT_EVAL/RETENTION roles, family isolation, immutable data/teacher/recipe identity; independent and retention evaluation never feed generation.",
     "Original R4.1 application and release qualification untouched. All attempts experienced; negative outcomes retained."
-  ]
+  ],
+  "actual_closeout": {
+    "formal_completed": 10,
+    "scope": "ENGINEERING_ONLY_NOT_RELEASE",
+    "required_reviews": "DF12 and DF11 exact-head independent COMMENT PASS; GitHub self-APPROVE unavailable and not claimed",
+    "recommended_reviews": "DF13 and DF14 explicitly skipped, not PASS",
+    "live_remote_teacher": "NOT_RUN",
+    "actual_model_evidence": "R44_DF13_MATCHED_EVOLUTION.md; negative DEV my-zh retained; no overall improvement or scientific claim",
+    "final_validation": "Full CPU Python 297/297; UI 36/36; tsc and Vite production build; Chromium positive/no-teacher/actual-contribution PASS",
+    "release_claim": false
+  }
 }

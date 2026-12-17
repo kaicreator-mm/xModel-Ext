@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Card, Col, ConfigProvider, Empty, Form, Input, Layout, Menu, Row, Select, Space, Spin, Table, Tag, Typography } from "antd";
-import { httpClient, type ProjectInput, type Workspace, type WorkspaceClient } from "./api.ts";
+import { httpClient, factoryClient, type ProjectInput, type Workspace, type WorkspaceClient, type FactoryClient } from "./api.ts";
 import "./style.css";
 import {ToolWorkspace} from "./ToolWorkspace.tsx";
 import {toolClient, type ToolClient} from "./api.ts";
@@ -19,8 +19,9 @@ const capabilityText={SUPPORTED:"已支持",PENDING:"待集成",UNSUPPORTED:"不
 const resourceText={AVAILABLE:"可用",BUSY:"占用中",UNKNOWN:"未知"};
 const defaultClient=httpClient();
 const defaultTools=toolClient();
+const defaultFactory=factoryClient();
 
-export function App({client=defaultClient,tools=defaultTools}:{client?:WorkspaceClient;tools?:ToolClient}){
+export function App({client=defaultClient,tools=defaultTools,factory=defaultFactory}:{client?:WorkspaceClient;tools?:ToolClient;factory?:FactoryClient}){
   const [page,setPage]=useState("projects");
   const [workspace,setWorkspace]=useState<Workspace|null>(null);
   const [selected,setSelected]=useState<string|null>(null);
@@ -98,7 +99,7 @@ export function App({client=defaultClient,tools=defaultTools}:{client?:Workspace
                 <Button type="primary" htmlType="submit" loading={creating} block>创建项目</Button>
               </Form><Typography.Paragraph type="secondary" className="hint">仅通过应用服务创建；不会自动获取模型或开始训练。</Typography.Paragraph>
             </Card></Col>
-          </Row>:current?<ToolWorkspace key={current.id} project={current.id} page={page} client={tools}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>setPage("projects")}>返回项目</Button></Card>}
+          </Row>:current?<ToolWorkspace key={current.id} project={current.id} page={page} client={tools} factory={factory}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>setPage("projects")}>返回项目</Button></Card>}
           <Typography.Paragraph type="secondary" className="footer">未测量的质量、训练进度和资源数据保持未知。</Typography.Paragraph>
         </Layout.Content>
       </Layout>
