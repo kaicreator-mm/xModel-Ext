@@ -182,8 +182,32 @@ def preflight_run(store,registry,executor,teacher,source,config,request_key,*,pr
                 raw=event["detail"]["evidence"]["candidate"]
                 if ref_for(config.project,registry,raw["version_id"])!=TypedDatasetRef(**raw):return False
         return True
+    limits=BatchLimits(**loads(config.settings_json)["limits"])
+    retry_ids=()
     if row["state"] in {"FAILED","CANCELLED"}:
         require(retry is True,"explicit retry required for failed or cancelled factory run")
+        current=store.run(rid)
+        failed=next((e for e in reversed(current["events"]) if e["kind"]=="STAGE_FAILED"),None)
+        if failed is not None:
+            evidence=failed["detail"]["evidence"]
+            retry_ids=tuple(evidence.get("retry_request_ids",()))
+            outcomes=evidence.get("outcomes",[])
+            if outcomes:
+                attempts=evidence.get("attempts",[])
+                required=len(retry_ids)+sum(x["state"] in {"NOT_RUN","BLOCKED_CURRENT_ELIGIBILITY"} for x in outcomes)
+                reason=None
+                if evidence.get("stopped"):
+                    reason="teacher batch is stopped; create a new explicit bounded run instead of retrying"
+                elif len(attempts)+required>limits.attempts:
+                    reason="explicit retry budget insufficient before dispatch; create a new explicit bounded run"
+                elif any(max((a["n"] for a in attempts if a["request_id"]==request_id),default=0)>=limits.attempts_per_request
+                         for request_id in retry_ids):
+                    reason="explicit per-request retry budget exhausted; create a new explicit bounded run"
+                if reason:
+                    registry.record_data_experience(config.project,method=loads(config.settings_json)["method"],
+                        outcome="BLOCKED",condition="explicit retry rejected before dispatch",lesson=reason,
+                        evidence_digest=digest({"run":current,"reason":reason,"required_attempts":required}),versions=[])
+                    error=ValueError(reason);error.factory_run_id=rid;raise error
         store.retry(rid,verify_checkpoint=verified)
     else:
         require(retry is False,"retry requires a failed or cancelled factory run")
@@ -193,16 +217,15 @@ def preflight_run(store,registry,executor,teacher,source,config,request_key,*,pr
         ref=TypedDatasetRef(**last["receipt"]["outputs"]["candidate"])
         require(verified(complete) and ref_for(config.project,registry,ref.version_id)==ref,"completed output drift")
         return complete,ref
-    if row["state"]=="PAUSED":
+    if row["state"] in {"PAUSED","INTERRUPTED"}:
         # Verify every previously committed output before re-queue; handlers
         # replay exact immutable stages and teacher same-run cache.
         store.resume(rid,verify_checkpoint=verified)
-    owner="factory-preflight";generation=store.claim(rid,owner,ttl=min(3600,max(120,BatchLimits(**loads(config.settings_json)["limits"]).wall_seconds+60)))
-    def check():require(not store.cancelled(rid,owner,generation),"factory cancelled")
-    retry_ids=()
-    if retry:
-        failed=next((e for e in reversed(store.run(rid)["events"]) if e["kind"]=="STAGE_FAILED"),None)
-        if failed is not None:retry_ids=tuple(failed["detail"]["evidence"].get("retry_request_ids",()))
+    owner="factory-preflight";lease=min(3600,max(120,limits.wall_seconds+60))
+    generation=store.claim(rid,owner,ttl=lease)
+    def check():
+        store.heartbeat(rid,owner,generation,ttl=lease)
+        require(not store.cancelled(rid,owner,generation),"factory cancelled")
     handlers=bind_factory(registry,executor,teacher,config,rid,provider_for=provider_for,authorize=authorize,
                           token_bound=token_bound,check=check,retry_ids=retry_ids)
     active={"stage":"dispatch"}

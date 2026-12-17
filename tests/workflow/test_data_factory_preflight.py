@@ -193,6 +193,42 @@ class FactoryPreflightTests(unittest.TestCase):
                 self.assertEqual(len(calls),2)
                 self.assertEqual(len(self.reg.load_typed(self.project,ref.version_id).rows),1)
 
+    def test_interrupted_resume_heartbeats_without_teacher_resend(self):
+        paused,_=self.run_factory(pause_after="generate")
+        rid=paused["id"]
+        with self.store._db() as db:
+            db.execute("UPDATE runs SET state='RUNNING',owner='factory-preflight',expires=1 WHERE id=?",(rid,))
+        self.store.reconcile()
+        self.assertEqual(self.store.run(rid)["state"],"RECOVERY_REQUIRED")
+        self.store.acknowledge_reaped(rid,"factory-preflight",paused["generation"])
+        self.assertEqual(self.store.run(rid)["state"],"INTERRUPTED")
+        beats=[];original=self.store.heartbeat
+        def heartbeat(*args,**kwargs):
+            beats.append(args);return original(*args,**kwargs)
+        self.store.heartbeat=heartbeat
+        final,ref=self.run_factory()
+        self.assertEqual(final["state"],"COMPLETE")
+        self.assertIsNotNone(ref)
+        self.assertEqual(len(self.calls),2)
+        self.assertGreaterEqual(len(beats),4)
+
+    def test_retry_budget_rejected_before_any_new_send(self):
+        settings=loads(self.cfg.settings_json)
+        settings["limits"].update(attempts=2,total_reserved_tokens=12000)
+        self.cfg=replace(self.cfg,settings_json=canonical(settings).decode())
+        self.invalid=True
+        with self.assertRaises(ValueError):self.run_factory()
+        self.assertEqual(len(self.calls),2)
+        with self.assertRaises(ValueError) as caught:self.run_factory(retry=True)
+        self.assertIn("retry budget insufficient",str(caught.exception))
+        self.assertEqual(len(self.calls),2)
+        blocked=self.reg.query_data_experiences(self.project,outcome="BLOCKED")
+        self.assertEqual(len(blocked),1)
+        self.assertIn("before dispatch",blocked[0]["condition"])
+        with self.store._db() as db:
+            rid=db.execute("SELECT id FROM runs WHERE request_key='fixture-run'").fetchone()[0]
+        self.assertEqual(self.store.run(rid)["state"],"FAILED")
+
     def test_application_service_exact_plan_and_explicit_approval(self):
         from unittest.mock import patch
         from xmodel_ext.workflow.service import ApplicationService
