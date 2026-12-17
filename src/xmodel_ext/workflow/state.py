@@ -201,6 +201,15 @@ class StateStore:
         with self._db() as db:
             return bool(self._owned(db,run_id,owner,generation)["cancel_requested"])
 
+    def record_failure(self,run_id,owner,generation,stage_id,evidence):
+        """Retain bounded native operation evidence without exposing exception text."""
+        require(isinstance(stage_id,str) and bool(stage_id) and type(evidence) is dict,
+                "failed stage evidence required")
+        with self._tx() as db:
+            self._owned(db,run_id,owner,generation)
+            self._event(db,run_id,"STAGE_FAILED",{"stage_id":stage_id,"evidence":evidence,
+                                                  "evidence_digest":digest(evidence)})
+
     def stage(self,run_id,owner,generation,stage_id,receipt,*,verify_artifact):
         """Internal worker path. Verify durable files first, then transactional receipt.
         No filesystem/DB atomicity claim; reconciliation must reverify on restart.
@@ -238,6 +247,18 @@ class StateStore:
                 raise StateConflict("run changed during checkpoint verification")
             db.execute("UPDATE runs SET state='QUEUED',cancel_requested=0,detail='' WHERE id=?",(run_id,))
             self._event(db,run_id,"RESUME_QUEUED",{})
+
+    def retry(self,run_id,*,verify_checkpoint):
+        """Explicitly retry a failed/cancelled run after verifying all prior outputs."""
+        row=self.run(run_id)
+        if row["state"] not in {"FAILED","CANCELLED"}:raise StateConflict("run not retryable")
+        require(verify_checkpoint(row) is True,"checkpoint not verified")
+        with self._tx() as db:
+            now=self._one(db,"SELECT * FROM runs WHERE id=?",(run_id,))
+            if now["state"]!=row["state"] or now["generation"]!=row["generation"]:
+                raise StateConflict("run changed during checkpoint verification")
+            db.execute("UPDATE runs SET state='QUEUED',cancel_requested=0,detail='',owner=NULL,expires=NULL WHERE id=?",(run_id,))
+            self._event(db,run_id,"RETRY_QUEUED",{"previous_state":row["state"]})
 
     def busy(self):
         self.reconcile()

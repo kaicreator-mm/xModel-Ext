@@ -7,6 +7,8 @@ from .legacy import require, canonical, loads, digest
 from .identity import (VIEWS, sha256, ModelRef, ProviderModelRef, model_subject_digest, DatasetManifest, EvaluationProtocol,
                        SelectionReceipt, RunSpec, record_identity)
 
+from .data_factory import TypedDatasetRef,DataFactoryConfig
+
 ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 def identifier(x):
     require(isinstance(x, str) and ID.fullmatch(x) is not None, "invalid identifier")
@@ -46,6 +48,8 @@ REPORT = port("EvaluationReport")
 BUDGET = port("MatchedBudgetPlan")
 TRAIN = port("TrainingReceipt")
 COMP = port("ComparisonReport")
+TYPED_FIT = port("TypedDatasetRef","FIT","TYPED_FIT_CANDIDATE")
+FACTORY_CONFIG = port("DataFactoryConfig")
 
 def cap(name, owner, inputs, outputs, params=None, views=None):
     return CapabilityDefinition(name, "1", owner, tuple(inputs.items()), tuple(outputs.items()),
@@ -60,9 +64,14 @@ CAPABILITIES = MappingProxyType({x.capability_id:x for x in (
     cap("evaluation.compare","E01",{"base":REPORT,"teacher":REPORT,"reference":REPORT,"candidate":REPORT,"reference_training":TRAIN,"candidate_training":TRAIN,"budget":BUDGET},{"report":COMP}),
     cap("pruning.depth_recovery","ST03.4",{"student":STUDENT,"fit":FIT,"dev":port("DatasetManifest","DEV_SELECTION","DEV_CORPUS_TEXT"),"retention":port("DatasetManifest","RETENTION","RETENTION_CORPUS_TEXT")},{"receipt":port("RecoveryReceipt")},{"keep_layer":"integer","max_steps":"integer","learning_rate":"number","max_length":"integer"}),
     cap("model.export_reload","T01",{"model":ARTIFACT,"comparison":COMP},{"artifact":ARTIFACT,"receipt":port("ExportReceipt")}),
+    cap("data.factory_generate","DF11",{"source":TYPED_FIT,"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
+    cap("data.factory_generate_root","DF11",{"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
+    cap("data.factory_screen","DF11",{"source":TYPED_FIT,"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
+    cap("data.factory_compose","DF11",{"source":TYPED_FIT,"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
+    cap("data.factory_publish","DF11",{"source":TYPED_FIT,"config":FACTORY_CONFIG},{"candidate":TYPED_FIT}),
 )})
 GROUP = MappingProxyType({"evaluation":"METRIC","generation":"GEN","data":"DATA","training":"SFT","model":"SFT","pruning":"PRUNE"})
-INPUT_TYPES = {"ModelRef","ProviderModelRef", "DatasetManifest", "EvaluationProtocol", "SelectionReceipt"}
+INPUT_TYPES = {"ModelRef","ProviderModelRef", "DatasetManifest", "EvaluationProtocol", "SelectionReceipt","TypedDatasetRef","DataFactoryConfig"}
 @dataclass(frozen=True, slots=True)
 class AdapterSupport:
     capability_id: str
@@ -96,6 +105,8 @@ def parse_port(value):
         require(isinstance(r,str) and r in {"student","teacher"} and v is None, "model role required")
     elif t=="ProviderModelRef":
         require(r=="teacher" and v is None,"provider teacher role required")
+    elif t=="TypedDatasetRef":
+        require(r=="FIT" and v=="TYPED_FIT_CANDIDATE","typed FIT candidate port required")
     elif t=="DatasetManifest":
         require(isinstance(r,str) and isinstance(v,str) and r in VIEWS and v in VIEWS[r], "dataset role/view required")
     else:
@@ -224,7 +235,23 @@ def validate_relationships(value, resolved=None, records=None):
     for stage in stages.values():
         cap_id = stage["capability"]
         si = stage["inputs"]
-        if cap_id == "evaluation.teacher_qualification":
+        if cap_id.startswith("data.factory_"):
+            config=external(si["config"],FACTORY_CONFIG)
+            if cap_id=="data.factory_generate":
+                external(si["source"],TYPED_FIT)
+            elif cap_id=="data.factory_generate_root":
+                pass
+            else:
+                predecessor={"data.factory_screen":"data.factory_generate",
+                             "data.factory_compose":"data.factory_screen",
+                             "data.factory_publish":"data.factory_compose"}[cap_id]
+                if cap_id=="data.factory_screen" and si["source"].startswith("stage."):
+                    parts=si["source"].split(".")
+                    if len(parts)==3 and parts[1] in stages and stages[parts[1]]["capability"]=="data.factory_generate_root":
+                        predecessor="data.factory_generate_root"
+                upstream=producer(si["source"],predecessor,"candidate")
+                require(upstream["inputs"]["config"]==si["config"],"factory config lineage mismatch")
+        elif cap_id == "evaluation.teacher_qualification":
             qualification(stage)
         elif cap_id == "generation.teacher_response":
             generation(stage)
@@ -375,7 +402,8 @@ class RecipeDefinition:
         required_caps={stage["capability"] for stage in value["stages"]}
         fields(adapters,required_caps)
         classes={"ModelRef":ModelRef,"ProviderModelRef":ProviderModelRef,"DatasetManifest":DatasetManifest,
-                 "EvaluationProtocol":EvaluationProtocol,"SelectionReceipt":SelectionReceipt}
+                 "EvaluationProtocol":EvaluationProtocol,"SelectionReceipt":SelectionReceipt,
+                 "TypedDatasetRef":TypedDatasetRef,"DataFactoryConfig":DataFactoryConfig}
         identities={}
         for key,raw in value["inputs"].items():
             expected=parse_port(raw)
@@ -384,6 +412,8 @@ class RecipeDefinition:
             require(expected.role is None or actual.role==expected.role,"wrong input role")
             require(expected.view is None or actual.view==expected.view,"wrong input view")
             require(getattr(actual,"namespace",namespace)==namespace,"cross-namespace plan input")
+            if isinstance(actual,(TypedDatasetRef,DataFactoryConfig)):
+                require(actual.project==project_id,"cross-project factory plan")
             if isinstance(actual, EvaluationProtocol):
                 require(actual.role=="DEV_SELECTION","research recipe requires DEV protocol")
             identities[key]=record_identity(actual)
