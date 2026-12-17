@@ -16,7 +16,7 @@ from xmodel_ext.data.registry import DatasetRegistry
 from xmodel_ext.evaluation.directional import protocol_for, score
 from xmodel_ext.evaluation.data_evolution import compare_data_arms
 from xmodel_ext.workflow.df13_arms import (ARM_VIEWS, build_plan, link_comparison,
-                                           load_pilot, main, planned_supervised_tokens,
+                                           load_pilot, main, open_registry, planned_supervised_tokens,
                                            redact_score, train_route, write_artifact)
 from xmodel_ext.workflow.df13_cuda import cuda_preflight
 
@@ -295,6 +295,14 @@ class CliPreflightTests(unittest.TestCase):
         return [cmd, "--student", str(student), "--pilot", str(pilot), "--out", str(out),
                 "--project", "df13", "--max-steps", "4", "--row-budget", "4",
                 "--max-length", "32", "--no-language-check", *extra]
+
+    def test_registry_root_is_created_before_sqlite_open(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d) / "new" / "registry"
+            registry = open_registry(root)
+            self.assertTrue(root.is_dir())
+            self.assertTrue((root / "registry.db").is_file())
+            self.assertEqual(registry.root, root)
 
     def test_preflight_dry_run_and_refusal(self):
         with tempfile.TemporaryDirectory() as d:

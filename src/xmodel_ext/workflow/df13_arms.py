@@ -471,6 +471,12 @@ def _run_steps(dtype, max_steps, route, registry_configured):
     return steps
 
 
+def open_registry(root, db_path=None):
+    path = Path(root)
+    path.mkdir(parents=True, exist_ok=True)
+    return DatasetRegistry(db_path or str(path / "registry.db"), path)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m xmodel_ext.workflow.df13_arms",
         description="DF13 matched-arms harness: deterministic plan, GPU-free preflight/"
@@ -550,8 +556,7 @@ def main(argv=None):
             return 0
         registry = None
         if args.registry_root is not None:
-            registry = DatasetRegistry(args.registry_db or str(Path(args.registry_root) / "registry.db"),
-                                       args.registry_root)
+            registry = open_registry(args.registry_root, args.registry_db)
         result = execute_run(built, out, dtype=args.dtype, max_new_tokens=args.max_new_tokens,
                              registry=registry, registry_project=args.registry_project)
         print(canonical(result).decode())
