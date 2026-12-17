@@ -26,9 +26,20 @@ Positive mode verified through the real UI: nine-method catalog (`scope=CANDIDAT
 
 Noteacher mode verified: cold-start text `启动、导入与资产浏览不依赖教师配置`, methods/import/detail/plan all usable, plan preview shows the `未配置` teacher tag, and the run button stays disabled with the gate text `服务端未配置教师路由；先在服务端配置后再执行`.
 
-## Experience-driven comparison evidence (schema-tolerant)
+## Experience-driven comparison evidence
 
-`factoryContribution` consumes, when present, an optional persisted `experience.evidence.comparison` object (DATA_CONTRIBUTION_CANDIDATE): it renders `adoption` verbatim (e.g. `NOT_DETERMINED`), lists all finite top-level numeric deltas (negative values rendered as-is, e.g. `my_zh_dev_delta: -3.203938897`), and exposes `comparison.feedback.requests` as the next-FIT demand list. Experiences without `evidence`, and assets without persisted report provenance, produce only the explicit no-actual-evidence empty state. Unit-tested in `tests/ui/integration/factory-studio.test.tsx`.
+`factoryContribution` consumes the optional persisted `experience.evidence.comparison` object (DATA_CONTRIBUTION_CANDIDATE). It renders `adoption` verbatim, extracts actual nested `dev.metrics` and `retention.metrics` CHRF++ deltas, preserves negative values, and exposes only `comparison.feedback.requests` as next-FIT demand. Experiences without `evidence`, and assets without persisted report provenance, produce the explicit no-actual-evidence state. The initial implementation read only top-level numbers; this was caught during final integration and fixed with a real nested-report regression test.
+
+## Actual DF13 contribution in production Chromium
+
+The final integrated candidate was also tested with a production Vite preview and a fresh ApplicationService state root containing a byte-for-byte copy of the actual DF13 registry. Project `df13` was selected through the real project selector. No retraining, new metric, external request or provider stub was used.
+
+- Actual comparison `cb37a2e9da35cfb1ead5749f6c72eedb1d905c772f82a8c5947e852967bd32a9`, evidence-rich experience `e24bde69fcf28ca557d28f4be6974310133817322ba9ca7771298458f58d2a9c`.
+- Four asset versions and one evidence-rich experience loaded through the real APIs. Chromium displayed `adoption=NOT_DETERMINED`, all four actual nested deltas (`dev.my-zh=-3.2039388970192135`, `dev.zh-my=+0.08358668374543976`, `retention.my-zh=+0.5132123741944614`, `retention.zh-my=+1.3716153837940361`) and both next-FIT requests (`QUALITY_REGRESSION` count 12, `COMPLETION_GAP` count 3). Zero page errors; PASS.
+- Receipt: `actual-contribution/receipt.json`, SHA256 `d8bb5987dc02c7aa52d726e150cf8a057f173dba0a2c93d594419240c7fe5ef7`. Screenshot: `actual-contribution/actual-contribution.png`, SHA256 `820772b9f13f9f1c4ffcdd8fa10779a6f9f1ee289199d0a9bfd49f99fa328ebf`.
+- Reproducers: `tests/ui/integration/factory_contribution_service.py` and `factory_contribution_browser.mjs` accept repository/registry/evidence/module paths as arguments. Production build after the nested-delta fix passed again (36/36 UI tests and Vite build).
+
+Additional retained attempts: two Playwright module-entrypoint import errors; one stale-port incident caused by a cleanup trap expanding empty PIDs (fixed with process-group cleanup); one no-project-selected diagnosis; one Antd project-option click instability (fixed by keyboard selection). None was counted as a browser PASS. The successful run used a fresh state root and ended with all service process groups stopped.
 
 ## Observed fixes during the runs
 
@@ -39,5 +50,5 @@ Noteacher mode verified: cold-start text `启动、导入与资产浏览不依�
 ## Boundary / what was NOT proven
 
 - The teacher was a deterministic in-process stub; this validates UI wiring, polling, receipts and candidate-only presentation, not DeepSeek connectivity, cost behavior or translation quality.
-- The under-test base `d05aed0` does not yet persist `experience.evidence.comparison`; that consumption is schema-tolerant and exercised only by unit tests until DF13 evidence lands in this base.
+- The actual contribution browser consumes the already-persisted DF13 comparison; it does not recompute scores or establish blind/scientific quality. Negative DEV my-zh remains visible and adoption remains NOT_DETERMINED.
 - No push, no release claim; version-branch gates remain.
