@@ -335,7 +335,8 @@ def link_comparison(registry, project, built, comparison, training):
         lesson="engineering candidate comparison only; DEV-only next-FIT demand; "
                "no adoption, export or training authorization",
         evidence_digest=comparison["report_id"],
-        versions=(pool_vid, arms["reference"], arms["teacher"], arms["composition-control"]))
+        versions=(pool_vid, arms["reference"], arms["teacher"], arms["composition-control"]),
+        evidence={"comparison": comparison})
     return {"state": "LINKED", "scope": "DF14_EVALUATED_CANDIDATE_ALIAS", "project": project,
             "versions": {"fit_pool": pool_vid, "baseline": arms["reference"],
                          "candidate": arms["teacher"], "composition_control": arms["composition-control"]},

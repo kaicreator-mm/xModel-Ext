@@ -210,12 +210,14 @@ class TypedRegistryMixin:
         a=import_rows(project,namespace,m["schema"],"FIT",m["content_sha256"],
                       [{k:r[k] for k in fields} for r in rows])
         return self.publish_typed(project,a,name=name,provenance={"kind":"LEGACY_MIGRATION","legacy_version":vid})
-    def record_data_experience(self,project,*,method,outcome,condition,lesson,evidence_digest,versions=()):
+    def record_data_experience(self,project,*,method,outcome,condition,lesson,evidence_digest,versions=(),evidence=None):
         _scope(project);sha256(evidence_digest)
         require(outcome in EXPERIENCE_OUTCOMES and all(isinstance(x,str) and 0<len(x.strip())<=4096 for x in (method,condition,lesson)),"invalid experience")
         require(type(versions) in (tuple,list) and len(set(versions))==len(versions) and len(versions)<=100,"invalid experience versions")
+        require(evidence is None or type(evidence) is dict and len(canonical(evidence))<=1048576,"bounded experience evidence required")
         rec={"project":project,"method":method,"outcome":outcome,"condition":condition,"lesson":lesson,
              "evidence_digest":evidence_digest,"versions":list(versions),"runnable":False,"training_authorized":False}
+        if evidence is not None:rec["evidence"]=evidence
         eid=digest(rec)
         with self._db() as db:
             for v in versions:self._typed_manifest(db,project,v)

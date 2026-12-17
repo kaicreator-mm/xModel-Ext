@@ -256,6 +256,9 @@ class RegistryLinkTests(unittest.TestCase):
             self.assertEqual(len(experiences), 1)
             self.assertIn("candidate_adapter=" + artifacts["teacher"],
                           experiences[0]["condition"])
+            self.assertEqual(experiences[0]["evidence"]["comparison"]["report_id"],
+                             comparison["report_id"])
+            self.assertFalse(experiences[0]["evidence"]["comparison"]["includes_reference_text"])
             with self.assertRaises(ValueError):
                 link_comparison(registry, "df13", built,
                                 dict(comparison, report_id="0" * 64), training)
