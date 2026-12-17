@@ -7,6 +7,7 @@ from ..contracts import canonical,digest,loads,require,DIRECTIONS
 from .intake import FIELDS,MAX_BYTES,MAX_ROWS,publish_rows,candidate_asset
 from .quality import parse_fit
 from .generation.factory import input_digest
+from .typed_registry import TypedRegistryMixin
 
 VERSION="fit-dataset-registry-v1"
 
@@ -44,12 +45,13 @@ def _summary(rows):
             "row_provenance_status":"ROW_DECLARED_NOT_AUTHENTICATED",
             "row_provenance":{k:{"count":len(v),"digest":digest(v),"sample":v[:10]} for k,v in sources.items()}}
 
-class DatasetRegistry:
+class DatasetRegistry(TypedRegistryMixin):
     def __init__(self,db_path,root):
         self.db_path=Path(db_path);self.root=Path(root)
         with self._db() as db:
             db.execute("CREATE TABLE IF NOT EXISTS versions(id TEXT PRIMARY KEY,project TEXT NOT NULL,manifest TEXT NOT NULL)")
             db.execute("CREATE INDEX IF NOT EXISTS dataset_versions_project ON versions(project)")
+            self._init_typed(db)
     @contextmanager
     def _db(self):
         db=sqlite3.connect(self.db_path,timeout=10);db.row_factory=sqlite3.Row
@@ -58,7 +60,10 @@ class DatasetRegistry:
         finally:db.close()
     def _manifest(self,db,project,vid):
         row=db.execute("SELECT manifest FROM versions WHERE project=? AND id=?",(project,vid)).fetchone()
-        if row is None:raise KeyError("dataset version not found")
+        if row is None:
+            if db.execute("SELECT 1 FROM typed_versions WHERE project=? AND id=?",(project,vid)).fetchone():
+                raise ValueError("v2 asset requires explicit typed consumer projection")
+            raise KeyError("dataset version not found")
         m=loads(row["manifest"]);require(digest(m)==vid and m["project"]==project,"dataset manifest drift")
         return m
     def _asset(self,project,m):
@@ -83,6 +88,7 @@ class DatasetRegistry:
             db.execute("BEGIN IMMEDIATE")
             for p in parents:
                 pm=self._manifest(db,project,p);require(pm["schema"]==schema and pm["name"]==name,"parent dataset name/schema mismatch");self._asset(project,pm)
+            self._legacy_partition(db,project,rows,schema)
             dest,sha=publish_rows(rows,self.root/project);require(sha==m["content_sha256"],"publication drift")
             db.execute("INSERT OR IGNORE INTO versions VALUES(?,?,?)",(vid,project,canonical(m).decode()))
             require(self._manifest(db,project,vid)==m,"version identity collision")
