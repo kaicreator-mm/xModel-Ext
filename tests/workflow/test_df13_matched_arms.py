@@ -18,7 +18,7 @@ from xmodel_ext.evaluation.data_evolution import compare_data_arms
 from xmodel_ext.workflow.df13_arms import (ARM_VIEWS, build_plan, link_comparison,
                                            load_pilot, main, open_registry, planned_supervised_tokens,
                                            redact_score, train_route, write_artifact)
-from xmodel_ext.workflow.df13_cuda import cuda_preflight
+from xmodel_ext.workflow.df13_cuda import cuda_preflight, require_finite_training_state
 
 H = "a" * 64
 NS = "engineering_fixture"
@@ -262,6 +262,17 @@ class RegistryLinkTests(unittest.TestCase):
 
 
 class CudaPolicyTests(unittest.TestCase):
+    def test_nonfinite_training_state_is_retained_and_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            checkpoint = Path(d)
+            (checkpoint / "trainer_state.json").write_text(
+                '{"global_step":2,"log_history":[{"step":1,"grad_norm":Infinity},{"step":2,"loss":NaN}]}')
+            with self.assertRaises(ValueError) as caught:
+                require_finite_training_state(checkpoint)
+            self.assertIn("not a valid matched arm", str(caught.exception))
+            retained = json.loads((checkpoint / "nonfinite-metrics.json").read_text())
+            self.assertEqual([x["value"] for x in retained["metrics"]], ["Infinity", "NaN"])
+
     def test_preflight_capability_policy(self):
         hold = cuda_preflight(None, dtype="float16")
         self.assertEqual(hold["state"], "HOLD")

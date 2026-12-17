@@ -7,9 +7,11 @@ supervised-token totals exact. Nothing here allocates or touches a device at
 import; the caller owns admission and explicit approval.
 """
 from pathlib import Path
+import json
+from math import isfinite
 import time
 
-from ..contracts import ExportReceipt, TrainingReceipt, digest, require, record_identity
+from ..contracts import ExportReceipt, TrainingReceipt, canonical, digest, require, record_identity
 from ..adapters.training import (TrainingSpec, _files, prompt_completion_ids,
                                  trainable_layout_digest, _parameter_digest, seal_checkpoint)
 from .df13_arms import render_prompt, train_route
@@ -52,6 +54,24 @@ def load_base_cuda(student_dir, dtype):
     require(all(p.device.type == "cuda" and p.dtype is torch_dtype for p in model.parameters()),
             "CUDA FP16/BF16 base required")
     return model
+
+
+def require_finite_training_state(checkpoint):
+    """Retain numeric failures explicitly instead of passing them to strict JSON contracts."""
+    checkpoint = Path(checkpoint)
+    state = json.loads((checkpoint / "trainer_state.json").read_text())
+    bad = []
+    for entry in state.get("log_history", []):
+        for key, value in entry.items():
+            if type(value) is float and not isfinite(value):
+                bad.append({"step": entry.get("step"), "metric": key,
+                            "value": "NaN" if value != value else "Infinity" if value > 0 else "-Infinity"})
+    if bad:
+        payload = {"scope": "DF13_NONFINITE_TRAINING_METRICS", "metrics": bad,
+                   "negative_result_retained": True}
+        (checkpoint / "nonfinite-metrics.json").write_text(canonical(payload).decode() + "\n")
+        require(False, "nonfinite training metrics retained; run is not a valid matched arm")
+    return state
 
 
 def train_cuda(spec, model, tokenizer, output_root):
@@ -133,6 +153,7 @@ def train_cuda(spec, model, tokenizer, output_root):
     require(all(torch.isfinite(p.detach()).all().item() for p in trainer.model.parameters()),
             "nonfinite trained parameter")
     checkpoint = out / ("checkpoint-" + str(maximum))
+    require_finite_training_state(checkpoint)
     sealed = seal_checkpoint(checkpoint, spec, maximum, tokens)
     export = out / "export"
     require(not export.exists(), "existing export")
