@@ -15,10 +15,16 @@ from .engine import Value,StageResult,run_graph
 
 CAPS=("data.factory_generate","data.factory_screen","data.factory_compose","data.factory_publish")
 ROOT_CAP="data.factory_generate_root"
-VERSION="factory-preflight-v3"
+VERSION="factory-v4"
 
 class _PreflightPaused(Exception):
     pass
+
+class _FactoryStageFailed(ValueError):
+    def __init__(self,stage_id,evidence):
+        super().__init__("factory stage failed: "+stage_id)
+        self.stage_id=stage_id
+        self.evidence=evidence
 
 def factory_recipe(*,seeded=True):
     stages=[]
@@ -43,7 +49,7 @@ def ref_for(project,registry,vid):
     require(asset.role=="FIT","FIT candidate required")
     return TypedDatasetRef(project,asset.namespace,vid,asset.identity)
 
-def bind_factory(registry,executor,teacher,config,run_id,*,provider_for,authorize,token_bound):
+def bind_factory(registry,executor,teacher,config,run_id,*,provider_for,authorize,token_bound,check=None,retry_ids=()):
     """Fixed handler binding with exact input records, no untrusted payloads."""
     require(isinstance(config,DataFactoryConfig) and teacher.subject==config.teacher_subject,"teacher config mismatch")
     settings=loads(config.settings_json)
@@ -67,9 +73,22 @@ def bind_factory(registry,executor,teacher,config,run_id,*,provider_for,authoriz
         require(settings["method"] in METHOD_POOL and METHOD_POOL[settings["method"]][1]==(asset is not None),"factory seed requirement mismatch")
         plan=compile_factory_generation(config,teacher,asset)
         candidate,report=execute_plan(plan,executor,run_id+":"+sid,BatchLimits(**settings["limits"]),
-             provider_for=provider_for,authorize=authorize,token_bound=token_bound)
-        require(candidate is not None and report["complete"]==report["planned"],"incomplete generation; no dependent publication")
-        return result(save(candidate,[src.version_id] if src else [],"generated",report,"DERIVED" if src else "IMPORT"),report)
+             provider_for=provider_for,authorize=authorize,token_bound=token_bound,retry_ids=retry_ids)
+        complete=candidate is not None and report["complete"]==report["planned"]
+        ref=None
+        if candidate is not None:
+            ref=save(candidate,[src.version_id] if src else [],"generated" if complete else "generated-partial",
+                     report,"DERIVED" if src else "IMPORT")
+        evidence={**report,"candidate":asdict(ref) if ref else None}
+        if not complete:
+            retryable={"FAILED","BLOCKED","LENGTH","CANCELLED","UNKNOWN","NOT_SENT"}
+            selected=tuple(x["request_id"] for x in report["outcomes"] if x["state"] in retryable)
+            raise _FactoryStageFailed("generate",{**evidence,"retry_request_ids":selected})
+        try:
+            if check is not None:check()
+        except Exception as exc:
+            raise _FactoryStageFailed("generate",evidence) from exc
+        return result(ref,report)
     def quality(sid,values,params):
         src,asset=load(values)
         candidate,report=screen(asset,near_threshold=settings["near_threshold"],check_language=settings["check_language"])
@@ -141,32 +160,57 @@ def build_factory_plan(source,config):
     plan=recipe.build_plan(config.project,config.namespace,records,{cap:VERSION for cap in caps},{})
     return recipe,records,plan
 
-def preflight_run(store,registry,executor,teacher,source,config,request_key,*,provider_for,authorize,token_bound,pause_after=None,expected_plan_id=None):
+def preflight_run(store,registry,executor,teacher,source,config,request_key,*,provider_for,authorize,token_bound,pause_after=None,expected_plan_id=None,retry=False):
     """Internal fixture entry; actual StateStore receipts and replay, no API."""
     recipe,records,plan=build_factory_plan(source,config)
     require(expected_plan_id is None or plan.identity==expected_plan_id,"factory plan changed")
     require(teacher.subject==config.teacher_subject,"teacher config mismatch")
     store.save_plan(plan,executable=True)
     row=store.start(plan.identity,request_key);rid=row["id"]
+    def verified(r):
+        for s in r["stages"]:
+            for raw in s["receipt"]["outputs"].values():
+                ref=TypedDatasetRef(**raw)
+                if ref_for(config.project,registry,ref.version_id)!=ref:return False
+            if s["stage_id"]=="compose":
+                evidence=s["receipt"]["evidence"]
+                baseline=ref_for(config.project,registry,evidence["baseline_version"])
+                if baseline.asset_id!=evidence["baseline_id"]:return False
+        for event in r["events"]:
+            if event["kind"]=="STAGE_FAILED" and event["detail"]["evidence"].get("candidate"):
+                raw=event["detail"]["evidence"]["candidate"]
+                if ref_for(config.project,registry,raw["version_id"])!=TypedDatasetRef(**raw):return False
+        return True
+    if row["state"] in {"FAILED","CANCELLED"}:
+        require(retry is True,"explicit retry required for failed or cancelled factory run")
+        store.retry(rid,verify_checkpoint=verified)
+    else:
+        require(retry is False,"retry requires a failed or cancelled factory run")
     if row["state"]=="COMPLETE":
         complete=store.run(rid)
         last=next(s for s in complete["stages"] if s["stage_id"]=="publish")
         ref=TypedDatasetRef(**last["receipt"]["outputs"]["candidate"])
-        require(ref_for(config.project,registry,ref.version_id)==ref,"completed output drift")
+        require(verified(complete) and ref_for(config.project,registry,ref.version_id)==ref,"completed output drift")
         return complete,ref
     if row["state"]=="PAUSED":
         # Verify every previously committed output before re-queue; handlers
         # replay exact immutable stages and teacher same-run cache.
-        def verified(r):
-            for s in r["stages"]:
-                for raw in s["receipt"]["outputs"].values():
-                    ref=TypedDatasetRef(**raw)
-                    if ref_for(config.project,registry,ref.version_id)!=ref:return False
-            return True
         store.resume(rid,verify_checkpoint=verified)
-    handlers=bind_factory(registry,executor,teacher,config,rid,provider_for=provider_for,authorize=authorize,token_bound=token_bound)
     owner="factory-preflight";generation=store.claim(rid,owner,ttl=min(3600,max(120,BatchLimits(**loads(config.settings_json)["limits"]).wall_seconds+60)))
     def check():require(not store.cancelled(rid,owner,generation),"factory cancelled")
+    retry_ids=()
+    if retry:
+        failed=next((e for e in reversed(store.run(rid)["events"]) if e["kind"]=="STAGE_FAILED"),None)
+        if failed is not None:retry_ids=tuple(failed["detail"]["evidence"].get("retry_request_ids",()))
+    handlers=bind_factory(registry,executor,teacher,config,rid,provider_for=provider_for,authorize=authorize,
+                          token_bound=token_bound,check=check,retry_ids=retry_ids)
+    active={"stage":"dispatch"}
+    def tracked(handler):
+        def invoke(sid,values,params):
+            active["stage"]=sid
+            return handler(sid,values,params)
+        return invoke
+    handlers={cap:tracked(handler) for cap,handler in handlers.items()}
     def persist(sid,inputs,version,upstream,identities,result):
         outputs={k:asdict(v.record) for k,v in result.outputs.items()}
         rec={"input_digest":inputs,"adapter_version":version,"upstream":list(upstream),
@@ -184,17 +228,23 @@ def preflight_run(store,registry,executor,teacher,source,config,request_key,*,pr
         return store.run(rid),result["publish"]["candidate"].record
     except _PreflightPaused:
         return store.run(rid),None
-    except Exception:
+    except Exception as exc:
         # Preserve actual failure and avoid replacing it with a stale-lease
         # error if the supervisor must reconcile the worker.
         from .state import StateConflict
         try:
+            evidence=exc.evidence if isinstance(exc,_FactoryStageFailed) else {"error_type":type(exc).__name__}
+            store.record_failure(rid,owner,generation,active["stage"],evidence)
             state="CANCELLED" if store.cancelled(rid,owner,generation) else "FAILED"
-            store.finish(rid,owner,generation,state,"factory stage failed")
+            detail="factory stage "+active["stage"]+" failed: "+type(exc).__name__
+            store.finish(rid,owner,generation,state,detail)
+            candidate=evidence.get("candidate")
+            blocked=state=="CANCELLED" or any(x["state"].startswith("BLOCKED") for x in evidence.get("outcomes",[]))
             registry.record_data_experience(config.project,method=loads(config.settings_json)["method"],
-                outcome="NEGATIVE" if state=="FAILED" else "BLOCKED",
-                condition="factory stage failed or cancelled",lesson="preserve completed receipts; do not promote partial output",
-                evidence_digest=digest(store.run(rid)),versions=[])
+                outcome="BLOCKED" if blocked else "NEGATIVE",
+                condition="factory stage failed or cancelled",lesson="preserve completed receipts; retry only with explicit approval",
+                evidence_digest=digest(store.run(rid)),versions=[candidate["version_id"]] if candidate else [])
         except StateConflict:
             pass
+        exc.factory_run_id=rid
         raise

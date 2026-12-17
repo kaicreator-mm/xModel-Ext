@@ -92,21 +92,48 @@ class ApplicationService:
             p=db.execute("SELECT project_id,spec_json FROM plans WHERE id=?",(row["plan_id"],)).fetchone()
         if p is None or p["project_id"]!=project_id:raise KeyError("factory run not found")
         spec=loads(p["spec_json"])
-        require(spec["recipe_digest"] in {factory_recipe(seeded=True).identity,factory_recipe(seeded=False).identity},
-                "not a factory run")
-        if stage_id is None:return row
-        stage=next((s for s in row["stages"] if s["stage_id"]==stage_id),None)
-        if stage is None:raise KeyError("factory stage not found")
-        receipt=stage["receipt"]
+        recipes={factory_recipe(seeded=True).identity:factory_recipe(seeded=True),
+                 factory_recipe(seeded=False).identity:factory_recipe(seeded=False)}
+        require(spec["recipe_digest"] in recipes,"not a factory run")
         registry=self._dataset_registry(project_id)
-        for raw in receipt["outputs"].values():
-            ref=TypedDatasetRef(**raw)
-            require(ref_for(project_id,registry,ref.version_id)==ref,"factory stage artifact drift")
-        if stage_id=="compose":
-            baseline=receipt["evidence"]["baseline_version"]
-            require(ref_for(project_id,registry,baseline).asset_id==receipt["evidence"]["baseline_id"],
-                    "factory baseline artifact drift")
-        return {"stage_id":stage_id,"receipt":receipt,"receipt_digest":digest(receipt),"training_authorized":False}
+        operations=[];matched=None;latest=None
+        for stage in row["stages"]:
+            receipt=stage["receipt"]
+            for raw in receipt["outputs"].values():
+                ref=TypedDatasetRef(**raw)
+                require(ref_for(project_id,registry,ref.version_id)==ref,"factory stage artifact drift")
+                latest=raw
+            if stage["stage_id"]=="compose":
+                baseline=receipt["evidence"]["baseline_version"]
+                require(ref_for(project_id,registry,baseline).asset_id==receipt["evidence"]["baseline_id"],
+                        "factory baseline artifact drift")
+                matched={"version_id":baseline,"asset_id":receipt["evidence"]["baseline_id"]}
+            operations.append({"stage_id":stage["stage_id"],"state":"COMMITTED",
+                               "receipt_digest":digest(receipt),"outputs":receipt["outputs"]})
+        for event in row["events"]:
+            if event["kind"]=="STAGE_FAILED":
+                detail=event["detail"];candidate=detail["evidence"].get("candidate")
+                if candidate:
+                    require(ref_for(project_id,registry,candidate["version_id"])==TypedDatasetRef(**candidate),
+                            "factory partial artifact drift")
+                    latest=candidate
+                operations.append({"stage_id":detail["stage_id"],"state":"FAILED",
+                                   "evidence_digest":detail["evidence_digest"],"candidate":candidate})
+        if stage_id is not None:
+            stage=next((s for s in row["stages"] if s["stage_id"]==stage_id),None)
+            if stage is None:
+                failed=next((e for e in reversed(row["events"]) if e["kind"]=="STAGE_FAILED" and
+                             e["detail"]["stage_id"]==stage_id),None)
+                if failed is None:raise KeyError("factory stage not found")
+                return {"stage_id":stage_id,"state":"FAILED","evidence":failed["detail"]["evidence"],
+                        "evidence_digest":failed["detail"]["evidence_digest"],"training_authorized":False}
+            return {"stage_id":stage_id,"state":"COMMITTED","receipt":stage["receipt"],
+                    "receipt_digest":digest(stage["receipt"]),"training_authorized":False}
+        order=list(recipes[spec["recipe_digest"]].order)
+        return {**row,"progress":{"completed":len(row["stages"]),"total":len(order),
+                                  "next":order[len(row["stages"])] if len(row["stages"])<len(order) else None},
+                "latest_candidate":latest,"matched_control":matched,"operations":operations,
+                "retry_available":row["state"] in {"FAILED","CANCELLED"},"training_authorized":False}
 
     def _data_factory_context(self,project_id,settings,source_version):
         """Server-owned default teacher route and exact registered source."""
@@ -142,15 +169,23 @@ class ApplicationService:
                 "planned_requests":len(generation.requests),"remote_configured":enabled,
                 "requires_explicit_approval":True,"training_authorized":False}
 
-    def data_factory_run(self,project_id,settings,request_key,*,source_version=None,expected_plan_id,approved):
+    def data_factory_run(self,project_id,settings,request_key,*,source_version=None,expected_plan_id,approved,retry=False):
         """Synchronous internal service path. No automatic remote execution."""
         require(approved is True,"explicit approval of exact generation plan required")
+        require(type(retry) is bool,"explicit retry flag required")
         from dataclasses import asdict
         from ..teacher.batch import TeacherBatchExecutor,BatchLimits
         from ..data.generation.builder import configured_teacher
         from .data_factory import preflight_run,ref_for
         registry,adapter,enabled,teacher,source,config,generation,recipe,plan=self._data_factory_context(project_id,settings,source_version)
         require(plan.identity==expected_plan_id,"factory plan changed")
+        if not enabled:
+            from ..contracts import digest
+            evidence={"plan_id":plan.identity,"reason":"REMOTE_TEACHER_NOT_CONFIGURED",
+                      "teacher_subject":teacher.subject,"route_digest":teacher.route_digest}
+            registry.record_data_experience(project_id,method=loads(config.settings_json)["method"],outcome="BLOCKED",
+                condition="approved factory run without configured teacher",lesson="configure the server-owned teacher route; no request was sent",
+                evidence_digest=digest(evidence),versions=[source.version_id] if source else [])
         require(enabled is True,"remote teacher not configured")
         limits=BatchLimits(**loads(config.settings_json)["limits"])
         # Reserve the declared input ceiling, not a fake tokenizer estimate.
@@ -168,7 +203,8 @@ class ApplicationService:
             if source is not None and ref_for(project_id,registry,source.version_id)!=source:return False
             return compiled.identity==generation.identity and req in generation.requests
         row,ref=preflight_run(self.store,registry,TeacherBatchExecutor(self.store.path),teacher,source,config,request_key,
-                              provider_for=lambda req:adapter,authorize=authorize,token_bound=bound,expected_plan_id=expected_plan_id)
+                              provider_for=lambda req:adapter,authorize=authorize,token_bound=bound,
+                              expected_plan_id=expected_plan_id,retry=retry)
         return {"run":row,"candidate":asdict(ref) if ref else None,"training_authorized":False}
 
     def dataset_register(self,project_id,name,schema,*,path=None,plan_id=None,tags=None,parents=None):

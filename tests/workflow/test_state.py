@@ -44,6 +44,18 @@ class StateTests(unittest.TestCase):
         with self.assertRaises(StateConflict):self.s.finish(a,"worker",g,"COMPLETE")
         self.s.finish(a,"worker",g,"CANCELLED")
         self.assertFalse(self.s.busy())
+    def test_explicit_retry_and_failure_evidence(self):
+        a=self.new("a");g=self.s.claim(a,"worker")
+        self.s.record_failure(a,"worker",g,"generate",{"complete":0,"planned":1})
+        self.s.finish(a,"worker",g,"FAILED","generate failed")
+        with self.assertRaises(StateConflict):self.s.claim(a,"worker")
+        with self.assertRaises(ValueError):self.s.retry(a,verify_checkpoint=lambda _:False)
+        self.s.retry(a,verify_checkpoint=lambda _:True)
+        self.assertEqual(self.s.run(a)["state"],"QUEUED")
+        events=self.s.run(a)["events"]
+        self.assertEqual([x["kind"] for x in events[-3:]],["STAGE_FAILED","FAILED","RETRY_QUEUED"])
+        self.assertEqual(self.s.claim(a,"new-worker"),g+1)
+
     def test_unqualified_plan_not_launchable(self):
         spec=RunSpec.create(self.p["id"],"application",H,{},{"x":"v1"},{})
         self.s.save_plan(spec)

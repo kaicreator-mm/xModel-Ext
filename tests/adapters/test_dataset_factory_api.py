@@ -29,11 +29,12 @@ class DatasetFactoryAPI(unittest.TestCase):
             vid=res.json()["version_id"]
             self.assertEqual(len(client.get(prefix+"/assets").json()),1)
             self.assertNotIn("target",client.get(prefix+"/assets/"+vid+"/export").json()["rows"][0])
-            calls=[]
+            calls=[];invalid={"value":False}
             def send(key,body,timeout):
                 calls.append(body)
+                content="not json" if invalid["value"] else canonical({"target":"ဆေးရုံ"}).decode()
                 return {"model":body["model"],"id":"fixture-"+str(len(calls)),"system_fingerprint":"fixture",
-                        "choices":[{"message":{"role":"assistant","content":canonical({"target":"ဆေးရုံ"}).decode()},"finish_reason":"stop"}],
+                        "choices":[{"message":{"role":"assistant","content":content},"finish_reason":"stop"}],
                         "usage":{"prompt_tokens":100,"completion_tokens":20,"total_tokens":120}}
             provider=DeepSeekAdapter(api_key="fixture-not-real",allow_remote=True,send=send,timeout=1)
             settings={"method":"response_distillation","kind":"translation","brief":"fixture",
@@ -59,13 +60,40 @@ class DatasetFactoryAPI(unittest.TestCase):
                 rid=out["run"]["id"]
                 self.assertEqual(len(calls),2)
                 self.assertFalse(out["training_authorized"])
-                self.assertEqual(client.get(prefix+"/runs/"+rid).json()["state"],"COMPLETE")
+                status=client.get(prefix+"/runs/"+rid).json()
+                self.assertEqual(status["state"],"COMPLETE")
+                self.assertEqual(status["progress"],{"completed":4,"total":4,"next":None})
+                self.assertEqual(len(status["operations"]),4)
+                self.assertIsNotNone(status["matched_control"])
+                self.assertFalse(status["retry_available"])
                 stage=client.get(prefix+"/runs/"+rid+"/stages/compose")
                 self.assertEqual(stage.status_code,200,stage.text)
                 self.assertFalse(stage.json()["training_authorized"])
                 self.assertEqual(client.get(f"/api/v1/projects/{other}/dataset-factory/runs/{rid}").status_code,404)
                 self.assertEqual(len(client.get(prefix+"/experience").json()),1)
                 self.assertEqual(client.post(prefix+"/run",json={**run,"approved":True}).json()["candidate"],out["candidate"])
+                self.assertEqual(client.post(prefix+"/run",json={**run,"approved":True,"retry":True}).status_code,400)
                 self.assertEqual(len(calls),2)
+                failure_settings={**settings,"limits":{**settings["limits"],"attempts":4,"total_reserved_tokens":12000}}
+                failure_payload={"source_version":vid,"settings":failure_settings}
+                failure_preview=client.post(prefix+"/plan",json=failure_payload).json()
+                failure_run={**failure_payload,"request_key":"api-failure","expected_plan_id":failure_preview["plan_id"],"approved":True}
+                invalid["value"]=True
+                failed=client.post(prefix+"/run",json=failure_run)
+                self.assertEqual(failed.status_code,400,failed.text)
+                failed_id=failed.json()["run_id"]
+                failed_status=client.get(prefix+"/runs/"+failed_id).json()
+                self.assertEqual(failed_status["state"],"FAILED")
+                self.assertTrue(failed_status["retry_available"])
+                self.assertEqual(failed_status["progress"]["completed"],0)
+                failed_stage=client.get(prefix+"/runs/"+failed_id+"/stages/generate")
+                self.assertEqual(failed_stage.status_code,200,failed_stage.text)
+                self.assertEqual(failed_stage.json()["state"],"FAILED")
+                self.assertEqual(len(failed_stage.json()["evidence"]["retry_request_ids"]),2)
+                invalid["value"]=False
+                recovered=client.post(prefix+"/run",json={**failure_run,"retry":True})
+                self.assertEqual(recovered.status_code,200,recovered.text)
+                self.assertEqual(recovered.json()["run"]["state"],"COMPLETE")
+                self.assertEqual(len(calls),6)
                 self.assertEqual(client.get(prefix+"/methods",headers={"origin":"https://example.invalid"}).status_code,403)
             # No live request or credential read from real environment.
