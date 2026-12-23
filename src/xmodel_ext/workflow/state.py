@@ -527,19 +527,58 @@ class StateStore:
                 verify_artifact(native_terminal) is True)
 
     def _legacy_fixture_allowed(self,db,plan_id):
-        """Narrow legacy bare-COMPLETE eligibility; never DF13/native training plans."""
+        """Narrow legacy bare-COMPLETE eligibility; never DF13/native training plans.
+
+        Evaluates exact parsed RunSpec fields (namespace, adapter keys/versions,
+        parameter fields and input keys), never raw JSON substrings: hex project
+        ids, recipe/input digests and record hashes can legitimately contain the
+        hex sequence 'df13'.
+        """
         row=self._plan_row(db,plan_id)
         spec=RunSpec(**loads(row["spec_json"]))
-        if "df13" in row["spec_json"].lower():
+        try:
+            versions=loads(spec.adapter_versions_json)
+            params=loads(spec.parameters_json)
+            inputs=loads(spec.input_identities_json)
+        except Exception:
             return False
-        versions=loads(spec.adapter_versions_json)
-        if any(str(v).lower().startswith("t03") for v in versions.values()):
+        if type(versions) is not dict or not versions or type(params) is not dict or type(inputs) is not dict:
+            return False
+        def _sha_hex(value):
+            return (type(value) is str and len(value)==64 and
+                    all(c in "0123456789abcdef" for c in value))
+        for k,v in versions.items():
+            if type(k) is not str or type(v) is not str:
+                return False
+            kl=k.lower();vl=v.lower()
+            if (kl in ("train","native_train","df13_train","worker.native") or kl.startswith("df13") or
+                    vl.startswith("t03") or vl.startswith("df13-") or vl.startswith("native-training") or
+                    vl.startswith("trl-peft-")):
+                return False
+            # Legacy graph fixtures bind sha256 adapter digests; named training routes do not.
+            if kl.startswith("training.") and not _sha_hex(v):
+                return False
+        scope=params.get("scope")
+        if type(scope) is str and scope.startswith("DF13_"):
+            return False
+        route=params.get("route")
+        if type(route) is str and route.lower().startswith("trl-peft-"):
             return False
         if spec.namespace=="engineering_fixture":
             return True
-        # Dataset Factory candidate-only fixture path also runs under application namespace.
-        return (spec.namespace=="application" and type(versions) is dict and bool(versions) and
-                all(k.startswith("data.factory_") for k in versions) and len(set(versions.values()))==1)
+        # Dataset Factory candidate-only fixture path (unseeded/reward_task also runs
+        # under application namespace with factory capabilities and factory version).
+        factory_caps=("data.factory_generate","data.factory_generate_root",
+                      "data.factory_screen","data.factory_compose","data.factory_publish")
+        if spec.namespace!="application":
+            return False
+        if any(k not in factory_caps for k in versions) or len(set(versions.values()))!=1:
+            return False
+        if not all(v.startswith("factory-") for v in versions.values()):
+            return False
+        if params or any(k not in ("config","source") for k in inputs):
+            return False
+        return True
 
     def finish(self,run_id,owner,generation,state,detail="",*,native_terminal=None,verify_artifact=None,
                expected_plan_id=None,legacy_fixture=False):
