@@ -75,16 +75,16 @@ export type StudioTemplateResolution={
   sources:Record<string,string>;
   diff:{changes:Record<string,unknown>[];before?:Record<string,unknown>;after?:Record<string,unknown>;complete?:boolean};
   stage_candidates?:Record<string,Record<string,unknown>[]>;
-  resource_bindings?:Record<string,unknown>;plan_digest?:string;run_block_reason?:string;
+  resource_bindings?:Record<string,unknown>;project_id?:string;run_block_reason?:string;
   config_valid:true;runnable:false;training_authorized:false;
 };
 export type StudioResolveInput={template_id:string;version?:string;overrides:Record<string,unknown>;model_ref?:unknown;data_refs?:unknown};
 export type StudioPlanPreflight={
-  state:"PLANNABLE"|"HOLD";plannable:boolean;plan_digest:string;
+  scope:"STUDIO_PLAN_PREFLIGHT";state:"PLANNABLE"|"HOLD";plannable:boolean;plan_digest:string;
   fields:Record<string,unknown>[]|Record<string,unknown>;field_errors:StudioFieldError[];
   environment:Record<string,unknown>;resources:Record<string,unknown>;bindings:Record<string,unknown>;
   preflight_digest:string;runnable:false;verified_runnable:false;training_authorized:false;
-  scope?:string;reasons?:unknown;snapshot_digest?:string;template_id?:string;version?:string;
+  reasons?:unknown;snapshot_digest?:string;template_id?:string;version?:string;
 };
 export type StudioPreflightInput={template_id:string;version?:string;overrides:Record<string,unknown>;model_ref?:unknown;data_refs?:unknown;expected_snapshot_digest:string};
 export interface ToolClient {
@@ -242,11 +242,10 @@ export function parseStudioTemplateResolution(x:unknown,input?:{template_id?:str
       throw Error("Studio 模板参数未被解析消费或静默丢参："+k);
   return r as unknown as StudioTemplateResolution;
 }
-const PREFLIGHT_SCOPES=new Set(["STUDIO_PLAN_PREFLIGHT","STUDIO_PREFLIGHT","STUDIO_CONFIG_PREFLIGHT"]);
 export function parseStudioPlanPreflight(x:unknown,input?:{template_id?:string;version?:string;expected_snapshot_digest?:string},projectId?:string):StudioPlanPreflight{
   const r=record(x);
-  if(r.scope!==undefined&&(typeof r.scope!=="string"||!PREFLIGHT_SCOPES.has(r.scope)))
-    throw Error("Studio 计划预检范围无效（未知或伪造 scope）");
+  if(r.scope!=="STUDIO_PLAN_PREFLIGHT")
+    throw Error("Studio 计划预检范围无效（缺少或未知/伪造 scope，期望 scope=STUDIO_PLAN_PREFLIGHT）");
   if(r.runnable!==false||r.verified_runnable!==false||r.training_authorized!==false)
     throw Error("Studio 计划预检范围无效：runnable、verified_runnable、training_authorized 必须全部为 false");
   if((r.state!=="PLANNABLE"&&r.state!=="HOLD")||typeof r.plannable!=="boolean"||(r.state==="PLANNABLE")!==r.plannable)

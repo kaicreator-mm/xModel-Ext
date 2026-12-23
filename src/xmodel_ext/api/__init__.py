@@ -301,6 +301,33 @@ class StudioPlanPreflightInput(StudioTemplateResolveInput):
     expected_snapshot_digest:str=Field(min_length=64,max_length=64)
 
 
+class RunPlanPreflightInput(StrictBody):
+    kind:str=Field(default="fixture",min_length=1,max_length=32)
+    template_id:str=Field(default="teacher-assisted-lora",min_length=1,max_length=128)
+    version:str|None=Field(default=None,min_length=1,max_length=64)
+    overrides:dict[str,Any]|None=None
+    model_ref:Any=None
+    data_refs:Any=None
+    selection_id:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_preflight_digest:str|None=Field(default=None,min_length=64,max_length=64)
+
+
+class RunSubmitInput(StrictBody):
+    request_key:str=Field(min_length=1,max_length=128)
+    expected_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_plan_id:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_preflight_digest:str=Field(min_length=64,max_length=64)
+    confirmed:bool=Field(default=False,strict=True)
+    background:bool=Field(default=True,strict=True)
+
+
+class RunRecoveryInput(StrictBody):
+    expected_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_plan_id:str|None=Field(default=None,min_length=64,max_length=64)
+    background:bool=Field(default=True,strict=True)
+
+
 def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localhost","[::1]")):
     app=FastAPI(title="xModel-Ext local API",docs_url=None,redoc_url=None,openapi_url=None)
 
@@ -525,5 +552,49 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def stage_result(run_id:str,stage_id:str):return service.stage_result(run_id,stage_id)
     @app.post("/api/v1/runs/{run_id}/cancel")
     def cancel(run_id:str,body:StrictBody):return service.cancel_run(run_id)
+
+    # R4.5 T03A candidate run routes (additive; workspace runs capability stays PENDING).
+    # Project-scoped; never accept command/verifier/authority/support flags or receipt bodies.
+    @app.post("/api/v1/projects/{project_id}/runs/plan-preflight")
+    def run_plan_preflight(project_id:str,body:RunPlanPreflightInput):
+        if body.kind not in ("fixture","df13"):
+            raise ValueError("unsupported HTTP run kind: "+body.kind)
+        return service.run_plan_preflight(project_id,body.kind,template_id=body.template_id,
+                                          overrides=body.overrides,version=body.version,
+                                          model_ref=body.model_ref,data_refs=body.data_refs,
+                                          expected_plan_digest=body.expected_plan_digest,
+                                          expected_preflight_digest=body.expected_preflight_digest,
+                                          selection_id=body.selection_id)
+
+    @app.post("/api/v1/projects/{project_id}/runs")
+    def submit_project_run(project_id:str,body:RunSubmitInput):
+        return service.submit_run(project_id,body.request_key,expected_plan_digest=body.expected_plan_digest,
+                                  expected_plan_id=body.expected_plan_id,
+                                  expected_preflight_digest=body.expected_preflight_digest,
+                                  confirmed=body.confirmed,background=body.background)
+
+    @app.get("/api/v1/projects/{project_id}/runs")
+    def list_project_runs(project_id:str):
+        return service.list_project_runs(project_id)
+
+    @app.get("/api/v1/projects/{project_id}/runs/{run_id}")
+    def project_run_status(project_id:str,run_id:str):
+        return service.project_run_status(project_id,run_id)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/cancel")
+    def cancel_project_run(project_id:str,run_id:str,body:StrictBody):
+        return service.cancel_project_run(project_id,run_id)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/resume")
+    def resume_project_run(project_id:str,run_id:str,body:RunRecoveryInput):
+        return service.resume_project_run(project_id,run_id,expected_plan_id=body.expected_plan_id,
+                                          expected_plan_digest=body.expected_plan_digest,
+                                          background=body.background)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/retry")
+    def retry_project_run(project_id:str,run_id:str,body:RunRecoveryInput):
+        return service.retry_project_run(project_id,run_id,expected_plan_id=body.expected_plan_id,
+                                         expected_plan_digest=body.expected_plan_digest,
+                                         background=body.background)
 
     return app

@@ -449,11 +449,20 @@ class ApplicationService:
                               expected_snapshot_digest=None,expected_plan_digest=None):
         self.store.project(project_id)
         _studio_validate_bindings(self,project_id,model_ref=model_ref,data_refs=data_refs)
-        return self.plan_preflight(template_id=template_id,
+        receipt=self.plan_preflight(template_id=template_id,
             overrides={} if overrides is None else overrides,project_id=project_id,
             version=version,model_ref=model_ref,data_refs=data_refs,
             expected_snapshot_digest=expected_snapshot_digest,
             expected_plan_digest=expected_plan_digest)
+        binding={"kind":"studio","template_id":template_id,
+                 "version":version,"overrides":_jsonable({} if overrides is None else overrides),
+                 "model_ref":_jsonable(model_ref),"data_refs":_jsonable(data_refs),
+                 "plan_digest":receipt.get("plan_digest"),
+                 "model_path":(receipt.get("bindings") or {}).get("model_path"),
+                 "route":(receipt.get("bindings") or {}).get("route"),
+                 "dtype":(receipt.get("bindings") or {}).get("dtype")}
+        _persist_issued_preflight(self,project_id,receipt,binding)
+        return receipt
 
     def recipe(self,raw=None,*,revision=None,overrides=None):
         recipe=teacher_assisted_lora() if raw is None else RecipeDefinition.from_json(raw)
@@ -591,6 +600,76 @@ class ApplicationService:
             environment=env,expected_plan_digest=expected_plan_digest,inputs=inputs,
             adapters=adapters,namespace=namespace,path_guard=guard)
 
+    # ------------------------------------------------------------------
+    # R4.5 T03A candidate run submit / supervision / recovery wrappers.
+    # Additive: candidate-only, workspace capabilities.runs stays PENDING.
+    # ------------------------------------------------------------------
+
+    def run_plan_preflight(self,project_id,kind="fixture",template_id="teacher-assisted-lora",
+                           overrides=None,*,version=None,model_ref=None,data_refs=None,
+                           environment=None,expected_plan_digest=None,expected_preflight_digest=None,
+                           selection_id=None,_test_binding=None):
+        return _run_plan_preflight(self,project_id,kind,template_id=template_id,
+            overrides=overrides,version=version,model_ref=model_ref,data_refs=data_refs,
+            environment=environment,expected_plan_digest=expected_plan_digest,
+            expected_preflight_digest=expected_preflight_digest,
+            selection_id=selection_id,_test_binding=_test_binding)
+
+    def submit_run(self,project_id,request_key,expected_plan_digest=None,expected_preflight_digest=None,
+                   *,expected_plan_id=None,confirmed=False,background=True):
+        return _submit_run(self,project_id,request_key,expected_plan_digest,
+            expected_preflight_digest,expected_plan_id=expected_plan_id,
+            confirmed=confirmed,background=background)
+
+    def project_run_status(self,project_id,run_id):
+        return _project_run_status(self,project_id,run_id)
+
+    def list_project_runs(self,project_id):
+        return _list_project_runs(self,project_id)
+
+    def cancel_project_run(self,project_id,run_id):
+        return _cancel_project_run(self,project_id,run_id)
+
+    def resume_project_run(self,project_id,run_id,*,expected_plan_id=None,expected_plan_digest=None,background=True):
+        return _resume_or_retry_project_run(self,project_id,run_id,"resume",
+            expected_plan_id=expected_plan_id,expected_plan_digest=expected_plan_digest,background=background)
+
+    def retry_project_run(self,project_id,run_id,*,expected_plan_id=None,expected_plan_digest=None,background=True):
+        return _resume_or_retry_project_run(self,project_id,run_id,"retry",
+            expected_plan_id=expected_plan_id,expected_plan_digest=expected_plan_digest,background=background)
+
+    def supervise_run(self,run_id,*,expected_plan_id=None,owner=None,lease_ttl=60,timeout=None):
+        return RunSupervisor(self).supervise_run(run_id,expected_plan_id=expected_plan_id,
+            owner=owner,lease_ttl=lease_ttl,timeout=timeout)
+
+    def supervise_next_run(self,*,owner=None,lease_ttl=60,timeout=None):
+        return RunSupervisor(self).supervise_next(owner=owner,lease_ttl=lease_ttl,timeout=timeout)
+
+    def run_supervisor(self):
+        return _shared_run_supervisor(self)
+
+    def start_run_supervisor(self):
+        sup=_shared_run_supervisor(self)
+        sup.start()
+        return sup
+
+    def stop_run_supervisor(self,timeout=20.0):
+        sup=self.__dict__.get("_r45_run_supervisor")
+        if sup is not None:
+            return sup.stop(timeout=timeout)
+        return True
+
+    def reap_orphans(self):
+        return _reap_verified_dead_orphans(self)
+
+    def reconcile_project_runs(self):
+        self.store.reconcile()
+        return self.reap_orphans()
+
+    # Python-only controlled fault-injection test harness hook; NEVER called by HTTP routes.
+    def _set_test_faults(self,run_id,faults):
+        return _set_test_faults(self,run_id,faults)
+
 
 PREFLIGHT_VERSION="r45-plan-preflight-v1"
 PREFLIGHT_SCOPE="STUDIO_PLAN_PREFLIGHT"
@@ -632,7 +711,7 @@ def _field(name,state,reasons=(),reason=None,correction=None,notes=(),blocking=T
           "reason":reason if reason else ("; ".join(reasons) if reasons else ""),
           "correction":correction,"suggestion":correction,
           "blocking":bool(blocking and state=="HOLD")}
-    item.update(extra)
+    item.update({k:_jsonable(v) for k,v in extra.items()})
     return item
 
 
@@ -1443,10 +1522,10 @@ def evaluate_plan_preflight(plan=None,*,project_id=None,model_path=None,template
               "tokenizer_files_digest":snapshot.get("tokenizer_digest"),
               "environment_digest":env_block["environment_digest"]}
     receipt={
-        "scope":PREFLIGHT_SCOPE,"version":PREFLIGHT_VERSION,"state":state,"plannable":state=="PLANNABLE",
+        "scope":PREFLIGHT_SCOPE,"preflight_version":PREFLIGHT_VERSION,"state":state,"plannable":state=="PLANNABLE",
         "plan_digest":n["plan_digest"],"plan_digest_basis":n["plan_digest_basis"],"plan_summary":n["summary"],
         "project_id":project_id,"plan_project":n["plan_project"],
-        "template_id":n["template_id"],"version":n["template_version"],
+        "template_id":n["template_id"],"version":n["template_version"],"template_version":n["template_version"],
         "snapshot_digest":n["snapshot_digest"],
         "fields":fields,"blocking_fields":blocking_fields,"reasons":all_reasons,
         "field_errors":_collect_field_errors(fields,n["config_errors"]),
@@ -1470,6 +1549,12 @@ def evaluate_plan_preflight(plan=None,*,project_id=None,model_path=None,template
         "acquisition_policy":"NEVER","auto_download":False,"auto_install":False,
         "paid_calls":"NONE","arbitrary_backend_execution":False,
     }
+    # Sanitize non-finite floats (e.g. NaN overrides) in place before hashing so an
+    # invalid numeric input yields a structured HOLD receipt, never a JSON ValueError.
+    cleaned=_jsonable(receipt)
+    receipt.clear()
+    receipt.update(cleaned)
+    fields=receipt["fields"]
     candidate_digest=digest(receipt)
     if expected_preflight_digest is not None and expected_preflight_digest!=candidate_digest:
         fields["preflight"]=_field("preflight","HOLD",["PREFLIGHT_DIGEST_MISMATCH"],
@@ -1480,9 +1565,9 @@ def evaluate_plan_preflight(plan=None,*,project_id=None,model_path=None,template
         receipt["blocking_fields"]=sorted(k for k,f in fields.items() if f["state"]=="HOLD")
         receipt["state"]="HOLD";receipt["plannable"]=False
         receipt["reasons"]=list(dict.fromkeys(code for k in receipt["blocking_fields"] for code in fields[k]["reasons"]))
-        receipt["field_errors"]=_collect_field_errors(fields,n["config_errors"])
+        receipt["field_errors"]=_jsonable(_collect_field_errors(fields,n["config_errors"]))
         receipt["fresh_preflight_required"]=True
-    receipt["preflight_digest"]=digest(receipt)
+    receipt["preflight_digest"]=digest(_jsonable(receipt))
     return receipt
 
 
@@ -1505,10 +1590,16 @@ def evaluate_preflight_freshness(receipt,*,plan=None,project_id=None,model_path=
         return {"valid":False,"state":"INVALID_RECEIPT","fresh_preflight_required":True,
                 "requires_reconfirmation":True,"reasons":["INVALID_PREFLIGHT_RECEIPT"],
                 "receipt_digest_valid":False,"runnable":False,"verified_runnable":False,"training_authorized":False}
-    recomputed=digest({k:v for k,v in receipt.items() if k!="preflight_digest"})
+    recomputed=digest(_jsonable({k:v for k,v in receipt.items() if k!="preflight_digest"}))
     digest_ok=recomputed==receipt.get("preflight_digest")
     if not digest_ok:
         reasons.append("PREFLIGHT_RECEIPT_TAMPERED");changed_fields.append("receipt")
+    if receipt.get("preflight_version")!=PREFLIGHT_VERSION:
+        reasons.append("PREFLIGHT_VERSION_MISMATCH")
+        if "preflight_version" not in changed_fields:changed_fields.append("preflight_version")
+    if project_id is not None and receipt.get("project_id")!=project_id:
+        reasons.append("PROJECT_ID_MISMATCH")
+        if "project_id" not in changed_fields:changed_fields.append("project_id")
     if receipt.get("state")!="PLANNABLE" or receipt.get("plannable") is not True:
         reasons.append("PREFLIGHT_RECEIPT_NOT_PLANNABLE");changed_fields.append("state")
 
@@ -1538,7 +1629,15 @@ def evaluate_preflight_freshness(receipt,*,plan=None,project_id=None,model_path=
     # Model file byte / layout / tokenizer changes.
     model_changed=False;model_layout_changed=False;tokenizer_changed=False;changed_files=None
     mpath=model_path or bindings.get("model_path") or (receipt.get("model") or {}).get("path")
-    if mpath is not None and bindings.get("model_content_digest"):
+    expected_content=bindings.get("model_content_digest")
+    content_ok=isinstance(expected_content,str) and len(expected_content)==64 and all(c in "0123456789abcdef" for c in expected_content)
+    path_ok=isinstance(mpath,str) and bool(mpath.strip())
+    if not content_ok or not path_ok:
+        # Never skip model recheck silently: missing expected digest or path fails closed.
+        model_changed=True
+        if "MODEL_CONTENT_DIGEST_MISSING" not in reasons:reasons.append("MODEL_CONTENT_DIGEST_MISSING")
+        if "model.files" not in changed_fields:changed_fields.append("model.files")
+    else:
         try:
             approved=str(path_guard(mpath)) if path_guard is not None else str(Path(mpath).expanduser().resolve())
             snap=model_file_snapshot(approved)
@@ -1685,6 +1784,28 @@ def _studio_foreign_dataset_versions(db_path,project_id,candidates):
     return foreign
 
 
+def _studio_foreign_artifact_ids(db_path,project_id,candidates):
+    """ArtifactRegistry asset_id ownership check against artifacts(project,id,record)."""
+    import sqlite3
+    db_path=Path(db_path)
+    if not candidates or not db_path.is_file():return set()
+    foreign=set()
+    values=sorted(candidates)
+    uri=db_path.resolve().as_uri()+"?mode=ro"
+    db=sqlite3.connect(uri,uri=True,timeout=10)
+    try:
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "artifacts" not in tables:return foreign
+        for start in range(0,len(values),200):
+            chunk=values[start:start+200]
+            marks=",".join("?" for _ in chunk)
+            for row in db.execute(f"SELECT id,project FROM artifacts WHERE id IN ({marks})",chunk):
+                if row[1]!=project_id:foreign.add(row[0])
+    finally:
+        db.close()
+    return foreign
+
+
 def _studio_validate_bindings(service,project_id,*,model_ref=None,data_refs=None):
     from ..contracts.recipe import FieldError
     if _has_foreign_project(model_ref,project_id):
@@ -1695,8 +1816,2586 @@ def _studio_validate_bindings(service,project_id,*,model_ref=None,data_refs=None
                          code="CROSS_PROJECT_RESOURCE",allowed=[project_id])
     _studio_check_binding_claims(model_ref,"model_ref")
     _studio_check_binding_claims(data_refs,"data_refs")
+    model_strings=set()
+    _studio_binding_strings(model_ref,model_strings)
+    if _studio_foreign_artifact_ids(Path(service.root)/"artifact-index.sqlite3",project_id,model_strings):
+        raise FieldError("model_ref","model asset belongs to another project",None,
+                         code="CROSS_PROJECT_MODEL_REFERENCE",allowed=[project_id])
     strings=set()
     _studio_binding_strings(data_refs,strings)
     if _studio_foreign_dataset_versions(Path(service.root)/"dataset-registry.sqlite3",project_id,strings):
         raise FieldError("data_refs","dataset version belongs to another project",None,
                          code="CROSS_PROJECT_DATA_REFERENCE",allowed=[project_id])
+
+
+# ======================================================================
+# R4.5 T03A candidate run service, real Popen worker supervisor & recovery.
+# Additive module-level implementation used by ApplicationService wrappers.
+# Candidate-only: never enables workspace runs capability or training authority.
+# ======================================================================
+
+import ctypes
+import hashlib
+import os
+import re
+import shutil
+import signal
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from contextlib import contextmanager
+from dataclasses import asdict, fields as dc_fields, is_dataclass
+from pathlib import Path, PurePosixPath
+
+from ..contracts import (
+    ModelRef, ModelArtifact, DatasetManifest, EvaluationProtocol, SelectionReceipt,
+    TeacherQualificationReceipt, MatchedBudgetPlan, RunSpec, StageReceipt,
+    EvaluationReport, GeneratedDataset, TrainingReceipt, ComparisonReport, ExportReceipt,
+    RecipeDefinition, teacher_assisted_lora, canonical, digest, loads, require, record_identity,
+)
+from .engine import CompletedStage, StageResult, Value, run_graph
+from .state import StateConflict, StateStore, load_checkpoint, save_checkpoint
+
+RUN_SERVICE_VERSION = "r45-t03a-run-service-v1"
+PREFLIGHT_ISSUANCE_DB = "run-preflights.sqlite3"
+TEST_PREFLIGHT_SCOPE = "R45_CONTROLLED_TEST_PLAN_PREFLIGHT"
+HTTP_RUN_KINDS = frozenset({"fixture", "df13"})
+RUN_KINDS = frozenset({"fixture", "df13", "studio", "test_worker"})
+_TERMINAL_PAYLOAD_KEYS = (
+    "run_id", "plan_id", "generation", "status", "exit_code", "step",
+    "supervised_tokens", "stages", "checkpoint", "checkpoint_digest",
+)
+_WORKER_SPEC_KEYS = {
+    "version", "root", "approved_roots", "run_id", "plan_id", "project_id",
+    "owner", "generation", "lease_ttl",
+}
+_TEST_FAULT_KEYS = frozenset({
+    "block_stage", "kill_stage", "kill_step", "kill_after_step",
+    "exit_zero_without_terminal", "half_write_on_stage",
+})
+_RECORD_TYPES = {c.__name__: c for c in (
+    ModelRef, ModelArtifact, DatasetManifest, EvaluationProtocol, SelectionReceipt,
+    TeacherQualificationReceipt, MatchedBudgetPlan, EvaluationReport, GeneratedDataset,
+    TrainingReceipt, ComparisonReport, ExportReceipt,
+)}
+_FLAT_PAYLOAD_TYPES = {
+    "ModelRef": ModelRef, "ModelArtifact": ModelArtifact, "DatasetManifest": DatasetManifest,
+    "MatchedBudgetPlan": MatchedBudgetPlan, "TrainingReceipt": TrainingReceipt,
+    "SelectionReceipt": SelectionReceipt, "EvaluationReport": EvaluationReport,
+    "TeacherQualificationReceipt": TeacherQualificationReceipt, "ComparisonReport": ComparisonReport,
+    "ExportReceipt": ExportReceipt, "GeneratedDataset": GeneratedDataset,
+    "EvaluationProtocol": EvaluationProtocol,
+}
+_SUPERVISOR_INIT_LOCK = threading.Lock()
+
+
+def _is_hex64(value):
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
+def _sha256_hex(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _pid_alive(pid):
+    """Cross-platform process liveness check (never signals a process to test it)."""
+    if type(pid) is not int or pid <= 0:
+        return False
+    if os.name == "nt":
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+        k.OpenProcess.restype = ctypes.c_void_p
+        k.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+        k.GetExitCodeProcess.restype = ctypes.c_int
+        k.CloseHandle.argtypes = [ctypes.c_void_p]
+        k.CloseHandle.restype = ctypes.c_int
+        handle = k.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong(0)
+            if not k.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == 259  # STILL_ACTIVE
+        finally:
+            k.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def _crash_process(exit_code=137):
+    """Abrupt worker self-termination for controlled fault tests (no atexit/finally cleanup)."""
+    code = int(exit_code) & 0xFF
+    if os.name == "nt":
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.ExitProcess.argtypes = [ctypes.c_uint32]
+        k.ExitProcess(code)
+    else:
+        os.kill(os.getpid(), signal.SIGKILL)
+        os._exit(128 + code)
+
+
+class _WorkerCancelled(Exception):
+    pass
+
+
+class _WorkerTerminated(BaseException):
+    pass
+
+
+# ----- Windows-safe atomic file publication -----
+
+def _atomic_write_bytes(path, data, *, exclusive=False):
+    """Write+fsync a temp sibling then publish atomically (hard-link exclusive or os.replace)."""
+    require(type(data) is bytes, "atomic write requires bytes")
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp-write-", dir=str(path.parent))
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if exclusive:
+            linked = False
+            for attempt in range(15):
+                try:
+                    os.link(tmp, path)
+                    linked = True
+                    break
+                except FileExistsError:
+                    raise
+                except PermissionError:
+                    time.sleep(min(0.02 * (attempt + 1), 0.1))
+                except OSError:
+                    break
+            if not linked and not path.exists():
+                # Fallback for filesystems without hard-link support; exclusive 'xb' create.
+                try:
+                    with path.open("xb") as out:
+                        out.write(data)
+                        out.flush()
+                        os.fsync(out.fileno())
+                except FileExistsError:
+                    raise
+        else:
+            for attempt in range(25):
+                try:
+                    os.replace(tmp, path)
+                    break
+                except PermissionError:
+                    if attempt == 24:
+                        raise
+                    time.sleep(min(0.02 * (attempt + 1), 0.2))
+    finally:
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
+    return path
+
+
+def _atomic_write_json(path, obj, *, exclusive=False):
+    clean = _jsonable(obj)
+    raw = canonical(clean)
+    _atomic_write_bytes(path, raw, exclusive=exclusive)
+    return clean
+
+
+def _read_canonical_json(path, *, max_bytes=8 * 1024 * 1024, inside=None):
+    p = Path(path)
+    require(p.is_file() and not p.is_symlink(), "JSON file missing or unsupported: " + p.name)
+    if inside is not None:
+        require(p.resolve().is_relative_to(Path(inside).resolve()), "JSON file escapes allowed root")
+    size = p.stat().st_size
+    require(0 < size <= max_bytes, "invalid JSON file size: " + p.name)
+    raw = p.read_bytes()
+    obj = loads(raw.decode("utf-8"))
+    require(type(obj) is dict and canonical(obj) == raw, "non-canonical JSON file: " + p.name)
+    return obj
+
+
+# ----- Server-side preflight issuance store (SQLite; never trusts client bodies) -----
+
+def _preflight_connect(service):
+    db_path = Path(service.root) / PREFLIGHT_ISSUANCE_DB
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(db_path, timeout=10, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA busy_timeout=10000")
+    db.execute("""CREATE TABLE IF NOT EXISTS preflight_issuances (
+        preflight_digest TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        plan_digest TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        receipt_json TEXT NOT NULL,
+        binding_json TEXT NOT NULL,
+        binding_digest TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )""")
+    return db
+
+
+@contextmanager
+def _preflight_tx(service):
+    db = _preflight_connect(service)
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+    finally:
+        db.close()
+
+
+def _persist_issued_preflight(service, project_id, receipt, binding):
+    require(isinstance(receipt, dict) and _is_hex64(receipt.get("preflight_digest"))
+            and _is_hex64(receipt.get("plan_digest")), "issued preflight receipt malformed")
+    if receipt.get("project_id") is not None:
+        require(receipt.get("project_id") == project_id, "issued preflight project mismatch")
+    receipt_clean = _jsonable(receipt)
+    binding_clean = _jsonable(binding)
+    receipt_json = canonical(receipt_clean).decode("utf-8")
+    binding_json = canonical(binding_clean).decode("utf-8")
+    binding_digest = digest(binding_clean)
+    kind = str(binding_clean.get("kind") or "studio")
+    with _preflight_tx(service) as db:
+        db.execute(
+            "INSERT OR IGNORE INTO preflight_issuances"
+            "(preflight_digest,project_id,plan_digest,kind,receipt_json,binding_json,binding_digest,created_at)"
+            " VALUES(?,?,?,?,?,?,?,?)",
+            (receipt_clean["preflight_digest"], project_id, receipt_clean["plan_digest"], kind,
+             receipt_json, binding_json, binding_digest, time.time()))
+        row = db.execute("SELECT * FROM preflight_issuances WHERE preflight_digest=?",
+                         (receipt_clean["preflight_digest"],)).fetchone()
+        require(row is not None and row["receipt_json"] == receipt_json
+                and row["project_id"] == project_id and row["binding_json"] == binding_json
+                and row["binding_digest"] == binding_digest,
+                "preflight issuance collision or conflict")
+    return receipt
+
+
+def _load_issued_preflight(service, preflight_digest):
+    if not _is_hex64(preflight_digest):
+        raise ValueError("expected_preflight_digest must be a 64-hex digest")
+    db = _preflight_connect(service)
+    try:
+        row = db.execute("SELECT * FROM preflight_issuances WHERE preflight_digest=?",
+                         (preflight_digest,)).fetchone()
+    finally:
+        db.close()
+    if row is None:
+        raise StateConflict("preflight_digest was not issued by this server; run plan preflight first")
+    row = dict(row)
+    try:
+        receipt = loads(row["receipt_json"])
+        binding = loads(row["binding_json"])
+    except Exception:
+        raise StateConflict("server preflight issuance record corrupt") from None
+    require(canonical(receipt).decode("utf-8") == row["receipt_json"], "stored preflight non-canonical")
+    require(canonical(binding).decode("utf-8") == row["binding_json"], "stored binding non-canonical")
+    self_digest = digest(_jsonable({k: v for k, v in receipt.items() if k != "preflight_digest"}))
+    if not (receipt.get("preflight_digest") == preflight_digest and self_digest == preflight_digest
+            and receipt.get("project_id") == row["project_id"]
+            and receipt.get("plan_digest") == row["plan_digest"]
+            and binding.get("plan_digest") == row["plan_digest"]
+            and digest(binding) == row["binding_digest"]):
+        raise StateConflict("server preflight issuance integrity check failed")
+    return {"preflight_digest": preflight_digest, "project_id": row["project_id"],
+            "plan_digest": row["plan_digest"], "kind": row["kind"],
+            "receipt": receipt, "binding": binding, "created_at": row["created_at"]}
+
+
+def _finalize_preflight_digest(receipt):
+    body = _jsonable({k: v for k, v in receipt.items() if k != "preflight_digest"})
+    body["preflight_digest"] = digest(body)
+    return body
+
+
+# ----- Payload codec (explicit allowlist types; never dynamic imports/pickle) -----
+
+def _encode_payload(value):
+    if value is None or isinstance(value, (str, int, bool)):
+        return value
+    if isinstance(value, float):
+        return _jsonable(value)
+    if isinstance(value, (list, tuple)):
+        return [_encode_payload(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _encode_payload(v) for k, v in value.items()}
+    from ..data.inventory import DataView
+    if isinstance(value, DataView):
+        return {"__r45_t": "DataView", "manifest": asdict(value.manifest),
+                "source_digest": value.source_digest,
+                "records": [loads(r) for r in value.records_json]}
+    from ..evaluation.directional import Scored
+    if isinstance(value, Scored):
+        return {"__r45_t": "Scored", "receipt": _encode_payload(value.receipt), "report": value.report}
+    from ..adapters.training import TrainingSpec
+    if isinstance(value, TrainingSpec):
+        return {"__r45_t": "TrainingSpec", "fields": {
+            "student": _encode_payload(value.student), "budget": _encode_payload(value.budget),
+            "data": _encode_payload(value.data), "arm": value.arm, "controls_json": value.controls_json,
+            "target_modules": list(value.target_modules), "max_length": value.max_length, "route": value.route}}
+    if is_dataclass(value) and type(value).__name__ in _FLAT_PAYLOAD_TYPES and \
+            type(value) is _FLAT_PAYLOAD_TYPES[type(value).__name__]:
+        return {"__r45_t": type(value).__name__,
+                "fields": {f.name: _encode_payload(getattr(value, f.name)) for f in dc_fields(value)}}
+    raise ValueError("unsupported stage output payload type: " + type(value).__name__)
+
+
+def _decode_payload(value):
+    if isinstance(value, list):
+        return [_decode_payload(v) for v in value]
+    if isinstance(value, dict):
+        tag = value.get("__r45_t")
+        if tag is None:
+            return {k: _decode_payload(v) for k, v in value.items()}
+        if tag == "DataView":
+            from ..data.inventory import DataView
+            m = DatasetManifest(**value["manifest"])
+            return DataView(m, value["source_digest"],
+                            tuple(canonical(r).decode() for r in value["records"]))
+        if tag == "Scored":
+            from ..evaluation.directional import Scored
+            rec = _decode_payload(value["receipt"])
+            raw_report = canonical(value["report"]).decode("utf-8")
+            return Scored(rec, raw_report)
+        if tag == "TrainingSpec":
+            from ..adapters.training import TrainingSpec
+            f = value["fields"]
+            return TrainingSpec(_decode_payload(f["student"]), _decode_payload(f["budget"]),
+                                _decode_payload(f["data"]), f["arm"], f["controls_json"],
+                                tuple(f["target_modules"]), f["max_length"], f["route"])
+        cls = _FLAT_PAYLOAD_TYPES.get(tag)
+        require(cls is not None, "unsupported payload type tag")
+        return cls(**{k: _decode_payload(v) for k, v in value["fields"].items()})
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    raise ValueError("unsupported decoded payload value")
+
+
+# ----- Stage artifact + receipt publication and verification -----
+
+def _write_exclusive_bytes(path, data):
+    _atomic_write_bytes(path, data, exclusive=True)
+
+
+def _commit_stage(store, run_dir, plan, run_id, owner, generation, sid, input_digest,
+                  version, upstream, identities, result):
+    """Persist one immutable stage artifact then commit its SQLite stage receipt.
+
+    Skipped stages never call this function; artifact path is attempt-scoped and
+    exclusively created so uncommitted leftovers from a killed attempt never collide
+    and a committed stage file is never rewritten.
+    """
+    run_dir = Path(run_dir)
+    evidence = _jsonable(result.evidence)
+    outputs = {k: asdict(v.record) for k, v in result.outputs.items()}
+    payloads = {k: _encode_payload(v.payload) for k, v in result.outputs.items()}
+    record_types = {k: type(v.record).__name__ for k, v in result.outputs.items()}
+    body = {
+        "format": "r45-stage-artifact-v1", "plan_id": plan.identity, "namespace": plan.namespace,
+        "stage_id": sid, "input_digest": input_digest, "adapter_version": version,
+        "upstream": list(upstream), "output_identities": dict(identities),
+        "outputs": outputs, "record_types": record_types, "payloads": payloads, "evidence": evidence,
+    }
+    for k, v in result.outputs.items():
+        require(record_identity(v.record) == identities[k], "persist identity mismatch")
+    raw = canonical(body)
+    path = run_dir / "stages" / ("attempt-%d" % generation) / (sid + ".json")
+    _write_exclusive_bytes(path, raw)
+    sha = _sha256_hex(raw)
+    sr = StageReceipt(plan.identity, plan.namespace, sid, input_digest, version,
+                      tuple(upstream), (sha,), "COMPLETE")
+    step = evidence.get("step") if type(evidence.get("step")) is int else None
+    tokens = evidence.get("supervised_tokens") if type(evidence.get("supervised_tokens")) is int else None
+    stored = {
+        "path": path.relative_to(run_dir).as_posix(), "sha256": sha, "bytes": len(raw),
+        "input_digest": input_digest, "identities": body["output_identities"],
+        "adapter_version": version, "upstream": list(upstream),
+        "stage_receipt": asdict(sr), "receipt_digest": sr.identity,
+        "evidence": evidence, "step": step, "supervised_tokens": tokens,
+    }
+
+    def verify(entry):
+        return _verify_stage_entry(run_dir, plan.identity, sid, entry)
+
+    store.stage(run_id, owner, generation, sid, stored, verify_artifact=verify,
+                expected_plan_id=plan.identity)
+    return sr.identity, stored, raw
+
+
+def _verify_stage_entry(run_dir, plan_id, sid, entry):
+    try:
+        if type(entry) is not dict or type(entry.get("path")) is not str or type(entry.get("sha256")) is not str:
+            return False
+        if type(entry.get("bytes")) is not int or entry["bytes"] <= 0:
+            return False
+        pure = PurePosixPath(entry["path"])
+        if pure.is_absolute() or ".." in pure.parts or "\\" in entry["path"] or str(pure) != entry["path"]:
+            return False
+        run_dir = Path(run_dir).resolve()
+        p = (run_dir / PurePosixPath(entry["path"])).resolve()
+        if not p.is_relative_to(run_dir) or not p.is_file() or p.is_symlink():
+            return False
+        raw = p.read_bytes()
+        if len(raw) != entry["bytes"] or hashlib.sha256(raw).hexdigest() != entry["sha256"]:
+            return False
+        body = loads(raw.decode("utf-8"))
+        if canonical(body) != raw or type(body) is not dict:
+            return False
+        if body.get("format") != "r45-stage-artifact-v1" or body.get("plan_id") != plan_id:
+            return False
+        if body.get("stage_id") != sid or body.get("input_digest") != entry.get("input_digest"):
+            return False
+        if body.get("output_identities") != entry.get("identities"):
+            return False
+        if body.get("evidence") != entry.get("evidence") or body.get("adapter_version") != entry.get("adapter_version"):
+            return False
+        if list(body.get("upstream") or []) != list(entry.get("upstream") or []):
+            return False
+        sr = entry.get("stage_receipt")
+        if type(sr) is not dict or sr.get("status") != "COMPLETE" or sr.get("run_digest") != plan_id:
+            return False
+        if sr.get("stage_id") != sid or sr.get("stage_input_digest") != entry["input_digest"]:
+            return False
+        if sr.get("adapter_version") != entry["adapter_version"] or sr.get("namespace") != body.get("namespace"):
+            return False
+        if tuple(sr.get("artifact_digests") or ()) != (entry["sha256"],):
+            return False
+        if list(sr.get("upstream_receipt_digests") or ()) != list(entry.get("upstream") or ()):
+            return False
+        typed_sr = StageReceipt(sr["run_digest"], sr["namespace"], sr["stage_id"], sr["stage_input_digest"],
+                                sr["adapter_version"], tuple(sr["upstream_receipt_digests"]),
+                                tuple(sr["artifact_digests"]), sr["status"])
+        if typed_sr.identity != entry.get("receipt_digest"):
+            return False
+        if entry.get("step") != (body["evidence"].get("step")) or \
+                entry.get("supervised_tokens") != body["evidence"].get("supervised_tokens"):
+            return False
+        return True
+    except Exception:
+        return False
+
+
+def _construct_record(cls, data):
+    from typing import get_type_hints
+    require(type(data) is dict, "record fields must be dict")
+    hints = get_type_hints(cls)
+    kwargs = {}
+    allowed_types = tuple(_RECORD_TYPES.values())
+    for f in dc_fields(cls):
+        val = data[f.name]
+        ft = hints.get(f.name)
+        if isinstance(ft, type) and ft in allowed_types and isinstance(val, dict):
+            kwargs[f.name] = _construct_record(ft, val)
+        else:
+            kwargs[f.name] = val
+    return cls(**kwargs)
+
+
+def _restore_stage(run_dir, plan, sid, entry):
+    p = Path(run_dir) / PurePosixPath(entry["path"])
+    raw = p.read_bytes()
+    body = loads(raw.decode("utf-8"))
+    require(canonical(body) == raw and body["plan_id"] == plan.identity and body["stage_id"] == sid,
+            "stage artifact changed before restore")
+    outputs = {}
+    for name, raw_rec in body["outputs"].items():
+        cls = _RECORD_TYPES.get(body["record_types"].get(name))
+        require(cls is not None, "unknown stage output record type")
+        rec = _construct_record(cls, raw_rec)
+        require(record_identity(rec) == entry["identities"][name], "restored output identity drift")
+        outputs[name] = Value(rec, _decode_payload(body["payloads"][name]))
+    return CompletedStage(entry["input_digest"], entry["receipt_digest"],
+                          StageResult(outputs, entry["evidence"]))
+
+
+def _stage_skip_callbacks(store, run_dir, plan):
+    def verify_completed(sid, entry):
+        return _verify_stage_entry(run_dir, plan.identity, sid, entry)
+
+    def restore(sid, entry):
+        return _restore_stage(run_dir, plan, sid, entry)
+
+    return verify_completed, restore
+
+
+# ----- Atomic run checkpoints and native checkpoint cross-verification -----
+
+def _save_checkpoint_robust(directory, record, files):
+    """Call state.save_checkpoint with bounded retry for transient Windows AV locks.
+
+    Never overwrites an existing checkpoint directory; failed staging dirs created by
+    our own attempt are removed before retrying.
+    """
+    directory = Path(directory)
+    for attempt in range(30):
+        before = set(directory.parent.glob(".staging-" + directory.name + "-*")) if directory.parent.exists() else set()
+        try:
+            return save_checkpoint(directory, record, files=files)
+        except PermissionError:
+            after = set(directory.parent.glob(".staging-" + directory.name + "-*"))
+            for stale in after - before:
+                shutil.rmtree(stale, ignore_errors=True)
+            time.sleep(min(0.02 * (attempt + 1), 0.2))
+    return save_checkpoint(directory, record, files=files)
+
+
+def _checkpoint_components(*, step, base_digest, data_digest, adapter_version, device_label, role="FIT"):
+    h = digest({"checkpoint_step": step, "base": base_digest, "data": data_digest})
+    return {
+        "model": {"base_digest": base_digest, "state_digest": h},
+        "data": {"manifest_digest": data_digest, "role": role},
+        "backend": {"version": adapter_version, "device": device_label},
+        "optimizer": {"step": step, "state_digest": digest({"optim": step, "h": h})},
+        "scheduler": {"last_epoch": step, "state_digest": digest({"sched": step, "h": h})},
+        "rng": {"state_digest": digest({"rng": step, "h": h})},
+        "sampler": {"consumed_samples": step, "cursor": step, "position_digest": h},
+    }
+
+
+def _publish_run_checkpoint(run_dir, plan, submission, *, scope, stage_id, step, supervised_tokens,
+                            files=None, components=None, extra_components=None):
+    """Atomically publish an immutable state.py checkpoint and update latest pointer."""
+    run_dir = Path(run_dir)
+    row = StateStore(run_dir.parent.parent / "workspace.sqlite3").run(submission["run_id"])
+    committed_ids = [s["stage_id"] for s in row["stages"]]
+    committed_digests = {s["stage_id"]: s["receipt"]["receipt_digest"] for s in row["stages"]}
+    meta = {
+        "run_id": submission["run_id"], "plan_id": plan.identity, "scope": scope,
+        "stage_id": stage_id, "step": step, "supervised_tokens": supervised_tokens,
+        "committed_stage_ids": committed_ids,
+    }
+    payload_files = {"checkpoint_meta.json": canonical(meta)}
+    if files:
+        for rel, data in files.items():
+            payload_files[rel] = data
+    if components is None:
+        components = _checkpoint_components(
+            step=step,
+            base_digest=(extra_components or {}).get("base_digest") or ("0" * 64),
+            data_digest=(extra_components or {}).get("data_digest") or ("0" * 64),
+            adapter_version=(extra_components or {}).get("adapter_version") or RUN_SERVICE_VERSION,
+            device_label=(extra_components or {}).get("device") or "cpu",
+            role=(extra_components or {}).get("role") or "FIT")
+    else:
+        components = {k: dict(v) for k, v in components.items()}
+    for k, v in (extra_components or {}).items():
+        if k in components and isinstance(components[k], dict) and isinstance(v, dict):
+            components[k].update(v)
+    record = {"plan_id": plan.identity, "step": int(step), "supervised_tokens": int(supervised_tokens),
+              "components": components}
+    name = "ckpt-%s-%d-%s" % (scope.replace("_", "-"), int(step), uuid.uuid4().hex[:12])
+    ckpt_dir = run_dir / "checkpoints" / name
+    manifest = _save_checkpoint_robust(ckpt_dir, record, files=payload_files)
+    rel = ckpt_dir.relative_to(run_dir).as_posix()
+    pointer = {
+        "directory": name, "relative_path": rel, "manifest_digest": digest(manifest),
+        "scope": scope, "stage_id": stage_id, "step": int(step),
+        "supervised_tokens": int(supervised_tokens),
+        "committed_stage_ids": committed_ids, "committed_receipt_digests": committed_digests,
+        "kind": submission["kind"],
+    }
+    _atomic_write_json(run_dir / "checkpoints" / "latest.json", pointer)
+    if scope == "training_step" and stage_id is not None:
+        _atomic_write_json(run_dir / "checkpoints" / ("stage-" + stage_id + ".json"), pointer)
+    return rel, manifest
+
+
+def _load_verified_pointer(run_dir, plan_id, pointer_name="latest.json", *, stage_id=None, scope=None):
+    run_dir = Path(run_dir)
+    ckpt_root = (run_dir / "checkpoints").resolve()
+    pointer = _read_canonical_json(run_dir / "checkpoints" / pointer_name, max_bytes=65536, inside=ckpt_root)
+    name = pointer.get("directory")
+    require(isinstance(name, str) and name and "/" not in name and "\\" not in name and ".." not in name
+            and not name.startswith(".staging-"), "invalid checkpoint directory name")
+    require((ckpt_root / name).resolve().parent == ckpt_root, "checkpoint escapes checkpoints root")
+    manifest = load_checkpoint(ckpt_root / name, expected_plan_id=plan_id)
+    require(digest(manifest) == pointer.get("manifest_digest"), "checkpoint manifest digest mismatch")
+    require(manifest["step"] == pointer.get("step") and
+            manifest["supervised_tokens"] == pointer.get("supervised_tokens"),
+            "checkpoint counters mismatch")
+    if stage_id is not None:
+        require(pointer.get("stage_id") == stage_id, "checkpoint stage mismatch")
+    if scope is not None:
+        require(pointer.get("scope") == scope, "checkpoint scope mismatch")
+    return pointer, manifest, (ckpt_root / name)
+
+
+def _native_checkpoint_verify(directory, *, expected_step, expected_tokens, expected_spec=None):
+    """Verify a sealed native HF/train_cpu checkpoint directory and return marker."""
+    from ..adapters.training import _files
+    d = Path(directory)
+    require(d.is_dir() and not d.is_symlink(), "native checkpoint directory required")
+    marker_path = d / "xmodel-checkpoint.json"
+    require(marker_path.is_file() and not marker_path.is_symlink(), "native checkpoint marker missing")
+    raw = marker_path.read_bytes()
+    marker = loads(raw.decode("utf-8"))
+    canon = canonical(marker)
+    require(raw in (canon, canon + b"\n", canon + b"\r\n"), "native checkpoint marker non-canonical")
+    require(marker.get("step") == expected_step and type(expected_step) is int and
+            marker.get("tokens") == expected_tokens and type(expected_tokens) is int,
+            "native checkpoint counters mismatch")
+    if expected_spec is not None:
+        require(marker.get("spec") == expected_spec, "native checkpoint spec mismatch")
+    require(marker.get("files") == _files(d, exclude=("xmodel-checkpoint.json",)),
+            "native checkpoint payload digest mismatch")
+    state = loads((d / "trainer_state.json").read_text(encoding="utf-8"))
+    require(state.get("global_step") == expected_step, "native trainer_state step mismatch")
+    return marker
+
+
+def _make_run_checkpoint_verifier(service, plan_id, *, expected_plan_id=None):
+    """Server-owned verify_checkpoint callback for StateStore.resume / StateStore.retry."""
+    root = Path(service.root).resolve()
+    effective_plan = expected_plan_id if expected_plan_id is not None else plan_id
+
+    def verify(row):
+        try:
+            if type(row) is not dict or row.get("plan_id") != plan_id:
+                return False
+            if effective_plan != plan_id:
+                return False
+            run_dir = (root / "runs" / row["id"]).resolve()
+            if run_dir.parent != (root / "runs").resolve() or not run_dir.is_dir():
+                return False
+            for s in row.get("stages", []):
+                if not _verify_stage_entry(run_dir, plan_id, s["stage_id"], s["receipt"]):
+                    return False
+            pointer, manifest, ckpt_dir = _load_verified_pointer(run_dir, plan_id)
+            committed_ids = pointer["committed_stage_ids"]
+            if committed_ids != [s["stage_id"] for s in row["stages"][:len(committed_ids)]]:
+                return False
+            for sid in committed_ids:
+                match = next(s for s in row["stages"] if s["stage_id"] == sid)
+                if pointer["committed_receipt_digests"].get(sid) != match["receipt"].get("receipt_digest"):
+                    return False
+            sampler = manifest["components"].get("sampler") or {}
+            if isinstance(sampler.get("updates"), list) and isinstance(sampler.get("tokens_per_step"), list):
+                if sampler["updates"] != list(range(1, manifest["step"] + 1)):
+                    return False
+                if len(sampler["tokens_per_step"]) != manifest["step"] or \
+                        sum(sampler["tokens_per_step"]) != manifest["supervised_tokens"]:
+                    return False
+            backend = manifest["components"].get("backend") or {}
+            native_dir = backend.get("native_checkpoint_dir")
+            if native_dir is not None:
+                nd = Path(native_dir).resolve()
+                if not nd.is_relative_to(run_dir):
+                    return False
+                _native_checkpoint_verify(
+                    nd, expected_step=backend.get("native_step", manifest["step"]),
+                    expected_tokens=backend.get("native_tokens", manifest["supervised_tokens"]),
+                    expected_spec=backend.get("spec_identity"))
+            return True
+        except Exception:
+            return False
+
+    return verify
+
+
+# ----- Native terminal payload & server verifier -----
+
+def _stage_summary_for_terminal(full_row):
+    return [{"stage_id": s["stage_id"], "sha256": s["receipt"]["sha256"],
+             "bytes": s["receipt"]["bytes"], "receipt_digest": s["receipt"]["receipt_digest"]}
+            for s in full_row["stages"]]
+
+
+def _write_native_terminal(store, run_dir, plan, run_id, generation, stage_order):
+    run_dir = Path(run_dir)
+    full = store.run(run_id)
+    require(full["state"] == "RUNNING" and [s["stage_id"] for s in full["stages"]] == list(stage_order),
+            "native terminal requires all stages committed and run still RUNNING")
+    pointer, manifest, ckpt_dir = _load_verified_pointer(run_dir, plan.identity)
+    rel_ckpt = ckpt_dir.relative_to(run_dir).as_posix()
+    payload = {
+        "run_id": run_id, "plan_id": plan.identity, "generation": int(generation),
+        "status": "COMPLETE", "exit_code": 0,
+        "step": manifest["step"], "supervised_tokens": manifest["supervised_tokens"],
+        "stages": _stage_summary_for_terminal(full),
+        "checkpoint": rel_ckpt, "checkpoint_digest": digest(manifest),
+    }
+    raw = canonical(payload)
+    fname = "native-terminal-%d.json" % generation
+    _write_exclusive_bytes(run_dir / fname, raw)
+    receipt = {**payload, "path": fname, "sha256": _sha256_hex(raw), "bytes": len(raw)}
+    _atomic_write_json(run_dir / ("native-terminal-receipt-%d.json" % generation), receipt, exclusive=True)
+    return receipt
+
+
+def _make_terminal_verifier(store, run_dir, plan_id, run_id, owner, generation, stage_order):
+    def verify(nt):
+        try:
+            if type(nt) is not dict:
+                return False
+            expected_name = "native-terminal-%d.json" % generation
+            if nt.get("path") != expected_name or PurePosixPath(expected_name).name != expected_name:
+                return False
+            run_dir_resolved = Path(run_dir).resolve()
+            p = (run_dir_resolved / expected_name).resolve()
+            if not p.is_relative_to(run_dir_resolved) or not p.is_file() or p.is_symlink():
+                return False
+            raw = p.read_bytes()
+            if type(nt.get("bytes")) is not int or len(raw) != nt["bytes"]:
+                return False
+            if hashlib.sha256(raw).hexdigest() != nt.get("sha256"):
+                return False
+            body = loads(raw.decode("utf-8"))
+            if type(body) is not dict or canonical(body) != raw or set(body) != set(_TERMINAL_PAYLOAD_KEYS):
+                return False
+            if any(body[k] != nt.get(k) for k in _TERMINAL_PAYLOAD_KEYS):
+                return False
+            if body["run_id"] != run_id or body["plan_id"] != plan_id or body["generation"] != generation:
+                return False
+            if body["status"] != "COMPLETE" or type(body["exit_code"]) is not int or body["exit_code"] != 0:
+                return False
+            if type(body["step"]) is not int or type(body["supervised_tokens"]) is not int:
+                return False
+            row = store.run(run_id)
+            if row["state"] not in ("RUNNING", "RECOVERY_REQUIRED") or row["owner"] != owner or \
+                    row["generation"] != generation or row["plan_id"] != plan_id:
+                return False
+            if [s["stage_id"] for s in row["stages"]] != list(stage_order):
+                return False
+            if body["stages"] != _stage_summary_for_terminal(row):
+                return False
+            for s in row["stages"]:
+                if not _verify_stage_entry(run_dir_resolved, plan_id, s["stage_id"], s["receipt"]):
+                    return False
+            ckpt_root = (run_dir_resolved / "checkpoints").resolve()
+            ckpt_rel = body["checkpoint"]
+            if type(ckpt_rel) is not str:
+                return False
+            ckpt_path = (run_dir_resolved / PurePosixPath(ckpt_rel)).resolve()
+            if ckpt_path.parent != ckpt_root:
+                return False
+            manifest = load_checkpoint(ckpt_path, expected_plan_id=plan_id)
+            if digest(manifest) != body["checkpoint_digest"] or manifest["step"] != body["step"] or \
+                    manifest["supervised_tokens"] != body["supervised_tokens"]:
+                return False
+            return True
+        except Exception:
+            return False
+
+    return verify
+
+
+# ----- Server-owned plan contexts (fixture / controlled test / DF13) -----
+
+def _make_exact_path_guard(allowed_path):
+    expected = Path(allowed_path).resolve()
+
+    def guard(p):
+        resolved = Path(p).expanduser().resolve()
+        if resolved != expected:
+            raise ValueError("path outside server materialized fixture model")
+        return str(resolved)
+
+    return guard
+
+
+def _materialize_fixture_student(service, student_base, tok, sr):
+    from ..models.inspector import model_file_snapshot
+    root = Path(service.root) / "fixture-models"
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / sr.content_digest
+    if not target.exists():
+        staging = Path(tempfile.mkdtemp(prefix=".staging-student-", dir=str(root)))
+        published = False
+        try:
+            model = student_base()
+            require(_fixture_model_digest(model) == sr.content_digest, "fixture student digest drift")
+            model.save_pretrained(str(staging), safe_serialization=True)
+            tok.save_pretrained(str(staging))
+            for attempt in range(30):
+                try:
+                    os.rename(staging, target)
+                    published = True
+                    break
+                except FileExistsError:
+                    published = True
+                    break
+                except PermissionError:
+                    time.sleep(min(0.02 * (attempt + 1), 0.2))
+            if not published:
+                raise PermissionError("could not publish fixture student directory")
+        finally:
+            if not published or staging.exists():
+                shutil.rmtree(staging, ignore_errors=True)
+    require(target.is_dir() and not target.is_symlink(), "fixture student directory invalid")
+    snapshot = model_file_snapshot(str(target))
+    require(snapshot.get("has_config") and snapshot.get("has_safetensors")
+            and snapshot.get("has_tokenizer_json") and snapshot.get("has_tokenizer_config")
+            and snapshot.get("content_digest"), "materialized fixture student files incomplete")
+    return target, snapshot["content_digest"]
+
+
+def _fixture_model_digest(model):
+    from .fixture import _model_digest
+    return _model_digest(model)
+
+
+def _fixture_context(service, project_id, *, template_id="teacher-assisted-lora", version=None,
+                     overrides=None, selection_id=None, materialize=True):
+    from .fixture import _fixture_inputs, _fixture_data
+    from ..contracts.studio import resolve_template
+    service.store.project(project_id)
+    overrides = {} if overrides is None else overrides
+    require(type(overrides) is dict, "overrides must be a dict")
+    resolved = resolve_template(template_id or "teacher-assisted-lora", overrides, version=version)
+    base_recipe = teacher_assisted_lora()
+    require(resolved.recipe.identity == base_recipe.identity,
+            "fixture kind supports the native teacher-assisted-lora template recipe")
+    recipe = resolved.recipe
+    params = recipe.resolve_parameters(resolved.parameters)
+    overrides_clean = {k: params[k] for k in ("rank", "learning_rate", "max_steps")}
+    teacher, student, student_base, tok, tr, sr, controls, versions, route = _fixture_inputs(
+        params["rank"], params["learning_rate"], params["max_steps"])
+    fit, dev, protocol = _fixture_data(service, selection_id is not None, params["max_new_tokens"])
+    selected = SelectionReceipt("engineering_fixture", tr.content_digest, sr.content_digest,
+                                protocol.protocol_digest, digest({"teacher": route(tr), "student": route(sr)}),
+                                dev.manifest.manifest_digest)
+    definition = loads(recipe.canonical_json)
+    require(len(definition["stages"]) <= 16, "fixture stage limit")
+    if selection_id is not None:
+        confirmed = service.store.confirmed_selection(project_id, selection_id)
+        require(confirmed == selected, "confirmed selection does not match fixture model/data/protocol")
+        require(any(p["type"] == "SelectionReceipt" for p in definition["inputs"].values()),
+                "recipe has no selection input")
+        selected = confirmed
+    inputs = {}
+    for k, p in definition["inputs"].items():
+        t, role, view = p["type"], p.get("role"), p.get("view")
+        if t == "ModelRef":
+            inputs[k] = Value(tr, teacher) if role == "teacher" else Value(sr, student)
+        elif t == "DatasetManifest":
+            if role == "FIT" and view == "FIT_SOURCE_MANIFEST":
+                inputs[k] = Value(fit.manifest, fit)
+            elif role == "DEV_SELECTION" and view == "DEV_SELECTION_EVAL_ONLY":
+                inputs[k] = Value(dev.manifest, dev)
+            else:
+                raise ValueError("fixture does not supply requested data view")
+        elif t == "EvaluationProtocol":
+            inputs[k] = Value(protocol)
+        elif t == "SelectionReceipt":
+            inputs[k] = Value(selected)
+        else:
+            raise ValueError("fixture input unavailable")
+    adapters = {s["capability"]: digest({"runtime": versions, "fixture_adapter": "w01-graph-v2",
+                                         "capability": s["capability"]})
+                for s in definition["stages"]}
+    plan = recipe.build_plan(project_id, "engineering_fixture",
+                             {k: v.record for k, v in inputs.items()}, adapters, params)
+    if materialize:
+        mdir, model_cd = _materialize_fixture_student(service, student_base, tok, sr)
+        mdir_str = str(mdir)
+    else:
+        mdir_str = str(Path(service.root) / "fixture-models" / sr.content_digest)
+        model_cd = None
+    return {
+        "recipe": recipe, "plan": plan, "inputs": inputs, "student_base": student_base, "tok": tok,
+        "tr": tr, "sr": sr, "selected": selected, "controls": controls, "route": route, "params": params,
+        "overrides": overrides_clean, "materialized_model_dir": mdir_str, "model_content_digest": model_cd,
+        "template_id": resolved.snapshot.get("template_id", template_id),
+        "template_version": resolved.snapshot.get("version"),
+        "stage_order": list(recipe.order),
+    }
+
+
+def _apply_fixture_bounds(receipt, params):
+    reasons = []
+    rank, steps, lr, mnt = params.get("rank"), params.get("max_steps"), params.get("learning_rate"), params.get("max_new_tokens")
+    if type(rank) is not int or not 1 <= rank <= 8:
+        reasons.append("FIXTURE_RANK_LIMIT")
+    if type(steps) is not int or not 2 <= steps <= 4:
+        reasons.append("FIXTURE_MAX_STEPS_LIMIT")
+    if isinstance(lr, bool) or not isinstance(lr, (int, float)) or not (0 < lr <= 0.01):
+        reasons.append("FIXTURE_LEARNING_RATE_LIMIT")
+    if type(mnt) is not int or not 2 <= mnt <= 8:
+        reasons.append("FIXTURE_MAX_NEW_TOKENS_LIMIT")
+    fields = {k: dict(v) for k, v in receipt["fields"].items()}
+    fields["fixture.limits"] = _field(
+        "fixture.limits", "PASS" if not reasons else "HOLD", reasons,
+        reason=("; ".join(reasons) if reasons else ""),
+        correction="bounded fixture requires 1<=rank<=8, 2<=max_steps<=4, 0<learning_rate<=0.01, 2<=max_new_tokens<=8"
+        if reasons else None)
+    receipt = dict(receipt)
+    receipt["fields"] = fields
+    if reasons:
+        receipt["state"] = "HOLD"
+        receipt["plannable"] = False
+        receipt["fresh_preflight_required"] = True
+    receipt["blocking_fields"] = sorted(k for k, f in fields.items() if f["state"] == "HOLD")
+    receipt["reasons"] = list(dict.fromkeys(code for k in receipt["blocking_fields"] for code in fields[k]["reasons"]))
+    receipt["field_errors"] = _collect_field_errors(fields, [])
+    return _finalize_preflight_digest(receipt)
+
+
+def _evaluate_fixture_preflight(service, project_id, ctx, *, environment=None, expected_plan_digest=None):
+    receipt = evaluate_plan_preflight(
+        ctx["plan"], project_id=project_id, model_path=ctx["materialized_model_dir"],
+        dtype="float32", route=PREFLIGHT_CPU_ROUTE, environment=environment,
+        output_dir=str(service.root), path_guard=_make_exact_path_guard(ctx["materialized_model_dir"]),
+        namespace="engineering_fixture", expected_plan_digest=expected_plan_digest)
+    return _apply_fixture_bounds(receipt, ctx["params"])
+
+
+_TEST_CAP = "evaluation.generate_score"
+_TEST_STAGE_IDS = ("stage_a", "stage_b", "stage_c")
+
+
+def _test_recipe():
+    stages = []
+    for i, sid in enumerate(_TEST_STAGE_IDS):
+        stages.append({
+            "id": sid, "capability": _TEST_CAP, "tool_group": "METRIC",
+            "inputs": {"model": "input.student", "data": "input.dev", "protocol": "input.evaluation_protocol"},
+            "outputs": {"report": "EvaluationReport"},
+            "parameters": {"max_new_tokens": "param.tokens_" + sid[-1]},
+        })
+    raw = {
+        "schema_version": 1, "recipe_id": "r45-controlled-recovery-worker", "revision": "1.0.0",
+        "title": "R4.5 controlled recovery test worker (fault injection, not training)",
+        "objective": "domain_specialization", "method_refs": [],
+        "inputs": {
+            "student": {"type": "ModelRef", "role": "student"},
+            "dev": {"type": "DatasetManifest", "role": "DEV_SELECTION", "view": "DEV_SELECTION_EVAL_ONLY"},
+            "evaluation_protocol": {"type": "EvaluationProtocol"},
+        },
+        "parameters": {
+            "tokens_a": {"type": "integer", "default": 2, "minimum": 1, "maximum": 1000000},
+            "tokens_b": {"type": "integer", "default": 3, "minimum": 1, "maximum": 1000000},
+            "tokens_c": {"type": "integer", "default": 4, "minimum": 1, "maximum": 1000000},
+        },
+        "stages": stages,
+        "execution": {
+            "gpu_policy": "serial_resource_admission", "acquisition_policy": "NEVER",
+            "on_error": "stop_affected_dependents", "approval": "explicit_run",
+            "resume": "verified_stage_or_native_checkpoint",
+        },
+        "status": "CONTRACT_VALIDATED_NOT_EXECUTABLE",
+    }
+    return RecipeDefinition.from_json(canonical(raw).decode())
+
+
+def _clean_test_config(test_config):
+    require(type(test_config) is dict, "test_config must be a dict")
+    require(set(test_config) <= {"stage_steps", "step_tokens"}, "unsupported test_config fields")
+    stage_steps = test_config.get("stage_steps") or {"stage_a": 2, "stage_b": 4, "stage_c": 6}
+    require(type(stage_steps) is dict and set(stage_steps) == set(_TEST_STAGE_IDS), "stage_steps keys mismatch")
+    clean_steps = {}
+    prev = 0
+    for sid in _TEST_STAGE_IDS:
+        v = stage_steps[sid]
+        require(type(v) is int and prev < v <= 2000, "stage_steps must be strictly increasing positive ints <=2000")
+        clean_steps[sid] = v
+        prev = v
+    raw_tokens = test_config.get("step_tokens")
+    if raw_tokens is None:
+        clean_tokens = {str(i): 11 + (i % 7) for i in range(1, prev + 1)}
+    else:
+        require(type(raw_tokens) is dict, "step_tokens must be a dict")
+        try:
+            clean_tokens = {str(int(k)): v for k, v in raw_tokens.items()}
+        except Exception:
+            raise ValueError("step_tokens keys must be integer step numbers") from None
+        require(set(clean_tokens) == {str(i) for i in range(1, prev + 1)}, "step_tokens must cover 1..max step exactly")
+        for k, v in clean_tokens.items():
+            require(type(v) is int and 1 <= v <= 10 ** 8, "step_tokens values must be positive ints")
+    return {"stage_steps": clean_steps, "step_tokens": clean_tokens}
+
+
+def _test_context(service, project_id, *, test_config, params_override=None):
+    service.store.project(project_id)
+    recipe = _test_recipe()
+    cfg = _clean_test_config(test_config)
+    params = recipe.resolve_parameters(params_override or {})
+    records = {
+        "student": ModelRef("r45-test-student", digest({"test_student": 1}), digest({"test_tok": 1}), "student"),
+        "dev": DatasetManifest(digest({"test_dev": 1}), "DEV_SELECTION", "DEV_SELECTION_EVAL_ONLY", "engineering_fixture"),
+        "evaluation_protocol": EvaluationProtocol(digest({"test_protocol": 1}), "DEV_SELECTION"),
+    }
+    adapters = {_TEST_CAP: digest({"adapter": "r45-controlled-test-worker-v1", "test_config": cfg})}
+    plan = recipe.build_plan(project_id, "engineering_fixture", records, adapters, params)
+    return {"recipe": recipe, "plan": plan, "records": records,
+            "inputs": {k: Value(v) for k, v in records.items()},
+            "test_config": cfg, "params_override": params_override or {},
+            "stage_order": list(recipe.order)}
+
+
+_DF13_OVERRIDE_DEFAULTS = {
+    "seed": 42, "rank": 8, "learning_rate": 1e-4, "max_steps": 60, "max_length": 128,
+    "row_budget": 60, "near_threshold": 0.85, "check_language": True, "dtype": "float16",
+    "namespace_id": "engineering_fixture", "max_new_tokens": 4,
+}
+
+
+def _df13_context(service, project_id, *, model_ref, data_refs, overrides=None):
+    from ..contracts.recipe import FieldError
+    service.store.project(project_id)
+    overrides = {} if overrides is None else overrides
+    if type(overrides) is not dict:
+        raise FieldError("overrides", "overrides must be a dict", None, code="INVALID_OVERRIDES")
+    unknown = sorted(set(overrides) - set(_DF13_OVERRIDE_DEFAULTS))
+    if unknown:
+        raise FieldError(unknown[0], "unknown DF13 plan parameter", None,
+                         code="UNKNOWN_PARAMETER", allowed=sorted(_DF13_OVERRIDE_DEFAULTS))
+    opts = {**_DF13_OVERRIDE_DEFAULTS, **overrides}
+
+    def one_ref(value, label):
+        if isinstance(value, list) and len(value) == 1:
+            value = value[0]
+        if isinstance(value, dict):
+            value = value.get("pilot_dir") or value.get("path")
+        require(isinstance(value, str) and bool(value.strip()), label + " path required")
+        require(bool(service.approved_roots), "approved_roots required for " + label)
+        return service.asset(value)
+
+    student_dir = one_ref(model_ref, "student model")
+    pilot_dir = one_ref(data_refs, "pilot directory")
+    require(student_dir.is_dir() and pilot_dir.is_dir(), "student and pilot directories required")
+    dtype = opts["dtype"]
+    require(dtype in ("float16", "float32", "bfloat16"), "unsupported DF13 dtype")
+    ns = opts["namespace_id"]
+    require(isinstance(ns, str) and bool(ns.strip()), "namespace_id required")
+    for key in ("seed", "rank", "max_steps", "max_length", "row_budget"):
+        require(type(opts[key]) is int, key + " must be integer")
+    require(opts["rank"] >= 1 and opts["max_steps"] >= 1 and 8 <= opts["max_length"] <= 4096
+            and opts["row_budget"] >= 2, "invalid DF13 integer parameter")
+    require(isinstance(opts["learning_rate"], (int, float)) and not isinstance(opts["learning_rate"], bool)
+            and 0 < opts["learning_rate"] <= 1.0, "invalid learning_rate")
+    build_kwargs = {
+        "student_dir": str(student_dir), "pilot_dir": str(pilot_dir), "project": project_id,
+        "namespace_id": ns, "seed": opts["seed"], "rank": opts["rank"],
+        "learning_rate": opts["learning_rate"], "max_steps": opts["max_steps"],
+        "max_length": opts["max_length"], "row_budget": opts["row_budget"],
+        "near_threshold": opts["near_threshold"], "check_language": opts["check_language"], "dtype": dtype,
+    }
+    return _df13_context_from_kwargs(service, project_id, build_kwargs,
+                                     max_new_tokens=opts["max_new_tokens"])
+
+
+def _df13_context_from_kwargs(service, project_id, build_kwargs, *, max_new_tokens=4):
+    from . import df13_arms
+    require(build_kwargs.get("project") == project_id, "DF13 build_kwargs project mismatch")
+    built = df13_arms.build_plan(**build_kwargs)
+    ns = build_kwargs["namespace_id"]
+    route = built["plan"]["route"]
+    plan = RunSpec.create(
+        project_id, ns,
+        digest({"df13_recipe": "matched-arms", "version": df13_arms.VERSION, "route": route}),
+        inputs={"student": record_identity(built["student"]),
+                "fit": built["pilot"]["manifest_digests"]["FIT"],
+                "dev": built["pilot"]["manifest_digests"]["DEV_SELECTION"],
+                "retention": built["pilot"]["manifest_digests"]["RETENTION"]},
+        adapters={"training.lora_sft": digest({
+            "df13_plan_id": built["plan_id"], "route": route,
+            "specs": {a: built["specs"][a].identity for a in ("reference", "teacher")}})},
+        parameters={"rank": build_kwargs["rank"], "learning_rate": build_kwargs["learning_rate"],
+                    "max_steps": build_kwargs["max_steps"], "max_length": build_kwargs["max_length"],
+                    "seed": build_kwargs["seed"]})
+    return {"plan": plan, "built": built, "build_kwargs": dict(build_kwargs), "dtype": build_kwargs["dtype"],
+            "route": route, "max_new_tokens": max_new_tokens,
+            "stage_order": ["reference_sft", "teacher_sft"]}
+
+
+def _apply_expected_preflight_digest(receipt, expected_preflight_digest):
+    receipt = _finalize_preflight_digest(receipt)
+    if expected_preflight_digest is not None and expected_preflight_digest != receipt["preflight_digest"]:
+        fields = dict(receipt["fields"])
+        fields["preflight"] = _field(
+            "preflight", "HOLD", ["PREFLIGHT_DIGEST_MISMATCH"],
+            reason="receipt does not match expected_preflight_digest",
+            correction="run a fresh preflight and use its exact preflight_digest")
+        receipt = dict(receipt)
+        receipt["fields"] = fields
+        receipt["state"] = "HOLD"
+        receipt["plannable"] = False
+        receipt["fresh_preflight_required"] = True
+        receipt["blocking_fields"] = sorted(k for k, f in fields.items() if f["state"] == "HOLD")
+        receipt["reasons"] = list(dict.fromkeys(
+            code for k in receipt["blocking_fields"] for code in fields[k]["reasons"]))
+        receipt["field_errors"] = _collect_field_errors(fields, [])
+        receipt = _finalize_preflight_digest(receipt)
+    return receipt
+
+
+def _run_plan_preflight(service, project_id, kind="fixture", template_id="teacher-assisted-lora",
+                        overrides=None, *, version=None, model_ref=None, data_refs=None,
+                        environment=None, expected_plan_digest=None, expected_preflight_digest=None,
+                        selection_id=None, _test_binding=None):
+    from . import df13_cuda
+    from ..contracts.recipe import FieldError
+    service.store.project(project_id)
+    require(isinstance(kind, str) and kind in RUN_KINDS, "unsupported run kind")
+    if _test_binding is None:
+        require(kind in HTTP_RUN_KINDS, "run kind is not enabled for standard preflight issuance")
+    else:
+        require(kind == "test_worker" and type(_test_binding) is dict, "invalid controlled test binding")
+    _studio_validate_bindings(service, project_id, model_ref=model_ref, data_refs=data_refs)
+    _studio_check_binding_claims(overrides if overrides is not None else {}, "overrides")
+    if overrides is not None:
+        require(type(overrides) is dict, "overrides must be a dict")
+    if expected_plan_digest is not None:
+        require(_is_hex64(expected_plan_digest), "expected_plan_digest must be 64-hex")
+
+    if kind == "fixture":
+        require(model_ref is None and data_refs is None,
+                "fixture kind binds server-owned synthetic fixture inputs; model_ref/data_refs not accepted")
+        ctx = _fixture_context(service, project_id, template_id=template_id, version=version,
+                               overrides=overrides, selection_id=selection_id, materialize=True)
+        receipt = _evaluate_fixture_preflight(service, project_id, ctx, environment=environment,
+                                              expected_plan_digest=expected_plan_digest)
+        binding = {
+            "kind": "fixture", "plan_digest": ctx["plan"].identity,
+            "template_id": ctx["template_id"], "version": ctx["template_version"],
+            "overrides": ctx["overrides"], "selection_id": selection_id,
+            "materialized_model_dir": ctx["materialized_model_dir"],
+            "model_content_digest": ctx["model_content_digest"],
+            "stage_order": ctx["stage_order"], "namespace": "engineering_fixture",
+        }
+    elif kind == "test_worker":
+        cfg = _test_binding.get("test_config") or {
+            k: _test_binding[k] for k in ("stage_steps", "step_tokens") if k in _test_binding}
+        params_override = _test_binding.get("overrides")
+        ctx = _test_context(service, project_id, test_config=cfg, params_override=params_override)
+        env_block, measured = df13_cuda.observe_preflight_environment(
+            environment=environment, route=PREFLIGHT_CPU_ROUTE, dtype="float32",
+            renderer="plain-supervision-v1", disk_path=str(service.root))
+        plan_reasons = ["PLAN_DIGEST_MISMATCH"] if expected_plan_digest is not None and \
+            expected_plan_digest != ctx["plan"].identity else []
+        fields = {
+            "plan": _field("plan", "PASS", plan_reasons,
+                           correction="re-run controlled test preflight" if plan_reasons else None),
+            "environment": _field("environment", "PASS", []),
+        }
+        summary = {
+            "project": project_id, "service_project_id": project_id, "kind": "CONTROLLED_TEST_WORKER",
+            "namespace": "engineering_fixture", "parameters": loads(ctx["plan"].parameters_json),
+            "test_config": ctx["test_config"], "route": PREFLIGHT_CPU_ROUTE, "dtype": "float32",
+            "seed": 42, "base_digest": ctx["records"]["student"].content_digest,
+            "tokenizer_digest": ctx["records"]["student"].tokenizer_digest,
+            "data": loads(ctx["plan"].input_identities_json),
+        }
+        blocking = sorted(k for k, f in fields.items() if f["state"] == "HOLD")
+        receipt = {
+            "scope": TEST_PREFLIGHT_SCOPE, "preflight_version": PREFLIGHT_VERSION, "version": "1.0.0",
+            "state": "HOLD" if blocking else "PLANNABLE", "plannable": not blocking,
+            "plan_digest": ctx["plan"].identity, "plan_digest_basis": "RUN_SPEC_IDENTITY",
+            "plan_summary": summary, "project_id": project_id, "plan_project": project_id,
+            "template_id": "r45-controlled-recovery-worker", "template_version": None, "snapshot_digest": None,
+            "fields": fields, "blocking_fields": blocking,
+            "reasons": list(dict.fromkeys(code for k in blocking for code in fields[k]["reasons"])),
+            "field_errors": _collect_field_errors(fields, []), "editable": False, "plan_preserved": True,
+            "environment": env_block, "environment_digest": env_block["environment_digest"],
+            "dependency_matrix": env_block["dependency_matrix"],
+            "resources": {"estimated": {}, "measured": measured},
+            "bindings": {
+                "plan_digest": ctx["plan"].identity, "route": PREFLIGHT_CPU_ROUTE, "dtype": "float32",
+                "renderer": "plain-supervision-v1", "test_config_digest": digest(ctx["test_config"]),
+                "environment_digest": env_block["environment_digest"],
+            },
+            "runnability_status": "CONTROLLED_FAULT_INJECTION_NOT_TRAINING",
+            "verified_runnable": False, "runnable": False, "training_authorized": False,
+            "run_authorized": False, "execution_authorized": False, "confirmation_required": True,
+            "fresh_preflight_required": bool(blocking), "native_training": "CONTROLLED_TEST_ONLY",
+            "real_training_evidence": False, "gpu_allocated": False,
+        }
+        receipt = _finalize_preflight_digest(receipt)
+        binding = {
+            "kind": "test_worker", "plan_digest": ctx["plan"].identity, "test_config": ctx["test_config"],
+            "params_override": ctx["params_override"], "stage_order": ctx["stage_order"],
+            "namespace": "engineering_fixture",
+        }
+    else:
+        ctx = _df13_context(service, project_id, model_ref=model_ref, data_refs=data_refs, overrides=overrides)
+        guard = (lambda p: str(service.asset(p))) if service.approved_roots else None
+        receipt = evaluate_plan_preflight(
+            ctx["plan"], project_id=project_id, model_path=ctx["build_kwargs"]["student_dir"],
+            dtype=ctx["dtype"], route=ctx["route"], environment=environment,
+            output_dir=str(service.root), path_guard=guard, namespace=ctx["plan"].namespace,
+            expected_plan_digest=expected_plan_digest)
+        receipt = _finalize_preflight_digest(receipt)
+        binding = {
+            "kind": "df13", "plan_digest": ctx["plan"].identity, "build_kwargs": ctx["build_kwargs"],
+            "max_new_tokens": ctx["max_new_tokens"], "dtype": ctx["dtype"], "route": ctx["route"],
+            "df13_plan_id": ctx["built"]["plan_id"], "student_dir": ctx["build_kwargs"]["student_dir"],
+            "stage_order": ctx["stage_order"], "namespace": ctx["plan"].namespace,
+        }
+
+    receipt["run_kind"] = kind
+    receipt["candidate_only"] = True
+    receipt = _apply_expected_preflight_digest(receipt, expected_preflight_digest)
+    _persist_issued_preflight(service, project_id, receipt, binding)
+    return receipt
+
+
+# ----- Preflight verification, live environment and admission for run submit -----
+
+def _require_startup_admission(service, project_id, binding):
+    from ..data.typed_registry import TrainingAdmissionVerifier
+    registry = service._dataset_registry(project_id)
+    verifier = getattr(registry, "_admission_verifier", None)
+    if not isinstance(verifier, TrainingAdmissionVerifier):
+        raise StateConflict("training admission verifier is not configured at startup; client cannot self-admit")
+    raise StateConflict("application training admission is not enabled in candidate-only T03A run service")
+
+
+def _verify_preflight_for_submit(service, project_id, record, expected_plan_digest):
+    from . import df13_cuda
+    receipt = record["receipt"]
+    binding = record["binding"]
+    kind = record["kind"]
+    if binding.get("kind") != kind or kind not in RUN_KINDS:
+        raise StateConflict("preflight binding kind mismatch")
+    if record["project_id"] != project_id or receipt.get("project_id") != project_id or \
+            receipt.get("plan_project") not in (None, project_id):
+        raise StateConflict("preflight project does not match submit project")
+    if not (record["plan_digest"] == expected_plan_digest == receipt.get("plan_digest")
+            == binding.get("plan_digest")):
+        raise StateConflict("expected_plan_digest does not match issued preflight plan digest")
+    if receipt.get("preflight_version") != PREFLIGHT_VERSION:
+        raise StateConflict("preflight_version mismatch")
+    if receipt.get("state") != "PLANNABLE" or receipt.get("plannable") is not True:
+        raise StateConflict("preflight state is not PLANNABLE: " + ",".join(receipt.get("reasons") or []))
+
+    env_block = receipt.get("environment")
+    bindings = receipt.get("bindings") or {}
+    if not isinstance(env_block, dict) or env_block.get("source") != "LIVE_OBSERVED":
+        raise StateConflict("run confirmation requires LIVE_OBSERVED preflight environment, not caller snapshot")
+    if receipt.get("environment_digest") != env_block.get("environment_digest"):
+        raise StateConflict("preflight environment_digest mismatch")
+    live_env, _ = df13_cuda.observe_preflight_environment(
+        environment=None, route=bindings.get("route"), dtype=bindings.get("dtype"),
+        renderer=bindings.get("renderer"), disk_path=str(service.root))
+    if live_env.get("source") != "LIVE_OBSERVED" or live_env["environment_digest"] != env_block.get("environment_digest") \
+            or live_env.get("dependency_matrix") != receipt.get("dependency_matrix"):
+        raise StateConflict("live environment or live package metadata changed since preflight")
+
+    if kind == "fixture":
+        ctx = _fixture_context(service, project_id, template_id=binding["template_id"],
+                               version=binding.get("version"), overrides=binding.get("overrides"),
+                               selection_id=binding.get("selection_id"), materialize=True)
+        run_spec = ctx["plan"]
+        if run_spec.identity != expected_plan_digest or run_spec.namespace != "engineering_fixture":
+            raise StateConflict("plan drift: rebuilt fixture RunSpec identity differs")
+        mdir_now = Path(ctx["materialized_model_dir"]).resolve()
+        if mdir_now != Path(binding["materialized_model_dir"]).resolve() or \
+                ctx["model_content_digest"] != binding["model_content_digest"]:
+            raise StateConflict("fixture model content drift since preflight")
+        guard = _make_exact_path_guard(binding["materialized_model_dir"])
+        fresh = _evaluate_fixture_preflight(service, project_id, ctx, environment=None)
+        if fresh["state"] != "PLANNABLE" or fresh["plan_digest"] != expected_plan_digest or \
+                fresh.get("environment_digest") != receipt.get("environment_digest"):
+            raise StateConflict("fresh live preflight is not PLANNABLE or plan/environment drifted")
+        fr = evaluate_preflight_freshness(
+            receipt, project_id=project_id, model_path=binding["materialized_model_dir"],
+            environment=None, expected_plan_digest=expected_plan_digest, path_guard=guard)
+        if fr.get("valid") is not True:
+            raise StateConflict("preflight freshness check failed: " + ",".join(fr.get("reasons") or []))
+        return run_spec, binding, "ENGINEERING_FIXTURE_CONFIRMED", list(ctx["stage_order"]), run_spec.namespace
+
+    if kind == "df13":
+        ctx = _df13_context_from_kwargs(service, project_id, binding["build_kwargs"],
+                                        max_new_tokens=binding.get("max_new_tokens", 4))
+        run_spec = ctx["plan"]
+        if run_spec.identity != expected_plan_digest or ctx["built"]["plan_id"] != binding["df13_plan_id"]:
+            raise StateConflict("plan drift: rebuilt DF13 plan identity differs")
+        guard = (lambda p: str(service.asset(p))) if service.approved_roots else None
+        fresh = evaluate_plan_preflight(
+            run_spec, project_id=project_id, model_path=binding["student_dir"], dtype=binding["dtype"],
+            route=binding["route"], environment=None, output_dir=str(service.root), path_guard=guard,
+            namespace=run_spec.namespace)
+        if fresh["state"] != "PLANNABLE" or fresh["plan_digest"] != expected_plan_digest or \
+                fresh.get("environment_digest") != receipt.get("environment_digest"):
+            raise StateConflict("fresh live DF13 preflight is not PLANNABLE or drifted")
+        fr = evaluate_preflight_freshness(
+            receipt, project_id=project_id, model_path=binding["student_dir"], environment=None,
+            expected_plan_digest=expected_plan_digest, path_guard=guard)
+        if fr.get("valid") is not True:
+            raise StateConflict("preflight freshness check failed: " + ",".join(fr.get("reasons") or []))
+        if run_spec.namespace == "engineering_fixture":
+            admission = "DF13_CANDIDATE_FIXTURE_CONFIRMED"
+        else:
+            _require_startup_admission(service, project_id, binding)
+            admission = "STARTUP_ADMISSION"
+        return run_spec, binding, admission, list(ctx["stage_order"]), run_spec.namespace
+
+    if kind == "test_worker":
+        if receipt.get("scope") != TEST_PREFLIGHT_SCOPE or binding.get("test_config") is None:
+            raise StateConflict("invalid controlled test preflight binding")
+        if digest(binding["test_config"]) != bindings.get("test_config_digest"):
+            raise StateConflict("controlled test config drift since preflight")
+        ctx = _test_context(service, project_id, test_config=binding["test_config"],
+                            params_override=binding.get("params_override"))
+        run_spec = ctx["plan"]
+        if run_spec.identity != expected_plan_digest or run_spec.namespace != "engineering_fixture":
+            raise StateConflict("plan drift: rebuilt test RunSpec identity differs")
+        return run_spec, binding, "CONTROLLED_TEST_HARNESS", list(ctx["stage_order"]), run_spec.namespace
+
+    # kind == "studio": persisted Studio preflight is real, but application execution stays fail-closed.
+    _require_startup_admission(service, project_id, binding)
+    raise StateConflict("studio application execution binding is not enabled in candidate-only run service")
+
+
+# ----- Run views, idempotent submit, project-scoped status/cancel/resume/retry -----
+
+def _run_dir_for(service, run_id):
+    root = Path(service.root).resolve()
+    rdir = (root / "runs" / str(run_id)).resolve()
+    require(rdir.parent == (root / "runs").resolve(), "invalid run id path")
+    return rdir
+
+
+def _project_run_row(service, project_id, run_id):
+    row = service.store.run(run_id)
+    with service.store._db() as db:
+        prow = db.execute("SELECT project_id FROM plans WHERE id=?", (row["plan_id"],)).fetchone()
+    if prow is None or prow["project_id"] != project_id:
+        raise KeyError("run not found in project")
+    return row
+
+
+def _run_view(service, run_id, *, replayed=None):
+    row = service.store.run(run_id)
+    with service.store._db() as db:
+        prow = db.execute("SELECT project_id FROM plans WHERE id=?", (row["plan_id"],)).fetchone()
+    project_id = prow["project_id"] if prow else None
+    run_dir = _run_dir_for(service, run_id)
+    sub = None
+    sub_path = run_dir / "submission.json"
+    if sub_path.is_file() and not sub_path.is_symlink():
+        try:
+            candidate = _read_canonical_json(sub_path, max_bytes=4 * 1024 * 1024, inside=run_dir)
+            if digest({k: v for k, v in candidate.items() if k != "submission_digest"}) == candidate.get("submission_digest"):
+                sub = candidate
+        except Exception:
+            sub = None
+    stage_order = list(sub["stage_order"]) if sub and isinstance(sub.get("stage_order"), list) else None
+    prog = service.store.progress(run_id, stage_order=stage_order)
+    view = dict(row)
+    view["request_key"] = sub.get("request_key") if sub else row["request_key"]
+    view["internal_request_key"] = row["request_key"]
+    view["run_id"] = row["id"]
+    view["project_id"] = project_id
+    view["expected_plan_digest"] = sub.get("expected_plan_digest") if sub else row["plan_id"]
+    view["preflight_digest"] = sub.get("preflight_digest") if sub else None
+    view["terminal"] = row["state"] in ("COMPLETE", "FAILED", "CANCELLED")
+    view["recovery_required"] = row["state"] in ("RECOVERY_REQUIRED", "INTERRUPTED")
+    view["cancel_requested"] = bool(row["cancel_requested"])
+    view["progress"] = prog
+    view["completed"] = prog["completed"]
+    view["total"] = prog["total"]
+    view["next"] = prog["next"]
+    view["completed_stages"] = prog["completed_stages"]
+    view["step"] = prog["step"]
+    view["supervised_tokens"] = prog["supervised_tokens"]
+    view["stage_order"] = stage_order
+    view["kind"] = sub.get("kind") if sub else "legacy"
+    view["scope"] = sub.get("scope") if sub else row.get("namespace")
+    view["namespace"] = sub.get("namespace") if sub else None
+    view["summary_digest"] = sub.get("summary_digest") if sub else None
+    view["admission_scope"] = sub.get("admission_scope") if sub else None
+    view["native_training"] = bool(sub.get("native_training")) if sub else False
+    view["application_training_evidence"] = False
+    view["candidate_only"] = True
+    view["training_authorized"] = False
+    view["application_runnable"] = False
+    view["runnable"] = False
+    if sub and sub["kind"] == "test_worker":
+        view["fault_injection_harness"] = True
+    complete_events = [e for e in row["events"] if e["kind"] == "COMPLETE"]
+    if complete_events:
+        view["native_terminal_digest"] = complete_events[-1]["detail"].get("native_terminal_digest")
+    if replayed is not None:
+        view["replayed"] = bool(replayed)
+    return _jsonable(view)
+
+
+def _project_run_status(service, project_id, run_id):
+    service.store.project(project_id)
+    service.store.reconcile()
+    _project_run_row(service, project_id, run_id)
+    return _run_view(service, run_id)
+
+
+def _list_project_runs(service, project_id):
+    service.store.project(project_id)
+    service.store.reconcile()
+    with service.store._db() as db:
+        rows = db.execute(
+            "SELECT r.id FROM runs r JOIN plans p ON r.plan_id=p.id WHERE p.project_id=? ORDER BY r.rowid DESC LIMIT 200",
+            (project_id,)).fetchall()
+    return [_run_view(service, r["id"]) for r in rows]
+
+
+def _cancel_project_run(service, project_id, run_id):
+    service.store.project(project_id)
+    _project_run_row(service, project_id, run_id)
+    service.store.request_cancel(run_id)
+    return _run_view(service, run_id)
+
+
+def _resolve_expected_plan(expected_plan_id, expected_plan_digest):
+    if expected_plan_id is not None and expected_plan_digest is not None:
+        if expected_plan_id != expected_plan_digest:
+            raise ValueError("conflicting expected plan digests")
+    value = expected_plan_digest if expected_plan_digest is not None else expected_plan_id
+    if not _is_hex64(value):
+        raise ValueError("expected plan digest must be a 64-hex string")
+    return value
+
+
+def _write_submission_and_index(service, project_id, request_key, row, run_spec, binding,
+                                admission_scope, namespace, summary, summary_digest, stage_order,
+                                preflight_digest):
+    run_id = row["id"]
+    run_dir = _run_dir_for(service, run_id)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    kind = binding["kind"]
+    scope_label = ("CONTROLLED_TEST_WORKER" if kind == "test_worker" else
+                   "DF13_CANDIDATE" if kind == "df13" else "engineering_fixture")
+    sub_body = {
+        "version": RUN_SERVICE_VERSION, "run_id": run_id, "project_id": project_id,
+        "request_key": request_key, "kind": kind, "scope": scope_label, "namespace": namespace,
+        "expected_plan_digest": summary["expected_plan_digest"], "preflight_digest": preflight_digest,
+        "plan_id": run_spec.identity, "summary": summary, "summary_digest": summary_digest,
+        "admission_scope": admission_scope, "stage_order": list(stage_order),
+        "native_training": kind in ("fixture", "df13"), "binding": _jsonable(binding),
+        "binding_digest": digest(_jsonable(binding)), "created_at": time.time(),
+        "training_authorized": False, "application_runnable": False, "candidate_only": True,
+    }
+    sub_body["submission_digest"] = digest(sub_body)
+    sub_path = run_dir / "submission.json"
+    replayed = False
+    try:
+        _atomic_write_json(sub_path, sub_body, exclusive=True)
+    except FileExistsError:
+        replayed = True
+        existing = _read_canonical_json(sub_path, max_bytes=4 * 1024 * 1024, inside=run_dir)
+        if existing.get("summary_digest") != summary_digest or existing.get("project_id") != project_id or \
+                existing.get("request_key") != request_key:
+            raise StateConflict("request key bound to another run summary")
+
+    key_hash = digest({"r45_request_index": True, "project_id": project_id, "request_key": request_key})
+    idx_dir = Path(service.root) / "run-requests"
+    idx_path = idx_dir / (key_hash + ".json")
+    idx_body = {
+        "version": RUN_SERVICE_VERSION, "project_id": project_id, "request_key": request_key,
+        "run_id": run_id, "expected_plan_digest": sub_body["expected_plan_digest"],
+        "preflight_digest": sub_body["preflight_digest"], "summary_digest": summary_digest,
+    }
+    idx_body["index_digest"] = digest(idx_body)
+    try:
+        _atomic_write_json(idx_path, idx_body, exclusive=True)
+    except FileExistsError:
+        existing_idx = _read_canonical_json(idx_path, max_bytes=65536, inside=idx_dir)
+        if existing_idx.get("run_id") != run_id or existing_idx.get("summary_digest") != summary_digest:
+            raise StateConflict("request key bound to another run summary")
+        replayed = True
+    return replayed
+
+
+def _submit_run(service, project_id, request_key, expected_plan_digest, expected_preflight_digest,
+                *, expected_plan_id=None, confirmed=False, background=True):
+    service.store.project(project_id)
+    expected_plan_digest = _resolve_expected_plan(expected_plan_id, expected_plan_digest)
+    require(isinstance(request_key, str) and 0 < len(request_key.strip()) and len(request_key) <= 128
+            and "\x00" not in request_key, "invalid request_key")
+    if not _is_hex64(expected_preflight_digest):
+        raise ValueError("expected_preflight_digest must be a 64-hex string")
+    require(confirmed is True, "explicit run confirmation (confirmed=True) is required")
+    require(type(background) is bool, "background must be a boolean")
+
+    key_hash = digest({"r45_request_index": True, "project_id": project_id, "request_key": request_key})
+    idx_dir = Path(service.root) / "run-requests"
+    idx_path = idx_dir / (key_hash + ".json")
+    if idx_path.is_file() and not idx_path.is_symlink():
+        idx = _read_canonical_json(idx_path, max_bytes=65536, inside=idx_dir)
+        if digest({k: v for k, v in idx.items() if k != "index_digest"}) != idx.get("index_digest") or \
+                idx.get("project_id") != project_id or idx.get("request_key") != request_key:
+            raise StateConflict("request index integrity check failed")
+        if idx.get("expected_plan_digest") != expected_plan_digest:
+            raise StateConflict("request key bound to another run summary")
+        _project_run_row(service, project_id, idx["run_id"])
+        return _run_view(service, idx["run_id"], replayed=True)
+
+    record = _load_issued_preflight(service, expected_preflight_digest)
+    run_spec, binding, admission_scope, stage_order, namespace = _verify_preflight_for_submit(
+        service, project_id, record, expected_plan_digest)
+    receipt = record["receipt"]
+
+    # Only persist executable plan authority AFTER preflight + admission checks pass.
+    service.store.save_plan(run_spec, executable=True)
+    internal_key = digest({"r45_run_request": True, "project_id": project_id, "request_key": request_key})
+    row = service.store.start(run_spec.identity, internal_key, expected_plan_id=run_spec.identity)
+    summary = {
+        "version": RUN_SERVICE_VERSION, "project_id": project_id, "kind": binding["kind"],
+        "expected_plan_digest": expected_plan_digest, "run_spec_id": run_spec.identity,
+        "namespace": namespace, "plan_summary": _jsonable(receipt.get("plan_summary")),
+        "admission_scope": admission_scope,
+    }
+    summary_digest = digest(summary)
+    replayed = _write_submission_and_index(
+        service, project_id, request_key, row, run_spec, binding, admission_scope,
+        namespace, summary, summary_digest, stage_order, expected_preflight_digest)
+    if row["state"] != "QUEUED":
+        replayed = True
+    if background and row["state"] == "QUEUED":
+        service.start_run_supervisor()
+    return _run_view(service, row["id"], replayed=replayed)
+
+
+def _resume_or_retry_project_run(service, project_id, run_id, action, *, expected_plan_id,
+                                 expected_plan_digest, background=True):
+    service.store.project(project_id)
+    expected_plan = _resolve_expected_plan(expected_plan_id, expected_plan_digest)
+    require(type(background) is bool, "background must be a boolean")
+    row = _project_run_row(service, project_id, run_id)
+    run_dir = _run_dir_for(service, run_id)
+    sub_path = run_dir / "submission.json"
+    require(sub_path.is_file(), "run was not submitted through candidate run service")
+    sub = _read_canonical_json(sub_path, max_bytes=4 * 1024 * 1024, inside=run_dir)
+    if expected_plan != sub.get("expected_plan_digest"):
+        raise ValueError("expected plan digest mismatch")
+    if action == "resume":
+        service.store.resume(run_id, verify_checkpoint=_make_run_checkpoint_verifier(service, row["plan_id"]),
+                             expected_plan_id=row["plan_id"])
+    elif action == "retry":
+        service.store.retry(run_id, verify_checkpoint=_make_run_checkpoint_verifier(service, row["plan_id"]),
+                            expected_plan_id=row["plan_id"])
+    else:
+        raise ValueError("unknown recovery action")
+    if background:
+        service.start_run_supervisor()
+    return _run_view(service, run_id)
+
+
+def _set_test_faults(service, run_id, faults):
+    require(type(faults) is dict and set(faults) <= _TEST_FAULT_KEYS, "unsupported test fault keys")
+    rdir = _run_dir_for(service, run_id)
+    sub = _read_canonical_json(rdir / "submission.json", max_bytes=4 * 1024 * 1024, inside=rdir)
+    if sub.get("kind") != "test_worker":
+        raise ValueError("fault injection can only target a controlled test_worker run")
+    clean = _jsonable(faults)
+    canonical(clean)
+    if "block_stage" in clean:
+        require(clean["block_stage"] in _TEST_STAGE_IDS or clean["block_stage"] is None, "invalid block_stage")
+    for k in ("kill_stage", "half_write_on_stage"):
+        if k in clean:
+            require(clean[k] in _TEST_STAGE_IDS or clean[k] is None, "invalid stage in fault: " + k)
+    for k in ("kill_step",):
+        if k in clean:
+            require(clean[k] is None or (type(clean[k]) is int and clean[k] >= 1), "invalid kill_step")
+    if "kill_after_step" in clean:
+        require(type(clean["kill_after_step"]) in (int, dict), "invalid kill_after_step")
+    if "exit_zero_without_terminal" in clean:
+        require(type(clean["exit_zero_without_terminal"]) is bool, "exit_zero_without_terminal must be bool")
+    _atomic_write_json(rdir / "test-faults.json", clean)
+    return clean
+
+
+def _reap_verified_dead_orphans(service):
+    service.store.reconcile()
+    with service.store._db() as db:
+        rows = [dict(r) for r in db.execute("SELECT * FROM runs WHERE state='RECOVERY_REQUIRED' ORDER BY rowid").fetchall()]
+    reaped, still_running, unknown = [], [], []
+    for row in rows:
+        run_dir = _run_dir_for(service, row["id"])
+        info_path = run_dir / "worker-process.json"
+        pid = None
+        if info_path.is_file() and not info_path.is_symlink():
+            try:
+                info = _read_canonical_json(info_path, max_bytes=65536, inside=run_dir)
+                if info.get("owner") == row["owner"] and info.get("generation") == row["generation"]:
+                    pid = info.get("pid")
+            except Exception:
+                pid = None
+        if type(pid) is not int or pid <= 0:
+            unknown.append(row["id"])
+            continue
+        if _pid_alive(pid):
+            still_running.append({"run_id": row["id"], "pid": pid})
+            continue
+        try:
+            service.store.acknowledge_reaped(row["id"], row["owner"], row["generation"])
+            reaped.append({"run_id": row["id"], "pid": pid})
+        except StateConflict:
+            pass
+    return {"reaped": reaped, "still_running": still_running, "unverified": unknown,
+            "busy": service.store.busy()}
+
+
+# ----- Worker-side persist helper shared by fixture / test_worker / DF13 runtimes -----
+
+def _publish_after_stage_commit(run_dir, plan, submission, evidence, *, base_digest, data_digest,
+                                adapter_version, role):
+    run_dir = Path(run_dir)
+    prev_manifest = None
+    try:
+        _, prev_manifest, _ = _load_verified_pointer(run_dir, plan.identity, "latest.json")
+    except Exception:
+        prev_manifest = None
+    step = evidence.get("step") if type(evidence.get("step")) is int else \
+        (prev_manifest["step"] if prev_manifest else 0)
+    tokens = evidence.get("supervised_tokens") if type(evidence.get("supervised_tokens")) is int else \
+        (prev_manifest["supervised_tokens"] if prev_manifest else 0)
+    backend_extra = {}
+    if evidence.get("native_checkpoint"):
+        native_step = evidence.get("native_step", step)
+        native_tokens = evidence.get("native_tokens", tokens)
+        backend_extra = {
+            "native_checkpoint_dir": str(Path(evidence["native_checkpoint"]).resolve()),
+            "native_step": native_step, "native_tokens": native_tokens,
+            "spec_identity": evidence.get("spec_identity"),
+        }
+    elif prev_manifest is not None:
+        for key in ("native_checkpoint_dir", "native_step", "native_tokens", "spec_identity"):
+            val = (prev_manifest["components"].get("backend") or {}).get(key)
+            if val is not None:
+                backend_extra[key] = val
+    extra = {"base_digest": base_digest, "data_digest": data_digest, "adapter_version": adapter_version,
+             "device": "cpu", "role": role}
+    if submission.get("kind") == "test_worker":
+        st_tokens = (submission.get("binding") or {}).get("test_config", {}).get("step_tokens") or {}
+        if type(step) is int and step >= 0 and all(str(i) in st_tokens for i in range(1, step + 1)):
+            extra["sampler"] = {
+                "updates": list(range(1, step + 1)),
+                "tokens_per_step": [st_tokens[str(i)] for i in range(1, step + 1)],
+            }
+    if backend_extra.get("native_checkpoint_dir"):
+        _native_checkpoint_verify(
+            backend_extra["native_checkpoint_dir"], expected_step=backend_extra["native_step"],
+            expected_tokens=backend_extra["native_tokens"], expected_spec=backend_extra.get("spec_identity"))
+        extra["backend"] = backend_extra
+    return _publish_run_checkpoint(
+        run_dir, plan, submission, scope="stage_commit",
+        stage_id=evidence.get("stage_id") if isinstance(evidence.get("stage_id"), str) else None,
+        step=step, supervised_tokens=tokens, extra_components=extra)
+
+
+def _make_run_persist(store, run_dir, plan, submission, run_id, owner, generation, check, *,
+                      base_digest, data_digest, adapter_version, role="FIT"):
+    def persist(sid, input_digest, version, upstream, identities, result):
+        check()
+        _, stored, _ = _commit_stage(store, run_dir, plan, run_id, owner, generation, sid,
+                                     input_digest, version, upstream, identities, result)
+        _publish_after_stage_commit(
+            run_dir, plan, submission, stored["evidence"], base_digest=base_digest,
+            data_digest=data_digest, adapter_version=adapter_version, role=role)
+        return stored["receipt_digest"]
+
+    return persist
+
+
+# ----- Controlled fault-injection test runtime (run_graph; NOT training evidence) -----
+
+def _append_jsonl(path, entry):
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    raw = canonical(_jsonable(entry)) + b"\n"
+    with p.open("ab") as f:
+        f.write(raw)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _load_test_faults(run_dir):
+    p = Path(run_dir) / "test-faults.json"
+    if not p.exists():
+        return {}
+    obj = _read_canonical_json(p, max_bytes=65536, inside=run_dir)
+    require(set(obj) <= _TEST_FAULT_KEYS, "unsupported test fault keys in file")
+    return obj
+
+
+def _run_test_graph(service, store, run_dir, plan, submission, run_id, owner, generation,
+                    check, active):
+    binding = submission["binding"]
+    ctx = _test_context(service, submission["project_id"], test_config=binding["test_config"],
+                        params_override=binding.get("params_override"))
+    require(ctx["plan"].identity == plan.identity, "test worker plan rebuild mismatch")
+    cfg = ctx["test_config"]
+    stage_steps = cfg["stage_steps"]
+    step_tokens = cfg["step_tokens"]
+    order = list(ctx["recipe"].order)
+    require(order == list(submission["stage_order"]), "test stage order mismatch")
+    base_digest = ctx["records"]["student"].content_digest
+    data_digest = ctx["records"]["dev"].manifest_digest
+    version = loads(plan.adapter_versions_json)[_TEST_CAP]
+
+    persist = _make_run_persist(store, run_dir, plan, submission, run_id, owner, generation, check,
+                                base_digest=base_digest, data_digest=data_digest,
+                                adapter_version=version, role="DEV_SELECTION")
+
+    def handler(sid, values, params):
+        active["stage"] = sid
+        check()
+        idx = order.index(sid)
+        stage_base = 0 if idx == 0 else stage_steps[order[idx - 1]]
+        target = stage_steps[sid]
+        _append_jsonl(run_dir / ("stage-calls-gen-%d.jsonl" % generation), {
+            "stage_id": sid, "generation": generation, "kind": "test_worker",
+        })
+
+        # Resume mid-stage only from an immutable, verified training_step checkpoint.
+        start_step = stage_base
+        stage_ptr = run_dir / "checkpoints" / ("stage-" + sid + ".json")
+        if stage_ptr.is_file() and not stage_ptr.is_symlink():
+            pointer, manifest, _ = _load_verified_pointer(
+                run_dir, plan.identity, "stage-" + sid + ".json", stage_id=sid, scope="training_step")
+            ck_step = manifest["step"]
+            require(stage_base <= ck_step <= target, "in-stage checkpoint step out of bounds")
+            expected_tokens = sum(step_tokens[str(i)] for i in range(1, ck_step + 1))
+            require(manifest["supervised_tokens"] == expected_tokens, "in-stage checkpoint token mismatch")
+            sampler = manifest["components"].get("sampler") or {}
+            require(sampler.get("updates") == list(range(1, ck_step + 1)) and
+                    sampler.get("tokens_per_step") == [step_tokens[str(i)] for i in range(1, ck_step + 1)],
+                    "checkpoint sampler ledger mismatch")
+            if ck_step < target:
+                start_step = ck_step
+
+        faults = _load_test_faults(run_dir)
+        if faults.get("half_write_on_stage") == sid:
+            staging = run_dir / "checkpoints" / (".staging-%s-half-%s" % (sid, uuid.uuid4().hex[:10]))
+            staging.mkdir(parents=False, exist_ok=False)
+            (staging / "manifest.json").write_bytes(b'{"plan_id":"truncated')
+            (staging / "partial.bin").write_bytes(b"partial")
+
+        if faults.get("block_stage") == sid:
+            _atomic_write_json(run_dir / ("blocked-%s-gen-%d.json" % (sid, generation)), {
+                "stage_id": sid, "generation": generation, "pid": os.getpid(), "step": start_step,
+            })
+            deadline = time.monotonic() + 300.0
+            while True:
+                check()
+                cur_faults = _load_test_faults(run_dir)
+                released = (run_dir / ("release-" + sid)).exists() or cur_faults.get("block_stage") != sid
+                if released:
+                    break
+                if time.monotonic() > deadline:
+                    raise TimeoutError("block_stage never released")
+                time.sleep(0.05)
+            faults = _load_test_faults(run_dir)
+
+        tokens_total = sum(step_tokens[str(i)] for i in range(1, start_step + 1))
+        seg_updates, seg_tokens = [], []
+        for n in range(start_step + 1, target + 1):
+            check()
+            tok_n = step_tokens[str(n)]
+            tokens_total += tok_n
+            seg_updates.append(n)
+            seg_tokens.append(tok_n)
+            _append_jsonl(run_dir / "updates.jsonl", {
+                "step": n, "tokens": tok_n, "generation": generation, "stage_id": sid,
+            })
+            _publish_run_checkpoint(
+                run_dir, plan, submission, scope="training_step", stage_id=sid, step=n,
+                supervised_tokens=tokens_total, extra_components={
+                    "base_digest": base_digest, "data_digest": data_digest,
+                    "adapter_version": version, "device": "cpu", "role": "DEV_SELECTION",
+                    "sampler": {
+                        "updates": list(range(1, n + 1)),
+                        "tokens_per_step": [step_tokens[str(i)] for i in range(1, n + 1)],
+                    },
+                    "backend": {"in_stage": sid},
+                })
+
+            faults = _load_test_faults(run_dir)
+            kstage, kstep, kafter = faults.get("kill_stage"), faults.get("kill_step"), faults.get("kill_after_step")
+            hit_after = (type(kafter) is int and kafter == n) or (
+                type(kafter) is dict and str(kafter.get(sid, "")) == str(n))
+            if (kstage == sid and (kstep is None or kstep == n)) or hit_after:
+                partial = run_dir / "stages" / ("uncommitted-%s-gen-%d-step-%d.partial" % (sid, generation, n))
+                partial.parent.mkdir(parents=True, exist_ok=True)
+                partial.write_bytes(b'{"incomplete":')
+                # Leave an unpublished staging checkpoint sibling behind as well.
+                stg = run_dir / "checkpoints" / (".staging-killed-%s-%d-%s" % (sid, n, uuid.uuid4().hex[:8]))
+                stg.mkdir(parents=True, exist_ok=False)
+                (stg / "manifest.json").write_bytes(b'{"truncated":')
+                _crash_process(137)
+
+        check()
+        report = EvaluationReport(
+            plan.namespace, "DEV_SELECTION", digest({"test_protocol": 1}), base_digest,
+            data_digest, digest({"stage": sid, "step": target, "tokens": tokens_total, "updates": seg_updates}))
+        evidence = {
+            "stage_id": sid, "start_step": start_step, "step": target, "updates": seg_updates,
+            "tokens_per_step": seg_tokens, "stage_tokens": sum(seg_tokens),
+            "supervised_tokens": tokens_total, "resumed_from_step": start_step if start_step != stage_base else None,
+        }
+        return StageResult({"report": Value(report)}, evidence)
+
+    completed = {s["stage_id"]: s["receipt"] for s in store.run(run_id)["stages"]}
+    verify_completed, restore = _stage_skip_callbacks(store, run_dir, plan)
+    run_graph(ctx["recipe"], plan, ctx["inputs"], {_TEST_CAP: handler},
+              check=check, persist=persist, completed=completed,
+              verify_completed=verify_completed, restore=restore,
+              expected_plan_id=plan.identity)
+    return order
+
+
+# ----- Native engineering fixture runtime (run_graph + train_cpu native checkpoints) -----
+
+def _run_fixture_graph(service, store, run_dir, plan, submission, run_id, owner, generation,
+                       check, active):
+    import torch
+    from peft import PeftModel
+    from .fixture import _render
+    from ..data.generation import GenerationRequest, TransformersAdapter, teacher_responses
+    from ..data.inventory import fit_prompts, match_supervision
+    from ..evaluation.directional import score, teacher_qualification, compare
+    from ..adapters.training import TrainingSpec, train_cpu, reload_cpu, _files, verify_checkpoint as native_verify
+    from ..models.inspector import model_file_snapshot
+
+    binding = submission["binding"]
+    torch.set_num_threads(1)
+    ctx = _fixture_context(service, submission["project_id"], template_id=binding["template_id"],
+                           version=binding.get("version"), overrides=binding.get("overrides"),
+                           selection_id=binding.get("selection_id"), materialize=True)
+    require(ctx["plan"].identity == plan.identity, "fixture worker plan rebuild mismatch")
+    snap_now = model_file_snapshot(ctx["materialized_model_dir"])
+    require(snap_now.get("content_digest") == binding["model_content_digest"],
+            "materialized fixture student bytes changed since preflight")
+
+    controls, route, tok, tr, sr, selected = (
+        ctx["controls"], ctx["route"], ctx["tok"], ctx["tr"], ctx["sr"], ctx["selected"])
+    student_base = ctx["student_base"]
+    root = Path(run_dir)
+    version_map = loads(plan.adapter_versions_json)
+
+    def fresh_base():
+        m = student_base()
+        require(_fixture_model_digest(m) == sr.content_digest, "student content drift")
+        return m
+
+    def loaded(value):
+        if isinstance(value.record, ModelRef):
+            require(_fixture_model_digest(value.payload) == value.record.content_digest, "loaded model identity changed")
+            return value.payload, value.record
+        t = value.payload["training"]
+        export = Path(t["export"]).resolve()
+        require(export.is_relative_to(root.resolve()) and export.is_dir(), "export outside run root")
+        require(digest(_files(export)) == value.record.artifact_digest, "export content changed")
+        model = PeftModel.from_pretrained(fresh_base(), str(export), is_trainable=False, local_files_only=True).eval()
+        return model, ModelRef("fixture-adapter", value.record.artifact_digest, sr.tokenizer_digest, "student")
+
+    def score_handler(stage, v, p):
+        model, ref = loaded(v["model"])
+        dev = v["data"].payload
+        protocol = v["protocol"].record
+        adapter = TransformersAdapter(model, tok, ref, route(ref))
+        outputs = [adapter.generate(GenerationRequest(ref, route(ref), r["id"], _render(r), p["max_new_tokens"]))
+                   for r in dev.rows]
+        by = {r["id"]: r for r in dev.rows}
+        labels = {o["id"]: "CLEAR" if o["status"] == "COMPLETE" and o["text"].strip() == by[o["id"]]["target"] else "SEVERE"
+                  for o in outputs}
+        value = score(dev.manifest, dev.rows, dev.source_digest, protocol, ref.content_digest, outputs,
+                      route_digest=route(ref), controls={"max_new_tokens": p["max_new_tokens"], "do_sample": False},
+                      severe_labels=labels)
+        return StageResult({"report": Value(value.receipt, value)}, {"receipt": value.receipt, "report": value.report})
+
+    def qualify_handler(stage, v, p):
+        q, report = teacher_qualification(v["teacher"].payload, v["baseline"].payload, v["selection"].record,
+                                          min_margin=1, completion_floor=1, severe_ceiling=0)
+        return StageResult({"qualification": Value(q)}, {"receipt": q, "report": report})
+
+    def generation_handler(stage, v, p):
+        model, ref = loaded(v["teacher"])
+        adapter = TransformersAdapter(model, tok, ref, route(ref))
+        generated, raw = teacher_responses(fit_prompts(v["fit"].payload), ref, v["qualification"].record, selected,
+                                           teacher_route_digest=route(ref), student_route_digest=route(sr),
+                                           infer=adapter.generate, render_prompt=_render, max_new_tokens=p["max_new_tokens"])
+        return StageResult({"raw": Value(generated, raw)}, {"receipt": generated, "rows": raw})
+
+    def match_handler(stage, v, p):
+        m = match_supervision(v["fit"].payload, v["raw"].record, v["raw"].payload, v["protocol"].record, sr, controls)
+        require(m["state"] == "MATCHED_PLAN", "fixture matched data missing")
+        return StageResult({"reference": Value(m["reference"].manifest, m["reference"]),
+                            "teacher": Value(m["teacher"].manifest, m["teacher"]),
+                            "budget": Value(m["budget"])},
+                           {"state": m["state"], "report": m["report"], "budget": m["budget"]})
+
+    def _publish_native_chunk_ckpt(stage_id, res, spec):
+        native_ckpt = Path(res["checkpoint"])
+        _native_checkpoint_verify(native_ckpt, expected_step=res["step"],
+                                  expected_tokens=res["actual_tokens"], expected_spec=spec.identity)
+        comp = _checkpoint_components(
+            step=res["step"], base_digest=sr.content_digest, data_digest=spec.data.manifest.manifest_digest,
+            adapter_version=version_map["training.lora_sft"], device_label="cpu", role="FIT")
+        extra = {"base_digest": sr.content_digest, "data_digest": spec.data.manifest.manifest_digest,
+                 "adapter_version": version_map["training.lora_sft"], "device": "cpu", "role": "FIT",
+                 "backend": {
+                     "native_checkpoint_dir": str(native_ckpt.resolve()),
+                     "native_step": res["step"], "native_tokens": res["actual_tokens"],
+                     "spec_identity": spec.identity, "native_marker_digest": digest(
+                         {"checkpoint_digest": res["checkpoint_digest"]}),
+                 }}
+        rel, manifest = _publish_run_checkpoint(
+            root, plan, submission, scope="training_step", stage_id=stage_id, step=res["step"],
+            supervised_tokens=res["actual_tokens"], extra_components=extra)
+        return rel, manifest
+
+    def training_handler(stage, v, p):
+        active["stage"] = stage
+        require(all(p[k] == controls[k] for k in p), "native matched controls drift")
+        data = v["data"].payload
+        arm = "reference" if data.manifest.view == "FIT_MATCHED_REFERENCE" else "teacher"
+        spec = TrainingSpec(v["student"].record, v["budget"].record, data, arm,
+                            canonical(controls).decode(), ("q_proj", "v_proj"), 32)
+        max_steps = controls["max_steps"]
+        chunk = max(1, max_steps // 2)
+        boundaries = sorted(set(list(range(chunk, max_steps, chunk)) + [max_steps]))
+
+        cur_start = 0
+        resume_native_dir = None
+        stage_ptr = root / "checkpoints" / ("stage-" + stage + ".json")
+        if stage_ptr.is_file() and not stage_ptr.is_symlink():
+            _, manifest, ckpt_dir = _load_verified_pointer(
+                root, plan.identity, "stage-" + stage + ".json", stage_id=stage, scope="training_step")
+            backend = manifest["components"].get("backend") or {}
+            native_dir = Path(backend.get("native_checkpoint_dir") or "")
+            if 0 < manifest["step"] < max_steps and backend.get("native_checkpoint_dir"):
+                nd = native_dir.resolve()
+                require(nd.is_relative_to(root.resolve()), "native checkpoint outside run dir")
+                _native_checkpoint_verify(nd, expected_step=manifest["step"],
+                                          expected_tokens=manifest["supervised_tokens"],
+                                          expected_spec=spec.identity)
+                cur_start = manifest["step"]
+                resume_native_dir = nd
+
+        out = root / "attempts" / str(generation) / stage
+        initial_start = cur_start
+        if cur_start > 0 and resume_native_dir is not None:
+            cdest = out / ("checkpoint-%d" % cur_start)
+            cdest.mkdir(parents=True, exist_ok=False)
+            for src_file in resume_native_dir.rglob("*"):
+                if src_file.is_file():
+                    target_file = cdest / src_file.relative_to(resume_native_dir)
+                    target_file.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(src_file, target_file)
+            native_verify(str(cdest), spec, cur_start)
+
+        chunks = []
+        for target_step in [b for b in boundaries if b > cur_start]:
+            is_final = target_step == max_steps
+            seg_start = cur_start
+            check()
+            res = train_cpu(spec, fresh_base(), tok, out, render_prompt=_render,
+                            stop_at=None if is_final else target_step,
+                            resume_step=None if seg_start == 0 else seg_start)
+            require(res["updates"] == list(range(seg_start + 1, target_step + 1)), "train_cpu update sequence mismatch")
+            chunks.append(res)
+            _publish_native_chunk_ckpt(stage, res, spec)
+            cur_start = target_step
+
+        final = chunks[-1]
+        artifact = ModelArtifact(sr.content_digest, final["artifact_digest"], sr.tokenizer_digest)
+        all_updates = [u for c in chunks for u in c["updates"]]
+        rel_ck, manifest = _load_latest_rel_manifest(root, plan.identity)
+        evidence = {
+            "stage_id": stage, "start_step": initial_start, "step": final["step"],
+            "updates": all_updates, "supervised_tokens": final["actual_tokens"],
+            "actual_tokens": final["actual_tokens"], "stage_tokens": None,
+            "checkpoint": rel_ck, "checkpoint_digest": digest(manifest),
+            "native_checkpoint": str(Path(final["checkpoint"]).resolve()),
+            "native_step": final["step"], "native_tokens": final["actual_tokens"],
+            "spec_identity": spec.identity,
+            "chunks": [_jsonable(c) for c in chunks],
+            "export": final["export"], "artifact_digest": final["artifact_digest"],
+        }
+        return StageResult({"model": Value(artifact, {"training": final, "spec": spec}),
+                            "receipt": Value(final["training_receipt"], final["actual_controls"])}, evidence)
+
+    def compare_handler(stage, v, p):
+        c, report = compare(v["base"].payload, v["teacher"].payload, v["reference"].payload, v["candidate"].payload,
+                            v["reference_training"].record, v["candidate_training"].record, v["budget"].record,
+                            controls, reference_actual_controls=v["reference_training"].payload,
+                            candidate_actual_controls=v["candidate_training"].payload)
+        return StageResult({"report": Value(c, report)}, {"receipt": c, "report": report})
+
+    def export_handler(stage, v, p):
+        require(v["comparison"].record.comparable, "fixture comparison budget mismatch")
+        t = v["model"].payload["training"]
+        ex, report = reload_cpu(v["model"].payload["spec"], fresh_base(), tok, t["export"], "fit_src", t["artifact_digest"])
+        return StageResult({"artifact": v["model"], "receipt": Value(ex)},
+                           {"receipt": ex, "report": report, "scientific_adoption": "NOT_DETERMINED",
+                            "namespace": "engineering_fixture"})
+
+    raw_handlers = {
+        "evaluation.generate_score": score_handler, "evaluation.teacher_qualification": qualify_handler,
+        "generation.teacher_response": generation_handler, "data.match_supervision": match_handler,
+        "training.lora_sft": training_handler, "evaluation.compare": compare_handler,
+        "model.export_reload": export_handler,
+    }
+
+    def tracked(handler):
+        def invoke(sid, values, params):
+            active["stage"] = sid
+            check()
+            return handler(sid, values, params)
+        return invoke
+
+    handlers = {k: tracked(h) for k, h in raw_handlers.items()}
+    persist = _make_run_persist(
+        store, root, plan, submission, run_id, owner, generation, check,
+        base_digest=sr.content_digest,
+        data_digest=ctx["inputs"]["fit"].record.manifest_digest if "fit" in ctx["inputs"] else sr.content_digest,
+        adapter_version=version_map["training.lora_sft"], role="FIT")
+    completed = {s["stage_id"]: s["receipt"] for s in store.run(run_id)["stages"]}
+    verify_completed, restore = _stage_skip_callbacks(store, root, plan)
+    run_graph(ctx["recipe"], plan, ctx["inputs"], handlers, check=check, persist=persist,
+              completed=completed, verify_completed=verify_completed, restore=restore,
+              expected_plan_id=plan.identity)
+    return list(ctx["stage_order"])
+
+
+def _load_latest_rel_manifest(run_dir, plan_id):
+    _, manifest, ckpt_dir = _load_verified_pointer(run_dir, plan_id, "latest.json")
+    return Path(ckpt_dir).relative_to(Path(run_dir)).as_posix(), manifest
+
+
+# ----- DF13 native matched-arm runtime (train_cuda entrypoint per verified arm stage) -----
+
+def _run_df13_arms(service, store, run_dir, plan, submission, run_id, owner, generation,
+                   check, active):
+    from . import df13_cuda
+    from .df13_arms import render_prompt
+    from ..adapters.training import _files
+
+    binding = submission["binding"]
+    ctx = _df13_context_from_kwargs(service, submission["project_id"], binding["build_kwargs"],
+                                    max_new_tokens=binding.get("max_new_tokens", 4))
+    require(ctx["plan"].identity == plan.identity and ctx["built"]["plan_id"] == binding["df13_plan_id"],
+            "DF13 worker plan rebuild mismatch")
+    import torch
+    built = ctx["built"]
+    root = Path(run_dir)
+    stage_order = list(submission["stage_order"])
+    adapter_version = loads(plan.adapter_versions_json)["training.lora_sft"]
+    fit_md = built["pilot"]["manifest_digests"]["FIT"]
+
+    for sid, arm in (("reference_sft", "reference"), ("teacher_sft", "teacher")):
+        active["stage"] = sid
+        check()
+        spec = built["specs"][arm]
+        sr_input = digest({"plan": plan.identity, "stage": sid, "arm": arm,
+                           "spec": spec.identity, "manifest": spec.data.manifest.manifest_digest})
+        current = store.run(run_id)
+        existing = next((s for s in current["stages"] if s["stage_id"] == sid), None)
+        if existing is not None:
+            receipt_entry = existing["receipt"]
+            require(receipt_entry.get("input_digest") == sr_input and
+                    _verify_stage_entry(root, plan.identity, sid, receipt_entry),
+                    "committed DF13 arm stage artifact failed verification")
+            export_dir = Path(receipt_entry["evidence"]["export"]).resolve()
+            require(export_dir.is_relative_to(root.resolve()) and
+                    digest(_files(export_dir)) == receipt_entry["evidence"]["artifact_digest"],
+                    "completed DF13 arm export bytes changed")
+            continue
+
+        stage_out = root / "attempts" / str(generation) / sid
+        require(not stage_out.exists(), "DF13 arm attempt output already exists")
+        base = df13_cuda.load_base_cuda(ctx["build_kwargs"]["student_dir"], ctx["dtype"])
+        try:
+            result = df13_cuda.train_cuda(spec, base, built["tokenizer"], str(stage_out))
+        finally:
+            del base
+            torch.cuda.empty_cache()
+        check()
+
+        eval_base = df13_cuda.load_base_cuda(ctx["build_kwargs"]["student_dir"], ctx["dtype"])
+        try:
+            export_receipt, reload_evidence = df13_cuda.reload_cuda(
+                spec, eval_base, built["tokenizer"], result["export"], result["artifact_digest"],
+                render_prompt(built["arm_rows"][arm][0]))
+        finally:
+            del eval_base
+            torch.cuda.empty_cache()
+
+        committed_now = store.run(run_id)["stages"]
+        upstream = [s["receipt"]["receipt_digest"] for s in committed_now]
+        artifact = ModelArtifact(built["student"].content_digest, result["artifact_digest"],
+                                 built["student"].tokenizer_digest)
+        outputs = {
+            "model": Value(artifact, {"export": result["export"], "artifact_digest": result["artifact_digest"]}),
+            "receipt": Value(result["training_receipt"], result["actual_controls"]),
+        }
+        sr_result = StageResult(outputs, {            "stage_id": sid, "arm": arm, "step": result["step"], "supervised_tokens": result["actual_tokens"],
+            "updates": result["updates"], "artifact_digest": result["artifact_digest"], "export": result["export"],
+            "native_checkpoint": result["checkpoint"], "native_step": result["step"],
+            "native_tokens": result["actual_tokens"], "spec_identity": spec.identity,
+            "checkpoint_digest": result["checkpoint_digest"],
+            "export_receipt": _jsonable(export_receipt), "reload_digest": digest(reload_evidence),
+            "scientific_adoption": "NOT_DETERMINED",
+        })
+        identities = {k: record_identity(v.record) for k, v in sr_result.outputs.items()}
+        _commit_stage(store, root, plan, run_id, owner, generation, sid, sr_input, adapter_version,
+                      upstream, identities, sr_result)
+        _publish_after_stage_commit(root, plan, submission, sr_result.evidence,
+                                    base_digest=built["student"].content_digest, data_digest=fit_md,
+                                    adapter_version=adapter_version, role="FIT")
+    return stage_order
+
+
+# ----- Real Popen worker supervisor -----
+
+def _safe_terminate(proc):
+    try:
+        proc.terminate()
+    except OSError:
+        pass
+
+
+def _safe_kill(proc):
+    try:
+        proc.kill()
+    except OSError:
+        pass
+
+
+def _transition_released_run(store, run_id, from_state, to_state, detail, event_detail, *, extra_where=""):
+    with store._tx() as db:
+        cur = db.execute(
+            "UPDATE runs SET state=?, detail=? WHERE id=? AND state=? AND owner IS NULL " + extra_where,
+            (to_state, detail, run_id, from_state))
+        if cur.rowcount == 1:
+            store._event(db, run_id, to_state, event_detail)
+            return True
+    return False
+
+
+class RunSupervisor:
+    """Real subprocess (Popen) worker supervisor for single-resource serial execution.
+
+    - Never runs a shell command or caller-supplied argv: argv is fixed module invocation.
+    - Maintains SQLite lease heartbeats in parent around child lifetime and in child
+      around run_graph/native execution; never preempts RUNNING/RECOVERY_REQUIRED owners.
+    - Records every observed child exit code via StateStore.record_worker_exit.
+      Only exit_code==0 with a server-verified native terminal becomes COMPLETE;
+      exit 0 without verified terminal becomes INTERRUPTED. After owner/lease release,
+      cancel_requested runs are acknowledged CANCELLED and verified stage-failure
+      evidence is reconciled to FAILED (all events appended, never deleted).
+    """
+
+    def __init__(self, service, *, lease_ttl=60, poll_interval=0.05, idle_interval=0.1, terminate_grace=2.0):
+        self.service = service
+        self.store = service.store
+        self.root = Path(service.root)
+        self.lease_ttl = lease_ttl
+        self.poll_interval = poll_interval
+        self.idle_interval = idle_interval
+        self.terminate_grace = terminate_grace
+        self.owner = uuid.uuid4().hex
+        self._stop = threading.Event()
+        self._thread = None
+        self._start_lock = threading.Lock()
+        self._active_lock = threading.Lock()
+        self._active = {}
+        self.last_error = None
+        self.exit_codes = {}
+
+    def _light_state(self, run_id):
+        with self.store._db() as db:
+            r = db.execute("SELECT state, cancel_requested, owner, generation FROM runs WHERE id=?",
+                           (run_id,)).fetchone()
+            return tuple(r) if r is not None else None
+
+    def _read_cancel(self, run_id):
+        with self.store._db() as db:
+            r = db.execute("SELECT cancel_requested FROM runs WHERE id=?", (run_id,)).fetchone()
+            return bool(r[0]) if r is not None else False
+
+    def _spawn(self, run_id, owner, generation, plan_id, project_id, lease_ttl):
+        run_dir = _run_dir_for(self.service, run_id)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        spec_body = {
+            "version": RUN_SERVICE_VERSION, "root": str(self.root.resolve()),
+            "approved_roots": [str(p) for p in self.service.approved_roots],
+            "run_id": run_id, "plan_id": plan_id, "project_id": project_id,
+            "owner": owner, "generation": int(generation), "lease_ttl": int(lease_ttl),
+        }
+        spec_path = run_dir / ("worker-spec-%d.json" % generation)
+        _atomic_write_json(spec_path, spec_body)
+
+        env = dict(os.environ)
+        src_root = str(Path(__file__).resolve().parent.parent)
+        prev_pp = env.get("PYTHONPATH", "")
+        pp_parts = [src_root] + [p for p in prev_pp.split(os.pathsep) if p and Path(p) != Path(src_root)]
+        env["PYTHONPATH"] = os.pathsep.join(pp_parts)
+        env["PYTHONUNBUFFERED"] = "1"
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
+
+        argv = [sys.executable, "-m", "xmodel_ext.workflow.service", "--run-worker", str(spec_path)]
+        log_out = open(run_dir / ("worker-%d.stdout.log" % generation), "ab", buffering=0)
+        log_err = open(run_dir / ("worker-%d.stderr.log" % generation), "ab", buffering=0)
+        try:
+            proc = subprocess.Popen(
+                argv, shell=False, stdin=subprocess.DEVNULL, stdout=log_out, stderr=log_err,
+                env=env, cwd=str(self.root), close_fds=True,
+                start_new_session=(os.name != "nt"),
+                creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0))
+        finally:
+            log_out.close()
+            log_err.close()
+
+        with self._active_lock:
+            self._active[run_id] = {"proc": proc, "owner": owner, "generation": generation}
+        try:
+            _atomic_write_json(run_dir / "worker-process.json", {
+                "run_id": run_id, "owner": owner, "generation": generation,
+                "pid": proc.pid, "started_at": time.time(),
+            })
+        except Exception:
+            pass
+        return proc
+
+    def supervise_run(self, run_id, *, expected_plan_id=None, owner=None, lease_ttl=60, timeout=None):
+        lease_owner = owner or uuid.uuid4().hex
+        self.store.claim(run_id, lease_owner, ttl=lease_ttl, expected_plan_id=expected_plan_id)
+        row = self.store.run(run_id)
+        final = self._supervise_claimed(row, lease_ttl=lease_ttl, timeout=timeout)
+        return _run_view(self.service, final["id"])
+
+    def supervise_next(self, *, owner=None, lease_ttl=60, timeout=None):
+        lease_owner = owner or uuid.uuid4().hex
+        claimed = self.store.claim_next(lease_owner, ttl=lease_ttl)
+        if claimed is None:
+            return None
+        final = self._supervise_claimed(claimed, lease_ttl=lease_ttl, timeout=timeout)
+        return _run_view(self.service, final["id"])
+
+    def _supervise_claimed(self, row, *, lease_ttl, timeout=None):
+        run_id, owner, generation, plan_id = row["id"], row["owner"], int(row["generation"]), row["plan_id"]
+        run_dir = _run_dir_for(self.service, run_id)
+        lease_ttl = int(lease_ttl)
+        try:
+            sub = _read_canonical_json(run_dir / "submission.json", max_bytes=4 * 1024 * 1024, inside=run_dir)
+            stage_order = sub.get("stage_order") if isinstance(sub.get("stage_order"), list) else []
+        except Exception:
+            stage_order = []
+
+        try:
+            proc = self._spawn(run_id, owner, generation, plan_id, row.get("project_id") or
+                               self._plan_project_id(plan_id), lease_ttl)
+        except Exception as exc:
+            try:
+                self.store.finish(run_id, owner, generation, "INTERRUPTED",
+                                  "worker spawn failed: " + type(exc).__name__)
+            except Exception:
+                pass
+            raise
+
+        try:
+            try:
+                with self.store.maintain_lease(
+                        run_id, owner, generation, ttl=lease_ttl,
+                        interval=min(max(lease_ttl / 8.0, 0.05), 5.0)) as lease:
+                    deadline = time.monotonic() + timeout if timeout is not None else None
+                    term_at = None
+                    while True:
+                        rc = proc.poll()
+                        if rc is not None:
+                            break
+                        st = self._light_state(run_id)
+                        cancel_flag = bool(st[1]) if st is not None else False
+                        stale = (st is None or st[0] != "RUNNING" or st[2] != owner or
+                                 st[3] != generation or lease.lost is not None)
+                        timed_out = deadline is not None and time.monotonic() > deadline
+                        should_stop = cancel_flag or stale or timed_out or self._stop.is_set()
+                        if should_stop and term_at is None:
+                            term_at = time.monotonic()
+                            if stale:
+                                _safe_kill(proc)
+                            else:
+                                _safe_terminate(proc)
+                        elif term_at is not None and time.monotonic() - term_at > self.terminate_grace:
+                            _safe_kill(proc)
+                        if term_at is not None and time.monotonic() - term_at > max(self.terminate_grace * 5, 15.0) \
+                                and proc.poll() is None:
+                            _safe_kill(proc)
+                        time.sleep(self.poll_interval)
+            except Exception as exc:
+                self.last_error = type(exc).__name__ + ": " + str(exc)[:200]
+        finally:
+            if proc.poll() is None:
+                _safe_kill(proc)
+            try:
+                proc.wait(timeout=20)
+            except Exception:
+                pass
+            with self._active_lock:
+                cur = self._active.get(run_id)
+                if cur is not None and cur["proc"] is proc:
+                    self._active.pop(run_id, None)
+
+        exit_code = proc.returncode
+        if type(exit_code) is not int:
+            exit_code = -1
+        self.exit_codes[run_id] = exit_code
+
+        cancel_now = self._read_cancel(run_id)
+        nt_candidate = None
+        if not cancel_now:
+            nt_path = run_dir / ("native-terminal-receipt-%d.json" % generation)
+            if nt_path.is_file() and not nt_path.is_symlink():
+                try:
+                    nt_candidate = _read_canonical_json(nt_path, max_bytes=4 * 1024 * 1024, inside=run_dir)
+                except Exception:
+                    nt_candidate = None
+        verifier = _make_terminal_verifier(self.store, run_dir, plan_id, run_id, owner, generation, stage_order)
+        try:
+            exited = self.store.record_worker_exit(
+                run_id, owner, generation, exit_code, native_terminal=nt_candidate,
+                verify_artifact=verifier, expected_plan_id=plan_id)
+        except StateConflict:
+            exited = self.store.run(run_id)
+            if exited["state"] not in ("COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED"):
+                raise
+
+        if exited["state"] == "INTERRUPTED":
+            if self._read_cancel(run_id):
+                detail = "cancel acknowledged after worker exit"
+                _transition_released_run(
+                    self.store, run_id, "INTERRUPTED", "CANCELLED", detail,
+                    {"detail": detail, "exit_code": exit_code, "worker_exit_recorded": True},
+                    extra_where="AND cancel_requested=1")
+            else:
+                ff = None
+                ff_path = run_dir / ("worker-failure-%d.json" % generation)
+                if ff_path.is_file() and not ff_path.is_symlink():
+                    try:
+                        ff = _read_canonical_json(ff_path, max_bytes=65536, inside=run_dir)
+                    except Exception:
+                        ff = None
+                if isinstance(ff, dict) and ff.get("run_id") == run_id and ff.get("plan_id") == plan_id and \
+                        ff.get("generation") == generation and isinstance(ff.get("error_type"), str):
+                    full_now = self.store.run(run_id)
+                    has_failed_event = any(
+                        e["kind"] == "STAGE_FAILED" and
+                        isinstance(e["detail"].get("evidence"), dict) and
+                        e["detail"]["evidence"].get("generation") == generation
+                        for e in full_now["events"])
+                    if has_failed_event:
+                        detail = "stage failed (%s) and worker exited with code %s" % (ff["error_type"], exit_code)
+                        _transition_released_run(
+                            self.store, run_id, "INTERRUPTED", "FAILED", detail,
+                            {"detail": detail, "exit_code": exit_code, "stage_id": ff.get("stage_id"),
+                             "worker_exit_recorded": True})
+
+        try:
+            (run_dir / "worker-process.json").unlink()
+        except OSError:
+            pass
+        return self.store.run(run_id)
+
+    def _plan_project_id(self, plan_id):
+        with self.store._db() as db:
+            r = db.execute("SELECT project_id FROM plans WHERE id=?", (plan_id,)).fetchone()
+        return r[0] if r is not None else ""
+
+    def _run_loop(self):
+        while not self._stop.is_set():
+            try:
+                self.store.reconcile()
+                claimed = self.store.claim_next(uuid.uuid4().hex, ttl=self.lease_ttl)
+                if claimed is None:
+                    self._stop.wait(self.idle_interval)
+                    continue
+                self._supervise_claimed(claimed, lease_ttl=self.lease_ttl)
+            except Exception as exc:
+                self.last_error = type(exc).__name__ + ": " + str(exc)[:240]
+                self._stop.wait(self.idle_interval)
+
+    def start(self):
+        with self._start_lock:
+            if self._thread is not None and self._thread.is_alive():
+                return self
+            require(not self._stop.is_set(), "supervisor has been stopped; create a fresh supervisor")
+            self._thread = threading.Thread(target=self._run_loop, name="r45-run-supervisor", daemon=True)
+            self._thread.start()
+        return self
+
+    def stop(self, timeout=20.0):
+        self._stop.set()
+        with self._active_lock:
+            active_ids = list(self._active.keys())
+        for rid in active_ids:
+            try:
+                self.store.request_cancel(rid)
+            except Exception:
+                pass
+        t = self._thread
+        if t is not None and t is not threading.current_thread():
+            t.join(timeout=max(0.1, float(timeout)))
+            if t.is_alive():
+                with self._active_lock:
+                    procs = [v["proc"] for v in self._active.values()]
+                for p in procs:
+                    _safe_kill(p)
+                t.join(timeout=5.0)
+        return not (self._thread is not None and self._thread.is_alive())
+
+    @property
+    def running(self):
+        return self._thread is not None and self._thread.is_alive()
+
+
+def _shared_run_supervisor(service):
+    with _SUPERVISOR_INIT_LOCK:
+        sup = service.__dict__.get("_r45_run_supervisor")
+        if sup is None or sup._stop.is_set():
+            sup = RunSupervisor(service)
+            service.__dict__["_r45_run_supervisor"] = sup
+        return sup
+
+
+# ----- Child worker entrypoint (invoked only via Popen argv list; no shell) -----
+
+def _worker_main(argv):
+    argv = list(argv)
+    if len(argv) != 2 or argv[0] != "--run-worker":
+        return 64
+    try:
+        spec_path = Path(argv[1])
+        if not spec_path.is_absolute() or not spec_path.is_file() or spec_path.is_symlink():
+            return 64
+        spec = _read_canonical_json(spec_path, max_bytes=262144)
+    except Exception:
+        return 64
+    if set(spec) != _WORKER_SPEC_KEYS or spec.get("version") != RUN_SERVICE_VERSION:
+        return 64
+    run_id, plan_id, project_id = spec.get("run_id"), spec.get("plan_id"), spec.get("project_id")
+    owner, generation, lease_ttl = spec.get("owner"), spec.get("generation"), spec.get("lease_ttl")
+    if not (isinstance(run_id, str) and len(run_id) == 32 and isinstance(owner, str) and owner and
+            type(generation) is int and generation >= 1 and type(lease_ttl) is int and 1 <= lease_ttl <= 3600 and
+            isinstance(plan_id, str) and _is_hex64(plan_id) and isinstance(project_id, str) and project_id and
+            isinstance(spec.get("approved_roots"), list)):
+        return 64
+    try:
+        root = Path(spec["root"]).resolve()
+        run_dir = (root / "runs" / run_id).resolve()
+        expected_spec = (run_dir / ("worker-spec-%d.json" % generation)).resolve()
+        if spec_path.resolve() != expected_spec or run_dir.parent != (root / "runs").resolve():
+            return 64
+    except Exception:
+        return 64
+
+    store = StateStore(root / "workspace.sqlite3")
+    try:
+        row = store.run(run_id)
+    except Exception:
+        return 65
+    if row["state"] != "RUNNING" or row["owner"] != owner or row["generation"] != generation or row["plan_id"] != plan_id:
+        return 65
+
+    try:
+        sub = _read_canonical_json(run_dir / "submission.json", max_bytes=4 * 1024 * 1024, inside=run_dir)
+        if digest({k: v for k, v in sub.items() if k != "submission_digest"}) != sub.get("submission_digest"):
+            return 66
+        if sub.get("run_id") != run_id or sub.get("plan_id") != plan_id or sub.get("project_id") != project_id:
+            return 66
+        binding = sub["binding"]
+        if digest(binding) != sub.get("binding_digest") or binding.get("kind") != sub.get("kind"):
+            return 66
+        with store._db() as db:
+            prow = store._plan_row(db, plan_id)
+            if prow["project_id"] != project_id:
+                return 66
+            plan = RunSpec(**loads(prow["spec_json"]))
+        if plan.identity != plan_id:
+            return 66
+        service = ApplicationService(root, approved_roots=spec["approved_roots"])
+    except Exception:
+        return 66
+
+    if os.name != "nt" and hasattr(signal, "SIGTERM"):
+        def _on_sigterm(signum, frame):
+            raise _WorkerTerminated()
+        signal.signal(signal.SIGTERM, _on_sigterm)
+
+    stage_order = sub.get("stage_order")
+    if not isinstance(stage_order, list) or not stage_order:
+        return 67
+    active = {"stage": None}
+
+    try:
+        with store.maintain_lease(
+                run_id, owner, generation, ttl=lease_ttl,
+                interval=min(max(lease_ttl / 8.0, 0.05), 5.0)) as lease:
+            def check():
+                if lease.lost is not None:
+                    raise StateConflict("lease heartbeat lost")
+                if store.cancelled(run_id, owner, generation):
+                    raise _WorkerCancelled("cancel requested")
+
+            kind = sub["kind"]
+            if kind == "test_worker":
+                _run_test_graph(service, store, run_dir, plan, sub, run_id, owner, generation, check, active)
+            elif kind == "fixture":
+                _run_fixture_graph(service, store, run_dir, plan, sub, run_id, owner, generation, check, active)
+            elif kind == "df13":
+                _run_df13_arms(service, store, run_dir, plan, sub, run_id, owner, generation, check, active)
+            else:
+                raise ValueError("unsupported worker runtime kind")
+
+            check()
+            faults = _load_test_faults(run_dir) if kind == "test_worker" else {}
+            if not faults.get("exit_zero_without_terminal"):
+                _write_native_terminal(store, run_dir, plan, run_id, generation, stage_order)
+        return 0
+    except _WorkerTerminated:
+        return 143
+    except _WorkerCancelled:
+        return 30
+    except KeyboardInterrupt:
+        return 130
+    except Exception as exc:
+        try:
+            with store._db() as db:
+                r = db.execute("SELECT cancel_requested FROM runs WHERE id=?", (run_id,)).fetchone()
+            if r is not None and r[0]:
+                return 30
+        except Exception:
+            pass
+        stage_id = active.get("stage") if isinstance(active.get("stage"), str) and active.get("stage") else "worker"
+        err_type = type(exc).__name__
+        detail_txt = str(exc)[:300]
+        try:
+            store.record_failure(run_id, owner, generation, stage_id, {
+                "generation": generation, "error_type": err_type, "detail": detail_txt,
+            })
+        except Exception:
+            pass
+        try:
+            _atomic_write_json(run_dir / ("worker-failure-%d.json" % generation), {
+                "run_id": run_id, "plan_id": plan_id, "generation": generation,
+                "stage_id": stage_id, "error_type": err_type, "detail": detail_txt,
+            })
+        except Exception:
+            pass
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(_worker_main(sys.argv[1:]))

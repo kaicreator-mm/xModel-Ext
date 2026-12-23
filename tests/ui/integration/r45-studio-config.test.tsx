@@ -14,8 +14,8 @@ import {createRequire} from "node:module";
 import {
   toolClient,StudioHttpError,parseStudioTemplateList,parseStudioTemplateResolution,parseStudioPlanPreflight,
 } from "../../../apps/web/src/api.ts";
-import type {ToolClient,StudioTemplateSummary,StudioFieldError} from "../../../apps/web/src/api.ts";
-import {StudioConfigPanel,StudioConfigView,studioConfigInitialState,studioConfigReducer,createStudioConfigController,type StudioConfigState,type StudioConfigAction,type StudioConfigActions} from "../../../apps/web/src/StudioPanels.tsx";
+import type {ToolClient,StudioTemplateSummary,StudioFieldError,StudioPlanPreflight} from "../../../apps/web/src/api.ts";
+import {StudioConfigPanel,StudioConfigView,studioConfigInitialState,studioConfigReducer,createStudioConfigController,studioPreflightReasons,type StudioConfigState,type StudioConfigAction,type StudioConfigActions} from "../../../apps/web/src/StudioPanels.tsx";
 import {ToolWorkspace} from "../../../apps/web/src/ToolWorkspace.tsx";
 
 // Resolve react-dom from apps/web/node_modules (dependencies are installed per app, not at repo root).
@@ -38,10 +38,13 @@ const PRESETS: Record<string, {version: string; title: string; defaults: Dict}> 
 const VERSION_DEFAULTS: Record<string, Dict> = {
   "teacher-assisted-lora@1.2.0": {rank: 12, learning_rate: 0.0003, max_steps: 10, max_new_tokens: 4},
 };
+// Exact native bounds from method_pool.NATIVE_TRAINING_LIMITS intersected with builtin recipe ranges
+// (describe_template -> native_editable_specs.range):
+// rank 1..64 integer, learning_rate exclusiveMinimum 0 & maximum 1.0 (no inclusive minimum), max_steps 1..1000000.
 const RANGES: Record<string, Dict> = {
   rank: {type: "integer", minimum: 1, maximum: 64},
-  learning_rate: {type: "number", minimum: 0.000001, maximum: 0.01},
-  max_steps: {type: "integer", minimum: 1, maximum: 4096},
+  learning_rate: {type: "number", exclusiveMinimum: 0, maximum: 1.0},
+  max_steps: {type: "integer", minimum: 1, maximum: 1000000},
 };
 const READ_ONLY_KEYS = ["alpha", "lora_dropout", "max_new_tokens", "target_modules"];
 
@@ -82,7 +85,7 @@ function validateOverridesMock(overrides: Dict): StudioFieldError[] {
       errors.push({field: key, reason: "wrong parameter type", code: "INVALID_PARAMETER_TYPE", range: rng} as StudioFieldError);
       continue;
     }
-    const below = typeof rng.minimum === "number" && v < rng.minimum;
+    const below = (typeof rng.minimum === "number" && v < rng.minimum) || (typeof rng.exclusiveMinimum === "number" && v <= rng.exclusiveMinimum);
     const above = typeof rng.maximum === "number" && v > rng.maximum;
     if (below || above) {
       errors.push({field: key, reason: "parameter out of range", code: "PARAMETER_OUT_OF_RANGE", range: rng} as StudioFieldError);
@@ -111,7 +114,7 @@ function mockSnapshotBody(input: {template_id: string; version?: string; overrid
     lora_dropout: {field: "lora_dropout", value: 0, default: 0, read_only: true, source: "method_pool.parameter_spec('lora_sft').lora_dropout"},
   };
   const nativeSpecs: Record<string, Dict> = Object.fromEntries(EDITABLE.map(k => [k, {
-    field: k, type: RANGES[k].type, default: defaults[k], value: parameters[k], range: RANGES[k],
+    ...RANGES[k], field: k, default: defaults[k], value: parameters[k], range: {...RANGES[k]},
     editable: true, read_only: false, native_wired: true, default_source: `recipe.parameters.${k}.default`,
   }]));
   const body: Dict = {
@@ -145,12 +148,16 @@ function mockPreflightBody(snapshot: Dict, overrides: Dict, extra: Dict = {}): D
     measured: {kind: "MEASURED_OBSERVATION", available_ram_bytes: 16_000_000_000, free_vram_bytes: 15_500_000_000, measured_peak_vram_bytes: null},
   };
   return {
+    scope: "STUDIO_PLAN_PREFLIGHT",
     state, plannable: state === "PLANNABLE", plan_digest: sha("plan:" + String(snapshot.snapshot_digest) + ":" + JSON.stringify(overrides)),
     fields: {
-      template_id: {field: "template_id", state: "PASS", reasons: []},
-      model_ref: {field: "model_ref", state: "PASS", reasons: []},
-      environment: {field: "environment", state: state === "PLANNABLE" ? "PASS" : "HOLD", reasons: state === "PLANNABLE" ? [] : ["环境或参数存在阻断"], suggestion: "修正字段错误后重新预检"},
+      template_id: {field: "template_id", state: "PASS", ok: true, reasons: [], notes: [], reason: "", correction: null, suggestion: null, blocking: false},
+      model_ref: {field: "model_ref", state: "PASS", ok: true, reasons: [], notes: [], reason: "", correction: null, suggestion: null, blocking: false},
+      // Mirrors real T02B non-blocking UNKNOWN field shape (empty reason, explanatory note only).
+      "memory.vram": {field: "memory.vram", state: "UNKNOWN", ok: false, reasons: [], notes: ["VRAM_FREE_OR_ESTIMATE_UNKNOWN"], reason: "", correction: null, suggestion: null, blocking: false},
+      environment: {field: "environment", state: state === "PLANNABLE" ? "PASS" : "HOLD", ok: state === "PLANNABLE", reasons: state === "PLANNABLE" ? [] : ["环境或参数存在阻断"], reason: state === "PLANNABLE" ? "" : "环境或参数存在阻断", correction: state === "PLANNABLE" ? null : "修正字段错误后重新预检", suggestion: state === "PLANNABLE" ? null : "修正字段错误后重新预检", blocking: state !== "PLANNABLE"},
     },
+    reasons: fieldErrors.map(e => e.code ?? "INVALID_PARAMETER"),
     field_errors: fieldErrors,
     environment: {
       source: "MOCKED_RESPONSE_ENVIRONMENT", python_version: "3.12.7", torch_version: "2.5.1", torch_cuda_version: "12.4",
@@ -358,6 +365,10 @@ test("[MOCKED RESPONSE] preset and version switching plus parameter edit update 
   const runButton = byAria(h.view(), "Studio 启动训练");
   assert.equal(runButton.props.disabled, true);
   assert.equal(byTextAction(h.view(), "运行配置预检").props.disabled, false);
+  // Default mock includes a non-blocking UNKNOWN field with empty reason: never show blank blockers on PLANNABLE.
+  assert.deepEqual(studioPreflightReasons(h.state.preflight as unknown as StudioPlanPreflight), []);
+  assert.doesNotMatch(preflightHtml, /预检原因与阻断明细/);
+  assert.doesNotMatch(preflightHtml, /memory\.vram:/);
   assert.equal(svc.calls.some(c => c.url.includes("/engineering-fixture")), false);
 });
 
@@ -402,25 +413,55 @@ test("[MOCKED RESPONSE] out-of-range and wrong-type fields highlight the exact p
   await h.controller.preflight();
   assert.ok(h.state.preflight);
 
-  for (const [field, badValue, code] of [["rank", 999, "PARAMETER_OUT_OF_RANGE"], ["learning_rate", 0, "PARAMETER_OUT_OF_RANGE"], ["max_steps", 0, "PARAMETER_OUT_OF_RANGE"]] as const) {
+  for (const [field, badValue] of [["rank", 999], ["rank", 0], ["learning_rate", 0], ["learning_rate", -0.001], ["learning_rate", 1.5], ["max_steps", 0], ["max_steps", 1000001]] as const) {
     inputByAria(h.view(), field).props.onChange(badValue);
     assert.equal(inputByAria(h.view(), field).props.value, badValue, `${field} input preserves out-of-range typed value`);
     assert.equal(h.state.resolution, null);
     assert.equal(h.state.preflight, null);
     const ok = await h.controller.resolve();
     assert.equal(ok, false);
-    const fe = h.state.fieldErrors.find(e => e.field === field);
-    assert.ok(fe, `field error returned for ${field}`);
-    assert.equal(fe!.code, code);
-    assert.ok(fe!.range, "range metadata present");
+    const fe = h.state.fieldErrors.find(e => e.field === field && e.code === "PARAMETER_OUT_OF_RANGE");
+    assert.ok(fe, `field error returned for ${field}=${badValue}`);
+    assert.deepEqual(fe!.range, RANGES[field], "range metadata matches real native training bounds");
     assert.equal(inputByAria(h.view(), field).props.value, badValue, "input STILL preserved after failed resolve");
-    assert.equal(inputByAria(h.view(), "max_steps").props.value, field === "max_steps" ? badValue : 4, "untouched max_steps input preserved across sibling edits");
     const html = h.html();
     assert.ok(html.includes(`data-field-error="${field}"`), `inline error element for ${field}`);
     assert.ok(html.includes("PARAMETER_OUT_OF_RANGE"));
-    assert.ok(html.includes(badValue === 0.000001 ? "0.000001" : field === "rank" ? "最小 ≥ 1" : field === "learning_rate" ? "最小 ≥ 0.000001" : "最小 ≥ 1"));
-    assert.match(html, /最大 ≤/);
+    if (field === "learning_rate") {
+      assert.match(html, /下限 (&gt;|>) 0/);
+      assert.match(html, /最大 ≤ 1(?![0-9])/);
+    } else {
+      assert.match(html, /最小 ≥ 1/);
+      assert.ok(html.includes(field === "rank" ? "最大 ≤ 64" : "最大 ≤ 1000000"));
+    }
     assert.equal(byAria(h.view(), "Studio 启动训练").props.disabled, true);
+  }
+});
+
+test("[MOCKED RESPONSE] real native bounds accept values above old divergent fixture limits and enforce exact upper bounds", async () => {
+  assert.deepEqual(RANGES.learning_rate, {type: "number", exclusiveMinimum: 0, maximum: 1.0});
+  assert.equal("minimum" in RANGES.learning_rate, false, "learning_rate uses exclusiveMinimum, not inclusive minimum");
+  assert.deepEqual(RANGES.max_steps, {type: "integer", minimum: 1, maximum: 1000000});
+
+  const svc = makeMockService();
+  const h = harness(PROJECT, toolClient(svc.fetcher));
+  await h.controller.loadTemplates(true);
+
+  // Values that old divergent fixtures (.01 lr / 4096 steps) wrongly rejected must now resolve.
+  for (const [lr, steps] of [[0.5, 5000], [1.0, 1000000], [0.000001, 1]] as const) {
+    inputByAria(h.view(), "learning_rate").props.onChange(lr);
+    inputByAria(h.view(), "max_steps").props.onChange(steps);
+    assert.equal(await h.controller.resolve(), true, `learning_rate=${lr}, max_steps=${steps} are inside real native bounds`);
+    assert.equal(h.state.resolution?.parameters.learning_rate, lr);
+    assert.equal(h.state.resolution?.parameters.max_steps, steps);
+  }
+  // Above real upper bounds must be rejected by the aligned mock contract.
+  for (const [field, bad] of [["learning_rate", 1.000001], ["max_steps", 1000001]] as const) {
+    inputByAria(h.view(), field).props.onChange(bad);
+    assert.equal(await h.controller.resolve(), false, `${field}=${bad} exceeds real native maximum`);
+    const fe = h.state.fieldErrors.find(e => e.field === field);
+    assert.equal(fe?.code, "PARAMETER_OUT_OF_RANGE");
+    assert.deepEqual(fe?.range, RANGES[field]);
   }
 });
 
@@ -671,6 +712,9 @@ test("[MOCKED RESPONSE] direct client rejects unknown/forged scopes and support 
     {...goodPf, verified_runnable: true},
     {...goodPf, training_authorized: true},
     {...goodPf, verified_runnable: undefined},
+    {...goodPf, scope: undefined}, // serializes to an absent scope field -> must fail closed
+    {...goodPf, scope: ""},
+    {...goodPf, scope: "STUDIO_PREFLIGHT"},
     {...goodPf, scope: "application"},
     {...goodPf, scope: "FORGED_RUN_SCOPE"},
     {...goodPf, field_errors: [{field: "rank", reason: "bad", code: "X"}]}, // PLANNABLE with field errors
@@ -687,6 +731,8 @@ test("[MOCKED RESPONSE] direct client rejects unknown/forged scopes and support 
   assert.throws(() => parseStudioTemplateList({...list, scope: "application"}), /范围/);
   assert.throws(() => parseStudioTemplateResolution({...goodRes, scope: "FIT_DATASET_REGISTRY"}), /范围/);
   assert.throws(() => parseStudioPlanPreflight({...goodPf, verified_runnable: true}), /范围/);
+  const {scope: _omittedScope, ...absentScopePf} = goodPf as Dict;
+  assert.throws(() => parseStudioPlanPreflight(absentScopePf), /scope=STUDIO_PLAN_PREFLIGHT/);
 });
 
 test("[MOCKED RESPONSE] direct client surfaces HTTP field_errors and FastAPI 422 detail into StudioHttpError.fieldErrors", async () => {
@@ -752,4 +798,99 @@ test("[MOCKED RESPONSE] StudioConfigPanel is mounted on ToolWorkspace recipes pa
   } finally {
     if (prevSession === undefined) delete g.sessionStorage; else g.sessionStorage = prevSession;
   }
+});
+
+test("[MOCKED RESPONSE] preflight continuity relies on expected_snapshot_digest, never resolution plan_digest", async () => {
+  const svc = makeMockService({
+    onPreflight: (body) => {
+      if (body.expected_snapshot_digest !== body.expected_snapshot_digest.trim()) {
+        return Response.json({detail: "过期摘要：expected_snapshot_digest 不合法"}, {status: 409});
+      }
+      return undefined;
+    },
+  });
+  const h = harness(PROJECT, toolClient(svc.fetcher));
+  await h.controller.loadTemplates(true);
+  assert.ok(h.state.resolution);
+  assert.equal("plan_digest" in h.state.resolution!, false, "T01 resolution snapshot never carries plan_digest");
+
+  // Happy path binds preflight via expected_snapshot_digest in the request body.
+  assert.equal(await h.controller.preflight(), true);
+  assert.ok(h.state.preflight);
+  const pfCall = svc.calls.filter(c => c.url.endsWith("/plan-preflight")).at(-1)!;
+  assert.equal(pfCall.body.expected_snapshot_digest, h.state.resolution!.snapshot_digest);
+  assert.equal(pfCall.body.expected_plan_digest, undefined, "client does not invent a plan_digest from resolution");
+
+  // Server rejects stale expected_snapshot_digest with HTTP 409 -> panel keeps preflight null and shows rejection.
+  const staleSvc = makeMockService({
+    onPreflight: () => Response.json({detail: "SNAPSHOT_DIGEST_MISMATCH：过期摘要已拒绝"}, {status: 409}),
+  });
+  const h2 = harness(PROJECT, toolClient(staleSvc.fetcher));
+  await h2.controller.loadTemplates(true);
+  assert.equal(await h2.controller.preflight(), false);
+  assert.equal(h2.state.preflight, null);
+  assert.ok(h2.state.resolution, "current resolution stays available for explicit retry");
+  assert.match(h2.state.error ?? "", /409.*SNAPSHOT_DIGEST_MISMATCH|SNAPSHOT_DIGEST_MISMATCH.*过期摘要/);
+  assert.equal(byAria(h2.view(), "Studio 启动训练").props.disabled, true);
+
+  // Even a forged 200 PLANNABLE receipt carrying a different echoed snapshot_digest is rejected by the client.
+  const mismatchSvc = makeMockService({
+    onPreflight: (body) => {
+      const snap = mockSnapshotBody(body);
+      return Response.json(mockPreflightBody(snap, body.overrides, {
+        scope: "STUDIO_PLAN_PREFLIGHT", snapshot_digest: sha("forged-other-snapshot"), preflight_digest: sha("forged-snapshot-pf"),
+      }));
+    },
+  });
+  const h3 = harness(PROJECT, toolClient(mismatchSvc.fetcher));
+  await h3.controller.loadTemplates(true);
+  assert.equal(await h3.controller.preflight(), false);
+  assert.equal(h3.state.preflight, null, "mismatched echoed snapshot_digest never lands in panel state");
+  assert.match(h3.state.error ?? "", /过期|快照摘要/);
+  assert.equal(byAria(h3.view(), "Studio 启动训练").props.disabled, true);
+});
+
+test("[MOCKED RESPONSE] PLANNABLE with non-blocking UNKNOWN fields and empty/UNKNOWN reason entries never shows blank blockers", async () => {
+  const svc = makeMockService({
+    onPreflight: (body) => {
+      const snap = mockSnapshotBody(body);
+      const f = (field: string, state: string, reasons: string[], notes: string[], reason: string, blocking: boolean) => ({
+        field, state, ok: state !== "HOLD", reasons, notes, reason, correction: null, suggestion: null, blocking,
+      });
+      return Response.json(mockPreflightBody(snap, body.overrides, {
+        scope: "STUDIO_PLAN_PREFLIGHT", state: "PLANNABLE", plannable: true,
+        fields: {
+          "parameters.rank": f("rank", "PASS", [], [], "", false),
+          precision: f("precision", "UNKNOWN", [], ["CUDA_UNAVAILABLE_PRECISION_NOT_OBSERVED"], "", false),
+          "memory.vram": f("memory.vram", "UNKNOWN", [], ["VRAM_FREE_OR_ESTIMATE_UNKNOWN"], "", false),
+          "memory.ram": f("memory.ram", "UNKNOWN", ["UNKNOWN"], ["RAM_READING_OR_ESTIMATE_UNKNOWN"], "UNKNOWN", false),
+        },
+        reasons: [], field_errors: [], preflight_digest: sha("unknown-clean-plannable"),
+      }));
+    },
+  });
+  const h = harness(PROJECT, toolClient(svc.fetcher));
+  await h.controller.loadTemplates(true);
+  await h.controller.preflight();
+  assert.ok(h.state.preflight);
+
+  assert.deepEqual(studioPreflightReasons(h.state.preflight!), []);
+  const html = h.html();
+  assert.match(html, /PLANNABLE ≠ 可运行/);
+  assert.doesNotMatch(html, /预检原因与阻断明细/);
+  assert.doesNotMatch(html, /HOLD：预检存在阻断项/);
+  assert.doesNotMatch(html, /memory\.ram:\s*</);
+  assert.doesNotMatch(html, /precision:\s*</);
+  assert.match(html, />UNKNOWN<\/span>/, "UNKNOWN field states stay honestly visible in the field table");
+  assert.match(html, /<td class="ant-table-cell">—<\/td>/, "empty reasons render as placeholder dash, not blank text");
+  assert.equal(byAria(h.view(), "Studio 启动训练").props.disabled, true);
+
+  // Pure helper regressions: skip empty/whitespace/UNKNOWN strings; do not duplicate combined reason strings.
+  const mixedTop = {...mockPreflightBody(mockSnapshotBody({template_id: "teacher-assisted-lora", version: "1.1.0", overrides: {}}), {}),
+    reasons: ["", "   ", "UNKNOWN", "CUDA_UNAVAILABLE"]} as unknown as StudioPlanPreflight;
+  assert.deepEqual(studioPreflightReasons(mixedTop), ["CUDA_UNAVAILABLE"]);
+
+  const dupReasons = {...mixedTop, state: "HOLD" as const, plannable: false, field_errors: [], reasons: [],
+    fields: {rank: {field: "rank", state: "HOLD", reasons: ["RANK_OUT_OF_RANGE", "RANK_TYPE"], reason: "RANK_OUT_OF_RANGE; RANK_TYPE", blocking: true}}} as unknown as StudioPlanPreflight;
+  assert.deepEqual(studioPreflightReasons(dupReasons), ["RANK_OUT_OF_RANGE", "RANK_TYPE"], "real HOLD reasons shown once, without combined-string duplicate");
 });

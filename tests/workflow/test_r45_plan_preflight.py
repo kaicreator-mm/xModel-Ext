@@ -365,7 +365,7 @@ class LoraModulesAndParameterTests(BasePreflightTest):
                          self.built_fp16["plan"]["controls"]["trainable_parameters_digest"])
         self.assertTrue(tp["trainable_parameter_names"])
         self.assertTrue(all("lora_" in n for n in tp["trainable_parameter_names"]))
-        self.assertEqual(tp["total_parameters"], tp["total_parameters"])
+        self.assertEqual(tp["total_parameters"], r["fields"]["model.layout"]["base_parameters"])
         self.assertGreater(tp["total_parameters"], tp["trainable_parameters"])
         self.assertTrue(0 < tp["trainable_fraction"] < 1)
 
@@ -397,6 +397,67 @@ class LoraModulesAndParameterTests(BasePreflightTest):
             target_modules=[".* arbitrary regex"], environment=ENV_V100)
         self.assertEqual(r_invalid["state"], "HOLD")
         self.assertIn("INVALID_TARGET_MODULES", r_invalid["fields"]["lora.modules"]["reasons"])
+
+    def test_unknown_encoder_decoder_and_missing_layout_basis_fail_closed(self):
+        from xmodel_ext.models.inspector import inspect_lora_layout
+        # Real safetensors 2D weights exist, but config carries no architecture kind and
+        # native meta layout is unavailable -> is_encoder_decoder must remain None (not False).
+        s_unknown = self.root / "cfg_empty_student"
+        write_student(s_unknown)
+        (s_unknown / "config.json").write_text("{}", encoding="utf-8")
+        with patch.dict(sys.modules, {"torch": None, "transformers": None, "accelerate": None}):
+            l_direct = inspect_lora_layout(s_unknown, rank=4)
+            self.assertIsNone(l_direct["is_encoder_decoder"])
+            self.assertFalse(l_direct["ok"])
+            self.assertIn("ENCODER_DECODER_UNKNOWN", l_direct["layout_reasons"])
+
+            r_hold = self.svc.plan_preflight(self.built_fp16, model_path=str(s_unknown),
+                                             project_id=self.pid, environment=ENV_V100)
+        self.assertEqual(r_hold["state"], "HOLD")
+        self.assertFalse(r_hold["plannable"])
+        self.assertIs(r_hold["runnable"], False)
+        self.assertIs(r_hold["training_authorized"], False)
+
+        # With a plan that does not already HOLD on model.files (no stale base_digest),
+        # the model.layout field itself must fail closed via lora.ok=False.
+        with patch.dict(sys.modules, {"torch": None, "transformers": None, "accelerate": None}):
+            r_layout_hold = self.svc.plan_preflight(
+                template_id="teacher-assisted-lora", overrides={"rank": 4, "max_steps": 4},
+                model_path=str(s_unknown), project_id=self.pid, environment=ENV_V100)
+        self.assertEqual(r_layout_hold["state"], "HOLD")
+        self.assertEqual(r_layout_hold["fields"]["model.layout"]["state"], "HOLD")
+        self.assertIn("MODEL_LAYOUT_UNVERIFIABLE", r_layout_hold["fields"]["model.layout"]["reasons"])
+        self.assertIs(r_layout_hold["fields"]["model.layout"]["is_encoder_decoder"], None)
+
+        # Exact both-None case: layout_basis is None AND is_encoder_decoder is None.
+        s_1d = self.root / "only_1d_weights"
+        write_student(s_1d)
+        (s_1d / "config.json").write_text("{}", encoding="utf-8")
+        import torch
+        from safetensors.torch import save_file
+        for w in s_1d.glob("*.safetensors"):
+            w.unlink()
+        save_file({"model.norm.weight": torch.zeros(32, dtype=torch.float16)},
+                  str(s_1d / "model.safetensors"))
+        with patch.dict(sys.modules, {"torch": None, "transformers": None, "accelerate": None}):
+            l_both = inspect_lora_layout(s_1d, rank=4)
+            self.assertIsNone(l_both["layout_basis"])
+            self.assertIsNone(l_both["is_encoder_decoder"])
+            self.assertFalse(l_both["ok"])
+            self.assertIn("ENCODER_DECODER_UNKNOWN", l_both["layout_reasons"])
+            self.assertIn("LORA_LAYOUT_BASIS_UNAVAILABLE", l_both["layout_reasons"])
+            r_both = self.svc.plan_preflight(
+                template_id="teacher-assisted-lora", overrides={"rank": 4, "max_steps": 4},
+                model_path=str(s_1d), project_id=self.pid, environment=ENV_V100)
+        self.assertEqual(r_both["state"], "HOLD")
+        self.assertEqual(r_both["fields"]["model.layout"]["state"], "HOLD")
+        self.assertIs(r_both["runnable"], False)
+
+        # Positive control: real causal config with working meta layout still verifies.
+        l_ok = inspect_lora_layout(self.student, rank=4)
+        self.assertIs(l_ok["is_encoder_decoder"], False)
+        self.assertEqual(l_ok["layout_basis"], "PEFT_META_LAYOUT")
+        self.assertTrue(l_ok["ok"], l_ok.get("layout_reasons"))
 
     def test_parameter_ranges_and_t01_template_contract_consumption(self):
         r_bad = self.svc.plan_preflight(self.built_fp16, project_id=self.pid, environment=ENV_V100)

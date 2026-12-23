@@ -271,7 +271,7 @@ def inspect_lora_layout(path,*,rank,target_modules=None,default_targets=None,def
          "matched_by_target":{},"unmatched_targets":[],
          "available_linear_suffixes":[],"trainable_parameters":None,
          "trainable_parameter_names":[],"trainable_parameters_digest":None,
-         "layout_basis":None,"missing_in_checkpoint":None}
+         "layout_basis":None,"missing_in_checkpoint":None,"layout_reasons":[]}
     if type(rank) is not int or isinstance(rank,bool) or not 1<=rank<=64:
         out["error"]="rank must be an integer in 1..64"
         return out
@@ -299,8 +299,11 @@ def inspect_lora_layout(path,*,rank,target_modules=None,default_targets=None,def
         snapshot=model_file_snapshot(root) if root.is_dir() else {"weight_files":[],"header_module_names":[],"config":{}}
     linear_shapes={};model=None;cfg_obj=None
     if out["is_encoder_decoder"] is None and isinstance(snapshot.get("config"),dict):
-        out["is_encoder_decoder"]=bool(snapshot["config"].get("is_encoder_decoder",False))
-        out["model_type"]=snapshot["config"].get("model_type")
+        cfg_dict=snapshot["config"]
+        # An empty/architecture-less config cannot prove causal-LM compatibility.
+        if cfg_dict and ("is_encoder_decoder" in cfg_dict or cfg_dict.get("model_type")):
+            out["is_encoder_decoder"]=bool(cfg_dict.get("is_encoder_decoder",False))
+        out["model_type"]=cfg_dict.get("model_type")
     try:
         import torch
         from accelerate import init_empty_weights
@@ -373,7 +376,16 @@ def inspect_lora_layout(path,*,rank,target_modules=None,default_targets=None,def
     if (out.get("layout_basis") and snapshot.get("header_module_names") and linear_shapes):
         present=set(snapshot["header_module_names"])
         out["missing_in_checkpoint"]=sorted(m for m in matched if m not in present)
-    out["ok"]=bool(module_shapes) and not (out["is_encoder_decoder"] is True)
+    # Fail closed: unknown architecture kind or missing layout basis is never causal-verified.
+    layout_reasons=[]
+    if out["is_encoder_decoder"] is None:layout_reasons.append("ENCODER_DECODER_UNKNOWN")
+    elif out["is_encoder_decoder"] is True:layout_reasons.append("CAUSAL_LM_REQUIRED")
+    if out["layout_basis"] is None:layout_reasons.append("LORA_LAYOUT_BASIS_UNAVAILABLE")
+    out["layout_reasons"]=layout_reasons
+    out["ok"]=(bool(module_shapes) and out["is_encoder_decoder"] is False
+               and out["layout_basis"] is not None)
+    if not out["ok"] and out["error"] is None and layout_reasons:
+        out["error"]="LoRA layout fails closed: "+", ".join(layout_reasons)
     return out
 
 

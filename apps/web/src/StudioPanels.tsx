@@ -585,10 +585,6 @@ export function createStudioConfigController({project,tools,getState,dispatch}:{
       const preflightResult=await tools.studioPlanPreflight(project,input);
       const cur=getState();
       if(cur.epoch!==epoch||!cur.resolution||cur.resolution.snapshot_digest!==expectedSnapshot)return false;
-      if(cur.resolution.plan_digest&&preflightResult.plan_digest!==cur.resolution.plan_digest){
-        dispatch({type:"action/failure",message:"预检 plan_digest 与当前解析计划摘要不符（拒绝过期计划）",fieldErrors:[],epoch,clearResolution:false});
-        return false;
-      }
       dispatch({type:"preflight/success",preflight:preflightResult,epoch});
       return getState().preflight?.preflight_digest===preflightResult.preflight_digest;
     }catch(e){
@@ -636,6 +632,11 @@ function expertSourceText(info:RecordValue):string{
   return [base!=null?text(base):null,rangeSource!=null?"range: "+(Array.isArray(rangeSource)?rangeSource.map(String).join(", "):text(rangeSource)):null]
     .filter(Boolean).join(" · ")||"recipe 参数契约";
 }
+function nonBlankReason(v:unknown):string|null{
+  if(v===null||v===undefined)return null;
+  const s=typeof v==="string"?v:text(v);
+  return s.trim()&&s.trim().toUpperCase()!=="UNKNOWN"?s:null;
+}
 function preflightFieldRows(p:StudioPlanPreflight){
   const raw:Record<string,unknown>[]=[];
   if(Array.isArray(p.fields)){
@@ -644,29 +645,33 @@ function preflightFieldRows(p:StudioPlanPreflight){
       raw.push({key:String(i),field,v});
     }
   }else{
-    for(const [k,v] of Object.entries(p.fields??{}))raw.push({key:k,field:k,v});
+    for(const [k,v] of Object.entries(p.fields??{}))raw.push({key:k,field:isObj(v)&&v.field!=null?String(v.field):k,v});
   }
   return raw.map(({key,field,v})=>{
     const info=isObj(v)?v:{};
-    const reasons:unknown[]=[];
-    if(info.reason!=null)reasons.push(info.reason);
-    if(Array.isArray(info.reasons))reasons.push(...info.reasons);
-    else if(info.reasons!=null)reasons.push(info.reasons);
-    for(const e of p.field_errors)if(e.field===field)reasons.push(e.reason);
-    const sug=info.suggestion??info.correction??info.remediation??info.hint;
-    return {key,field,state:String(info.state??info.status??(info.ok===true?"PASS":info.ok===false?"HOLD":"—")),
-      reason:reasons.length?reasons.map(r=>typeof r==="string"?r:text(r)).join("；"):(!isObj(v)&&v!=null?text(v):"—"),
-      suggestion:sug!=null?(Array.isArray(sug)?sug.map(String).join("；"):text(sug)):"—"};
+    const reasonItems:string[]=[];
+    const addReason=(item:unknown)=>{const s=nonBlankReason(item);if(s&&!reasonItems.includes(s))reasonItems.push(s);};
+    if(Array.isArray(info.reasons))for(const r of info.reasons)addReason(r);
+    else if(info.reasons!=null)addReason(info.reasons);
+    if(!reasonItems.length)addReason(info.reason);
+    for(const e of p.field_errors)if(e.field===field||e.field===key)addReason(e.reason);
+    if(!isObj(v))addReason(v);
+    const state=String(info.state??info.status??(info.ok===true?"PASS":info.ok===false?"HOLD":"—"));
+    const isBlocker=state.toUpperCase()==="HOLD"||(info.blocking===true&&state.toUpperCase()!=="UNKNOWN");
+    const sugRaw=info.suggestion??info.correction??info.remediation??info.hint;
+    const sugList=(Array.isArray(sugRaw)?sugRaw:[sugRaw]).map(nonBlankReason).filter((s):s is string=>s!==null);
+    return {key,field,state,reasonItems,reason:reasonItems.length?reasonItems.join("；"):"—",isBlocker,
+      suggestion:sugList.length?sugList.join("；"):"—"};
   });
 }
 export function studioPreflightReasons(p:StudioPlanPreflight):string[]{
   const reasons:string[]=[];
-  if(Array.isArray(p.reasons))for(const r of p.reasons)reasons.push(typeof r==="string"?r:text(r));
-  else if(typeof p.reasons==="string"&&p.reasons)reasons.push(p.reasons);
-  for(const row of preflightFieldRows(p))
-    if(!["PASS","OK","READY","PLANNABLE","—"].includes(row.state.toUpperCase())&&row.reason!=="—")reasons.push(row.field+": "+row.reason);
-  for(const e of p.field_errors)reasons.push(e.field+": "+e.reason);
-  return [...new Set(reasons.filter(Boolean))];
+  const add=(item:unknown)=>{const s=nonBlankReason(item);if(s&&!reasons.includes(s))reasons.push(s);};
+  if(Array.isArray(p.reasons))for(const r of p.reasons)add(isObj(r)?r.reason??r.code:r);
+  else if(p.reasons!=null)add(isObj(p.reasons)?p.reasons.reason??p.reasons.code:p.reasons);
+  for(const row of preflightFieldRows(p))if(row.isBlocker)for(const r of row.reasonItems)add(r);
+  for(const e of p.field_errors)add(e.reason);
+  return reasons;
 }
 function kvRows(v:unknown){
   if(isObj(v)&&Object.keys(v).length)return Object.entries(v).map(([k,val])=>({key:k,item:k,value:val==null?"未知（未测量/未提供）":isObj(val)||Array.isArray(val)?JSON.stringify(val):String(val)}));
@@ -818,7 +823,7 @@ export function StudioConfigView({state,actions,disabled=false}:{state:StudioCon
           {key:"pfd",label:"preflight_digest",children:preflight.preflight_digest},
         ]}/>
         <Table size="small" rowKey="key" pagination={false} dataSource={preflightFieldRows(preflight)} columns={[
-          {title:"字段 / 检查项",dataIndex:"field"},{title:"状态",render:(_,r)=><Tag color={r.state==="PASS"||r.state==="OK"?"blue":r.state==="—"?"default":"red"}>{r.state}</Tag>},
+          {title:"字段 / 检查项",dataIndex:"field"},{title:"状态",render:(_,r)=><Tag color={r.state==="PASS"||r.state==="OK"?"blue":r.state==="HOLD"?"red":"default"}>{r.state}</Tag>},
           {title:"原因",dataIndex:"reason"},{title:"纠正建议",dataIndex:"suggestion"}]}/>
         <Card size="small" title="预检环境（环境身份与瞬时读数分离）">
           <Descriptions size="small" column={2} items={[
