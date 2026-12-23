@@ -11,7 +11,7 @@ from xmodel_ext.api import create_app
 
 class ExtensionSDKTests(unittest.TestCase):
     def test_experience_sources_and_queries(self):
-        self.assertEqual(len(LIBRARY),10)
+        self.assertEqual(len(LIBRARY),16)
         self.assertEqual({r.outcome for r in LIBRARY.values()},{"SCOPED_SUCCESS","NEGATIVE","BLOCKED"})
         for r in LIBRARY.values():
             p=Path(r.source_path)
@@ -38,7 +38,7 @@ class ExtensionSDKTests(unittest.TestCase):
                 pid=c.post("/api/v1/projects",json={"name":"fixture","domain":"translation"}).json()["id"]
                 path=f"/api/v1/projects/{pid}/studio"
                 r=c.get(path+"/experience",params={"outcome":"NEGATIVE"})
-                self.assertEqual(r.status_code,200);self.assertEqual(r.json()["experience"]["count"],3)
+                self.assertEqual(r.status_code,200);self.assertEqual(r.json()["experience"]["count"],8)
                 self.assertFalse(r.json()["sdk"]["runnable"])
                 self.assertEqual(c.get(path+"/experience",params={"method":"unknown"}).status_code,400)
                 self.assertEqual(c.get("/api/v1/projects/not-real/studio/experience").status_code,404)

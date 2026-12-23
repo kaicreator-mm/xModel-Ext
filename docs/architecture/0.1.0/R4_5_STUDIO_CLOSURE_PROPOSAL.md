@@ -62,6 +62,14 @@ xModel-Ext 的目标是易用、可扩展、以本地资源为主的小模型特
 
 经验库先记录实际配置、环境、数据版本、指标、异常、恢复及采纳结果。推荐优先使用同类模型和任务的可比记录，列出样本量、适用条件、依据和不确定性。推荐只生成可编辑配置，不自动执行，也不因历史成功跳过预检。
 
+## 6.1 V100 实践带来的调整
+
+[V100 训练实践与可迁移经验](../../evidence/v010/specialization/V100_PRACTICE_TRANSFER.md) 汇总了 MT-Pruning R39/R38 与本项目 DF13 的实际证据。P0 优先补齐有界真实更新与重载检查、数据重叠审计、预算对照及逐方向语义评价。运行终态、评价结果和采纳状态分别展示。
+
+T02/T03 记录实际步时、峰值显存和后端身份，验证中断恢复并保留资源拒绝。T04 比较句均与语料级指标、严重错误及场景族覆盖，披露样本和监督 token 的差异。T06 将目标层、rank、方向权重和损失归一化作为带条件的实验建议。实际数据不足时显示未知，历史结果不授予执行资格。
+
+7B NF4 QLoRA 的外部短训练仅提供参考。xModel-Ext 的支持状态仍由本项目的真实后端和模型验证决定。教师、Loop 和 Engram 的效果均需独立对照，保持已有 P1/P2 顺序。
+
 ## 7. 建议实施顺序
 
 以下为拟议工作项，需在范围确认后纳入正式 Task DAG。优先复用已有模块，不引入分布式调度、全自动超参搜索或无实际消费者的算法目录。
@@ -85,3 +93,4 @@ T01–T05 优先形成最小端到端路径。先在 CPU 完成契约与界面�
 - [Recipe 契约](../../../src/xmodel_ext/contracts/recipe.py)与[工作流服务](../../../src/xmodel_ext/workflow/service.py)
 - [模型检查](../../../src/xmodel_ext/models/inspector.py)与[高效微调适配器](../../../src/xmodel_ext/adapters/training/efficient.py)
 - [方向评价](../../../src/xmodel_ext/evaluation/directional.py)与[工作台面板](../../../apps/web/src/StudioPanels.tsx)
+- [V100 实践证据](../../evidence/v010/specialization/V100_PRACTICE_TRANSFER.md)
