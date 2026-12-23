@@ -345,6 +345,36 @@ class ArtifactReloadInput(StrictBody):
     expected_artifact_digest:str|None=Field(default=None,min_length=64,max_length=64)
 
 
+class SixDirectionContractInput(StrictBody):
+    x_language:str|None=Field(default=None,min_length=2,max_length=3)
+    languages:list[str]|None=Field(default=None,min_length=3,max_length=3)
+    version:str=Field(default="1.0.0",min_length=1,max_length=32)
+    directions:list[str]|None=Field(default=None,min_length=1,max_length=6)
+
+
+class SixDirectionPlanInput(StrictBody):
+    direction_contract:dict[str,Any]
+    weights:dict[str,float]|None=None
+    budget:dict[str,Any]|None=None
+    data_ref:str|None=Field(default=None,max_length=4096)
+    model_ref:str|None=Field(default=None,max_length=4096)
+    specialist_directions:list[str]|None=Field(default=None,min_length=1,max_length=6)
+    namespace:str=Field(default="engineering_fixture",min_length=1,max_length=64)
+
+
+class SixDirectionAdmissionInput(StrictBody):
+    direction_contract:dict[str,Any]
+    data_ref:str=Field(min_length=1,max_length=4096)
+    namespace:str=Field(default="engineering_fixture",min_length=1,max_length=64)
+    record_ledger:bool=Field(default=True,strict=True)
+
+
+class SixDirectionCompareInput(StrictBody):
+    direction_contract:dict[str,Any]
+    data_ref:str=Field(min_length=1,max_length=4096)
+    namespace:str=Field(default="engineering_fixture",min_length=1,max_length=64)
+
+
 def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localhost","[::1]")):
     app=FastAPI(title="xModel-Ext local API",docs_url=None,redoc_url=None,openapi_url=None)
 
@@ -622,9 +652,44 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
 
     # R4.5 T05B workbench delivery routes (candidate-only; reuses T03A/DF13 receipts).
     # Application-studio execution stays fail-closed and never routes here.
+    # T07B: optional explicit zh/en/X direction-set selection parameterizes the
+    # expected comparison slots; default query (no x_language) stays legacy two-direction.
     @app.get("/api/v1/projects/{project_id}/runs/{run_id}/comparison")
-    def project_run_comparison(project_id:str,run_id:str):
-        return service.project_run_comparison(project_id,run_id)
+    def project_run_comparison(project_id:str,run_id:str,x_language:str|None=None,
+                               direction_set_version:str="1.0.0",directions:str|None=None):
+        if x_language is None:
+            return service.project_run_comparison(project_id,run_id)
+        from ..contracts.directional import DirectionSetContract
+        dirs=tuple(x.strip() for x in directions.split(",") if x.strip()) if directions is not None else None
+        contract=DirectionSetContract(x_language,version=direction_set_version,directions=dirs)
+        return service.project_run_comparison(project_id,run_id,direction_contract=contract)
+
+    # R4.5 T07B scoped six-direction controlled validation routes (CPU, candidate-only).
+    # Never launch GPU or training; never accept HMAC keys/verifiers in request bodies.
+    @app.post("/api/v1/projects/{project_id}/six-direction/contract")
+    def six_direction_contract(project_id:str,body:SixDirectionContractInput):
+        return service.six_direction_contract(project_id,x_language=body.x_language,
+            version=body.version,directions=body.directions,languages=body.languages)
+
+    @app.post("/api/v1/projects/{project_id}/six-direction/plan")
+    def six_direction_plan(project_id:str,body:SixDirectionPlanInput):
+        return service.six_direction_plan(project_id,direction_contract=body.direction_contract,
+            weights=body.weights,budget=body.budget,data_ref=body.data_ref,model_ref=body.model_ref,
+            specialist_directions=body.specialist_directions,namespace=body.namespace)
+
+    @app.post("/api/v1/projects/{project_id}/six-direction/admission/verify")
+    def six_direction_admission_verify(project_id:str,body:SixDirectionAdmissionInput):
+        return service.six_direction_admission(project_id,direction_contract=body.direction_contract,
+            data_ref=body.data_ref,namespace=body.namespace,record_ledger=body.record_ledger)
+
+    @app.get("/api/v1/projects/{project_id}/six-direction/admission/receipts")
+    def six_direction_admission_receipts(project_id:str):
+        return service.six_direction_admission_receipts(project_id)
+
+    @app.post("/api/v1/projects/{project_id}/six-direction/compare")
+    def six_direction_compare(project_id:str,body:SixDirectionCompareInput):
+        return service.six_direction_comparison(project_id,direction_contract=body.direction_contract,
+            data_ref=body.data_ref,namespace=body.namespace)
 
     @app.get("/api/v1/projects/{project_id}/runs/{run_id}/archives")
     def project_run_archives(project_id:str,run_id:str):

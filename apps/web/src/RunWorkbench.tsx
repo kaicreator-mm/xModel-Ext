@@ -41,6 +41,7 @@ export interface RunWorkbenchState{
   preflight:RunPlanPreflight|null;preflightSignature:string|null;confirmed:boolean;requestKey:string|null;
   assessment:PairAssessment|null;selectedPairKey:string|null;
   runId:string;run:ProjectRun|null;comparison:RunComparison|null;runs:ProjectRun[];
+  comparisonScope:"legacy"|"contract";comparisonXLanguage:string;
   pollEnabled:boolean;lastSubmitReplayed:boolean|null;
   archiveRoot:string;archiveArm:"teacher"|"reference";archiveConfirmed:boolean;archiveNote:string;
   archiveResult:RunArchiveRecord|null;
@@ -76,6 +77,7 @@ export type RunWorkbenchAction=
   |{type:"run/status";run:ProjectRun}
   |{type:"run/pollError";message:string}
   |{type:"compare/success";comparison:RunComparison}
+  |{type:"comparisonScope/change";scope:"legacy"|"contract";xLanguage?:string}
   |{type:"list/success";runs:ProjectRun[]}
   |{type:"requestKey/rotate";requestKey:string}
   |{type:"action/failure";message:string}
@@ -96,7 +98,7 @@ export function runWorkbenchInitialState(project:string):RunWorkbenchState{
     modelRef:"",dataRefsText:"",selectionId:"",extraOverridesText:"",
     preflight:null,preflightSignature:null,confirmed:false,requestKey:null,
     assessment:null,selectedPairKey:null,
-    runId:"",run:null,comparison:null,runs:[],pollEnabled:false,lastSubmitReplayed:null,
+    runId:"",run:null,comparison:null,runs:[],comparisonScope:"legacy",comparisonXLanguage:"my",pollEnabled:false,lastSubmitReplayed:null,
     archiveRoot:"",archiveArm:"teacher",archiveConfirmed:false,archiveNote:"",
     archiveResult:null,reloadAssetId:"",reloadExpectedDigest:null,reloadPrompt:"fit_src",reloadResult:null,
     fieldErrors:[],error:null,notice:null,busy:null,epoch:0,
@@ -202,6 +204,9 @@ export function runWorkbenchReducer(state:RunWorkbenchState,action:RunWorkbenchA
     case "compare/success":
       if(state.runId&&state.runId!==action.comparison.run_id)return state;
       return {...state,comparison:action.comparison,busy:null,error:null};
+    case "comparisonScope/change":
+      return {...state,comparisonScope:action.scope,
+        comparisonXLanguage:action.xLanguage??state.comparisonXLanguage,comparison:null};
     case "list/success":return {...state,runs:action.runs,busy:null};
     case "requestKey/rotate":return {...state,requestKey:action.requestKey};
     case "action/failure":return {...state,error:action.message,busy:null};
@@ -334,6 +339,7 @@ export interface RunWorkbenchActions{
   resume:()=>Promise<void>;
   retry:()=>Promise<void>;
   openComparison:()=>Promise<void>;
+  setComparisonScope?:(scope:"legacy"|"contract",xLanguage?:string)=>void;
   editArchiveRoot:(value:string)=>void;
   editArchiveArm:(value:"teacher"|"reference")=>void;
   setArchiveConfirmed:(value:boolean)=>void;
@@ -489,10 +495,19 @@ export function createRunWorkbenchController({project,tools,getState,dispatch,ma
     }catch(e){dispatch({type:"action/failure",message:errMsg(e)});}
   }
   async function openComparison():Promise<void>{
-    const rid=getState().runId||getState().run?.id;
-    if(!rid||getState().busy)return;
+    const s=getState(),rid=s.runId||s.run?.id;
+    if(!rid||s.busy)return;
+    const scoped=s.comparisonScope==="contract";
+    const xl=(s.comparisonXLanguage||"").trim();
+    if(scoped&&!/^[a-z]{2,3}$/.test(xl)||scoped&&(xl==="zh"||xl==="en")){
+      dispatch({type:"action/failure",message:"显式方向集比较需要 zh/en 之外的 2-3 位小写 X 语言代码"});
+      return;
+    }
     dispatch({type:"request/start",busy:"compare"});
-    try{dispatch({type:"compare/success",comparison:await tools.runComparison(project,rid)});}
+    try{
+      dispatch({type:"compare/success",comparison:await tools.runComparison(project,rid,
+        scoped?{xLanguage:xl}:undefined)});
+    }
     catch(e){dispatch({type:"action/failure",message:errMsg(e)});}
   }
   async function archive():Promise<boolean>{
@@ -538,6 +553,7 @@ export function createRunWorkbenchController({project,tools,getState,dispatch,ma
     assessSelection,selectPairKey:v=>dispatch({type:"selection/pairKey",pairKey:v}),confirmSelection,preflight,submit,selectRun,openRunIdInput,
     cancel:()=>lifecycle("cancel"),resume:()=>lifecycle("resume"),retry:()=>lifecycle("retry"),
     openComparison,
+    setComparisonScope:(scope,xLanguage)=>dispatch({type:"comparisonScope/change",scope,xLanguage}),
     editArchiveRoot:v=>dispatch({type:"edit/archiveRoot",value:v}),
     editArchiveArm:v=>dispatch({type:"edit/archiveArm",value:v}),
     setArchiveConfirmed:v=>dispatch({type:"edit/archiveConfirmed",value:v}),
@@ -590,8 +606,10 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
   const templateIds=[...new Set((state.kind==="fixture"?templatesForKind:state.templates).map(t=>t.template_id))];
   const versionOpts=(state.kind==="fixture"?templatesForKind:state.templates.filter(t=>t.template_id===state.templateId)).map(t=>({value:t.version,label:t.version}));
   const pairOptions=(state.assessment?.pairs??[]).filter(p=>p.state==="CANDIDATE").map(p=>({value:p.teacher+":"+p.student,label:p.teacher.slice(0,10)+"… → "+p.student.slice(0,10)+"…"}));
-  const dirKeys=comp?[...["zh-my","my-zh"],...Object.keys(comp.directions??{}).filter(d=>d!=="zh-my"&&d!=="my-zh")]:["zh-my","my-zh"];
+  const dirExpected=comp?.expected_directions&&comp.expected_directions.length?comp.expected_directions:["zh-my","my-zh"];
+  const dirKeys=comp?[...dirExpected,...Object.keys(comp.directions??{}).filter(d=>!dirExpected.includes(d))]:["zh-my","my-zh"];
   const dirRows=dirKeys.map(d=>({key:d,direction:d,m:comp?.directions?.[d]??null}));
+  const scopedComp=!!comp?.direction_contract_digest||state.comparisonScope==="contract";
   const digests=comp?.digests??(state.run?.digests as RecordValue|undefined)??{};
   const logs=(comp?.logs??(run?.logs as RecordValue|undefined)??{}) as RecordValue;
   const stdoutLogs=Array.isArray(logs.worker_stdout)?logs.worker_stdout as RecordValue[]:[];
@@ -754,7 +772,17 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
         ]}/>
     </Card>
 
-    <Card title="4. 三项独立状态与双向比较（zh-my / my-zh）" data-testid="run-comparison-card">
+    <Card title={scopedComp?`4. 三项独立状态与方向集比较（zh/en/${state.comparisonXLanguage}）`:"4. 三项独立状态与双向比较（zh-my / my-zh）"} data-testid="run-comparison-card">
+      <Space wrap className="tool-input" style={{marginBottom:8}}>
+        <Select aria-label="比较方向集范围" virtual={false} style={{minWidth:280}} value={state.comparisonScope} disabled={locked}
+          onChange={v=>actions.setComparisonScope?.(v as "legacy"|"contract")}
+          options={[{value:"legacy",label:"默认双向视图（zh-my / my-zh，旧版不变）"},
+                    {value:"contract",label:"显式 zh/en/X 方向集契约（六向结果与缺口）"}]}/>
+        {state.comparisonScope==="contract"&&<Input aria-label="比较方向集 X 语言" style={{width:140}} maxLength={3}
+          placeholder="X 语言（如 my / vi）" value={state.comparisonXLanguage} disabled={locked}
+          onChange={e=>actions.setComparisonScope?.("contract",e.target.value)}/>}
+        {state.comparisonScope==="contract"&&<Typography.Text type="secondary">选择后点击“加载双向比较”按所选方向集契约重新加载；缺向不会显示 EVALUATED。</Typography.Text>}
+      </Space>
       <Typography.Paragraph type="secondary" style={{marginBottom:8}}>
         训练状态（原生执行结果） ≠ 质量状态（已验证方向指标评价，未评价如实标 UNEVALUATED） ≠ 采纳状态（独立持久化归档/采纳记录，从不替换基座）。
       </Typography.Paragraph>
@@ -787,7 +815,11 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
           {key:"src",label:"比较证据来源",children:text(comp.comparison_source)},
           {key:"cmpd",label:"比较回执摘要",children:text(comp.comparison_receipt_digest)},
           {key:"cmpable",label:"预算可比 (comparable)",children:text(comp.comparable)},
-          {key:"2dir",label:"双向覆盖",children:comp.two_direction_complete?"zh-my 与 my-zh 均已评价":"未覆盖方向："+(comp.missing_directions.join(", ")||"无")},
+          {key:"2dir",label:comp.direction_contract_digest?"所选方向集覆盖":"双向覆盖",
+           children:(comp.direction_contract_digest?comp.direction_coverage_complete===true:comp.two_direction_complete)
+             ?(comp.direction_contract_digest?"契约期望方向均已评价":"zh-my 与 my-zh 均已评价")
+             :"未覆盖方向："+(comp.missing_directions.join(", ")||"无")},
+          ...(comp.direction_contract_digest?[{key:"dcd",label:"方向集契约摘要 (direction_contract_digest)",children:<code data-testid="comparison-direction-contract-digest">{comp.direction_contract_digest}</code>}]:[]),
         ]}/>
         <Table size="small" rowKey="direction" style={{marginTop:12}} pagination={false} dataSource={dirRows}
           rowClassName={r=>`run-direction-row-${r.direction}`}

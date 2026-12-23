@@ -677,8 +677,50 @@ class ApplicationService:
     # without base replacement and artifact reload probes.
     # ------------------------------------------------------------------
 
-    def project_run_comparison(self,project_id,run_id):
-        return _project_run_comparison(self,project_id,run_id)
+    def project_run_comparison(self,project_id,run_id,*,direction_contract=None):
+        return _project_run_comparison(self,project_id,run_id,direction_contract=direction_contract)
+
+    # ------------------------------------------------------------------
+    # R4.5 T07B scoped six-direction controlled validation (candidate-only).
+    # Explicit zh/en/X DirectionSetContract required; never widens legacy
+    # DIRECTIONS, never enters legacy training admission, never starts GPU.
+    # ------------------------------------------------------------------
+
+    def six_direction_contract(self,project_id,*,x_language=None,version="1.0.0",
+                               directions=None,languages=None):
+        self.store.project(project_id)
+        from .six_direction import resolve_direction_contract_response
+        return resolve_direction_contract_response(
+            x_language=x_language,version=version,directions=directions,languages=languages)
+
+    def six_direction_plan(self,project_id,*,direction_contract,weights=None,budget=None,
+                          data_ref=None,model_ref=None,specialist_directions=None,
+                          namespace="engineering_fixture"):
+        self.store.project(project_id)
+        from .six_direction import build_bundle_plan,coerce_direction_contract
+        return build_bundle_plan(self,project_id,contract=coerce_direction_contract(direction_contract),
+            data_ref=data_ref,model_ref=model_ref,weights=weights,budget=budget,
+            specialist_directions=specialist_directions,namespace=namespace)
+
+    def six_direction_admission(self,project_id,*,direction_contract,data_ref,
+                               namespace="engineering_fixture",record_ledger=True):
+        self.store.project(project_id)
+        from .six_direction import verify_scoped_training_admission,coerce_direction_contract
+        return verify_scoped_training_admission(self,project_id,
+            contract=coerce_direction_contract(direction_contract),bundle_dir=data_ref,
+            namespace=namespace,record_ledger=record_ledger)
+
+    def six_direction_admission_receipts(self,project_id):
+        from .six_direction import list_directional_admission_receipts
+        return list_directional_admission_receipts(self,project_id)
+
+    def six_direction_comparison(self,project_id,*,direction_contract,data_ref,
+                                 namespace="engineering_fixture"):
+        self.store.project(project_id)
+        from .six_direction import run_scoped_comparison,coerce_direction_contract
+        return run_scoped_comparison(self,project_id,
+            contract=coerce_direction_contract(direction_contract),data_ref=data_ref,
+            namespace=namespace)
 
     def project_run_archives(self,project_id,run_id):
         return _project_run_archives(self,project_id,run_id)
@@ -4771,7 +4813,7 @@ def _t05b_score_dir_map(ev, direction):
     return None, None
 
 
-def _t05b_build_summary(service, row, run_dir, sub, pf_record):
+def _t05b_build_summary(service, row, run_dir, sub, pf_record, *, direction_contract=None):
     project_id = sub.get("project_id") if sub else None
     kind = sub.get("kind") if sub else "legacy"
     run_state = row["state"]
@@ -4814,6 +4856,21 @@ def _t05b_build_summary(service, row, run_dir, sub, pf_record):
     if not isinstance(plan_summary, dict):
         plan_summary = {}
 
+    # T07B parameterization: default (no explicit contract) keeps legacy two-direction
+    # assumptions unchanged; an explicit DirectionSetContract selects expected directions.
+    expected_dirs = list(_T05B_DIRECTIONS)
+    if direction_contract is None and isinstance(sub, dict):
+        raw_dc = sub.get("direction_contract")
+        if raw_dc is None and isinstance(sub.get("binding"), dict):
+            raw_dc = sub["binding"].get("direction_contract")
+        if isinstance(raw_dc, dict):
+            direction_contract = raw_dc
+    if direction_contract is not None:
+        from .six_direction import coerce_direction_contract
+        direction_contract = coerce_direction_contract(direction_contract)
+        expected_dirs = list(direction_contract.directions)
+    expected_set = set(expected_dirs)
+
     directions = {}
     comparable = None
     comp_reasons = []
@@ -4844,7 +4901,7 @@ def _t05b_build_summary(service, row, run_dir, sub, pf_record):
             comparable = report.get("comparable") if type(report.get("comparable")) is bool else False
             comp_reasons = [str(r) for r in (report.get("reasons") or [])]
             metrics = report.get("metrics") if isinstance(report.get("metrics"), dict) else {}
-            known_dirs = list(_T05B_DIRECTIONS) + sorted(d for d in metrics if d not in _T05B_DIRECTIONS)
+            known_dirs = list(expected_dirs) + sorted(d for d in metrics if d not in expected_set)
             for d in known_dirs:
                 r_ch = _t05b_score_dir_map(ref_ev, d)[0]
                 c_ch = _t05b_score_dir_map(cand_ev, d)[0]
@@ -4878,7 +4935,7 @@ def _t05b_build_summary(service, row, run_dir, sub, pf_record):
                         comp_reasons = [str(r) for r in (comp_l.get("reasons") or [])]
                         dev = comp_l.get("dev") if isinstance(comp_l.get("dev"), dict) else {}
                         metrics = dev.get("metrics") if isinstance(dev.get("metrics"), dict) else {}
-                        known_dirs = list(_T05B_DIRECTIONS) + sorted(d for d in metrics if d not in _T05B_DIRECTIONS)
+                        known_dirs = list(expected_dirs) + sorted(d for d in metrics if d not in expected_set)
                         for d in known_dirs:
                             entry = _t05b_dir_metrics(metrics.get(d))
                             entry["direction"] = d
@@ -4897,9 +4954,9 @@ def _t05b_build_summary(service, row, run_dir, sub, pf_record):
             except Exception:
                 comp_reasons.append("DF13_LEDGER_UNREADABLE_OR_INVALID")
 
-    # Ensure canonical two-direction keys are always present even when unevaluated.
-    all_dirs_order = list(_T05B_DIRECTIONS) + sorted(d for d in directions if d not in _T05B_DIRECTIONS)
-    for d in list(_T05B_DIRECTIONS):
+    # Ensure expected contract/legacy direction keys are always present even when unevaluated.
+    all_dirs_order = list(expected_dirs) + sorted(d for d in directions if d not in expected_set)
+    for d in list(expected_dirs):
         if d not in directions:
             rsn = ["DIRECTION_NOT_EVALUATED_IN_VERIFIED_RECEIPTS"]
             if kind == "df13" and comparison_source is None:
@@ -4910,9 +4967,10 @@ def _t05b_build_summary(service, row, run_dir, sub, pf_record):
     ordered_dirs = {}
     for d in all_dirs_order:
         ordered_dirs[d] = directions[d]
+        ordered_dirs[d]["in_expected_set"] = d in expected_set
     directions = ordered_dirs
     evaluated_dirs = sorted(d for d, v in directions.items() if v["state"] == "EVALUATED")
-    missing_dirs = [d for d in _T05B_DIRECTIONS if d not in evaluated_dirs]
+    missing_dirs = [d for d in expected_dirs if d not in evaluated_dirs]
     if not evaluated_dirs:
         evaluation_status = "UNEVALUATED"
         quality_status = "UNEVALUATED"
@@ -5014,7 +5072,9 @@ def _t05b_build_summary(service, row, run_dir, sub, pf_record):
         "verified": bool(stage_files_verified and (artifact_status == "VERIFIED" or artifact_status == "NOT_APPLICABLE")),
         "comparable": comparable, "reasons": list(dict.fromkeys(reasons_all)),
         "directions": directions, "evaluated_directions": evaluated_dirs, "missing_directions": missing_dirs,
-        "two_direction_complete": not missing_dirs,
+        "expected_directions": list(expected_dirs), "direction_coverage_complete": not missing_dirs,
+        "direction_contract_digest": direction_contract.contract_digest if direction_contract is not None else None,
+        "two_direction_complete": all(d in evaluated_dirs for d in _T05B_DIRECTIONS),
         "retention": retention, "sealed_independent_eval_read": False,
         "comparison_source": comparison_source, "comparison_receipt_digest": comparison_receipt_digest,
         "ledger_sha256": ledger_sha256,
@@ -5064,13 +5124,13 @@ def _t05b_enrich_status_view(service, view):
     return view
 
 
-def _project_run_comparison(service, project_id, run_id):
+def _project_run_comparison(service, project_id, run_id, *, direction_contract=None):
     service.store.project(project_id)
     service.store.reconcile()
     row = _project_run_row(service, project_id, run_id)
     row, run_dir, sub = _t05b_load_submission(service, run_id)
     pf_record = _t05b_preflight_record(service, sub)
-    return _t05b_build_summary(service, row, run_dir, sub, pf_record)
+    return _t05b_build_summary(service, row, run_dir, sub, pf_record, direction_contract=direction_contract)
 
 
 def _project_run_archives(service, project_id, run_id):

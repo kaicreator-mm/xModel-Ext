@@ -133,10 +133,15 @@ export interface ToolClient {
   runCancel(project:string,runId:string):Promise<ProjectRun>;
   runResume(project:string,runId:string,expectedPlanDigest:string,background?:boolean):Promise<ProjectRun>;
   runRetry(project:string,runId:string,expectedPlanDigest:string,background?:boolean):Promise<ProjectRun>;
-  runComparison(project:string,runId:string):Promise<RunComparison>;
+  runComparison(project:string,runId:string,opts?:{xLanguage?:string;contractVersion?:string;directions?:string[]}):Promise<RunComparison>;
   runArchives(project:string,runId:string):Promise<RunArchivesList>;
   runArchive(project:string,runId:string,input:RunArchiveInput):Promise<RunArchiveRecord>;
   artifactReload(project:string,input:ArtifactReloadInput):Promise<ArtifactReloadResult>;
+  sixDirectionContract(project:string,input:{xLanguage?:string;languages?:string[];version?:string;directions?:string[]}):Promise<SixDirectionContractResolution>;
+  sixDirectionPlan(project:string,input:SixDirectionPlanInput):Promise<SixDirectionPlanResult>;
+  sixDirectionAdmissionVerify(project:string,input:SixDirectionAdmissionInput):Promise<SixDirectionAdmissionResult>;
+  sixDirectionAdmissionReceipts(project:string):Promise<SixDirectionAdmissionReceipts>;
+  sixDirectionComparison(project:string,input:SixDirectionCompareInput):Promise<SixDirectionComparisonResult>;
 }
 const enc=encodeURIComponent;
 function record(x:unknown):Record<string,unknown>{
@@ -476,7 +481,56 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
       if(!hex64(expectedPlanDigest))throw Error("重试运行需要预期计划摘要");
       return parseProjectRun(await request(project(id)+"/runs/"+enc(runId)+"/retry",{expected_plan_digest:expectedPlanDigest,background}),{projectId:id,runId,expectedPlanDigest});
     },
-    runComparison:async(id,runId)=>parseRunComparison(await request(project(id)+"/runs/"+enc(runId)+"/comparison"),{projectId:id,runId}),
+    runComparison:async(id,runId,opts)=>{
+      if(!str(id)||!str(runId))throw Error("运行比较 project/runId 不能为空");
+      let qs="";let expected:string[]|undefined;
+      if(opts?.xLanguage){
+        const params=["x_language="+enc(opts.xLanguage)];
+        if(opts.contractVersion)params.push("direction_set_version="+enc(opts.contractVersion));
+        if(opts.directions&&opts.directions.length)params.push("directions="+enc(opts.directions.join(",")));
+        qs="?"+params.join("&");
+        expected=opts.directions&&opts.directions.length?[...opts.directions].sort():sixDirectionsForX(opts.xLanguage);
+      }
+      return parseRunComparison(await request(project(id)+"/runs/"+enc(runId)+"/comparison"+qs),
+        {projectId:id,runId,...(expected?{expectedDirections:expected}:{})});
+    },
+    sixDirectionContract:async(id,input)=>{
+      if(!str(id))throw Error("项目 ID 不能为空");
+      const body={x_language:input.xLanguage??null,languages:input.languages??null,
+        version:input.version??"1.0.0",directions:input.directions??null};
+      const res=parseSixDirectionContractResolution(await request(project(id)+"/six-direction/contract",body));
+      if(input.xLanguage&&res.contract.x_language!==input.xLanguage)throw Error("返回契约 x_language 与请求不符");
+      if(input.version&&res.contract.version!==input.version)throw Error("返回契约 version 与请求不符");
+      if(input.directions){const want=[...input.directions].sort();if(!sameJson(res.contract.directions,want))throw Error("返回契约 directions 与请求不符");}
+      return res;
+    },
+    sixDirectionPlan:async(id,input)=>{
+      if(!str(id)||!obj(input)||!obj(input.direction_contract))throw Error("六方向计划请求无效");
+      if(input.data_ref===undefined&&input.model_ref===undefined){/* planning without bound data is allowed and reports missing gaps */}
+      const body={direction_contract:input.direction_contract,weights:input.weights??null,
+        budget:input.budget??null,data_ref:input.data_ref??null,model_ref:input.model_ref??null,
+        specialist_directions:input.specialist_directions??null,namespace:input.namespace??"engineering_fixture"};
+      return parseSixDirectionPlan(await request(project(id)+"/six-direction/plan",body),
+        {projectId:id,directionContractDigest:(input.direction_contract as DirectionContractManifest).contract_digest});
+    },
+    sixDirectionAdmissionVerify:async(id,input)=>{
+      if(!str(id)||!obj(input)||!obj(input.direction_contract)||!str(input.data_ref))throw Error("六方向准入校验请求无效");
+      const body={direction_contract:input.direction_contract,data_ref:input.data_ref,
+        namespace:input.namespace??"engineering_fixture",record_ledger:input.record_ledger??true};
+      return parseSixDirectionAdmission(await request(project(id)+"/six-direction/admission/verify",body),
+        {projectId:id,directionContractDigest:(input.direction_contract as DirectionContractManifest).contract_digest});
+    },
+    sixDirectionAdmissionReceipts:async id=>{
+      if(!str(id))throw Error("项目 ID 不能为空");
+      return parseSixDirectionAdmissionReceipts(await request(project(id)+"/six-direction/admission/receipts"),{projectId:id});
+    },
+    sixDirectionComparison:async(id,input)=>{
+      if(!str(id)||!obj(input)||!obj(input.direction_contract)||!str(input.data_ref))throw Error("六方向比较请求无效");
+      const body={direction_contract:input.direction_contract,data_ref:input.data_ref,
+        namespace:input.namespace??"engineering_fixture"};
+      return parseSixDirectionComparison(await request(project(id)+"/six-direction/compare",body),
+        {projectId:id,directionContractDigest:(input.direction_contract as DirectionContractManifest).contract_digest});
+    },
     runArchives:async(id,runId)=>{
       const r=record(await request(project(id)+"/runs/"+enc(runId)+"/archives"));
       if(r.scope!=="PROJECT_RUN_ARCHIVES"||r.project_id!==id||r.run_id!==runId||!Array.isArray(r.records)||r.base_replaced!==false||r.runnable!==false||r.training_authorized!==false)
@@ -532,7 +586,7 @@ export interface RunDirectionMetric{
   reference_chrfpp:number|null;candidate_chrfpp:number|null;
   candidate_severe_rate:number|null;reference_severe_rate:number|null;
   candidate_semantic_status:string|null;reference_semantic_status:string|null;
-  sentence_positive_corpus_negative:boolean|null;reasons:string[];
+  sentence_positive_corpus_negative:boolean|null;reasons:string[];in_expected_set?:boolean;
 }
 export interface RunArmInfo{
   arm:string;stage_id:string;committed:boolean;stage_verified:boolean;
@@ -569,6 +623,7 @@ export interface RunComparison{
   native_terminal_verified:boolean;native_terminal_digest:string|null;verified:boolean;
   comparable:boolean|null;reasons:string[];directions:Record<string,RunDirectionMetric>;
   evaluated_directions:string[];missing_directions:string[];two_direction_complete:boolean;
+  direction_contract_digest?:string|null;expected_directions?:string[];direction_coverage_complete?:boolean;
   retention:Record<string,unknown>;sealed_independent_eval_read:false;
   comparison_source:string|null;comparison_receipt_digest:string|null;ledger_sha256:string|null;
   reference:RunArmInfo;candidate:RunArmInfo;arms:{reference:RunArmInfo;teacher:RunArmInfo};
@@ -626,7 +681,8 @@ function parseDirectionMetric(d:unknown,dirKey:string):RunDirectionMetric{
     candidate_semantic_status:typeof d.candidate_semantic_status==="string"?d.candidate_semantic_status:null,
     reference_semantic_status:typeof d.reference_semantic_status==="string"?d.reference_semantic_status:null,
     sentence_positive_corpus_negative:typeof d.sentence_positive_corpus_negative==="boolean"?d.sentence_positive_corpus_negative:null,
-    reasons:Array.isArray(d.reasons)?d.reasons.filter((x):x is string=>typeof x==="string"):[]
+    reasons:Array.isArray(d.reasons)?d.reasons.filter((x):x is string=>typeof x==="string"):[],
+    ...(typeof d.in_expected_set==="boolean"?{in_expected_set:d.in_expected_set}:{})
   };
 }
 function parseRunArm(x:unknown):RunArmInfo{
@@ -650,7 +706,7 @@ export function parseRunArchive(x:unknown,opts?:{projectId?:string;runId?:string
   if(opts?.expectedArtifactDigest&&r.artifact_digest!==opts.expectedArtifactDigest)throw Error("归档产物摘要与预期不符");
   return r as unknown as RunArchiveRecord;
 }
-export function parseRunComparison(x:unknown,opts?:{projectId?:string;runId?:string}):RunComparison{
+export function parseRunComparison(x:unknown,opts?:{projectId?:string;runId?:string;expectedDirections?:string[];directionContractDigest?:string|null}):RunComparison{
   const r=record(x);
   if(r.scope!=="PROJECT_RUN_COMPARISON")throw Error("运行比较 scope 无效");
   if(r.candidate_only!==true||r.runnable!==false||r.training_authorized!==false||r.application_runnable!==false||
@@ -664,8 +720,18 @@ export function parseRunComparison(x:unknown,opts?:{projectId?:string;runId?:str
     throw Error("运行比较状态字段格式无效");
   if(r.evaluation_status==="UNEVALUATED"&&r.quality_status!=="UNEVALUATED")
     throw Error("未评价运行的质量状态必须为 UNEVALUATED（不得以训练完成冒充质量）");
-  if(r.directions["zh-my"]===undefined||r.directions["my-zh"]===undefined)
-    throw Error("运行比较缺少双向 zh-my / my-zh 槽位");
+  if(r.direction_contract_digest!==undefined&&r.direction_contract_digest!==null&&!hex64(r.direction_contract_digest))
+    throw Error("运行比较 direction_contract_digest 格式无效");
+  if(opts?.directionContractDigest!==undefined&&(r.direction_contract_digest??null)!==opts.directionContractDigest)
+    throw Error("运行比较方向集契约摘要与所选契约不符");
+  const serverExpected=Array.isArray(r.expected_directions)&&r.expected_directions.every(str)?r.expected_directions as string[]:null;
+  const required=opts?.expectedDirections??(typeof r.direction_contract_digest==="string"&&serverExpected?serverExpected:["zh-my","my-zh"]);
+  if(!required.length||!required.every(d=>typeof d==="string"&&d.trim()))
+    throw Error("期望方向集合不能为空");
+  for(const d of required)if(!Object.prototype.hasOwnProperty.call(r.directions,d))
+    throw Error("运行比较缺少契约/双向期望方向槽位："+d);
+  if(r.evaluation_status==="EVALUATED"&&((Array.isArray(r.missing_directions)&&r.missing_directions.length>0)||r.direction_coverage_complete===false))
+    throw Error("方向覆盖不完整不得标为 EVALUATED");
   if(opts?.projectId&&r.project_id!==opts.projectId)throw Error("运行比较跨项目引用被拒绝");
   if(opts?.runId&&r.run_id!==opts.runId)throw Error("运行比较 run_id 与请求不符");
   const dirs:Record<string,RunDirectionMetric>={};
@@ -749,6 +815,340 @@ export function parseArtifactReload(x:unknown,opts?:{assetId?:string;expectedArt
   }
   return r as unknown as ArtifactReloadResult;
 }
+
+// R4.5 T07B scoped zh/en/X six-direction controlled validation contracts.
+// Candidate-only; never accepts runnable/training_authorized/real-training claims.
+export function sixDirectionsForX(x:string):string[]{
+  if(typeof x!=="string"||!/^[a-z]{2,3}$/.test(x)||x==="zh"||x==="en")
+    throw Error("X 语言须为 zh/en 之外的 2-3 位小写字母代码");
+  const langs=["zh","en",x];
+  const out:string[]=[];
+  for(const a of langs)for(const b of langs)if(a!==b)out.push(a+"-"+b);
+  return out.sort();
+}
+export interface DirectionContractManifest{
+  schema:"xmodel-ext-direction-set-contract-v1";schema_version:1;version:string;
+  base_languages:string[];x_language:string;languages:string[];
+  directions:string[];all_directions:string[];contract_digest:string;
+  data_admission:"UNKNOWN";training_authorized:false;
+}
+export interface SixDirectionContractResolution{
+  scope:"DIRECTION_SET_CONTRACT_RESOLUTION";contract:DirectionContractManifest;
+  direction_contract_digest:string;contract_digest:string;directions:string[];all_directions:string[];
+  languages:string[];x_language:string;version:string;excluded_directions:string[];
+  full_six_declared:boolean;default_weights:Record<string,number>;comparison_arms:string[];
+  default_budget:Record<string,number>;specialist_directions:string[];
+  data_admission:"UNKNOWN";training_authorized:false;runnable:false;
+}
+export interface SixDirectionBlocker{code:string;reason:string;recovery?:string;[k:string]:unknown}
+export interface SixDirectionPlanResult{
+  schema:string;scope:"SIX_DIRECTION_PLAN";project_id:string;direction_contract_digest:string;
+  contract:DirectionContractManifest;contract_version:string;x_language:string;languages:string[];
+  expected_directions:string[];full_six_declared:boolean;excluded_directions:string[];
+  weights:{declared:Record<string,number>;probabilities:Record<string,number>;source:string;declared_sum:number};
+  budget:Record<string,unknown>;specialist_directions:string[];arms:Record<string,{by_direction?:Record<string,Record<string,unknown>>;[k:string]:unknown}>;
+  planned_arm_token_gap:number|null;planned_arm_tokens_matched_within_tolerance:boolean|null;
+  coverage:{
+    complete:boolean;six_direction_complete:boolean;present_fit_directions:string[];
+    missing_fit_directions:string[];missing_directions:string[];missing_count:number;
+    by_direction:Record<string,{
+      direction:string;status:string;available:boolean;rows:number;scenario_group_count:number;
+      family_count:number;family_count_basis:string;mapping_family_id_count:number|null;
+      text_candidate_supported:boolean;
+      gap:{direction:string;reason:string;detail?:string;status_counts?:Record<string,number>}|null;
+      [k:string]:unknown;
+    }>;
+    [k:string]:unknown;
+  };
+  role_partition:{status:string;role_isolation:string;[k:string]:unknown};
+  role_coverage:Record<string,{complete:boolean;missing_directions:string[];[k:string]:unknown}>;
+  token_accounting:Record<string,unknown>;
+  training_balance_status:"BALANCED"|"UNBALANCED"|"MISSING_DIRECTION"|"UNKNOWN_TOKENS";
+  training_balance:{state:string;reasons:string[];by_direction:Record<string,Record<string,unknown>>;[k:string]:unknown};
+  admission:{admitted:boolean;data_admission:string;training_authorized:false;[k:string]:unknown};
+  fields:Record<string,{field:string;state:string;reasons:string[];reason:string|null;correction:string|null}>;
+  field_errors:StudioFieldError[];blocking_fields:string[];
+  state:string;planning_status:string;plannable:boolean;plan_coherent:boolean;
+  execution:{
+    state:"BLOCKED";execution_blocked:true;runnable:false;training_authorized:false;
+    blockers:SixDirectionBlocker[];blocker_codes:string[];recovery_entrypoint:Record<string,unknown>;
+  };
+  execution_state:"BLOCKED";execution_blocked:true;recovery_entrypoint:Record<string,unknown>;
+  missing_directions:string[];plan_digest:string;
+  data_admission:"UNKNOWN";training_authorized:false;runnable:false;real_training_evidence:false;
+  synthetic_contract_only:true;sealed_independent_eval_read:false;
+}
+export interface SixDirectionAdmissionDirection{
+  direction:string;admitted:boolean;reasons:string[];rows:number;
+  asset_id:string|null;logical_digest:string|null;file_sha256:string|null;mapping_digest:string|null;
+  snapshot_verified:boolean;parquet_verified:boolean;mapping_verified:boolean;hmac_verified:boolean;ledger_clean:boolean;
+  gap:Record<string,unknown>|null;[k:string]:unknown;
+}
+export interface SixDirectionAdmissionResult{
+  scope:"SCOPED_DIRECTIONAL_TRAINING_ADMISSION";project_id:string;direction_contract_digest:string;
+  expected_directions:string[];admitted:boolean;decision:"ADMITTED"|"REJECTED";fit_data_admitted:boolean;
+  data_admission:"ADMITTED"|"UNKNOWN";admitted_directions:string[];rejected_directions:string[];missing_directions:string[];
+  by_direction:Record<string,SixDirectionAdmissionDirection>;reasons:string[];
+  role_isolation:string;verifier_configured:boolean;ledger_recorded:boolean;receipt_digest:string;
+  training_authorized:false;runnable:false;execution_blocked:true;execution_state:"BLOCKED";
+}
+export interface SixDirectionAdmissionReceipts{
+  scope:"DIRECTIONAL_ADMISSION_RECEIPTS";project_id:string;records:SixDirectionAdmissionResult[];count:number;
+  runnable:false;training_authorized:false;
+}
+export interface SixDirectionComparisonDirection{
+  direction:string;state:"EVALUATED"|"MISSING"|"INCOMPARABLE";n:number|null;family_count:number|null;
+  denominators:Record<string,number|null>;family_counts:Record<string,number|null>;
+  chrfpp_strict_corpus:Record<string,number|null>;chrfpp_strict_sentence_mean:Record<string,number|null>;
+  completion_rate:Record<string,number|null>;semantic_status:string|null;candidate_semantic_status:string|null;
+  semantic_statuses:Record<string,string|null>;incomplete_markers:string[];
+  regressed:boolean|null;outcome:string;regressed_vs_specialist:boolean|null;regressed_vs_base:boolean|null;
+  delta_corpus_chrfpp:number|null;delta_sentence_chrfpp:number|null;
+  delta_corpus_chrfpp_vs_base:number|null;delta_corpus_chrfpp_vs_specialist:number|null;
+  delta_sentence_chrfpp_vs_base:number|null;delta_sentence_chrfpp_vs_specialist:number|null;
+  resources:Record<string,Record<string,number|null>>;
+  comparisons:Record<string,{state:string;outcome:string;delta_corpus_chrfpp:number|null;delta_sentence_chrfpp:number|null;regressed:boolean|null;reasons:string[];n:number|null;[k:string]:unknown}>;
+  reasons:string[];[k:string]:unknown;
+}
+export interface SixDirectionComparisonResult{
+  schema:string;scope:"SIX_DIRECTION_COMPARISON";project_id:string;direction_contract_digest:string;
+  x_language:string;languages:string[];expected_directions:string[];excluded_directions:string[];
+  directions:Record<string,SixDirectionComparisonDirection>;
+  missing_directions:string[];incomparable_directions:string[];coverage_complete:boolean;direction_coverage_complete:boolean;
+  quality_status:"UNEVALUATED"|"POSITIVE"|"NEGATIVE"|"MIXED"|"INCOMPARABLE";
+  evaluation_status:"UNEVALUATED"|"PARTIAL"|"EVALUATED";
+  regressed_directions:string[];regressed_directions_vs_base:string[];
+  training_balance:Record<string,unknown>;training_balance_status:string;status_flags:string[];
+  pairs:Record<string,{quality_status:string;coverage_complete:boolean;regressed_directions:string[];[k:string]:unknown}>;
+  migration:{
+    x_language:string;
+    zh_x:{label:string;directions:string[];regressed_directions:string[];any_regression:boolean;[k:string]:unknown};
+    en_x:{label:string;directions:string[];regressed_directions:string[];any_regression:boolean;[k:string]:unknown};
+    zh_en:{label:string;directions:string[];regressed_directions:string[];any_regression:boolean;[k:string]:unknown};
+    zh_my_regression:unknown;en_my_change:unknown;zh_en_retention:unknown;
+  };
+  resources_summary:Record<string,Record<string,unknown>>;
+  retention:{state:string;[k:string]:unknown};
+  unmeasured:string[];second_x:{status:string;extrapolated:boolean;[k:string]:unknown};
+  arms:Record<string,{arm:string;present:boolean;model_digest:string|null;role_in_design:string;[k:string]:unknown}>;
+  feedback:Record<string,unknown>;evidence_class:string;synthetic_contract_only:true;real_training_evidence:false;
+  report_digest:string;plan_digest:string;
+  training_authorized:false;runnable:false;adoption:"NOT_DETERMINED";scientific_adoption:"NOT_DETERMINED";
+  adoption_status:"NOT_DETERMINED";sealed_independent_eval_read:false;execution_state:"BLOCKED";
+  execution:{state:"BLOCKED";[k:string]:unknown};
+  recovery_entrypoint:Record<string,unknown>;
+}
+export interface SixDirectionPlanInput{
+  direction_contract:DirectionContractManifest;weights?:Record<string,number>|null;
+  budget?:Record<string,unknown>|null;data_ref?:string|null;model_ref?:string|null;
+  specialist_directions?:string[]|null;namespace?:string;
+}
+export interface SixDirectionAdmissionInput{
+  direction_contract:DirectionContractManifest;data_ref:string;namespace?:string;record_ledger?:boolean;
+}
+export interface SixDirectionCompareInput{
+  direction_contract:DirectionContractManifest;data_ref:string;namespace?:string;
+}
+
+export function parseDirectionContractManifest(x:unknown,expectedDigest?:string):DirectionContractManifest{
+  const r=record(x);
+  if(r.schema!=="xmodel-ext-direction-set-contract-v1"||r.schema_version!==1||
+     r.data_admission!=="UNKNOWN"||r.training_authorized!==false||!hex64(r.contract_digest))
+    throw Error("方向集契约 manifest 范围或摘要无效");
+  if(!str(r.x_language)||!/^[a-z]{2,3}$/.test(r.x_language)||r.x_language==="zh"||r.x_language==="en")
+    throw Error("方向集契约 x_language 无效");
+  const all=sixDirectionsForX(r.x_language);
+  if(!sameJson(r.base_languages,["zh","en"])||!sameJson(r.languages,["zh","en",r.x_language])||
+     !sameJson(r.all_directions,all)||typeof r.version!=="string"||!r.version)
+    throw Error("方向集契约语言/全向集合不一致");
+  if(!Array.isArray(r.directions)||!r.directions.length||!r.directions.every(d=>typeof d==="string"&&all.includes(d as string)))
+    throw Error("方向集契约 directions 超出显式六向或为空");
+  const dirs=r.directions as string[];
+  if(new Set(dirs).size!==dirs.length||!sameJson(dirs,[...dirs].sort()))
+    throw Error("方向集契约 directions 含重复或未按规范排序");
+  if(expectedDigest&&r.contract_digest!==expectedDigest)
+    throw Error("方向集契约 contract_digest 与预期不符");
+  return r as unknown as DirectionContractManifest;
+}
+
+export function parseSixDirectionContractResolution(x:unknown,opts?:{projectId?:string}):SixDirectionContractResolution{
+  void opts;
+  const r=record(x);
+  if(r.scope!=="DIRECTION_SET_CONTRACT_RESOLUTION"||r.training_authorized!==false||r.runnable!==false||r.data_admission!=="UNKNOWN")
+    throw Error("方向集解析范围无效");
+  const c=parseDirectionContractManifest(r.contract);
+  if(r.direction_contract_digest!==c.contract_digest||r.contract_digest!==c.contract_digest||
+     !sameJson(r.directions,c.directions)||!sameJson(r.all_directions,c.all_directions))
+    throw Error("方向集解析外层摘要与契约 manifest 不一致");
+  return {...r,contract:c} as unknown as SixDirectionContractResolution;
+}
+
+export function parseSixDirectionPlan(x:unknown,opts?:{projectId?:string;directionContractDigest?:string}):SixDirectionPlanResult{
+  const r=record(x);
+  if(r.scope!=="SIX_DIRECTION_PLAN"||!hex64(r.plan_digest)||!hex64(r.direction_contract_digest))
+    throw Error("六方向计划 scope 或摘要无效");
+  if(r.training_authorized!==false||r.runnable!==false||r.data_admission!=="UNKNOWN"||
+     r.real_training_evidence!==false||r.sealed_independent_eval_read!==false||r.execution_blocked!==true)
+    throw Error("六方向计划包含伪造训练/运行授权（要求 training_authorized/runnable=false）");
+  const c=parseDirectionContractManifest(r.contract,r.direction_contract_digest as string);
+  if(opts?.directionContractDigest&&r.direction_contract_digest!==opts.directionContractDigest)
+    throw Error("六方向计划 direction_contract_digest 与所选契约不符");
+  if(opts?.projectId&&r.project_id!==opts.projectId)
+    throw Error("六方向计划跨项目引用被拒绝");
+  if(!sameJson(r.expected_directions,c.directions)||!Array.isArray(r.missing_directions))
+    throw Error("六方向计划 expected_directions 与契约不符");
+  if(!obj(r.coverage)||!obj(r.coverage.by_direction)||!Array.isArray(r.coverage.missing_fit_directions)||
+     typeof r.coverage.complete!=="boolean")
+    throw Error("六方向计划覆盖结构无效");
+  const byD=r.coverage.by_direction as Record<string,unknown>;
+  for(const d of c.directions){
+    if(!Object.prototype.hasOwnProperty.call(byD,d))throw Error("六方向计划缺少契约方向槽位："+d);
+    const row=byD[d];
+    if(!obj(row)||typeof row.rows!=="number"||!Number.isInteger(row.rows)||row.rows<0||
+       typeof row.available!=="boolean"||typeof row.family_count!=="number"||!str(row.family_count_basis))
+      throw Error("六方向计划方向覆盖字段无效："+d);
+    if(!row.available&&(!obj(row.gap)||!str(row.gap.reason)))
+      throw Error("缺失/不可用方向必须携带精确 gap reason（禁止无原因缺失）："+d);
+  }
+  const tbStates=["BALANCED","UNBALANCED","MISSING_DIRECTION","UNKNOWN_TOKENS"];
+  if(!tbStates.includes(String(r.training_balance_status))||!obj(r.training_balance)||
+     r.training_balance.state!==r.training_balance_status)
+    throw Error("六方向计划训练均衡状态无效或不一致");
+  if(r.training_balance_status==="BALANCED"&&(r.coverage.missing_fit_directions as unknown[]).length>0)
+    throw Error("存在缺失 FIT 方向时训练均衡状态不得为 BALANCED");
+  if(!obj(r.training_balance.by_direction))throw Error("training_balance.by_direction 缺失");
+  if(!obj(r.token_accounting)||!obj(r.fields)||!Array.isArray(r.field_errors)||
+     typeof r.plan_coherent!=="boolean"||!str(r.state)||!obj(r.role_partition))
+    throw Error("六方向计划字段状态或分词核算结构无效");
+  const ex=r.execution;
+  if(!obj(ex)||ex.state!=="BLOCKED"||ex.execution_blocked!==true||ex.runnable!==false||ex.training_authorized!==false||
+     !Array.isArray(ex.blockers)||!ex.blockers.length||!ex.blockers.every(b=>obj(b)&&str(b.code)&&str(b.reason))||
+     !obj(ex.recovery_entrypoint)||!obj(r.recovery_entrypoint))
+    throw Error("六方向执行门控必须显式 BLOCKED 并附非空 blockers 与 recovery_entrypoint");
+  if(!obj(r.admission)||r.admission.training_authorized!==false)
+    throw Error("六方向计划 admission 摘要不得声明 training_authorized");
+  return r as unknown as SixDirectionPlanResult;
+}
+
+export function parseSixDirectionAdmission(x:unknown,opts?:{projectId?:string;directionContractDigest?:string}):SixDirectionAdmissionResult{
+  const r=record(x);
+  if(r.scope!=="SCOPED_DIRECTIONAL_TRAINING_ADMISSION"||!hex64(r.receipt_digest)||!hex64(r.direction_contract_digest)||
+     !Array.isArray(r.expected_directions)||!r.expected_directions.length||!r.expected_directions.every(str))
+    throw Error("六方向准入回执 scope 或摘要无效");
+  if(r.training_authorized!==false||r.runnable!==false||r.execution_blocked!==true||r.execution_state!=="BLOCKED"||
+     r.sealed_independent_eval_read!==false)
+    throw Error("六方向数据准入不得声明训练执行授权（training_authorized/runnable 必须为 false）");
+  if(typeof r.admitted!=="boolean"||
+     r.data_admission!==((r.admitted&&r.dry_run!==true)?"ADMITTED":"UNKNOWN")||r.decision!==(r.admitted?"ADMITTED":"REJECTED")||
+     r.fit_data_admitted!==r.admitted)
+    throw Error("六方向准入 admitted/decision/data_admission 标志自相矛盾");
+  if(opts?.directionContractDigest&&r.direction_contract_digest!==opts.directionContractDigest)
+    throw Error("六方向准入 direction_contract_digest 与所选契约不符");
+  if(opts?.projectId&&r.project_id!==opts.projectId)throw Error("六方向准入跨项目引用被拒绝");
+  if(!obj(r.by_direction)||!Array.isArray(r.admitted_directions)||!Array.isArray(r.rejected_directions)||!Array.isArray(r.reasons))
+    throw Error("六方向准入逐向明细缺失");
+  for(const d of r.expected_directions as string[]){
+    const e=(r.by_direction as Record<string,unknown>)[d];
+    if(!obj(e)||typeof e.admitted!=="boolean"||!Array.isArray(e.reasons)||!e.reasons.every(str))
+      throw Error("六方向准入缺少契约方向明细："+d);
+    if(e.admitted===false&&!e.reasons.length)
+      throw Error("未通过准入的方向必须给出拒绝原因："+d);
+    if(e.admitted===true&&!(e.snapshot_verified===true&&e.parquet_verified===true&&e.hmac_verified===true&&e.ledger_clean===true&&e.mapping_verified===true))
+      throw Error("admitted=true 必须同时具备快照对齐、Parquet、HMAC 与角色分区账本核验通过标志："+d);
+    if(r.admitted===true&&e.admitted!==true)throw Error("存在未通过方向时整体 admitted 不得为 true");
+  }
+  if(r.admitted===true&&r.rejected_directions.length>0)throw Error("admitted=true 时 rejected_directions 必须为空");
+  return r as unknown as SixDirectionAdmissionResult;
+}
+
+export function parseSixDirectionAdmissionReceipts(x:unknown,opts?:{projectId?:string}):SixDirectionAdmissionReceipts{
+  const r=record(x);
+  if(r.scope!=="DIRECTIONAL_ADMISSION_RECEIPTS"||!Array.isArray(r.records)||
+     r.runnable!==false||r.training_authorized!==false)
+    throw Error("六方向准入回执列表范围无效");
+  const pid=opts?.projectId??(typeof r.project_id==="string"?r.project_id:undefined);
+  const records=r.records.map(rec=>parseSixDirectionAdmission(rec,{projectId:pid}));
+  return {...r,records} as unknown as SixDirectionAdmissionReceipts;
+}
+
+export function parseSixDirectionComparison(x:unknown,opts?:{projectId?:string;directionContractDigest?:string}):SixDirectionComparisonResult{
+  const r=record(x);
+  if(r.scope!=="SIX_DIRECTION_COMPARISON"||!hex64(r.report_digest)||!hex64(r.direction_contract_digest))
+    throw Error("六方向比较 scope 或摘要无效");
+  if(r.training_authorized!==false||r.runnable!==false||r.adoption!=="NOT_DETERMINED"||
+     r.scientific_adoption!=="NOT_DETERMINED"||r.adoption_status!=="NOT_DETERMINED"||
+     r.sealed_independent_eval_read!==false||r.includes_reference_text!==false||
+     r.real_training_evidence!==false||r.synthetic_contract_only!==true||
+     r.execution_state!=="BLOCKED")
+    throw Error("六方向比较必须保持候选契约证据范围（synthetic_contract_only=true、无训练/采纳授权、执行 BLOCKED）");
+  if(opts?.directionContractDigest&&r.direction_contract_digest!==opts.directionContractDigest)
+    throw Error("六方向比较 direction_contract_digest 与所选契约不符");
+  if(opts?.projectId&&r.project_id!==opts.projectId)throw Error("六方向比较跨项目引用被拒绝");
+  if(!Array.isArray(r.expected_directions)||!r.expected_directions.length||!r.expected_directions.every(str)||
+     !Array.isArray(r.missing_directions)||!Array.isArray(r.incomparable_directions)||
+     !Array.isArray(r.regressed_directions)||!Array.isArray(r.status_flags)||!Array.isArray(r.unmeasured))
+    throw Error("六方向比较方向清单字段无效");
+  if(!["UNEVALUATED","POSITIVE","NEGATIVE","MIXED","INCOMPARABLE"].includes(String(r.quality_status))||
+     !["UNEVALUATED","PARTIAL","EVALUATED"].includes(String(r.evaluation_status))||
+     typeof r.coverage_complete!=="boolean")
+    throw Error("六方向比较状态枚举无效");
+  if(!obj(r.directions)||!obj(r.pairs)||!obj(r.migration)||!obj(r.resources_summary)||
+     !obj(r.retention)||!obj(r.second_x)||!obj(r.arms)||!obj(r.execution))
+    throw Error("六方向比较结构不完整");
+  for(const arm of ["base","zh_my_specialist","trilingual_candidate"]){
+    const a=(r.arms as Record<string,unknown>)[arm];
+    if(!obj(a)||typeof a.present!=="boolean"||(a.model_digest!==null&&!hex64(a.model_digest)))
+      throw Error("六方向比较缺少臂信息或 model_digest 无效："+arm);
+  }
+  for(const d of r.expected_directions as string[]){
+    const e=(r.directions as Record<string,unknown>)[d];
+    if(!obj(e)||!["EVALUATED","MISSING","INCOMPARABLE"].includes(String(e.state))||
+       !obj(e.denominators)||!obj(e.comparisons)||!obj(e.chrfpp_strict_corpus))
+      throw Error("六方向比较缺少契约方向行或结构无效："+d);
+    for(const arm of ["base","zh_my_specialist","trilingual_candidate"]){
+      const dn=(e.denominators as Record<string,unknown>)[arm];
+      if(dn!==null&&(typeof dn!=="number"||!Number.isInteger(dn)||dn<0))
+        throw Error("方向分母必须为非负整数或 null："+d+"/"+arm);
+    }
+    const cvs=e.comparisons.candidate_vs_specialist;
+    if(!obj(cvs))throw Error("缺少 candidate_vs_specialist 配对比较："+d);
+    if(e.state!=="EVALUATED"){
+      const cAll=e.comparisons as Record<string,unknown>;
+      for(const ck of ["candidate_vs_specialist","candidate_vs_base","specialist_vs_base"]){
+        const ce=cAll[ck];
+        if(obj(ce)&&(ce.delta_corpus_chrfpp!==null||ce.delta_sentence_chrfpp!==null))
+          throw Error("非 EVALUATED 配对不得携带 delta 分数（拒绝伪造指标）："+d+"/"+ck);
+      }
+      if(e.delta_corpus_chrfpp!==null||cvs.delta_corpus_chrfpp!==null||
+         e.delta_corpus_chrfpp_vs_specialist!==null||e.delta_corpus_chrfpp_vs_base!==null||
+         e.delta_sentence_chrfpp_vs_specialist!==null||e.delta_sentence_chrfpp_vs_base!==null)
+        throw Error("非 EVALUATED 方向不得携带 delta 分数（拒绝伪造指标）："+d);
+    }
+    if(e.state==="MISSING"&&e.regressed!==null)
+      throw Error("MISSING 方向 regressed 必须为 null（未知不等于未回退）："+d);
+  }
+  if(r.coverage_complete===true&&((r.missing_directions as unknown[]).length>0||(r.incomparable_directions as unknown[]).length>0))
+    throw Error("coverage_complete=true 与缺失/不可比方向清单矛盾");
+  if(r.evaluation_status==="EVALUATED"&&r.coverage_complete!==true)
+    throw Error("方向覆盖不完整不得标 EVALUATED");
+  if(r.quality_status==="POSITIVE"&&(r.coverage_complete!==true||(r.regressed_directions as unknown[]).length>0))
+    throw Error("存在缺失方向或回退方向时 quality_status 不得为 POSITIVE");
+  const mig=r.migration as Record<string,unknown>;
+  for(const k of ["zh_x","en_x","zh_en"]){
+    const g=mig[k];
+    if(!obj(g)||!Array.isArray(g.directions)||!obj(g.by_direction)||!Array.isArray(g.regressed_directions))
+      throw Error("迁移分组结构无效："+k);
+  }
+  if(r.second_x.status!=="NOT_TESTED"||r.second_x.extrapolated!==false)
+    throw Error("第二种 X 未实测时不得声明支持或外推质量");
+  if(!r.unmeasured.includes("SECOND_X_QUALITY_TRANSFER"))
+    throw Error("未测项必须显式单列 second-X 质量迁移未测");
+  if(!["UNEVALUATED","REPORTED_SEPARATELY"].includes(String(r.retention.state))||r.retention.merged_into_dev_quality!==false)
+    throw Error("RETENTION 必须独立报告且不得并入 DEV 质量");
+  if(r.execution.state!=="BLOCKED")throw Error("六方向比较 execution 必须 BLOCKED");
+  return r as unknown as SixDirectionComparisonResult;
+}
+
 
 // /dataset-factory endpoints. The teacher route is server-owned (no secret
 // input); outputs stay CANDIDATE_ONLY with training_authorized=false.

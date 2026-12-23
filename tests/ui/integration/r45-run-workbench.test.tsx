@@ -609,6 +609,7 @@ test("[MOCKED RESPONSE] cancel/resume/retry controls, archive failure clears suc
   // Archive success then failed archive clears previous success banner.
   const doneComp = mockComparison({
     run_state: "COMPLETE", training_status: "COMPLETE", quality_status: "NEGATIVE", evaluation_status: "EVALUATED",
+    missing_directions: [],
     artifact_status: "VERIFIED", verified: true, native_terminal_verified: true,
     reference: mockArm("reference"), candidate: mockArm("teacher"), arms: {reference: mockArm("reference"), teacher: mockArm("teacher")},
   });
