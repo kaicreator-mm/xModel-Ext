@@ -97,6 +97,9 @@ class SixDirectionComparisonTests(unittest.TestCase):
                          else rep["pairs"]["candidate_vs_specialist"]["development_gate"]["passed"])
         self.assertIn("TRAINING_BUDGET_NOT_VERIFIED_MATCHED", rep["status_flags"])
         self.assertIn("SYNTHETIC_CONTRACT_ONLY_NOT_REAL_TRAINING", rep["status_flags"])
+        self.assertEqual(rep["training_balance_status"], "NOT_ASSESSED")
+        self.assertEqual(rep["training_balance"]["state"], "NOT_ASSESSED")
+        self.assertIn("ACTUAL_TRAINING_BALANCE_NOT_ASSESSED", rep["status_flags"])
         self.assertTrue(rep["synthetic_contract_only"])
         self.assertFalse(rep["real_training_evidence"])
         self.assertFalse(rep["training_authorized"])
@@ -309,6 +312,54 @@ class SixDirectionComparisonTests(unittest.TestCase):
         rep = compare_six_directions(scores, contract=self.c, training_balance=tb)
         self.assertIn("UNBALANCED_TRAINING", rep["status_flags"])
         self.assertEqual(rep["training_balance_status"], "UNBALANCED")
+
+
+class SixDirectionF4ComponentCompletenessTests(unittest.TestCase):
+    def _patch_scored(self, sc, direction, **fields):
+        from dataclasses import replace
+        rep = loads(sc.report_json)
+        rep["directions"][direction].update(fields)
+        raw = canonical(rep).decode()
+        rc = replace(sc.receipt, result_digest=digest(rep))
+        return Scored(rc, raw)
+
+    def test_missing_sentence_or_completion_component_marks_unknown_not_improved_or_flat(self):
+        c = DirectionSetContract("my")
+        dirs = list(c.directions)
+        rows = rows_for(dirs)
+        scores = {
+            "base": score_arm(rows, M_BASE, c, outputs=outputs_for(rows, "wrong")),
+            "zh_my_specialist": score_arm(rows, M_SPEC, c, outputs=outputs_for(rows, "wrong")),
+            "trilingual_candidate": score_arm(rows, M_CAND, c, outputs=outputs_for(rows, "good")),
+        }
+        # 1. Missing sentence-mean on one direction: corpus improved but sentence unknown -> UNKNOWN, regressed None.
+        s1 = dict(scores)
+        s1["trilingual_candidate"] = self._patch_scored(
+            scores["trilingual_candidate"], "en-zh", strict_chrfpp_sentence_mean=None)
+        r1 = compare_six_directions(s1, contract=c, budget_matched=True)
+        row1 = r1["directions"]["en-zh"]
+        self.assertEqual(row1["outcome"], "UNKNOWN")
+        self.assertIsNone(row1["regressed"])
+        self.assertIsNone(row1["comparisons"]["candidate_vs_specialist"]["regressed"])
+        self.assertIn("en-zh", r1["pairs"]["candidate_vs_specialist"]["unknown_directions"])
+        self.assertNotEqual(r1["quality_status"], "POSITIVE")
+        self.assertEqual(r1["quality_status"], "MIXED")
+        self.assertFalse(r1["pairs"]["candidate_vs_specialist"]["development_gate"]["passed"])
+        # Other directions remain unaffected.
+        self.assertEqual(r1["directions"]["zh-my"]["outcome"], "IMPROVED")
+
+        # 2. Missing completion component (completion_rate None): even dc == 0 must not mark FLAT.
+        c_out = outputs_for(rows, "good")
+        # Identical scores on baseline and candidate would give dc=0/ds=0, but completion None must still forbid FLAT.
+        b_same = score_arm(rows, M_SPEC, c, outputs=c_out)  # identical corpus/sentence to candidate => dc=0, ds=0
+        c_same = score_arm(rows, M_CAND, c, outputs=c_out)
+        b_same = self._patch_scored(b_same, "zh-en", completion_rate=None)
+        scores_flat = dict(scores)
+        scores_flat["zh_my_specialist"] = b_same
+        scores_flat["trilingual_candidate"] = self._patch_scored(c_same, "zh-en", completion_rate=None)
+        r2 = compare_six_directions(scores_flat, contract=c, budget_matched=True)
+        self.assertEqual(r2["directions"]["zh-en"]["comparisons"]["candidate_vs_specialist"]["outcome"], "UNKNOWN")
+        self.assertIsNone(r2["directions"]["zh-en"]["comparisons"]["candidate_vs_specialist"]["regressed"])
 
 
 if __name__ == "__main__":

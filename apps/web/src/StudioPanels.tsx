@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useReducer,useRef,useState} from "react";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
 import {FactoryHttpError,StudioHttpError} from "./api.ts";
-import type {ToolClient,FactoryClient,FactoryMethod,FactoryVersion,FactoryAssetDetail,FactoryPlanPreview,FactorySettings,FactoryLimits,FactoryStatus,FactoryStageResult,FactoryExperience,StudioTemplateSummary,StudioTemplateResolution,StudioPlanPreflight,StudioFieldError,StudioResolveInput,StudioPreflightInput} from "./api.ts";
+import type {ToolClient,FactoryClient,FactoryMethod,FactoryVersion,FactoryAssetDetail,FactoryPlanPreview,FactorySettings,FactoryLimits,FactoryStatus,FactoryStageResult,FactoryExperience,StudioTemplateSummary,StudioTemplateResolution,StudioPlanPreflight,StudioFieldError,StudioResolveInput,StudioPreflightInput,StudioParameterAdviceReport,StudioParameterAdviceInput,StudioParameterApplyResult} from "./api.ts";
 type RecordValue=Record<string,unknown>;
 const rows=(v:unknown):RecordValue[]=>Array.isArray(v)?v.filter(x=>!!x&&typeof x==="object"&&!Array.isArray(x)):[];
 const text=(v:unknown)=>v==null?"—":typeof v==="string"?v:JSON.stringify(v);
@@ -402,6 +402,7 @@ export type StudioConfigAction=
   |{type:"edit/modelRef";value:string}
   |{type:"edit/dataRefs";value:string}
   |{type:"edit/extraOverrides";value:string}
+  |{type:"apply/suggestionSnapshot";overrides:Record<string,unknown>;parameters:Record<string,unknown>}
   |{type:"reset/project";project:string};
 export type StudioConfigActions={
   loadTemplates:(autoResolve?:boolean)=>Promise<void>;
@@ -459,6 +460,9 @@ export function studioConfigReducer(state:StudioConfigState,action:StudioConfigA
       return touchConfig(state,{dataRefsText:action.value});
     case "edit/extraOverrides":
       return touchConfig(state,{extraOverridesText:action.value});
+    case "apply/suggestionSnapshot":
+      return {...touchConfig(state,{overrides:{...action.overrides},resolvedParameters:{...action.parameters},resolution:null,preflight:null}),
+        notice:"已按明确接受生成新快照：旧解析与旧预检已失效。请解析新快照并运行全新预检；应用本身未启动任何训练（runnable=false）。"};
     case "reset/project":
       return {...studioConfigInitialState(action.project),epoch:state.epoch+1};
     default:
@@ -863,7 +867,8 @@ export function StudioConfigView({state,actions,disabled=false}:{state:StudioCon
     </div>
   </Card>;
 }
-export function StudioConfigPanel({project,tools,disabled=false}:{project:string;tools:StudioTools;disabled?:boolean}){
+type StudioConfigPanelTools=StudioTools&Pick<ToolClient,"studioParameterAdvice"|"studioApplyParameterSuggestion">;
+export function StudioConfigPanel({project,tools,disabled=false}:{project:string;tools:StudioConfigPanelTools;disabled?:boolean}){
   const [state,reactDispatch]=useReducer(studioConfigReducer,project,studioConfigInitialState);
   const stateRef=useRef(state);stateRef.current=state;
   const dispatch=(action:StudioConfigAction)=>{stateRef.current=studioConfigReducer(stateRef.current,action);reactDispatch(action);};
@@ -875,5 +880,445 @@ export function StudioConfigPanel({project,tools,disabled=false}:{project:string
     if(stateRef.current.project!==project)dispatch({type:"reset/project",project});
     void controller.loadTemplates(true);
   },[project,controller]);
-  return <StudioConfigView state={state} actions={controller} disabled={disabled}/>;
+  return <>
+    <StudioConfigView state={state} actions={controller} disabled={disabled}/>
+    <div style={{marginTop:16}}>
+      <ParameterAdvicePanel project={project} tools={tools} resolution={state.resolution}
+        overrides={state.overrides} templateId={state.templateId} disabled={disabled}
+        onApplied={applied=>{
+          const params=isObj(applied.snapshot.parameters)?applied.snapshot.parameters:{};
+          const nextOverrides:Record<string,unknown>={...applied.overrides};
+          for(const f of STUDIO_EDITABLE_FIELDS)if(f in params)nextOverrides[f]=params[f];
+          dispatch({type:"apply/suggestionSnapshot",overrides:nextOverrides,parameters:params});
+        }}/>
+    </div>
+  </>;
+}
+
+// =============================================================================
+// R4.5 T06B evidence-bounded parameter advice & explicit-acceptance apply UI.
+// - Numeric suggestions come only from server-persisted run/evaluation receipts.
+// - Editable values, sources, sample counts, counterexamples and uncertainty shown.
+// - Apply requires explicit selected suggestions + explicit acceptance checkbox;
+//   returns a NEW snapshot/digest, invalidates prior preflight, never auto-executes.
+// =============================================================================
+
+export const ADVICE_CONDITION_NAMES=["model","directions","backend","data_distribution","budget"] as const;
+export type AdviceTools=Pick<ToolClient,"studioParameterAdvice"|"studioApplyParameterSuggestion"|"studioPlanPreflight">;
+export type ParameterAdviceState={
+  project:string;templateId:string;runId:string;conditionsText:string;proposalOverridesText:string;
+  advice:StudioParameterAdviceReport|null;selectedIds:string[];editedValues:Record<string,number>;
+  accepted:boolean;applied:StudioParameterApplyResult|null;preflightResult:StudioPlanPreflight|null;
+  busy:"advice"|"apply"|"preflight"|null;error:string|null;fieldErrors:StudioFieldError[];notice:string|null;epoch:number;
+};
+export type ParameterAdviceAction=
+  |{type:"request/start";busy:"advice"|"apply"|"preflight"}
+  |{type:"advice/success";advice:StudioParameterAdviceReport;epoch:number}
+  |{type:"apply/success";applied:StudioParameterApplyResult;epoch:number}
+  |{type:"preflight/success";preflight:StudioPlanPreflight;epoch:number}
+  |{type:"action/failure";message:string;fieldErrors:StudioFieldError[];epoch:number}
+  |{type:"action/localError";message:string;fieldErrors:StudioFieldError[]}
+  |{type:"edit/context";patch:Partial<Pick<ParameterAdviceState,"templateId"|"runId"|"conditionsText"|"proposalOverridesText">>}
+  |{type:"toggle/suggestion";suggestionId:string;checked:boolean}
+  |{type:"edit/value";field:string;value:number|null}
+  |{type:"edit/acceptance";accepted:boolean}
+  |{type:"reset/project";project:string};
+
+export function defaultAdviceConditionsJson():string{
+  return JSON.stringify({
+    model:{model_id:"REPLACE_WITH_MODEL_ID",version:"REPLACE_WITH_MODEL_REVISION"},
+    directions:["zh-my","my-zh"],
+    backend:{route:"trl-peft-cuda-fp32-v1",dtype:"float32"},
+    data_distribution:{dataset_id:"REPLACE_WITH_FIT_DATASET_ID",version:"REPLACE_WITH_FIT_VERSION",role:"FIT",direction_counts:{"zh-my":1,"my-zh":1},unique_rows:2},
+    budget:{max_steps:60},
+  },null,2);
+}
+export function parameterAdviceInitialState(project:string):ParameterAdviceState{
+  return {project,templateId:"teacher-assisted-lora",runId:"",conditionsText:defaultAdviceConditionsJson(),proposalOverridesText:"",
+    advice:null,selectedIds:[],editedValues:{},accepted:false,applied:null,preflightResult:null,
+    busy:null,error:null,fieldErrors:[],notice:null,epoch:0};
+}
+export function parameterAdviceReducer(state:ParameterAdviceState,action:ParameterAdviceAction):ParameterAdviceState{
+  switch(action.type){
+    case "request/start":
+      return {...state,busy:action.busy,error:null,fieldErrors:[],
+        ...(action.busy==="apply"?{applied:null,preflightResult:null}:{})};
+    case "advice/success":
+      if(action.epoch!==state.epoch)return state;
+      return {...state,advice:action.advice,selectedIds:[],editedValues:{},accepted:false,
+        applied:null,preflightResult:null,busy:null,error:null,fieldErrors:[],notice:null};
+    case "apply/success":
+      if(action.epoch!==state.epoch)return state;
+      return {...state,applied:action.applied,preflightResult:null,accepted:false,busy:null,error:null,fieldErrors:[],
+        notice:"已生成新快照并使旧预检失效：请对新快照运行全新预检。原 proposal 未被修改，也未启动训练。"};
+    case "preflight/success":
+      if(action.epoch!==state.epoch||!state.applied||action.preflight.snapshot_digest!==state.applied.snapshot_digest)return state;
+      return {...state,preflightResult:action.preflight,busy:null,error:null,fieldErrors:[]};
+    case "action/failure":
+      if(action.epoch!==state.epoch)return state;
+      return {...state,busy:null,error:action.message,fieldErrors:action.fieldErrors,
+        ...(state.busy==="apply"?{applied:null,preflightResult:null}:{})};
+    case "action/localError":
+      return {...state,busy:null,error:action.message,fieldErrors:action.fieldErrors};
+    case "edit/context":
+      return {...state,...action.patch,advice:null,selectedIds:[],editedValues:{},accepted:false,applied:null,preflightResult:null,
+        error:null,fieldErrors:[],epoch:state.epoch+1,
+        notice:state.advice||state.applied?"建议条件/预设已修改：旧建议与应用上下文已失效，请重新获取参数建议。":state.notice};
+    case "toggle/suggestion":{
+      const ids=new Set(state.selectedIds);
+      if(action.checked)ids.add(action.suggestionId);else ids.delete(action.suggestionId);
+      return {...state,selectedIds:[...ids].sort(),accepted:false,
+        applied:state.selectedIds.includes(action.suggestionId)&&!action.checked?null:state.applied};
+    }
+    case "edit/value":{
+      const next={...state.editedValues};
+      if(action.value===null)delete next[action.field];else next[action.field]=action.value;
+      return {...state,editedValues:next,accepted:false};
+    }
+    case "edit/acceptance":
+      return {...state,accepted:action.accepted===true};
+    case "reset/project":
+      return {...parameterAdviceInitialState(action.project),epoch:state.epoch+1};
+    default:
+      return state;
+  }
+}
+
+export type ParameterAdviceActions={
+  requestAdvice:()=>Promise<boolean>;
+  applySelected:()=>Promise<boolean>;
+  preflightApplied:()=>Promise<boolean>;
+  editContext:(patch:Partial<Pick<ParameterAdviceState,"templateId"|"runId"|"conditionsText"|"proposalOverridesText">>)=>void;
+  toggleSuggestion:(suggestionId:string,checked:boolean)=>void;
+  editValue:(field:string,value:number|null)=>void;
+  setAccepted:(accepted:boolean)=>void;
+};
+type ProposalBinding={proposal?:RecordValue|null;templateId?:string;overrides?:Record<string,unknown>};
+
+export function createParameterAdviceController({project,tools,getState,dispatch,getProposal,onApplied}:{project:string;tools:AdviceTools;getState:()=>ParameterAdviceState;dispatch:(action:ParameterAdviceAction)=>void;getProposal:()=>ProposalBinding;onApplied?:(applied:StudioParameterApplyResult)=>void}):ParameterAdviceActions{
+  function localError(field:string,reason:string,code="INVALID_INPUT"):false{
+    dispatch({type:"action/localError",message:"字段 "+field+"："+reason,fieldErrors:[{field,reason,code,range:null}]});
+    return false;
+  }
+  function parseObjectText(text:string,field:string,label:string):{ok:true;value:Record<string,unknown>|undefined}|{ok:false;error:string}{
+    const t=text.trim();
+    if(!t)return {ok:true,value:undefined};
+    let parsed:unknown;
+    try{parsed=JSON.parse(t);}catch{return {ok:false,error:label+"不是合法 JSON；输入已保留"};}
+    if(!isObj(parsed))return {ok:false,error:label+"必须是 JSON 对象；输入已保留"};
+    return {ok:true,value:parsed};
+  }
+  async function requestAdvice():Promise<boolean>{
+    const s=getState();
+    if(s.busy)return false;
+    const runId=s.runId.trim();
+    const condParsed=parseObjectText(s.conditionsText,"conditions","五类匹配条件 JSON");
+    if(!condParsed.ok)return localError("conditions",condParsed.error,"INVALID_JSON");
+    let conditions=condParsed.value;
+    if(conditions&&!runId){
+      const missing=ADVICE_CONDITION_NAMES.filter(k=>!(k in conditions!));
+      if(missing.length)return localError("conditions","缺少条件字段："+missing.join("、")+"（或填写持久化 run_id 由服务端回执推导条件）","MISSING_CONDITIONS");
+    }
+    if(!runId&&!conditions)return localError("conditions","请填写完整五类匹配条件 JSON，或填写持久化 run_id 由服务端回执推导条件","MISSING_CONDITIONS");
+    const ovParsed=parseObjectText(s.proposalOverridesText,"overrides","预设覆盖 JSON");
+    if(!ovParsed.ok)return localError("overrides",ovParsed.error,"INVALID_JSON");
+    const binding=getProposal();
+    const templateId=(binding.proposal&&typeof binding.proposal.template_id==="string"?binding.proposal.template_id:null)??(binding.templateId||s.templateId||"teacher-assisted-lora");
+    const input:StudioParameterAdviceInput={
+      template_id:templateId,run_id:runId||null,conditions:conditions??null,
+      ...(binding.proposal?{proposal:binding.proposal}:{overrides:ovParsed.value??binding.overrides??{}}),
+    };
+    const epoch=s.epoch;
+    dispatch({type:"request/start",busy:"advice"});
+    try{
+      const advice=await tools.studioParameterAdvice(project,input);
+      if(getState().epoch!==epoch)return false;
+      dispatch({type:"advice/success",advice,epoch});
+      return getState().advice?.advice_digest===advice.advice_digest;
+    }catch(e){
+      dispatch({type:"action/failure",message:studioErrorMessage(e),fieldErrors:studioErrorsOf(e),epoch});
+      return false;
+    }
+  }
+  async function applySelected():Promise<boolean>{
+    const s=getState();
+    if(s.busy)return false;
+    if(!s.advice||s.advice.state!=="SUGGESTED"||!s.advice.suggestions.length){
+      return localError("suggestions","当前建议状态为 UNKNOWN（保留预设），无可应用的数值建议。","NO_SUGGESTIONS");
+    }
+    if(s.accepted!==true)return localError("accepted","必须勾选显式用户接受确认（accepted=true），建议绝不自动应用。","ACCEPTANCE_REQUIRED");
+    if(!s.selectedIds.length)return localError("suggestion_ids","请至少勾选一个要应用的建议（不会默认全选或自动应用）。","SELECTION_REQUIRED");
+    const editedOverrides:Record<string,unknown>={};
+    for(const sg of s.advice.suggestions){
+      if(s.selectedIds.includes(sg.suggestion_id)&&sg.field in s.editedValues&&s.editedValues[sg.field]!==sg.value)
+        editedOverrides[sg.field]=s.editedValues[sg.field];
+    }
+    const epoch=s.epoch;
+    dispatch({type:"request/start",busy:"apply"});
+    try{
+      const applied=await tools.studioApplyParameterSuggestion(project,{
+        accepted:true,suggestion_ids:[...s.selectedIds],advice_digest:s.advice.advice_digest,
+        advice_context:s.advice.advice_context,
+        ...(Object.keys(editedOverrides).length?{edited_overrides:editedOverrides}:{}),
+        run_preflight:false,
+      });
+      if(getState().epoch!==epoch)return false;
+      dispatch({type:"apply/success",applied,epoch});
+      if(onApplied)onApplied(applied);
+      return getState().applied?.snapshot_digest===applied.snapshot_digest;
+    }catch(e){
+      dispatch({type:"action/failure",message:studioErrorMessage(e),fieldErrors:studioErrorsOf(e),epoch});
+      return false;
+    }
+  }
+  async function preflightApplied():Promise<boolean>{
+    const s=getState();
+    if(s.busy||!s.applied)return false;
+    const applied=s.applied;
+    const sk=applied.preflight_request.studio_kwargs;
+    const expected=applied.snapshot_digest;
+    const input:StudioPreflightInput={
+      template_id:String(sk.template_id??applied.snapshot.template_id??"teacher-assisted-lora"),
+      ...(sk.version?{version:String(sk.version)}:{}),
+      overrides:isObj(sk.overrides)?sk.overrides:applied.overrides,
+      model_ref:sk.model_ref??null,data_refs:sk.data_refs??null,expected_snapshot_digest:expected,
+    };
+    const epoch=s.epoch;
+    dispatch({type:"request/start",busy:"preflight"});
+    try{
+      const pf=await tools.studioPlanPreflight(project,input);
+      const cur=getState();
+      if(cur.epoch!==epoch||!cur.applied||cur.applied.snapshot_digest!==expected)return false;
+      if(pf.snapshot_digest!==expected||pf.runnable!==false||pf.training_authorized!==false){
+        dispatch({type:"action/failure",message:"新快照预检返回的快照摘要或安全状态不符，已拒绝展示",fieldErrors:[],epoch});
+        return false;
+      }
+      dispatch({type:"preflight/success",preflight:pf,epoch});
+      return getState().preflightResult?.snapshot_digest===expected;
+    }catch(e){
+      dispatch({type:"action/failure",message:studioErrorMessage(e),fieldErrors:studioErrorsOf(e),epoch});
+      return false;
+    }
+  }
+  return {
+    requestAdvice,applySelected,preflightApplied,
+    editContext:patch=>dispatch({type:"edit/context",patch}),
+    toggleSuggestion:(suggestionId,checked)=>dispatch({type:"toggle/suggestion",suggestionId,checked}),
+    editValue:(field,value)=>dispatch({type:"edit/value",field,value}),
+    setAccepted:accepted=>dispatch({type:"edit/acceptance",accepted}),
+  };
+}
+
+function shortHex(v:unknown):string{
+  return typeof v==="string"?v.slice(0,12)+"…":text(v);
+}
+function reasonListOf(v:unknown):string[]{
+  if(!isObj(v))return [];
+  const raw=Array.isArray(v.reasons)?v.reasons:Array.isArray(v.reason_codes)?v.reason_codes:[];
+  return raw.map(x=>String(x));
+}
+
+export function ParameterAdviceView({state,actions,proposalDigest,disabled=false}:{state:ParameterAdviceState;actions:ParameterAdviceActions;proposalDigest?:string|null;disabled?:boolean}){
+  const locked=disabled||state.busy!==null;
+  const advice=state.advice;
+  const applied=state.applied;
+  const se=advice?.service_evidence;
+  const boundProposalDigest=advice?(typeof (advice as RecordValue).proposal_digest==="string"?String((advice as RecordValue).proposal_digest):(isObj(advice.advice_context.proposal)?text(advice.advice_context.proposal.snapshot_digest):"—")):"—";
+  const assessments=advice?Object.keys(advice.parameter_assessments).sort().map(f=>({field:f,row:advice.parameter_assessments[f]})):[];
+  const editedCount=state.selectedIds.filter(id=>{
+    const sg=advice?.suggestions.find(x=>x.suggestion_id===id);
+    return sg?state.editedValues[sg.field]!==undefined&&state.editedValues[sg.field]!==sg.value:false;
+  }).length;
+  return <Card title="有依据的参数建议（T06B）· 可编辑建议与新快照应用" data-testid="parameter-advice-panel" style={{marginTop:8}}>
+    <Alert type="info" showIcon
+      message="证据仅来自本项目服务端持久化运行/评价回执（服务端核验 trusted_receipts）；绝不接受客户端回执、原始结构化记录或权限标志"
+      description="先按模型版本、方向、后端、FIT 数据分布和预算筛选，再按方向与语义结果解释建议。历史文字、外部记录与 DF13 负例仅作风险/反例说明，绝不提供数值建议。证据不足或无本地可比正例时返回 UNKNOWN 并保留预设；不自动应用、不自动执行、不修改原 proposal。"/>
+    {state.error&&<Alert type="error" showIcon closable message="参数建议操作未通过" description={state.error} style={{marginTop:12}} data-testid="parameter-advice-error"/>}
+    {state.fieldErrors.length>0&&<ul aria-label="参数建议字段错误" style={{color:"#cf1322",marginTop:8}}>
+      {state.fieldErrors.map((e,i)=><li key={"pae-"+i} data-field-error={e.field}>{e.field}：{studioErrorDetail(e)}</li>)}
+    </ul>}
+    {state.notice&&<Alert type="info" showIcon message={state.notice} style={{marginTop:12}} data-testid="parameter-advice-notice"/>}
+
+    <Typography.Title level={5} style={{marginTop:16}}>匹配条件与提案基准</Typography.Title>
+    {proposalDigest
+      ?<Typography.Paragraph type="secondary">当前提案基准绑定父面板解析快照 <code>{proposalDigest}</code>（应用只针对该提案生成新快照，绝不改写它）。</Typography.Paragraph>
+      :<Typography.Paragraph type="secondary">当前父面板无有效解析快照时，使用下方模板 ID 与预设覆盖 JSON 生成基准提案快照。</Typography.Paragraph>}
+    <Space direction="vertical" style={{width:"100%"}} size={8}>
+      <Space wrap>
+        <label>模板 ID <Input aria-label="建议模板ID" style={{width:220}} value={state.templateId} disabled={locked||!!proposalDigest} onChange={e=>actions.editContext({templateId:e.target.value})}/></label>
+        <label>参考持久化 run_id <Input aria-label="建议参考持久化运行ID" style={{width:300}} placeholder="可选：从该项目持久化回执推导条件" value={state.runId} disabled={locked} onChange={e=>actions.editContext({runId:e.target.value})}/></label>
+      </Space>
+      <div>五类匹配条件 JSON（model、directions、backend、data_distribution、budget；上方 run_id 存在时可留空部分字段由持久化回执补全）</div>
+      <Input.TextArea aria-label="建议五类匹配条件JSON" rows={8} value={state.conditionsText} disabled={locked} onChange={e=>actions.editContext({conditionsText:e.target.value})}/>
+      {!proposalDigest&&<>
+        <div>基准提案预设覆盖 JSON（可选，仅 T01 可编辑字段 rank / learning_rate / max_steps）</div>
+        <Input.TextArea aria-label="建议预设覆盖JSON" rows={2} placeholder='例如 {"rank":8,"max_steps":40}（留空使用模板默认预设）' value={state.proposalOverridesText} disabled={locked} onChange={e=>actions.editContext({proposalOverridesText:e.target.value})}/>
+      </>}
+      <Space wrap>
+        <Button type="primary" aria-label="获取参数建议" disabled={locked} loading={state.busy==="advice"} onClick={()=>void actions.requestAdvice()}>获取参数建议</Button>
+        <Typography.Text type="secondary">不会自动应用任何建议；获取后需逐项勾选并勾选显式接受确认。</Typography.Text>
+      </Space>
+    </Space>
+
+    {advice&&<div style={{marginTop:16}} data-testid="parameter-advice-result">
+      <Typography.Title level={5}>建议结果与证据边界</Typography.Title>
+      <Alert type={advice.state==="SUGGESTED"?"info":"warning"} showIcon
+        message={"建议状态 state="+advice.state+" · keep_preset="+String(advice.keep_preset)}
+        description={advice.evidence_disclosure} data-testid="parameter-advice-state"/>
+      <Space wrap style={{marginTop:8}}>
+        <Tag color="red">runnable=false</Tag><Tag color="red">training_authorized=false</Tag><Tag>training_admission_granted=false</Tag>
+        <Tag>auto_apply=false</Tag><Tag>auto_execute=false</Tag>
+        <Tag color="blue">本地可比正例 {advice.sample_count}</Tag>
+        <Tag>服务端可信回执数 {String(se?.trusted_receipt_count??0)}</Tag>
+        {se&&Number(se.synthetic_persisted_record_count)>0&&<Tag color="orange">含显式合成持久化测试回执 {String(se.synthetic_persisted_record_count)}</Tag>}
+        {se&&Number(se.rejected_receipt_count)>0&&<Tag color="red">已拒绝篡改/伪造持久化回执 {String(se.rejected_receipt_count)}</Tag>}
+      </Space>
+      <Descriptions size="small" column={1} style={{marginTop:8}} items={[
+        {key:"cd",label:"conditions_digest",children:<code>{advice.conditions_digest}</code>},
+        {key:"pd",label:"绑定 proposal_digest",children:<code>{boundProposalDigest}</code>},
+        {key:"ad",label:"advice_digest",children:<code>{advice.advice_digest}</code>},
+        {key:"preset",label:"当前保留的预设覆盖 preset_overrides",children:<code>{JSON.stringify(advice.preset_overrides)}</code>},
+        {key:"rc",label:"reason_codes",children:advice.reason_codes.join("、")||"—"},
+      ]}/>
+
+      <Typography.Title level={5} style={{marginTop:16}}>可编辑建议项（显式勾选；可改值后再应用）</Typography.Title>
+      {!advice.suggestions.length?<Empty description="当前无 SUGGESTED 数值建议：无可比本地正例、证据冲突或证据仅外部/风险类时保持 UNKNOWN 并保留预设。"/>:
+        <Space direction="vertical" style={{width:"100%"}} size={8}>
+          {advice.suggestions.map(s=>{
+            const selected=state.selectedIds.includes(s.suggestion_id);
+            const ureasons=reasonListOf(s.uncertainty);
+            return <Card size="small" key={s.suggestion_id} data-suggestion-field={s.field}
+              title={<Space wrap>
+                <Checkbox aria-label={"选择建议 "+s.field} checked={selected} disabled={locked} onChange={e=>actions.toggleSuggestion(s.suggestion_id,e.target.checked)}/>
+                <span>{STUDIO_EDITABLE_LABELS[s.field]??s.field}</span>
+                <Tag color="blue">当前 {text(s.current_value)} → 建议 {text(s.value)}</Tag>
+                <Tag>样本数 {s.sample_count}</Tag><Tag>种子数 {s.seed_count}</Tag><Tag>不确定性 {text(s.uncertainty.level)}</Tag>
+              </Space>}>
+              <Space direction="vertical" style={{width:"100%"}} size={6}>
+                <Space wrap align="center">
+                  <span>应用值（可编辑，服务端 T01 范围复核）：</span>
+                  <InputNumber aria-label={"建议值 "+s.field} value={state.editedValues[s.field]??s.value} disabled={locked}
+                    onChange={v=>actions.editValue(s.field,typeof v==="number"?v:null)}/>
+                  <Typography.Text type="secondary">advisor 建议值 {text(s.value)}</Typography.Text>
+                </Space>
+                <div>{s.explanation}</div>
+                <div><Typography.Text type="secondary">uncertainty：{ureasons.length?ureasons.join("；"):"—"}</Typography.Text></div>
+                <details open><summary>来源与逐 run 核验（{s.sources.length} 条来源记录）</summary>
+                  <ul style={{margin:"4px 0",paddingLeft:20}}>
+                    {s.sources.map((src,i)=><li key={"src-"+s.field+"-"+i}>
+                      run_id={text(src.run_id)} · record={shortHex(src.record_digest)} · seed={text(src.seed)} · value={text(src.value)} · verified_source={text(src.verified_source)} · origin={text(src.origin)}
+                    </li>)}
+                  </ul>
+                </details>
+                <details><summary>反例与不同意证据（{s.counterexample_count} 条；仅作风险对照，绝不做数值来源）</summary>
+                  <ul style={{margin:"4px 0",paddingLeft:20}}>
+                    {s.counterexamples.slice(0,50).map((ce,i)=><li key={"ce-"+s.field+"-"+i}>
+                      {text(ce.kind)} · outcome={text(ce.outcome)} · reasons={Array.isArray(ce.reasons)?ce.reasons.join(","):text(ce.reasons)}
+                      {ce.lesson?` · ${text(ce.lesson)}`:""} · {ce.is_df13_negative?"[DF13 负例·仅风险] ":""}numeric_suggestion_allowed=false
+                    </li>)}
+                  </ul>
+                </details>
+                <Typography.Text type="secondary" copyable={{text:s.suggestion_id}}>suggestion_id: {s.suggestion_id}</Typography.Text>
+              </Space>
+            </Card>;
+          })}
+        </Space>}
+
+      <Typography.Title level={5} style={{marginTop:16}}>全部可编辑参数评估（含 UNKNOWN 项与保留预设原因）</Typography.Title>
+      <Table size="small" rowKey="field" pagination={false} dataSource={assessments} columns={[
+        {title:"参数",dataIndex:"field"},
+        {title:"状态",render:(_,r)=><Tag color={r.row.state==="SUGGESTED"?"blue":"orange"}>{text(r.row.state)}</Tag>},
+        {title:"当前/保留预设值",render:(_,r)=>text(r.row.value)},
+        {title:"建议值（UNKNOWN 无）",render:(_,r)=>r.row.suggested_value==null?"—（保留预设）":text(r.row.suggested_value)},
+        {title:"样本数",render:(_,r)=>text(r.row.sample_count)},
+        {title:"不确定性 / 原因",render:(_,r)=>{const codes=Array.isArray(r.row.reason_codes)?r.row.reason_codes.join("、"):"";const ul=isObj(r.row.uncertainty)?text(r.row.uncertainty.level):"UNKNOWN";return ul+" · "+codes;}},
+      ]}/>
+
+      <details style={{marginTop:12}}><summary>反例与历史/外部/DF13 风险说明（共 {advice.counterexamples.length} 反例 / {advice.risk_notes.length} 风险注记）</summary>
+        <ul style={{paddingLeft:20}}>
+          {advice.counterexamples.slice(0,50).map((ce,i)=><li key={"rce-"+i}>
+            [{text(ce.kind)}] outcome={text(ce.outcome)} {ce.is_df13_negative?"（DF13 负例，仅风险/反例）":""} · {Array.isArray(ce.reasons)?ce.reasons.join("、"):""} {ce.lesson?text(ce.lesson):""} · numeric_suggestion_allowed=false
+          </li>)}
+        </ul>
+      </details>
+
+      <div style={{marginTop:16,padding:12,border:"1px solid #d9d9d9",borderRadius:6}} data-testid="parameter-advice-acceptance-box">
+        <Checkbox aria-label="我明确接受所选建议" checked={state.accepted} disabled={locked||advice.state!=="SUGGESTED"}
+          onChange={e=>actions.setAccepted(e.target.checked)}>
+          我明确接受所选建议并确认生成新快照（accepted=true；不修改原 proposal；旧预检失效、必须对新快照重新预检；绝不自动执行或授权训练）
+        </Checkbox>
+        <div style={{marginTop:8}}><Space wrap>
+          <Button type="primary" aria-label="应用所选参数建议" disabled={locked||!state.accepted||state.selectedIds.length===0||advice.state!=="SUGGESTED"}
+            loading={state.busy==="apply"} onClick={()=>void actions.applySelected()}>应用所选建议（生成新快照）</Button>
+          <Typography.Text type="secondary">已选 {state.selectedIds.length} 项{editedCount?`，其中 ${editedCount} 项经用户改值`:""}；未勾选确认或未知状态保持禁用。</Typography.Text>
+        </Space></div>
+      </div>
+    </div>}
+
+    {applied&&<div style={{marginTop:16}} data-testid="parameter-apply-result">
+      <Typography.Title level={5}>应用结果：新快照与强制全新预检</Typography.Title>
+      <Alert type="success" showIcon data-testid="parameter-apply-success"
+        message="已生成新的 T01 快照与摘要（未执行任何训练，未授予运行资格）"
+        description={`旧预检已失效（prior_preflight_invalidated=true，prior_preflight_reusable=false）；原 proposal 保持不变（original_proposal_preserved=true）。`}/>
+      <Descriptions size="small" column={1} bordered style={{marginTop:8}} items={[
+        {key:"ns",label:"新 snapshot_digest",children:<code data-testid="new-snapshot-digest">{applied.snapshot_digest}</code>},
+        {key:"ps",label:"原 snapshot_digest / previous",children:<code>{String(applied.previous_snapshot_digest??applied.previous_proposal_digest)}</code>},
+        {key:"ov",label:"新快照 overrides",children:<code>{JSON.stringify(applied.overrides)}</code>},
+        {key:"ued",label:"用户改值字段 user_edited_fields",children:applied.user_edited_fields.length?applied.user_edited_fields.join("、"):"（无改值，使用 advisor 建议值）"},
+        {key:"sha",label:"原 proposal sha256（未变）",children:<code>{applied.original_proposal_sha256}</code>},
+      ]}/>
+      <Space wrap style={{marginTop:8}}>
+        <Tag color="red">runnable=false</Tag><Tag color="red">training_authorized=false</Tag>
+        <Tag color="orange">fresh_preflight_required=true</Tag><Tag>preflight_performed={String(applied.preflight_performed)}</Tag>
+        <Tag>auto_executed=false</Tag>
+      </Space>
+      <Table size="small" rowKey="field" pagination={false} style={{marginTop:8}}
+        dataSource={STUDIO_EDITABLE_FIELDS.map(f=>({field:f,value:isObj(applied.snapshot.parameters)?applied.snapshot.parameters[f]:undefined}))}
+        columns={[{title:"新快照参数",dataIndex:"field"},{title:"新解析值",render:(_,r)=>text(r.value)}]}/>
+
+      <div style={{marginTop:12,padding:12,border:"1px dashed #d9d9d9",borderRadius:6}} data-testid="fresh-preflight-section">
+        <Space direction="vertical" style={{width:"100%"}} size={8}>
+          <Typography.Text strong>必须对新快照重新预检（旧预检绝不复用）</Typography.Text>
+          {!state.preflightResult&&<Alert type="warning" showIcon message="尚未完成新快照的全新预检；在此之前的任何预检结果对新快照均无效。"/>}
+          <Space wrap>
+            <Button aria-label="对新快照运行全新预检" type="primary" disabled={locked} loading={state.busy==="preflight"} onClick={()=>void actions.preflightApplied()}>对新快照运行全新预检</Button>
+            <Typography.Text type="secondary">仅 CPU 观察性预检（service.studioPlanPreflight）；即使 PLANNABLE 也不启动训练。</Typography.Text>
+          </Space>
+          {state.preflightResult&&<div data-testid="applied-fresh-preflight">
+            <Space wrap>
+              <Tag color={state.preflightResult.state==="PLANNABLE"?"blue":"red"}>state={state.preflightResult.state}</Tag>
+              <Tag>plannable={String(state.preflightResult.plannable)}</Tag>
+              <Tag color="red">runnable=false</Tag><Tag color="red">training_authorized=false</Tag>
+            </Space>
+            <div>新预检 snapshot_digest：<code>{text(state.preflightResult.snapshot_digest)}</code></div>
+            <div>新预检 preflight_digest：<code>{state.preflightResult.preflight_digest}</code></div>
+            {state.preflightResult.state==="PLANNABLE"&&<Alert type="warning" showIcon message="PLANNABLE ≠ 可运行：仍需显式用户运行确认与已验证训练准入。"/>}
+          </div>}
+        </Space>
+      </div>
+    </div>}
+  </Card>;
+}
+
+export function ParameterAdvicePanel({project,tools,resolution=null,overrides={},templateId,disabled=false,onApplied}:{project:string;tools:AdviceTools;resolution?:StudioTemplateResolution|null;overrides?:Record<string,unknown>;templateId?:string;disabled?:boolean;onApplied?:(applied:StudioParameterApplyResult)=>void}){
+  const [state,reactDispatch]=useReducer(parameterAdviceReducer,project,parameterAdviceInitialState);
+  const stateRef=useRef(state);stateRef.current=state;
+  const dispatch=(action:ParameterAdviceAction)=>{stateRef.current=parameterAdviceReducer(stateRef.current,action);reactDispatch(action);};
+  const propsRef=useRef({resolution,overrides,templateId,onApplied});
+  propsRef.current={resolution,overrides,templateId,onApplied};
+  const controller=useMemo(()=>createParameterAdviceController({project,tools,getState:()=>stateRef.current,dispatch,
+    getProposal:()=>{
+      const p=propsRef.current;
+      return {proposal:p.resolution as unknown as RecordValue|null,templateId:p.templateId,overrides:p.overrides};
+    },
+    onApplied:applied=>{propsRef.current.onApplied?.(applied);}
+  }),[project,tools]);
+  const loadedProject=useRef(project);
+  useEffect(()=>{
+    if(loadedProject.current===project)return;
+    loadedProject.current=project;
+    dispatch({type:"reset/project",project});
+  },[project]);
+  const pd=resolution?.snapshot_digest??(state.advice?String(state.advice.proposal_snapshot.snapshot_digest??""):null);
+  return <ParameterAdviceView state={state} actions={controller} proposalDigest={pd||null} disabled={disabled}/>;
 }

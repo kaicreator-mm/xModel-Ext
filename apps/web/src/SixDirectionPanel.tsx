@@ -421,7 +421,7 @@ export function SixDirectionView({state,actions,disabled=false}:{state:SixDirect
     <Card title="2. 六方向计划、监督 Token 核算、覆盖/角色缺口与执行 BLOCKED 门控" data-testid="six-direction-plan-card">
       {!p?<Empty description="尚未生成计划：解析契约后点击“生成六方向计划与缺口”。未绑定数据时也会列出全部缺失方向与族数（0），不补造数据。"/>:<Space direction="vertical" style={{width:"100%"}} size={8}>
         <Space wrap>
-          <Tag color={statusColor(p.training_balance_status)} data-testid="six-direction-plan-balance">training_balance={p.training_balance_status}</Tag>
+          <Tag color={statusColor(p.training_balance_status)} data-testid="six-direction-plan-balance">planned_balance={p.training_balance_status}</Tag>
           <Tag data-testid="six-direction-plan-state">state={p.state}</Tag>
           <Tag>plan_coherent={String(p.plan_coherent)}</Tag>
           <Tag color="red" data-testid="six-direction-execution-state-tag">execution.state={p.execution.state}</Tag>
@@ -530,7 +530,8 @@ export function SixDirectionView({state,actions,disabled=false}:{state:SixDirect
           <Tag color="orange" data-testid="six-direction-evidence-class">{comp.evidence_class}</Tag>
           <Tag color={statusColor(comp.quality_status)} data-testid="six-direction-quality-status">quality_status={comp.quality_status}</Tag>
           <Tag data-testid="six-direction-evaluation-status">evaluation_status={comp.evaluation_status}</Tag>
-          <Tag color={statusColor(comp.training_balance_status)} data-testid="six-direction-comparison-balance">training_balance={comp.training_balance_status}</Tag>
+          <Tag color={statusColor(comp.training_balance_status)} data-testid="six-direction-comparison-balance">actual_training_balance={comp.training_balance_status}</Tag>
+          <Tag data-testid="six-direction-planned-schedule-balance">planned_schedule_balance={text(comp.planned_schedule_balance_status)}</Tag>
           <Tag>coverage_complete={String(comp.coverage_complete)}</Tag>
           <Tag color="red">execution=BLOCKED</Tag>
           <Tag>adoption=NOT_DETERMINED</Tag>

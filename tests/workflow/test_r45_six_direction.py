@@ -29,6 +29,7 @@ from xmodel_ext.data.translation_corpus import (
 from xmodel_ext.workflow import ApplicationService
 from xmodel_ext.workflow.df13_arms import render_prompt as df13_render_prompt
 from xmodel_ext.workflow.six_direction import (
+    ENV_DIR_ADMISSION_KEY_FILE, ScopedBoundaryError,
     DirectionalAdmissionVerifier, audit_six_direction_training_receipts,
     build_six_direction_plan, configure_directional_admission,
     list_directional_admission_receipts, load_startup_directional_admission_from_env,
@@ -371,13 +372,19 @@ class SixDirectionWorkflowTests(unittest.TestCase):
         self.assertTrue(audit_syn_ok_math["contract_budget_consistent"])
         self.assertFalse(audit_syn_ok_math["budget_matched"])  # synthetic receipts never verify real budget
 
-        # Native verified receipts with matched budgets do verify budget_matched=True.
+        # F3: even self-declared 'native' dict flags are declared-receipt verification, never authenticity.
         audit_nat = audit_six_direction_training_receipts(
             c, plan=plan_bal,
             receipts={"zh_my_specialist": mk_rec("zh_my_specialist", s_per, tokens_total=1200, native=True),
                       "trilingual_candidate": mk_rec("trilingual_candidate", balanced_per, tokens_total=1200, native=True)})
-        self.assertTrue(audit_nat["budget_matched"])
-        self.assertTrue(audit_nat["real_training_evidence"])
+        self.assertTrue(audit_nat["declared_budget_matched"])
+        self.assertTrue(audit_nat["contract_budget_consistent"])
+        self.assertFalse(audit_nat["budget_matched"])
+        self.assertFalse(audit_nat["matched_budget_verified"])
+        self.assertFalse(audit_nat["real_training_evidence"])
+        self.assertFalse(audit_nat["per_arm"]["trilingual_candidate"]["native_verified"])
+        self.assertTrue(audit_nat["per_arm"]["trilingual_candidate"]["native_fields_declared"])
+        self.assertEqual(audit_nat["verification_kind"], "DECLARED_RECEIPT_VERIFICATION")
 
         # Base M0 must be generation-only: positive base updates flagged fail-closed.
         audit_base = audit_six_direction_training_receipts(
@@ -591,6 +598,82 @@ class SixDirectionWorkflowTests(unittest.TestCase):
             self.assertIn("backup", v_env.authorities)
             self.assertNotIn("abababab", repr(v_env))
             self.assertIs(getattr(svc2, "_directional_admission_verifier"), v_env)
+
+
+class SixDirectionReviewRegressionTests(unittest.TestCase):
+    def test_f5_relative_admission_key_file_rejected_absolute_accepted(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            key_bytes = b"k" * 32
+            kf = tdp / "adm_key.hex"
+            kf.write_text(key_bytes.hex() + "\n", encoding="ascii")
+            cwd = os.getcwd()
+            try:
+                os.chdir(str(tdp))  # relative file really exists on CWD; must still be rejected
+                for rel in ("adm_key.hex", "./adm_key.hex"):
+                    env = {ENV_DIR_ADMISSION_KEY_FILE: rel,
+                           ENV_DIR_ADMISSION_AUTHORITIES: "external-admission-authority"}
+                    svc = ApplicationService(str(tdp / "st_rel"), approved_roots=[tdp])
+                    with self.assertRaisesRegex(ContractError, "absolute"):
+                        load_startup_directional_admission_from_env(svc, env=env)
+            finally:
+                os.chdir(cwd)
+            # Absolute non-symlink file accepted and binds startup verifier.
+            svc2 = ApplicationService(str(tdp / "st_abs"), approved_roots=[tdp])
+            env_abs = {ENV_DIR_ADMISSION_KEY_FILE: str(kf.resolve()),
+                       ENV_DIR_ADMISSION_AUTHORITIES: "external-admission-authority"}
+            v = load_startup_directional_admission_from_env(svc2, env=env_abs)
+            self.assertEqual(v.key_id, hash_bytes(key_bytes).hexdigest())
+            self.assertIs(getattr(svc2, "_directional_admission_verifier"), v)
+
+    def test_f2_typed_boundary_error_codes_and_never_demoted_to_gaps(self):
+        from xmodel_ext.workflow.six_direction import build_bundle_plan
+        self.assertTrue(issubclass(ScopedBoundaryError, ContractError))
+        with TemporaryDirectory() as td:
+            svc, pid, c, bpath, snap, bset, assets_by_d, manifest = hold_service_with_bundle(td)
+            verifier = DirectionalAdmissionVerifier(b"z" * 32, authorities=["external-admission-authority"])
+            configure_directional_admission(svc, verifier)
+            import json as _json
+            issue_all_credentials(verifier, assets_by_d, manifest["fit"], bpath, snap, c)
+
+            # Mapping file escaping bundle root must raise typed ScopedBoundaryError, not per-direction gap/admitted-false.
+            m_esc = _json.loads(_json.dumps(manifest))
+            m_esc["fit"]["zh-my"]["mapping_file"] = "../outside.json"
+            m_esc["fit"]["zh-my"].pop("mapping", None)
+            write_manifest(bpath, m_esc)
+            for fn in (
+                lambda: verify_scoped_training_admission(svc, pid, contract=c, bundle_dir=bpath),
+                lambda: build_bundle_plan(svc, pid, contract=c, data_ref=bpath),
+            ):
+                with self.assertRaises(ScopedBoundaryError) as cm:
+                    fn()
+                self.assertEqual(cm.exception.code, "BUNDLE_PATH_ESCAPE")
+
+            # Parquet path escape.
+            m_pq = _json.loads(_json.dumps(manifest))
+            m_pq["fit"]["en-my"]["parquet"] = "../outside.parquet"
+            write_manifest(bpath, m_pq)
+            with self.assertRaises(ScopedBoundaryError) as cm2:
+                verify_scoped_training_admission(svc, pid, contract=c, bundle_dir=bpath)
+            self.assertEqual(cm2.exception.code, "BUNDLE_PATH_ESCAPE")
+
+            # Sealed independent_eval parquet filename refused with typed code.
+            m_seal = _json.loads(_json.dumps(manifest))
+            m_seal["fit"]["zh-en"]["parquet"] = "independent_eval.parquet"
+            write_manifest(bpath, m_seal)
+            with self.assertRaises(ScopedBoundaryError) as cm3:
+                verify_scoped_training_admission(svc, pid, contract=c, bundle_dir=bpath)
+            self.assertEqual(cm3.exception.code, "SEALED_INDEPENDENT_EVAL_FORBIDDEN")
+
+            # Absolute bundle internal parquet path refused with typed code.
+            m_abs = _json.loads(_json.dumps(manifest))
+            m_abs["fit"]["zh-en"]["parquet"] = str((Path(bpath) / "parquet/zh-en.parquet").resolve())
+            write_manifest(bpath, m_abs)
+            with self.assertRaises(ScopedBoundaryError) as cm4:
+                verify_scoped_training_admission(svc, pid, contract=c, bundle_dir=bpath)
+            self.assertEqual(cm4.exception.code, "BUNDLE_PATH_ABSOLUTE")
 
 
 if __name__ == "__main__":

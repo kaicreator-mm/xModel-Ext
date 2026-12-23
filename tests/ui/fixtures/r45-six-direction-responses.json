@@ -118,7 +118,7 @@
         "x_language": "my"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/contract"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/contract"
     },
     {
       "body": {
@@ -238,7 +238,7 @@
         "x_language": "vi"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/contract"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/contract"
     },
     {
       "body": {
@@ -259,7 +259,7 @@
         "detail": "x_language must be a distinct 2-3 letter lowercase language code other than zh or en"
       },
       "status": 400,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/contract"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/contract"
     },
     {
       "body": {
@@ -350,19 +350,20 @@
         "admitted": false,
         "admitted_directions": [],
         "adoption": "NOT_DETERMINED",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "authority_semantics": "FIT_DATA_ADMISSION_ONLY_NEVER_GPU_OR_EXECUTION_AUTHORIZATION",
         "by_direction": {
           "en-my": {
             "admitted": false,
-            "asset_id": "4ab37ebdb40ac0f72f6fb57b0438418c2cce42986cc3ff3d9d5962cedb72718d",
+            "asset_id": "d9878c3a1e185d53c2775c963b6f8e7bd37d759f803f8320dfdea3058ff8c1a5",
             "authority": null,
             "credential_id": null,
             "direction": "en-my",
-            "file_sha256": "c175ed60ce4650e75da8a5a6faaf6a88664448f9723f9f4c1bdd825c28aa793f",
+            "file_sha256": "27f3ef8b33b02e52c2117b1da8df2fabe39fd49f78dcefb14b76d303dfd05850",
             "gap": null,
             "hmac_verified": false,
             "ledger_clean": true,
-            "logical_digest": "d88bfbe491ac6acb74f74931a1f8de484dfac0ded486ce3bc14b3d41279c03e2",
+            "logical_digest": "226e7a2f72da5726051d0eaeac7f4b020ad275b5734c48ec1349ea01465bb611",
             "mapping_digest": "e0680640ee596b31b0b8b222c7424b156f59ddf5f3b6c05f60e7668d84a354d2",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -372,19 +373,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "fa7d27b4e7d8bcbe7c9ce043a6d5fbeb1ec3639b81f72dbf9c2aba666931838d"
+            "verification_receipt_digest": "54c0b1dd99d0fe2bdd4f7d07c79ef042357690135bdb0f948b979d15e8204b78"
           },
           "en-zh": {
             "admitted": false,
-            "asset_id": "d08b81bcf54013d85da58dcec1fab5e21923c3e1ce15636481b5003c13d01f1c",
+            "asset_id": "207e89fd046eea787c4ec134048c748c39cc637acaca5eea80260c067d15d301",
             "authority": null,
             "credential_id": null,
             "direction": "en-zh",
-            "file_sha256": "302e1ea9b2770bf71ff79f0fa43aa6683ab35fcf5cd1d1131d4f3e6129aa2bfe",
+            "file_sha256": "a3c052d3fb0fd78134bfbda372b8ba7de971b0e4159e07e33127e8bf212dea61",
             "gap": null,
             "hmac_verified": false,
             "ledger_clean": true,
-            "logical_digest": "9a271d54ebc0ccfed512590862f537bcfebbe333be042bf099e00596cf058e5e",
+            "logical_digest": "48097c58d075a9a720bf79a97ee240c526d5233015db92eeced9f2c348ed599c",
             "mapping_digest": "e1b149051a993eb84091afdfd1c8b58064c008f212a45d4da446203121965fd6",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -394,19 +395,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "69fd707e6bf2f72bc675908431e70e60075a32e6a7604126521b521792e99819"
+            "verification_receipt_digest": "2ae06db760aab76921fc837b3a7056064189fa8daecf5229ebc10398f419aec0"
           },
           "my-en": {
             "admitted": false,
-            "asset_id": "31383579950c968022bcf59c4fc2416140bfcc4f5f8e262dba74896b0cff1917",
+            "asset_id": "dfb70e49c3993d95443aacce9c0201aa40718d8c7979f61ef7371b0232666162",
             "authority": null,
             "credential_id": null,
             "direction": "my-en",
-            "file_sha256": "ae43e30d0a19658a1fdfb51034f038a8007835241cb059305edef6c8007d76b9",
+            "file_sha256": "38315e15843afc032dc9e46a6ee18b7c4e12170292e76c1135e11569700e3bda",
             "gap": null,
             "hmac_verified": false,
             "ledger_clean": true,
-            "logical_digest": "87898f5d82c34234e7a82a46641e7e77f387bfa1075ea7ec9316669f16826f7a",
+            "logical_digest": "86ed22d0d00d7a646293d1a7b9418f7cc353c7a443edf0ea379fd2a1f8d76beb",
             "mapping_digest": "da3d0beb75266f4331293adb4908bcc98c0bd6ddc67f5a2dbc1fecd63d19e0a1",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -416,19 +417,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "a4cd61c48a73b6c0909a3d5c8856cea0db197ca0a055a35de73411e1363a6481"
+            "verification_receipt_digest": "94f45503cfca6a9bf5b5a13fd8d88738deee997f48f3c3a102380db2cf4c5281"
           },
           "my-zh": {
             "admitted": false,
-            "asset_id": "f0e69007d1c7207eafa507c6489d4f18d57720ef5648a8415bf0a9659b82ddcf",
+            "asset_id": "0b2a11c089c8c68247ca3c04029261a9f4f85d1524d2a4668a7b995145be43e1",
             "authority": null,
             "credential_id": null,
             "direction": "my-zh",
-            "file_sha256": "47bdc82a390b7e09bba79203e65ca13b486ab0d2a50dcab529348bc87f863299",
+            "file_sha256": "d9b948dd51819ebe0e11e8beca79d33a199cacf1d3e1955114b4c7c4e5d1d0a6",
             "gap": null,
             "hmac_verified": false,
             "ledger_clean": true,
-            "logical_digest": "becb759d4bbada458f5cf7b8ddedc4866de1a65df2e8fa77ca068a590fff3ead",
+            "logical_digest": "5389d31de5929efaef13578e5c9233b3e7949c7624a84ff6139e697463942e01",
             "mapping_digest": "7179e7e94d79326e4c5ffb3a45e9ca0c6359af9f6e29801ff2b70a8411d3ae7f",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -438,19 +439,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "93c2367572cd7748d82d68db71d436cdc26df253fbcf0cc85d866e4a2360ae15"
+            "verification_receipt_digest": "b5719d125e0f722fdae95baba20723babf17a021827fb4d9bd9740275ea26308"
           },
           "zh-en": {
             "admitted": false,
-            "asset_id": "31e97e81bbe55ac5f7b20ac3a230f0ef634773df3742976d6ee0df0655851052",
+            "asset_id": "8a627af575e897c8015f126578e497435595308f5fc49766b1d409af5f694ae4",
             "authority": null,
             "credential_id": null,
             "direction": "zh-en",
-            "file_sha256": "4546f52482c04df3fd6c266b134131cad6c7e262651a61d1de7737f9ec229e31",
+            "file_sha256": "7a764e2c1ffb36804355d93b7de55273293771843b0938daff893b857c4196ed",
             "gap": null,
             "hmac_verified": false,
             "ledger_clean": true,
-            "logical_digest": "91246ea2fca90f6f0e40bfc5e9596520ef3cb13d74284464dfc5638907ea5f02",
+            "logical_digest": "909270eeec34ba83674ff3cc6c7407e871d7704e745dbfaf5e884a6e3c3f7dd1",
             "mapping_digest": "5b14274e58be3ee61cce700e8cfcfb06cc4479b61f5293a6937e545a52e37f10",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -460,19 +461,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "218b32e87e41a5b6110c5a543d38e371f79adb68a9faecc4757ac263a384887b"
+            "verification_receipt_digest": "60122e46716f2e09fa53714dfb8d63722f9d3ac0714d8d5a3cb868c18a119bdd"
           },
           "zh-my": {
             "admitted": false,
-            "asset_id": "ae105c5dfba105a7b4ec6d8401d6762c96ab38e5efdb11d5fc67fd3fdd8ceb1a",
+            "asset_id": "dfe10fe7b330230c73f74cb29cefe01d3e0b71701f1a1defff83bd7c03f1010b",
             "authority": null,
             "credential_id": null,
             "direction": "zh-my",
-            "file_sha256": "6b8c8e241f827ad421d8ee080c25da80583da7558ca1d054e23d8329821d8a12",
+            "file_sha256": "48048e61055d12c4074a7cd87eec8eff6c4178308c20f5f892908c3ec7b1e0c0",
             "gap": null,
             "hmac_verified": false,
             "ledger_clean": true,
-            "logical_digest": "77309c2bb9573e556a8a1fa112004666203f1460aba5bcf7c0e096883c610654",
+            "logical_digest": "247e5927f9dc5d8352b34c48d9fc32c2a8747dc66a4c4789549c7e438382417c",
             "mapping_digest": "c958b9f8399cb6ac39fadf54863d0b39b6fb247f9f3e1493129ddc0fa79f51f0",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -482,7 +483,7 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "0e74b564d3edd0b9dda1853a562651dc83054cf5c8d424876e8c58979734a949"
+            "verification_receipt_digest": "1be19c1b855c13b8adae511921c002d79dd9acd04a2330d5b6b3951fd2c35915"
           }
         },
         "contract_version": "1.0.0",
@@ -511,11 +512,11 @@
         "ledger_recorded": false,
         "missing_directions": [],
         "namespace": "engineering_fixture",
-        "project_id": "086e6e384591475e91b6b1c607ce6dff",
+        "project_id": "73f6e635e3ae4f99b7779a170f310186",
         "reasons": [
           "SCOPED_ADMISSION_VERIFIER_NOT_CONFIGURED"
         ],
-        "receipt_digest": "bdd95ca1db4286ea109d8476e53f8fd8abbe1fbcd9c732264ba864b2317f5067",
+        "receipt_digest": "5cd1edb6fabd030d5c9c6b3e0316f48c32ecb8cb8b6d320a7b80195f4b83f7a8",
         "rejected_directions": [
           "en-my",
           "en-zh",
@@ -532,13 +533,14 @@
         "scope": "SCOPED_DIRECTIONAL_TRAINING_ADMISSION",
         "sealed_independent_eval_read": false,
         "training_authorized": false,
+        "verification_kind": "DECLARED_RECEIPT_AND_CREDENTIAL_VERIFICATION",
         "verifier_configured": false,
         "verifier_key_id": null,
         "would_admit": false,
         "x_language": "my"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/admission/verify"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/admission/verify"
     },
     {
       "body": {
@@ -675,19 +677,20 @@
             "zh-my"
           ],
           "adoption": "NOT_DETERMINED",
+          "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
           "authority_semantics": "FIT_DATA_ADMISSION_ONLY_NEVER_GPU_OR_EXECUTION_AUTHORIZATION",
           "by_direction": {
             "en-my": {
               "admitted": true,
-              "asset_id": "4ab37ebdb40ac0f72f6fb57b0438418c2cce42986cc3ff3d9d5962cedb72718d",
+              "asset_id": "d9878c3a1e185d53c2775c963b6f8e7bd37d759f803f8320dfdea3058ff8c1a5",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-en-my",
               "direction": "en-my",
-              "file_sha256": "c175ed60ce4650e75da8a5a6faaf6a88664448f9723f9f4c1bdd825c28aa793f",
+              "file_sha256": "27f3ef8b33b02e52c2117b1da8df2fabe39fd49f78dcefb14b76d303dfd05850",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "d88bfbe491ac6acb74f74931a1f8de484dfac0ded486ce3bc14b3d41279c03e2",
+              "logical_digest": "226e7a2f72da5726051d0eaeac7f4b020ad275b5734c48ec1349ea01465bb611",
               "mapping_digest": "e0680640ee596b31b0b8b222c7424b156f59ddf5f3b6c05f60e7668d84a354d2",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -695,19 +698,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "fa7d27b4e7d8bcbe7c9ce043a6d5fbeb1ec3639b81f72dbf9c2aba666931838d"
+              "verification_receipt_digest": "54c0b1dd99d0fe2bdd4f7d07c79ef042357690135bdb0f948b979d15e8204b78"
             },
             "en-zh": {
               "admitted": true,
-              "asset_id": "d08b81bcf54013d85da58dcec1fab5e21923c3e1ce15636481b5003c13d01f1c",
+              "asset_id": "207e89fd046eea787c4ec134048c748c39cc637acaca5eea80260c067d15d301",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-en-zh",
               "direction": "en-zh",
-              "file_sha256": "302e1ea9b2770bf71ff79f0fa43aa6683ab35fcf5cd1d1131d4f3e6129aa2bfe",
+              "file_sha256": "a3c052d3fb0fd78134bfbda372b8ba7de971b0e4159e07e33127e8bf212dea61",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "9a271d54ebc0ccfed512590862f537bcfebbe333be042bf099e00596cf058e5e",
+              "logical_digest": "48097c58d075a9a720bf79a97ee240c526d5233015db92eeced9f2c348ed599c",
               "mapping_digest": "e1b149051a993eb84091afdfd1c8b58064c008f212a45d4da446203121965fd6",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -715,19 +718,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "69fd707e6bf2f72bc675908431e70e60075a32e6a7604126521b521792e99819"
+              "verification_receipt_digest": "2ae06db760aab76921fc837b3a7056064189fa8daecf5229ebc10398f419aec0"
             },
             "my-en": {
               "admitted": true,
-              "asset_id": "31383579950c968022bcf59c4fc2416140bfcc4f5f8e262dba74896b0cff1917",
+              "asset_id": "dfb70e49c3993d95443aacce9c0201aa40718d8c7979f61ef7371b0232666162",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-my-en",
               "direction": "my-en",
-              "file_sha256": "ae43e30d0a19658a1fdfb51034f038a8007835241cb059305edef6c8007d76b9",
+              "file_sha256": "38315e15843afc032dc9e46a6ee18b7c4e12170292e76c1135e11569700e3bda",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "87898f5d82c34234e7a82a46641e7e77f387bfa1075ea7ec9316669f16826f7a",
+              "logical_digest": "86ed22d0d00d7a646293d1a7b9418f7cc353c7a443edf0ea379fd2a1f8d76beb",
               "mapping_digest": "da3d0beb75266f4331293adb4908bcc98c0bd6ddc67f5a2dbc1fecd63d19e0a1",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -735,19 +738,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "a4cd61c48a73b6c0909a3d5c8856cea0db197ca0a055a35de73411e1363a6481"
+              "verification_receipt_digest": "94f45503cfca6a9bf5b5a13fd8d88738deee997f48f3c3a102380db2cf4c5281"
             },
             "my-zh": {
               "admitted": true,
-              "asset_id": "f0e69007d1c7207eafa507c6489d4f18d57720ef5648a8415bf0a9659b82ddcf",
+              "asset_id": "0b2a11c089c8c68247ca3c04029261a9f4f85d1524d2a4668a7b995145be43e1",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-my-zh",
               "direction": "my-zh",
-              "file_sha256": "47bdc82a390b7e09bba79203e65ca13b486ab0d2a50dcab529348bc87f863299",
+              "file_sha256": "d9b948dd51819ebe0e11e8beca79d33a199cacf1d3e1955114b4c7c4e5d1d0a6",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "becb759d4bbada458f5cf7b8ddedc4866de1a65df2e8fa77ca068a590fff3ead",
+              "logical_digest": "5389d31de5929efaef13578e5c9233b3e7949c7624a84ff6139e697463942e01",
               "mapping_digest": "7179e7e94d79326e4c5ffb3a45e9ca0c6359af9f6e29801ff2b70a8411d3ae7f",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -755,19 +758,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "93c2367572cd7748d82d68db71d436cdc26df253fbcf0cc85d866e4a2360ae15"
+              "verification_receipt_digest": "b5719d125e0f722fdae95baba20723babf17a021827fb4d9bd9740275ea26308"
             },
             "zh-en": {
               "admitted": true,
-              "asset_id": "31e97e81bbe55ac5f7b20ac3a230f0ef634773df3742976d6ee0df0655851052",
+              "asset_id": "8a627af575e897c8015f126578e497435595308f5fc49766b1d409af5f694ae4",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-zh-en",
               "direction": "zh-en",
-              "file_sha256": "4546f52482c04df3fd6c266b134131cad6c7e262651a61d1de7737f9ec229e31",
+              "file_sha256": "7a764e2c1ffb36804355d93b7de55273293771843b0938daff893b857c4196ed",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "91246ea2fca90f6f0e40bfc5e9596520ef3cb13d74284464dfc5638907ea5f02",
+              "logical_digest": "909270eeec34ba83674ff3cc6c7407e871d7704e745dbfaf5e884a6e3c3f7dd1",
               "mapping_digest": "5b14274e58be3ee61cce700e8cfcfb06cc4479b61f5293a6937e545a52e37f10",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -775,19 +778,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "218b32e87e41a5b6110c5a543d38e371f79adb68a9faecc4757ac263a384887b"
+              "verification_receipt_digest": "60122e46716f2e09fa53714dfb8d63722f9d3ac0714d8d5a3cb868c18a119bdd"
             },
             "zh-my": {
               "admitted": true,
-              "asset_id": "ae105c5dfba105a7b4ec6d8401d6762c96ab38e5efdb11d5fc67fd3fdd8ceb1a",
+              "asset_id": "dfe10fe7b330230c73f74cb29cefe01d3e0b71701f1a1defff83bd7c03f1010b",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-zh-my",
               "direction": "zh-my",
-              "file_sha256": "6b8c8e241f827ad421d8ee080c25da80583da7558ca1d054e23d8329821d8a12",
+              "file_sha256": "48048e61055d12c4074a7cd87eec8eff6c4178308c20f5f892908c3ec7b1e0c0",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "77309c2bb9573e556a8a1fa112004666203f1460aba5bcf7c0e096883c610654",
+              "logical_digest": "247e5927f9dc5d8352b34c48d9fc32c2a8747dc66a4c4789549c7e438382417c",
               "mapping_digest": "c958b9f8399cb6ac39fadf54863d0b39b6fb247f9f3e1493129ddc0fa79f51f0",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -795,7 +798,7 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "0e74b564d3edd0b9dda1853a562651dc83054cf5c8d424876e8c58979734a949"
+              "verification_receipt_digest": "1be19c1b855c13b8adae511921c002d79dd9acd04a2330d5b6b3951fd2c35915"
             }
           },
           "contract_version": "1.0.0",
@@ -824,9 +827,9 @@
           "ledger_recorded": false,
           "missing_directions": [],
           "namespace": "engineering_fixture",
-          "project_id": "086e6e384591475e91b6b1c607ce6dff",
+          "project_id": "73f6e635e3ae4f99b7779a170f310186",
           "reasons": [],
-          "receipt_digest": "e73e72f80f23d9362b812680a500ac15f4fad9419ad09c2083bec056bb1783cd",
+          "receipt_digest": "975e901a2830b0ae2c6499114f7a9a566a388dac0bf82b55758d96ac8f94a2db",
           "rejected_directions": [],
           "replayed": false,
           "role_isolation": "ENFORCED",
@@ -836,6 +839,7 @@
           "scope": "SCOPED_DIRECTIONAL_TRAINING_ADMISSION",
           "sealed_independent_eval_read": false,
           "training_authorized": false,
+          "verification_kind": "DECLARED_RECEIPT_AND_CREDENTIAL_VERIFICATION",
           "verifier_configured": true,
           "verifier_key_id": "1e8253d94aa382c2fd807dc38265032825b27015c175d7210b0e5eff8c96190b",
           "would_admit": true,
@@ -1054,6 +1058,7 @@
           }
         },
         "authenticity": "DECLARED_NOT_AUTHENTICATED",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "blocking_fields": [],
         "budget": {
           "gradient_accumulation_steps": 1,
@@ -1109,7 +1114,7 @@
         "coverage": {
           "by_direction": {
             "en-my": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -1128,7 +1133,7 @@
               "training_authorized": false
             },
             "en-zh": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -1147,7 +1152,7 @@
               "training_authorized": false
             },
             "my-en": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -1166,7 +1171,7 @@
               "training_authorized": false
             },
             "my-zh": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -1185,7 +1190,7 @@
               "training_authorized": false
             },
             "zh-en": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -1204,7 +1209,7 @@
               "training_authorized": false
             },
             "zh-my": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -1392,12 +1397,12 @@
         "model_ref_bound": false,
         "namespace": "engineering_fixture",
         "plan_coherent": true,
-        "plan_digest": "a9ae0ca0e4c05729ceef2cab459b08a6fa464f579e043b3109aedcaf96915b0f",
+        "plan_digest": "afdd03457db185aa15105e5787ac4ceb0b90f499b40917467811c26cde067bd0",
         "plannable": true,
         "planned_arm_token_gap": 40,
         "planned_arm_tokens_matched_within_tolerance": true,
         "planning_status": "CONTRACT_PLAN_COHERENT_ADMISSION_AND_EXECUTION_BLOCKED",
-        "project_id": "086e6e384591475e91b6b1c607ce6dff",
+        "project_id": "73f6e635e3ae4f99b7779a170f310186",
         "real_training_evidence": false,
         "recovery_entrypoint": {
           "cpu_api_entrypoints_now": [
@@ -1506,12 +1511,12 @@
           }
         },
         "role_partition": {
-          "binding_digest": "d3b13955a2f74eb34199fce99823ea4fdd05f839b5d708a269214e39f61ce44b",
+          "binding_digest": "4d41f0452c1478ac9093485369989e76cf61942688f86f4f0cf27edf26e71971",
           "data_admission": "UNKNOWN",
           "durable_ledger_checked_separately": true,
           "error": null,
           "manifest": {
-            "binding_digest": "d3b13955a2f74eb34199fce99823ea4fdd05f839b5d708a269214e39f61ce44b",
+            "binding_digest": "4d41f0452c1478ac9093485369989e76cf61942688f86f4f0cf27edf26e71971",
             "contract_digest": "60a3ebd19f31a3dd1e7c0d523efeef7af2cbcfa359eeb2233f016b54ecf5f096",
             "contract_version": "1.0.0",
             "data_admission": "UNKNOWN",
@@ -1537,7 +1542,7 @@
                   "en-my": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "4ab37ebdb40ac0f72f6fb57b0438418c2cce42986cc3ff3d9d5962cedb72718d"
+                      "d9878c3a1e185d53c2775c963b6f8e7bd37d759f803f8320dfdea3058ff8c1a5"
                     ],
                     "direction": "en-my",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -1552,7 +1557,7 @@
                   "en-zh": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "d08b81bcf54013d85da58dcec1fab5e21923c3e1ce15636481b5003c13d01f1c"
+                      "207e89fd046eea787c4ec134048c748c39cc637acaca5eea80260c067d15d301"
                     ],
                     "direction": "en-zh",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -1567,7 +1572,7 @@
                   "my-en": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "31383579950c968022bcf59c4fc2416140bfcc4f5f8e262dba74896b0cff1917"
+                      "dfb70e49c3993d95443aacce9c0201aa40718d8c7979f61ef7371b0232666162"
                     ],
                     "direction": "my-en",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -1582,7 +1587,7 @@
                   "my-zh": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "f0e69007d1c7207eafa507c6489d4f18d57720ef5648a8415bf0a9659b82ddcf"
+                      "0b2a11c089c8c68247ca3c04029261a9f4f85d1524d2a4668a7b995145be43e1"
                     ],
                     "direction": "my-zh",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -1597,7 +1602,7 @@
                   "zh-en": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "31e97e81bbe55ac5f7b20ac3a230f0ef634773df3742976d6ee0df0655851052"
+                      "8a627af575e897c8015f126578e497435595308f5fc49766b1d409af5f694ae4"
                     ],
                     "direction": "zh-en",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -1612,7 +1617,7 @@
                   "zh-my": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "ae105c5dfba105a7b4ec6d8401d6762c96ab38e5efdb11d5fc67fd3fdd8ceb1a"
+                      "dfe10fe7b330230c73f74cb29cefe01d3e0b71701f1a1defff83bd7c03f1010b"
                     ],
                     "direction": "zh-my",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -1747,6 +1752,7 @@
           "zero_weight_directions": []
         },
         "training_balance_status": "BALANCED",
+        "verification_kind": "DECLARED_PLAN_VERIFICATION",
         "verified_runnable": false,
         "weights": {
           "declared": {
@@ -1771,7 +1777,7 @@
         "x_language": "my"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/plan"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/plan"
     },
     {
       "body": {
@@ -1908,19 +1914,20 @@
             "zh-my"
           ],
           "adoption": "NOT_DETERMINED",
+          "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
           "authority_semantics": "FIT_DATA_ADMISSION_ONLY_NEVER_GPU_OR_EXECUTION_AUTHORIZATION",
           "by_direction": {
             "en-my": {
               "admitted": true,
-              "asset_id": "4ab37ebdb40ac0f72f6fb57b0438418c2cce42986cc3ff3d9d5962cedb72718d",
+              "asset_id": "d9878c3a1e185d53c2775c963b6f8e7bd37d759f803f8320dfdea3058ff8c1a5",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-en-my",
               "direction": "en-my",
-              "file_sha256": "c175ed60ce4650e75da8a5a6faaf6a88664448f9723f9f4c1bdd825c28aa793f",
+              "file_sha256": "27f3ef8b33b02e52c2117b1da8df2fabe39fd49f78dcefb14b76d303dfd05850",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "d88bfbe491ac6acb74f74931a1f8de484dfac0ded486ce3bc14b3d41279c03e2",
+              "logical_digest": "226e7a2f72da5726051d0eaeac7f4b020ad275b5734c48ec1349ea01465bb611",
               "mapping_digest": "e0680640ee596b31b0b8b222c7424b156f59ddf5f3b6c05f60e7668d84a354d2",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -1928,19 +1935,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "fa7d27b4e7d8bcbe7c9ce043a6d5fbeb1ec3639b81f72dbf9c2aba666931838d"
+              "verification_receipt_digest": "54c0b1dd99d0fe2bdd4f7d07c79ef042357690135bdb0f948b979d15e8204b78"
             },
             "en-zh": {
               "admitted": true,
-              "asset_id": "d08b81bcf54013d85da58dcec1fab5e21923c3e1ce15636481b5003c13d01f1c",
+              "asset_id": "207e89fd046eea787c4ec134048c748c39cc637acaca5eea80260c067d15d301",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-en-zh",
               "direction": "en-zh",
-              "file_sha256": "302e1ea9b2770bf71ff79f0fa43aa6683ab35fcf5cd1d1131d4f3e6129aa2bfe",
+              "file_sha256": "a3c052d3fb0fd78134bfbda372b8ba7de971b0e4159e07e33127e8bf212dea61",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "9a271d54ebc0ccfed512590862f537bcfebbe333be042bf099e00596cf058e5e",
+              "logical_digest": "48097c58d075a9a720bf79a97ee240c526d5233015db92eeced9f2c348ed599c",
               "mapping_digest": "e1b149051a993eb84091afdfd1c8b58064c008f212a45d4da446203121965fd6",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -1948,19 +1955,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "69fd707e6bf2f72bc675908431e70e60075a32e6a7604126521b521792e99819"
+              "verification_receipt_digest": "2ae06db760aab76921fc837b3a7056064189fa8daecf5229ebc10398f419aec0"
             },
             "my-en": {
               "admitted": true,
-              "asset_id": "31383579950c968022bcf59c4fc2416140bfcc4f5f8e262dba74896b0cff1917",
+              "asset_id": "dfb70e49c3993d95443aacce9c0201aa40718d8c7979f61ef7371b0232666162",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-my-en",
               "direction": "my-en",
-              "file_sha256": "ae43e30d0a19658a1fdfb51034f038a8007835241cb059305edef6c8007d76b9",
+              "file_sha256": "38315e15843afc032dc9e46a6ee18b7c4e12170292e76c1135e11569700e3bda",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "87898f5d82c34234e7a82a46641e7e77f387bfa1075ea7ec9316669f16826f7a",
+              "logical_digest": "86ed22d0d00d7a646293d1a7b9418f7cc353c7a443edf0ea379fd2a1f8d76beb",
               "mapping_digest": "da3d0beb75266f4331293adb4908bcc98c0bd6ddc67f5a2dbc1fecd63d19e0a1",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -1968,19 +1975,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "a4cd61c48a73b6c0909a3d5c8856cea0db197ca0a055a35de73411e1363a6481"
+              "verification_receipt_digest": "94f45503cfca6a9bf5b5a13fd8d88738deee997f48f3c3a102380db2cf4c5281"
             },
             "my-zh": {
               "admitted": true,
-              "asset_id": "f0e69007d1c7207eafa507c6489d4f18d57720ef5648a8415bf0a9659b82ddcf",
+              "asset_id": "0b2a11c089c8c68247ca3c04029261a9f4f85d1524d2a4668a7b995145be43e1",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-my-zh",
               "direction": "my-zh",
-              "file_sha256": "47bdc82a390b7e09bba79203e65ca13b486ab0d2a50dcab529348bc87f863299",
+              "file_sha256": "d9b948dd51819ebe0e11e8beca79d33a199cacf1d3e1955114b4c7c4e5d1d0a6",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "becb759d4bbada458f5cf7b8ddedc4866de1a65df2e8fa77ca068a590fff3ead",
+              "logical_digest": "5389d31de5929efaef13578e5c9233b3e7949c7624a84ff6139e697463942e01",
               "mapping_digest": "7179e7e94d79326e4c5ffb3a45e9ca0c6359af9f6e29801ff2b70a8411d3ae7f",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -1988,19 +1995,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "93c2367572cd7748d82d68db71d436cdc26df253fbcf0cc85d866e4a2360ae15"
+              "verification_receipt_digest": "b5719d125e0f722fdae95baba20723babf17a021827fb4d9bd9740275ea26308"
             },
             "zh-en": {
               "admitted": true,
-              "asset_id": "31e97e81bbe55ac5f7b20ac3a230f0ef634773df3742976d6ee0df0655851052",
+              "asset_id": "8a627af575e897c8015f126578e497435595308f5fc49766b1d409af5f694ae4",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-zh-en",
               "direction": "zh-en",
-              "file_sha256": "4546f52482c04df3fd6c266b134131cad6c7e262651a61d1de7737f9ec229e31",
+              "file_sha256": "7a764e2c1ffb36804355d93b7de55273293771843b0938daff893b857c4196ed",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "91246ea2fca90f6f0e40bfc5e9596520ef3cb13d74284464dfc5638907ea5f02",
+              "logical_digest": "909270eeec34ba83674ff3cc6c7407e871d7704e745dbfaf5e884a6e3c3f7dd1",
               "mapping_digest": "5b14274e58be3ee61cce700e8cfcfb06cc4479b61f5293a6937e545a52e37f10",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -2008,19 +2015,19 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "218b32e87e41a5b6110c5a543d38e371f79adb68a9faecc4757ac263a384887b"
+              "verification_receipt_digest": "60122e46716f2e09fa53714dfb8d63722f9d3ac0714d8d5a3cb868c18a119bdd"
             },
             "zh-my": {
               "admitted": true,
-              "asset_id": "ae105c5dfba105a7b4ec6d8401d6762c96ab38e5efdb11d5fc67fd3fdd8ceb1a",
+              "asset_id": "dfe10fe7b330230c73f74cb29cefe01d3e0b71701f1a1defff83bd7c03f1010b",
               "authority": "external-t07b-authority",
               "credential_id": "api-cred-zh-my",
               "direction": "zh-my",
-              "file_sha256": "6b8c8e241f827ad421d8ee080c25da80583da7558ca1d054e23d8329821d8a12",
+              "file_sha256": "48048e61055d12c4074a7cd87eec8eff6c4178308c20f5f892908c3ec7b1e0c0",
               "gap": null,
               "hmac_verified": true,
               "ledger_clean": true,
-              "logical_digest": "77309c2bb9573e556a8a1fa112004666203f1460aba5bcf7c0e096883c610654",
+              "logical_digest": "247e5927f9dc5d8352b34c48d9fc32c2a8747dc66a4c4789549c7e438382417c",
               "mapping_digest": "c958b9f8399cb6ac39fadf54863d0b39b6fb247f9f3e1493129ddc0fa79f51f0",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -2028,7 +2035,7 @@
               "rows": 5,
               "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
               "snapshot_verified": true,
-              "verification_receipt_digest": "0e74b564d3edd0b9dda1853a562651dc83054cf5c8d424876e8c58979734a949"
+              "verification_receipt_digest": "1be19c1b855c13b8adae511921c002d79dd9acd04a2330d5b6b3951fd2c35915"
             }
           },
           "contract_version": "1.0.0",
@@ -2057,9 +2064,9 @@
           "ledger_recorded": false,
           "missing_directions": [],
           "namespace": "engineering_fixture",
-          "project_id": "086e6e384591475e91b6b1c607ce6dff",
+          "project_id": "73f6e635e3ae4f99b7779a170f310186",
           "reasons": [],
-          "receipt_digest": "e73e72f80f23d9362b812680a500ac15f4fad9419ad09c2083bec056bb1783cd",
+          "receipt_digest": "975e901a2830b0ae2c6499114f7a9a566a388dac0bf82b55758d96ac8f94a2db",
           "rejected_directions": [],
           "replayed": false,
           "role_isolation": "ENFORCED",
@@ -2069,6 +2076,7 @@
           "scope": "SCOPED_DIRECTIONAL_TRAINING_ADMISSION",
           "sealed_independent_eval_read": false,
           "training_authorized": false,
+          "verification_kind": "DECLARED_RECEIPT_AND_CREDENTIAL_VERIFICATION",
           "verifier_configured": true,
           "verifier_key_id": "1e8253d94aa382c2fd807dc38265032825b27015c175d7210b0e5eff8c96190b",
           "would_admit": true,
@@ -2287,6 +2295,7 @@
           }
         },
         "authenticity": "DECLARED_NOT_AUTHENTICATED",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "blocking_fields": [
           "weights_and_balance"
         ],
@@ -2344,7 +2353,7 @@
         "coverage": {
           "by_direction": {
             "en-my": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -2363,7 +2372,7 @@
               "training_authorized": false
             },
             "en-zh": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -2382,7 +2391,7 @@
               "training_authorized": false
             },
             "my-en": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -2401,7 +2410,7 @@
               "training_authorized": false
             },
             "my-zh": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -2420,7 +2429,7 @@
               "training_authorized": false
             },
             "zh-en": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -2439,7 +2448,7 @@
               "training_authorized": false
             },
             "zh-my": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -2492,8 +2501,8 @@
           "blockers": [
             {
               "code": "TRAINING_MIX_NOT_BALANCED",
-              "reason": "six-direction supervised-token balance status is UNBALANCED",
-              "recovery": "Bind a real local tokenizer via model_ref (or verified token counts) and adjust predeclared weights / FIT mixture until training_balance.state=BALANCED within predeclared token_share_tolerance and min_direction_tokens."
+              "reason": "planned six-direction supervised-token balance status is UNBALANCED (planned schedule only, not actual training)",
+              "recovery": "Bind a real local tokenizer via model_ref (or verified token counts) and adjust predeclared weights / FIT mixture until planned training_balance.state=BALANCED within predeclared token_share_tolerance and min_direction_tokens."
             },
             {
               "code": "LEGACY_DF13_RUNNER_TWO_DIRECTION_ONLY",
@@ -2642,12 +2651,12 @@
         "model_ref_bound": false,
         "namespace": "engineering_fixture",
         "plan_coherent": false,
-        "plan_digest": "fd205491959ef13cc34bc7a68b2f2e0de781b9b2abe49ea88f1829e0ea4a399d",
+        "plan_digest": "10d695708269e519b01778f821c3110da6bc614ae4f59c61e66c82a66a00134c",
         "plannable": false,
         "planned_arm_token_gap": 24,
         "planned_arm_tokens_matched_within_tolerance": true,
         "planning_status": "HOLD",
-        "project_id": "086e6e384591475e91b6b1c607ce6dff",
+        "project_id": "73f6e635e3ae4f99b7779a170f310186",
         "real_training_evidence": false,
         "recovery_entrypoint": {
           "cpu_api_entrypoints_now": [
@@ -2756,12 +2765,12 @@
           }
         },
         "role_partition": {
-          "binding_digest": "d3b13955a2f74eb34199fce99823ea4fdd05f839b5d708a269214e39f61ce44b",
+          "binding_digest": "4d41f0452c1478ac9093485369989e76cf61942688f86f4f0cf27edf26e71971",
           "data_admission": "UNKNOWN",
           "durable_ledger_checked_separately": true,
           "error": null,
           "manifest": {
-            "binding_digest": "d3b13955a2f74eb34199fce99823ea4fdd05f839b5d708a269214e39f61ce44b",
+            "binding_digest": "4d41f0452c1478ac9093485369989e76cf61942688f86f4f0cf27edf26e71971",
             "contract_digest": "60a3ebd19f31a3dd1e7c0d523efeef7af2cbcfa359eeb2233f016b54ecf5f096",
             "contract_version": "1.0.0",
             "data_admission": "UNKNOWN",
@@ -2787,7 +2796,7 @@
                   "en-my": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "4ab37ebdb40ac0f72f6fb57b0438418c2cce42986cc3ff3d9d5962cedb72718d"
+                      "d9878c3a1e185d53c2775c963b6f8e7bd37d759f803f8320dfdea3058ff8c1a5"
                     ],
                     "direction": "en-my",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -2802,7 +2811,7 @@
                   "en-zh": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "d08b81bcf54013d85da58dcec1fab5e21923c3e1ce15636481b5003c13d01f1c"
+                      "207e89fd046eea787c4ec134048c748c39cc637acaca5eea80260c067d15d301"
                     ],
                     "direction": "en-zh",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -2817,7 +2826,7 @@
                   "my-en": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "31383579950c968022bcf59c4fc2416140bfcc4f5f8e262dba74896b0cff1917"
+                      "dfb70e49c3993d95443aacce9c0201aa40718d8c7979f61ef7371b0232666162"
                     ],
                     "direction": "my-en",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -2832,7 +2841,7 @@
                   "my-zh": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "f0e69007d1c7207eafa507c6489d4f18d57720ef5648a8415bf0a9659b82ddcf"
+                      "0b2a11c089c8c68247ca3c04029261a9f4f85d1524d2a4668a7b995145be43e1"
                     ],
                     "direction": "my-zh",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -2847,7 +2856,7 @@
                   "zh-en": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "31e97e81bbe55ac5f7b20ac3a230f0ef634773df3742976d6ee0df0655851052"
+                      "8a627af575e897c8015f126578e497435595308f5fc49766b1d409af5f694ae4"
                     ],
                     "direction": "zh-en",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -2862,7 +2871,7 @@
                   "zh-my": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "ae105c5dfba105a7b4ec6d8401d6762c96ab38e5efdb11d5fc67fd3fdd8ceb1a"
+                      "dfe10fe7b330230c73f74cb29cefe01d3e0b71701f1a1defff83bd7c03f1010b"
                     ],
                     "direction": "zh-my",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -3002,6 +3011,7 @@
           ]
         },
         "training_balance_status": "UNBALANCED",
+        "verification_kind": "DECLARED_PLAN_VERIFICATION",
         "verified_runnable": false,
         "weights": {
           "declared": {
@@ -3026,7 +3036,7 @@
         "x_language": "my"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/plan"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/plan"
     },
     {
       "body": {
@@ -3124,19 +3134,20 @@
           "zh-my"
         ],
         "adoption": "NOT_DETERMINED",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "authority_semantics": "FIT_DATA_ADMISSION_ONLY_NEVER_GPU_OR_EXECUTION_AUTHORIZATION",
         "by_direction": {
           "en-my": {
             "admitted": true,
-            "asset_id": "4ab37ebdb40ac0f72f6fb57b0438418c2cce42986cc3ff3d9d5962cedb72718d",
+            "asset_id": "d9878c3a1e185d53c2775c963b6f8e7bd37d759f803f8320dfdea3058ff8c1a5",
             "authority": "external-t07b-authority",
             "credential_id": "api-cred-en-my",
             "direction": "en-my",
-            "file_sha256": "c175ed60ce4650e75da8a5a6faaf6a88664448f9723f9f4c1bdd825c28aa793f",
+            "file_sha256": "27f3ef8b33b02e52c2117b1da8df2fabe39fd49f78dcefb14b76d303dfd05850",
             "gap": null,
             "hmac_verified": true,
             "ledger_clean": true,
-            "logical_digest": "d88bfbe491ac6acb74f74931a1f8de484dfac0ded486ce3bc14b3d41279c03e2",
+            "logical_digest": "226e7a2f72da5726051d0eaeac7f4b020ad275b5734c48ec1349ea01465bb611",
             "mapping_digest": "e0680640ee596b31b0b8b222c7424b156f59ddf5f3b6c05f60e7668d84a354d2",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -3144,19 +3155,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "fa7d27b4e7d8bcbe7c9ce043a6d5fbeb1ec3639b81f72dbf9c2aba666931838d"
+            "verification_receipt_digest": "54c0b1dd99d0fe2bdd4f7d07c79ef042357690135bdb0f948b979d15e8204b78"
           },
           "en-zh": {
             "admitted": true,
-            "asset_id": "d08b81bcf54013d85da58dcec1fab5e21923c3e1ce15636481b5003c13d01f1c",
+            "asset_id": "207e89fd046eea787c4ec134048c748c39cc637acaca5eea80260c067d15d301",
             "authority": "external-t07b-authority",
             "credential_id": "api-cred-en-zh",
             "direction": "en-zh",
-            "file_sha256": "302e1ea9b2770bf71ff79f0fa43aa6683ab35fcf5cd1d1131d4f3e6129aa2bfe",
+            "file_sha256": "a3c052d3fb0fd78134bfbda372b8ba7de971b0e4159e07e33127e8bf212dea61",
             "gap": null,
             "hmac_verified": true,
             "ledger_clean": true,
-            "logical_digest": "9a271d54ebc0ccfed512590862f537bcfebbe333be042bf099e00596cf058e5e",
+            "logical_digest": "48097c58d075a9a720bf79a97ee240c526d5233015db92eeced9f2c348ed599c",
             "mapping_digest": "e1b149051a993eb84091afdfd1c8b58064c008f212a45d4da446203121965fd6",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -3164,19 +3175,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "69fd707e6bf2f72bc675908431e70e60075a32e6a7604126521b521792e99819"
+            "verification_receipt_digest": "2ae06db760aab76921fc837b3a7056064189fa8daecf5229ebc10398f419aec0"
           },
           "my-en": {
             "admitted": true,
-            "asset_id": "31383579950c968022bcf59c4fc2416140bfcc4f5f8e262dba74896b0cff1917",
+            "asset_id": "dfb70e49c3993d95443aacce9c0201aa40718d8c7979f61ef7371b0232666162",
             "authority": "external-t07b-authority",
             "credential_id": "api-cred-my-en",
             "direction": "my-en",
-            "file_sha256": "ae43e30d0a19658a1fdfb51034f038a8007835241cb059305edef6c8007d76b9",
+            "file_sha256": "38315e15843afc032dc9e46a6ee18b7c4e12170292e76c1135e11569700e3bda",
             "gap": null,
             "hmac_verified": true,
             "ledger_clean": true,
-            "logical_digest": "87898f5d82c34234e7a82a46641e7e77f387bfa1075ea7ec9316669f16826f7a",
+            "logical_digest": "86ed22d0d00d7a646293d1a7b9418f7cc353c7a443edf0ea379fd2a1f8d76beb",
             "mapping_digest": "da3d0beb75266f4331293adb4908bcc98c0bd6ddc67f5a2dbc1fecd63d19e0a1",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -3184,19 +3195,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "a4cd61c48a73b6c0909a3d5c8856cea0db197ca0a055a35de73411e1363a6481"
+            "verification_receipt_digest": "94f45503cfca6a9bf5b5a13fd8d88738deee997f48f3c3a102380db2cf4c5281"
           },
           "my-zh": {
             "admitted": true,
-            "asset_id": "f0e69007d1c7207eafa507c6489d4f18d57720ef5648a8415bf0a9659b82ddcf",
+            "asset_id": "0b2a11c089c8c68247ca3c04029261a9f4f85d1524d2a4668a7b995145be43e1",
             "authority": "external-t07b-authority",
             "credential_id": "api-cred-my-zh",
             "direction": "my-zh",
-            "file_sha256": "47bdc82a390b7e09bba79203e65ca13b486ab0d2a50dcab529348bc87f863299",
+            "file_sha256": "d9b948dd51819ebe0e11e8beca79d33a199cacf1d3e1955114b4c7c4e5d1d0a6",
             "gap": null,
             "hmac_verified": true,
             "ledger_clean": true,
-            "logical_digest": "becb759d4bbada458f5cf7b8ddedc4866de1a65df2e8fa77ca068a590fff3ead",
+            "logical_digest": "5389d31de5929efaef13578e5c9233b3e7949c7624a84ff6139e697463942e01",
             "mapping_digest": "7179e7e94d79326e4c5ffb3a45e9ca0c6359af9f6e29801ff2b70a8411d3ae7f",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -3204,19 +3215,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "93c2367572cd7748d82d68db71d436cdc26df253fbcf0cc85d866e4a2360ae15"
+            "verification_receipt_digest": "b5719d125e0f722fdae95baba20723babf17a021827fb4d9bd9740275ea26308"
           },
           "zh-en": {
             "admitted": true,
-            "asset_id": "31e97e81bbe55ac5f7b20ac3a230f0ef634773df3742976d6ee0df0655851052",
+            "asset_id": "8a627af575e897c8015f126578e497435595308f5fc49766b1d409af5f694ae4",
             "authority": "external-t07b-authority",
             "credential_id": "api-cred-zh-en",
             "direction": "zh-en",
-            "file_sha256": "4546f52482c04df3fd6c266b134131cad6c7e262651a61d1de7737f9ec229e31",
+            "file_sha256": "7a764e2c1ffb36804355d93b7de55273293771843b0938daff893b857c4196ed",
             "gap": null,
             "hmac_verified": true,
             "ledger_clean": true,
-            "logical_digest": "91246ea2fca90f6f0e40bfc5e9596520ef3cb13d74284464dfc5638907ea5f02",
+            "logical_digest": "909270eeec34ba83674ff3cc6c7407e871d7704e745dbfaf5e884a6e3c3f7dd1",
             "mapping_digest": "5b14274e58be3ee61cce700e8cfcfb06cc4479b61f5293a6937e545a52e37f10",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -3224,19 +3235,19 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "218b32e87e41a5b6110c5a543d38e371f79adb68a9faecc4757ac263a384887b"
+            "verification_receipt_digest": "60122e46716f2e09fa53714dfb8d63722f9d3ac0714d8d5a3cb868c18a119bdd"
           },
           "zh-my": {
             "admitted": true,
-            "asset_id": "ae105c5dfba105a7b4ec6d8401d6762c96ab38e5efdb11d5fc67fd3fdd8ceb1a",
+            "asset_id": "dfe10fe7b330230c73f74cb29cefe01d3e0b71701f1a1defff83bd7c03f1010b",
             "authority": "external-t07b-authority",
             "credential_id": "api-cred-zh-my",
             "direction": "zh-my",
-            "file_sha256": "6b8c8e241f827ad421d8ee080c25da80583da7558ca1d054e23d8329821d8a12",
+            "file_sha256": "48048e61055d12c4074a7cd87eec8eff6c4178308c20f5f892908c3ec7b1e0c0",
             "gap": null,
             "hmac_verified": true,
             "ledger_clean": true,
-            "logical_digest": "77309c2bb9573e556a8a1fa112004666203f1460aba5bcf7c0e096883c610654",
+            "logical_digest": "247e5927f9dc5d8352b34c48d9fc32c2a8747dc66a4c4789549c7e438382417c",
             "mapping_digest": "c958b9f8399cb6ac39fadf54863d0b39b6fb247f9f3e1493129ddc0fa79f51f0",
             "mapping_verified": true,
             "parquet_verified": true,
@@ -3244,7 +3255,7 @@
             "rows": 5,
             "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
             "snapshot_verified": true,
-            "verification_receipt_digest": "0e74b564d3edd0b9dda1853a562651dc83054cf5c8d424876e8c58979734a949"
+            "verification_receipt_digest": "1be19c1b855c13b8adae511921c002d79dd9acd04a2330d5b6b3951fd2c35915"
           }
         },
         "contract_version": "1.0.0",
@@ -3273,9 +3284,9 @@
         "ledger_recorded": true,
         "missing_directions": [],
         "namespace": "engineering_fixture",
-        "project_id": "086e6e384591475e91b6b1c607ce6dff",
+        "project_id": "73f6e635e3ae4f99b7779a170f310186",
         "reasons": [],
-        "receipt_digest": "dc0b5e06aa147b77948ac5b38a7dee18fb781c369d7e41adf0208398fad6976e",
+        "receipt_digest": "a1dcdca3fbd55f580e672a10e400f4e556d0858ba8ca5ceb4859e4d267de0f51",
         "rejected_directions": [],
         "replayed": false,
         "role_isolation": "ENFORCED",
@@ -3285,13 +3296,14 @@
         "scope": "SCOPED_DIRECTIONAL_TRAINING_ADMISSION",
         "sealed_independent_eval_read": false,
         "training_authorized": false,
+        "verification_kind": "DECLARED_RECEIPT_AND_CREDENTIAL_VERIFICATION",
         "verifier_configured": true,
         "verifier_key_id": "1e8253d94aa382c2fd807dc38265032825b27015c175d7210b0e5eff8c96190b",
         "would_admit": true,
         "x_language": "my"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/admission/verify"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/admission/verify"
     },
     {
       "body": null,
@@ -3303,7 +3315,7 @@
       "name": "admission_receipts_list",
       "response": {
         "count": 1,
-        "project_id": "086e6e384591475e91b6b1c607ce6dff",
+        "project_id": "73f6e635e3ae4f99b7779a170f310186",
         "records": [
           {
             "admission_committed": true,
@@ -3317,19 +3329,20 @@
               "zh-my"
             ],
             "adoption": "NOT_DETERMINED",
+            "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
             "authority_semantics": "FIT_DATA_ADMISSION_ONLY_NEVER_GPU_OR_EXECUTION_AUTHORIZATION",
             "by_direction": {
               "en-my": {
                 "admitted": true,
-                "asset_id": "4ab37ebdb40ac0f72f6fb57b0438418c2cce42986cc3ff3d9d5962cedb72718d",
+                "asset_id": "d9878c3a1e185d53c2775c963b6f8e7bd37d759f803f8320dfdea3058ff8c1a5",
                 "authority": "external-t07b-authority",
                 "credential_id": "api-cred-en-my",
                 "direction": "en-my",
-                "file_sha256": "c175ed60ce4650e75da8a5a6faaf6a88664448f9723f9f4c1bdd825c28aa793f",
+                "file_sha256": "27f3ef8b33b02e52c2117b1da8df2fabe39fd49f78dcefb14b76d303dfd05850",
                 "gap": null,
                 "hmac_verified": true,
                 "ledger_clean": true,
-                "logical_digest": "d88bfbe491ac6acb74f74931a1f8de484dfac0ded486ce3bc14b3d41279c03e2",
+                "logical_digest": "226e7a2f72da5726051d0eaeac7f4b020ad275b5734c48ec1349ea01465bb611",
                 "mapping_digest": "e0680640ee596b31b0b8b222c7424b156f59ddf5f3b6c05f60e7668d84a354d2",
                 "mapping_verified": true,
                 "parquet_verified": true,
@@ -3337,19 +3350,19 @@
                 "rows": 5,
                 "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
                 "snapshot_verified": true,
-                "verification_receipt_digest": "fa7d27b4e7d8bcbe7c9ce043a6d5fbeb1ec3639b81f72dbf9c2aba666931838d"
+                "verification_receipt_digest": "54c0b1dd99d0fe2bdd4f7d07c79ef042357690135bdb0f948b979d15e8204b78"
               },
               "en-zh": {
                 "admitted": true,
-                "asset_id": "d08b81bcf54013d85da58dcec1fab5e21923c3e1ce15636481b5003c13d01f1c",
+                "asset_id": "207e89fd046eea787c4ec134048c748c39cc637acaca5eea80260c067d15d301",
                 "authority": "external-t07b-authority",
                 "credential_id": "api-cred-en-zh",
                 "direction": "en-zh",
-                "file_sha256": "302e1ea9b2770bf71ff79f0fa43aa6683ab35fcf5cd1d1131d4f3e6129aa2bfe",
+                "file_sha256": "a3c052d3fb0fd78134bfbda372b8ba7de971b0e4159e07e33127e8bf212dea61",
                 "gap": null,
                 "hmac_verified": true,
                 "ledger_clean": true,
-                "logical_digest": "9a271d54ebc0ccfed512590862f537bcfebbe333be042bf099e00596cf058e5e",
+                "logical_digest": "48097c58d075a9a720bf79a97ee240c526d5233015db92eeced9f2c348ed599c",
                 "mapping_digest": "e1b149051a993eb84091afdfd1c8b58064c008f212a45d4da446203121965fd6",
                 "mapping_verified": true,
                 "parquet_verified": true,
@@ -3357,19 +3370,19 @@
                 "rows": 5,
                 "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
                 "snapshot_verified": true,
-                "verification_receipt_digest": "69fd707e6bf2f72bc675908431e70e60075a32e6a7604126521b521792e99819"
+                "verification_receipt_digest": "2ae06db760aab76921fc837b3a7056064189fa8daecf5229ebc10398f419aec0"
               },
               "my-en": {
                 "admitted": true,
-                "asset_id": "31383579950c968022bcf59c4fc2416140bfcc4f5f8e262dba74896b0cff1917",
+                "asset_id": "dfb70e49c3993d95443aacce9c0201aa40718d8c7979f61ef7371b0232666162",
                 "authority": "external-t07b-authority",
                 "credential_id": "api-cred-my-en",
                 "direction": "my-en",
-                "file_sha256": "ae43e30d0a19658a1fdfb51034f038a8007835241cb059305edef6c8007d76b9",
+                "file_sha256": "38315e15843afc032dc9e46a6ee18b7c4e12170292e76c1135e11569700e3bda",
                 "gap": null,
                 "hmac_verified": true,
                 "ledger_clean": true,
-                "logical_digest": "87898f5d82c34234e7a82a46641e7e77f387bfa1075ea7ec9316669f16826f7a",
+                "logical_digest": "86ed22d0d00d7a646293d1a7b9418f7cc353c7a443edf0ea379fd2a1f8d76beb",
                 "mapping_digest": "da3d0beb75266f4331293adb4908bcc98c0bd6ddc67f5a2dbc1fecd63d19e0a1",
                 "mapping_verified": true,
                 "parquet_verified": true,
@@ -3377,19 +3390,19 @@
                 "rows": 5,
                 "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
                 "snapshot_verified": true,
-                "verification_receipt_digest": "a4cd61c48a73b6c0909a3d5c8856cea0db197ca0a055a35de73411e1363a6481"
+                "verification_receipt_digest": "94f45503cfca6a9bf5b5a13fd8d88738deee997f48f3c3a102380db2cf4c5281"
               },
               "my-zh": {
                 "admitted": true,
-                "asset_id": "f0e69007d1c7207eafa507c6489d4f18d57720ef5648a8415bf0a9659b82ddcf",
+                "asset_id": "0b2a11c089c8c68247ca3c04029261a9f4f85d1524d2a4668a7b995145be43e1",
                 "authority": "external-t07b-authority",
                 "credential_id": "api-cred-my-zh",
                 "direction": "my-zh",
-                "file_sha256": "47bdc82a390b7e09bba79203e65ca13b486ab0d2a50dcab529348bc87f863299",
+                "file_sha256": "d9b948dd51819ebe0e11e8beca79d33a199cacf1d3e1955114b4c7c4e5d1d0a6",
                 "gap": null,
                 "hmac_verified": true,
                 "ledger_clean": true,
-                "logical_digest": "becb759d4bbada458f5cf7b8ddedc4866de1a65df2e8fa77ca068a590fff3ead",
+                "logical_digest": "5389d31de5929efaef13578e5c9233b3e7949c7624a84ff6139e697463942e01",
                 "mapping_digest": "7179e7e94d79326e4c5ffb3a45e9ca0c6359af9f6e29801ff2b70a8411d3ae7f",
                 "mapping_verified": true,
                 "parquet_verified": true,
@@ -3397,19 +3410,19 @@
                 "rows": 5,
                 "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
                 "snapshot_verified": true,
-                "verification_receipt_digest": "93c2367572cd7748d82d68db71d436cdc26df253fbcf0cc85d866e4a2360ae15"
+                "verification_receipt_digest": "b5719d125e0f722fdae95baba20723babf17a021827fb4d9bd9740275ea26308"
               },
               "zh-en": {
                 "admitted": true,
-                "asset_id": "31e97e81bbe55ac5f7b20ac3a230f0ef634773df3742976d6ee0df0655851052",
+                "asset_id": "8a627af575e897c8015f126578e497435595308f5fc49766b1d409af5f694ae4",
                 "authority": "external-t07b-authority",
                 "credential_id": "api-cred-zh-en",
                 "direction": "zh-en",
-                "file_sha256": "4546f52482c04df3fd6c266b134131cad6c7e262651a61d1de7737f9ec229e31",
+                "file_sha256": "7a764e2c1ffb36804355d93b7de55273293771843b0938daff893b857c4196ed",
                 "gap": null,
                 "hmac_verified": true,
                 "ledger_clean": true,
-                "logical_digest": "91246ea2fca90f6f0e40bfc5e9596520ef3cb13d74284464dfc5638907ea5f02",
+                "logical_digest": "909270eeec34ba83674ff3cc6c7407e871d7704e745dbfaf5e884a6e3c3f7dd1",
                 "mapping_digest": "5b14274e58be3ee61cce700e8cfcfb06cc4479b61f5293a6937e545a52e37f10",
                 "mapping_verified": true,
                 "parquet_verified": true,
@@ -3417,19 +3430,19 @@
                 "rows": 5,
                 "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
                 "snapshot_verified": true,
-                "verification_receipt_digest": "218b32e87e41a5b6110c5a543d38e371f79adb68a9faecc4757ac263a384887b"
+                "verification_receipt_digest": "60122e46716f2e09fa53714dfb8d63722f9d3ac0714d8d5a3cb868c18a119bdd"
               },
               "zh-my": {
                 "admitted": true,
-                "asset_id": "ae105c5dfba105a7b4ec6d8401d6762c96ab38e5efdb11d5fc67fd3fdd8ceb1a",
+                "asset_id": "dfe10fe7b330230c73f74cb29cefe01d3e0b71701f1a1defff83bd7c03f1010b",
                 "authority": "external-t07b-authority",
                 "credential_id": "api-cred-zh-my",
                 "direction": "zh-my",
-                "file_sha256": "6b8c8e241f827ad421d8ee080c25da80583da7558ca1d054e23d8329821d8a12",
+                "file_sha256": "48048e61055d12c4074a7cd87eec8eff6c4178308c20f5f892908c3ec7b1e0c0",
                 "gap": null,
                 "hmac_verified": true,
                 "ledger_clean": true,
-                "logical_digest": "77309c2bb9573e556a8a1fa112004666203f1460aba5bcf7c0e096883c610654",
+                "logical_digest": "247e5927f9dc5d8352b34c48d9fc32c2a8747dc66a4c4789549c7e438382417c",
                 "mapping_digest": "c958b9f8399cb6ac39fadf54863d0b39b6fb247f9f3e1493129ddc0fa79f51f0",
                 "mapping_verified": true,
                 "parquet_verified": true,
@@ -3437,7 +3450,7 @@
                 "rows": 5,
                 "snapshot_sha256": "2ed0519a4dc5eff9130bd4be529f965fd4c6de6e60d35c38f10df7c22c159c1f",
                 "snapshot_verified": true,
-                "verification_receipt_digest": "0e74b564d3edd0b9dda1853a562651dc83054cf5c8d424876e8c58979734a949"
+                "verification_receipt_digest": "1be19c1b855c13b8adae511921c002d79dd9acd04a2330d5b6b3951fd2c35915"
               }
             },
             "contract_version": "1.0.0",
@@ -3465,9 +3478,9 @@
             "ledger_recorded": true,
             "missing_directions": [],
             "namespace": "engineering_fixture",
-            "project_id": "086e6e384591475e91b6b1c607ce6dff",
+            "project_id": "73f6e635e3ae4f99b7779a170f310186",
             "reasons": [],
-            "receipt_digest": "dc0b5e06aa147b77948ac5b38a7dee18fb781c369d7e41adf0208398fad6976e",
+            "receipt_digest": "a1dcdca3fbd55f580e672a10e400f4e556d0858ba8ca5ceb4859e4d267de0f51",
             "rejected_directions": [],
             "role_isolation": "ENFORCED",
             "runnable": false,
@@ -3476,6 +3489,7 @@
             "scope": "SCOPED_DIRECTIONAL_TRAINING_ADMISSION",
             "sealed_independent_eval_read": false,
             "training_authorized": false,
+            "verification_kind": "DECLARED_RECEIPT_AND_CREDENTIAL_VERIFICATION",
             "verifier_configured": true,
             "verifier_key_id": "1e8253d94aa382c2fd807dc38265032825b27015c175d7210b0e5eff8c96190b",
             "would_admit": true,
@@ -3487,7 +3501,7 @@
         "training_authorized": false
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/admission/receipts"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/admission/receipts"
     },
     {
       "body": {
@@ -3584,7 +3598,7 @@
           ],
           "data_admission": "UNKNOWN",
           "reasons": [],
-          "receipt_digest": "e73e72f80f23d9362b812680a500ac15f4fad9419ad09c2083bec056bb1783cd",
+          "receipt_digest": "975e901a2830b0ae2c6499114f7a9a566a388dac0bf82b55758d96ac8f94a2db",
           "rejected_directions": [],
           "training_authorized": false
         },
@@ -3639,6 +3653,7 @@
           "trilingual_candidate"
         ],
         "authenticity": "DECLARED_NOT_AUTHENTICATED",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "budget_matched": false,
         "contract_version": "1.0.0",
         "coverage_complete": true,
@@ -5360,7 +5375,8 @@
               "UNKNOWN": 0
             },
             "training_authorized": false,
-            "training_budget_matched": false
+            "training_budget_matched": false,
+            "unknown_directions": []
           },
           "candidate_vs_specialist": {
             "all_directions_regressed": false,
@@ -5493,7 +5509,8 @@
               "UNKNOWN": 0
             },
             "training_authorized": false,
-            "training_budget_matched": false
+            "training_budget_matched": false,
+            "unknown_directions": []
           },
           "specialist_vs_base": {
             "all_directions_regressed": false,
@@ -5640,13 +5657,73 @@
               "UNKNOWN": 0
             },
             "training_authorized": false,
-            "training_budget_matched": false
+            "training_budget_matched": false,
+            "unknown_directions": []
           }
         },
-        "plan_digest": "e0a8ac70e05f941d8f06cc407779e3f5817fc6a971ee7718b5b44d735b563896",
+        "plan_digest": "3948a14303b438df16d5a5d4a4800df9303315f5b6719f246c83fc0557fb3a2e",
         "plan_state": "CONTRACT_PLAN_COHERENT_ADMISSION_AND_EXECUTION_BLOCKED",
+        "planned_schedule_balance": {
+          "balance_status": "BALANCED",
+          "basis": "PLANNED_DRAWABLE_SUPERVISED_TOKEN_SHARE",
+          "by_direction": {
+            "en-my": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.02564102564102566,
+              "token_share": 0.19230769230769232,
+              "tokens": 100
+            },
+            "en-zh": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.051282051282051266,
+              "token_share": 0.11538461538461539,
+              "tokens": 60
+            },
+            "my-en": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.02564102564102566,
+              "token_share": 0.19230769230769232,
+              "tokens": 100
+            },
+            "my-zh": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.051282051282051266,
+              "token_share": 0.11538461538461539,
+              "tokens": 60
+            },
+            "zh-en": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.02564102564102566,
+              "token_share": 0.19230769230769232,
+              "tokens": 100
+            },
+            "zh-my": {
+              "declared_weight": 0.16666666666666674,
+              "pool_rows": 5,
+              "share_deviation": 0.025641025641025578,
+              "token_share": 0.19230769230769232,
+              "tokens": 100
+            }
+          },
+          "gradient_accumulation_steps": 1,
+          "max_token_share_deviation": 0.051282051282051266,
+          "min_direction_tokens": 1,
+          "missing_directions": [],
+          "non_uniform_declared_weights": false,
+          "reasons": [],
+          "state": "BALANCED",
+          "token_share_tolerance": 0.15,
+          "unfilled_draws_total": 0,
+          "zero_weight_directions": []
+        },
+        "planned_schedule_balance_status": "BALANCED",
         "primary_pair": "candidate_vs_specialist",
-        "project_id": "086e6e384591475e91b6b1c607ce6dff",
+        "project_id": "73f6e635e3ae4f99b7779a170f310186",
         "quality_basis": "trilingual_candidate_minus_zh_my_specialist_primary_pair",
         "quality_status": "POSITIVE",
         "real_training_evidence": false,
@@ -5688,7 +5765,7 @@
         },
         "regressed_directions": [],
         "regressed_directions_vs_base": [],
-        "report_digest": "28658ed500e7eac70f555c6d102c36356cda1a31c2321a2c6c261fbdb8cef771",
+        "report_digest": "34620050d5a69f941b98de4ca3a0626b6e24ffbb52f849f60b5545a6ed6144f4",
         "resources_summary": {
           "base": {
             "eval_latency_denominator_complete": false,
@@ -5831,70 +5908,21 @@
           "x_language": null
         },
         "status_flags": [
+          "ACTUAL_TRAINING_BALANCE_NOT_ASSESSED",
           "TRAINING_BUDGET_NOT_VERIFIED_MATCHED",
           "SYNTHETIC_CONTRACT_ONLY_NOT_REAL_TRAINING"
         ],
         "synthetic_contract_only": true,
         "training_authorized": false,
         "training_balance": {
-          "balance_status": "BALANCED",
-          "basis": "PLANNED_DRAWABLE_SUPERVISED_TOKEN_SHARE",
-          "by_direction": {
-            "en-my": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.02564102564102566,
-              "token_share": 0.19230769230769232,
-              "tokens": 100
-            },
-            "en-zh": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.051282051282051266,
-              "token_share": 0.11538461538461539,
-              "tokens": 60
-            },
-            "my-en": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.02564102564102566,
-              "token_share": 0.19230769230769232,
-              "tokens": 100
-            },
-            "my-zh": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.051282051282051266,
-              "token_share": 0.11538461538461539,
-              "tokens": 60
-            },
-            "zh-en": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.02564102564102566,
-              "token_share": 0.19230769230769232,
-              "tokens": 100
-            },
-            "zh-my": {
-              "declared_weight": 0.16666666666666674,
-              "pool_rows": 5,
-              "share_deviation": 0.025641025641025578,
-              "token_share": 0.19230769230769232,
-              "tokens": 100
-            }
-          },
-          "gradient_accumulation_steps": 1,
-          "max_token_share_deviation": 0.051282051282051266,
-          "min_direction_tokens": 1,
-          "missing_directions": [],
-          "non_uniform_declared_weights": false,
-          "reasons": [],
-          "state": "BALANCED",
-          "token_share_tolerance": 0.15,
-          "unfilled_draws_total": 0,
-          "zero_weight_directions": []
+          "basis": "NOT_ASSESSED_NO_TRAINING_RUN",
+          "reasons": [
+            "NO_ACTUAL_TRAINING_RECEIPTS_IN_CONTRACT_ONLY_COMPARISON"
+          ],
+          "state": "NOT_ASSESSED"
         },
-        "training_balance_status": "BALANCED",
+        "training_balance_basis": "ACTUAL_TRAINING_RECEIPT_BALANCE_ONLY_PLANNED_BALANCE_NOT_INFERRED",
+        "training_balance_status": "NOT_ASSESSED",
         "training_budget_matched": false,
         "unmeasured": [
           "SECOND_X_QUALITY_TRANSFER",
@@ -5904,10 +5932,11 @@
           "EVALUATION_PEAK_VRAM_BYTES",
           "REAL_GPU_TRAINING_RUNS"
         ],
+        "verification_kind": "DECLARED_SCORE_RECEIPT_VERIFICATION",
         "x_language": "my"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/compare"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/compare"
     },
     {
       "body": {
@@ -5999,7 +6028,7 @@
           "reasons": [
             "EXTERNAL_HMAC_CREDENTIAL_MISSING"
           ],
-          "receipt_digest": "0f85b3101772e15b743fd6261e47b39838eaa6903caf94cc6356dd77397386b5",
+          "receipt_digest": "303d2f2778942c6c4b8d8b91f2578d469eb092438c343dddc32095cad1b6752c",
           "rejected_directions": [
             "en-my",
             "en-zh",
@@ -6061,6 +6090,7 @@
           "trilingual_candidate"
         ],
         "authenticity": "DECLARED_NOT_AUTHENTICATED",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "budget_matched": false,
         "contract_version": "1.0.0",
         "coverage_complete": true,
@@ -7884,7 +7914,8 @@
               "UNKNOWN": 0
             },
             "training_authorized": false,
-            "training_budget_matched": false
+            "training_budget_matched": false,
+            "unknown_directions": []
           },
           "candidate_vs_specialist": {
             "all_directions_regressed": false,
@@ -8031,7 +8062,8 @@
               "UNKNOWN": 0
             },
             "training_authorized": false,
-            "training_budget_matched": false
+            "training_budget_matched": false,
+            "unknown_directions": []
           },
           "specialist_vs_base": {
             "all_directions_regressed": false,
@@ -8187,13 +8219,73 @@
               "UNKNOWN": 0
             },
             "training_authorized": false,
-            "training_budget_matched": false
+            "training_budget_matched": false,
+            "unknown_directions": []
           }
         },
-        "plan_digest": "06f4ccc2a449515500a5455ec9d8a66d6f0bf71e687456c91b32663d8b2c1b60",
+        "plan_digest": "d5b78ccfb30d1e32f9af5b621e254fe23c244f8079908fe2b836e222f6f9164b",
         "plan_state": "CONTRACT_PLAN_COHERENT_ADMISSION_AND_EXECUTION_BLOCKED",
+        "planned_schedule_balance": {
+          "balance_status": "BALANCED",
+          "basis": "PLANNED_DRAWABLE_SUPERVISED_TOKEN_SHARE",
+          "by_direction": {
+            "en-my": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.02564102564102566,
+              "token_share": 0.19230769230769232,
+              "tokens": 100
+            },
+            "en-zh": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.051282051282051266,
+              "token_share": 0.11538461538461539,
+              "tokens": 60
+            },
+            "my-en": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.02564102564102566,
+              "token_share": 0.19230769230769232,
+              "tokens": 100
+            },
+            "my-zh": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.051282051282051266,
+              "token_share": 0.11538461538461539,
+              "tokens": 60
+            },
+            "zh-en": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.02564102564102566,
+              "token_share": 0.19230769230769232,
+              "tokens": 100
+            },
+            "zh-my": {
+              "declared_weight": 0.16666666666666674,
+              "pool_rows": 5,
+              "share_deviation": 0.025641025641025578,
+              "token_share": 0.19230769230769232,
+              "tokens": 100
+            }
+          },
+          "gradient_accumulation_steps": 1,
+          "max_token_share_deviation": 0.051282051282051266,
+          "min_direction_tokens": 1,
+          "missing_directions": [],
+          "non_uniform_declared_weights": false,
+          "reasons": [],
+          "state": "BALANCED",
+          "token_share_tolerance": 0.15,
+          "unfilled_draws_total": 0,
+          "zero_weight_directions": []
+        },
+        "planned_schedule_balance_status": "BALANCED",
         "primary_pair": "candidate_vs_specialist",
-        "project_id": "086e6e384591475e91b6b1c607ce6dff",
+        "project_id": "73f6e635e3ae4f99b7779a170f310186",
         "quality_basis": "trilingual_candidate_minus_zh_my_specialist_primary_pair",
         "quality_status": "MIXED",
         "real_training_evidence": false,
@@ -8239,7 +8331,7 @@
         "regressed_directions_vs_base": [
           "en-my"
         ],
-        "report_digest": "35396491db0036c65a388782faab3a958e12bbdb4d2ab0f872c05d43a9b31ba7",
+        "report_digest": "c07938583bb4bf6ac535501cb52f6430689099c61a0b3730bd9c6ca7c031c9dc",
         "resources_summary": {
           "base": {
             "eval_latency_denominator_complete": false,
@@ -8382,6 +8474,7 @@
           "x_language": null
         },
         "status_flags": [
+          "ACTUAL_TRAINING_BALANCE_NOT_ASSESSED",
           "DIRECTION_REGRESSION",
           "SEMANTIC_PENDING_REVIEW",
           "TRAINING_BUDGET_NOT_VERIFIED_MATCHED",
@@ -8390,64 +8483,14 @@
         "synthetic_contract_only": true,
         "training_authorized": false,
         "training_balance": {
-          "balance_status": "BALANCED",
-          "basis": "PLANNED_DRAWABLE_SUPERVISED_TOKEN_SHARE",
-          "by_direction": {
-            "en-my": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.02564102564102566,
-              "token_share": 0.19230769230769232,
-              "tokens": 100
-            },
-            "en-zh": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.051282051282051266,
-              "token_share": 0.11538461538461539,
-              "tokens": 60
-            },
-            "my-en": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.02564102564102566,
-              "token_share": 0.19230769230769232,
-              "tokens": 100
-            },
-            "my-zh": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.051282051282051266,
-              "token_share": 0.11538461538461539,
-              "tokens": 60
-            },
-            "zh-en": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.02564102564102566,
-              "token_share": 0.19230769230769232,
-              "tokens": 100
-            },
-            "zh-my": {
-              "declared_weight": 0.16666666666666674,
-              "pool_rows": 5,
-              "share_deviation": 0.025641025641025578,
-              "token_share": 0.19230769230769232,
-              "tokens": 100
-            }
-          },
-          "gradient_accumulation_steps": 1,
-          "max_token_share_deviation": 0.051282051282051266,
-          "min_direction_tokens": 1,
-          "missing_directions": [],
-          "non_uniform_declared_weights": false,
-          "reasons": [],
-          "state": "BALANCED",
-          "token_share_tolerance": 0.15,
-          "unfilled_draws_total": 0,
-          "zero_weight_directions": []
+          "basis": "NOT_ASSESSED_NO_TRAINING_RUN",
+          "reasons": [
+            "NO_ACTUAL_TRAINING_RECEIPTS_IN_CONTRACT_ONLY_COMPARISON"
+          ],
+          "state": "NOT_ASSESSED"
         },
-        "training_balance_status": "BALANCED",
+        "training_balance_basis": "ACTUAL_TRAINING_RECEIPT_BALANCE_ONLY_PLANNED_BALANCE_NOT_INFERRED",
+        "training_balance_status": "NOT_ASSESSED",
         "training_budget_matched": false,
         "unmeasured": [
           "SECOND_X_QUALITY_TRANSFER",
@@ -8457,10 +8500,11 @@
           "EVALUATION_PEAK_VRAM_BYTES",
           "REAL_GPU_TRAINING_RUNS"
         ],
+        "verification_kind": "DECLARED_SCORE_RECEIPT_VERIFICATION",
         "x_language": "my"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/compare"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/compare"
     },
     {
       "body": {
@@ -8554,7 +8598,7 @@
             "FIT_PARQUET_ENTRY_MISSING",
             "MISSING_ALIGNMENT"
           ],
-          "receipt_digest": "1fcc646baa63632c9f464cbaee4c1268bc4675df5284fca617ce106d13b19f9c",
+          "receipt_digest": "2ef7aeb2f34d44fcc3bc43f75523cf06a29d5a108d6ff039e762837c667d4f37",
           "rejected_directions": [
             "en-my",
             "en-zh",
@@ -8628,6 +8672,7 @@
           "trilingual_candidate"
         ],
         "authenticity": "DECLARED_NOT_AUTHENTICATED",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "budget_matched": false,
         "contract_version": "1.0.0",
         "coverage_complete": false,
@@ -9902,8 +9947,8 @@
             },
             {
               "code": "TRAINING_MIX_NOT_BALANCED",
-              "reason": "six-direction supervised-token balance status is MISSING_DIRECTION",
-              "recovery": "Bind a real local tokenizer via model_ref (or verified token counts) and adjust predeclared weights / FIT mixture until training_balance.state=BALANCED within predeclared token_share_tolerance and min_direction_tokens."
+              "reason": "planned six-direction supervised-token balance status is MISSING_DIRECTION (planned schedule only, not actual training)",
+              "recovery": "Bind a real local tokenizer via model_ref (or verified token counts) and adjust predeclared weights / FIT mixture until planned training_balance.state=BALANCED within predeclared token_share_tolerance and min_direction_tokens."
             },
             {
               "code": "SCOPED_FIT_ADMISSION_NOT_VERIFIED",
@@ -10370,7 +10415,8 @@
               "UNKNOWN": 1
             },
             "training_authorized": false,
-            "training_budget_matched": false
+            "training_budget_matched": false,
+            "unknown_directions": []
           },
           "candidate_vs_specialist": {
             "all_directions_regressed": false,
@@ -10506,7 +10552,8 @@
               "UNKNOWN": 1
             },
             "training_authorized": false,
-            "training_budget_matched": false
+            "training_budget_matched": false,
+            "unknown_directions": []
           },
           "specialist_vs_base": {
             "all_directions_regressed": false,
@@ -10654,13 +10701,77 @@
               "UNKNOWN": 1
             },
             "training_authorized": false,
-            "training_budget_matched": false
+            "training_budget_matched": false,
+            "unknown_directions": []
           }
         },
-        "plan_digest": "ce6b5ae2c955d46bf05f5be4790945c71b0db864e95074cbda5a722c4d8876ef",
+        "plan_digest": "282b934f2602c477df127cc9bd8e393fa1a60fde7358d7da0a0e9c4549285289",
         "plan_state": "HOLD",
+        "planned_schedule_balance": {
+          "balance_status": "MISSING_DIRECTION",
+          "basis": "PLANNED_DRAWABLE_SUPERVISED_TOKEN_SHARE",
+          "by_direction": {
+            "en-my": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 0,
+              "share_deviation": 0.16666666666666666,
+              "token_share": 0.0,
+              "tokens": 0
+            },
+            "en-zh": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.023809523809523808,
+              "token_share": 0.14285714285714285,
+              "tokens": 60
+            },
+            "my-en": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.07142857142857142,
+              "token_share": 0.23809523809523808,
+              "tokens": 100
+            },
+            "my-zh": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.023809523809523808,
+              "token_share": 0.14285714285714285,
+              "tokens": 60
+            },
+            "zh-en": {
+              "declared_weight": 0.16666666666666666,
+              "pool_rows": 5,
+              "share_deviation": 0.07142857142857142,
+              "token_share": 0.23809523809523808,
+              "tokens": 100
+            },
+            "zh-my": {
+              "declared_weight": 0.16666666666666674,
+              "pool_rows": 5,
+              "share_deviation": 0.07142857142857134,
+              "token_share": 0.23809523809523808,
+              "tokens": 100
+            }
+          },
+          "gradient_accumulation_steps": 1,
+          "max_token_share_deviation": null,
+          "min_direction_tokens": 1,
+          "missing_directions": [
+            "en-my"
+          ],
+          "non_uniform_declared_weights": false,
+          "reasons": [
+            "MISSING_DIRECTION_ROWS:en-my"
+          ],
+          "state": "MISSING_DIRECTION",
+          "token_share_tolerance": 0.15,
+          "unfilled_draws_total": 20,
+          "zero_weight_directions": []
+        },
+        "planned_schedule_balance_status": "MISSING_DIRECTION",
         "primary_pair": "candidate_vs_specialist",
-        "project_id": "086e6e384591475e91b6b1c607ce6dff",
+        "project_id": "73f6e635e3ae4f99b7779a170f310186",
         "quality_basis": "trilingual_candidate_minus_zh_my_specialist_primary_pair",
         "quality_status": "MIXED",
         "real_training_evidence": false,
@@ -10704,7 +10815,7 @@
         },
         "regressed_directions": [],
         "regressed_directions_vs_base": [],
-        "report_digest": "310ef0cc089bee921c12eb8143452f3b9df2d52d4dd339154202fb3821550a45",
+        "report_digest": "fb680b6c759e58a5f3cb306cc5c9713258edb734216a369d770a4ad85f45f373",
         "resources_summary": {
           "base": {
             "eval_latency_denominator_complete": false,
@@ -10848,6 +10959,7 @@
         },
         "status_flags": [
           "MISSING_DIRECTION",
+          "ACTUAL_TRAINING_BALANCE_NOT_ASSESSED",
           "SEMANTIC_PENDING_REVIEW",
           "TRAINING_BUDGET_NOT_VERIFIED_MATCHED",
           "SYNTHETIC_CONTRACT_ONLY_NOT_REAL_TRAINING"
@@ -10855,68 +10967,14 @@
         "synthetic_contract_only": true,
         "training_authorized": false,
         "training_balance": {
-          "balance_status": "MISSING_DIRECTION",
-          "basis": "PLANNED_DRAWABLE_SUPERVISED_TOKEN_SHARE",
-          "by_direction": {
-            "en-my": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 0,
-              "share_deviation": 0.16666666666666666,
-              "token_share": 0.0,
-              "tokens": 0
-            },
-            "en-zh": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.023809523809523808,
-              "token_share": 0.14285714285714285,
-              "tokens": 60
-            },
-            "my-en": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.07142857142857142,
-              "token_share": 0.23809523809523808,
-              "tokens": 100
-            },
-            "my-zh": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.023809523809523808,
-              "token_share": 0.14285714285714285,
-              "tokens": 60
-            },
-            "zh-en": {
-              "declared_weight": 0.16666666666666666,
-              "pool_rows": 5,
-              "share_deviation": 0.07142857142857142,
-              "token_share": 0.23809523809523808,
-              "tokens": 100
-            },
-            "zh-my": {
-              "declared_weight": 0.16666666666666674,
-              "pool_rows": 5,
-              "share_deviation": 0.07142857142857134,
-              "token_share": 0.23809523809523808,
-              "tokens": 100
-            }
-          },
-          "gradient_accumulation_steps": 1,
-          "max_token_share_deviation": null,
-          "min_direction_tokens": 1,
-          "missing_directions": [
-            "en-my"
-          ],
-          "non_uniform_declared_weights": false,
+          "basis": "NOT_ASSESSED_NO_TRAINING_RUN",
           "reasons": [
-            "MISSING_DIRECTION_ROWS:en-my"
+            "NO_ACTUAL_TRAINING_RECEIPTS_IN_CONTRACT_ONLY_COMPARISON"
           ],
-          "state": "MISSING_DIRECTION",
-          "token_share_tolerance": 0.15,
-          "unfilled_draws_total": 20,
-          "zero_weight_directions": []
+          "state": "NOT_ASSESSED"
         },
-        "training_balance_status": "MISSING_DIRECTION",
+        "training_balance_basis": "ACTUAL_TRAINING_RECEIPT_BALANCE_ONLY_PLANNED_BALANCE_NOT_INFERRED",
+        "training_balance_status": "NOT_ASSESSED",
         "training_budget_matched": false,
         "unmeasured": [
           "SECOND_X_QUALITY_TRANSFER",
@@ -10926,10 +10984,11 @@
           "EVALUATION_PEAK_VRAM_BYTES",
           "REAL_GPU_TRAINING_RUNS"
         ],
+        "verification_kind": "DECLARED_SCORE_RECEIPT_VERIFICATION",
         "x_language": "my"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/compare"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/compare"
     },
     {
       "body": {
@@ -11059,6 +11118,7 @@
           "admitted": false,
           "admitted_directions": [],
           "adoption": "NOT_DETERMINED",
+          "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
           "authority_semantics": "FIT_DATA_ADMISSION_ONLY_NEVER_GPU_OR_EXECUTION_AUTHORIZATION",
           "by_direction": {
             "en-my": {
@@ -11093,15 +11153,15 @@
             },
             "en-zh": {
               "admitted": false,
-              "asset_id": "e8a7db322c190e38a1886a185102e70a0f7af149ffb30578c23cbaef5a4d3db7",
+              "asset_id": "6d6e53d8f481bec938c1c12b5746dac47eafe7c695f7f780c73db2879ed17169",
               "authority": null,
               "credential_id": null,
               "direction": "en-zh",
-              "file_sha256": "8f29cf953254c4d4d89f3853ff64b4572e9605d2e6421b6855d34356f67a38b7",
+              "file_sha256": "9a83c8e3132cc19ad83e823f61f57f0a3ed750e15113b8df598ec0fd26e24708",
               "gap": null,
               "hmac_verified": false,
               "ledger_clean": true,
-              "logical_digest": "0dacdc8027e24dce6592705af45c8072f7ca0b40911727113edeec22573d7346",
+              "logical_digest": "30604fa8d37fe9300d943b51ed295c2581068a60a133bbdcc7c0a10f94cd3d9d",
               "mapping_digest": "e1b149051a993eb84091afdfd1c8b58064c008f212a45d4da446203121965fd6",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -11111,19 +11171,19 @@
               "rows": 5,
               "snapshot_sha256": "0cc23bc19878fa5e508cda947337b86515fab424a12f3b7d612a83a5b983c923",
               "snapshot_verified": true,
-              "verification_receipt_digest": "4d69c4204f91ea62df998bb09f1d3f1e8f7db7ccc973928b66784421d49996dc"
+              "verification_receipt_digest": "d77e0e00f21ae25b85568329024b58c0af2dcfe19c7f0487309a06d8e36bf858"
             },
             "my-en": {
               "admitted": false,
-              "asset_id": "226ded863f66b8bfa441d3154d8b46c1067fa6d9aea4feb8282a01353553459c",
+              "asset_id": "b73c839dc9df12f1912fd3a326c4129aa7ce3055dd6923ecb307cd63354a474e",
               "authority": null,
               "credential_id": null,
               "direction": "my-en",
-              "file_sha256": "92eba6021d39ca2401e90e1f799b92bfab638b3d8f933e3c08c109efcc644a19",
+              "file_sha256": "1793ab0a409c9fccb5dfa40dfecb4745faa062f42cbe4aed471386e548f9796e",
               "gap": null,
               "hmac_verified": false,
               "ledger_clean": true,
-              "logical_digest": "d93a66829e07c8db8e918ef0048282daba41d1ed1f0bba476a6a333a3bd33713",
+              "logical_digest": "70ca9fef95ac63a30da58d7aa78d858ec557c3b04cd5798a41865487a98e7c3e",
               "mapping_digest": "da3d0beb75266f4331293adb4908bcc98c0bd6ddc67f5a2dbc1fecd63d19e0a1",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -11133,19 +11193,19 @@
               "rows": 5,
               "snapshot_sha256": "0cc23bc19878fa5e508cda947337b86515fab424a12f3b7d612a83a5b983c923",
               "snapshot_verified": true,
-              "verification_receipt_digest": "682a2b49347755b04ffb112bd889b72c5d0b38a38351de408b31842bfdc0af87"
+              "verification_receipt_digest": "0643e2408cb8319b853c66a0b9813cd3523d1f077c5d42ac8c7db890a27a8268"
             },
             "my-zh": {
               "admitted": false,
-              "asset_id": "f046c2bae154cc0d1058db0ef8a762a5d99ce813837a25021f2d6f62d5dcbf19",
+              "asset_id": "b58e201a12b39a95c108cef04e96c48b2d434dbc5b911eb7b06492bb2e4533e6",
               "authority": null,
               "credential_id": null,
               "direction": "my-zh",
-              "file_sha256": "d16963ec82a56c06c06b7d480b88f45a9962a0573d7165402e99922543900a40",
+              "file_sha256": "613bee6cd99573bdd188dc38d5b8bda8b11831e4c48e8c5b5ffb27b99b410eb6",
               "gap": null,
               "hmac_verified": false,
               "ledger_clean": true,
-              "logical_digest": "3d61f65fa715c164ea1e04d077f9935bab23305ef94ee5c4c94099e064a5d0a8",
+              "logical_digest": "9c5b0f271c5e4930ce35c30cfa315ab92ef591e17d79acccc8d0911542344ff4",
               "mapping_digest": "7179e7e94d79326e4c5ffb3a45e9ca0c6359af9f6e29801ff2b70a8411d3ae7f",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -11155,19 +11215,19 @@
               "rows": 5,
               "snapshot_sha256": "0cc23bc19878fa5e508cda947337b86515fab424a12f3b7d612a83a5b983c923",
               "snapshot_verified": true,
-              "verification_receipt_digest": "e0d7aebde308db5149da44490f02b195248eecec22d2f9d369dd36de1db9a418"
+              "verification_receipt_digest": "1e3b14c66011b561f0b52192ee97cd24be261dc934baf9664af778d9d9093fe6"
             },
             "zh-en": {
               "admitted": false,
-              "asset_id": "15213df46a6ed155358efb59aa8e290cbeca98e528b1d05f9b54683196919773",
+              "asset_id": "d85c760b254c7a21e4a66140f5979703ee0449603795a555465f54fdfac1d0be",
               "authority": null,
               "credential_id": null,
               "direction": "zh-en",
-              "file_sha256": "1248a8241c2c4331acda44eaa33576eceb8763b0eaf5c1f25bffd959ae572dfe",
+              "file_sha256": "1addc567598eaacdc3cea9817e5b8cbaebbd22d95583b1b49c21726c9bb2024a",
               "gap": null,
               "hmac_verified": false,
               "ledger_clean": true,
-              "logical_digest": "1ef7cdb6c55d3d1063a9a521c1c0d4579ac0ed2847db9b58ce3ad0215065b346",
+              "logical_digest": "7af5dea49ba4aea8b2de4784cfff40504f8b1c1713bd11dac917efaba33e79cb",
               "mapping_digest": "5b14274e58be3ee61cce700e8cfcfb06cc4479b61f5293a6937e545a52e37f10",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -11177,19 +11237,19 @@
               "rows": 5,
               "snapshot_sha256": "0cc23bc19878fa5e508cda947337b86515fab424a12f3b7d612a83a5b983c923",
               "snapshot_verified": true,
-              "verification_receipt_digest": "c22c8863ce600b4e53ed28fa3a6b8421a8f04e6cbf587693502599d8a9d3b2a1"
+              "verification_receipt_digest": "1f48eccf91f7472cfa0ce0f79e5f00687bf4fa62c5c20f97b91de22a52177df0"
             },
             "zh-my": {
               "admitted": false,
-              "asset_id": "937d92c2c6a8ca9e420bc9c0016970e9adece35459a2db61c22adbe960bd69ae",
+              "asset_id": "34f1000e6f2f53dfe7a6a4969ae7921af2361f62eaaf40992e647fa3d4b9cbef",
               "authority": null,
               "credential_id": null,
               "direction": "zh-my",
-              "file_sha256": "b36ecf0ee8667168f565e3d00cbe278a5f56216d96fd38b1c1fa77f9ef87d578",
+              "file_sha256": "64b20862f1ca6d74a5c771fc07ff946f0cd0a6ced65a7ebf1e96104a816c0250",
               "gap": null,
               "hmac_verified": false,
               "ledger_clean": true,
-              "logical_digest": "c05d3f10749d5e7e3ef3e765332825fd6d8d5010077bfc9d5f40a7e52e14040f",
+              "logical_digest": "33fe8b06ab1e0a67d44b3e8282b182a0a43e0a09772fe11387d889738b00cf41",
               "mapping_digest": "c958b9f8399cb6ac39fadf54863d0b39b6fb247f9f3e1493129ddc0fa79f51f0",
               "mapping_verified": true,
               "parquet_verified": true,
@@ -11199,7 +11259,7 @@
               "rows": 5,
               "snapshot_sha256": "0cc23bc19878fa5e508cda947337b86515fab424a12f3b7d612a83a5b983c923",
               "snapshot_verified": true,
-              "verification_receipt_digest": "bd7d27b3cbbb98a7eef9b6c04cdd506eef8215fa345f8f5f7888c27e1d08afed"
+              "verification_receipt_digest": "1c0ede89c13872db6a826c5dc2ee0f95739d0d5dcf5b92ac1654781df6fd8871"
             }
           },
           "contract_version": "1.0.0",
@@ -11230,13 +11290,13 @@
             "en-my"
           ],
           "namespace": "engineering_fixture",
-          "project_id": "086e6e384591475e91b6b1c607ce6dff",
+          "project_id": "73f6e635e3ae4f99b7779a170f310186",
           "reasons": [
             "EXTERNAL_HMAC_CREDENTIAL_MISSING",
             "FIT_PARQUET_ENTRY_MISSING",
             "MISSING_ALIGNMENT"
           ],
-          "receipt_digest": "1fcc646baa63632c9f464cbaee4c1268bc4675df5284fca617ce106d13b19f9c",
+          "receipt_digest": "2ef7aeb2f34d44fcc3bc43f75523cf06a29d5a108d6ff039e762837c667d4f37",
           "rejected_directions": [
             "en-my",
             "en-zh",
@@ -11253,6 +11313,7 @@
           "scope": "SCOPED_DIRECTIONAL_TRAINING_ADMISSION",
           "sealed_independent_eval_read": false,
           "training_authorized": false,
+          "verification_kind": "DECLARED_RECEIPT_AND_CREDENTIAL_VERIFICATION",
           "verifier_configured": true,
           "verifier_key_id": "1e8253d94aa382c2fd807dc38265032825b27015c175d7210b0e5eff8c96190b",
           "would_admit": false,
@@ -11471,6 +11532,7 @@
           }
         },
         "authenticity": "DECLARED_NOT_AUTHENTICATED",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "blocking_fields": [
           "fit_coverage",
           "scoped_admission",
@@ -11555,7 +11617,7 @@
               "training_authorized": false
             },
             "en-zh": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -11574,7 +11636,7 @@
               "training_authorized": false
             },
             "my-en": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -11593,7 +11655,7 @@
               "training_authorized": false
             },
             "my-zh": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -11612,7 +11674,7 @@
               "training_authorized": false
             },
             "zh-en": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -11631,7 +11693,7 @@
               "training_authorized": false
             },
             "zh-my": {
-              "ancestor_families_digest": "fdbcbbc57ac92e0db05efa741d103cb1b8f387a3ba1bad9212da591fc8636589",
+              "ancestor_families_digest": "35481a1a4bf0360d42c86b80b742aeaeb4586e0c569c4191d13b68fa545f3180",
               "ancestor_family_digest_count": 5,
               "available": true,
               "data_admission": "UNKNOWN",
@@ -11694,8 +11756,8 @@
             },
             {
               "code": "TRAINING_MIX_NOT_BALANCED",
-              "reason": "six-direction supervised-token balance status is MISSING_DIRECTION",
-              "recovery": "Bind a real local tokenizer via model_ref (or verified token counts) and adjust predeclared weights / FIT mixture until training_balance.state=BALANCED within predeclared token_share_tolerance and min_direction_tokens."
+              "reason": "planned six-direction supervised-token balance status is MISSING_DIRECTION (planned schedule only, not actual training)",
+              "recovery": "Bind a real local tokenizer via model_ref (or verified token counts) and adjust predeclared weights / FIT mixture until planned training_balance.state=BALANCED within predeclared token_share_tolerance and min_direction_tokens."
             },
             {
               "code": "SCOPED_FIT_ADMISSION_NOT_VERIFIED",
@@ -11866,12 +11928,12 @@
         "model_ref_bound": false,
         "namespace": "engineering_fixture",
         "plan_coherent": false,
-        "plan_digest": "9f8a7599d7ec2e9d9533fdf8cc99dcdab4c62318352dbb7fb7c0b9401eb1c89e",
+        "plan_digest": "7e96c09a94108a5b6e00f3506e497ad63dd9a112e95f4128e9d8f0dca8c69738",
         "plannable": false,
         "planned_arm_token_gap": 60,
         "planned_arm_tokens_matched_within_tolerance": true,
         "planning_status": "HOLD",
-        "project_id": "086e6e384591475e91b6b1c607ce6dff",
+        "project_id": "73f6e635e3ae4f99b7779a170f310186",
         "real_training_evidence": false,
         "recovery_entrypoint": {
           "cpu_api_entrypoints_now": [
@@ -11983,12 +12045,12 @@
           }
         },
         "role_partition": {
-          "binding_digest": "79dfbfe5bef6f30ff242da8a818fa6d56a2fca217300f5bc95f596e40206c6f9",
+          "binding_digest": "07598c8d39d5a9bf77c8f85b2130c30514c994e572d35c1c1a98c022c6dc13d7",
           "data_admission": "UNKNOWN",
           "durable_ledger_checked_separately": true,
           "error": null,
           "manifest": {
-            "binding_digest": "79dfbfe5bef6f30ff242da8a818fa6d56a2fca217300f5bc95f596e40206c6f9",
+            "binding_digest": "07598c8d39d5a9bf77c8f85b2130c30514c994e572d35c1c1a98c022c6dc13d7",
             "contract_digest": "60a3ebd19f31a3dd1e7c0d523efeef7af2cbcfa359eeb2233f016b54ecf5f096",
             "contract_version": "1.0.0",
             "data_admission": "UNKNOWN",
@@ -12027,7 +12089,7 @@
                   "en-zh": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "e8a7db322c190e38a1886a185102e70a0f7af149ffb30578c23cbaef5a4d3db7"
+                      "6d6e53d8f481bec938c1c12b5746dac47eafe7c695f7f780c73db2879ed17169"
                     ],
                     "direction": "en-zh",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -12042,7 +12104,7 @@
                   "my-en": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "226ded863f66b8bfa441d3154d8b46c1067fa6d9aea4feb8282a01353553459c"
+                      "b73c839dc9df12f1912fd3a326c4129aa7ce3055dd6923ecb307cd63354a474e"
                     ],
                     "direction": "my-en",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -12057,7 +12119,7 @@
                   "my-zh": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "f046c2bae154cc0d1058db0ef8a762a5d99ce813837a25021f2d6f62d5dcbf19"
+                      "b58e201a12b39a95c108cef04e96c48b2d434dbc5b911eb7b06492bb2e4533e6"
                     ],
                     "direction": "my-zh",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -12072,7 +12134,7 @@
                   "zh-en": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "15213df46a6ed155358efb59aa8e290cbeca98e528b1d05f9b54683196919773"
+                      "d85c760b254c7a21e4a66140f5979703ee0449603795a555465f54fdfac1d0be"
                     ],
                     "direction": "zh-en",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -12087,7 +12149,7 @@
                   "zh-my": {
                     "ancestor_family_count": 5,
                     "asset_ids": [
-                      "937d92c2c6a8ca9e420bc9c0016970e9adece35459a2db61c22adbe960bd69ae"
+                      "34f1000e6f2f53dfe7a6a4969ae7921af2361f62eaaf40992e647fa3d4b9cbef"
                     ],
                     "direction": "zh-my",
                     "families_digest": "3df23528931e378a4ed9c008f90e18920a19bd75245a8cf77f806ef7a0d942f2",
@@ -12227,6 +12289,7 @@
           "zero_weight_directions": []
         },
         "training_balance_status": "MISSING_DIRECTION",
+        "verification_kind": "DECLARED_PLAN_VERIFICATION",
         "verified_runnable": false,
         "weights": {
           "declared": {
@@ -12251,7 +12314,7 @@
         "x_language": "my"
       },
       "status": 200,
-      "url": "/api/v1/projects/086e6e384591475e91b6b1c607ce6dff/six-direction/plan"
+      "url": "/api/v1/projects/73f6e635e3ae4f99b7779a170f310186/six-direction/plan"
     },
     {
       "body": null,
@@ -12260,7 +12323,7 @@
       "enforce_body_match": false,
       "input": {
         "opts": null,
-        "runId": "812662c330894f8db30186e0f992e5dd"
+        "runId": "2005b54b6adc48a79dbc6a81f6e5dd06"
       },
       "method": "GET",
       "name": "t05b_run_comparison_legacy_default",
@@ -12275,15 +12338,15 @@
             "actual_tokens": 4,
             "arm": "reference",
             "artifact_digest": "fab1a42820e9d4d456489b07cc80623cd335843294f5ccbc3f83ce8276afc1e0",
-            "checkpoint_digest": "f20617d5b979e48b1feeb3650ec162918dde5716f0f2bf68ea574db1bc24a702",
+            "checkpoint_digest": "a7e72ea7bd81eb611850a9cecd53f279de0cb441d233bebeb5a67918e12ad4b6",
             "committed": true,
-            "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\attempts\\1\\reference_sft\\export",
+            "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\attempts\\1\\reference_sft\\export",
             "export_receipt": null,
             "export_verified": true,
             "reload_digest": null,
             "scientific_adoption": "NOT_DETERMINED",
             "scientific_adoption_note": null,
-            "spec_identity": "53826132687d9e3d7254706a13183da3a607cc1da5c1c0b5877abea717733f4b",
+            "spec_identity": "c18dcf12aa257b5fd662baae4327f605160288eba497e5d9b565bca2f91fdb43",
             "stage_id": "reference_sft",
             "stage_verified": true,
             "step": 2,
@@ -12295,15 +12358,15 @@
             "actual_tokens": 4,
             "arm": "teacher",
             "artifact_digest": "e3232995ca4599961b79cb22aee55a8a1deeedfab88a3124b6f0106c1630eca5",
-            "checkpoint_digest": "f73e01e415d05943dcc9afdc058f0a97c2db53b75cdb67fcf18f20754a7effb8",
+            "checkpoint_digest": "754cd9e277979b6b749d94996cfddd7d63a027883cf108b596462e13e8d68173",
             "committed": true,
-            "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\attempts\\1\\teacher_sft\\export",
+            "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\attempts\\1\\teacher_sft\\export",
             "export_receipt": null,
             "export_verified": true,
             "reload_digest": null,
             "scientific_adoption": "NOT_DETERMINED",
             "scientific_adoption_note": null,
-            "spec_identity": "5920c520080e591668a6dd093c16153eb702109748d8c942ad76c74dd0e46cf8",
+            "spec_identity": "56085eb7bc45dbbb8667612e22a5f133433f2e790176aa20cbe0f36f9a81f649",
             "stage_id": "teacher_sft",
             "stage_verified": true,
             "step": 2,
@@ -12318,15 +12381,15 @@
           "actual_tokens": 4,
           "arm": "teacher",
           "artifact_digest": "e3232995ca4599961b79cb22aee55a8a1deeedfab88a3124b6f0106c1630eca5",
-          "checkpoint_digest": "f73e01e415d05943dcc9afdc058f0a97c2db53b75cdb67fcf18f20754a7effb8",
+          "checkpoint_digest": "754cd9e277979b6b749d94996cfddd7d63a027883cf108b596462e13e8d68173",
           "committed": true,
-          "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\attempts\\1\\teacher_sft\\export",
+          "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\attempts\\1\\teacher_sft\\export",
           "export_receipt": null,
           "export_verified": true,
           "reload_digest": null,
           "scientific_adoption": "NOT_DETERMINED",
           "scientific_adoption_note": null,
-          "spec_identity": "5920c520080e591668a6dd093c16153eb702109748d8c942ad76c74dd0e46cf8",
+          "spec_identity": "56085eb7bc45dbbb8667612e22a5f133433f2e790176aa20cbe0f36f9a81f649",
           "stage_id": "teacher_sft",
           "stage_verified": true,
           "step": 2,
@@ -12336,7 +12399,7 @@
         },
         "candidate_only": true,
         "comparable": true,
-        "comparison_receipt_digest": "50f0751d1a51bffd66ddef2622e460aeff79ad57b388c75fa9f1fac7d9c9384a",
+        "comparison_receipt_digest": "26060be91060bbe1b704d10bbef415dcadb35564d1f30e4161b2861ac2efe152",
         "comparison_source": "FIXTURE_COMPARE_STAGE",
         "digests": {
           "artifact_digests": {
@@ -12344,9 +12407,9 @@
             "teacher": "e3232995ca4599961b79cb22aee55a8a1deeedfab88a3124b6f0106c1630eca5"
           },
           "base_model_content_digest": "dcd1ed42118ef4ece9e3c17e53cd7bbbaf62aa04c3f716221b9cc8e1df3b3359",
-          "binding_digest": "50597eedc585e90de8a9bd8a1fb3f18334c2d3c9697b6f22e229448bed3428c1",
+          "binding_digest": "392bd139e26561b7b963f36043137c58c36a91e4290c43b996be9e63322dc6bc",
           "candidate_artifact_digest": "e3232995ca4599961b79cb22aee55a8a1deeedfab88a3124b6f0106c1630eca5",
-          "comparison_receipt_digest": "50f0751d1a51bffd66ddef2622e460aeff79ad57b388c75fa9f1fac7d9c9384a",
+          "comparison_receipt_digest": "26060be91060bbe1b704d10bbef415dcadb35564d1f30e4161b2861ac2efe152",
           "config_digest": "6a763377bc31cc5f006420d6fb565bcca65e30fd2177033441cc1f3ffdee70a9",
           "config_parameters": {
             "learning_rate": 0.0001,
@@ -12355,15 +12418,15 @@
             "rank": 4
           },
           "dataset_digest": "e0bfea703e26ac4ab967efeffb1432decab5208435a7d9d1db35321ec2d74a72",
-          "expected_plan_digest": "5c5d3e988b8e1697d596121c2dbc716edbe2b92ae0c585b38db38da484e31be6",
-          "native_terminal_digest": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba",
+          "expected_plan_digest": "3cd8689c3ab5ff3bc22efb53463dbfd8203433487e788959b4e9c5c87bdaf75b",
+          "native_terminal_digest": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69",
           "parent_model_digest": "dcd1ed42118ef4ece9e3c17e53cd7bbbaf62aa04c3f716221b9cc8e1df3b3359",
-          "plan_digest": "5c5d3e988b8e1697d596121c2dbc716edbe2b92ae0c585b38db38da484e31be6",
-          "preflight_digest": "39e45f4e4af7667f936ffcd527b1a8451ce3a97818e71134053282e82a159e21",
+          "plan_digest": "3cd8689c3ab5ff3bc22efb53463dbfd8203433487e788959b4e9c5c87bdaf75b",
+          "preflight_digest": "8361de48ab5fc2d3ffcba76e49f4423de81f91630e68bae2fc66b4ebd8bf130a",
           "recipe_digest": "62b2be7dd911440be9ae481c5130cb766157a4501a97fdc383ade5bd6f2d4d4f",
-          "run_spec_digest": "5c5d3e988b8e1697d596121c2dbc716edbe2b92ae0c585b38db38da484e31be6",
-          "submission_digest": "d29eedb68596768968646204f231a660a6b68654e38c7407519270e593f3e55b",
-          "summary_digest": "803378c823d94146ce71f356ae700ab2476f507c087d795686fa61f37cd33447",
+          "run_spec_digest": "3cd8689c3ab5ff3bc22efb53463dbfd8203433487e788959b4e9c5c87bdaf75b",
+          "submission_digest": "2877cc5b79de92f8e2ca5a228190fb489e4fa3c56f18d3deefe7050a74132c14",
+          "summary_digest": "9e69dcb7fc7159bd97b452b6ad77664b0d96de099e0387f6a908b51fc47a7352",
           "tokenizer_digest": "2219c5a88e5a0a8a5b4490150c8531be16ca0efb6998736844c5b69009e3e179"
         },
         "direction_contract_digest": null,
@@ -12424,7 +12487,7 @@
         "ledger_sha256": null,
         "logs": {
           "native_terminal_file_verified": true,
-          "native_terminal_receipt_digest": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba",
+          "native_terminal_receipt_digest": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69",
           "native_terminals": [
             {
               "generation": 1,
@@ -12433,16 +12496,16 @@
                 "bytes": 2559,
                 "exists": true,
                 "name": "native-terminal-1.json",
-                "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\native-terminal-1.json",
-                "sha256": "8d017b34dabaa193f70b938b7ad27653f211f4c5b45e1da1f844f94bed2d0adb"
+                "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\native-terminal-1.json",
+                "sha256": "71956a255b45ef0efbb23bd5534f90b39a1a96fe183c50cc5b1c30503cbba3f1"
               },
-              "receipt_digest": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba",
+              "receipt_digest": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69",
               "receipt_file": {
                 "bytes": 2680,
                 "exists": true,
                 "name": "native-terminal-receipt-1.json",
-                "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\native-terminal-receipt-1.json",
-                "sha256": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba"
+                "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\native-terminal-receipt-1.json",
+                "sha256": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69"
               },
               "verified": true
             }
@@ -12455,42 +12518,42 @@
               "generation": 1,
               "kind": "worker_stderr",
               "name": "worker-1.stderr.log",
-              "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\worker-1.stderr.log",
-              "sha256": "da58d4b785acea89690b61d02c9763ac7013752559902cd8fd59f014cd11039a"
+              "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\worker-1.stderr.log",
+              "sha256": "07e5a1c78a6c80b200ee19d752a9063b386a448162a178eff043b9c99f122a3f"
             }
           ],
           "worker_stdout": [
             {
-              "bytes": 1147,
+              "bytes": 1146,
               "exists": true,
               "generation": 1,
               "kind": "worker_stdout",
               "name": "worker-1.stdout.log",
-              "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\worker-1.stdout.log",
-              "sha256": "5353c255dfa31ceb6b2dc119a7ac94341b2233b9f08b3c60c2c967f3d1ac8408"
+              "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\worker-1.stdout.log",
+              "sha256": "2547a61987b0c3bc2ec264b96ea107217fb8a13ef33edd9680023857cabf928a"
             }
           ]
         },
         "missing_directions": [],
         "namespace": "engineering_fixture",
-        "native_terminal_digest": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba",
+        "native_terminal_digest": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69",
         "native_terminal_verified": true,
-        "project_id": "a65ba96de9da4c50a8598b5efef503e2",
+        "project_id": "fa2269b37e8b4c1b8158f078d5f3274b",
         "quality_status": "NEGATIVE",
         "reasons": [],
         "reference": {
           "actual_tokens": 4,
           "arm": "reference",
           "artifact_digest": "fab1a42820e9d4d456489b07cc80623cd335843294f5ccbc3f83ce8276afc1e0",
-          "checkpoint_digest": "f20617d5b979e48b1feeb3650ec162918dde5716f0f2bf68ea574db1bc24a702",
+          "checkpoint_digest": "a7e72ea7bd81eb611850a9cecd53f279de0cb441d233bebeb5a67918e12ad4b6",
           "committed": true,
-          "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\attempts\\1\\reference_sft\\export",
+          "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\attempts\\1\\reference_sft\\export",
           "export_receipt": null,
           "export_verified": true,
           "reload_digest": null,
           "scientific_adoption": "NOT_DETERMINED",
           "scientific_adoption_note": null,
-          "spec_identity": "53826132687d9e3d7254706a13183da3a607cc1da5c1c0b5877abea717733f4b",
+          "spec_identity": "c18dcf12aa257b5fd662baae4327f605160288eba497e5d9b565bca2f91fdb43",
           "stage_id": "reference_sft",
           "stage_verified": true,
           "step": 2,
@@ -12506,7 +12569,7 @@
           ],
           "state": "UNEVALUATED"
         },
-        "run_id": "812662c330894f8db30186e0f992e5dd",
+        "run_id": "2005b54b6adc48a79dbc6a81f6e5dd06",
         "run_scope": "engineering_fixture",
         "run_state": "COMPLETE",
         "runnable": false,
@@ -12516,14 +12579,14 @@
         "sealed_independent_eval_read": false,
         "selected_model_qualified": false,
         "stage_files_verified": true,
-        "summary_digest": "803378c823d94146ce71f356ae700ab2476f507c087d795686fa61f37cd33447",
+        "summary_digest": "9e69dcb7fc7159bd97b452b6ad77664b0d96de099e0387f6a908b51fc47a7352",
         "training_authorized": false,
         "training_status": "COMPLETE",
         "two_direction_complete": true,
         "verified": true
       },
       "status": 200,
-      "url": "/api/v1/projects/a65ba96de9da4c50a8598b5efef503e2/runs/812662c330894f8db30186e0f992e5dd/comparison"
+      "url": "/api/v1/projects/fa2269b37e8b4c1b8158f078d5f3274b/runs/2005b54b6adc48a79dbc6a81f6e5dd06/comparison"
     },
     {
       "body": null,
@@ -12534,7 +12597,7 @@
         "opts": {
           "xLanguage": "my"
         },
-        "runId": "812662c330894f8db30186e0f992e5dd"
+        "runId": "2005b54b6adc48a79dbc6a81f6e5dd06"
       },
       "method": "GET",
       "name": "t05b_run_comparison_scoped_x_my_six_slots",
@@ -12549,15 +12612,15 @@
             "actual_tokens": 4,
             "arm": "reference",
             "artifact_digest": "fab1a42820e9d4d456489b07cc80623cd335843294f5ccbc3f83ce8276afc1e0",
-            "checkpoint_digest": "f20617d5b979e48b1feeb3650ec162918dde5716f0f2bf68ea574db1bc24a702",
+            "checkpoint_digest": "a7e72ea7bd81eb611850a9cecd53f279de0cb441d233bebeb5a67918e12ad4b6",
             "committed": true,
-            "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\attempts\\1\\reference_sft\\export",
+            "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\attempts\\1\\reference_sft\\export",
             "export_receipt": null,
             "export_verified": true,
             "reload_digest": null,
             "scientific_adoption": "NOT_DETERMINED",
             "scientific_adoption_note": null,
-            "spec_identity": "53826132687d9e3d7254706a13183da3a607cc1da5c1c0b5877abea717733f4b",
+            "spec_identity": "c18dcf12aa257b5fd662baae4327f605160288eba497e5d9b565bca2f91fdb43",
             "stage_id": "reference_sft",
             "stage_verified": true,
             "step": 2,
@@ -12569,15 +12632,15 @@
             "actual_tokens": 4,
             "arm": "teacher",
             "artifact_digest": "e3232995ca4599961b79cb22aee55a8a1deeedfab88a3124b6f0106c1630eca5",
-            "checkpoint_digest": "f73e01e415d05943dcc9afdc058f0a97c2db53b75cdb67fcf18f20754a7effb8",
+            "checkpoint_digest": "754cd9e277979b6b749d94996cfddd7d63a027883cf108b596462e13e8d68173",
             "committed": true,
-            "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\attempts\\1\\teacher_sft\\export",
+            "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\attempts\\1\\teacher_sft\\export",
             "export_receipt": null,
             "export_verified": true,
             "reload_digest": null,
             "scientific_adoption": "NOT_DETERMINED",
             "scientific_adoption_note": null,
-            "spec_identity": "5920c520080e591668a6dd093c16153eb702109748d8c942ad76c74dd0e46cf8",
+            "spec_identity": "56085eb7bc45dbbb8667612e22a5f133433f2e790176aa20cbe0f36f9a81f649",
             "stage_id": "teacher_sft",
             "stage_verified": true,
             "step": 2,
@@ -12592,15 +12655,15 @@
           "actual_tokens": 4,
           "arm": "teacher",
           "artifact_digest": "e3232995ca4599961b79cb22aee55a8a1deeedfab88a3124b6f0106c1630eca5",
-          "checkpoint_digest": "f73e01e415d05943dcc9afdc058f0a97c2db53b75cdb67fcf18f20754a7effb8",
+          "checkpoint_digest": "754cd9e277979b6b749d94996cfddd7d63a027883cf108b596462e13e8d68173",
           "committed": true,
-          "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\attempts\\1\\teacher_sft\\export",
+          "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\attempts\\1\\teacher_sft\\export",
           "export_receipt": null,
           "export_verified": true,
           "reload_digest": null,
           "scientific_adoption": "NOT_DETERMINED",
           "scientific_adoption_note": null,
-          "spec_identity": "5920c520080e591668a6dd093c16153eb702109748d8c942ad76c74dd0e46cf8",
+          "spec_identity": "56085eb7bc45dbbb8667612e22a5f133433f2e790176aa20cbe0f36f9a81f649",
           "stage_id": "teacher_sft",
           "stage_verified": true,
           "step": 2,
@@ -12610,7 +12673,7 @@
         },
         "candidate_only": true,
         "comparable": true,
-        "comparison_receipt_digest": "50f0751d1a51bffd66ddef2622e460aeff79ad57b388c75fa9f1fac7d9c9384a",
+        "comparison_receipt_digest": "26060be91060bbe1b704d10bbef415dcadb35564d1f30e4161b2861ac2efe152",
         "comparison_source": "FIXTURE_COMPARE_STAGE",
         "digests": {
           "artifact_digests": {
@@ -12618,9 +12681,9 @@
             "teacher": "e3232995ca4599961b79cb22aee55a8a1deeedfab88a3124b6f0106c1630eca5"
           },
           "base_model_content_digest": "dcd1ed42118ef4ece9e3c17e53cd7bbbaf62aa04c3f716221b9cc8e1df3b3359",
-          "binding_digest": "50597eedc585e90de8a9bd8a1fb3f18334c2d3c9697b6f22e229448bed3428c1",
+          "binding_digest": "392bd139e26561b7b963f36043137c58c36a91e4290c43b996be9e63322dc6bc",
           "candidate_artifact_digest": "e3232995ca4599961b79cb22aee55a8a1deeedfab88a3124b6f0106c1630eca5",
-          "comparison_receipt_digest": "50f0751d1a51bffd66ddef2622e460aeff79ad57b388c75fa9f1fac7d9c9384a",
+          "comparison_receipt_digest": "26060be91060bbe1b704d10bbef415dcadb35564d1f30e4161b2861ac2efe152",
           "config_digest": "6a763377bc31cc5f006420d6fb565bcca65e30fd2177033441cc1f3ffdee70a9",
           "config_parameters": {
             "learning_rate": 0.0001,
@@ -12629,15 +12692,15 @@
             "rank": 4
           },
           "dataset_digest": "e0bfea703e26ac4ab967efeffb1432decab5208435a7d9d1db35321ec2d74a72",
-          "expected_plan_digest": "5c5d3e988b8e1697d596121c2dbc716edbe2b92ae0c585b38db38da484e31be6",
-          "native_terminal_digest": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba",
+          "expected_plan_digest": "3cd8689c3ab5ff3bc22efb53463dbfd8203433487e788959b4e9c5c87bdaf75b",
+          "native_terminal_digest": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69",
           "parent_model_digest": "dcd1ed42118ef4ece9e3c17e53cd7bbbaf62aa04c3f716221b9cc8e1df3b3359",
-          "plan_digest": "5c5d3e988b8e1697d596121c2dbc716edbe2b92ae0c585b38db38da484e31be6",
-          "preflight_digest": "39e45f4e4af7667f936ffcd527b1a8451ce3a97818e71134053282e82a159e21",
+          "plan_digest": "3cd8689c3ab5ff3bc22efb53463dbfd8203433487e788959b4e9c5c87bdaf75b",
+          "preflight_digest": "8361de48ab5fc2d3ffcba76e49f4423de81f91630e68bae2fc66b4ebd8bf130a",
           "recipe_digest": "62b2be7dd911440be9ae481c5130cb766157a4501a97fdc383ade5bd6f2d4d4f",
-          "run_spec_digest": "5c5d3e988b8e1697d596121c2dbc716edbe2b92ae0c585b38db38da484e31be6",
-          "submission_digest": "d29eedb68596768968646204f231a660a6b68654e38c7407519270e593f3e55b",
-          "summary_digest": "803378c823d94146ce71f356ae700ab2476f507c087d795686fa61f37cd33447",
+          "run_spec_digest": "3cd8689c3ab5ff3bc22efb53463dbfd8203433487e788959b4e9c5c87bdaf75b",
+          "submission_digest": "2877cc5b79de92f8e2ca5a228190fb489e4fa3c56f18d3deefe7050a74132c14",
+          "summary_digest": "9e69dcb7fc7159bd97b452b6ad77664b0d96de099e0387f6a908b51fc47a7352",
           "tokenizer_digest": "2219c5a88e5a0a8a5b4490150c8531be16ca0efb6998736844c5b69009e3e179"
         },
         "direction_contract_digest": "60a3ebd19f31a3dd1e7c0d523efeef7af2cbcfa359eeb2233f016b54ecf5f096",
@@ -12778,7 +12841,7 @@
         "ledger_sha256": null,
         "logs": {
           "native_terminal_file_verified": true,
-          "native_terminal_receipt_digest": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba",
+          "native_terminal_receipt_digest": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69",
           "native_terminals": [
             {
               "generation": 1,
@@ -12787,16 +12850,16 @@
                 "bytes": 2559,
                 "exists": true,
                 "name": "native-terminal-1.json",
-                "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\native-terminal-1.json",
-                "sha256": "8d017b34dabaa193f70b938b7ad27653f211f4c5b45e1da1f844f94bed2d0adb"
+                "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\native-terminal-1.json",
+                "sha256": "71956a255b45ef0efbb23bd5534f90b39a1a96fe183c50cc5b1c30503cbba3f1"
               },
-              "receipt_digest": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba",
+              "receipt_digest": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69",
               "receipt_file": {
                 "bytes": 2680,
                 "exists": true,
                 "name": "native-terminal-receipt-1.json",
-                "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\native-terminal-receipt-1.json",
-                "sha256": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba"
+                "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\native-terminal-receipt-1.json",
+                "sha256": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69"
               },
               "verified": true
             }
@@ -12809,19 +12872,19 @@
               "generation": 1,
               "kind": "worker_stderr",
               "name": "worker-1.stderr.log",
-              "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\worker-1.stderr.log",
-              "sha256": "da58d4b785acea89690b61d02c9763ac7013752559902cd8fd59f014cd11039a"
+              "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\worker-1.stderr.log",
+              "sha256": "07e5a1c78a6c80b200ee19d752a9063b386a448162a178eff043b9c99f122a3f"
             }
           ],
           "worker_stdout": [
             {
-              "bytes": 1147,
+              "bytes": 1146,
               "exists": true,
               "generation": 1,
               "kind": "worker_stdout",
               "name": "worker-1.stdout.log",
-              "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\worker-1.stdout.log",
-              "sha256": "5353c255dfa31ceb6b2dc119a7ac94341b2233b9f08b3c60c2c967f3d1ac8408"
+              "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\worker-1.stdout.log",
+              "sha256": "2547a61987b0c3bc2ec264b96ea107217fb8a13ef33edd9680023857cabf928a"
             }
           ]
         },
@@ -12832,24 +12895,24 @@
           "zh-en"
         ],
         "namespace": "engineering_fixture",
-        "native_terminal_digest": "97958aed949ff4addbf3e368c6c63f69a238aae3fb662ad5c35cc53966ba6fba",
+        "native_terminal_digest": "c5e21ef0e71e7bc796817f4cf87ddb8e2f294c55ff455b15c9a457bf62c81b69",
         "native_terminal_verified": true,
-        "project_id": "a65ba96de9da4c50a8598b5efef503e2",
+        "project_id": "fa2269b37e8b4c1b8158f078d5f3274b",
         "quality_status": "NEGATIVE",
         "reasons": [],
         "reference": {
           "actual_tokens": 4,
           "arm": "reference",
           "artifact_digest": "fab1a42820e9d4d456489b07cc80623cd335843294f5ccbc3f83ce8276afc1e0",
-          "checkpoint_digest": "f20617d5b979e48b1feeb3650ec162918dde5716f0f2bf68ea574db1bc24a702",
+          "checkpoint_digest": "a7e72ea7bd81eb611850a9cecd53f279de0cb441d233bebeb5a67918e12ad4b6",
           "committed": true,
-          "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp_0z8kt6e\\state\\runs\\812662c330894f8db30186e0f992e5dd\\attempts\\1\\reference_sft\\export",
+          "export_path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmp9fnfmwn7\\state\\runs\\2005b54b6adc48a79dbc6a81f6e5dd06\\attempts\\1\\reference_sft\\export",
           "export_receipt": null,
           "export_verified": true,
           "reload_digest": null,
           "scientific_adoption": "NOT_DETERMINED",
           "scientific_adoption_note": null,
-          "spec_identity": "53826132687d9e3d7254706a13183da3a607cc1da5c1c0b5877abea717733f4b",
+          "spec_identity": "c18dcf12aa257b5fd662baae4327f605160288eba497e5d9b565bca2f91fdb43",
           "stage_id": "reference_sft",
           "stage_verified": true,
           "step": 2,
@@ -12865,7 +12928,7 @@
           ],
           "state": "UNEVALUATED"
         },
-        "run_id": "812662c330894f8db30186e0f992e5dd",
+        "run_id": "2005b54b6adc48a79dbc6a81f6e5dd06",
         "run_scope": "engineering_fixture",
         "run_state": "COMPLETE",
         "runnable": false,
@@ -12875,14 +12938,14 @@
         "sealed_independent_eval_read": false,
         "selected_model_qualified": false,
         "stage_files_verified": true,
-        "summary_digest": "803378c823d94146ce71f356ae700ab2476f507c087d795686fa61f37cd33447",
+        "summary_digest": "9e69dcb7fc7159bd97b452b6ad77664b0d96de099e0387f6a908b51fc47a7352",
         "training_authorized": false,
         "training_status": "COMPLETE",
         "two_direction_complete": true,
         "verified": true
       },
       "status": 200,
-      "url": "/api/v1/projects/a65ba96de9da4c50a8598b5efef503e2/runs/812662c330894f8db30186e0f992e5dd/comparison?x_language=my"
+      "url": "/api/v1/projects/fa2269b37e8b4c1b8158f078d5f3274b/runs/2005b54b6adc48a79dbc6a81f6e5dd06/comparison?x_language=my"
     }
   ],
   "contract_my": {
@@ -12925,6 +12988,6 @@
     "All T07B plan/admission/comparison responses carry training_authorized=false, runnable=false, execution BLOCKED and evidence_class=SYNTHETIC_CONTRACT_ONLY."
   ],
   "origin": "REAL FastAPI TestClient on real ApplicationService (synthetic contract-only data; CPU only, no GPU/browser). NOT hand-written mocks.",
-  "project_id": "086e6e384591475e91b6b1c607ce6dff",
-  "run_project_id": "a65ba96de9da4c50a8598b5efef503e2"
+  "project_id": "73f6e635e3ae4f99b7779a170f310186",
+  "run_project_id": "fa2269b37e8b4c1b8158f078d5f3274b"
 }

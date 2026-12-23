@@ -82,6 +82,27 @@ _BUDGET_INT_BOUNDS = {
     "min_direction_tokens": (0, 1000000000),
 }
 _ROOT_FIELDS = ("id", "group", "role", "origin", "direction", "source", "target")
+
+class ScopedBoundaryError(ContractError):
+    """Typed security/scope boundary error (never downgraded to a per-direction gap).
+
+    Subclasses ContractError (still HTTP 400 via FastAPI ValueError handler) and
+    carries machine-readable ``code``. Used instead of error-string substring
+    triage for path escape/absolute/NUL, sealed INDEPENDENT_EVAL access, approved-
+    root escape, cross-project/namespace binding and role/direction scope forgery.
+    """
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def _scoped_asset_path(service, path, label):
+    try:
+        return service.asset(path)
+    except ContractError as exc:
+        raise ScopedBoundaryError("PATH_OUTSIDE_APPROVED_ROOTS", label + ": " + str(exc)) from exc
+
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _HEX_KEY = re.compile(r"[0-9a-fA-F]+")
 _CRED_REQUIRED = frozenset({
@@ -307,7 +328,10 @@ def load_startup_directional_admission_from_env(service, *, env=None):
     if key_hex:
         key = _decode_hex_key(key_hex)
     else:
+        require(isinstance(key_file, str) and bool(key_file.strip()), "admission key file path required")
         p = Path(key_file)
+        require(p.is_absolute(),
+                "admission key file must be an absolute path (relative key files rejected)")
         require(p.is_file() and not p.is_symlink() and p.stat().st_size <= 4096,
                 "invalid admission key file")
         try:
@@ -653,9 +677,9 @@ def build_execution_gate(contract, *, missing_fit_directions, balance_state,
             "Parquet candidates for each missing direction; reverse/pivot edges never substitute.")
     if balance_state != "BALANCED":
         add("TRAINING_MIX_NOT_BALANCED",
-            "six-direction supervised-token balance status is " + str(balance_state),
+            "planned six-direction supervised-token balance status is " + str(balance_state) + " (planned schedule only, not actual training)",
             "Bind a real local tokenizer via model_ref (or verified token counts) and adjust "
-            "predeclared weights / FIT mixture until training_balance.state=BALANCED within "
+            "predeclared weights / FIT mixture until planned training_balance.state=BALANCED within "
             "predeclared token_share_tolerance and min_direction_tokens.")
     if not role_partition_ok:
         add("ROLE_PARTITION_NOT_VERIFIED",
@@ -847,8 +871,9 @@ def build_six_direction_plan(project_id, *, contract, fit=None, roles=None,
     require(namespace in NAMESPACES, "namespace must be in NAMESPACES")
     roles = {} if roles is None else roles
     require(type(roles) is dict, "roles must be a dict")
-    require("INDEPENDENT_EVAL" not in roles,
-            "INDEPENDENT_EVAL is sealed and must never enter scoped training/selection planning")
+    if "INDEPENDENT_EVAL" in roles:
+        raise ScopedBoundaryError("SEALED_INDEPENDENT_EVAL_FORBIDDEN",
+                                  "INDEPENDENT_EVAL is sealed and must never enter scoped training/selection planning")
     require(set(roles) <= (_Ledger_roles - {"FIT"}), "roles supports only DEV_SELECTION and RETENTION")
     require(not (fit is not None and roles.get("FIT") is not None),
             "pass FIT rows via fit= or roles['FIT'], not both")
@@ -1194,6 +1219,8 @@ def build_six_direction_plan(project_id, *, contract, fit=None, roles=None,
         "blocking_fields": sorted(k for k, f in fields.items() if f["state"] == "HOLD"),
         "state": planning_state, "planning_status": planning_state,
         "plannable": bool(plan_coherent), "plan_coherent": bool(plan_coherent),
+        "verification_kind": "DECLARED_PLAN_VERIFICATION",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "execution": execution, "execution_state": "BLOCKED",
         "execution_blocked": True, "recovery_entrypoint": execution["recovery_entrypoint"],
         "missing_directions": list(missing_fit),
@@ -1225,14 +1252,24 @@ def audit_six_direction_training_receipts(contract, *, plan=None, budget=None,
                                          receipts):
     """Audit actual per-direction supervised-token receipts against predeclaration.
 
-    Predeclared weights/tolerances come from a verified self-digest ``plan``
-    (tamper-evident predeclaration) or explicit ``budget``/``weights``.
+    Predeclared weights/tolerances come from a self-digest ``plan``
+    (tamper-evident predeclaration consistency) or explicit ``budget``/``weights``.
+
+    DECLARED-RECEIPT VERIFICATION ONLY (F3, not authenticity): caller-supplied
+    dict/TrainingReceipt values and flags (such as ``native_terminal_verified`` or
+    ``receipt_kind``) are declared inputs, never proof of real native execution or
+    service authenticity. This pure audit therefore NEVER sets ``budget_matched``,
+    ``matched_budget_verified`` or ``real_training_evidence`` to True; it exposes
+    ``declared_budget_matched`` for cross-arm math consistency on declared values
+    and per-direction declared token balance states. Only a trusted service receipt
+    store (e.g. outer compare_data_arms after on-disk receipt verification) may
+    supply budget_matched=True to compare_six_directions.
 
     ``receipts`` maps arm -> dict (or TrainingReceipt). To verify per-direction
     token balance a dict receipt MUST carry ``per_direction`` mapping direction ->
     non-negative int supervised tokens (or {"supervised_tokens": int, ...}).
     Base M0 must have zero training updates; any positive base training violates
-    the comparison contract. Synthetic receipts never set ``budget_matched`` True.
+    the comparison contract.
     """
     require(isinstance(contract, DirectionSetContract), "DirectionSetContract required")
     plan_digest_val = None
@@ -1280,7 +1317,7 @@ def audit_six_direction_training_receipts(contract, *, plan=None, budget=None,
         r = receipts.get(arm)
         if r is None:
             cross_reasons.append("MISSING_ARM_TRAINING_RECEIPT:" + arm)
-            per_arm[arm] = {"present": False, "native_verified": False, "reasons": ["MISSING_RECEIPT"]}
+            per_arm[arm] = {"present": False, "native_verified": False, "service_authenticated": False, "reasons": ["MISSING_RECEIPT"]}
             arm_extracted[arm] = None
             continue
         d = _training_receipt_fields(r)
@@ -1289,7 +1326,8 @@ def audit_six_direction_training_receipts(contract, *, plan=None, budget=None,
                            and d.get("synthetic") is not True)
         synthetic = bool(d.get("synthetic") is True or d.get("receipt_kind") == "SYNTHETIC_CONTRACT_ONLY_RECEIPT"
                          or not native_verified)
-        arm_nativeness.append(native_verified)
+        # Caller-declared flag only; never proof of service-authenticated native execution.
+        arm_nativeness.append(False)
         tok = d.get("actual_tokens") if type(d.get("actual_tokens")) is int else None
         upd = d.get("actual_updates") if type(d.get("actual_updates")) is int else None
         seed = d.get("seed") if type(d.get("seed")) is int else None
@@ -1316,7 +1354,7 @@ def audit_six_direction_training_receipts(contract, *, plan=None, budget=None,
                 arm_r_reasons.append("RECEIPT_TOKEN_SUM_MISMATCH")
                 cross_reasons.append("RECEIPT_TOKEN_SUM_MISMATCH:" + arm)
         if not native_verified:
-            arm_r_reasons.append("RECEIPT_NOT_NATIVE_VERIFIED_SYNTHETIC_OR_DECLARED")
+            arm_r_reasons.append("DECLARED_RECEIPT_NOT_SERVICE_AUTHENTICATED")
 
         if arm == "trilingual_candidate":
             for dd in dirs:
@@ -1340,10 +1378,11 @@ def audit_six_direction_training_receipts(contract, *, plan=None, budget=None,
                 reasons.append("zh_my_specialist:" + reason)
 
         for reason in arm_r_reasons:
-            if not reason.startswith("RECEIPT_NOT_NATIVE_VERIFIED"):
+            if not reason.startswith("DECLARED_RECEIPT_NOT_SERVICE_AUTHENTICATED"):
                 reasons.append(arm + ":" + reason)
         per_arm[arm] = {
-            "present": True, "native_verified": native_verified, "synthetic": synthetic,
+            "present": True, "native_verified": False, "native_fields_declared": native_verified,
+            "service_authenticated": False, "synthetic": synthetic,
             "actual_updates": upd, "actual_tokens": tok, "seed": seed,
             "base_digest": d.get("base_digest"), "manifest_digest": d.get("manifest_digest"),
             "artifact_digest": d.get("artifact_digest"), "plan_digest": d.get("plan_digest"),
@@ -1406,9 +1445,9 @@ def audit_six_direction_training_receipts(contract, *, plan=None, budget=None,
     else:
         bal_state = "BALANCED"
 
-    real_training = bool(arm_nativeness and len(arm_nativeness) == 2 and all(arm_nativeness)
-                         and not base_trained)
-    matched_budget_verified = bool(real_training and math_budget_ok)
+    # F3: declared-receipt audit never self-certifies real training authenticity or budget authority.
+    real_training = False
+    matched_budget_verified = False
     by_d_balance = cand_bal["by_direction"] if cand_bal is not None else {}
     reasons = list(dict.fromkeys(reasons + (cand_bal["reasons"] if cand_bal else [])))
     all_reasons = list(dict.fromkeys(reasons + cross_reasons))
@@ -1420,12 +1459,15 @@ def audit_six_direction_training_receipts(contract, *, plan=None, budget=None,
         "specialist_missing_directions": sorted(set(spec_missing)),
         "token_share_tolerance": bcfg["token_share_tolerance"],
         "token_tolerance": bcfg["token_tolerance"], "update_tolerance": bcfg["update_tolerance"],
+        "verification_kind": "DECLARED_RECEIPT_VERIFICATION",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "contract_budget_consistent": bool(math_budget_ok),
+        "declared_budget_matched": bool(math_budget_ok),
         "matched_budget_verified": matched_budget_verified,
         "budget_matched": matched_budget_verified,
         "base_model_trained": base_trained,
         "plan_digest": plan_digest_val,
-        "real_training_evidence": real_training, "synthetic_contract_only": not real_training,
+        "real_training_evidence": False, "synthetic_contract_only": True,
         "training_authorized": False, "adoption": "NOT_DETERMINED",
     }
     return body
@@ -1436,32 +1478,37 @@ def audit_six_direction_training_receipts(contract, *, plan=None, budget=None,
 # ---------------------------------------------------------------------------
 
 def _bundle_file(bundle_root, rel, *, max_bytes=MAX_BUNDLE_FILE_BYTES):
-    require(isinstance(rel, str) and bool(rel.strip()) and "\x00" not in rel,
-            "bundle file relative path required")
-    rel_clean = rel.replace("\\", "/")
-    require(not rel_clean.startswith("/") and not re.match(r"^[A-Za-z]:", rel_clean),
-            "bundle file path must be relative to bundle root")
+    if not (isinstance(rel, str) and bool(rel.strip())) or chr(0) in rel:
+        raise ScopedBoundaryError("BUNDLE_PATH_INVALID", "bundle file relative path required")
+    rel_clean = rel.replace(chr(92), "/")
+    if rel_clean.startswith("/") or re.match(r"^[A-Za-z]:", rel_clean):
+        raise ScopedBoundaryError("BUNDLE_PATH_ABSOLUTE",
+                                  "bundle file path must be relative to bundle root")
     root = Path(bundle_root).resolve()
     p = (root / rel_clean).resolve()
-    require(p.is_relative_to(root) and p != root, "bundle file path escapes bundle root")
+    if not (p.is_relative_to(root) and p != root):
+        raise ScopedBoundaryError("BUNDLE_PATH_ESCAPE", "bundle file path escapes bundle root")
     low = (rel_clean + " " + p.name).lower()
-    require("independent_eval" not in low and "independent-eval" not in low,
-            "sealed INDEPENDENT_EVAL files are never opened by scoped workflow")
+    if "independent_eval" in low or "independent-eval" in low:
+        raise ScopedBoundaryError("SEALED_INDEPENDENT_EVAL_FORBIDDEN",
+                                  "sealed INDEPENDENT_EVAL files are never opened by scoped workflow")
     require(p.is_file() and not p.is_symlink(), "bundle file missing or not a plain file: " + rel_clean)
     require(p.stat().st_size <= max_bytes, "bundle file exceeds size bound: " + rel_clean)
     return p
 
 
 def _bundle_subdir(bundle_root, rel):
-    require(isinstance(rel, str) and bool(rel.strip()) and "\x00" not in rel,
-            "bundle subdirectory relative path required")
-    rel_clean = rel.replace("\\", "/")
-    require(not rel_clean.startswith("/") and not re.match(r"^[A-Za-z]:", rel_clean),
-            "bundle subdirectory path must be relative")
+    if not (isinstance(rel, str) and bool(rel.strip())) or chr(0) in rel:
+        raise ScopedBoundaryError("BUNDLE_PATH_INVALID", "bundle subdirectory relative path required")
+    rel_clean = rel.replace(chr(92), "/")
+    if rel_clean.startswith("/") or re.match(r"^[A-Za-z]:", rel_clean):
+        raise ScopedBoundaryError("BUNDLE_PATH_ABSOLUTE", "bundle subdirectory path must be relative")
     root = Path(bundle_root).resolve()
     p = (root / rel_clean).resolve()
-    require(p.is_relative_to(root) and p != root, "bundle subdirectory escapes bundle root")
-    require("independent_eval" not in rel_clean.lower(), "sealed INDEPENDENT_EVAL path forbidden")
+    if not (p.is_relative_to(root) and p != root):
+        raise ScopedBoundaryError("BUNDLE_PATH_ESCAPE", "bundle subdirectory escapes bundle root")
+    if "independent_eval" in rel_clean.lower():
+        raise ScopedBoundaryError("SEALED_INDEPENDENT_EVAL_FORBIDDEN", "sealed INDEPENDENT_EVAL path forbidden")
     require(p.is_dir() and not p.is_symlink(), "bundle subdirectory missing or symlink: " + rel_clean)
     return p
 
@@ -1523,14 +1570,16 @@ def load_bundle_planning_inputs(service, project_id, bundle_dir, *, contract,
     cross-project, sealed-file, path-escape, forged role or contract violations.
     """
     require(isinstance(contract, DirectionSetContract), "DirectionSetContract required")
-    root = service.asset(bundle_dir)
+    root = _scoped_asset_path(service, bundle_dir, "data_ref")
     require(root.is_dir(), "data_ref must resolve to an approved bundle directory")
     manifest = _load_bundle_manifest(root)
     mns = manifest.get("namespace", namespace)
-    require(mns == namespace and namespace in NAMESPACES, "bundle namespace mismatch")
+    if not (mns == namespace and namespace in NAMESPACES):
+        raise ScopedBoundaryError("BUNDLE_NAMESPACE_MISMATCH", "bundle namespace mismatch")
     asset_project = manifest.get("asset_project", project_id)
-    require(isinstance(asset_project, str) and asset_project == project_id,
-            "bundle asset_project must equal the requesting service project_id")
+    if not (isinstance(asset_project, str) and asset_project == project_id):
+        raise ScopedBoundaryError("CROSS_PROJECT_BUNDLE",
+                                  "bundle asset_project must equal the requesting service project_id")
     family_namespace = manifest.get("family_namespace")
 
     snapshot = None
@@ -1539,9 +1588,9 @@ def load_bundle_planning_inputs(service, project_id, bundle_dir, *, contract,
     snap_path = None
     try:
         snap_path = _bundle_file(root, snap_rel)
-    except ContractError as exc:
-        if "sealed" in str(exc) or "escapes" in str(exc):
-            raise
+    except ScopedBoundaryError:
+        raise
+    except ContractError:
         snap_path = None
     if snap_path is not None:
         snapshot = read_snapshot(snap_path.read_bytes())
@@ -1563,8 +1612,9 @@ def load_bundle_planning_inputs(service, project_id, bundle_dir, *, contract,
     fit_spec = manifest.get("fit")
     if fit_spec is not None:
         require(isinstance(fit_spec, dict), "manifest fit must be {direction: entry}")
-        require(set(fit_spec) <= set(contract.directions),
-                "manifest fit contains directions outside contract.directions")
+        if not set(fit_spec) <= set(contract.directions):
+            raise ScopedBoundaryError("FIT_DIRECTION_OUTSIDE_CONTRACT",
+                                      "manifest fit contains directions outside contract.directions")
         for d in sorted(fit_spec):
             entry = fit_spec[d]
             require(isinstance(entry, dict), "manifest fit entry must be object for " + d)
@@ -1572,9 +1622,9 @@ def load_bundle_planning_inputs(service, project_id, bundle_dir, *, contract,
             require(isinstance(pq_rel, str) and pq_rel.strip(), "manifest fit parquet path required")
             try:
                 pq_path = _bundle_file(root, pq_rel)
-            except ContractError as exc:
-                if ("sealed" in str(exc) or "escapes" in str(exc)):
-                    raise
+            except ScopedBoundaryError:
+                raise
+            except ContractError:
                 gap_overrides[d] = {"direction": d, "reason": "FIT_PARQUET_MISSING",
                                     "detail": "declared Parquet file missing for direction (not fabricated)",
                                     "status_counts": {}}
@@ -1586,6 +1636,8 @@ def load_bundle_planning_inputs(service, project_id, bundle_dir, *, contract,
                 continue
             try:
                 receipt = _json_entry(root, entry, "receipt", "receipt_file")
+            except ScopedBoundaryError:
+                raise
             except ContractError as exc:
                 gap_overrides[d] = {"direction": d, "reason": "FIT_PARQUET_RECEIPT_INVALID",
                                     "detail": str(exc)[:120], "status_counts": {}}
@@ -1613,6 +1665,8 @@ def load_bundle_planning_inputs(service, project_id, bundle_dir, *, contract,
                     # Snapshot-bound checked alignment + hash + ancestry check on each row.
                     verify_directional_candidate(
                         asset, contract=contract, mapping=mapping_list, snapshot=snapshot)
+            except ScopedBoundaryError:
+                raise
             except ContractError as exc:
                 gap_overrides[d] = {"direction": d, "reason": "FIT_MAPPING_SNAPSHOT_VERIFICATION_FAILED",
                                     "detail": "mapping/checked-alignment verification failed: " + str(exc)[:120],
@@ -1622,8 +1676,9 @@ def load_bundle_planning_inputs(service, project_id, bundle_dir, *, contract,
 
         held_out = manifest.get("held_out") or {}
         require(isinstance(held_out, dict), "manifest held_out must be object")
-        require("INDEPENDENT_EVAL" not in held_out,
-                "INDEPENDENT_EVAL is sealed and never bound by scoped workflow")
+        if "INDEPENDENT_EVAL" in held_out:
+            raise ScopedBoundaryError("SEALED_INDEPENDENT_EVAL_FORBIDDEN",
+                                      "INDEPENDENT_EVAL is sealed and never bound by scoped workflow")
         require(set(held_out) <= {"DEV_SELECTION", "RETENTION"}, "unsupported held_out role")
         for role, hspec in held_out.items():
             require(isinstance(hspec, dict), "held_out role spec must be direction map")
@@ -1657,9 +1712,10 @@ def load_bundle_planning_inputs(service, project_id, bundle_dir, *, contract,
                 try:
                     _bundle_file(root, fname)
                     role_files[role] = fname
-                except ContractError as exc:
-                    if "sealed" in str(exc) or "escapes" in str(exc):
-                        raise
+                except ScopedBoundaryError:
+                    raise
+                except ContractError:
+                    pass
         require(isinstance(role_files, dict), "manifest role_files must be dict")
         require("INDEPENDENT_EVAL" not in role_files
                 and set(role_files) <= {"FIT", "DEV_SELECTION", "RETENTION"},
@@ -1685,7 +1741,7 @@ def load_bundle_planning_inputs(service, project_id, bundle_dir, *, contract,
 def load_scoped_tokenizer(service, model_ref):
     """Load a local tokenizer offline from an approved directory (never downloads)."""
     require(isinstance(model_ref, str) and model_ref.strip(), "model_ref path required")
-    p = service.asset(model_ref)
+    p = _scoped_asset_path(service, model_ref, "model_ref")
     require(p.is_dir(), "model_ref must be an approved local directory")
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(str(p), local_files_only=True, trust_remote_code=False)
@@ -1799,11 +1855,10 @@ def verify_scoped_training_admission(service, project_id, *, contract, bundle_di
             ledger_recorded=False, verifier_key_id=(verifier.key_id if verifier_ok else None),
             cross_role_detail=None, dry_run=(not record_ledger))
         return {**r_err, "ledger_keys_inserted": 0, "replayed": False}
+    except ScopedBoundaryError:
+        raise
     except ContractError as exc:
         msg = str(exc)
-        if any(k in msg for k in ("escapes", "sealed", "asset_project", "namespace mismatch",
-                                  "outside contract", "path")):
-            raise
         global_reasons.append("BUNDLE_SNAPSHOT_OR_HISTORY_REJECTED:" + msg[:160])
         by_d = {d: _empty_dir_admission(d, list(global_reasons)) for d in dirs}
         r_err = _admission_result(
@@ -1848,9 +1903,9 @@ def verify_scoped_training_admission(service, project_id, *, contract, bundle_di
         else:
             try:
                 pq_path = _bundle_file(root, fit_entry["parquet"])
-            except ContractError as exc:
-                if "escapes" in str(exc) or "sealed" in str(exc):
-                    raise
+            except ScopedBoundaryError:
+                raise
+            except ContractError:
                 reasons.append("FIT_PARQUET_MISSING")
                 pq_path = None
             if pq_path is None or not pq_path.is_file():
@@ -1866,12 +1921,16 @@ def verify_scoped_training_admission(service, project_id, *, contract, bundle_di
                         file_sha = hash_bytes(pq_path.read_bytes()).hexdigest()
                         entry_out["parquet_verified"] = True
                         entry_out["file_sha256"] = file_sha
+                except ScopedBoundaryError:
+                    raise
                 except Exception as exc:
                     reasons.append("PARQUET_REOPEN_FAILED:" + type(exc).__name__)
                     asset = None
 
             try:
                 mapping_list = _json_entry(root, fit_entry, "mapping", "mapping_file")
+            except ScopedBoundaryError:
+                raise
             except Exception:
                 mapping_list = None
                 reasons.append("MAPPING_INVALID_OR_UNREADABLE")
@@ -2067,6 +2126,8 @@ def _admission_result(project_id, contract, namespace, admitted, by_d, reasons, 
         "verifier_configured": verifier_key_id is not None,
         "verifier_key_id": verifier_key_id,
         "ledger_recorded": bool(ledger_recorded),
+        "verification_kind": "DECLARED_RECEIPT_AND_CREDENTIAL_VERIFICATION",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "authority_semantics": "FIT_DATA_ADMISSION_ONLY_NEVER_GPU_OR_EXECUTION_AUTHORIZATION",
         "data_admission_is_not_execution_authorization": True,
         "training_authorized": False, "runnable": False, "execution_blocked": True,
@@ -2126,7 +2187,7 @@ def run_scoped_comparison(service, project_id, *, contract, data_ref,
         service, project_id, contract=contract, bundle_dir=data_ref,
         namespace=namespace, record_ledger=False)
 
-    root = service.asset(data_ref)
+    root = _scoped_asset_path(service, data_ref, "data_ref")
     manifest = _load_bundle_manifest(root)
     evals = manifest.get("evaluations")
     require(isinstance(evals, dict) and bool(evals), "bundle manifest evaluations dict required")
@@ -2189,7 +2250,7 @@ def run_scoped_comparison(service, project_id, *, contract, data_ref,
 
     comp = compare_six_directions(
         dev_scores, contract=contract, retention_scores=ret_scores or None,
-        budget_matched=False, training_balance=plan["training_balance"],
+        budget_matched=False, training_balance=None,
         training_resources=None, synthetic_contract_only=True)
 
     compact_admission = {
@@ -2203,7 +2264,14 @@ def run_scoped_comparison(service, project_id, *, contract, data_ref,
     body.update({
         "project_id": project_id, "namespace": namespace,
         "plan_digest": plan["plan_digest"], "plan_state": plan["state"],
-        "training_balance_status": plan["training_balance_status"],
+        "training_balance_status": "NOT_ASSESSED",
+        "training_balance": {"state": "NOT_ASSESSED",
+                             "reasons": ["NO_ACTUAL_TRAINING_RECEIPTS_IN_CONTRACT_ONLY_COMPARISON"],
+                             "basis": "NOT_ASSESSED_NO_TRAINING_RUN"},
+        "planned_schedule_balance": plan["training_balance"],
+        "planned_schedule_balance_status": plan["training_balance_status"],
+        "verification_kind": "DECLARED_SCORE_RECEIPT_VERIFICATION",
+        "authenticity_basis": "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED",
         "admission": compact_admission,
         "execution": plan["execution"], "execution_state": "BLOCKED",
         "execution_blocked": True,

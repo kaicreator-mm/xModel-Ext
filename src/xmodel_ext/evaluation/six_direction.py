@@ -6,6 +6,13 @@ legacy.DIRECTIONS, never averages away a single-direction regression, never
 claims budget-verified improvement without verified training budgets, and never
 treats missing denominators or unadjudicated semantics as non-regression.
 
+Verification boundary (F3): all checks here are declared-receipt / metric payload
+consistency checks, not independent authenticity certification of model origin,
+human reading or native GPU training. ``training_balance`` is strictly for actual
+training-receipt balance audits (``None`` -> ``NOT_ASSESSED``); planned schedule
+balance belongs in separately named fields and is never inferred here.
+
+
 Scores must be contract-bound ``Scored`` records produced by
 ``evaluation.directional.score``/``score_directional`` with the same
 ``direction_contract``. Default output is explicitly labeled synthetic /
@@ -33,7 +40,7 @@ PAIRS = (
 PRIMARY_PAIR = "candidate_vs_specialist"
 COMPARISON_SCHEMA = "xmodel-ext-six-direction-comparison-v1"
 COMPARISON_SCOPE = "SIX_DIRECTION_COMPARISON"
-OUTCOME_STATES = frozenset({"IMPROVED", "REGRESSED", "FLAT", "MIXED"})
+OUTCOME_STATES = frozenset({"IMPROVED", "REGRESSED", "FLAT", "MIXED", "UNKNOWN"})
 _TRAIN_BALANCE_STATES = frozenset({"BALANCED", "UNBALANCED", "MISSING_DIRECTION", "UNKNOWN_TOKENS"})
 
 
@@ -203,13 +210,21 @@ def _pair_direction_entry(direction, pair_key, ref_arm, cand_arm, b_entry, c_ent
             reasons.insert(0, r)
 
     csem = c_entry["semantic_status"]
-    improved = (not regressed and dc > 0 and (ds is None or ds > 0)
-                and csem == "REVIEWED" and c_entry["complete"] == n_c)
+    components_complete = (ds is not None and dcomp is not None and dc is not None)
+    if not components_complete and not regressed:
+        # F4: never declare IMPROVED or FLAT (or non-regression) when sentence-mean
+        # or completion components are unknown.
+        out["outcome"] = "UNKNOWN"
+        out["regressed"] = None
+        reasons.insert(0, "SENTENCE_OR_COMPLETION_COMPONENT_MISSING")
+        return out, b_entry, c_entry
+    improved = (not regressed and dc is not None and ds is not None and dcomp is not None
+                and dc > 0 and ds > 0 and csem == "REVIEWED" and c_entry["complete"] == n_c)
     if regressed:
         out["outcome"] = "REGRESSED"
     elif improved:
         out["outcome"] = "IMPROVED"
-    elif dc == 0 and (ds is None or ds == 0) and not dcomp:
+    elif dc == 0 and ds == 0 and dcomp == 0:
         out["outcome"] = "FLAT"
     else:
         out["outcome"] = "MIXED"
@@ -224,6 +239,7 @@ def _summarize_pair(pair_key, ref_arm, cand_arm, metrics, contract_dirs, *, budg
     improved = [d for d in contract_dirs if metrics[d]["outcome"] == "IMPROVED"]
     flat = [d for d in contract_dirs if metrics[d]["outcome"] == "FLAT"]
     mixed = [d for d in contract_dirs if metrics[d]["outcome"] == "MIXED"]
+    unknown = [d for d in contract_dirs if metrics[d]["outcome"] == "UNKNOWN"]
     ndirs = len(contract_dirs)
     coverage_complete = not missing and not incomp and len(evaluated) == ndirs
 
@@ -235,7 +251,7 @@ def _summarize_pair(pair_key, ref_arm, cand_arm, metrics, contract_dirs, *, budg
         quality = "MIXED" if evaluated else "UNEVALUATED"
     elif len(regressed) == ndirs:
         quality = "NEGATIVE"
-    elif regressed or mixed:
+    elif regressed or mixed or unknown:
         quality = "MIXED"
     elif len(improved) == ndirs:
         quality = "POSITIVE"
@@ -256,7 +272,7 @@ def _summarize_pair(pair_key, ref_arm, cand_arm, metrics, contract_dirs, *, budg
         "coverage_complete": coverage_complete, "quality_status": quality,
         "training_budget_matched": bool(budget_matched),
         "regressed_directions": regressed, "improved_directions": improved,
-        "flat_directions": flat, "mixed_directions": mixed,
+        "flat_directions": flat, "mixed_directions": mixed, "unknown_directions": unknown,
         "missing_directions": missing, "incomparable_directions": incomp,
         "any_regression": bool(regressed), "one_direction_regression": bool(regressed),
         "all_directions_regressed": bool(ndirs and len(regressed) == ndirs),
@@ -571,7 +587,9 @@ def compare_six_directions(scores, *, contract, retention_scores=None,
         status_flags.append("INCOMPARABLE_DIRECTIONS")
     if tb_state == "UNBALANCED":
         status_flags.append("UNBALANCED_TRAINING")
-    elif tb_state in ("UNKNOWN_TOKENS", "NOT_ASSESSED", "UNKNOWN"):
+    elif tb_state == "NOT_ASSESSED":
+        status_flags.append("ACTUAL_TRAINING_BALANCE_NOT_ASSESSED")
+    elif tb_state in ("UNKNOWN_TOKENS", "UNKNOWN"):
         status_flags.append("TRAINING_TOKEN_ACCOUNTING_UNKNOWN")
     reg_vs_base = list(pairs["candidate_vs_base"]["regressed_directions"])
     if primary["regressed_directions"] or reg_vs_base:
@@ -645,6 +663,7 @@ def compare_six_directions(scores, *, contract, retention_scores=None,
         "regressed_directions": list(primary["regressed_directions"]),
         "regressed_directions_vs_base": reg_vs_base,
         "training_balance": tb, "training_balance_status": tb_state,
+        "training_balance_basis": "ACTUAL_TRAINING_RECEIPT_BALANCE_ONLY_PLANNED_BALANCE_NOT_INFERRED",
         "budget_matched": bool(budget_matched), "training_budget_matched": bool(budget_matched),
         "status_flags": status_flags,
         "pairs": pairs,

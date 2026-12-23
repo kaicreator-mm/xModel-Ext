@@ -144,6 +144,15 @@ test("[REAL FastAPI responses] all 14 exported responses round-trip through real
       const o=out as Dict;
       assert.equal(o.training_authorized,false,`${c.name} training_authorized must be false`);
       assert.equal(o.runnable,false,`${c.name} runnable must be false`);
+      if("authenticity_basis" in o)
+        assert.equal(o.authenticity_basis,"DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED");
+      if(c.client_method==="sixDirectionComparison"){
+        // F1: actual never-trained comparison balance must be NOT_ASSESSED; planned schedule balance separate.
+        assert.equal(o.training_balance_status,"NOT_ASSESSED",c.name+" actual training_balance_status NOT_ASSESSED");
+        assert.equal((o.training_balance as Dict).state,"NOT_ASSESSED");
+        assert.ok((o.status_flags as string[]).includes("ACTUAL_TRAINING_BALANCE_NOT_ASSESSED"));
+        assert.equal(typeof o.planned_schedule_balance_status,"string",c.name+" separate planned_schedule_balance_status");
+      }
     }
   }
   assert.equal(sixDirectionsForX("vi").length,6);
@@ -211,6 +220,27 @@ test("[REAL FastAPI responses + tamper negatives] strict parsers reject forged a
   const covBad=clone(cmpOk);
   covBad.missing_directions=["en-my"];
   assert.throws(()=>parseSixDirectionComparison(covBad),/coverage_complete=true/);
+
+  // F1 parser guards: planned balance never shown as actual BALANCED on never-trained comparison.
+  assert.equal(typeof cmpOk.planned_schedule_balance_status,"string");
+  assert.equal(cmpOk.training_balance_status,"NOT_ASSESSED");
+  const plannedAsActual=clone(cmpOk);
+  plannedAsActual.training_balance_status="BALANCED";
+  plannedAsActual.training_balance={state:"BALANCED",basis:"PLANNED_DRAWABLE_SUPERVISED_TOKEN_SHARE"};
+  assert.throws(()=>parseSixDirectionComparison(plannedAsActual),/BALANCED|计划调度/);
+  const actualBasisOnSynthetic=clone(plannedAsActual);
+  (actualBasisOnSynthetic.training_balance as Dict).basis="ACTUAL_RECEIPT_PER_DIRECTION_TOKENS_VS_PREDECLARED_PLAN";
+  assert.throws(()=>parseSixDirectionComparison(actualBasisOnSynthetic),/BALANCED/);
+  const mismatchTb=clone(cmpOk);
+  (mismatchTb.training_balance as Dict).state="UNKNOWN_TOKENS";
+  assert.throws(()=>parseSixDirectionComparison(mismatchTb),/一致/);
+
+  // F4 UNKNOWN outcome with regressed=null on EVALUATED direction is honest and accepted by parser.
+  const unkCmp=clone(cmpOk);
+  const enZhEntry=(unkCmp.directions as Record<string,Dict>)["en-zh"]!;
+  enZhEntry.outcome="UNKNOWN";enZhEntry.regressed=null;
+  ((enZhEntry.comparisons as Record<string,Dict>).candidate_vs_specialist as Dict).regressed=null;
+  assert.equal(parseSixDirectionComparison(unkCmp).directions["en-zh"]!.regressed,null);
 
   const secXBad=clone(cmpOk);
   (secXBad.second_x as Dict).status="SUPPORTED";(secXBad.second_x as Dict).extrapolated=true;
@@ -289,6 +319,7 @@ test("[REAL FastAPI responses via transport replay] SixDirection controller flow
   assert.equal(s.plan!.admission.would_admit,true);
   assert.equal(s.plan!.execution.state,"BLOCKED");
   const planHtml=viewHtml();
+  assert.match(htmlText(planHtml),/planned_balance=\s*[^\s]+/);
   assert.ok(planHtml.includes('data-testid="six-direction-execution-blocked"'));
   assert.ok(planHtml.includes("SCOPED_GPU_EXECUTION_DISABLED"));
   assert.ok(planHtml.includes("LEGACY_DF13_RUNNER_TWO_DIRECTION_ONLY"));
@@ -327,6 +358,10 @@ test("[REAL FastAPI responses via transport replay] SixDirection controller flow
   assert.ok(cmpHtml.includes("migration-zh-x")&&cmpHtml.includes("migration-en-x")&&cmpHtml.includes("migration-zh-en"));
   assert.ok(cmpHtml.includes("SECOND_X_QUALITY_TRANSFER"));
   assert.ok(cmpHtml.includes("second_x.status=NOT_TESTED"));
+  assert.match(htmlText(cmpHtml),/actual_training_balance=\s*NOT_ASSESSED/);
+  assert.match(htmlText(cmpHtml),/planned_schedule_balance=\s*[^\s]+/);
+  assert.ok(htmlText(cmpHtml).includes("ACTUAL_TRAINING_BALANCE_NOT_ASSESSED"));
+  assert.ok(!htmlText(cmpHtml).includes("actual_training_balance=BALANCED"));
   for(const d of dirs6){
     const rt=extractRowText(cmpHtml,d);
     assert.ok(rt.includes("EVALUATED"),d+" EVALUATED in row: "+rt);

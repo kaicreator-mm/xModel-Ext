@@ -464,6 +464,61 @@ class ApplicationService:
         _persist_issued_preflight(self,project_id,receipt,binding)
         return receipt
 
+    # ------------------------------------------------------------------
+    # R4.5 T06B project-scoped evidence-bounded parameter advice & apply.
+    # Structured records, query-condition defaults and trusted_receipts are
+    # derived ONLY from this service's persisted project receipts; client
+    # trusted_receipts / raw structured_records / authority flags never accepted.
+    # Observation / new T01 snapshot only: never executes training or grants
+    # run authority, never mutates the original proposal.
+    # ------------------------------------------------------------------
+
+    def studio_parameter_advice(self,project_id,*,conditions=None,model=None,directions=None,
+                                backend=None,data_distribution=None,budget=None,proposal=None,
+                                template_id="teacher-assisted-lora",base_overrides=None,overrides=None,
+                                version=None,model_ref=None,data_refs=None,run_id=None,**extra):
+        return _studio_parameter_advice(self,project_id,conditions=conditions,model=model,
+            directions=directions,backend=backend,data_distribution=data_distribution,
+            budget=budget,proposal=proposal,template_id=template_id,base_overrides=base_overrides,
+            overrides=overrides,version=version,model_ref=model_ref,data_refs=data_refs,
+            run_id=run_id,_extra=extra)
+
+    def studio_parameter_suggestion_apply(self,project_id,*,accepted=False,suggestion_ids=None,
+                                          suggestion_id=None,advice_digest=None,advice=None,
+                                          advice_context=None,proposal=None,conditions=None,
+                                          model=None,directions=None,backend=None,data_distribution=None,
+                                          budget=None,template_id="teacher-assisted-lora",
+                                          base_overrides=None,overrides=None,version=None,
+                                          model_ref=None,data_refs=None,run_id=None,
+                                          edited_overrides=None,prior_preflight_digest=None,
+                                          run_preflight=False,**extra):
+        return _studio_parameter_suggestion_apply(self,project_id,accepted=accepted,
+            suggestion_ids=suggestion_ids,suggestion_id=suggestion_id,advice_digest=advice_digest,
+            advice=advice,advice_context=advice_context,proposal=proposal,conditions=conditions,
+            model=model,directions=directions,backend=backend,data_distribution=data_distribution,
+            budget=budget,template_id=template_id,base_overrides=base_overrides,overrides=overrides,
+            version=version,model_ref=model_ref,data_refs=data_refs,run_id=run_id,
+            edited_overrides=edited_overrides,prior_preflight_digest=prior_preflight_digest,
+            run_preflight=run_preflight,_extra=extra)
+
+    def persist_parameter_evidence_receipt(self,project_id,receipt):
+        """Python-only immutable persistence of a verified run/evaluation evidence envelope.
+
+        Never exposed via HTTP: trust comes from server-side persisted storage only.
+        """
+        self.store.project(project_id)
+        _,_,_=_t06b_validate_evidence_envelope(receipt,project_id)
+        ev_dir=_t06b_evidence_dir(self,project_id)
+        ev_dir.mkdir(parents=True,exist_ok=True)
+        path=ev_dir/(receipt["evidence_receipt_digest"]+".json")
+        raw=canonical(_jsonable(receipt))
+        if path.exists():
+            existing=_read_canonical_json(path,max_bytes=2*1024*1024,inside=ev_dir)
+            require(canonical(existing)==raw,"persisted parameter evidence collision")
+        else:
+            _atomic_write_json(path,receipt,exclusive=True)
+        return _jsonable(receipt)
+
     def recipe(self,raw=None,*,revision=None,overrides=None):
         recipe=teacher_assisted_lora() if raw is None else RecipeDefinition.from_json(raw)
         if revision is not None: recipe=recipe.clone(revision,overrides or {})
@@ -5371,6 +5426,608 @@ def _artifact_reload_probe(service, project_id, root, asset_id, prompt, *, mode=
         "selected_model_qualified": False, "base_replaced": False, "replaces_base": False,
         "scientific_adoption": "NOT_DETERMINED", "runnable": False, "training_authorized": False,
     }
+
+
+PARAMETER_EVIDENCE_SCOPE = "STUDIO_PARAMETER_EVIDENCE_RECEIPT_T06B"
+PARAMETER_EVIDENCE_VERSION = "t06b-persisted-evidence-v1"
+_T06B_CONDITION_NAMES = ("model", "directions", "backend", "data_distribution", "budget")
+_T06B_ENVELOPE_ALLOWED = {
+    "scope", "schema_version", "project_id", "run_id", "origin", "provenance", "synthetic",
+    "method", "template_id", "conditions", "model", "directions", "backend", "data_distribution",
+    "budget", "seed", "parameters", "execution", "evaluation", "outcome", "adoption", "notes",
+    "training_receipt_digest", "source", "evidence_receipt_digest",
+}
+_T06B_REPLAY_ALLOWED = {
+    "conditions", "proposal", "template_id", "base_overrides", "overrides", "version",
+    "model_ref", "data_refs",
+}
+_T06B_FORBIDDEN_CLIENT_KEYS = {
+    "trusted_receipts", "structured_records", "structured_experiences", "records", "receipts",
+    "allow_synthetic_fixtures", "historical_records", "runnable", "training_authorized",
+    "training_admission_granted", "run_authorized", "execution_authorized", "verified_runnable",
+    "selected_model_qualified", "auto_execute", "auto_apply", "authority", "prior_preflight",
+}
+
+
+def _t06b_reject_extra(extra):
+    if extra:
+        forbidden = sorted(_T06B_FORBIDDEN_CLIENT_KEYS & {str(k) for k in extra})
+        detail = (" (forbidden client trusted_receipts/structured_records/authority keys: " + ", ".join(forbidden) + ")"
+                  if forbidden else "")
+        raise ValueError("unsupported parameter-advisor request fields: " + ", ".join(sorted(str(k) for k in extra)) + detail)
+
+
+def _t06b_evidence_dir(service, project_id):
+    root = Path(service.root).resolve()
+    d = (root / "parameter-evidence" / str(project_id)).resolve()
+    require(d.parent == (root / "parameter-evidence").resolve(), "invalid project evidence directory")
+    return d
+
+
+def build_parameter_evidence_receipt(project_id, *, run_id, seed, parameters, execution,
+                                     evaluation, outcome, conditions=None, model=None,
+                                     directions=None, backend=None, data_distribution=None,
+                                     budget=None, origin="LOCAL", provenance=None,
+                                     method="lora_sft", template_id=None, adoption=None,
+                                     notes=None, training_receipt_digest=None, source=None,
+                                     synthetic=False):
+    """Pure builder for a canonical persisted run/evaluation evidence envelope.
+
+    Seals the envelope with evidence_receipt_digest. Trust still requires the
+    server-side store path (persist_parameter_evidence_receipt on ApplicationService)
+    plus advise_parameters trusted_receipt cross-verification for LOCAL_RUN records.
+    """
+    vals = {"model": model, "directions": directions, "backend": backend,
+            "data_distribution": data_distribution, "budget": budget}
+    if conditions is not None:
+        require(isinstance(conditions, dict), "conditions must be an object")
+        bad = sorted(str(k) for k in set(conditions) - set(_T06B_CONDITION_NAMES))
+        require(not bad, "unknown advisor condition fields: " + ", ".join(bad))
+        for k in _T06B_CONDITION_NAMES:
+            if vals[k] is None:
+                vals[k] = conditions.get(k)
+            elif conditions.get(k) is not None:
+                require(vals[k] == conditions[k], "conflicting condition field " + k)
+    body = {
+        "scope": PARAMETER_EVIDENCE_SCOPE, "schema_version": PARAMETER_EVIDENCE_VERSION,
+        "project_id": project_id, "run_id": run_id, "origin": origin,
+        "provenance": provenance or ("LOCAL_RUN" if origin == "LOCAL" else "EXTERNAL_IMPORT"),
+        "synthetic": synthetic, "method": method, "seed": seed,
+        "parameters": _jsonable(parameters), "execution": _jsonable(execution),
+        "evaluation": _jsonable(evaluation), "outcome": outcome,
+    }
+    if all(vals[k] is not None for k in _T06B_CONDITION_NAMES):
+        body["conditions"] = _jsonable({k: vals[k] for k in _T06B_CONDITION_NAMES})
+    for k, v in (("template_id", template_id), ("adoption", adoption), ("notes", notes),
+                 ("training_receipt_digest", training_receipt_digest), ("source", source)):
+        if v is not None:
+            body[k] = _jsonable(v)
+    body = _jsonable(body)
+    return {**body, "evidence_receipt_digest": digest(body)}
+
+
+def _t06b_validate_evidence_envelope(env, project_id):
+    from ..contracts.experience import (
+        validate_structured_experience, normalize_advisor_conditions, build_trusted_receipt,
+    )
+    require(isinstance(env, dict), "evidence envelope must be an object")
+    extra = sorted(str(k) for k in set(env) - _T06B_ENVELOPE_ALLOWED)
+    require(not extra, "unknown envelope fields: " + ", ".join(extra))
+    require(env.get("scope") == PARAMETER_EVIDENCE_SCOPE, "evidence envelope scope mismatch")
+    require(env.get("schema_version") == PARAMETER_EVIDENCE_VERSION,
+            "evidence envelope schema_version mismatch")
+    require(env.get("project_id") == project_id, "evidence envelope project_id mismatch")
+    run_id = env.get("run_id")
+    require(isinstance(run_id, str) and 0 < len(run_id.strip()) <= 128 and "\x00" not in run_id,
+            "evidence envelope run_id invalid")
+    if "synthetic" in env:
+        require(type(env["synthetic"]) is bool, "envelope synthetic must be a bool")
+    tr_digest = env.get("training_receipt_digest")
+    require(tr_digest is None or _is_hex64(tr_digest), "training_receipt_digest must be 64-hex")
+    claimed = env.get("evidence_receipt_digest")
+    require(_is_hex64(claimed), "evidence_receipt_digest must be 64-hex")
+    body = {k: v for k, v in env.items() if k != "evidence_receipt_digest"}
+    require(digest(body) == claimed, "evidence_receipt_digest mismatch (tampered persisted envelope)")
+
+    raw_source = env.get("source")
+    src = {"run_id": run_id}
+    if raw_source is not None:
+        require(isinstance(raw_source, dict), "envelope source must be an object")
+        allowed_src = {"run_id", "plan_digest", "snapshot_digest", "comparison_report_digest"}
+        bad_src = sorted(str(k) for k in set(raw_source) - allowed_src)
+        require(not bad_src, "envelope source has forbidden fields: " + ", ".join(bad_src))
+        if raw_source.get("run_id") is not None:
+            require(raw_source["run_id"] == run_id, "envelope source.run_id differs from run_id")
+        for dk in ("plan_digest", "snapshot_digest", "comparison_report_digest"):
+            if raw_source.get(dk) is not None:
+                require(_is_hex64(raw_source[dk]), "invalid source." + dk)
+                src[dk] = raw_source[dk]
+
+    cdict = env.get("conditions")
+    if cdict is not None:
+        require(isinstance(cdict, dict), "envelope conditions must be an object")
+        bad_c = sorted(str(k) for k in set(cdict) - set(_T06B_CONDITION_NAMES))
+        require(not bad_c, "unknown envelope condition fields: " + ", ".join(bad_c))
+    vals = {}
+    for k in _T06B_CONDITION_NAMES:
+        kv = env.get(k)
+        cv = cdict.get(k) if isinstance(cdict, dict) else None
+        if kv is not None and cv is not None:
+            require(kv == cv, "conflicting envelope condition field " + k)
+        vals[k] = kv if kv is not None else cv
+        require(vals[k] is not None, "envelope missing condition field " + k)
+    q_rec = normalize_advisor_conditions(**vals)
+
+    origin = env.get("origin") or "LOCAL"
+    provenance = env.get("provenance") or ("LOCAL_RUN" if origin == "LOCAL" else "EXTERNAL_IMPORT")
+    rec = {
+        "schema_version": "structured-experience-v1", "origin": origin, "provenance": provenance,
+        "method": env.get("method") or "lora_sft", **q_rec,
+        "seed": env.get("seed"), "parameters": env.get("parameters"),
+        "execution": env.get("execution"), "evaluation": env.get("evaluation"),
+        "outcome": env.get("outcome"), "source": src,
+    }
+    for k in ("template_id", "adoption", "notes"):
+        if env.get(k) is not None:
+            rec[k] = env[k]
+    row = validate_structured_experience(rec)
+    record = row.to_dict()
+    tr = None
+    if origin == "LOCAL" and provenance == "LOCAL_RUN":
+        tr = build_trusted_receipt(record, run_id=run_id, training_receipt_digest=tr_digest)
+    meta = {
+        "run_id": run_id, "origin": origin, "provenance": provenance,
+        "record_digest": row.record_digest, "evidence_receipt_digest": claimed,
+        "synthetic": bool(env.get("synthetic", False)), "verified_receipt_digest": tr["receipt_digest"] if tr else None,
+    }
+    return record, meta, tr
+
+
+def _t06b_load_project_evidence(service, project_id):
+    ev_dir = _t06b_evidence_dir(service, project_id)
+    records, tr_map, items, rejected = [], {}, [], []
+    scanned = 0
+    if ev_dir.is_dir():
+        files = sorted(p for p in ev_dir.glob("*.json"))[:2000]
+        scanned = len(files)
+        for p in files:
+            try:
+                env = _read_canonical_json(p, max_bytes=2 * 1024 * 1024, inside=ev_dir)
+                record, meta, tr = _t06b_validate_evidence_envelope(env, project_id)
+                items.append({"record": record, "meta": meta, "trusted_receipt": tr})
+                if tr is not None:
+                    tr_map[tr["receipt_digest"]] = tr
+            except Exception as exc:
+                rejected.append({"file": p.name, "error": type(exc).__name__,
+                                 "reason": str(exc)[:240]})
+    items.sort(key=lambda x: (x["meta"]["record_digest"], x["meta"]["evidence_receipt_digest"]))
+    # Deduplicate identical records while keeping every distinct source record visible.
+    seen_rec = set()
+    dedup_items = []
+    for item in items:
+        rd = item["meta"]["record_digest"]
+        if rd not in seen_rec:
+            seen_rec.add(rd)
+            dedup_items.append(item)
+    records = [it["record"] for it in dedup_items]
+    trusted = [tr_map[k] for k in sorted(tr_map)]
+    return dedup_items, records, trusted, {
+        "directory": "parameter-evidence/" + str(project_id), "scanned_files": scanned,
+        "accepted_envelope_count": len(items), "accepted_record_count": len(records),
+        "trusted_receipt_count": len(trusted),
+        "trusted_receipt_digests": [t["receipt_digest"] for t in trusted],
+        "synthetic_persisted_record_count": sum(1 for it in dedup_items if it["meta"]["synthetic"]),
+        "contains_synthetic_persisted_receipts": any(it["meta"]["synthetic"] for it in dedup_items),
+        "rejected_receipt_count": len(rejected), "rejected_receipts": rejected,
+        "client_trusted_receipts_accepted": False, "client_structured_records_accepted": False,
+        "synthetic_fixture_admission_enabled": False,
+        "source": "SERVICE_PERSISTED_RUN_EVALUATION_RECEIPTS_ONLY",
+    }
+
+
+def _t06b_df13_persisted_negative_risk(service, project_id):
+    out = []
+    try:
+        with service.store._db() as db:
+            rows = db.execute(
+                "SELECT r.id FROM runs r JOIN plans p ON r.plan_id=p.id "
+                "WHERE p.project_id=? ORDER BY r.rowid DESC LIMIT 200", (project_id,)).fetchall()
+    except Exception:
+        return out
+    import hashlib
+    for r in rows:
+        try:
+            rid = r["id"]
+            lp = _run_dir_for(service, rid) / "ledger.json"
+            if not lp.is_file() or lp.is_symlink():
+                continue
+            raw = lp.read_bytes()
+            if not (0 < len(raw) <= 64 * 1024 * 1024):
+                continue
+            ledger = loads(raw.decode("utf-8"))
+            comp = ledger.get("comparison") if isinstance(ledger, dict) else None
+            if not isinstance(ledger, dict) or ledger.get("scope") != "DF13_MATCHED_ARMS_RUN":
+                continue
+            if not isinstance(comp, dict) or comp.get("scope") != "DATA_CONTRIBUTION_CANDIDATE":
+                continue
+            report_id = comp.get("report_id")
+            if not _is_hex64(report_id) or digest({k: v for k, v in comp.items() if k != "report_id"}) != report_id:
+                continue
+            dev = comp.get("dev") if isinstance(comp.get("dev"), dict) else {}
+            metrics = dev.get("metrics") if isinstance(dev.get("metrics"), dict) else {}
+            deltas, sems = {}, {}
+            for d, m in sorted(metrics.items()):
+                if not isinstance(m, dict):
+                    continue
+                dc = m.get("candidate_minus_reference_chrfpp")
+                if dc is None:
+                    dc = m.get("delta_corpus_chrfpp")
+                deltas[str(d)] = dc if type(dc) in (int, float) else None
+                sems[str(d)] = m.get("candidate_semantic_status") if isinstance(m.get("candidate_semantic_status"), str) else None
+            comparable = comp.get("comparable") if type(comp.get("comparable")) is bool else False
+            non_positive = (not comparable) or (not deltas) or any(v is None or v <= 0 for v in deltas.values())
+            if not non_positive:
+                continue
+            out.append({
+                "run_id": rid, "source_kind": "PERSISTED_DF13_NEGATIVE_LEDGER",
+                "ledger_sha256": hashlib.sha256(raw).hexdigest(),
+                "comparison_report_id": report_id, "comparable": comparable,
+                "direction_deltas": deltas, "candidate_semantic_status": sems,
+                "outcome": "NEGATIVE", "is_df13_negative": True,
+                "role": "RISK_AND_COUNTEREXAMPLE_ONLY", "numeric_suggestion_allowed": False,
+            })
+        except Exception:
+            continue
+    return out
+
+
+def _t06b_prepare_proposal(service, project_id, *, proposal, template_id, base_overrides,
+                           overrides, version, model_ref, data_refs):
+    from ..contracts.studio import resolve_template
+    for label, m in (("base_overrides", base_overrides), ("overrides", overrides)):
+        require(m is None or type(m) is dict, label + " must be a dict or None")
+    _studio_validate_bindings(service, project_id, model_ref=model_ref, data_refs=data_refs)
+    _studio_check_binding_claims(overrides, "overrides")
+    _studio_check_binding_claims(base_overrides, "base_overrides")
+
+    if proposal is None:
+        tid = template_id or "teacher-assisted-lora"
+        require(isinstance(tid, str) and bool(tid.strip()), "template_id must be a non-empty string")
+        merged_ov = {**(base_overrides or {}), **(overrides or {})}
+        res = resolve_template(tid, merged_ov, version=version, model_ref=model_ref, data_refs=data_refs)
+        return res.to_dict(), {}
+
+    require(isinstance(proposal, dict), "proposal must be a JSON object")
+    for pk in ("project_id", "service_project_id"):
+        if proposal.get(pk) is not None:
+            require(proposal[pk] == project_id, "proposal project does not match route project")
+    _studio_check_binding_claims(proposal.get("resource_bindings"), "proposal.resource_bindings")
+    _studio_check_binding_claims(proposal.get("overrides"), "proposal.overrides")
+    rb = proposal.get("resource_bindings") if isinstance(proposal.get("resource_bindings"), dict) else {}
+    if isinstance(rb, dict) and (rb.get("model_ref") is not None or rb.get("data_refs") is not None):
+        _studio_validate_bindings(service, project_id, model_ref=rb.get("model_ref"), data_refs=rb.get("data_refs"))
+
+    snap_src = proposal["snapshot"] if isinstance(proposal.get("snapshot"), dict) else proposal
+    if isinstance(snap_src.get("snapshot_digest"), str) and "template_id" in snap_src and "parameters" in snap_src:
+        require(snap_src.get("runnable") is not True and snap_src.get("training_authorized") is not True,
+                "proposal claims runnable/training_authorized")
+        ptid = snap_src["template_id"]
+        pb_ov = {**dict(snap_src.get("base_overrides") or {}), **dict(snap_src.get("overrides") or {})}
+        prb = snap_src.get("resource_bindings") if isinstance(snap_src.get("resource_bindings"), dict) else {}
+        res = resolve_template(ptid, pb_ov, version=snap_src.get("source_template_version"),
+                               model_ref=prb.get("model_ref"), data_refs=prb.get("data_refs"))
+        expected = res.to_dict()
+        require(expected["snapshot_digest"] == snap_src["snapshot_digest"]
+                and expected["parameters"] == snap_src["parameters"],
+                "proposal snapshot_digest/parameters do not match canonical T01 resolution")
+        return expected, {}
+
+    # Goal proposal (plan_goal style with proposal_id self-digest).
+    pid = proposal.get("proposal_id")
+    require(isinstance(pid, str) and _is_hex64(pid), "proposal must be a T01 snapshot or digest-sealed goal proposal")
+    require(proposal.get("runnable") is not True and proposal.get("training_authorized") is not True,
+            "proposal claims runnable/training_authorized")
+    require(digest({k: v for k, v in proposal.items() if k != "proposal_id"}) == pid,
+            "proposal_id digest mismatch (tampered proposal)")
+    replay_extra = {"template_id": template_id or "teacher-assisted-lora"}
+    for k, v in (("base_overrides", base_overrides), ("overrides", overrides), ("version", version),
+                 ("model_ref", model_ref), ("data_refs", data_refs)):
+        if v is not None:
+            replay_extra[k] = _jsonable(v)
+    return loads(canonical(proposal).decode("utf-8")), replay_extra
+
+
+def _t06b_resolve_conditions(loaded_items, *, conditions, model, directions, backend,
+                             data_distribution, budget, run_id):
+    from ..contracts.experience import normalize_advisor_conditions
+    if run_id is not None:
+        require(isinstance(run_id, str) and 0 < len(run_id.strip()) <= 128 and "\x00" not in run_id,
+                "run_id must be a bounded non-empty string")
+    vals = {"model": model, "directions": directions, "backend": backend,
+            "data_distribution": data_distribution, "budget": budget}
+    if conditions is not None:
+        require(isinstance(conditions, dict), "conditions must be an object")
+        bad = sorted(str(k) for k in set(conditions) - set(_T06B_CONDITION_NAMES))
+        require(not bad, "unknown advisor condition fields: " + ", ".join(bad))
+        for k in _T06B_CONDITION_NAMES:
+            cv = conditions.get(k)
+            if vals[k] is None:
+                vals[k] = cv
+            elif cv is not None:
+                require(vals[k] == cv, "conflicting advisor condition field " + k)
+
+    ref_rec = None
+    if run_id is not None:
+        for it in loaded_items:
+            if it["record"]["source"].get("run_id") == run_id:
+                ref_rec = it["record"]
+                break
+        require(ref_rec is not None,
+                "no persisted run/evaluation evidence receipt found for run_id in this project")
+    elif any(vals[k] is None for k in _T06B_CONDITION_NAMES) and loaded_items:
+        ref_rec = loaded_items[0]["record"]
+
+    if ref_rec is not None:
+        for k in _T06B_CONDITION_NAMES:
+            if vals[k] is None:
+                vals[k] = loads(canonical(ref_rec[k]).decode("utf-8"))
+    missing = [k for k in _T06B_CONDITION_NAMES if vals[k] is None]
+    require(not missing,
+            "missing advisor conditions (supply conditions or a persisted run_id carrying them): " + ", ".join(missing))
+    return normalize_advisor_conditions(
+        model=vals["model"], directions=vals["directions"], backend=vals["backend"],
+        data_distribution=vals["data_distribution"], budget=vals["budget"])
+
+
+def _t06b_build_advice(service, project_id, *, loaded_items, records, trusted, conditions, model,
+                       directions, backend, data_distribution, budget, proposal, template_id,
+                       base_overrides, overrides, version, model_ref, data_refs, run_id):
+    from ..contracts.advisor import advise_parameters
+    q = _t06b_resolve_conditions(
+        loaded_items, conditions=conditions, model=model, directions=directions, backend=backend,
+        data_distribution=data_distribution, budget=budget, run_id=run_id)
+    canonical_proposal, replay_extra = _t06b_prepare_proposal(
+        service, project_id, proposal=proposal, template_id=template_id, base_overrides=base_overrides,
+        overrides=overrides, version=version, model_ref=model_ref, data_refs=data_refs)
+    replay_kwargs = {"conditions": q, "proposal": canonical_proposal, **replay_extra}
+    pure = advise_parameters(**replay_kwargs, structured_records=records,
+                             trusted_receipts=trusted, allow_synthetic_fixtures=False)
+    return pure, replay_kwargs
+
+
+def _t06b_service_evidence_summary(service, project_id, load_summary, loaded_items, pure):
+    import copy
+    summary = load_summary
+    summary = copy.deepcopy(summary)
+    summary["df13_persisted_negative_risk"] = _t06b_df13_persisted_negative_risk(service, project_id)
+    summary["df13_historical_risk_count"] = sum(
+        1 for n in pure.get("risk_notes", []) if n.get("is_df13_negative") is True)
+    summary["synthetic_persisted_receipts_are_model_recommendations"] = False
+    n_syn = summary["synthetic_persisted_record_count"]
+    if n_syn:
+        disclosure = (
+            f"Service evidence includes {n_syn} explicitly labeled SYNTHETIC persisted test receipt(s); "
+            "they are synthetic persisted fixtures, NOT real model training measurements or real model "
+            "recommendations. Numeric values still passed service trusted_receipt cross-verification only."
+        )
+    elif pure["state"] == "SUGGESTED":
+        disclosure = (
+            "Suggestions come from service-persisted local run/evaluation receipts verified against "
+            "server-minted trusted receipts. Review sources, sample counts, counterexamples and uncertainty; "
+            "application creates a new T01 snapshot and requires fresh preflight plus user run confirmation."
+        )
+    else:
+        disclosure = (
+            "Current persisted evidence has no verified comparable local positive support for suggestion: "
+            "existing preset is retained and unsupported parameters are UNKNOWN. Historical, external and "
+            "DF13 negative evidence explains risk/counterexamples only."
+        )
+    return summary, disclosure
+
+
+def _studio_parameter_advice(service, project_id, *, conditions=None, model=None, directions=None,
+                             backend=None, data_distribution=None, budget=None, proposal=None,
+                             template_id="teacher-assisted-lora", base_overrides=None, overrides=None,
+                             version=None, model_ref=None, data_refs=None, run_id=None, _extra=None):
+    _t06b_reject_extra(_extra or {})
+    service.store.project(project_id)
+    loaded_items, records, trusted, load_summary = _t06b_load_project_evidence(service, project_id)
+    pure, replay_kwargs = _t06b_build_advice(
+        service, project_id, loaded_items=loaded_items, records=records, trusted=trusted,
+        conditions=conditions, model=model, directions=directions, backend=backend,
+        data_distribution=data_distribution, budget=budget, proposal=proposal, template_id=template_id,
+        base_overrides=base_overrides, overrides=overrides, version=version, model_ref=model_ref,
+        data_refs=data_refs, run_id=run_id)
+    service_evidence, disclosure = _t06b_service_evidence_summary(service, project_id, load_summary, loaded_items, pure)
+    # Pure advisor fields stay at top level (state/suggestions/preset_overrides/advice_digest...),
+    # while replay context binds apply to the exact server-side computation.
+    return _jsonable({
+        **pure,
+        "project_id": project_id,
+        "proposal_snapshot": replay_kwargs["proposal"],
+        "advice_context": replay_kwargs,
+        "service_evidence": service_evidence,
+        "evidence_disclosure": disclosure,
+        "client_trusted_receipts_accepted": False,
+        "client_structured_records_accepted": False,
+        "auto_executed": False, "runnable": False, "training_authorized": False,
+    })
+
+
+def _studio_parameter_suggestion_apply(service, project_id, *, accepted=False, suggestion_ids=None,
+                                       suggestion_id=None, advice_digest=None, advice=None,
+                                       advice_context=None, proposal=None, conditions=None, model=None,
+                                       directions=None, backend=None, data_distribution=None, budget=None,
+                                       template_id="teacher-assisted-lora", base_overrides=None,
+                                       overrides=None, version=None, model_ref=None, data_refs=None,
+                                       run_id=None, edited_overrides=None, prior_preflight_digest=None,
+                                       run_preflight=False, _extra=None):
+    from ..contracts.advisor import (
+        apply_parameter_suggestion, apply_parameter_suggestions, verify_applied_preflight,
+        describe_parameter_advisor,
+    )
+    _t06b_reject_extra(_extra or {})
+    service.store.project(project_id)
+    require(accepted is True, "explicit user acceptance (accepted=True) is required; suggestions never auto-apply")
+    require(type(run_preflight) is bool, "run_preflight must be a bool")
+    if advice is not None:
+        require(isinstance(advice, dict), "advice must be an object when supplied")
+        inner_digest = advice.get("advice_digest")
+        if advice_digest is None:
+            advice_digest = inner_digest
+        elif inner_digest is not None:
+            require(inner_digest == advice_digest, "conflicting advice_digest and advice.advice_digest")
+    require(isinstance(advice_digest, str) and _is_hex64(advice_digest),
+            "a valid 64-hex advice_digest from prior parameter advice is required")
+
+    # Build replay kwargs from server-validated context only (never client advice suggestions/sources).
+    if advice_context is not None:
+        require(isinstance(advice_context, dict), "advice_context must be an object")
+        bad_ctx = sorted(str(k) for k in set(advice_context) - _T06B_REPLAY_ALLOWED)
+        require(not bad_ctx, "forbidden or unknown advice_context fields: " + ", ".join(bad_ctx))
+        ctx_conditions = advice_context.get("conditions")
+        require(isinstance(ctx_conditions, dict), "advice_context requires conditions")
+        ctx_proposal = advice_context.get("proposal")
+        ctx = dict(advice_context, conditions=ctx_conditions, proposal=ctx_proposal)
+        loaded_items, records, trusted, load_summary = _t06b_load_project_evidence(service, project_id)
+        q = _t06b_resolve_conditions(
+            loaded_items, conditions=ctx_conditions, model=None, directions=None, backend=None,
+            data_distribution=None, budget=None, run_id=None)
+        canonical_proposal, replay_extra = _t06b_prepare_proposal(
+            service, project_id, proposal=ctx.get("proposal"),
+            template_id=ctx.get("template_id") or "teacher-assisted-lora",
+            base_overrides=ctx.get("base_overrides"), overrides=ctx.get("overrides"),
+            version=ctx.get("version"), model_ref=ctx.get("model_ref"), data_refs=ctx.get("data_refs"))
+        replay_kwargs = {"conditions": q, "proposal": canonical_proposal}
+        # Preserve goal-proposal extras deterministically from validated context only.
+        if "snapshot_digest" not in canonical_proposal and "snapshot" not in canonical_proposal:
+            for k in ("template_id", "base_overrides", "overrides", "version", "model_ref", "data_refs"):
+                if ctx.get(k) is not None:
+                    replay_kwargs[k] = replay_extra.get(k, ctx.get(k))
+        # If caller also supplies explicit proposal/conditions alongside advice_context,
+        # they must agree (never silently ignore conflicting caller intent).
+        if proposal is not None:
+            explicit_prop, _ = _t06b_prepare_proposal(
+                service, project_id, proposal=proposal, template_id=template_id,
+                base_overrides=base_overrides, overrides=overrides, version=version,
+                model_ref=model_ref, data_refs=data_refs)
+            require(canonical(explicit_prop) == canonical(canonical_proposal),
+                    "explicit proposal conflicts with advice_context proposal")
+        if conditions is not None or model is not None or directions is not None or backend is not None or data_distribution is not None or budget is not None:
+            q_explicit = _t06b_resolve_conditions(
+                loaded_items, conditions=conditions, model=model, directions=directions, backend=backend,
+                data_distribution=data_distribution, budget=budget, run_id=run_id)
+            require(q_explicit == q, "explicit conditions conflict with advice_context conditions")
+        from ..contracts.advisor import advise_parameters
+        current_advice = advise_parameters(**replay_kwargs, structured_records=records,
+                                           trusted_receipts=trusted, allow_synthetic_fixtures=False)
+    else:
+        loaded_items, records, trusted, load_summary = _t06b_load_project_evidence(service, project_id)
+        current_advice, replay_kwargs = _t06b_build_advice(
+            service, project_id, loaded_items=loaded_items, records=records, trusted=trusted,
+            conditions=conditions, model=model, directions=directions, backend=backend,
+            data_distribution=data_distribution, budget=budget, proposal=proposal, template_id=template_id,
+            base_overrides=base_overrides, overrides=overrides, version=version, model_ref=model_ref,
+            data_refs=data_refs, run_id=run_id)
+
+    if current_advice["advice_digest"] != advice_digest:
+        raise StateConflict("advice_digest does not match current persisted evidence and proposal; re-run parameter advice")
+
+    sids = []
+    if suggestion_ids is not None:
+        require(isinstance(suggestion_ids, (list, tuple)), "suggestion_ids must be a list of strings")
+        for sid in suggestion_ids:
+            require(isinstance(sid, str) and bool(sid.strip()), "suggestion_ids entries must be non-empty strings")
+            if sid not in sids:
+                sids.append(sid)
+    if suggestion_id is not None:
+        require(isinstance(suggestion_id, str) and bool(suggestion_id.strip()),
+                "suggestion_id must be a non-empty string")
+        if suggestion_id not in sids:
+            sids.append(suggestion_id)
+    require(bool(sids), "explicit non-empty suggestion_ids selection is required; never auto-applied")
+    require(current_advice["state"] == "SUGGESTED" and bool(current_advice["suggestions"]),
+            "parameter advice state is UNKNOWN (preset retained); no numeric suggestion may be applied")
+
+    edited = {} if edited_overrides is None else edited_overrides
+    require(isinstance(edited, dict), "edited_overrides must be an object or None")
+    editable_names = list(describe_parameter_advisor()["editable_parameters"])
+    selected_items = [s for s in current_advice["suggestions"] if s["suggestion_id"] in sids]
+    require(len(selected_items) == len(sids), "unknown suggestion_id for this server-recomputed advice report")
+    selected_fields = {s["field"] for s in selected_items}
+    for f, v in edited.items():
+        require(f in editable_names, f"edited field {f!r} is not a T01 editable parameter")
+        require(f in selected_fields, f"edited field {f!r} must belong to a selected suggestion")
+        require(type(v) in (int, float), f"edited_overrides.{f} must be a number")
+
+    apply_advice = loads(canonical(current_advice).decode("utf-8"))
+    user_edited_fields = []
+    if edited:
+        for item in apply_advice["suggestions"]:
+            f = item.get("field")
+            if item.get("suggestion_id") in sids and f in edited:
+                nv = edited[f]
+                if nv != item["value"]:
+                    item["value"] = nv
+                    item["suggested_value"] = nv
+                    item["overrides"] = {f: nv}
+                    item["explanation"] = str(item.get("explanation", "")) + " Value explicitly edited by user before apply."
+                    user_edited_fields.append(f)
+        apply_advice["advice_digest"] = digest({k: v for k, v in apply_advice.items() if k != "advice_digest"})
+    user_edited_fields = sorted(set(user_edited_fields))
+
+    prior_pf = None
+    if prior_preflight_digest is not None:
+        require(_is_hex64(prior_preflight_digest), "prior_preflight_digest must be 64-hex")
+        rec = _load_issued_preflight(service, prior_preflight_digest)
+        require(rec.get("project_id") == project_id, "prior preflight belongs to another project")
+        prior_pf = rec["receipt"]
+
+    proposal_arg = replay_kwargs["proposal"]
+    proposal_bytes_before = canonical(proposal_arg)
+    if len(sids) == 1:
+        applied = apply_parameter_suggestion(
+            proposal_arg, apply_advice, sids[0], accepted=True, prior_preflight=prior_pf, project_id=project_id)
+    else:
+        applied = apply_parameter_suggestions(
+            proposal_arg, apply_advice, suggestion_ids=sids, accepted=True,
+            prior_preflight=prior_pf, project_id=project_id)
+    require(canonical(proposal_arg) == proposal_bytes_before, "original proposal bytes were mutated")
+    require(applied["original_proposal_preserved"] is True, "contract did not preserve original proposal")
+
+    fresh_pf, fresh_pf_check = None, None
+    if run_preflight:
+        sk = applied["preflight_request"]["studio_kwargs"]
+        fresh_pf = service.studio_plan_preflight(
+            project_id, sk["template_id"], sk.get("overrides"), version=sk.get("version"),
+            model_ref=sk.get("model_ref"), data_refs=sk.get("data_refs"),
+            expected_snapshot_digest=sk.get("expected_snapshot_digest"))
+        fresh_pf_check = verify_applied_preflight(applied, fresh_pf)
+
+    return _jsonable({
+        **applied,
+        "applied_result": applied,  # intact pure contract receipt (applied_digest self-consistent; applied stays bool True)
+        "project_id": project_id,
+        "advice_digest": advice_digest,  # original reviewed server advice digest
+        "applied_advice_digest": apply_advice["advice_digest"],
+        "server_rederived_advice_digest": current_advice["advice_digest"],
+        "advice_digest_verified": True,
+        "user_edited_fields": user_edited_fields,
+        "proposal": proposal_arg,
+        "proposal_immutable_verified": True,
+        "fresh_preflight": fresh_pf,
+        "fresh_preflight_check": fresh_pf_check,
+        "preflight_instruction": (
+            "Prior preflight is invalidated for this new snapshot. Run service.studio_plan_preflight "
+            "(or POST .../studio/plan-preflight with preflight_request.studio_kwargs) for a fresh observation; "
+            "even PLANNABLE never authorizes a run without explicit user run confirmation and admission."
+        ),
+        "client_trusted_receipts_accepted": False,
+        "client_structured_records_accepted": False,
+        "auto_executed": False, "auto_execute": False, "runnable": False,
+        "training_authorized": False, "training_admission_granted": False,
+        "fresh_preflight_required": True, "requires_fresh_preflight": True,
+    })
 
 
 if __name__ == "__main__":

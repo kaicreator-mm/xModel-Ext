@@ -87,6 +87,51 @@ export type StudioPlanPreflight={
   reasons?:unknown;snapshot_digest?:string;template_id?:string;version?:string;
 };
 export type StudioPreflightInput={template_id:string;version?:string;overrides:Record<string,unknown>;model_ref?:unknown;data_refs?:unknown;expected_snapshot_digest:string};
+export type StudioParameterAdviceInput={
+  template_id?:string;version?:string;overrides?:Record<string,unknown>;base_overrides?:Record<string,unknown>;
+  model_ref?:unknown;data_refs?:unknown;proposal?:Record<string,unknown>|null;run_id?:string|null;
+  conditions?:Record<string,unknown>|null;model?:Record<string,unknown>|null;directions?:string[]|null;
+  backend?:Record<string,unknown>|null;data_distribution?:Record<string,unknown>|null;budget?:Record<string,unknown>|null;
+};
+export type StudioParameterSuggestion={
+  suggestion_id:string;field:string;parameter:string;value:number;suggested_value:number;current_value:unknown;preset_value:unknown;
+  overrides:Record<string,unknown>;changes_current:true;state:"SUGGESTED";sample_count:number;seed_count:number;
+  sources:Record<string,unknown>[];source:Record<string,unknown>;counterexamples:Record<string,unknown>[];counterexample_count:number;
+  uncertainty:Record<string,unknown>;direction_evidence:Record<string,unknown>;explanation:string;reason_codes:string[];
+  editable:true;runnable:false;training_authorized:false;requires_user_confirmation:true;requires_fresh_preflight:true;
+  [key:string]:unknown;
+};
+export type StudioParameterAdviceReport={
+  scope:"STUDIO_PARAMETER_ADVICE_T06B";project_id:string;template_id:string;state:"SUGGESTED"|"UNKNOWN";status:"SUGGESTED"|"UNKNOWN";
+  suggestions:StudioParameterSuggestion[];parameter_assessments:Record<string,Record<string,unknown>>;
+  conditions:Record<string,unknown>;conditions_digest:string;preset_overrides:Record<string,unknown>;effective_overrides:Record<string,unknown>;
+  keep_preset:boolean;advice_digest:string;uncertainty:Record<string,unknown>;reason_codes:string[];
+  counterexamples:Record<string,unknown>[];risk_notes:Record<string,unknown>[];sources:Record<string,unknown>[];sample_count:number;
+  proposal_snapshot:Record<string,unknown>;advice_context:Record<string,unknown>;
+  service_evidence:Record<string,unknown>&{contains_synthetic_persisted_receipts?:boolean;synthetic_persisted_record_count:number;rejected_receipt_count:number};
+  evidence_disclosure:string;runnable:false;training_authorized:false;training_admission_granted:false;auto_apply:false;auto_execute:false;auto_executed:false;
+  requires_user_confirmation:true;requires_fresh_preflight:true;proposal_mutated:false;original_proposal_preserved:true;
+};
+export type StudioParameterApplyInput={
+  accepted:boolean;suggestion_ids?:string[];suggestion_id?:string;advice_digest?:string;advice?:Record<string,unknown>;
+  advice_context?:Record<string,unknown>;edited_overrides?:Record<string,unknown>;prior_preflight_digest?:string|null;
+  run_preflight?:boolean;
+  proposal?:Record<string,unknown>|null;conditions?:Record<string,unknown>|null;template_id?:string;
+  overrides?:Record<string,unknown>;version?:string;model_ref?:unknown;data_refs?:unknown;run_id?:string|null;
+};
+export type StudioParameterApplyResult={
+  scope:"STUDIO_PARAMETER_SUGGESTION_APPLY_T06B";project_id:string;applied:true;accepted_by_user:true;
+  applied_suggestion_ids:string[];applied_overrides:Record<string,unknown>;overrides:Record<string,unknown>;
+  plan:Record<string,unknown>;snapshot:Record<string,unknown>;snapshot_digest:string;new_snapshot_digest:string;
+  previous_snapshot_digest:string|null;previous_proposal_digest:string;advice_digest:string;applied_advice_digest:string;
+  server_rederived_advice_digest:string;advice_digest_verified:true;user_edited_fields:string[];proposal_immutable_verified:true;
+  original_proposal_preserved:true;original_proposal_sha256:string;
+  preflight_request:{kwargs:Record<string,unknown>;studio_kwargs:Record<string,unknown>;fresh_preflight_required:true;[key:string]:unknown};
+  preflight_instruction:string;fresh_preflight:Record<string,unknown>|null;fresh_preflight_check:Record<string,unknown>|null;
+  fresh_preflight_required:true;requires_fresh_preflight:true;preflight_required:true;preflight_performed:false;prior_preflight_reused:false;
+  prior_preflight_invalidated:true;prior_preflight_reusable:false;auto_executed:false;auto_execute:false;execution_started:false;training_started:false;
+  runnable:false;training_authorized:false;training_admission_granted:false;requires_user_confirmation:true;
+};
 export interface ToolClient {
   localDevPlan(project:string,input:LocalDevInput):Promise<LocalDevPlan>;
   localDevRun(project:string,input:LocalDevInput,planId:string,key:string):Promise<Run>;
@@ -101,6 +146,8 @@ export interface ToolClient {
   studioTemplates(project:string):Promise<StudioTemplateList>;
   studioResolveTemplate(project:string,input:StudioResolveInput):Promise<StudioTemplateResolution>;
   studioPlanPreflight(project:string,input:StudioPreflightInput):Promise<StudioPlanPreflight>;
+  studioParameterAdvice(project:string,input:StudioParameterAdviceInput):Promise<StudioParameterAdviceReport>;
+  studioApplyParameterSuggestion(project:string,input:StudioParameterApplyInput):Promise<StudioParameterApplyResult>;
   studioExperience(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   experienceLibrary(project:string,outcome?:string):Promise<Record<string,unknown>>;
   methodCatalog(project:string):Promise<Record<string,unknown>>;
@@ -282,6 +329,67 @@ export function parseStudioPlanPreflight(x:unknown,input?:{template_id?:string;v
     throw Error("Studio 计划预检快照摘要已过期（与当前解析快照不符）");
   return r as unknown as StudioPlanPreflight;
 }
+const isHex64=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{64}$/.test(v);
+function assertAdvisorNoAuthority(r:Record<string,unknown>,label:string){
+  if(r.runnable!==false||r.training_authorized!==false||r.training_admission_granted!==false)
+    throw Error(label+"安全范围无效：runnable、training_authorized、training_admission_granted 必须全部为 false");
+  assertStudioProject(r,typeof r.project_id==="string"?r.project_id:undefined,label);
+}
+export function parseStudioParameterAdvice(x:unknown,projectId?:string):StudioParameterAdviceReport{
+  const r=record(x);
+  if(r.scope!=="STUDIO_PARAMETER_ADVICE_T06B")
+    throw Error("参数建议范围无效（期望 scope=STUDIO_PARAMETER_ADVICE_T06B）");
+  assertAdvisorNoAuthority(r,"参数建议");
+  assertStudioProject(r,projectId,"参数建议",r.proposal_snapshot);
+  if(r.project_id!==undefined&&(!str(projectId)||r.project_id!==projectId))
+    throw Error("参数建议 project_id 与当前项目不符");
+  if(r.auto_apply!==false||r.auto_execute!==false||r.auto_executed!==false||r.proposal_mutated!==false||
+    r.original_proposal_preserved!==true||r.requires_user_confirmation!==true||r.requires_fresh_preflight!==true||
+    r.keep_preset!==(r.state!=="SUGGESTED"))
+    throw Error("参数建议包含伪造自动执行/自动采纳声明或缺少用户确认约束");
+  if((r.state!=="SUGGESTED"&&r.state!=="UNKNOWN")||r.status!==r.state||!isHex64(r.advice_digest)||
+    !obj(r.parameter_assessments)||!obj(r.conditions)||!obj(r.preset_overrides)||!obj(r.effective_overrides)||
+    !obj(r.uncertainty)||!Array.isArray(r.reason_codes)||!Array.isArray(r.counterexamples)||!Array.isArray(r.risk_notes)||
+    !Array.isArray(r.sources)||typeof r.sample_count!=="number"||
+    !obj(r.proposal_snapshot)||!obj(r.advice_context)||!obj(r.service_evidence)||typeof r.evidence_disclosure!=="string"||
+    typeof r.client_trusted_receipts_accepted!=="boolean"||r.client_trusted_receipts_accepted!==false||
+    r.client_structured_records_accepted!==false)
+    throw Error("参数建议格式无效或接受了客户端证据");
+  if(!Array.isArray(r.suggestions))throw Error("参数建议 suggestions 必须是数组");
+  if((r.state==="SUGGESTED")!==(r.suggestions.length>0))throw Error("参数建议 state 与 suggestions 非空状态不一致（UNKNOWN 必须保留预设）");
+  for(const s of r.suggestions){
+    if(!obj(s)||!isHex64(s.suggestion_id)||typeof s.field!=="string"||typeof s.value!=="number"||!Number.isFinite(s.value)||
+      s.state!=="SUGGESTED"||s.changes_current!==true||typeof s.sample_count!=="number"||s.sample_count<1||
+      !Array.isArray(s.sources)||s.sources.length<1||!Array.isArray(s.counterexamples)||!obj(s.uncertainty)||
+      s.editable!==true||s.runnable!==false||s.training_authorized!==false||!obj(s.source)||s.source.origin!=="LOCAL")
+      throw Error("参数建议项缺少有效来源/样本数/不确定性或携带伪造授权状态");
+  }
+  return r as unknown as StudioParameterAdviceReport;
+}
+export function parseStudioParameterApply(x:unknown,projectId?:string,input?:StudioParameterApplyInput):StudioParameterApplyResult{
+  const r=record(x);
+  if(r.scope!=="STUDIO_PARAMETER_SUGGESTION_APPLY_T06B")
+    throw Error("参数建议应用范围无效（期望 scope=STUDIO_PARAMETER_SUGGESTION_APPLY_T06B）");
+  assertAdvisorNoAuthority(r,"参数建议应用");
+  assertStudioProject(r,projectId,"参数建议应用");
+  if(r.project_id!==projectId)
+    throw Error("参数建议应用 project_id 与当前项目不符");
+  if(r.applied!==true||r.accepted_by_user!==true||r.original_proposal_preserved!==true||r.proposal_immutable_verified!==true||
+    r.advice_digest_verified!==true||r.fresh_preflight_required!==true||r.requires_fresh_preflight!==true||
+    r.prior_preflight_reused!==false||r.prior_preflight_invalidated!==true||r.prior_preflight_reusable!==false||
+    r.auto_executed!==false||r.auto_execute!==false||r.execution_started!==false||r.training_started!==false||
+    r.requires_user_confirmation!==true)
+    throw Error("参数建议应用返回了伪造的执行/复用旧预检声明");
+  if(!isHex64(r.snapshot_digest)||!obj(r.snapshot)||!obj(r.plan)||
+    r.snapshot.snapshot_digest!==r.snapshot_digest||r.new_snapshot_digest!==r.snapshot_digest||
+    r.previous_proposal_digest===r.snapshot_digest||
+    (r.previous_snapshot_digest!==null&&r.previous_snapshot_digest===r.snapshot_digest)||
+    !isHex64(r.advice_digest)||!isHex64(r.applied_advice_digest)||!isHex64(r.server_rederived_advice_digest)||
+    !obj(r.preflight_request)||!Array.isArray(r.applied_suggestion_ids)||r.applied_suggestion_ids.length<1)
+    throw Error("参数建议应用未返回绑定新参数的新快照摘要或缺少 preflight_request");
+  if(input?.accepted!==undefined&&input.accepted!==true)throw Error("参数建议应用必须显式用户确认 accepted=true");
+  return r as unknown as StudioParameterApplyResult;
+}
 export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
   async function request(path:string,body?:unknown):Promise<unknown>{
     const response=await fetcher("/api/v1"+path,body===undefined?{headers:{Accept:"application/json"}}:
@@ -355,6 +463,18 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
       if(!str(id)||!obj(input)||!str(input.template_id)||!obj(input.overrides)||!str(input.expected_snapshot_digest))throw Error("Studio 计划预检请求无效");
       const body={template_id:input.template_id,version:input.version??null,overrides:input.overrides,model_ref:input.model_ref??null,data_refs:input.data_refs??null,expected_snapshot_digest:input.expected_snapshot_digest};
       return parseStudioPlanPreflight(await request(project(id)+"/studio/plan-preflight",body),{template_id:input.template_id,...(input.version?{version:input.version}:{}) ,expected_snapshot_digest:input.expected_snapshot_digest},id);
+    },
+    studioParameterAdvice:async(id,input={})=>{
+      if(!str(id)||!obj(input))throw Error("参数建议请求无效");
+      const forbidden=["trusted_receipts","structured_records","allow_synthetic_fixtures","runnable","training_authorized","training_admission_granted","run_authorized","execution_authorized","auto_execute","auto_apply"];
+      if(forbidden.some(k=>k in (input as Record<string,unknown>)))throw Error("参数建议请求禁止携带客户端 trusted_receipts / structured_records / 权限或自动执行标志");
+      return parseStudioParameterAdvice(await request(project(id)+"/studio/parameter-advice",input),id);
+    },
+    studioApplyParameterSuggestion:async(id,input)=>{
+      if(!str(id)||!obj(input)||input.accepted!==true)throw Error("应用参数建议必须显式用户确认 accepted=true");
+      const forbidden=["trusted_receipts","structured_records","allow_synthetic_fixtures","runnable","training_authorized","training_admission_granted","run_authorized","execution_authorized","auto_execute","auto_apply"];
+      if(forbidden.some(k=>k in (input as Record<string,unknown>)))throw Error("参数建议应用禁止携带客户端证据或权限标志");
+      return parseStudioParameterApply(await request(project(id)+"/studio/parameter-advice/apply",input),id,input);
     },
     studioExperience:async(id,input)=>{
       const r=record(await request(project(id)+"/studio/experience-advice",input));
@@ -919,6 +1039,7 @@ export interface SixDirectionComparisonResult{
   evaluation_status:"UNEVALUATED"|"PARTIAL"|"EVALUATED";
   regressed_directions:string[];regressed_directions_vs_base:string[];
   training_balance:Record<string,unknown>;training_balance_status:string;status_flags:string[];
+  planned_schedule_balance?:Record<string,unknown>;planned_schedule_balance_status?:string;
   pairs:Record<string,{quality_status:string;coverage_complete:boolean;regressed_directions:string[];[k:string]:unknown}>;
   migration:{
     x_language:string;
@@ -1095,6 +1216,14 @@ export function parseSixDirectionComparison(x:unknown,opts?:{projectId?:string;d
   if(!obj(r.directions)||!obj(r.pairs)||!obj(r.migration)||!obj(r.resources_summary)||
      !obj(r.retention)||!obj(r.second_x)||!obj(r.arms)||!obj(r.execution))
     throw Error("六方向比较结构不完整");
+  if(!["BALANCED","UNBALANCED","MISSING_DIRECTION","UNKNOWN_TOKENS","NOT_ASSESSED"].includes(String(r.training_balance_status))||
+     !obj(r.training_balance)||r.training_balance.state!==r.training_balance_status)
+    throw Error("实际训练均衡状态必须显式且与 training_balance.state 一致（从未训练报告只能 NOT_ASSESSED）");
+  if(r.synthetic_contract_only===true&&r.training_balance_status==="BALANCED")
+    throw Error("契约/合成比较不得将实际训练混合标为 BALANCED（计划均衡须单独标注）");
+  if(r.training_balance_status==="BALANCED"&&
+     (typeof r.training_balance.basis!=="string"||!String(r.training_balance.basis).startsWith("ACTUAL_RECEIPT")))
+    throw Error("actual training_balance=BALANCED 必须来自实际回执审计而非计划调度");
   for(const arm of ["base","zh_my_specialist","trilingual_candidate"]){
     const a=(r.arms as Record<string,unknown>)[arm];
     if(!obj(a)||typeof a.present!=="boolean"||(a.model_digest!==null&&!hex64(a.model_digest)))

@@ -301,6 +301,52 @@ class StudioPlanPreflightInput(StudioTemplateResolveInput):
     expected_snapshot_digest:str=Field(min_length=64,max_length=64)
 
 
+class StudioParameterAdviceInput(StrictBody):
+    # Conditions/proposal/baseline context only. StrictBody forbids client trusted_receipts,
+    # structured_records, allow_synthetic_fixtures and all authority flags (HTTP 422).
+    template_id:str=Field(default="teacher-assisted-lora",min_length=1,max_length=128)
+    version:str|None=Field(default=None,min_length=1,max_length=64)
+    overrides:dict[str,Any]|None=None
+    base_overrides:dict[str,Any]|None=None
+    model_ref:Any=None
+    data_refs:Any=None
+    proposal:dict[str,Any]|None=None
+    run_id:str|None=Field(default=None,min_length=1,max_length=128)
+    conditions:dict[str,Any]|None=None
+    model:dict[str,Any]|None=None
+    directions:list[str]|None=Field(default=None,min_length=1,max_length=8)
+    backend:dict[str,Any]|None=None
+    data_distribution:dict[str,Any]|None=None
+    budget:dict[str,Any]|None=None
+
+
+class StudioParameterAdviceApplyInput(StrictBody):
+    accepted:bool=Field(default=False,strict=True)
+    suggestion_ids:list[str]|None=Field(default=None,min_length=1,max_length=3)
+    suggestion_id:str|None=Field(default=None,min_length=1,max_length=64)
+    advice_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    advice:dict[str,Any]|None=None
+    advice_context:dict[str,Any]|None=None
+    edited_overrides:dict[str,Any]|None=None
+    prior_preflight_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    run_preflight:bool=Field(default=False,strict=True)
+    # Same replay context fields so callers without advice_context can still bind re-derivation.
+    template_id:str=Field(default="teacher-assisted-lora",min_length=1,max_length=128)
+    version:str|None=Field(default=None,min_length=1,max_length=64)
+    overrides:dict[str,Any]|None=None
+    base_overrides:dict[str,Any]|None=None
+    model_ref:Any=None
+    data_refs:Any=None
+    proposal:dict[str,Any]|None=None
+    run_id:str|None=Field(default=None,min_length=1,max_length=128)
+    conditions:dict[str,Any]|None=None
+    model:dict[str,Any]|None=None
+    directions:list[str]|None=Field(default=None,min_length=1,max_length=8)
+    backend:dict[str,Any]|None=None
+    data_distribution:dict[str,Any]|None=None
+    budget:dict[str,Any]|None=None
+
+
 class RunPlanPreflightInput(StrictBody):
     kind:str=Field(default="fixture",min_length=1,max_length=32)
     template_id:str=Field(default="teacher-assisted-lora",min_length=1,max_length=128)
@@ -521,6 +567,16 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.studio_plan_preflight(project_id,body.template_id,body.overrides,
                                              version=body.version,model_ref=body.model_ref,data_refs=body.data_refs,
                                              expected_snapshot_digest=body.expected_snapshot_digest)
+
+    # R4.5 T06B evidence-bounded parameter advice & explicit-acceptance apply.
+    # Project-scoped; evidence and trusted_receipts come only from server persisted receipts.
+    @app.post("/api/v1/projects/{project_id}/studio/parameter-advice")
+    def studio_parameter_advice(project_id:str,body:StudioParameterAdviceInput):
+        return service.studio_parameter_advice(project_id,**body.model_dump())
+
+    @app.post("/api/v1/projects/{project_id}/studio/parameter-advice/apply")
+    def studio_parameter_advice_apply(project_id:str,body:StudioParameterAdviceApplyInput):
+        return service.studio_parameter_suggestion_apply(project_id,**body.model_dump())
     @app.get("/api/v1/projects/{project_id}/dataset-factory/methods")
     def factory_methods(project_id:str):return service.data_factory_methods(project_id)
     @app.post("/api/v1/projects/{project_id}/dataset-factory/import")

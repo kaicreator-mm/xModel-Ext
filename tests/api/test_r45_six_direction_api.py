@@ -268,6 +268,15 @@ class SixDirectionApiTests(unittest.TestCase):
         self.assertEqual(set(comp["directions"]), set(c.directions))
         self.assertTrue(comp["coverage_complete"])
         self.assertEqual(comp["quality_status"], "POSITIVE")  # measured metric comparison vs specialist
+        # F1: never-trained comparison actual training_balance must be NOT_ASSESSED; planned balance separately labeled.
+        self.assertEqual(comp["training_balance_status"], "NOT_ASSESSED")
+        self.assertEqual(comp["training_balance"]["state"], "NOT_ASSESSED")
+        self.assertIn("ACTUAL_TRAINING_BALANCE_NOT_ASSESSED", comp["status_flags"])
+        self.assertIn("planned_schedule_balance_status", comp)
+        self.assertIn(comp["planned_schedule_balance_status"],
+                      ("BALANCED", "UNBALANCED", "MISSING_DIRECTION", "UNKNOWN_TOKENS"))
+        self.assertEqual(comp["planned_schedule_balance"]["state"], comp["planned_schedule_balance_status"])
+        self.assertEqual(comp["authenticity_basis"], "DECLARED_RECEIPT_VERIFICATION_NOT_AUTHENTICATED")
         self.assertFalse(comp["budget_matched"])
         self.assertFalse(comp["pairs"]["candidate_vs_specialist"]["development_gate"]["passed"])
         self.assertTrue(comp["synthetic_contract_only"])
@@ -336,6 +345,7 @@ class SixDirectionApiTests(unittest.TestCase):
         self.assertTrue(j["pairs"]["candidate_vs_specialist"]["one_direction_regression"])
         self.assertEqual(j["quality_status"], "MIXED")
         self.assertTrue(j["coverage_complete"])
+        self.assertEqual(j["training_balance_status"], "NOT_ASSESSED")
         self.assertTrue(j["directions"]["en-my"]["regressed"])
         self.assertFalse(j["directions"]["zh-my"]["regressed"])
         # server used severe_labels=None -> PENDING_REVIEW never fabricated REVIEWED.
@@ -387,6 +397,9 @@ class SixDirectionApiTests(unittest.TestCase):
         self.assertNotEqual(comp["quality_status"], "POSITIVE")
         self.assertIn("MISSING_DIRECTION", comp["status_flags"])
         self.assertEqual(comp["feedback"]["state"], "HOLD")
+        # Planned missing direction is separately labeled; actual comparison training balance stays NOT_ASSESSED.
+        self.assertEqual(comp["training_balance_status"], "NOT_ASSESSED")
+        self.assertEqual(comp["planned_schedule_balance_status"], "MISSING_DIRECTION")
 
     def test_unbalanced_weights_and_strict_validation_and_sealed_and_cross_project(self):
         bdir = self.assets / "u-bundle"
