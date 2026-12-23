@@ -415,8 +415,13 @@ try {
     await step("07b-corrupt-archived-artifact-reload-refused");
 
     // ------------------------------------------------------------------
-    // Cancel + retry path on a second run.
+    // Cancel + retry path on a second run. A browser reload deliberately clears
+    // preflight/confirmation, so establish them again before submitting.
     // ------------------------------------------------------------------
+    const pfSecond = await clickJson("运行计划预检", "/runs/plan-preflight", "POST", 180000);
+    assert.equal(pfSecond.status, 200, JSON.stringify(pfSecond.body));
+    assert.equal(pfSecond.body.state, "PLANNABLE");
+    await page.getByRole("checkbox", {name: "确认提交当前候选运行计划", exact: true}).check();
     const sub2 = await submitNewRunAndGetId("新请求键提交新运行");
     const run2 = sub2.body.run_id;
     assert.notEqual(run2, firstRunId);
