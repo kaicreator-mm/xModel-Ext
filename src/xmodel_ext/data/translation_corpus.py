@@ -562,6 +562,13 @@ def directional_typed_candidate(projection, *, contract, project, namespace, sna
                 "direction %s: speaker roles/dialogue mapping require a role-aware consumer" % direction)
     if snapshot is not None:
         _verify_mapping_against_snapshot(projection, mapping_list, snapshot)
+        expected_proj = project_candidates(snapshot, family_namespace=projection.family_namespace,
+                                           source_language=projection.source_language,
+                                           target_language=projection.target_language)
+        require({r["id"]: canonical(r).decode() for r in projection.rows}
+                == {r["id"]: canonical(r).decode() for r in expected_proj.rows}
+                and mapping_digest(projection.mapping_json) == mapping_digest(expected_proj.mapping_json),
+                "projection rows/mapping do not match complete checked canonical snapshot projection")
 
     rows = []
     for row in projection.rows:
@@ -651,12 +658,26 @@ def verify_directional_candidate(asset, *, contract, mapping, snapshot=None,
                                                  "mt_family": r["group"]})],
                 "candidate ancestor family binding mismatch")
     if snapshot is not None:
+        require(isinstance(snapshot, CorpusSnapshot) and snapshot.file_sha256 == asset.source_digest,
+                "candidate asset source_digest does not match bound snapshot")
         plain_rows = [{k: r[k] for k in r if k != "ancestor_families"} for r in rows]
+        require(all(r["origin"] == "mt-corpus-v1:" + snapshot.file_sha256 for r in plain_rows),
+                "candidate row origin does not match bound snapshot")
         proj = CandidateProjection(snapshot.file_sha256, family_namespace or "unscoped",
                                    src, tgt,
                                    tuple(canonical(r).decode() for r in plain_rows),
                                    tuple(canonical(e).decode() for e in mapping_list))
         _verify_mapping_against_snapshot(proj, mapping_list, snapshot)
+        if family_namespace is not None:
+            expected_proj = project_candidates(snapshot, family_namespace=family_namespace,
+                                               source_language=src, target_language=tgt)
+            require({r["id"]: canonical(r).decode() for r in plain_rows}
+                    == {r["id"]: canonical(r).decode() for r in expected_proj.rows}
+                    and mapping_digest(mapping_list) == mapping_digest(expected_proj.mapping_json)
+                    and asset.operation_digest == digest({
+                        "method": "mt_corpus_v1_directional_projection",
+                        "projection_id": expected_proj.manifest["projection_id"]}),
+                    "candidate does not match complete checked canonical snapshot projection")
     body = {"schema": "xmodel-ext-directional-candidate-verification-v1",
             "scope": "DIRECTIONAL_CANDIDATE_VERIFICATION", "project": asset.project,
             "namespace": asset.namespace, "role": "FIT", "direction": direction,
@@ -761,6 +782,9 @@ class DirectionCandidateSet:
                 "mapping_digest": mapping_digest(mapping),
                 "rows_count": len(rows), "semantic_count": len(sem_ids),
                 "family_count": len(fam_ids) if rows else 0,
+                "family_count_basis": "mapping_family_id",
+                "mapping_family_id_count": len(fam_ids) if rows else 0,
+                "scenario_group_count": len({r["group"] for r in rows}),
                 "available": text_supported and bool(rows),
                 "projection_available": bool(rows),
                 "text_candidate_supported": text_supported,
@@ -786,7 +810,11 @@ class DirectionCandidateSet:
                        "projection_available": v["projection_available"],
                        "text_candidate_supported": v["text_candidate_supported"],
                        "rows": v["rows_count"], "semantic_count": v["semantic_count"],
-                       "family_count": v["family_count"], "projection_id": v["projection_id"],
+                       "family_count": v["family_count"],
+                       "family_count_basis": "mapping_family_id",
+                       "mapping_family_id_count": v["mapping_family_id_count"],
+                       "scenario_group_count": v["scenario_group_count"],
+                       "projection_id": v["projection_id"],
                        "mapping_digest": v["mapping_digest"], "rows_digest": digest(v["rows"]),
                        "eligible_alignment_status_counts": v["eligible_alignment_status_counts"],
                        "all_alignment_status_counts": v["all_alignment_status_counts"],

@@ -31,12 +31,14 @@ from xmodel_ext.contracts.experience import (
     PROVENANCE_SYNTHETIC_FIXTURE,
     STRUCTURED_OUTCOMES,
     build_structured_library,
+    build_trusted_receipt,
     filter_structured_experiences,
     match_structured_experience,
     positive_quality_assessment,
     resolve_experience,
     structured_experience_spec,
     validate_structured_experience,
+    verify_structured_source,
 )
 from xmodel_ext.contracts.studio import describe_template, plan_goal, resolve_template
 
@@ -390,13 +392,21 @@ class R45AdvisorScenarioTests(_T06BContractTestCase):
         self.assertEqual(report["preset_overrides"], {})
         self.assert_never_authorizes(report)
 
-        # Genuine LOCAL_RUN provenance records work without fixture opt-in and are not marked synthetic.
-        local_recs = [dict(r, provenance=PROVENANCE_LOCAL_RUN) for r in
-                      [make_record(seed=s, parameters=good) for s in (201, 202)]]
-        real_report = advise_parameters(c, structured_records=local_recs)
+        # Genuine LOCAL_RUN records require trusted receipt cross-verification by default.
+        local_recs = [make_record(seed=s, parameters=good, provenance=PROVENANCE_LOCAL_RUN,
+                                  run_id=f"local-run-{s}") for s in (201, 202)]
+        raw_only = advise_parameters(c, structured_records=local_recs)
+        self.assertEqual(raw_only["state"], "UNKNOWN")
+        self.assertEqual(raw_only["suggestions"], [])
+        self.assertIn("UNVERIFIED_LOCAL_SOURCE_EXCLUDED", raw_only["reason_codes"])
+        self.assert_never_authorizes(raw_only)
+
+        trusted = [build_trusted_receipt(r) for r in local_recs]
+        real_report = advise_parameters(c, structured_records=local_recs, trusted_receipts=trusted)
         self.assertEqual(real_report["state"], "SUGGESTED")
         self.assertIs(real_report["synthetic_fixture_evidence"], False)
         self.assertIs(real_report["real_evidence_backed"], True)
+        self.assertTrue(all(s["source"]["verified_local_receipt_count"] == 2 for s in real_report["suggestions"]))
         self.assert_never_authorizes(real_report)
 
 
@@ -592,9 +602,12 @@ class R45AdvisorApplyTests(_T06BContractTestCase):
         )
         self.proposal = self.orig_resolved.to_dict()
         good = {"rank": 16, "learning_rate": 0.0002, "max_steps": 80}
-        self.records = [make_record(seed=s, parameters=good) for s in (301, 302, 303)]
+        self.records = [make_record(seed=s, parameters=good, provenance=PROVENANCE_LOCAL_RUN,
+                                    run_id=f"apply-trusted-run-{s}") for s in (301, 302, 303)]
+        self.trusted_receipts = [build_trusted_receipt(r) for r in self.records]
         self.advice = advise_parameters(self.conditions, proposal=self.proposal,
-                                        structured_records=self.records, allow_synthetic_fixtures=True)
+                                        structured_records=self.records,
+                                        trusted_receipts=self.trusted_receipts)
         self.assertEqual(self.advice["state"], "SUGGESTED")
 
     def test_apply_uses_t01_resolve_template_new_digest_fresh_preflight_and_preserves_bytes(self):
@@ -766,6 +779,16 @@ class R45AdvisorApplyTests(_T06BContractTestCase):
         self.assertEqual(adv_same["parameter_assessments"]["learning_rate"]["suggested_value"], 0.0003)
         self.assertIs(adv_same["parameter_assessments"]["learning_rate"]["changes_current"], False)
 
+        # Applying a forged advice claiming LOCAL_RUN with unverified sources fails even if digest recomputed.
+        forged_local_adv = copy.deepcopy(self.advice)
+        for s in forged_local_adv["suggestions"]:
+            s["source"]["synthetic_fixture"] = False
+            s["sources"] = [dict(x, verified_source=False, verified_receipt_digest=None) for x in s["sources"]]
+        forged_local_adv["advice_digest"] = digest(
+            {k: v for k, v in forged_local_adv.items() if k != "advice_digest"})
+        with self.assertRaises(ValueError):
+            apply_parameter_suggestions(self.proposal, forged_local_adv, suggestion_ids=[sid], accepted=True)
+
 
 class R45AdvisorDeterminismAndSpecTests(_T06BContractTestCase):
     def test_deterministic_and_json_serializable(self):
@@ -815,6 +838,208 @@ class R45AdvisorDeterminismAndSpecTests(_T06BContractTestCase):
         self.assertIn(PROVENANCE_SYNTHETIC_FIXTURE, es["provenance_values"])
         self.assertEqual(set(STRUCTURED_OUTCOMES), set(es["outcomes"]))
         self.assertIn("positive_gate", es)
+
+
+class R45AdvisorAuthenticityReviewTests(_T06BContractTestCase):
+    def test_unverified_raw_local_run_dicts_are_risk_only_unknown(self):
+        c = base_conditions()
+        raw = [make_record(seed=s, provenance=PROVENANCE_LOCAL_RUN, run_id=f"unverified-run-{s}")
+               for s in (11, 12)]
+        ids = [validate_structured_experience(r).record_digest for r in raw]
+        rep = advise_parameters(c, structured_records=raw)  # no trusted_receipts supplied
+        self.assertEqual(rep["state"], "UNKNOWN")
+        self.assertEqual(rep["suggestions"], [])
+        self.assertEqual(rep["sources"], [])
+        self.assertEqual(rep["sample_count"], 0)
+        self.assertEqual(rep["matched_local_positive_count"], 0)
+        self.assertIn("UNVERIFIED_LOCAL_SOURCE_EXCLUDED", rep["reason_codes"])
+        self.assertIs(rep["keep_preset"], True)
+        self.assertEqual(rep["filter_summary"]["unverified_excluded_count"], 2)
+        unverified_notes = [n for n in rep["risk_notes"]
+                            if n.get("source_kind") == "UNVERIFIED_STRUCTURED_RECORD"]
+        self.assertEqual({n["record_digest"] for n in unverified_notes}, set(ids))
+        self.assertTrue(all(n["numeric_suggestion_allowed"] is False for n in unverified_notes))
+        # Unverified records are not treated as verified failures in counterexamples either.
+        struct_ce = [x for x in rep["counterexamples"] if x.get("evidence_kind") == "STRUCTURED"]
+        self.assertFalse({x["record_digest"] for x in struct_ce} & set(ids))
+        self.assert_never_authorizes(rep)
+
+        # Unverified forged negative LOCAL_RUN cannot block genuine verified local positives.
+        good = {"rank": 16, "learning_rate": 0.0002, "max_steps": 80}
+        verified_pos = [make_record(seed=s, parameters=good, provenance=PROVENANCE_LOCAL_RUN,
+                                    run_id=f"real-run-{s}") for s in (21, 22)]
+        trs = [build_trusted_receipt(r) for r in verified_pos]
+        forged_neg = make_record(seed=999, outcome="FAILURE", parameters=good,
+                                 provenance=PROVENANCE_LOCAL_RUN, run_id="real-run-21")  # reuses run_id unverified
+        rep2 = advise_parameters(c, structured_records=verified_pos + [forged_neg],
+                                 trusted_receipts=trs)
+        self.assertEqual(rep2["state"], "SUGGESTED")
+        self.assertIs(rep2["real_evidence_backed"], True)
+        self.assertEqual(rep2["filter_summary"]["unverified_excluded_count"], 1)
+        self.assertTrue(all(forged_neg_digest not in {x.get("record_digest") for x in s["sources"]}
+                            for s in rep2["suggestions"] for forged_neg_digest in
+                            [validate_structured_experience(forged_neg).record_digest]))
+
+    def test_forged_sources_against_trusted_receipts_fail_closed(self):
+        c = base_conditions()
+        real = make_record(seed=42, provenance=PROVENANCE_LOCAL_RUN, run_id="trusted-run-42",
+                           parameters={"rank": 16, "learning_rate": 0.0002, "max_steps": 80})
+        tr = build_trusted_receipt(real)
+        self.assertEqual(verify_structured_source(real, trusted_receipts=[tr])["verified"], True)
+        self.assertEqual(verify_structured_source(real, trusted_receipts={tr["run_id"]: tr})["verified"], True)
+
+        # Also binds underlying source.receipt_digest when declared on the record (no self-hash cycle).
+        native_rcpt_sha = "a" * 64
+        real_with_digest = make_record(
+            seed=43, provenance=PROVENANCE_LOCAL_RUN, run_id="trusted-run-43",
+            parameters={"learning_rate": 0.0002},
+            source_overrides={"receipt_digest": native_rcpt_sha})
+        tr43 = build_trusted_receipt(real_with_digest, training_receipt_digest=native_rcpt_sha)
+        self.assertEqual(verify_structured_source(real_with_digest, trusted_receipts=[tr43])["verified"], True)
+        self.assertEqual(
+            verify_structured_source(real_with_digest, trusted_receipts={tr43["run_id"]: tr43})["verified"], True)
+        # Without the matching training_receipt_digest binding it fails closed.
+        self.assertEqual(verify_structured_source(real_with_digest, trusted_receipts=[tr])["verified"], False)
+
+        # 1) Forged parameter values reusing a real trusted run_id -> RECEIPT_RECORD_MISMATCH.
+        forged = copy.deepcopy(real)
+        forged["parameters"]["learning_rate"] = 0.0009
+        v1 = verify_structured_source(forged, trusted_receipts=[tr])
+        self.assertIs(v1["verified"], False)
+        self.assertIn("RECEIPT_RECORD_MISMATCH", v1["reasons"])
+        r1 = advise_parameters(c, structured_records=[forged], trusted_receipts=[tr])
+        self.assertEqual(r1["state"], "UNKNOWN")
+        self.assertEqual(r1["suggestions"], [])
+
+        # 2) Record claims wrong receipt_digest -> SOURCE_RECEIPT_DIGEST_MISMATCH.
+        wrong_ref = make_record(seed=42, provenance=PROVENANCE_LOCAL_RUN, run_id="trusted-run-42",
+                                source_overrides={"receipt_digest": "f" * 64},
+                                parameters=real["parameters"])
+        v2 = verify_structured_source(wrong_ref, trusted_receipts=[tr])
+        self.assertIs(v2["verified"], False)
+        self.assertIn("SOURCE_RECEIPT_DIGEST_MISMATCH", v2["reasons"])
+
+        # 3) Tampered trusted receipt body with stale receipt_digest seal -> rejected/ignored.
+        bad_tr = copy.deepcopy(tr)
+        bad_tr["record"]["parameters"]["learning_rate"] = 0.0009
+        v3 = verify_structured_source(real, trusted_receipts=[bad_tr])
+        self.assertIs(v3["verified"], False)
+        r3 = advise_parameters(c, structured_records=[real], trusted_receipts=[bad_tr])
+        self.assertEqual(r3["suggestions"], [])
+        self.assertEqual(r3["state"], "UNKNOWN")
+
+        # 4) Ambiguous trusted receipts sharing run_id but sealing different records.
+        other = make_record(seed=99, provenance=PROVENANCE_LOCAL_RUN, run_id="trusted-run-42",
+                            parameters={"rank": 32, "learning_rate": 0.0002, "max_steps": 80})
+        # other has run_id trusted-run-42 in source -> seal it explicitly with that run_id.
+        tr_other = build_trusted_receipt(other, run_id="trusted-run-42")
+        self.assertEqual(tr_other["run_id"], tr["run_id"])
+        v4 = verify_structured_source(real, trusted_receipts=[tr, tr_other])
+        self.assertIs(v4["verified"], False)
+        self.assertIn("AMBIGUOUS_TRUSTED_RECEIPT", v4["reasons"])
+
+        # 5) Missing run_id on LOCAL_RUN fails verification (never counted as a verified run).
+        no_run = make_record(seed=5, provenance=PROVENANCE_LOCAL_RUN,
+                             source_overrides={"run_id": None, "receipt_digest": "e" * 64})
+        v5 = verify_structured_source(no_run, trusted_receipts=[tr])
+        self.assertIs(v5["verified"], False)
+        self.assertIn("SOURCE_RUN_ID_MISSING", v5["reasons"])
+
+        # 6) Synthetic fixture provenance is not accepted as verified LOCAL_RUN.
+        syn = make_record(seed=5, provenance=PROVENANCE_SYNTHETIC_FIXTURE, run_id="trusted-run-42")
+        self.assertIs(verify_structured_source(syn, trusted_receipts=[tr])["verified"], False)
+
+    def test_explicit_retention_and_disputed_required_for_positive(self):
+        c = base_conditions()
+        ok = make_record(seed=7, outcome="POSITIVE")
+        self.assertIs(positive_quality_assessment(ok)["positive"], True)
+
+        mutants = []
+        r = copy.deepcopy(ok)
+        del r["evaluation"]["retention_regressed"]
+        mutants.append((r, "RETENTION_REGRESSED_UNKNOWN"))
+        r = copy.deepcopy(ok)
+        r["evaluation"]["retention_regressed"] = None
+        mutants.append((r, "RETENTION_REGRESSED_UNKNOWN"))
+        r = copy.deepcopy(ok)
+        r["evaluation"]["retention_regressed"] = True
+        mutants.append((r, "RETENTION_REGRESSED"))
+        r = copy.deepcopy(ok)
+        del r["evaluation"]["directions"]["my-zh"]["disputed_count_delta"]
+        mutants.append((r, "DISPUTED_COUNT_DELTA_UNKNOWN@my-zh"))
+        r = copy.deepcopy(ok)
+        r["evaluation"]["directions"]["zh-my"]["disputed_count_delta"] = None
+        mutants.append((r, "DISPUTED_COUNT_DELTA_UNKNOWN@zh-my"))
+        r = copy.deepcopy(ok)
+        r["evaluation"]["directions"]["my-zh"]["disputed_count_delta"] = 2
+        mutants.append((r, "DISPUTED_INCREASED@my-zh"))
+
+        for rec, code in mutants:
+            res = positive_quality_assessment(rec)
+            self.assertIs(res["positive"], False, code)
+            self.assertIn(code, res["reasons"], code)
+            rep = advise_parameters(c, structured_records=[rec], allow_synthetic_fixtures=True)
+            self.assertEqual(rep["state"], "UNKNOWN", code)
+            self.assertEqual(rep["suggestions"], [], code)
+
+    def test_matched_external_negatives_appended_to_per_suggestion_counterexamples(self):
+        c = base_conditions()
+        good = {"rank": 16, "learning_rate": 0.0002}
+        locals_ = [make_record(seed=s, parameters=good, provenance=PROVENANCE_LOCAL_RUN,
+                               run_id=f"loc-pos-{s}") for s in (1, 2)]
+        trs = [build_trusted_receipt(r) for r in locals_]
+        ext_neg = make_record(seed=9, origin="EXTERNAL", provenance=PROVENANCE_EXTERNAL_IMPORT,
+                              outcome="NEGATIVE", parameters={"rank": 32, "learning_rate": 0.0009})
+        ext_digest = validate_structured_experience(ext_neg).record_digest
+
+        rep = advise_parameters(c, structured_records=locals_ + [ext_neg], trusted_receipts=trs)
+        self.assertEqual(rep["state"], "SUGGESTED")
+        self.assertTrue(rep["suggestions"])
+        for s in rep["suggestions"]:
+            ext_ce = [x for x in s["counterexamples"]
+                      if x.get("evidence_kind") == "STRUCTURED_EXTERNAL" and x.get("record_digest") == ext_digest]
+            self.assertTrue(ext_ce, "matched external negative must appear in per-suggestion counterexamples")
+            self.assertTrue(all(x["numeric_suggestion_allowed"] is False for x in ext_ce))
+            self.assertNotIn(ext_digest, {x["record_digest"] for x in s["sources"]})
+        for p in rep["editable_parameters"]:
+            row = rep["parameter_assessments"][p]
+            self.assertTrue(any(x.get("record_digest") == ext_digest for x in row["counterexamples"]))
+
+    def test_missing_run_id_never_counted_as_distinct_run(self):
+        c = base_conditions()
+        r1 = make_record(seed=1, parameters={"learning_rate": 0.0002},
+                         source_overrides={"run_id": None, "receipt_digest": "a" * 64})
+        r2 = make_record(seed=2, parameters={"learning_rate": 0.0002},
+                         source_overrides={"run_id": None, "receipt_digest": "b" * 64})
+        rep = advise_parameters(c, structured_records=[r1, r2], allow_synthetic_fixtures=True)
+        self.assertEqual(rep["state"], "SUGGESTED")
+        s = rep["suggestions"][0]
+        self.assertEqual(s["sample_count"], 2)
+        self.assertEqual(s["distinct_run_count"], 0)
+        self.assertIn("RUN_ID_MISSING_RUN_INDEPENDENCE_UNKNOWN", s["uncertainty"]["reasons"])
+        self.assertTrue(all("run_id" not in src or src["run_id"] is None for src in s["sources"]))
+
+    def test_plain_dict_proposal_id_digest_validated(self):
+        p = plan_goal("translation", ["domain_quality"], available_bytes=10**9)
+        rep = advise_parameters(base_conditions(), proposal=p)
+        self.assertEqual(rep["proposal_digest"], p["proposal_id"])
+
+        for bad in (dict(p, proposal_id="0" * 64), {**p, "domain": "other-domain"}):
+            with self.assertRaises(ValueError):
+                advise_parameters(base_conditions(), proposal=bad)
+
+        # Also on apply path (with tampered proposal_id on an otherwise bound proposal).
+        good = {"learning_rate": 0.0002}
+        local_recs = [make_record(seed=s, parameters=good, provenance=PROVENANCE_LOCAL_RUN,
+                                  run_id=f"pid-run-{s}") for s in (1, 2)]
+        trs = [build_trusted_receipt(r) for r in local_recs]
+        snap = resolve_template(TID).to_dict()
+        adv = advise_parameters(base_conditions(), proposal=snap,
+                                structured_records=local_recs, trusted_receipts=trs)
+        sid = adv["suggestions"][0]["suggestion_id"]
+        fake_with_pid = {**snap, "proposal_id": "0" * 64}
+        with self.assertRaises(ValueError):
+            apply_parameter_suggestion(fake_with_pid, adv, sid, accepted=True)
 
 
 if __name__ == "__main__":

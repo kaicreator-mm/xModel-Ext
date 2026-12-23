@@ -313,6 +313,78 @@ class DirectionalSixScoreTests(unittest.TestCase):
                               controls=TRAIN_CONTROLS, baseline_actual_controls=TRAIN_CONTROLS,
                               candidate_actual_controls=TRAIN_CONTROLS)
 
+    def test_compare_data_arms_binds_all_four_reports_including_retention_to_contract(self):
+        c = DirectionSetContract("my")
+        c_other_ver = DirectionSetContract("my", version="2.0.0")
+        self.assertNotEqual(c.contract_digest, c_other_ver.contract_digest)
+        dirs = list(c.directions)
+        dev_rows = make_rows(dirs, role="DEV_SELECTION", per_dir=2, prefix="dev")
+        ret_rows = [dict(r, group="ret-" + r["group"])
+                    for r in make_rows(dirs, role="RETENTION", per_dir=2, prefix="ret")]
+
+        ref_man, cand_man = "6" * 64, "7" * 64
+        budget = MatchedBudgetPlan(NS, H, ref_man, cand_man, B, H, digest(TRAIN_CONTROLS))
+        bid = record_identity(budget)
+        rt = TrainingReceipt(NS, bid, B, ref_man, REF_ART, 4, 128, 7)
+        ct = TrainingReceipt(NS, bid, B, cand_man, CAND_ART, 4, 128, 7)
+
+        def call(bdev, cdev, bret, cret):
+            return compare_data_arms(
+                budget, rt, ct, bdev, cdev, bret, cret, controls=TRAIN_CONTROLS,
+                baseline_actual_controls=TRAIN_CONTROLS,
+                candidate_actual_controls=TRAIN_CONTROLS, direction_contract=c)
+
+        bdev = run_scoped(dev_rows, complete_outputs(dev_rows), REF_ART, c, role="DEV_SELECTION")
+        cdev = run_scoped(dev_rows, complete_outputs(dev_rows, [t + "尾" for t in [r["target"] for r in dev_rows]]),
+                          CAND_ART, c, role="DEV_SELECTION")
+        bret = run_scoped(ret_rows, complete_outputs(ret_rows), REF_ART, c, role="RETENTION")
+        cret = run_scoped(ret_rows, complete_outputs(ret_rows), CAND_ART, c, role="RETENTION")
+        ok = call(bdev, cdev, bret, cret)
+        self.assertTrue(ok["comparable"])
+
+        # RETENTION pair scored under a DIFFERENT contract (different version/digest) but same
+        # directions/rows: retention-internal _comparable passes, so outer binding must reject.
+        bret_other = run_scoped(ret_rows, complete_outputs(ret_rows), REF_ART, c_other_ver, role="RETENTION")
+        cret_other = run_scoped(ret_rows, complete_outputs(ret_rows), CAND_ART, c_other_ver, role="RETENTION")
+        self.assertEqual(bret_other.receipt.manifest_digest, bret.receipt.manifest_digest)
+        with self.assertRaisesRegex(ValueError, "direction contract mismatch"):
+            call(bdev, cdev, bret_other, cret_other)
+        # Each single position independently mismatched (DEV or RETENTION, baseline or candidate).
+        def retag(scored, digest_val):
+            def m(rep):
+                rep["direction_contract_digest"] = digest_val
+            return resign_score(scored, m)
+
+        other_dig = c_other_ver.contract_digest
+        for label, args in [
+                ("baseline_dev", (retag(bdev, other_dig), cdev, bret, cret)),
+                ("candidate_dev", (bdev, retag(cdev, other_dig), bret, cret)),
+                ("baseline_retention", (bdev, cdev, retag(bret, other_dig), cret)),
+                ("candidate_retention", (bdev, cdev, bret, retag(cret, other_dig)))]:
+            with self.subTest(pos=label), self.assertRaisesRegex(ValueError, "direction contract mismatch"):
+                call(*args)
+
+        # Legacy-unbound RETENTION scores (direction_contract_digest absent) on zh-my/my-zh
+        # rows must also be refused when direction_contract is required.
+        ret_legacy_rows = [r for r in ret_rows if r["direction"] in ("zh-my", "my-zh")]
+        protocol_ret = protocol_for("RETENTION", PROTO_SPEC)
+
+        def legacy_ret(model):
+            return score(manifest_for(ret_legacy_rows), ret_legacy_rows, H, protocol_ret, model,
+                         complete_outputs(ret_legacy_rows), route_digest=H, controls=CONTROLS,
+                         severe_labels=clear_labels(ret_legacy_rows), family_resamples=40)
+
+        bret_leg, cret_leg = legacy_ret(REF_ART), legacy_ret(CAND_ART)
+        self.assertNotIn("direction_contract_digest", bret_leg.report)
+        # Binding check runs before pair comparison; both-sides and single-sided legacy
+        # retention reports must all be rejected.
+        with self.assertRaisesRegex(ValueError, "direction contract mismatch"):
+            call(bdev, cdev, bret_leg, cret_leg)
+        with self.assertRaisesRegex(ValueError, "direction contract mismatch"):
+            call(bdev, cdev, bret_leg, cret)
+        with self.assertRaisesRegex(ValueError, "direction contract mismatch"):
+            call(bdev, cdev, bret, cret_leg)
+
 
 if __name__ == "__main__":
     unittest.main()

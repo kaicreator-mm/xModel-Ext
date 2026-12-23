@@ -14,6 +14,7 @@ from .experience import (
     normalize_advisor_conditions,
     match_structured_experience,
     validate_structured_experience,
+    verify_structured_source,
     structured_experience_spec,
 )
 
@@ -136,6 +137,13 @@ def _unwrap_proposal(proposal):
     require(isinstance(obj, dict), "proposal JSON must be an object")
     require(obj.get("runnable") is not True and obj.get("training_authorized") is not True,
             "proposal with claimed runnable/training_authorized status is not accepted")
+    if obj.get("proposal_id") is not None:
+        require(isinstance(obj["proposal_id"], str) and len(obj["proposal_id"]) == 64
+                and all(c in "0123456789abcdef" for c in obj["proposal_id"]),
+                "proposal_id must be a 64-hex sha256 digest")
+        expected_pid = digest({k: v for k, v in obj.items() if k != "proposal_id"})
+        require(obj["proposal_id"] == expected_pid,
+                "proposal_id does not match digest of proposal body (tampered proposal)")
 
     snap = None
     if isinstance(obj.get("snapshot"), dict) and "snapshot_digest" in obj["snapshot"]:
@@ -282,7 +290,7 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
                       data_distribution=None, budget=None, proposal=None, template_id=None,
                       base_overrides=None, overrides=None, version=None, model_ref=None,
                       data_refs=None, structured_records=None, historical_records=None,
-                      allow_synthetic_fixtures=False):
+                      trusted_receipts=None, allow_synthetic_fixtures=False):
     """Compute evidence-bounded editable parameter suggestions (never auto-applied).
 
     Required structured filter inputs (direct kwargs or one ``conditions`` dict):
@@ -296,15 +304,23 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
     budget match on all query-normalized fields. Seed and parameters are NOT filter
     inputs: they are compared after filtering to detect cross-seed conflicts.
 
+    Authenticity boundary (fail closed):
+      - provenance=LOCAL_RUN records yield numeric support ONLY when verified via
+        verify_structured_source(record, trusted_receipts=...) against unique,
+        digest-sealed trusted receipts bound by exact run_id and canonical
+        record_digest. Raw unverified LOCAL_RUN dicts are risk-only context and
+        excluded from both positive support and failure/conflict pools.
+      - provenance=SYNTHETIC_UNIT_FIXTURE records are ignored unless the caller
+        explicitly passes allow_synthetic_fixtures=True (unit fixtures only), and
+        outputs are prominently marked as synthetic-only, never real recommendations.
+
     Only editable T01 parameters (rank, learning_rate, max_steps for
-    teacher-assisted-lora) are ever suggested. Numeric support requires matching
-    structured LOCAL positive records (origin=LOCAL, outcome=POSITIVE, completed
-    native execution + reload verification, outer budget matched, DEV_SELECTION
-    comparable evaluation, every direction corpus+sentence chrF++ > 0, semantic
-    REVIEWED, no severe/disputed/length-cap increase). Historical Experience rows
-    and EXTERNAL records are risk/counterexample context only. Failures-only,
-    external-only, no-match, cross-seed outcome/value conflicts all fail closed to
-    state="UNKNOWN" with existing preset kept.
+    teacher-assisted-lora) are ever suggested. Positive eligibility also requires
+    explicit non-null retention_regressed=False and explicit disputed_count_delta<=0
+    in every direction (unknown fails closed). Historical Experience text rows and
+    EXTERNAL records only explain risk/counterexamples. No-match, unverified-only,
+    external-only, failures-only and cross-seed conflicts return state="UNKNOWN"
+    with existing preset kept.
     """
     require(type(allow_synthetic_fixtures) is bool, "allow_synthetic_fixtures must be a bool")
     vals = {"model": model, "directions": directions, "backend": backend,
@@ -402,8 +418,25 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
             M.append(r)
 
     assessments_map = {r["record_digest"]: positive_quality_assessment(r) for r in M}
-    P_all = [r for r in M if r["origin"] == LOCAL and assessments_map[r["record_digest"]]["positive"]]
-    N_local = [r for r in M if r["origin"] == LOCAL and not assessments_map[r["record_digest"]]["positive"]]
+    source_verifications = {}
+    eligible_local = []
+    unverified_local = []
+    for r in M:
+        if r["origin"] != LOCAL:
+            continue
+        if r["provenance"] == PROVENANCE_LOCAL_RUN:
+            sv = verify_structured_source(r, trusted_receipts=trusted_receipts)
+            source_verifications[r["record_digest"]] = sv
+            if sv["verified"]:
+                eligible_local.append(r)
+            else:
+                unverified_local.append(r)
+        else:
+            # Reaches here only for explicitly allowed SYNTHETIC_UNIT_FIXTURE records.
+            eligible_local.append(r)
+
+    P_all = [r for r in eligible_local if assessments_map[r["record_digest"]]["positive"]]
+    N_local = [r for r in eligible_local if not assessments_map[r["record_digest"]]["positive"]]
     E_matched = [r for r in M if r["origin"] != LOCAL]
 
     # External matched records: risk context / external counterexamples only.
@@ -429,6 +462,29 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
             )
             item["evidence_kind"] = "STRUCTURED_EXTERNAL"
             external_negative_ce.append(item)
+
+    # Unverified raw LOCAL_RUN dicts: risk-only context, never support or failure evidence.
+    unverified_excluded = []
+    for r in unverified_local:
+        sv = source_verifications[r["record_digest"]]
+        unverified_excluded.append({
+            "record_digest": r["record_digest"], "origin": r["origin"],
+            "provenance": r["provenance"], "outcome": r["outcome"],
+            "reasons": ["UNVERIFIED_LOCAL_SOURCE"] + list(sv["reasons"]),
+            "verification_reasons": list(sv["reasons"]),
+        })
+        risk_notes.append({
+            "source_kind": "UNVERIFIED_STRUCTURED_RECORD",
+            "evidence_kind": "UNVERIFIED_STRUCTURED",
+            "record_digest": r["record_digest"], "origin": r["origin"],
+            "outcome": r["outcome"], "role": "UNVERIFIED_RISK_CONTEXT_ONLY",
+            "lesson": ("Unverified LOCAL_RUN structured record did not match a trusted digest-sealed "
+                       "receipt; excluded from numeric support and from verified failure/conflict pools."),
+            "condition": "unverified provenance (verification codes: " + ", ".join(sv["reasons"]) + ")",
+            "reasons": list(sv["reasons"]), "source": _jcopy(r["source"]),
+            "numeric_suggestion_allowed": False, "verified_source": False,
+            "structured_condition_matched": True, "is_df13_negative": False,
+        })
 
     # Cross-seed / same-config outcome conflicts on the same structured conditions.
     global_codes = []
@@ -473,7 +529,7 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
     assessments = {}
     for p in editable:
         current_v, preset_v = current_values[p], preset_values[p]
-        ce = list(base_local_ce) + list(historical_ce)
+        ce = list(base_local_ce) + list(external_negative_ce) + list(historical_ce)
         ce.sort(key=lambda x: (x.get("evidence_kind", ""),
                                x.get("record_digest") or x.get("experience_id") or "",
                                str(x.get("observed_parameter_value", ""))))
@@ -512,6 +568,8 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
                 codes.append("FAILURES_ONLY")
             if synthetic_excluded and "SYNTHETIC_FIXTURES_EXCLUDED" not in codes:
                 codes.append("SYNTHETIC_FIXTURES_EXCLUDED")
+            if unverified_local:
+                codes.append("UNVERIFIED_LOCAL_SOURCE_EXCLUDED")
             codes.append("NO_COMPARABLE_LOCAL_POSITIVE")
             codes.append("PRESET_RETAINED_UNKNOWN")
             row["reason_codes"] = row["reasons"] = codes
@@ -558,17 +616,23 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
         sources = []
         for r in supporters:
             dm = r["evaluation"]["directions"]
+            sv = source_verifications.get(r["record_digest"])
+            verified_flag = bool(sv and sv["verified"])
             sources.append({
                 "record_digest": r["record_digest"], "origin": r["origin"],
                 "provenance": r["provenance"], "run_id": r["source"].get("run_id"),
                 "seed": r["seed"], "method": r["method"], "parameter": p, "value": v,
                 "parameters": _jcopy(r["parameters"]), "source": _jcopy(r["source"]),
+                "verified_source": verified_flag,
+                "verified_receipt_digest": sv["receipt_digest"] if verified_flag else None,
                 "direction_results": {d: _direction_metric_brief(dm[d]) for d in q["directions"] if d in dm},
             })
         sample_count = len(supporters)
         seeds = sorted({r["seed"] for r in supporters})
-        run_keys = {r["source"].get("run_id") or f"record:{r['record_digest']}" for r in supporters}
-        distinct_runs = len(run_keys)
+        run_id_values = [r["source"].get("run_id") for r in supporters]
+        missing_run_ids = sum(1 for x in run_id_values if x is None)
+        present_run_ids = {x for x in run_id_values if x is not None}
+        distinct_runs = len(present_run_ids)  # missing run_id is never counted as a distinct run
         synthetic_support = any(r["provenance"] == PROVENANCE_SYNTHETIC_FIXTURE for r in supporters)
         de = _direction_evidence(supporters, q["directions"])
 
@@ -588,7 +652,10 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
             ureasons.append("NONPOSITIVE_LOCAL_COUNTEREXAMPLES_AT_SAME_CONDITIONS")
         if distinct_runs < sample_count:
             level = _bump(level, "MEDIUM")
-            ureasons.append("MULTIPLE_RECORDS_SHARE_RUN_ID")
+            if missing_run_ids:
+                ureasons.append("RUN_ID_MISSING_RUN_INDEPENDENCE_UNKNOWN")
+            if distinct_runs < sample_count - missing_run_ids:
+                ureasons.append("MULTIPLE_RECORDS_SHARE_RUN_ID")
         if any((m.get("corpus_delta_interval") or {}).get("low", 1.0) <= 0
                for r in supporters for m in r["evaluation"]["directions"].values()):
             level = _bump(level, "MEDIUM")
@@ -621,6 +688,7 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
                 "evidence_role": "NUMERIC_SUPPORT", "method": method_id, "template_id": tid,
                 "provenances": sorted({r["provenance"] for r in supporters}),
                 "synthetic_fixture": synthetic_support,
+                "verified_local_receipt_count": sum(1 for s in sources if s["verified_source"]),
                 "record_digests": [s["record_digest"] for s in sources],
                 "run_ids": sorted({s["run_id"] for s in sources if s["run_id"] is not None}),
                 "seeds": seeds,
@@ -740,6 +808,9 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
             "excluded_count": len(condition_excluded), "excluded": condition_excluded,
             "synthetic_excluded_count": len(synthetic_excluded), "synthetic_excluded": synthetic_excluded,
             "ignored_synthetic_fixture_count": len(synthetic_excluded),
+            "unverified_excluded_count": len(unverified_excluded), "unverified_excluded": unverified_excluded,
+            "verified_local_receipt_record_count": sum(1 for r in P_all + N_local
+                                                     if r["provenance"] == PROVENANCE_LOCAL_RUN),
         },
         "matched_local_positive_count": len(P_all),
         "sample_count": len(P_all),
@@ -747,6 +818,11 @@ def advise_parameters(conditions=None, *, model=None, directions=None, backend=N
         "counterexamples": report_counterexamples,
         "risk_notes": risk_notes,
         "historical_text_policy": TEXT_RISK_POLICY,
+        "numeric_source_authenticity_policy": (
+            "LOCAL_RUN numeric support requires verify_structured_source against trusted_receipts; "
+            "unverified LOCAL_RUN records are risk-only; synthetic fixtures require explicit "
+            "allow_synthetic_fixtures=True and are labeled synthetic-only"
+        ),
         "conflicts": {"blocked": global_blocked, "codes": list(global_codes),
                       "pair_count": len(cross_pairs), "details": conflict_details},
         "uncertainty": report_uncertainty,
@@ -838,6 +914,10 @@ def apply_parameter_suggestions(proposal, advice, *, suggestion_ids=None, sugges
                 "suggestion lacks traceable evidence sources/sample_count")
         require(isinstance(s.get("source"), dict) and s["source"].get("origin") == LOCAL,
                 "suggestion numeric source must be LOCAL evidence")
+        if s["source"].get("synthetic_fixture") is not True:
+            require(all(src.get("verified_source") is True and src.get("verified_receipt_digest")
+                        for src in s["sources"]),
+                    "non-synthetic LOCAL suggestion sources must be verified against trusted receipts")
         if f in applied_overrides:
             require(applied_overrides[f] == s["value"], "conflicting selected suggestions for the same field")
         applied_overrides[f] = s["value"]
@@ -1010,13 +1090,18 @@ def describe_parameter_advisor():
             "budget": "dict {max_steps, optional token_budget, token_tolerance, update_tolerance}",
         },
         "entrypoints": {
-            "advise": "advise_parameters(conditions=None, *, model=..., directions=..., backend=..., data_distribution=..., budget=..., proposal=None, template_id=None, base_overrides=None, overrides=None, version=None, model_ref=None, data_refs=None, structured_records=None, historical_records=None, allow_synthetic_fixtures=False)",
+            "advise": "advise_parameters(conditions=None, *, model=..., directions=..., backend=..., data_distribution=..., budget=..., proposal=None, template_id=None, base_overrides=None, overrides=None, version=None, model_ref=None, data_refs=None, structured_records=None, historical_records=None, trusted_receipts=None, allow_synthetic_fixtures=False)",
             "apply_one": "apply_parameter_suggestion(proposal, advice, suggestion_or_id, *, suggestion_id=None, accepted=True, extra_overrides=None, prior_preflight=None)",
             "apply_selected": "apply_parameter_suggestions(proposal, advice, *, suggestion_ids=[...], accepted=True, extra_overrides=None, prior_preflight=None)",
             "verify_preflight": "verify_applied_preflight(applied_result, preflight_receipt)",
+            "verify_source": "verify_structured_source(record, *, trusted_receipts=None)",
+            "build_trusted_receipt": "build_trusted_receipt(record, *, run_id=None)",
         },
         "evidence_policy": {
-            "numeric_source": "structured comparable LOCAL positive evidence only",
+            "numeric_source": "structured comparable LOCAL positive evidence verified against trusted_receipts, or explicitly enabled synthetic unit fixtures",
+            "trusted_receipts_required_for_local_run_numeric_support": True,
+            "unverified_local_run_disposition": "RISK_ONLY_CONTEXT_AND_UNKNOWN (never numeric support, never failure pool)",
+            "explicit_retention_and_disputed_required_for_positive": True,
             "text_history_policy": TEXT_RISK_POLICY,
             "external_numeric_support_allowed": False,
             "historical_text_numeric_support_allowed": False,

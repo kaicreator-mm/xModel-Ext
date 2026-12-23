@@ -446,6 +446,50 @@ class DirectionalRoundtripAndGapTests(unittest.TestCase):
             directional_typed_candidate(zh_en_proj, contract=narrow_c,
                                         project=PROJECT, namespace=NS)
 
+    def test_snapshot_bound_candidate_verification_completeness_and_origin(self):
+        snap = six_snapshot("my", count=3)
+        c = DirectionSetContract("my")
+        proj = project_candidates(snap, family_namespace=FAMILY_NS,
+                                  source_language="zh", target_language="my")
+        # Subset projection dropping one row: still a self-consistent 1:1 mapping bijection.
+        drop_id = proj.rows[0]["id"]
+        sub_rows = [r for r in proj.rows if r["id"] != drop_id]
+        sub_map = [loads(m) for m in proj.mapping_json if loads(m)["row_id"] != drop_id]
+        sub_proj = CandidateProjection(proj.snapshot_sha256, proj.family_namespace, "zh", "my",
+                                       tuple(canonical(r).decode() for r in sub_rows),
+                                       tuple(canonical(m).decode() for m in sub_map))
+        # Without snapshot, self-declared subset passes pure bijection/hash checks (legacy trust model).
+        sub_asset = directional_typed_candidate(sub_proj, contract=c, project=PROJECT, namespace=NS)
+        self.assertEqual(len(sub_asset.rows), len(sub_rows))
+        # With snapshot bound, incomplete/dropped-row projection is rejected precisely.
+        with self.assertRaisesRegex(ContractError, "complete checked canonical snapshot projection"):
+            directional_typed_candidate(sub_proj, contract=c, project=PROJECT, namespace=NS,
+                                        snapshot=snap)
+        with self.assertRaisesRegex(ContractError, "complete checked canonical snapshot projection"):
+            verify_directional_candidate(sub_asset, contract=c, mapping=sub_map, snapshot=snap,
+                                         family_namespace=FAMILY_NS)
+        # Spoofed origin string on a row also fails snapshot-bound origin verification.
+        spoof_rows = [dict(proj.rows[0], origin="mt-corpus-v1:" + "0" * 64)] + proj.rows[1:]
+        spoof_proj = CandidateProjection(proj.snapshot_sha256, proj.family_namespace, "zh", "my",
+                                         tuple(canonical(r).decode() for r in spoof_rows),
+                                         proj.mapping_json)
+        with self.assertRaises(ContractError):
+            directional_typed_candidate(spoof_proj, contract=c, project=PROJECT, namespace=NS,
+                                        snapshot=snap)
+        # Legitimate complete canonical projection passes both paths.
+        asset = directional_typed_candidate(proj, contract=c, project=PROJECT, namespace=NS, snapshot=snap)
+        ver = verify_directional_candidate(asset, contract=c,
+                                           mapping=[loads(x) for x in proj.mapping_json],
+                                           snapshot=snap, family_namespace=FAMILY_NS)
+        self.assertTrue(ver["verified"])
+        self.assertFalse(ver["training_authorized"])
+        # Wrong source_digest binding to another snapshot is rejected when snapshot supplied.
+        with self.assertRaisesRegex(ContractError, "source_digest"):
+            verify_directional_candidate(asset, contract=c,
+                                         mapping=[loads(x) for x in proj.mapping_json],
+                                         snapshot=six_snapshot("my", count=4),
+                                         family_namespace=FAMILY_NS)
+
     def test_dialogue_and_unsupported_kinds_precisely_rejected_or_gapped(self):
         snap = read_snapshot(raw(make_unit("sd", "fd", "vi", kind="dialogue")))
         c = DirectionSetContract("vi")
@@ -672,6 +716,43 @@ class DirectionalRoleBindingTests(unittest.TestCase):
         th_asset = th_bundle.typed_candidate("zh-th", project=PROJECT, namespace=NS)
         with self.assertRaises(ContractError):
             bind_directional_roles({"FIT": th_asset}, contract=c)
+
+    def test_role_binding_family_count_semantics_explicit_and_backward_compatible(self):
+        c = DirectionSetContract("vi")
+        rows = [
+            {"id": "r1", "group": "shared-group", "role": "FIT", "origin": "o",
+             "direction": "zh-vi", "source": "s1", "target": "t1"},
+            {"id": "r2", "group": "shared-group", "role": "FIT", "origin": "o",
+             "direction": "zh-vi", "source": "s2", "target": "t2"},
+        ]
+        asset = import_directional_rows(PROJECT, NS, "translation", "FIT", "b" * 64, rows, contract=c)
+        binding = bind_directional_roles({"FIT": asset}, contract=c)
+        entry = binding.roles["FIT"]["by_direction"]["zh-vi"]
+        # Backward-compatible family_count retains scenario-group count value...
+        self.assertEqual(entry["family_count"], 1)
+        # ...and is now explicitly disambiguated with its basis and scenario_group_count.
+        self.assertEqual(entry["scenario_group_count"], 1)
+        self.assertEqual(entry["family_count_basis"], "scenario_group")
+        # Mapping family_id is not present on typed asset rows -> UNKNOWN (None), never conflated.
+        self.assertIn("mapping_family_id_count", entry)
+        self.assertIsNone(entry["mapping_family_id_count"])
+        missing_entry = binding.roles["FIT"]["by_direction"]["zh-en"]
+        self.assertEqual(missing_entry["family_count"], 0)
+        self.assertEqual(missing_entry["scenario_group_count"], 0)
+        self.assertIsNone(missing_entry["mapping_family_id_count"])
+        self.assertEqual(missing_entry["family_count_basis"], "scenario_group")
+
+        # Mapping-bound views/coverage explicitly tag mapping_family_id basis and expose both counts.
+        bundle = project_direction_candidates(six_snapshot("vi", count=2),
+                                              contract=c, family_namespace=FAMILY_NS)
+        view = bundle.view("zh-vi")
+        self.assertEqual(view["family_count_basis"], "mapping_family_id")
+        self.assertEqual(view["mapping_family_id_count"], view["family_count"])
+        self.assertEqual(view["scenario_group_count"], len({r["group"] for r in view["rows"]}))
+        cov_d = bundle.coverage["by_direction"]["zh-vi"]
+        self.assertEqual(cov_d["family_count_basis"], "mapping_family_id")
+        self.assertIn("scenario_group_count", cov_d)
+        self.assertIn("mapping_family_id_count", cov_d)
 
 
 if __name__ == "__main__":

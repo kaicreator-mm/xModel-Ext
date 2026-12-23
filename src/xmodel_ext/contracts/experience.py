@@ -383,7 +383,8 @@ def _norm_dir_metric(obj):
         "candidate_semantic_status": obj["candidate_semantic_status"],
         "severe_count_delta": _s_int(obj["severe_count_delta"], "severe_count_delta"),
         "length_cap_increased": _s_bool(obj["length_cap_increased"], "length_cap_increased"),
-        "disputed_count_delta": _s_int(obj.get("disputed_count_delta", 0), "disputed_count_delta"),
+        "disputed_count_delta": (None if obj.get("disputed_count_delta") is None
+                                 else _s_int(obj["disputed_count_delta"], "disputed_count_delta")),
     }
     require(out["candidate_semantic_status"] in SEMANTIC_STATUSES, "invalid candidate_semantic_status")
     if obj.get("corpus_delta_interval") is not None:
@@ -411,7 +412,9 @@ def _norm_evaluation(obj, dirs):
         "budget_matched": _s_bool(obj["budget_matched"], "evaluation.budget_matched"),
         "comparable": _s_bool(obj["comparable"], "evaluation.comparable"),
         "directions": {d: _norm_dir_metric(dm[d]) for d in sorted(dirs)},
-        "retention_regressed": _s_bool(obj.get("retention_regressed", False), "evaluation.retention_regressed"),
+        # Explicit bool required for positive eligibility; absent/None stays UNKNOWN and fails closed.
+        "retention_regressed": (None if obj.get("retention_regressed") is None
+                                else _s_bool(obj["retention_regressed"], "evaluation.retention_regressed")),
     }
     if obj.get("report_digest") is not None:
         out["report_digest"] = _s_sha(obj["report_digest"], "evaluation.report_digest")
@@ -624,7 +627,9 @@ def positive_quality_assessment(record):
         reasons.append("BUDGET_MISMATCH")
     if not ev["comparable"]:
         reasons.append("NOT_COMPARABLE")
-    if ev["retention_regressed"]:
+    if ev["retention_regressed"] is None:
+        reasons.append("RETENTION_REGRESSED_UNKNOWN")
+    elif ev["retention_regressed"]:
         reasons.append("RETENTION_REGRESSED")
 
     direction_reasons = {}
@@ -653,7 +658,9 @@ def positive_quality_assessment(record):
             drs.append("SEVERE_COUNT_INCREASED")
         if m["length_cap_increased"]:
             drs.append("LENGTH_CAP_INCREASED")
-        if m["disputed_count_delta"] > 0:
+        if m["disputed_count_delta"] is None:
+            drs.append("DISPUTED_COUNT_DELTA_UNKNOWN")
+        elif m["disputed_count_delta"] > 0:
             drs.append("DISPUTED_INCREASED")
         direction_reasons[d] = drs
         reasons.extend(f"{code}@{d}" for code in drs)
@@ -771,11 +778,176 @@ def structured_experience_spec():
         },
         "positive_gate": {
             "origin": "LOCAL", "outcome": "POSITIVE",
+            "source_authenticity": "provenance=LOCAL_RUN requires verify_structured_source(record, trusted_receipts=...) == verified against a persisted trusted receipt (exact run_id and canonical record_digest); unverified records are risk-only and never numeric support",
             "execution": "terminal_state=COMPLETED, training_completed=True, actual_updates>0 within budget tolerance, reload_ok=True",
-            "evaluation": "role=DEV_SELECTION, budget_matched=True, comparable=True, retention_regressed=False; every direction has n=complete>0, missing_reference_count=0, delta_corpus_chrfpp>0, delta_sentence_chrfpp>0, candidate_semantic_status=REVIEWED, severe_count_delta<=0, length_cap_increased=False, disputed_count_delta<=0",
+            "evaluation": "role=DEV_SELECTION, budget_matched=True, comparable=True, retention_regressed explicitly present and False (None/absent fails closed); every direction has n=complete>0, missing_reference_count=0, delta_corpus_chrfpp>0, delta_sentence_chrfpp>0, candidate_semantic_status=REVIEWED, severe_count_delta<=0, length_cap_increased=False, disputed_count_delta explicitly present and <=0 (None/absent fails closed)",
             "adoption": "if present, must be one of " + ", ".join(sorted(POSITIVE_ADOPTIONS)),
         },
         "runnable": False,
         "training_authorized": False,
         "training_admission_granted": False,
+    }
+
+
+TRUSTED_RECEIPT_SCHEMA_VERSION = "trusted-local-receipt-v1"
+TRUSTED_RECEIPT_SOURCE_KINDS = frozenset({"PERSISTED_LOCAL_RECEIPT"})
+
+
+def _trusted_receipt_body(receipt):
+    """Canonicalize and integrity-check a trusted receipt envelope (raises ContractError)."""
+    require(isinstance(receipt, dict), "trusted_receipt must be an object")
+    if "evidence" in receipt and "record" not in receipt:
+        receipt = dict(receipt)
+        receipt["record"] = receipt.pop("evidence")
+    _strict(receipt, {"schema_version", "run_id", "receipt_digest", "source_kind", "record",
+                      "training_receipt_digest"},
+            ["run_id", "record"], "trusted_receipt")
+    if receipt.get("schema_version") is not None:
+        require(receipt["schema_version"] == TRUSTED_RECEIPT_SCHEMA_VERSION,
+                "unsupported trusted receipt schema_version")
+    run_id = _s_text(receipt["run_id"], "trusted_receipt.run_id")
+    source_kind = receipt.get("source_kind") or "PERSISTED_LOCAL_RECEIPT"
+    require(source_kind in TRUSTED_RECEIPT_SOURCE_KINDS, "invalid trusted_receipt.source_kind")
+    rec_row = validate_structured_experience(receipt["record"])
+    require(rec_row.origin == LOCAL, "trusted local receipt must embed an origin=LOCAL record")
+    rec_dict = rec_row.to_dict()
+    inner_run_id = rec_dict["source"].get("run_id")
+    require(inner_run_id is None or inner_run_id == run_id,
+            "trusted receipt run_id differs from embedded record source.run_id")
+    body = {
+        "schema_version": TRUSTED_RECEIPT_SCHEMA_VERSION,
+        "run_id": run_id,
+        "source_kind": source_kind,
+        "record": rec_dict,
+    }
+    if receipt.get("training_receipt_digest") is not None:
+        body["training_receipt_digest"] = _s_sha(receipt["training_receipt_digest"],
+                                                "trusted_receipt.training_receipt_digest")
+    computed = digest(body)
+    if receipt.get("receipt_digest") is not None:
+        supplied = _s_sha(receipt["receipt_digest"], "trusted_receipt.receipt_digest")
+        require(supplied == computed, "trusted receipt_digest does not match canonical receipt body")
+    return body, computed
+
+
+def build_trusted_receipt(record, *, run_id=None, source_kind="PERSISTED_LOCAL_RECEIPT",
+                          training_receipt_digest=None):
+    """Seal a validated LOCAL structured record into a digest-bound trusted receipt.
+
+    For unit tests and for the future T05B persisted-receipt store. This function
+    only formats and seals the canonical envelope: trust comes from the trusted
+    CALLER PATH (future T05B service loading persisted run receipts from its own
+    store and passing them via trusted_receipts), never from user-supplied dicts
+    self-sealing with this helper.
+    """
+    row = validate_structured_experience(record)
+    require(row.origin == LOCAL, "trusted receipts only bind origin=LOCAL records")
+    rid = run_id if run_id is not None else row.data["source"].get("run_id")
+    require(rid is not None, "build_trusted_receipt requires a run_id")
+    body = {
+        "schema_version": TRUSTED_RECEIPT_SCHEMA_VERSION,
+        "run_id": _s_text(rid, "run_id"),
+        "source_kind": source_kind,
+        "record": row.to_dict(),
+    }
+    if training_receipt_digest is not None:
+        body["training_receipt_digest"] = _s_sha(training_receipt_digest, "training_receipt_digest")
+    _trusted_receipt_body(body)
+    return {**body, "receipt_digest": digest(body)}
+
+
+def verify_structured_source(record, *, trusted_receipts=None):
+    """Cross-verify a structured LOCAL_RUN record against trusted receipts.
+
+    Boundary contract: raw caller dicts with origin=LOCAL and provenance=LOCAL_RUN
+    are NOT trusted by themselves. Numeric LOCAL_RUN support requires a unique,
+    digest-intact trusted receipt resolved by exact run_id (and receipt_digest when
+    declared in record.source), whose sealed canonical record_digest equals this
+    record's canonical record_digest. Unverified records must be treated as
+    risk-only context, never as positive support or verified failures. This check
+    never grants training or run admission.
+    """
+    row = validate_structured_experience(record)
+    d = row.data
+    reasons = []
+    if d["origin"] != LOCAL:
+        reasons.append("ORIGIN_NOT_LOCAL")
+    if d["provenance"] != PROVENANCE_LOCAL_RUN:
+        reasons.append("PROVENANCE_NOT_LOCAL_RUN")
+
+    run_id = d["source"].get("run_id")
+    ref_digest = d["source"].get("receipt_digest")
+    if run_id is None and ref_digest is None:
+        reasons.append("SOURCE_RECEIPT_REFERENCE_MISSING")
+    if d["provenance"] == PROVENANCE_LOCAL_RUN and not run_id:
+        reasons.append("SOURCE_RUN_ID_MISSING")
+
+    if trusted_receipts is None:
+        items = []
+    elif isinstance(trusted_receipts, dict) or isinstance(trusted_receipts, MappingProxyType):
+        items = list(trusted_receipts.values())
+    elif isinstance(trusted_receipts, (list, tuple)):
+        items = list(trusted_receipts)
+    else:
+        require(False, "trusted_receipts must be a sequence or mapping of trusted receipts")
+
+    candidates, invalid_receipts = [], 0
+    for item in items:
+        try:
+            body, computed = _trusted_receipt_body(item)
+        except ValueError:
+            invalid_receipts += 1
+            continue
+        candidates.append((body, computed))
+
+    by_lookup = []
+    for body, computed in candidates:
+        if run_id is not None and body["run_id"] != run_id:
+            continue
+        if run_id is None and ref_digest is not None:
+            if computed != ref_digest and body.get("training_receipt_digest") != ref_digest:
+                continue
+        by_lookup.append((body, computed))
+
+    ref_mismatch = False
+    matched = []
+    if ref_digest is not None:
+        for body, computed in by_lookup:
+            if computed == ref_digest or body.get("training_receipt_digest") == ref_digest:
+                matched.append((body, computed))
+        if by_lookup and not matched:
+            ref_mismatch = True
+    else:
+        matched = by_lookup
+
+    if not reasons:
+        if ref_mismatch:
+            reasons.append("SOURCE_RECEIPT_DIGEST_MISMATCH")
+        uniq_map = {computed: body for body, computed in matched}
+        uniq = [(uniq_map[k], k) for k in sorted(uniq_map)]
+        verified_receipt_digest = None
+        if len(uniq) == 0:
+            if "SOURCE_RECEIPT_DIGEST_MISMATCH" not in reasons:
+                reasons.append("TRUSTED_RECEIPT_NOT_FOUND")
+        elif len(uniq) > 1:
+            reasons.append("AMBIGUOUS_TRUSTED_RECEIPT")
+        else:
+            body, computed = uniq[0]
+            verified_receipt_digest = computed
+            embedded = validate_structured_experience(body["record"])
+            if embedded.record_digest != row.record_digest:
+                reasons.append("RECEIPT_RECORD_MISMATCH")
+    else:
+        verified_receipt_digest = None
+
+    return {
+        "verified": not reasons,
+        "verified_source": not reasons,
+        "record_digest": row.record_digest,
+        "run_id": run_id,
+        "receipt_digest": verified_receipt_digest if verified_receipt_digest is not None else ref_digest,
+        "reasons": reasons,
+        "invalid_trusted_receipts_ignored": invalid_receipts,
+        "runnable": False,
+        "training_authorized": False,
     }

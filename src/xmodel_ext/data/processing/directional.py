@@ -448,6 +448,15 @@ def bind_directional_roles(role_bindings, *, contract):
     Cross-role collisions on ancestor family, scenario group, row id, normalized
     source or normalized target raise ContractError. Output manifest contains only
     counts/digests/asset IDs and never grants training authorization.
+
+    Count semantics: in `by_direction[d]`, `family_count` is retained for backward
+    compatibility and equals `scenario_group_count` (distinct row `group`), tagged
+    by `family_count_basis="scenario_group"`. `mapping_family_id_count` is the
+    distinct mapping `family_id` count only when every row explicitly carries
+    `family_id`, otherwise None (UNKNOWN — typed asset rows do not carry mapping
+    family_id and it is never conflated with scenario group count). For mapping-bound
+    `family_id` counts, use DirectionCandidateSet views/coverage which tag
+    `family_count_basis="mapping_family_id"`.
     """
     _require_contract(contract)
     require(type(role_bindings) is dict and bool(role_bindings), "nonempty role binding dict required")
@@ -487,7 +496,14 @@ def bind_directional_roles(role_bindings, *, contract):
             else:
                 missing.append(d)
             by_d[d] = {"direction": d, "rows": len(rows_d), "present": bool(rows_d),
-                       "family_count": len(fams), "ancestor_family_count": len(ancs),
+                       "family_count": len(fams),
+                       "family_count_basis": "scenario_group",
+                       "scenario_group_count": len(fams),
+                       "mapping_family_id_count": (
+                           len({r["family_id"] for r in rows_d})
+                           if rows_d and all(isinstance(r.get("family_id"), str) and r["family_id"]
+                                             for r in rows_d) else None),
+                       "ancestor_family_count": len(ancs),
                        "asset_ids": sorted(entry["assets"]),
                        "row_ids_digest": digest(sorted(r["id"] for r in rows_d)),
                        "families_digest": digest(sorted(fams))}

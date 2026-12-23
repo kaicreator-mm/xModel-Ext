@@ -18,7 +18,9 @@ def compare_data_arms(budget,baseline_training,candidate_training,baseline_dev,c
     Only budget-matched, reference-complete comparisons emit DEV aggregate
     feedback and a next-candidate-version request bound to budget.common_fit_digest
     (the base snapshot digest, preserved as immutable parent lineage). Retention
-    capability is reported separately and never feeds DEV requests.
+    capability is reported separately and never feeds DEV requests. When
+    direction_contract is supplied, all four Scored reports (both DEV and both
+    RETENTION) must carry that exact direction_contract_digest.
     """
     require(isinstance(budget,MatchedBudgetPlan) and all(isinstance(t,TrainingReceipt) for t in
             (baseline_training,candidate_training)),"typed training receipts required")
@@ -27,9 +29,9 @@ def compare_data_arms(budget,baseline_training,candidate_training,baseline_dev,c
     require(isinstance(controls,dict) and digest(controls)==budget.parameters_digest,"budget control mismatch")
     if direction_contract is not None:
         require(isinstance(direction_contract,DirectionSetContract),"explicit direction set contract required")
-        for s in (baseline_dev,candidate_dev):
+        for s in (baseline_dev,candidate_dev,baseline_retention,candidate_retention):
             require(s.report.get("direction_contract_digest")==direction_contract.contract_digest,
-                    "dev scores direction contract mismatch")
+                    "direction contract mismatch: all DEV and RETENTION scores must bind to direction_contract")
     require(all(type(controls.get(k)) is int for k in ("seed","max_steps","token_tolerance","update_tolerance")),
             "explicit matched controls required")
     require(controls["max_steps"]>0 and controls["token_tolerance"]>=0 and controls["update_tolerance"]>=0,
