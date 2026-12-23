@@ -1,0 +1,5 @@
+{"id":"time-001","category":"time_unit","source":"请在五天内回复。","candidate":"请在五个工作日内回复。","expected":"disputed","reason":"日历日与工作日不同。"}
+{"id":"currency-001","category":"currency","source":"付款金额为5000元。","candidate":"付款金额为5000缅元。","expected":"disputed","reason":"币种发生变化。"}
+{"id":"percent-001","category":"percentage_points","source":"提高两个百分点。","candidate":"提高百分之二。","expected":"disputed","reason":"百分点与相对百分比不同。"}
+{"id":"addition-001","category":"unsupported_addition","source":"填报信息有误。","candidate":"填报简历时造假。","expected":"disputed","reason":"增加简历和故意造假的含义。"}
+{"id":"negation-001","category":"negation","source":"请勿继续联系。","candidate":"请继续联系。","expected":"disputed","reason":"否定被删除。"}

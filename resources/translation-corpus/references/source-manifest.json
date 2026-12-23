@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "source_folder_id": "10uUK8OzLIQhZ4cHeZCcVW6oAfW83gLCV",
+  "retrieved_date": "2026-12-23",
+  "files": {
+    "unit.schema.json": {
+      "drive_file_id": "1PPpVTGUPvg9jMXI37yH2RwfxWa66TiIN",
+      "sha256": "29f1efe99926c922042ebf6b74958d40eab99f50a23418bc95986a5fa61f1913",
+      "retrieved_text_sha256": "0fec697e947eb9ad85357eb1c78b2b58ecf0f2a22642ab714d43e7210f73a0b8",
+      "normalization": "LF and trailing whitespace"
+    },
+    "SPEC.md": {
+      "drive_file_id": "1LMM1oc4XD75oRZY8v7vTbLplhjCcUfl1",
+      "sha256": "2c53b3556215f2002d821c2153f178397d396072e5e9eedbe5ee7e4cd3d43572",
+      "retrieved_text_sha256": "dc464ee4e5eef199362adb0d3ecbef49d924846f87fc9cf6b230719f6206e03d",
+      "normalization": "LF and trailing whitespace"
+    },
+    "errors.md": {
+      "drive_file_id": "1is-kdoqO_G_9zAZYRjARznBb7ca_OiYB",
+      "sha256": "4f54b91d67e0c24e0873bd6cf61eb6c894fffd4065cddcb474ad61f2257727d7",
+      "retrieved_text_sha256": "4f54b91d67e0c24e0873bd6cf61eb6c894fffd4065cddcb474ad61f2257727d7",
+      "normalization": "LF and trailing whitespace"
+    },
+    "learning.md": {
+      "drive_file_id": "1BhDeNl1q5esOaBZnLxha06-qQae_rP-j",
+      "sha256": "7b0ba6a5f9a97491926e84436ca89d649eec63704d0a97c3939af30eb89ca8a4",
+      "retrieved_text_sha256": "7b0ba6a5f9a97491926e84436ca89d649eec63704d0a97c3939af30eb89ca8a4",
+      "normalization": "LF and trailing whitespace"
+    },
+    "regression_cases.jsonl": {
+      "drive_file_id": "1A695StDGtp3zbixRH7WbgnpnExCUHleP",
+      "sha256": "80110a0344383e14d1d478adeb127995f2fcbf656bbb12403a378eff98ed2e94",
+      "retrieved_text_sha256": "80110a0344383e14d1d478adeb127995f2fcbf656bbb12403a378eff98ed2e94",
+      "normalization": "LF and trailing whitespace"
+    }
+  }
+}
