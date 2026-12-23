@@ -328,6 +328,23 @@ class RunRecoveryInput(StrictBody):
     background:bool=Field(default=True,strict=True)
 
 
+class RunArchiveInput(StrictBody):
+    root:str=Field(min_length=1,max_length=4096)
+    arm:str=Field(default="teacher",min_length=1,max_length=32)
+    expected_artifact_digest:str=Field(min_length=64,max_length=64)
+    expected_plan_digest:str=Field(min_length=64,max_length=64)
+    confirmed:bool=Field(default=False,strict=True)
+    note:str|None=Field(default=None,max_length=500)
+
+
+class ArtifactReloadInput(StrictBody):
+    root:str=Field(min_length=1,max_length=4096)
+    asset_id:str=Field(min_length=64,max_length=64)
+    prompt:str=Field(min_length=1,max_length=512)
+    mode:str=Field(default="new_process",min_length=1,max_length=32)
+    expected_artifact_digest:str|None=Field(default=None,min_length=64,max_length=64)
+
+
 def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localhost","[::1]")):
     app=FastAPI(title="xModel-Ext local API",docs_url=None,redoc_url=None,openapi_url=None)
 
@@ -444,6 +461,12 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/studio/assets/status")
     def artifact_status(project_id:str,body:ArtifactStatus):
         return service.artifact_status(project_id,**body.model_dump())
+    @app.post("/api/v1/projects/{project_id}/studio/assets/reload")
+    def artifact_reload(project_id:str,body:ArtifactReloadInput):
+        if body.mode not in ("new_process","in_process"):
+            raise ValueError("reload mode must be new_process or in_process")
+        return service.artifact_reload_probe(project_id,body.root,body.asset_id,body.prompt,
+                                             mode=body.mode,expected_artifact_digest=body.expected_artifact_digest)
     @app.get("/api/v1/projects/{project_id}/studio/methods")
     def method_catalog(project_id:str):return service.method_catalog(project_id)
     @app.post("/api/v1/projects/{project_id}/studio/method-preflight")
@@ -596,5 +619,23 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.retry_project_run(project_id,run_id,expected_plan_id=body.expected_plan_id,
                                          expected_plan_digest=body.expected_plan_digest,
                                          background=body.background)
+
+    # R4.5 T05B workbench delivery routes (candidate-only; reuses T03A/DF13 receipts).
+    # Application-studio execution stays fail-closed and never routes here.
+    @app.get("/api/v1/projects/{project_id}/runs/{run_id}/comparison")
+    def project_run_comparison(project_id:str,run_id:str):
+        return service.project_run_comparison(project_id,run_id)
+
+    @app.get("/api/v1/projects/{project_id}/runs/{run_id}/archives")
+    def project_run_archives(project_id:str,run_id:str):
+        return service.project_run_archives(project_id,run_id)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/archive")
+    def archive_project_run(project_id:str,run_id:str,body:RunArchiveInput):
+        return service.archive_project_run_artifact(
+            project_id,run_id,root=body.root,arm=body.arm,
+            expected_artifact_digest=body.expected_artifact_digest,
+            expected_plan_digest=body.expected_plan_digest,
+            confirmed=body.confirmed,note=body.note)
 
     return app

@@ -364,7 +364,11 @@ class StudioBackendAPITests(unittest.TestCase):
             self.assertEqual(pf["state"], "HOLD")
             self.assertIs(pf["training_authorized"], False)
         self.assertFalse(self.service.store.busy())
-        self.assertEqual(self.service.workspace()["capabilities"]["runs"], "PENDING")
+        # T05B explicit contract migration: runs capability is candidate-only (never SUPPORTED).
+        caps = self.service.workspace()["capabilities"]
+        self.assertEqual(caps["runs"], "CANDIDATE")
+        self.assertNotEqual(caps["runs"], "SUPPORTED")
+        self.assertEqual(caps["evaluation"], "PENDING")
 
 
 if __name__ == "__main__":

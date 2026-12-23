@@ -3,7 +3,7 @@
 Covers strict non-authority request bodies, server-issued preflight lookup (unknown,
 tampered, cross-project, self-minted receipts rejected), idempotent submit replay and
 summary conflict, project-scoped status/cancel/resume/retry codes, workspace
-capabilities.runs staying PENDING, and one real background native fixture run through
+capabilities.runs reported CANDIDATE-only (T05B contract migration from T03A PENDING, never SUPPORTED), and one real background native fixture run through
 the HTTP routes with a real supervised Popen worker.
 """
 import importlib.util
@@ -340,7 +340,11 @@ class RunRecoveryAPITests(unittest.TestCase):
         self.assertEqual(self.client.get(f"/api/v1/runs/{c['run_id']}").status_code, 200)
         listed = self.client.get(url).json()
         self.assertTrue(any(x["run_id"] == c["run_id"] for x in listed))
-        self.assertEqual(self.client.get("/api/v1/workspace").json()["capabilities"]["runs"], "PENDING")
+        # T05B explicit contract migration: candidate-only runs capability, never SUPPORTED.
+        caps = self.client.get("/api/v1/workspace").json()["capabilities"]
+        self.assertEqual(caps["runs"], "CANDIDATE")
+        self.assertNotEqual(caps["runs"], "SUPPORTED")
+        self.assertEqual(caps["evaluation"], "PENDING")
 
     # ------------------------------------------------------------------
 
@@ -387,7 +391,10 @@ class RunRecoveryAPITests(unittest.TestCase):
         self.assertIsNone(body["owner"])
 
         ws = self.client.get("/api/v1/workspace").json()
-        self.assertEqual(ws["capabilities"]["runs"], "PENDING")
+        # T05B explicit contract migration: candidate-only runs capability, never SUPPORTED.
+        self.assertEqual(ws["capabilities"]["runs"], "CANDIDATE")
+        self.assertNotEqual(ws["capabilities"]["runs"], "SUPPORTED")
+        self.assertEqual(ws["capabilities"]["evaluation"], "PENDING")
         self.assertEqual(ws["resources"][0]["state"], "AVAILABLE")
         self.assertFalse(self.service.store.busy())
 

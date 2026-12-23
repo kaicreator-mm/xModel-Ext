@@ -52,21 +52,24 @@ export function MethodPanel({project,client,disabled}:{project:string;client:Too
 export function ArtifactPanel({project,client,disabled,onUse}:{project:string;client:ToolClient;disabled:boolean;onUse:(path:string)=>void}){
  const [root,setRoot]=useState("");const [path,setPath]=useState("");const [kind,setKind]=useState("BASE_MODEL");const [parent,setParent]=useState<string|undefined>();const [recipe,setRecipe]=useState("");
  const [records,setRecords]=useState<RecordValue[]>([]);const [result,setResult]=useState<RecordValue|null>(null);
+ const [reloadPrompt,setReloadPrompt]=useState("fit_src");const [reloadInfo,setReloadInfo]=useState<RecordValue|null>(null);
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const locked=disabled||busy;
- async function act(fn:()=>Promise<void>){setBusy(true);setError("");try{await fn()}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
+ async function act(fn:()=>Promise<void>){setBusy(true);setError("");try{await fn()}catch(e){setError(e instanceof Error?e.message:String(e));setReloadInfo(null)}finally{setBusy(false)}}
  async function refresh(){setRecords(rows((await client.artifactCatalog(project,root.trim())).records))}
  return <Card title="模型与产物索引">
- <Alert type="info" message="选定服务端授权根目录后注册实际文件，保存内容身份和声明谱系；不复制权重、不加载模型、不授予运行资格。"/>
+ <Alert type="info" message="选定服务端授权根目录后注册实际文件，保存内容身份和声明谱系；不复制权重、不自动下载。重载探针复用 ArtifactRegistry.reload_probe（new_process 在独立子进程执行，selected_model_qualified 恒为 false，不授予选型或训练资格）。"/>
  {error&&<Alert type="error" message={error}/>}
  <Space direction="vertical" style={{width:"100%",marginTop:12}}>
- <Input aria-label="资产根目录" value={root} disabled={locked} onChange={e=>{setRoot(e.target.value);setRecords([]);setResult(null);setParent(undefined)}} placeholder="授权根目录（模型位于其子目录）"/>
+ <Input aria-label="资产根目录" value={root} disabled={locked} onChange={e=>{setRoot(e.target.value);setRecords([]);setResult(null);setReloadInfo(null);setParent(undefined)}} placeholder="授权根目录（模型位于其子目录）"/>
  <Button disabled={locked||!root.trim()} onClick={()=>void act(refresh)}>加载资产索引</Button>
  <Input aria-label="资产模型目录" value={path} disabled={locked} onChange={e=>setPath(e.target.value)} placeholder="完整模型或适配器目录"/>
  <Select aria-label="资产类型" virtual={false} value={kind} disabled={locked} onChange={v=>{setKind(v);setParent(undefined);setRecipe("")}} options={["BASE_MODEL","FULL_MODEL","PRUNED_MODEL","PEFT_ADAPTER","XMODEL_INT8"].map(x=>({value:x,label:x}))}/>
  {kind!=="BASE_MODEL"&&<><Select aria-label="父资产" style={{width:"100%"}} value={parent} disabled={locked} onChange={setParent} options={records.filter(r=>["BASE_MODEL","FULL_MODEL","PRUNED_MODEL"].includes(String(r.kind))).map(r=>({value:String(r.asset_id),label:text(r.path)}))}/>
  <Input aria-label="资产配方摘要" value={recipe} disabled={locked} onChange={e=>setRecipe(e.target.value)} placeholder="64 位 Recipe SHA256（声明关联）"/></>}
  <Button type="primary" disabled={locked||!root.trim()||!path.trim()||(kind!=="BASE_MODEL"&&(!parent||!/^[a-f0-9]{64}$/.test(recipe)))} onClick={()=>void act(async()=>{setResult(await client.artifactRegister(project,{root:root.trim(),path:path.trim(),kind,parent_id:kind==="BASE_MODEL"?null:parent,recipe_digest:kind==="BASE_MODEL"?null:recipe}));await refresh()})}>注册模型资产</Button>
- <Table size="small" rowKey="asset_id" pagination={{pageSize:8}} dataSource={records} columns={[{title:"目录",dataIndex:"path"},{title:"类型",dataIndex:"kind"},{title:"字节",dataIndex:"file_bytes"},{title:"操作",render:(_,r)=><Space wrap><Button size="small" disabled={locked} onClick={()=>void act(async()=>setResult(await client.artifactStatus(project,root.trim(),String(r.asset_id))))}>校验资产与谱系</Button>{["BASE_MODEL","FULL_MODEL","PRUNED_MODEL"].includes(String(r.kind))&&<Button size="small" disabled={locked} onClick={()=>onUse(String(r.path))}>用于模型结构规划</Button>}</Space>}]}/>
+ <Space wrap className="tool-input"><Input aria-label="资产重载 Prompt" style={{width:280}} value={reloadPrompt} disabled={locked} onChange={e=>setReloadPrompt(e.target.value)} placeholder="重载探针 Prompt（<=512 字符）"/><Typography.Text type="secondary">使用服务端 root 对应注册的资产字节；损坏或缺失不会返回成功。</Typography.Text></Space>
+ <Table size="small" rowKey="asset_id" pagination={{pageSize:8}} dataSource={records} columns={[{title:"目录",dataIndex:"path"},{title:"类型",dataIndex:"kind"},{title:"字节",dataIndex:"file_bytes"},{title:"操作",render:(_,r)=><Space wrap><Button size="small" disabled={locked} onClick={()=>void act(async()=>setResult(await client.artifactStatus(project,root.trim(),String(r.asset_id))))}>校验资产与谱系</Button><Button size="small" aria-label={"新进程重载 "+String(r.asset_id).slice(0,8)} disabled={locked||!reloadPrompt.trim()} onClick={()=>void act(async()=>{const rr=await client.artifactReload(project,{root:root.trim(),asset_id:String(r.asset_id),prompt:reloadPrompt,mode:"new_process",expected_artifact_digest:String(r.artifact_digest)});setReloadInfo(rr as unknown as RecordValue);setResult(rr.receipt as RecordValue)})}>新进程重载</Button>{["BASE_MODEL","FULL_MODEL","PRUNED_MODEL"].includes(String(r.kind))&&<Button size="small" disabled={locked} onClick={()=>onUse(String(r.path))}>用于模型结构规划</Button>}</Space>}]}/>
+ {reloadInfo&&<Alert type="success" showIcon data-testid="asset-panel-reload-ok" message={"新进程重载通过 · child_pid="+text(reloadInfo.child_pid)+" · server_pid="+text(reloadInfo.server_pid)} description={"artifact_digest="+text(reloadInfo.artifact_digest)+" · finite=true · selected_model_qualified=false"}/>}
  {result&&<details open><summary>资产实际身份与状态</summary><Json value={result}/></details>}
  </Space></Card>
 }

@@ -27,7 +27,7 @@ class ApplicationService:
                               "detail":"local service lease; native workflow qualification pending"},
                              {"device":"GPU","state":"UNKNOWN","detail":"selected route not qualified"}],
                 "capabilities":{"projects":"SUPPORTED","models":"SUPPORTED","data":"SUPPORTED",
-                                "recipes":"SUPPORTED","generation":"PENDING","runs":"PENDING",
+                                "recipes":"SUPPORTED","generation":"PENDING","runs":"CANDIDATE",
                                 "evaluation":"PENDING","artifacts":"PENDING",
                                 "pruning":"UNSUPPORTED","quantization":"UNSUPPORTED"}}
 
@@ -602,7 +602,9 @@ class ApplicationService:
 
     # ------------------------------------------------------------------
     # R4.5 T03A candidate run submit / supervision / recovery wrappers.
-    # Additive: candidate-only, workspace capabilities.runs stays PENDING.
+    # Additive: candidate-only; T05B reports workspace capabilities.runs as
+    # CANDIDATE (candidate-only local runs, never SUPPORTED and never grants
+    # training authority; application-studio execution stays fail-closed).
     # ------------------------------------------------------------------
 
     def run_plan_preflight(self,project_id,kind="fixture",template_id="teacher-assisted-lora",
@@ -669,6 +671,29 @@ class ApplicationService:
     # Python-only controlled fault-injection test harness hook; NEVER called by HTTP routes.
     def _set_test_faults(self,run_id,faults):
         return _set_test_faults(self,run_id,faults)
+
+    # ------------------------------------------------------------------
+    # R4.5 T05B workbench delivery: verified comparison, archive/export
+    # without base replacement and artifact reload probes.
+    # ------------------------------------------------------------------
+
+    def project_run_comparison(self,project_id,run_id):
+        return _project_run_comparison(self,project_id,run_id)
+
+    def project_run_archives(self,project_id,run_id):
+        return _project_run_archives(self,project_id,run_id)
+
+    def archive_project_run_artifact(self,project_id,run_id,*,root,arm="teacher",
+                                     expected_artifact_digest,expected_plan_digest,
+                                     confirmed=False,note=None):
+        return _archive_project_run_artifact(self,project_id,run_id,root=root,arm=arm,
+            expected_artifact_digest=expected_artifact_digest,
+            expected_plan_digest=expected_plan_digest,confirmed=confirmed,note=note)
+
+    def artifact_reload_probe(self,project_id,root,asset_id,prompt,*,mode="new_process",
+                              expected_artifact_digest=None):
+        return _artifact_reload_probe(self,project_id,root,asset_id,prompt,mode=mode,
+                                      expected_artifact_digest=expected_artifact_digest)
 
 
 PREFLIGHT_VERSION="r45-plan-preflight-v1"
@@ -1831,7 +1856,7 @@ def _studio_validate_bindings(service,project_id,*,model_ref=None,data_refs=None
 # ======================================================================
 # R4.5 T03A candidate run service, real Popen worker supervisor & recovery.
 # Additive module-level implementation used by ApplicationService wrappers.
-# Candidate-only: never enables workspace runs capability or training authority.
+# Candidate-only: T05B reports workspace runs capability as CANDIDATE (never SUPPORTED or training authority).
 # ======================================================================
 
 import ctypes
@@ -3233,7 +3258,13 @@ def _project_run_status(service, project_id, run_id):
     service.store.project(project_id)
     service.store.reconcile()
     _project_run_row(service, project_id, run_id)
-    return _run_view(service, run_id)
+    return _project_run_view(service, run_id)
+
+
+def _project_run_view(service, run_id, *, replayed=None):
+    view = _run_view(service, run_id, replayed=replayed)
+    _t05b_enrich_status_view(service, view)
+    return view
 
 
 def _list_project_runs(service, project_id):
@@ -3243,14 +3274,30 @@ def _list_project_runs(service, project_id):
         rows = db.execute(
             "SELECT r.id FROM runs r JOIN plans p ON r.plan_id=p.id WHERE p.project_id=? ORDER BY r.rowid DESC LIMIT 200",
             (project_id,)).fetchall()
-    return [_run_view(service, r["id"]) for r in rows]
+    out = []
+    for r in rows:
+        view = _run_view(service, r["id"])
+        # Metadata-only listing: never claim byte-verified artifacts or quality from list polling.
+        archives = _t05b_list_archives(service, view["project_id"], view["run_id"])
+        view["training_status"] = view["state"]
+        view["quality_status"] = (archives[-1]["quality_status"] if archives else "UNEVALUATED")
+        view["evaluation_status"] = (archives[-1]["evaluation_status"] if archives else "UNEVALUATED")
+        view["adoption_status"] = (archives[-1]["adoption_status"] if archives else "NOT_DETERMINED")
+        view["artifact_status"] = "NOT_RECHECKED"
+        view["verification_scope"] = "METADATA_ONLY_LIST"
+        view["base_replaced"] = False
+        view["replaces_base"] = False
+        view["selected_model_qualified"] = False
+        view["archives"] = [_t05b_archive_brief(a) for a in archives]
+        out.append(view)
+    return out
 
 
 def _cancel_project_run(service, project_id, run_id):
     service.store.project(project_id)
     _project_run_row(service, project_id, run_id)
     service.store.request_cancel(run_id)
-    return _run_view(service, run_id)
+    return _project_run_view(service, run_id)
 
 
 def _resolve_expected_plan(expected_plan_id, expected_plan_digest):
@@ -3335,7 +3382,7 @@ def _submit_run(service, project_id, request_key, expected_plan_digest, expected
         if idx.get("expected_plan_digest") != expected_plan_digest:
             raise StateConflict("request key bound to another run summary")
         _project_run_row(service, project_id, idx["run_id"])
-        return _run_view(service, idx["run_id"], replayed=True)
+        return _project_run_view(service, idx["run_id"], replayed=True)
 
     record = _load_issued_preflight(service, expected_preflight_digest)
     run_spec, binding, admission_scope, stage_order, namespace = _verify_preflight_for_submit(
@@ -3360,7 +3407,7 @@ def _submit_run(service, project_id, request_key, expected_plan_digest, expected
         replayed = True
     if background and row["state"] == "QUEUED":
         service.start_run_supervisor()
-    return _run_view(service, row["id"], replayed=replayed)
+    return _project_run_view(service, row["id"], replayed=replayed)
 
 
 def _resume_or_retry_project_run(service, project_id, run_id, action, *, expected_plan_id,
@@ -3385,7 +3432,7 @@ def _resume_or_retry_project_run(service, project_id, run_id, action, *, expecte
         raise ValueError("unknown recovery action")
     if background:
         service.start_run_supervisor()
-    return _run_view(service, run_id)
+    return _project_run_view(service, run_id)
 
 
 def _set_test_faults(service, run_id, faults):
@@ -3957,6 +4004,50 @@ def _run_df13_arms(service, store, run_dir, plan, submission, run_id, owner, gen
 
 # ----- Real Popen worker supervisor -----
 
+def _worker_package_root():
+    """Return the directory containing the xmodel_ext package, independent of cwd.
+
+    service.py lives at <package_root>/xmodel_ext/workflow/service.py, so the package
+    import root is three levels up from this file (not two, which yields .../xmodel_ext).
+    """
+    here = Path(__file__).resolve()
+    candidate = here.parents[2]
+    require((candidate / "xmodel_ext" / "__init__.py").is_file(),
+            "cannot locate xmodel_ext package root for worker subprocess")
+    return candidate
+
+
+def _worker_subprocess_env():
+    """Build child environment with absolute package root and absolute PYTHONPATH entries.
+
+    Resolves inherited relative PYTHONPATH entries against the PARENT cwd before the
+    child changes cwd to its state root, and always puts this checkout's package root first.
+    """
+    env = dict(os.environ)
+    pkg_root = _worker_package_root()
+    dirs = [pkg_root]
+    parent_cwd = Path(os.getcwd()).resolve()
+    for raw in env.get("PYTHONPATH", "").split(os.pathsep):
+        if not raw:
+            continue
+        p = Path(raw)
+        if not p.is_absolute():
+            p = parent_cwd / p
+        try:
+            rp = p.resolve()
+        except OSError:
+            rp = p.absolute()
+        if rp.is_dir() and rp not in dirs:
+            dirs.append(rp)
+    env["PYTHONPATH"] = os.pathsep.join(str(p) for p in dirs)
+    env["PYTHONUNBUFFERED"] = "1"
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["HF_HUB_OFFLINE"] = "1"
+    env["TRANSFORMERS_OFFLINE"] = "1"
+    return env
+
+
 def _safe_terminate(proc):
     try:
         proc.terminate()
@@ -4035,16 +4126,7 @@ class RunSupervisor:
         spec_path = run_dir / ("worker-spec-%d.json" % generation)
         _atomic_write_json(spec_path, spec_body)
 
-        env = dict(os.environ)
-        src_root = str(Path(__file__).resolve().parent.parent)
-        prev_pp = env.get("PYTHONPATH", "")
-        pp_parts = [src_root] + [p for p in prev_pp.split(os.pathsep) if p and Path(p) != Path(src_root)]
-        env["PYTHONPATH"] = os.pathsep.join(pp_parts)
-        env["PYTHONUNBUFFERED"] = "1"
-        env["PYTHONUTF8"] = "1"
-        env["PYTHONIOENCODING"] = "utf-8"
-        env["HF_HUB_OFFLINE"] = "1"
-        env["TRANSFORMERS_OFFLINE"] = "1"
+        env = _worker_subprocess_env()
 
         argv = [sys.executable, "-m", "xmodel_ext.workflow.service", "--run-worker", str(spec_path)]
         log_out = open(run_dir / ("worker-%d.stdout.log" % generation), "ab", buffering=0)
@@ -4395,6 +4477,840 @@ def _worker_main(argv):
         except Exception:
             pass
         return 1
+
+
+# ----- R4.5 T05B workbench delivery helpers (additive; reuse T03A run receipts and DF13 receipts) -----
+
+_T05B_DIRECTIONS = ("zh-my", "my-zh")
+_T05B_ARCHIVE_DB = "run-archives.sqlite3"
+_T05B_ARCHIVE_VERSION = "r45-t05b-run-archive-v1"
+
+
+def _t05b_archive_connect(service):
+    db_path = Path(service.root) / _T05B_ARCHIVE_DB
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(db_path, timeout=10, isolation_level=None)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA busy_timeout=10000")
+    db.execute("""CREATE TABLE IF NOT EXISTS run_archives (
+        project_id TEXT NOT NULL, run_id TEXT NOT NULL, arm TEXT NOT NULL,
+        asset_id TEXT NOT NULL, record_json TEXT NOT NULL, record_digest TEXT NOT NULL,
+        created_at REAL NOT NULL, PRIMARY KEY(project_id, run_id, arm))""")
+    return db
+
+
+@contextmanager
+def _t05b_archive_tx(service):
+    db = _t05b_archive_connect(service)
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+    finally:
+        db.close()
+
+
+def _t05b_archive_valid(rec):
+    if not isinstance(rec, dict) or rec.get("scope") != "RUN_ARTIFACT_ARCHIVE":
+        return False
+    d = rec.get("archive_receipt_digest")
+    if not _is_hex64(d):
+        return False
+    body = {k: v for k, v in rec.items() if k != "archive_receipt_digest"}
+    return digest(body) == d
+
+
+def _t05b_list_archives(service, project_id, run_id, *, strict=False):
+    try:
+        db = _t05b_archive_connect(service)
+        try:
+            rows = db.execute(
+                "SELECT record_json, record_digest FROM run_archives WHERE project_id=? AND run_id=? ORDER BY rowid",
+                (project_id, run_id)).fetchall()
+        finally:
+            db.close()
+        out = []
+        for r in rows:
+            rec = loads(r["record_json"])
+            if _t05b_archive_valid(rec) and rec.get("archive_receipt_digest") == r["record_digest"] and \
+                    rec.get("project_id") == project_id and rec.get("run_id") == run_id:
+                out.append(rec)
+            elif strict:
+                raise StateConflict("stored run archive record integrity check failed")
+        return out
+    except StateConflict:
+        raise
+    except Exception:
+        if strict:
+            raise
+        return []
+
+
+def _t05b_archive_brief(rec):
+    return {
+        "asset_id": rec.get("asset_id"), "base_asset_id": rec.get("base_asset_id"),
+        "arm": rec.get("arm"), "root": rec.get("root"), "path": rec.get("path"),
+        "export_path": rec.get("path"), "artifact_digest": rec.get("artifact_digest"),
+        "quality_status": rec.get("quality_status"), "training_status": rec.get("training_status"),
+        "adoption_status": rec.get("adoption_status"), "adoption_decision": rec.get("adoption_decision"),
+        "base_replaced": False, "replaces_base": False, "archive_receipt_digest": rec.get("archive_receipt_digest"),
+        "selected_model_qualified": False, "runnable": False,
+    }
+
+
+def _t05b_load_submission(service, run_id):
+    row = service.store.run(run_id)
+    run_dir = _run_dir_for(service, run_id)
+    sub = None
+    p = run_dir / "submission.json"
+    if p.is_file() and not p.is_symlink():
+        candidate = _read_canonical_json(p, max_bytes=4 * 1024 * 1024, inside=run_dir)
+        if not isinstance(candidate, dict) or \
+                digest({k: v for k, v in candidate.items() if k != "submission_digest"}) != candidate.get("submission_digest") or \
+                candidate.get("run_id") != run_id or candidate.get("plan_id") != row["plan_id"]:
+            raise StateConflict("run submission.json integrity check failed")
+        sub = candidate
+    return row, run_dir, sub
+
+
+def _t05b_preflight_record(service, sub):
+    if not sub or not sub.get("preflight_digest"):
+        return None
+    try:
+        rec = _load_issued_preflight(service, sub["preflight_digest"])
+        if rec.get("project_id") != sub.get("project_id"):
+            return None
+        return rec
+    except Exception:
+        return None
+
+
+def _t05b_num(x):
+    import math
+    if type(x) in (int, float) and not isinstance(x, bool) and math.isfinite(x):
+        return x
+    return None
+
+
+def _t05b_file_info(p, run_dir):
+    path = Path(p)
+    info = {"path": str(path), "name": path.name, "bytes": None, "sha256": None, "exists": path.is_file()}
+    try:
+        if path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(Path(run_dir).resolve()):
+            raw = path.read_bytes()
+            if len(raw) <= 32 * 1024 * 1024:
+                info["bytes"] = len(raw)
+                info["sha256"] = hashlib.sha256(raw).hexdigest()
+    except OSError:
+        pass
+    return info
+
+
+def _t05b_logs_view(run_dir, run_id):
+    run_dir = Path(run_dir)
+    gens = set()
+    for p in run_dir.glob("worker-*.stdout.log"):
+        m = re.fullmatch(r"worker-(\d+)\.stdout\.log", p.name)
+        if m:
+            gens.add(int(m.group(1)))
+    for p in run_dir.glob("native-terminal-receipt-*.json"):
+        m = re.fullmatch(r"native-terminal-receipt-(\d+)\.json", p.name)
+        if m:
+            gens.add(int(m.group(1)))
+    stdout_logs, stderr_logs, terminals, failures = [], [], [], []
+    for g in sorted(gens):
+        out_p = run_dir / ("worker-%d.stdout.log" % g)
+        err_p = run_dir / ("worker-%d.stderr.log" % g)
+        if out_p.is_file():
+            stdout_logs.append({**_t05b_file_info(out_p, run_dir), "generation": g, "kind": "worker_stdout"})
+        if err_p.is_file():
+            stderr_logs.append({**_t05b_file_info(err_p, run_dir), "generation": g, "kind": "worker_stderr"})
+        nt_p = run_dir / ("native-terminal-%d.json" % g)
+        ntr_p = run_dir / ("native-terminal-receipt-%d.json" % g)
+        if ntr_p.is_file() or nt_p.is_file():
+            entry = {"generation": g, "kind": "native_terminal",
+                     "receipt_file": _t05b_file_info(ntr_p, run_dir) if ntr_p.is_file() else None,
+                     "payload_file": _t05b_file_info(nt_p, run_dir) if nt_p.is_file() else None,
+                     "verified": False, "receipt_digest": None}
+            try:
+                if ntr_p.is_file() and nt_p.is_file():
+                    rec_obj = _read_canonical_json(ntr_p, max_bytes=4 * 1024 * 1024, inside=run_dir)
+                    raw_nt = nt_p.read_bytes()
+                    entry["receipt_digest"] = digest(rec_obj)
+                    entry["verified"] = (
+                        isinstance(rec_obj, dict) and rec_obj.get("run_id") == run_id and
+                        rec_obj.get("path") == nt_p.name and rec_obj.get("bytes") == len(raw_nt) and
+                        rec_obj.get("sha256") == hashlib.sha256(raw_nt).hexdigest())
+            except Exception:
+                entry["verified"] = False
+            terminals.append(entry)
+    for p in sorted(run_dir.glob("worker-failure-*.json")):
+        failures.append(_t05b_file_info(p, run_dir))
+    nt_verified = [t for t in terminals if t["verified"]]
+    latest_nt = nt_verified[-1] if nt_verified else (terminals[-1] if terminals else None)
+    return {
+        "worker_stdout": stdout_logs, "worker_stderr": stderr_logs,
+        "native_terminals": terminals, "native_terminal_receipt_digest": latest_nt["receipt_digest"] if latest_nt else None,
+        "native_terminal_file_verified": bool(nt_verified), "worker_failures": failures,
+    }
+
+
+def _t05b_arm_view(run_dir, plan_id, stage_map, arm, sid):
+    entry = stage_map.get(sid)
+    base = {
+        "arm": arm, "stage_id": sid, "committed": entry is not None, "stage_verified": False,
+        "export_path": None, "artifact_digest": None, "export_verified": False, "verified": False,
+        "step": None, "supervised_tokens": None, "actual_tokens": None, "updates": None,
+        "spec_identity": None, "checkpoint_digest": None, "reload_digest": None,
+        "export_receipt": None, "scientific_adoption": "NOT_DETERMINED", "scientific_adoption_note": None,
+    }
+    if entry is None:
+        return base
+    stage_ok = bool(_verify_stage_entry(run_dir, plan_id, sid, entry))
+    base["stage_verified"] = stage_ok
+    ev = entry.get("evidence") if isinstance(entry.get("evidence"), dict) else {}
+    declared = ev.get("artifact_digest") if _is_hex64(ev.get("artifact_digest")) else None
+    base["artifact_digest"] = declared
+    raw_export = ev.get("export") if isinstance(ev.get("export"), str) else None
+    export_ok = False
+    export_str = None
+    if stage_ok and raw_export:
+        try:
+            ep = Path(raw_export).resolve()
+            if ep.is_relative_to(Path(run_dir).resolve()) and ep.is_dir() and not ep.is_symlink():
+                export_str = str(ep)
+                if declared is not None:
+                    from ..adapters.training import _files
+                    export_ok = (digest(_files(ep)) == declared)
+        except Exception:
+            export_ok = False
+    base["export_path"] = export_str
+    base["export_verified"] = bool(export_ok)
+    base["verified"] = bool(stage_ok and export_ok)
+    if type(ev.get("step")) is int:
+        base["step"] = ev["step"]
+    tok = ev.get("supervised_tokens") if type(ev.get("supervised_tokens")) is int else ev.get("actual_tokens")
+    if type(tok) is int:
+        base["supervised_tokens"] = tok
+    if type(ev.get("actual_tokens")) is int:
+        base["actual_tokens"] = ev["actual_tokens"]
+    if isinstance(ev.get("updates"), list):
+        base["updates"] = len(ev["updates"])
+    if isinstance(ev.get("spec_identity"), str):
+        base["spec_identity"] = ev["spec_identity"]
+    if _is_hex64(ev.get("checkpoint_digest")):
+        base["checkpoint_digest"] = ev["checkpoint_digest"]
+    if _is_hex64(ev.get("reload_digest")):
+        base["reload_digest"] = ev["reload_digest"]
+    if isinstance(ev.get("export_receipt"), dict):
+        base["export_receipt"] = _jsonable(ev["export_receipt"])
+    base["scientific_adoption"] = "NOT_DETERMINED"
+    return base
+
+
+def _t05b_dir_metrics(m, *, ref_chrfpp=None, cand_chrfpp=None, reasons=()):
+    if not isinstance(m, dict):
+        return {
+            "direction": None, "state": "UNEVALUATED", "n": None,
+            "delta_corpus_chrfpp": None, "delta_sentence_chrfpp": None, "delta_completion": None,
+            "reference_chrfpp": _t05b_num(ref_chrfpp), "candidate_chrfpp": _t05b_num(cand_chrfpp),
+            "candidate_severe_rate": None, "reference_severe_rate": None,
+            "candidate_semantic_status": None, "reference_semantic_status": None,
+            "sentence_positive_corpus_negative": None, "reasons": list(reasons),
+        }
+    dc = _t05b_num(m.get("candidate_minus_reference_chrfpp"))
+    if dc is None:
+        dc = _t05b_num(m.get("delta_corpus_chrfpp"))
+    if dc is None:
+        dc = _t05b_num(m.get("delta_chrfpp"))
+    ds = _t05b_num(m.get("candidate_minus_reference_sentence_chrfpp"))
+    if ds is None:
+        ds = _t05b_num(m.get("delta_sentence_chrfpp"))
+    dcomp = _t05b_num(m.get("candidate_minus_reference_completion"))
+    if dcomp is None:
+        dcomp = _t05b_num(m.get("delta_completion"))
+    rch = _t05b_num(m.get("reference_chrfpp"))
+    if rch is None:
+        rch = _t05b_num(m.get("baseline_chrfpp"))
+    if rch is None:
+        rch = _t05b_num(ref_chrfpp)
+    cch = _t05b_num(m.get("candidate_chrfpp"))
+    if cch is None:
+        cch = _t05b_num(cand_chrfpp)
+    csem = m.get("candidate_semantic_status") if isinstance(m.get("candidate_semantic_status"), str) else None
+    rsem = m.get("reference_semantic_status") if isinstance(m.get("reference_semantic_status"), str) else None
+    if rsem is None and isinstance(m.get("baseline_semantic_status"), str):
+        rsem = m.get("baseline_semantic_status")
+    spcn = m.get("sentence_positive_corpus_negative") if type(m.get("sentence_positive_corpus_negative")) is bool else None
+    rsr = _t05b_num(m.get("reference_severe_rate"))
+    if rsr is None:
+        rsr = _t05b_num(m.get("baseline_severe_rate"))
+    out_reasons = list(reasons)
+    return {
+        "direction": None, "state": "EVALUATED",
+        "n": m.get("n") if type(m.get("n")) is int else None,
+        "delta_corpus_chrfpp": dc, "delta_sentence_chrfpp": ds, "delta_completion": dcomp,
+        "reference_chrfpp": rch, "candidate_chrfpp": cch,
+        "candidate_severe_rate": _t05b_num(m.get("candidate_severe_rate")),
+        "reference_severe_rate": rsr,
+        "candidate_semantic_status": csem, "reference_semantic_status": rsem,
+        "sentence_positive_corpus_negative": spcn, "reasons": out_reasons,
+    }
+
+
+def _t05b_score_dir_map(ev, direction):
+    report = ev.get("report") if isinstance(ev, dict) else None
+    dirs = report.get("directions") if isinstance(report, dict) else None
+    d = dirs.get(direction) if isinstance(dirs, dict) else None
+    if isinstance(d, dict):
+        return _t05b_num(d.get("strict_chrfpp")), d.get("semantic_status") if isinstance(d.get("semantic_status"), str) else None
+    return None, None
+
+
+def _t05b_build_summary(service, row, run_dir, sub, pf_record):
+    project_id = sub.get("project_id") if sub else None
+    kind = sub.get("kind") if sub else "legacy"
+    run_state = row["state"]
+    plan_id = row["plan_id"]
+    stage_map = {s["stage_id"]: s["receipt"] for s in row["stages"]}
+    logs = _t05b_logs_view(run_dir, row["id"])
+    native_terminal_digest = None
+    complete_events = [e for e in row["events"] if e["kind"] == "COMPLETE"]
+    if complete_events:
+        native_terminal_digest = complete_events[-1]["detail"].get("native_terminal_digest")
+    nt_file_verified = False
+    for t in logs["native_terminals"]:
+        if t["verified"] and t["receipt_digest"] == native_terminal_digest:
+            nt_file_verified = True
+    native_terminal_verified = bool(native_terminal_digest) and nt_file_verified
+
+    stage_files_verified = True
+    for sid, entry in stage_map.items():
+        if not _verify_stage_entry(run_dir, plan_id, sid, entry):
+            stage_files_verified = False
+            break
+
+    arms = {"reference": _t05b_arm_view(run_dir, plan_id, stage_map, "reference", "reference_sft"),
+            "teacher": _t05b_arm_view(run_dir, plan_id, stage_map, "teacher", "teacher_sft")}
+    committed_arms = [a for a in arms.values() if a["committed"]]
+    any_arm_export_bad = any(a["committed"] and not a["verified"] for a in committed_arms)
+    if not stage_files_verified or any_arm_export_bad:
+        artifact_status = "MISSING_OR_CHANGED"
+    elif committed_arms:
+        artifact_status = "VERIFIED"
+    elif kind in ("fixture", "df13"):
+        artifact_status = "NOT_COMMITTED"
+    else:
+        artifact_status = "NOT_APPLICABLE"
+
+    binding = (sub or {}).get("binding") if isinstance((sub or {}).get("binding"), dict) else {}
+    plan_summary = ((sub or {}).get("summary") or {}).get("plan_summary")
+    if not isinstance(plan_summary, dict) and pf_record:
+        plan_summary = pf_record["receipt"].get("plan_summary")
+    if not isinstance(plan_summary, dict):
+        plan_summary = {}
+
+    directions = {}
+    comparable = None
+    comp_reasons = []
+    comparison_source = None
+    comparison_receipt_digest = None
+    ledger_sha256 = None
+    retention = {"state": "UNEVALUATED", "reasons": ["NO_SEPARATE_RETENTION_COMPARISON_COMMITTED"], "metrics": None}
+
+    ref_entry = stage_map.get("score_reference")
+    cand_entry = stage_map.get("score_teacher")
+    ref_ev = ref_entry["evidence"] if ref_entry and _verify_stage_entry(run_dir, plan_id, "score_reference", ref_entry) and isinstance(ref_entry.get("evidence"), dict) else {}
+    cand_ev = cand_entry["evidence"] if cand_entry and _verify_stage_entry(run_dir, plan_id, "score_teacher", cand_entry) and isinstance(cand_entry.get("evidence"), dict) else {}
+
+    # 1. Fixture verified compare stage receipt (canonical r45-stage-artifact-v1, sha256-pinned in SQLite).
+    cmp_entry = stage_map.get("compare")
+    cmp_stage_ok = bool(cmp_entry and _verify_stage_entry(run_dir, plan_id, "compare", cmp_entry))
+    cmp_ev = cmp_entry.get("evidence") if cmp_stage_ok and isinstance(cmp_entry.get("evidence"), dict) else None
+    if cmp_ev is not None and isinstance(cmp_ev.get("report"), dict):
+        report = cmp_ev["report"]
+        receipt_obj = cmp_ev.get("receipt")
+        receipt_match = (isinstance(receipt_obj, dict) and _is_hex64(receipt_obj.get("result_digest")) and
+                         receipt_obj.get("result_digest") == digest(report) and
+                         receipt_obj.get("comparable") == report.get("comparable") and
+                         receipt_obj.get("budget_digest") == report.get("budget"))
+        if receipt_match:
+            comparison_source = "FIXTURE_COMPARE_STAGE"
+            comparison_receipt_digest = receipt_obj["result_digest"]
+            comparable = report.get("comparable") if type(report.get("comparable")) is bool else False
+            comp_reasons = [str(r) for r in (report.get("reasons") or [])]
+            metrics = report.get("metrics") if isinstance(report.get("metrics"), dict) else {}
+            known_dirs = list(_T05B_DIRECTIONS) + sorted(d for d in metrics if d not in _T05B_DIRECTIONS)
+            for d in known_dirs:
+                r_ch = _t05b_score_dir_map(ref_ev, d)[0]
+                c_ch = _t05b_score_dir_map(cand_ev, d)[0]
+                entry = _t05b_dir_metrics(metrics.get(d), ref_chrfpp=r_ch, cand_chrfpp=c_ch)
+                entry["direction"] = d
+                if entry["state"] != "EVALUATED":
+                    entry["reasons"] = ["DIRECTION_NOT_IN_VERIFIED_COMPARISON"]
+                directions[d] = entry
+        else:
+            comp_reasons.append("COMPARE_RECEIPT_DIGEST_MISMATCH")
+
+    # 2. DF13 ledger.json inside run_dir (produced by df13_arms.execute_run when reused/present).
+    if comparison_source is None and kind == "df13":
+        ledger_path = Path(run_dir) / "ledger.json"
+        if ledger_path.is_file() and not ledger_path.is_symlink():
+            try:
+                raw_l = ledger_path.read_bytes()
+                if len(raw_l) <= 64 * 1024 * 1024:
+                    ledger = loads(raw_l.decode("utf-8"))
+                    comp_l = ledger.get("comparison") if isinstance(ledger, dict) else None
+                    plan_l_ok = (isinstance(ledger, dict) and ledger.get("scope") == "DF13_MATCHED_ARMS_RUN" and
+                                 (not binding.get("df13_plan_id") or ledger.get("plan_id") == binding.get("df13_plan_id")))
+                    comp_l_ok = (isinstance(comp_l, dict) and comp_l.get("scope") == "DATA_CONTRIBUTION_CANDIDATE" and
+                                 _is_hex64(comp_l.get("report_id")) and
+                                 comp_l.get("report_id") == digest({k: v for k, v in comp_l.items() if k != "report_id"}))
+                    if plan_l_ok and comp_l_ok:
+                        comparison_source = "DF13_RUN_LEDGER"
+                        ledger_sha256 = hashlib.sha256(raw_l).hexdigest()
+                        comparison_receipt_digest = comp_l["report_id"]
+                        comparable = comp_l.get("comparable") if type(comp_l.get("comparable")) is bool else False
+                        comp_reasons = [str(r) for r in (comp_l.get("reasons") or [])]
+                        dev = comp_l.get("dev") if isinstance(comp_l.get("dev"), dict) else {}
+                        metrics = dev.get("metrics") if isinstance(dev.get("metrics"), dict) else {}
+                        known_dirs = list(_T05B_DIRECTIONS) + sorted(d for d in metrics if d not in _T05B_DIRECTIONS)
+                        for d in known_dirs:
+                            entry = _t05b_dir_metrics(metrics.get(d))
+                            entry["direction"] = d
+                            if entry["state"] != "EVALUATED":
+                                entry["reasons"] = ["DIRECTION_NOT_IN_DF13_DEV_COMPARISON"]
+                            directions[d] = entry
+                        ret = comp_l.get("retention") if isinstance(comp_l.get("retention"), dict) else None
+                        if ret and isinstance(ret.get("metrics"), dict):
+                            retention = {"state": "REPORTED_SEPARATELY",
+                                         "note": "RETENTION reported separately; never merged into DEV quality or next-FIT demand",
+                                         "comparison_digest": ret.get("comparison_digest"),
+                                         "metrics": ret.get("metrics"), "includes_reference_text": False}
+                        elif isinstance(comp_l.get("retention_capability"), dict):
+                            retention = {"state": "REPORTED_SEPARATELY", "retention_capability": comp_l.get("retention_capability"),
+                                         "includes_reference_text": False}
+            except Exception:
+                comp_reasons.append("DF13_LEDGER_UNREADABLE_OR_INVALID")
+
+    # Ensure canonical two-direction keys are always present even when unevaluated.
+    all_dirs_order = list(_T05B_DIRECTIONS) + sorted(d for d in directions if d not in _T05B_DIRECTIONS)
+    for d in list(_T05B_DIRECTIONS):
+        if d not in directions:
+            rsn = ["DIRECTION_NOT_EVALUATED_IN_VERIFIED_RECEIPTS"]
+            if kind == "df13" and comparison_source is None:
+                rsn = ["DF13_RUN_COMMITS_ARM_TRAINING_AND_RELOAD_ONLY_NO_DEV_COMPARISON"]
+            directions[d] = _t05b_dir_metrics(None, ref_chrfpp=_t05b_score_dir_map(ref_ev, d)[0],
+                                              cand_chrfpp=_t05b_score_dir_map(cand_ev, d)[0], reasons=rsn)
+            directions[d]["direction"] = d
+    ordered_dirs = {}
+    for d in all_dirs_order:
+        ordered_dirs[d] = directions[d]
+    directions = ordered_dirs
+    evaluated_dirs = sorted(d for d, v in directions.items() if v["state"] == "EVALUATED")
+    missing_dirs = [d for d in _T05B_DIRECTIONS if d not in evaluated_dirs]
+    if not evaluated_dirs:
+        evaluation_status = "UNEVALUATED"
+        quality_status = "UNEVALUATED"
+    else:
+        evaluation_status = "EVALUATED" if not missing_dirs else "PARTIAL"
+        non_improving = []
+        improving = []
+        for d in evaluated_dirs:
+            m = directions[d]
+            dc, ds, sem = m["delta_corpus_chrfpp"], m["delta_sentence_chrfpp"], m["candidate_semantic_status"]
+            ok = (dc is not None and dc > 0 and (ds is None or ds > 0) and sem != "DEGRADED")
+            (improving if ok else non_improving).append(d)
+        if comparable is False:
+            quality_status = "INCOMPARABLE"
+        elif len(non_improving) == len(evaluated_dirs):
+            quality_status = "NEGATIVE"
+        elif non_improving:
+            quality_status = "MIXED"
+        elif evaluation_status == "EVALUATED":
+            quality_status = "POSITIVE"
+        else:
+            quality_status = "MIXED"
+            comp_reasons.append("PARTIAL_DIRECTION_COVERAGE_NOT_FULL_QUALITY_PASS")
+
+    archives = _t05b_list_archives(service, project_id, row["id"])
+    adoption_status = archives[-1]["adoption_status"] if archives else "NOT_DETERMINED"
+    adoption_decision = archives[-1]["adoption_decision"] if archives else None
+
+    pf_receipt = pf_record["receipt"] if pf_record else {}
+    pf_model = pf_receipt.get("model") if isinstance(pf_receipt.get("model"), dict) else {}
+    input_ids = plan_summary.get("input_identities") if isinstance(plan_summary.get("input_identities"), dict) else {}
+    parent_model_digest = (binding.get("model_content_digest") if _is_hex64(binding.get("model_content_digest")) else None) or \
+        (pf_model.get("content_digest") if _is_hex64(pf_model.get("content_digest")) else None) or \
+        (input_ids.get("student") if _is_hex64(input_ids.get("student")) else None)
+    tokenizer_digest = (pf_model.get("tokenizer_digest") if _is_hex64(pf_model.get("tokenizer_digest")) else None) or \
+        (plan_summary.get("tokenizer_digest") if _is_hex64(plan_summary.get("tokenizer_digest")) else None) or \
+        (input_ids.get("tokenizer") if _is_hex64(input_ids.get("tokenizer")) else None)
+    dataset_digest = input_ids.get("fit") if _is_hex64(input_ids.get("fit")) else None
+    if dataset_digest is None:
+        try:
+            _, ck_manifest, _ = _load_verified_pointer(run_dir, plan_id)
+            dcomp = ck_manifest["components"].get("data") or {}
+            if _is_hex64(dcomp.get("manifest_digest")):
+                dataset_digest = dcomp["manifest_digest"]
+        except Exception:
+            pass
+    params = plan_summary.get("parameters") if isinstance(plan_summary.get("parameters"), dict) else {}
+    recipe_digest = plan_summary.get("recipe_digest") if _is_hex64(plan_summary.get("recipe_digest")) else None
+    digests = {
+        "parent_model_digest": parent_model_digest,
+        "base_model_content_digest": parent_model_digest,
+        "tokenizer_digest": tokenizer_digest,
+        "dataset_digest": dataset_digest,
+        "recipe_digest": recipe_digest,
+        "config_parameters": _jsonable(params),
+        "config_digest": digest(params) if params else None,
+        "plan_digest": (sub or {}).get("expected_plan_digest") or plan_id,
+        "expected_plan_digest": (sub or {}).get("expected_plan_digest") or plan_id,
+        "run_spec_digest": plan_id,
+        "preflight_digest": (sub or {}).get("preflight_digest"),
+        "summary_digest": (sub or {}).get("summary_digest"),
+        "submission_digest": (sub or {}).get("submission_digest"),
+        "binding_digest": (sub or {}).get("binding_digest"),
+        "artifact_digests": {"reference": arms["reference"]["artifact_digest"], "teacher": arms["teacher"]["artifact_digest"]},
+        "candidate_artifact_digest": arms["teacher"]["artifact_digest"],
+        "native_terminal_digest": native_terminal_digest,
+        "comparison_receipt_digest": comparison_receipt_digest,
+    }
+
+    export_entry = stage_map.get("export")
+    export_ev = export_entry.get("evidence") if export_entry and _verify_stage_entry(run_dir, plan_id, "export", export_entry) and isinstance(export_entry.get("evidence"), dict) else None
+    export_rep = export_ev.get("report") if export_ev and isinstance(export_ev.get("report"), dict) else {}
+    export_stage = {
+        "committed": export_entry is not None,
+        "verified": export_ev is not None,
+        "finite": export_rep.get("finite") if type(export_rep.get("finite")) is bool else None,
+        "artifact_digest": (export_ev.get("receipt") or {}).get("artifact_digest") if export_ev and isinstance(export_ev.get("receipt"), dict) else None,
+        "scientific_adoption": "NOT_DETERMINED",
+    }
+
+    reasons_all = list(comp_reasons)
+    if not stage_files_verified:
+        reasons_all.append("COMMITTED_STAGE_FILE_MISSING_OR_CHANGED")
+    if any_arm_export_bad:
+        reasons_all.append("ARM_EXPORT_BYTES_MISSING_OR_CHANGED")
+    if kind in ("fixture", "df13") and run_state == "COMPLETE" and not native_terminal_verified:
+        reasons_all.append("NATIVE_TERMINAL_FILE_NOT_VERIFIED_ON_DISK")
+
+    return {
+        "scope": "PROJECT_RUN_COMPARISON", "project_id": project_id, "run_id": row["id"],
+        "kind": kind, "run_state": run_state, "run_scope": (sub or {}).get("scope"),
+        "scope_label": (sub or {}).get("scope"), "namespace": (sub or {}).get("namespace") or row.get("namespace"),
+        "admission_scope": (sub or {}).get("admission_scope"),
+        "candidate_only": True, "runnable": False, "training_authorized": False, "application_runnable": False,
+        "training_status": run_state, "quality_status": quality_status, "evaluation_status": evaluation_status,
+        "adoption_status": adoption_status, "adoption_decision": adoption_decision,
+        "artifact_status": artifact_status, "stage_files_verified": stage_files_verified,
+        "native_terminal_verified": native_terminal_verified, "native_terminal_digest": native_terminal_digest,
+        "verified": bool(stage_files_verified and (artifact_status == "VERIFIED" or artifact_status == "NOT_APPLICABLE")),
+        "comparable": comparable, "reasons": list(dict.fromkeys(reasons_all)),
+        "directions": directions, "evaluated_directions": evaluated_dirs, "missing_directions": missing_dirs,
+        "two_direction_complete": not missing_dirs,
+        "retention": retention, "sealed_independent_eval_read": False,
+        "comparison_source": comparison_source, "comparison_receipt_digest": comparison_receipt_digest,
+        "ledger_sha256": ledger_sha256,
+        "reference": arms["reference"], "candidate": arms["teacher"], "arms": arms,
+        "export_stage": export_stage,
+        "digests": digests, "logs": logs, "archives": archives,
+        "base_replaced": False, "replaces_base": False, "selected_model_qualified": False,
+        "scientific_adoption": "NOT_DETERMINED",
+        "summary_digest": (sub or {}).get("summary_digest"),
+    }
+
+
+def _t05b_enrich_status_view(service, view):
+    run_id = view["run_id"]
+    view["resume_available"] = view["state"] in ("PAUSED", "INTERRUPTED")
+    view["retry_available"] = view["state"] in ("FAILED", "CANCELLED")
+    view["cancel_available"] = view["state"] in ("QUEUED", "RUNNING") and not bool(view.get("cancel_requested"))
+    view["base_replaced"] = False
+    view["replaces_base"] = False
+    view["selected_model_qualified"] = False
+    view["scientific_adoption"] = "NOT_DETERMINED"
+    view["training_authorized"] = False
+    view["runnable"] = False
+    view["candidate_only"] = True
+    try:
+        row, run_dir, sub = _t05b_load_submission(service, run_id)
+        pf_record = _t05b_preflight_record(service, sub)
+        summary = _t05b_build_summary(service, row, run_dir, sub, pf_record)
+        view["comparison"] = summary
+        for k in ("training_status", "quality_status", "evaluation_status", "adoption_status",
+                  "artifact_status", "digests", "archives", "logs", "native_terminal_verified"):
+            view[k] = summary[k]
+        view["verification_scope"] = "RUN_AND_COMMITTED_BYTES"
+    except Exception as exc:
+        view["comparison"] = None
+        view["delivery_error"] = type(exc).__name__
+        view["training_status"] = view["state"]
+        view["quality_status"] = "UNEVALUATED"
+        view["evaluation_status"] = "UNEVALUATED"
+        archives = _t05b_list_archives(service, view.get("project_id"), run_id)
+        view["adoption_status"] = archives[-1]["adoption_status"] if archives else "NOT_DETERMINED"
+        view["artifact_status"] = "UNVERIFIED"
+        view["archives"] = archives
+        view["digests"] = {"plan_digest": view.get("plan_id"), "expected_plan_digest": view.get("expected_plan_digest"),
+                           "preflight_digest": view.get("preflight_digest"), "summary_digest": view.get("summary_digest")}
+        view["verification_scope"] = "ERROR_FAIL_CLOSED"
+    return view
+
+
+def _project_run_comparison(service, project_id, run_id):
+    service.store.project(project_id)
+    service.store.reconcile()
+    row = _project_run_row(service, project_id, run_id)
+    row, run_dir, sub = _t05b_load_submission(service, run_id)
+    pf_record = _t05b_preflight_record(service, sub)
+    return _t05b_build_summary(service, row, run_dir, sub, pf_record)
+
+
+def _project_run_archives(service, project_id, run_id):
+    service.store.project(project_id)
+    _project_run_row(service, project_id, run_id)
+    records = _t05b_list_archives(service, project_id, run_id, strict=True)
+    return {"scope": "PROJECT_RUN_ARCHIVES", "project_id": project_id, "run_id": run_id,
+            "records": records, "count": len(records), "base_replaced": False,
+            "runnable": False, "training_authorized": False}
+
+
+def _t05b_copy_tree_immutable(src, dst):
+    """Copy a directory tree to an immutable destination without overwriting.
+
+    Existing destination is accepted only if its exact file manifest matches src.
+    """
+    from ..adapters.training import _files
+    src = Path(src)
+    dst = Path(dst)
+    require(src.is_dir() and not src.is_symlink(), "source directory required")
+    src_files = _files(src)
+    if dst.exists() or dst.is_symlink():
+        require(dst.is_dir() and not dst.is_symlink(), "existing target is not a plain directory")
+        require(_files(dst) == src_files, "immutable target directory exists with different content")
+        return False
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    staging = dst.parent / (".staging-%s-%s" % (dst.name[:24], uuid.uuid4().hex[:12]))
+    staging.mkdir(parents=False, exist_ok=False)
+    try:
+        for entry in src_files:
+            rel = PurePosixPath(entry["path"])
+            s = src / Path(*rel.parts)
+            t = staging / Path(*rel.parts)
+            t.parent.mkdir(parents=True, exist_ok=True)
+            with s.open("rb") as rf, t.open("xb") as wf:
+                shutil.copyfileobj(rf, wf, length=1024 * 1024)
+        require(_files(staging) == src_files, "staged export copy bytes mismatch")
+        renamed = False
+        for attempt in range(25):
+            try:
+                os.rename(staging, dst)
+                renamed = True
+                break
+            except PermissionError:
+                if dst.is_dir():
+                    try:
+                        if _files(dst) == src_files:
+                            return False
+                    except Exception:
+                        pass
+                time.sleep(min(0.02 * (attempt + 1), 0.2))
+            except OSError:
+                if dst.is_dir() and _files(dst) == src_files:
+                    return False
+                raise
+        require(renamed or (dst.is_dir() and _files(dst) == src_files),
+                "atomic export directory publish failed")
+        return True
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+
+
+def _archive_project_run_artifact(service, project_id, run_id, *, root, arm="teacher",
+                                  expected_artifact_digest, expected_plan_digest,
+                                  confirmed=False, note=None):
+    from ..models.inspector import model_file_snapshot
+    service.store.project(project_id)
+    _project_run_row(service, project_id, run_id)
+    require(confirmed is True, "explicit archive confirmation (confirmed=True) is required")
+    require(arm in ("teacher", "reference"), "arm must be teacher or reference")
+    require(isinstance(expected_artifact_digest, str) and _is_hex64(expected_artifact_digest),
+            "expected_artifact_digest must be 64-hex")
+    require(isinstance(expected_plan_digest, str) and _is_hex64(expected_plan_digest),
+            "expected_plan_digest must be 64-hex")
+    if note is not None:
+        require(isinstance(note, str) and len(note) <= 500, "archive note must be <=500 chars")
+
+    root_path = service.asset(root)
+    require(root_path.is_dir(), "archive root must be an approved directory")
+
+    row, run_dir, sub = _t05b_load_submission(service, run_id)
+    require(sub is not None, "run was not submitted through candidate run service")
+    if sub.get("expected_plan_digest") != expected_plan_digest:
+        raise StateConflict("expected_plan_digest does not match run plan digest (stale summary)")
+
+    kind = sub.get("kind")
+    require(kind in ("fixture", "df13"), "run kind does not expose native adapter export arms")
+
+    existing = _t05b_list_archives(service, project_id, run_id, strict=True)
+    pf_record = _t05b_preflight_record(service, sub)
+    summary = _t05b_build_summary(service, row, run_dir, sub, pf_record)
+    arm_info = summary["arms"][arm]
+    require(arm_info["committed"], "selected arm stage has not committed an artifact")
+    require(arm_info["verified"] and arm_info["export_verified"] and arm_info["stage_verified"],
+            "selected run artifact is missing or failed byte verification; archive refused")
+    if arm_info["artifact_digest"] != expected_artifact_digest:
+        raise StateConflict("expected_artifact_digest does not match verified run artifact digest")
+
+    for prev in existing:
+        if prev.get("arm") == arm:
+            if prev.get("artifact_digest") != expected_artifact_digest:
+                raise StateConflict("run arm already archived with a different artifact digest")
+            reg = service._artifact_index(project_id, str(root_path))
+            st = reg.status(project_id, prev["asset_id"])
+            if st["availability"] != "LOCAL_BYTES_VERIFIED" or st["asset_id"] != prev["asset_id"]:
+                raise StateConflict("previously archived artifact bytes are missing or changed")
+            base_st = reg.status(project_id, prev["base_asset_id"])
+            if base_st["availability"] != "LOCAL_BYTES_VERIFIED":
+                raise StateConflict("archived parent base artifact bytes are missing or changed")
+            return {**prev, "replayed": True, "runnable": False, "training_authorized": False}
+
+    binding = sub.get("binding") or {}
+    target_dir = (root_path / "run-exports" / ("%s-%s-%s" % (run_id[:16], arm, expected_artifact_digest[:12]))).resolve()
+    require(target_dir.is_relative_to(root_path.resolve()) and target_dir != root_path.resolve(),
+            "archive target escapes asset root")
+    target_dir.mkdir(parents=True, exist_ok=True)
+    adapter_src = Path(arm_info["export_path"]).resolve()
+    require(adapter_src.is_relative_to(Path(run_dir).resolve()), "adapter source outside run directory")
+    adapter_dst = target_dir / "adapter"
+    _t05b_copy_tree_immutable(adapter_src, adapter_dst)
+
+    reg = service._artifact_index(project_id, str(root_path))
+    if kind == "fixture":
+        src_base = Path(binding["materialized_model_dir"]).resolve()
+        require(src_base.is_relative_to(Path(service.root).resolve()), "fixture base outside service state root")
+        snap_before = model_file_snapshot(str(src_base))
+        require(snap_before.get("content_digest") == binding.get("model_content_digest"),
+                "fixture parent base bytes drifted since preflight")
+        base_dst = target_dir / "base"
+        _t05b_copy_tree_immutable(src_base, base_dst)
+        base_rec = reg.register(project_id, str(base_dst), "BASE_MODEL")
+        base_source_mode = "MATERIALIZED_FIXTURE_BASE_COPY"
+    else:
+        src_base = service.asset(str(binding.get("student_dir"))).resolve()
+        require(src_base.is_relative_to(root_path.resolve()) and src_base != root_path.resolve(),
+                "asset root must contain the DF13 student base directory for in-place parent lineage (no base weight copies)")
+        snap_before = model_file_snapshot(str(src_base))
+        base_rec = reg.register(project_id, str(src_base), "BASE_MODEL")
+        base_source_mode = "EXISTING_BASE_IN_PLACE"
+
+    dig = summary["digests"]
+    recipe_digest = dig["recipe_digest"] if _is_hex64(dig.get("recipe_digest")) else sub["expected_plan_digest"]
+    dataset_digest = dig.get("dataset_digest") if _is_hex64(dig.get("dataset_digest")) else None
+    evaluation_digest = summary["comparison_receipt_digest"] if _is_hex64(summary.get("comparison_receipt_digest")) else None
+
+    ad_rec = reg.register(project_id, str(adapter_dst), "PEFT_ADAPTER",
+                          parent_id=base_rec["asset_id"], recipe_digest=recipe_digest,
+                          dataset_digest=dataset_digest, evaluation_digest=evaluation_digest)
+    require(ad_rec["artifact_digest"] == expected_artifact_digest, "registered adapter content digest mismatch")
+    # Verify parent base is still byte-identical and never replaced.
+    reg.verify(project_id, base_rec["asset_id"])
+    snap_after = model_file_snapshot(str(src_base))
+    require(snap_after.get("content_digest") == snap_before.get("content_digest"),
+            "parent base bytes changed during archive")
+
+    qs = summary["quality_status"]
+    if qs in ("NEGATIVE", "INCOMPARABLE"):
+        adoption_status = "ARCHIVED_NEGATIVE"
+    elif qs == "UNEVALUATED":
+        adoption_status = "ARCHIVED_UNEVALUATED"
+    else:
+        adoption_status = "ARCHIVED_CANDIDATE"
+
+    body = {
+        "version": _T05B_ARCHIVE_VERSION, "scope": "RUN_ARTIFACT_ARCHIVE",
+        "project_id": project_id, "run_id": run_id, "kind": kind, "arm": arm, "stage_id": arm_info["stage_id"],
+        "asset_id": ad_rec["asset_id"], "base_asset_id": base_rec["asset_id"],
+        "artifact_digest": ad_rec["artifact_digest"], "base_artifact_digest": base_rec["artifact_digest"],
+        "root": str(root_path.resolve()), "path": str(adapter_dst), "export_path": str(adapter_dst),
+        "base_path": str(src_base.resolve()), "base_source_mode": base_source_mode,
+        "parent_model_digest": dig.get("parent_model_digest"), "tokenizer_digest": dig.get("tokenizer_digest"),
+        "recipe_digest": recipe_digest, "dataset_digest": dataset_digest, "evaluation_digest": evaluation_digest,
+        "training_status": summary["training_status"], "quality_status": qs,
+        "evaluation_status": summary["evaluation_status"], "comparable": summary["comparable"],
+        "artifact_status": "VERIFIED", "run_state_at_archive": row["state"],
+        "adoption_status": adoption_status, "adoption_decision": "ARCHIVE_ONLY_NO_BASE_REPLACEMENT",
+        "base_replaced": False, "replaces_base": False, "base_model_unchanged": True,
+        "candidate_only": True, "run_scope": summary["run_scope"], "scope_label": summary["run_scope"],
+        "namespace": summary["namespace"], "expected_plan_digest": sub["expected_plan_digest"],
+        "plan_digest": sub["expected_plan_digest"], "preflight_digest": sub.get("preflight_digest"),
+        "summary_digest": sub.get("summary_digest"), "native_terminal_digest": summary.get("native_terminal_digest"),
+        "note": note, "confirmed_by_user": True,
+        "runnable": False, "training_authorized": False, "application_runnable": False,
+        "selected_model_qualified": False, "scientific_adoption": "NOT_DETERMINED",
+        "created_at": time.time(),
+    }
+    rec = {**body, "archive_receipt_digest": digest(body)}
+    sidecar = target_dir / "archive.json"
+    if sidecar.exists():
+        prev_side = _read_canonical_json(sidecar, max_bytes=2 * 1024 * 1024, inside=target_dir)
+        require(prev_side.get("asset_id") == rec["asset_id"] and prev_side.get("run_id") == run_id,
+                "archive sidecar belongs to a different artifact")
+    else:
+        _atomic_write_json(sidecar, rec, exclusive=True)
+
+    replayed = False
+    with _t05b_archive_tx(service) as db:
+        row_prev = db.execute("SELECT record_json FROM run_archives WHERE project_id=? AND run_id=? AND arm=?",
+                              (project_id, run_id, arm)).fetchone()
+        if row_prev is not None:
+            prev_rec = loads(row_prev["record_json"])
+            require(_t05b_archive_valid(prev_rec) and prev_rec.get("asset_id") == rec["asset_id"],
+                    "conflicting existing archive row")
+            rec = prev_rec
+            replayed = True
+        else:
+            db.execute("INSERT INTO run_archives(project_id,run_id,arm,asset_id,record_json,record_digest,created_at) VALUES(?,?,?,?,?,?,?)",
+                       (project_id, run_id, arm, rec["asset_id"], canonical(rec).decode("utf-8"),
+                        rec["archive_receipt_digest"], time.time()))
+    final_st = reg.status(project_id, rec["asset_id"])
+    if final_st["availability"] != "LOCAL_BYTES_VERIFIED":
+        raise StateConflict("registered archive artifact failed byte verification after write")
+    return {**rec, "replayed": bool(replayed), "runnable": False, "training_authorized": False}
+
+
+def _artifact_reload_probe(service, project_id, root, asset_id, prompt, *, mode="new_process",
+                           expected_artifact_digest=None):
+    service.store.project(project_id)
+    root_path = service.asset(root)
+    require(isinstance(asset_id, str) and _is_hex64(asset_id), "asset_id must be 64-hex")
+    require(isinstance(prompt, str) and 0 < len(prompt.strip()) <= 512, "bounded prompt required")
+    require(mode in ("new_process", "in_process"), "reload mode must be new_process or in_process")
+    reg = service._artifact_index(project_id, str(root_path))
+    require(any(r["asset_id"] == asset_id for r in reg.catalog(project_id)["records"]),
+            "asset outside selected root")
+    result = reg.reload_probe_checked_mode(project_id, asset_id, prompt, mode=mode,
+                                           expected_artifact_digest=expected_artifact_digest)
+    st = reg.status(project_id, asset_id)
+    require(st["availability"] == "LOCAL_BYTES_VERIFIED", "artifact bytes changed after reload")
+    return {
+        "scope": "ARTIFACT_RELOAD_PROBE", "project_id": project_id, "root": str(root_path.resolve()),
+        "mode": result["mode"], "process_isolated": result["process_isolated"],
+        "server_pid": result["server_pid"], "child_pid": result["child_pid"], "exit_code": result["exit_code"],
+        "availability": st["availability"], "asset_id": asset_id, "artifact_digest": result["artifact_digest"],
+        "receipt": result["receipt"], "receipt_digest": result["receipt"]["receipt_digest"],
+        "lineage": reg.lineage(project_id, asset_id),
+        "selected_model_qualified": False, "base_replaced": False, "replaces_base": False,
+        "scientific_adoption": "NOT_DETERMINED", "runnable": False, "training_authorized": False,
+    }
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ const pages=[
   ["evaluation","评价与对比","查看方向质量、完成率与匹配预算"],
   ["artifacts","产物与经验","管理实际导出产物和历史经验"],
 ] as const;
-const capabilityText={SUPPORTED:"已支持",PENDING:"待集成",UNSUPPORTED:"不支持"};
+const capabilityText={SUPPORTED:"已支持",CANDIDATE:"候选可用",PENDING:"待集成",UNSUPPORTED:"不支持"};
 const resourceText={AVAILABLE:"可用",BUSY:"占用中",UNKNOWN:"未知"};
 const defaultClient=httpClient();
 const defaultTools=toolClient();

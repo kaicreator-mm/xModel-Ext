@@ -641,7 +641,11 @@ class StudioConfigAPITests(unittest.TestCase):
             self.assertIs(body["runnable"], False)
             self.assertIs(body["verified_runnable"], False)
             self.assertIs(body["training_authorized"], False)
-            self.assertEqual(self.service.workspace()["capabilities"]["runs"], "PENDING")
+            # T05B explicit contract migration: runs is candidate-only (never SUPPORTED).
+            caps = self.service.workspace()["capabilities"]
+            self.assertEqual(caps["runs"], "CANDIDATE")
+            self.assertNotEqual(caps["runs"], "SUPPORTED")
+            self.assertEqual(caps["evaluation"], "PENDING")
         self.assertFalse(self.service.store.busy())
 
     def test_client_forged_runnable_support_and_admission_fields_rejected(self):

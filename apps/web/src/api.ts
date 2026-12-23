@@ -3,7 +3,7 @@ export type Resource = { device: string; state: "AVAILABLE"|"BUSY"|"UNKNOWN"; de
 export type Workspace = {
   projects: Project[];
   resources: Resource[];
-  capabilities: Record<string, "SUPPORTED"|"PENDING"|"UNSUPPORTED">;
+  capabilities: Record<string, "SUPPORTED"|"CANDIDATE"|"PENDING"|"UNSUPPORTED">;
 };
 export type ProjectInput = { name: string; domain: string };
 export interface WorkspaceClient {
@@ -28,7 +28,7 @@ export function parseWorkspace(x: unknown): Workspace {
   });
   const capabilities:Workspace["capabilities"]={};
   for (const [key,val] of Object.entries(x.capabilities)) {
-    if(val!=="SUPPORTED"&&val!=="PENDING"&&val!=="UNSUPPORTED") throw Error("服务返回的能力状态不正确");
+    if(val!=="SUPPORTED"&&val!=="CANDIDATE"&&val!=="PENDING"&&val!=="UNSUPPORTED") throw Error("服务返回的能力状态不正确");
     capabilities[key]=val;
   }
   return {projects,resources,capabilities};
@@ -126,6 +126,17 @@ export interface ToolClient {
   status(id:string):Promise<Run>;
   cancel(id:string):Promise<Run>;
   stage(id:string,stage:string):Promise<StageResult>;
+  runPlanPreflight(project:string,input:RunPreflightInput):Promise<RunPlanPreflight>;
+  runSubmit(project:string,input:RunSubmitInput):Promise<ProjectRun>;
+  projectRuns(project:string):Promise<ProjectRun[]>;
+  projectRun(project:string,runId:string):Promise<ProjectRun>;
+  runCancel(project:string,runId:string):Promise<ProjectRun>;
+  runResume(project:string,runId:string,expectedPlanDigest:string,background?:boolean):Promise<ProjectRun>;
+  runRetry(project:string,runId:string,expectedPlanDigest:string,background?:boolean):Promise<ProjectRun>;
+  runComparison(project:string,runId:string):Promise<RunComparison>;
+  runArchives(project:string,runId:string):Promise<RunArchivesList>;
+  runArchive(project:string,runId:string,input:RunArchiveInput):Promise<RunArchiveRecord>;
+  artifactReload(project:string,input:ArtifactReloadInput):Promise<ArtifactReloadResult>;
 }
 const enc=encodeURIComponent;
 function record(x:unknown):Record<string,unknown>{
@@ -426,10 +437,319 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
       const r=record(await request(run(id)+"/stages/"+enc(stage)));
       if(r.stage_id!==stage||!obj(r.receipt)||!obj(r.result))throw Error("阶段产物身份或格式不符");
       return r as StageResult;
-    }
+    },
+    runPlanPreflight:async(id,input)=>{
+      if(!str(id)||!obj(input)||(input.kind!=="fixture"&&input.kind!=="df13"))throw Error("候选运行预检请求无效");
+      const body={kind:input.kind,template_id:input.template_id??"teacher-assisted-lora",
+        version:input.version??null,overrides:input.overrides??{},
+        model_ref:input.model_ref??null,data_refs:input.data_refs??null,
+        selection_id:input.selection_id??null,
+        expected_plan_digest:input.expected_plan_digest??null,
+        expected_preflight_digest:input.expected_preflight_digest??null};
+      return parseRunPlanPreflight(await request(project(id)+"/runs/plan-preflight",body),
+        {kind:input.kind,overrides:input.overrides??{},template_id:input.template_id},id);
+    },
+    runSubmit:async(id,input)=>{
+      if(!str(id)||!str(input.request_key)||!hex64(input.expected_preflight_digest))throw Error("运行提交请求无效");
+      const expectedPlan=input.expected_plan_digest??input.expected_plan_id??null;
+      if(!hex64(expectedPlan))throw Error("expected_plan_digest 必须为 64 位哈希");
+      const body={request_key:input.request_key,expected_plan_digest:expectedPlan,
+        expected_plan_id:input.expected_plan_id??null,
+        expected_preflight_digest:input.expected_preflight_digest,
+        confirmed:input.confirmed===true,background:input.background!==false};
+      return parseProjectRun(await request(project(id)+"/runs",body),
+        {projectId:id,expectedPlanDigest:expectedPlan,expectedRequestKey:input.request_key});
+    },
+    projectRuns:async id=>{
+      if(!str(id))throw Error("项目 ID 不能为空");
+      const list=await request(project(id)+"/runs");
+      if(!Array.isArray(list))throw Error("项目运行列表格式无效");
+      return list.map(x=>parseProjectRun(x,{projectId:id}));
+    },
+    projectRun:async(id,runId)=>parseProjectRun(await request(project(id)+"/runs/"+enc(runId)),{projectId:id,runId}),
+    runCancel:async(id,runId)=>parseProjectRun(await request(project(id)+"/runs/"+enc(runId)+"/cancel",{}),{projectId:id,runId}),
+    runResume:async(id,runId,expectedPlanDigest,background=true)=>{
+      if(!hex64(expectedPlanDigest))throw Error("恢复运行需要预期计划摘要");
+      return parseProjectRun(await request(project(id)+"/runs/"+enc(runId)+"/resume",{expected_plan_digest:expectedPlanDigest,background}),{projectId:id,runId,expectedPlanDigest});
+    },
+    runRetry:async(id,runId,expectedPlanDigest,background=true)=>{
+      if(!hex64(expectedPlanDigest))throw Error("重试运行需要预期计划摘要");
+      return parseProjectRun(await request(project(id)+"/runs/"+enc(runId)+"/retry",{expected_plan_digest:expectedPlanDigest,background}),{projectId:id,runId,expectedPlanDigest});
+    },
+    runComparison:async(id,runId)=>parseRunComparison(await request(project(id)+"/runs/"+enc(runId)+"/comparison"),{projectId:id,runId}),
+    runArchives:async(id,runId)=>{
+      const r=record(await request(project(id)+"/runs/"+enc(runId)+"/archives"));
+      if(r.scope!=="PROJECT_RUN_ARCHIVES"||r.project_id!==id||r.run_id!==runId||!Array.isArray(r.records)||r.base_replaced!==false||r.runnable!==false||r.training_authorized!==false)
+        throw Error("运行归档列表范围无效");
+      const records=r.records.map(x=>parseRunArchive(x,{projectId:id,runId}));
+      return {...r,records} as unknown as RunArchivesList;
+    },
+    runArchive:async(id,runId,input)=>{
+      if(!str(id)||!str(runId)||!str(input.root)||!hex64(input.expected_artifact_digest)||!hex64(input.expected_plan_digest))
+        throw Error("运行归档请求无效");
+      return parseRunArchive(await request(project(id)+"/runs/"+enc(runId)+"/archive",{
+        root:input.root,arm:input.arm??"teacher",
+        expected_artifact_digest:input.expected_artifact_digest,
+        expected_plan_digest:input.expected_plan_digest,
+        confirmed:input.confirmed===true,note:input.note??null}),
+        {projectId:id,runId,expectedArtifactDigest:input.expected_artifact_digest});
+    },
+    artifactReload:async(id,input)=>{
+      if(!str(id)||!str(input.root)||!hex64(input.asset_id)||!str(input.prompt))throw Error("资产重载探针请求无效");
+      const mode=input.mode??"new_process";
+      return parseArtifactReload(await request(project(id)+"/studio/assets/reload",{
+        root:input.root,asset_id:input.asset_id,prompt:input.prompt,mode,
+        expected_artifact_digest:input.expected_artifact_digest??null}),
+        {assetId:input.asset_id,expectedArtifactDigest:input.expected_artifact_digest??undefined,mode});
+    },
   };
 }
-// DF14 Dataset Studio client: typed candidate data factory over the existing
+// R4.5 T05B run workbench contracts over /projects/{id}/runs and artifact reload.
+// Candidate-only; never accepts or promotes runnable/training_authorized/support claims.
+export type RunKind="fixture"|"df13";
+export type TrainingStatus="QUEUED"|"RUNNING"|"COMPLETE"|"FAILED"|"CANCELLED"|"PAUSED"|"INTERRUPTED"|"RECOVERY_REQUIRED";
+export type EvaluationStatus="UNEVALUATED"|"PARTIAL"|"EVALUATED";
+export type QualityStatus="UNEVALUATED"|"POSITIVE"|"NEGATIVE"|"MIXED"|"INCOMPARABLE";
+export type AdoptionStatus="NOT_DETERMINED"|"ARCHIVED_CANDIDATE"|"ARCHIVED_NEGATIVE"|"ARCHIVED_UNEVALUATED";
+export type RunArtifactStatus="VERIFIED"|"MISSING_OR_CHANGED"|"NOT_COMMITTED"|"NOT_APPLICABLE"|"NOT_RECHECKED"|"UNVERIFIED";
+export interface RunPreflightInput{
+  kind:RunKind;template_id?:string;version?:string|null;overrides:Record<string,unknown>;
+  model_ref?:unknown;data_refs?:unknown;selection_id?:string|null;
+  expected_plan_digest?:string|null;expected_preflight_digest?:string|null;
+}
+export interface RunPlanPreflight{
+  scope:"STUDIO_PLAN_PREFLIGHT";run_kind:RunKind;state:"PLANNABLE"|"HOLD";plannable:boolean;
+  plan_digest:string;preflight_digest:string;project_id:string;
+  plan_summary:Record<string,unknown>;fields:Record<string,unknown>|Record<string,unknown>[];
+  field_errors:StudioFieldError[];environment:Record<string,unknown>;resources:Record<string,unknown>;
+  bindings:Record<string,unknown>;candidate_only:true;confirmation_required:true;
+  runnable:false;verified_runnable:false;training_authorized:false;
+  run_authorized?:false;execution_authorized?:false;reasons?:unknown[];blocking_fields?:string[];
+}
+export interface RunDirectionMetric{
+  direction:string;state:"EVALUATED"|"UNEVALUATED";n:number|null;
+  delta_corpus_chrfpp:number|null;delta_sentence_chrfpp:number|null;delta_completion:number|null;
+  reference_chrfpp:number|null;candidate_chrfpp:number|null;
+  candidate_severe_rate:number|null;reference_severe_rate:number|null;
+  candidate_semantic_status:string|null;reference_semantic_status:string|null;
+  sentence_positive_corpus_negative:boolean|null;reasons:string[];
+}
+export interface RunArmInfo{
+  arm:string;stage_id:string;committed:boolean;stage_verified:boolean;
+  export_path:string|null;artifact_digest:string|null;export_verified:boolean;verified:boolean;
+  step:number|null;supervised_tokens:number|null;actual_tokens:number|null;updates:number|null;
+  spec_identity:string|null;checkpoint_digest:string|null;reload_digest:string|null;
+  export_receipt:Record<string,unknown>|null;scientific_adoption:string;
+}
+export interface RunArchiveRecord{
+  scope:"RUN_ARTIFACT_ARCHIVE";version:string;project_id:string;run_id:string;kind:string;arm:string;stage_id:string;
+  asset_id:string;base_asset_id:string;artifact_digest:string;base_artifact_digest:string;
+  root:string;path:string;export_path:string;base_path:string;base_source_mode:string;
+  parent_model_digest:string|null;tokenizer_digest:string|null;recipe_digest:string;
+  dataset_digest:string|null;evaluation_digest:string|null;
+  training_status:string;quality_status:QualityStatus;evaluation_status:EvaluationStatus;comparable:boolean|null;
+  artifact_status:string;run_state_at_archive:string;adoption_status:AdoptionStatus;adoption_decision:string;
+  base_replaced:false;replaces_base:false;base_model_unchanged:true;candidate_only:true;
+  run_scope:string|null;namespace:string|null;expected_plan_digest:string;plan_digest:string;
+  preflight_digest:string|null;summary_digest:string|null;native_terminal_digest:string|null;
+  note:string|null;confirmed_by_user:true;runnable:false;training_authorized:false;application_runnable:false;
+  selected_model_qualified:false;scientific_adoption:string;created_at:number;
+  archive_receipt_digest:string;replayed?:boolean;
+}
+export interface RunArchivesList{
+  scope:"PROJECT_RUN_ARCHIVES";project_id:string;run_id:string;records:RunArchiveRecord[];count:number;
+  base_replaced:false;runnable:false;training_authorized:false;
+}
+export interface RunComparison{
+  scope:"PROJECT_RUN_COMPARISON";project_id:string;run_id:string;kind:string;run_state:string;
+  run_scope:string|null;scope_label:string|null;namespace:string|null;
+  candidate_only:true;runnable:false;training_authorized:false;application_runnable:false;
+  training_status:string;quality_status:QualityStatus;evaluation_status:EvaluationStatus;adoption_status:AdoptionStatus;
+  adoption_decision:string|null;artifact_status:RunArtifactStatus;stage_files_verified:boolean;
+  native_terminal_verified:boolean;native_terminal_digest:string|null;verified:boolean;
+  comparable:boolean|null;reasons:string[];directions:Record<string,RunDirectionMetric>;
+  evaluated_directions:string[];missing_directions:string[];two_direction_complete:boolean;
+  retention:Record<string,unknown>;sealed_independent_eval_read:false;
+  comparison_source:string|null;comparison_receipt_digest:string|null;ledger_sha256:string|null;
+  reference:RunArmInfo;candidate:RunArmInfo;arms:{reference:RunArmInfo;teacher:RunArmInfo};
+  export_stage:Record<string,unknown>;
+  digests:Record<string,unknown>&{expected_plan_digest?:string|null;artifact_digests?:Record<string,string|null>};
+  logs:Record<string,unknown>;archives:RunArchiveRecord[];
+  base_replaced:false;replaces_base:false;selected_model_qualified:false;scientific_adoption:string;
+}
+export interface ProjectRun{
+  id:string;run_id:string;plan_id:string;project_id:string;request_key:string;state:string;detail:string;
+  stages:{stage_id:string;receipt:Record<string,unknown>}[];events:{sequence:number;kind:string;detail:unknown}[];
+  terminal:boolean;recovery_required:boolean;cancel_requested:boolean;replayed?:boolean;
+  expected_plan_digest:string;preflight_digest:string|null;summary_digest:string|null;
+  completed:number;total:number|null;next:string|null;step:number|null;supervised_tokens:number|null;
+  kind:string;scope:string|null;candidate_only:true;runnable:false;training_authorized:false;application_runnable:false;
+  training_status:TrainingStatus;quality_status:QualityStatus;evaluation_status:EvaluationStatus;adoption_status:AdoptionStatus;
+  artifact_status:RunArtifactStatus;base_replaced:false;selected_model_qualified:false;
+  resume_available?:boolean;retry_available?:boolean;cancel_available?:boolean;
+  digests?:Record<string,unknown>;archives?:RunArchiveRecord[];logs?:Record<string,unknown>;comparison?:RunComparison|null;
+}
+export interface RunSubmitInput{
+  request_key:string;expected_plan_digest?:string;expected_plan_id?:string;
+  expected_preflight_digest:string;confirmed:boolean;background?:boolean;
+}
+export interface RunArchiveInput{
+  root:string;arm?:"teacher"|"reference";expected_artifact_digest:string;expected_plan_digest:string;
+  confirmed:boolean;note?:string|null;
+}
+export interface ArtifactReloadInput{
+  root:string;asset_id:string;prompt:string;mode?:"new_process"|"in_process";expected_artifact_digest?:string|null;
+}
+export interface ArtifactReloadResult{
+  scope:"ARTIFACT_RELOAD_PROBE";project_id:string;root:string;mode:"new_process"|"in_process";process_isolated:boolean;
+  server_pid:number;child_pid:number|null;exit_code:number;availability:"LOCAL_BYTES_VERIFIED";
+  asset_id:string;artifact_digest:string;receipt:Record<string,unknown>&{scope:"ARTIFACT_NATIVE_RELOAD";finite:true;selected_model_qualified:false;receipt_digest:string;logits_shape:unknown[]};
+  receipt_digest:string;selected_model_qualified:false;runnable:false;training_authorized:false;base_replaced:false;
+}
+const RUN_STATES=["QUEUED","RUNNING","COMPLETE","FAILED","CANCELLED","PAUSED","INTERRUPTED","RECOVERY_REQUIRED"];
+const QUALITY_STATES=["UNEVALUATED","POSITIVE","NEGATIVE","MIXED","INCOMPARABLE"];
+const EVAL_STATES=["UNEVALUATED","PARTIAL","EVALUATED"];
+const ADOPTION_STATES=["NOT_DETERMINED","ARCHIVED_CANDIDATE","ARCHIVED_NEGATIVE","ARCHIVED_UNEVALUATED"];
+const ARTIFACT_STATES=["VERIFIED","MISSING_OR_CHANGED","NOT_COMMITTED","NOT_APPLICABLE","NOT_RECHECKED","UNVERIFIED"];
+function numOrNull(x:unknown):number|null{return typeof x==="number"&&Number.isFinite(x)?x:null;}
+function parseDirectionMetric(d:unknown,dirKey:string):RunDirectionMetric{
+  if(!obj(d)||(d.state!=="EVALUATED"&&d.state!=="UNEVALUATED"))throw Error("方向评价状态格式无效");
+  if(d.state==="UNEVALUATED"&&(d.delta_corpus_chrfpp!==null||d.delta_sentence_chrfpp!==null))
+    throw Error("未评价方向不得携带评价分数（拒绝伪造指标）");
+  if(d.direction!=null&&d.direction!==dirKey)throw Error("方向条目与键不一致");
+  return {
+    direction:dirKey,state:d.state,n:typeof d.n==="number"&&Number.isInteger(d.n)?d.n:null,
+    delta_corpus_chrfpp:numOrNull(d.delta_corpus_chrfpp),delta_sentence_chrfpp:numOrNull(d.delta_sentence_chrfpp),
+    delta_completion:numOrNull(d.delta_completion),reference_chrfpp:numOrNull(d.reference_chrfpp),
+    candidate_chrfpp:numOrNull(d.candidate_chrfpp),candidate_severe_rate:numOrNull(d.candidate_severe_rate),
+    reference_severe_rate:numOrNull(d.reference_severe_rate),
+    candidate_semantic_status:typeof d.candidate_semantic_status==="string"?d.candidate_semantic_status:null,
+    reference_semantic_status:typeof d.reference_semantic_status==="string"?d.reference_semantic_status:null,
+    sentence_positive_corpus_negative:typeof d.sentence_positive_corpus_negative==="boolean"?d.sentence_positive_corpus_negative:null,
+    reasons:Array.isArray(d.reasons)?d.reasons.filter((x):x is string=>typeof x==="string"):[]
+  };
+}
+function parseRunArm(x:unknown):RunArmInfo{
+  if(!obj(x)||typeof x.committed!=="boolean"||typeof x.verified!=="boolean"||typeof x.export_verified!=="boolean"||typeof x.stage_verified!=="boolean")
+    throw Error("运行分支产物结构无效");
+  if(x.verified&&(!x.committed||!x.export_verified))throw Error("分支产物 verified 标志与字节校验不一致");
+  return x as unknown as RunArmInfo;
+}
+export function parseRunArchive(x:unknown,opts?:{projectId?:string;runId?:string;expectedArtifactDigest?:string}):RunArchiveRecord{
+  const r=record(x);
+  if(r.scope!=="RUN_ARTIFACT_ARCHIVE"||!str(r.asset_id)||!hex64(r.asset_id)||!hex64(r.base_asset_id)||!hex64(r.artifact_digest)||
+     !hex64(r.archive_receipt_digest)||!QUALITY_STATES.includes(String(r.quality_status))||
+     !EVAL_STATES.includes(String(r.evaluation_status))||
+     !["ARCHIVED_CANDIDATE","ARCHIVED_NEGATIVE","ARCHIVED_UNEVALUATED"].includes(String(r.adoption_status))||
+     r.base_replaced!==false||r.replaces_base!==false||r.base_model_unchanged!==true||
+     r.adoption_decision!=="ARCHIVE_ONLY_NO_BASE_REPLACEMENT"||r.selected_model_qualified!==false||
+     r.runnable!==false||r.training_authorized!==false)
+    throw Error("运行归档回执范围或字段无效（要求 base_replaced=false、候选隔离且三态独立）");
+  if(opts?.projectId&&r.project_id!==opts.projectId)throw Error("运行归档 project_id 与当前项目不符");
+  if(opts?.runId&&r.run_id!==opts.runId)throw Error("运行归档 run_id 与当前运行不符");
+  if(opts?.expectedArtifactDigest&&r.artifact_digest!==opts.expectedArtifactDigest)throw Error("归档产物摘要与预期不符");
+  return r as unknown as RunArchiveRecord;
+}
+export function parseRunComparison(x:unknown,opts?:{projectId?:string;runId?:string}):RunComparison{
+  const r=record(x);
+  if(r.scope!=="PROJECT_RUN_COMPARISON")throw Error("运行比较 scope 无效");
+  if(r.candidate_only!==true||r.runnable!==false||r.training_authorized!==false||r.application_runnable!==false||
+     r.base_replaced!==false||r.selected_model_qualified!==false||r.scientific_adoption!=="NOT_DETERMINED"||
+     r.sealed_independent_eval_read!==false)
+    throw Error("运行比较非候选范围或伪造训练/采纳状态");
+  if(!RUN_STATES.includes(String(r.training_status))||!QUALITY_STATES.includes(String(r.quality_status))||
+     !EVAL_STATES.includes(String(r.evaluation_status))||!ADOPTION_STATES.includes(String(r.adoption_status))||
+     !ARTIFACT_STATES.includes(String(r.artifact_status))||typeof r.native_terminal_verified!=="boolean"||
+     !Array.isArray(r.reasons)||!obj(r.directions)||!obj(r.arms)||!obj(r.digests)||!obj(r.logs)||!Array.isArray(r.archives))
+    throw Error("运行比较状态字段格式无效");
+  if(r.evaluation_status==="UNEVALUATED"&&r.quality_status!=="UNEVALUATED")
+    throw Error("未评价运行的质量状态必须为 UNEVALUATED（不得以训练完成冒充质量）");
+  if(r.directions["zh-my"]===undefined||r.directions["my-zh"]===undefined)
+    throw Error("运行比较缺少双向 zh-my / my-zh 槽位");
+  if(opts?.projectId&&r.project_id!==opts.projectId)throw Error("运行比较跨项目引用被拒绝");
+  if(opts?.runId&&r.run_id!==opts.runId)throw Error("运行比较 run_id 与请求不符");
+  const dirs:Record<string,RunDirectionMetric>={};
+  for(const [k,v] of Object.entries(r.directions))dirs[k]=parseDirectionMetric(v,k);
+  const armsR=parseRunArm(r.arms.reference),armsT=parseRunArm(r.arms.teacher);
+  const archives=r.archives.map(a=>parseRunArchive(a,{projectId:opts?.projectId,runId:opts?.runId}));
+  return {...r,directions:dirs,arms:{reference:armsR,teacher:armsT},reference:armsR,candidate:parseRunArm(r.candidate),archives} as unknown as RunComparison;
+}
+export function parseProjectRun(x:unknown,opts?:{projectId?:string;runId?:string;expectedPlanDigest?:string;expectedRequestKey?:string}):ProjectRun{
+  const r=record(x);
+  if(!str(r.id)||!str(r.run_id)||r.id!==r.run_id||!hex64(r.plan_id)||
+     !RUN_STATES.includes(String(r.state))||typeof r.detail!=="string"||
+     !Array.isArray(r.stages)||!Array.isArray(r.events)||typeof r.terminal!=="boolean")
+    throw Error("项目运行状态格式无效");
+  if(r.candidate_only!==true||r.runnable!==false||r.training_authorized!==false||r.application_runnable!==false||
+     r.base_replaced!==false||r.selected_model_qualified!==false)
+    throw Error("项目运行非候选范围或包含伪造运行/训练授权");
+  if(!RUN_STATES.includes(String(r.training_status))||!QUALITY_STATES.includes(String(r.quality_status))||
+     !EVAL_STATES.includes(String(r.evaluation_status))||!ADOPTION_STATES.includes(String(r.adoption_status))||
+     !ARTIFACT_STATES.includes(String(r.artifact_status)))
+    throw Error("项目运行三项状态字段无效");
+  if(r.quality_status!=="UNEVALUATED"&&r.evaluation_status==="UNEVALUATED")
+    throw Error("运行质量状态与评价状态矛盾");
+  if(opts?.projectId&&r.project_id!==opts.projectId)throw Error("运行 project_id 与当前项目不符（跨项目拒绝）");
+  if(opts?.runId&&r.id!==opts.runId)throw Error("运行 run_id 与请求不符");
+  if(opts?.expectedPlanDigest&&r.expected_plan_digest!==opts.expectedPlanDigest)
+    throw Error("返回运行的计划摘要与预期不符（拒绝过期摘要或串单）");
+  if(opts?.expectedRequestKey&&r.request_key!==opts.expectedRequestKey)
+    throw Error("返回运行的 request_key 与预期不符");
+  const comparison=r.comparison===null||r.comparison===undefined?r.comparison??null:parseRunComparison(r.comparison,{projectId:opts?.projectId,runId:r.id as string});
+  return {...r,comparison} as unknown as ProjectRun;
+}
+export function parseRunPlanPreflight(x:unknown,input?:{kind?:string;overrides?:Record<string,unknown>;template_id?:string},projectId?:string):RunPlanPreflight{
+  const r=record(x);
+  if(r.scope!=="STUDIO_PLAN_PREFLIGHT"||(r.run_kind!=="fixture"&&r.run_kind!=="df13"))
+    throw Error("运行预检 scope 或 run_kind 无效（必须经 /runs/plan-preflight 服务端签发）");
+  if(r.candidate_only!==true||r.runnable!==false||r.verified_runnable!==false||r.training_authorized!==false||
+     r.run_authorized===true||r.execution_authorized===true||r.confirmation_required!==true)
+    throw Error("运行预检包含伪造运行/训练授权或缺少确认要求");
+  if((r.state!=="PLANNABLE"&&r.state!=="HOLD")||typeof r.plannable!=="boolean"||(r.state==="PLANNABLE")!==r.plannable)
+    throw Error("运行预检 state 与 plannable 不一致");
+  if(!hex64(r.plan_digest)||!hex64(r.preflight_digest)||!obj(r.plan_summary)||!(Array.isArray(r.fields)||obj(r.fields))||
+     !Array.isArray(r.field_errors)||!obj(r.environment)||!obj(r.resources)||!obj(r.bindings))
+    throw Error("运行预检回执格式无效");
+  const fieldErrors=r.field_errors.map(fieldErrorItem);
+  if(fieldErrors.some(e=>e===null)||(r.state==="PLANNABLE"&&fieldErrors.length>0))
+    throw Error("运行预检 field_errors 无效");
+  if(r.environment.source!=="LIVE_OBSERVED")
+    throw Error("运行预检环境必须是服务端实时观测 LIVE_OBSERVED（拒绝快照伪造）");
+  if(projectId&&(r.project_id!==projectId||hasForeignProjectRef(r.bindings,projectId)))
+    throw Error("运行预检跨项目引用被拒绝");
+  if(input?.kind&&r.run_kind!==input.kind)throw Error("运行预检 run_kind 与请求不符");
+  const params=(r.plan_summary as Record<string,unknown>).parameters;
+  if(input?.overrides&&obj(params)){
+    for(const [k,v] of Object.entries(input.overrides)){
+      if(!(k in params)||!sameJson(params[k],v))
+        throw Error("运行预检 plan_summary 未消费当前参数覆盖："+k+"（拒绝过期或错配摘要）");
+    }
+  }
+  return {...r,field_errors:fieldErrors} as unknown as RunPlanPreflight;
+}
+export function parseArtifactReload(x:unknown,opts?:{assetId?:string;expectedArtifactDigest?:string;mode?:"new_process"|"in_process"}):ArtifactReloadResult{
+  const r=record(x);
+  if(r.scope!=="ARTIFACT_RELOAD_PROBE"||!hex64(r.asset_id)||!hex64(r.artifact_digest)||
+     r.availability!=="LOCAL_BYTES_VERIFIED"||r.selected_model_qualified!==false||r.runnable!==false||
+     r.training_authorized!==false||r.base_replaced!==false||!obj(r.receipt))
+    throw Error("资产重载探针范围或字段无效");
+  const rc=r.receipt;
+  if(rc.scope!=="ARTIFACT_NATIVE_RELOAD"||rc.finite!==true||rc.selected_model_qualified!==false||
+     !hex64(rc.receipt_digest)||!Array.isArray(rc.logits_shape)||rc.asset_id!==r.asset_id||rc.artifact_digest!==r.artifact_digest)
+    throw Error("资产原生重载回执无效（必须 finite=true 且 selected_model_qualified=false）");
+  if(opts?.assetId&&r.asset_id!==opts.assetId)throw Error("重载资产 ID 与请求不符");
+  if(opts?.expectedArtifactDigest&&(r.artifact_digest!==opts.expectedArtifactDigest||rc.artifact_digest!==opts.expectedArtifactDigest))
+    throw Error("重载产物摘要与预期不符");
+  const mode=opts?.mode??r.mode;
+  if(r.mode!==mode)throw Error("重载模式与请求不符");
+  if(mode==="new_process"){
+    if(r.process_isolated!==true||r.exit_code!==0||typeof r.child_pid!=="number"||!Number.isInteger(r.child_pid)||
+       typeof r.server_pid!=="number"||!Number.isInteger(r.server_pid)||r.child_pid<=0||r.child_pid===r.server_pid)
+      throw Error("新进程重载必须返回与 server_pid 不同的真实子进程 PID 且 exit_code=0");
+  }
+  return r as unknown as ArtifactReloadResult;
+}
+
 // /dataset-factory endpoints. The teacher route is server-owned (no secret
 // input); outputs stay CANDIDATE_ONLY with training_authorized=false.
 export type FactoryLimits={rows:number;requests:number;attempts:number;attempts_per_request:number;input_bytes:number;input_tokens:number;output_tokens:number;total_reserved_tokens:number;wall_seconds:number;call_seconds:number};

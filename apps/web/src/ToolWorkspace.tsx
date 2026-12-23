@@ -3,6 +3,7 @@ import {QualityPanel} from "./QualityPanel.tsx";
 import {IterationPanel} from "./IterationPanel.tsx";
 import {DatasetRegistryPanel} from "./DatasetRegistryPanel.tsx";
 import {MethodPanel,ArtifactPanel,ExperiencePanel,ExperienceTable,DatasetStudioPanel,StudioConfigPanel} from "./StudioPanels.tsx";
+import {RunWorkbenchPanel} from "./RunWorkbench.tsx";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
 import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput,FactoryClient} from "./api.ts";
 
@@ -370,6 +371,7 @@ export function ToolWorkspace({project,page,client,factory}:{project:string;page
         </>}
       </Space>
     </Card>}
+    {page==="runs"&&<RunWorkbenchPanel key={"run-wb-"+project} project={project} tools={client}/>}
     {["runs","generation","evaluation","artifacts"].includes(page)&&<Card title={page==="runs"?"运行状态与日志":"实际运行产物"}>
       <Space.Compact block><Input aria-label="运行 ID" value={runId} onChange={e=>{setRunId(e.target.value);setRun(null);setResult(null)}} placeholder="已有运行 ID"/>
       <Button disabled={!runId.trim()||running} loading={busy==="status"} onClick={()=>action("status",async()=>remember(await client.status(runId.trim())))}>查询运行</Button></Space.Compact>

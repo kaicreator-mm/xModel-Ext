@@ -28,6 +28,7 @@ from pathlib import Path
 
 from xmodel_ext.contracts import canonical, digest, loads
 from xmodel_ext.workflow import ApplicationService, StateConflict
+from xmodel_ext.workflow import service as service_mod
 from xmodel_ext.workflow.service import (
     PREFLIGHT_VERSION,
     RunSupervisor,
@@ -123,6 +124,27 @@ class ServiceRecoveryTests(unittest.TestCase):
             return []
         return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
 
+    def test_worker_subprocess_env_and_package_root_work_without_editable_install(self):
+        import unittest.mock as mock
+        repo_root = Path(service_mod.__file__).resolve().parents[3]
+        # Simulate inherited relative PYTHONPATH=src from a parent whose cwd differs from child cwd.
+        with mock.patch.dict(os.environ, {"PYTHONPATH": "src"}, clear=False):
+            env = service_mod._worker_subprocess_env()
+            pkg_root = Path(env["PYTHONPATH"].split(os.pathsep)[0])
+            self.assertTrue(pkg_root.is_absolute())
+            self.assertEqual(pkg_root, (repo_root / "src").resolve())
+            self.assertEqual(service_mod._worker_package_root(), (repo_root / "src").resolve())
+            self.assertTrue((pkg_root / "xmodel_ext" / "__init__.py").is_file())
+            self.assertTrue((pkg_root / "xmodel_ext" / "workflow" / "service.py").is_file())
+            for entry in env["PYTHONPATH"].split(os.pathsep):
+                if entry:
+                    self.assertTrue(Path(entry).is_absolute(), f"relative PYTHONPATH entry leaked: {entry}")
+            # Spawning from an unrelated cwd must still import xmodel_ext from this checkout root.
+            out = subprocess.run(
+                [sys.executable, "-c", "import xmodel_ext.workflow.service as s; print(s.__file__)"],
+                cwd=str(self.root), env=env, capture_output=True, text=True, timeout=30, check=True)
+            self.assertEqual(Path(out.stdout.strip()).resolve(), (pkg_root / "xmodel_ext" / "workflow" / "service.py").resolve())
+
     # ------------------------------------------------------------------
     # 1. Duplicate submit / replay / summary conflict / project scoping
     # ------------------------------------------------------------------
@@ -183,7 +205,11 @@ class ServiceRecoveryTests(unittest.TestCase):
                                  confirmed=True, background=False)
         self.assertEqual(r4["run_id"], r1["run_id"])
         self.assertEqual(r4["state"], "COMPLETE")
-        self.assertEqual(self.svc.workspace()["capabilities"]["runs"], "PENDING")
+        # T05B explicit contract migration: candidate-only runs capability, never SUPPORTED.
+        caps = self.svc.workspace()["capabilities"]
+        self.assertEqual(caps["runs"], "CANDIDATE")
+        self.assertNotEqual(caps["runs"], "SUPPORTED")
+        self.assertEqual(caps["evaluation"], "PENDING")
 
     # ------------------------------------------------------------------
     # 2. Single resource busy / queue wait without preemption + lease heartbeat
@@ -876,7 +902,11 @@ class ServiceRecoveryTests(unittest.TestCase):
             self.assertEqual(fin_tr[arm]["native_step"], ctrl_tr[arm]["native_step"])
             self.assertEqual(fin_tr[arm]["native_tokens"], ctrl_tr[arm]["native_tokens"])
         self.assertFalse(self.svc.store.busy())
-        self.assertEqual(self.svc.workspace()["capabilities"]["runs"], "PENDING")
+        # T05B explicit contract migration: candidate-only runs capability, never SUPPORTED.
+        caps = self.svc.workspace()["capabilities"]
+        self.assertEqual(caps["runs"], "CANDIDATE")
+        self.assertNotEqual(caps["runs"], "SUPPORTED")
+        self.assertEqual(caps["evaluation"], "PENDING")
 
 
 if __name__ == "__main__":
