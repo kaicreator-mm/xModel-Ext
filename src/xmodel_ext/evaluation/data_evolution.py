@@ -4,11 +4,13 @@ Call from the trusted native training/evaluation service with actual receipts.
 No training, reference access, or teacher dispatch occurs here.
 """
 from ..contracts import MatchedBudgetPlan,TrainingReceipt,record_identity,digest,require
+from ..contracts.directional import DirectionSetContract
 from .directional import Scored,reference_complete
 from .lab import bind_budget_gate,compare_pair,evaluation_summary,feedback_requests,next_candidate_version_request
 
 def compare_data_arms(budget,baseline_training,candidate_training,baseline_dev,candidate_dev,
-                      baseline_retention,candidate_retention,*,controls,baseline_actual_controls,candidate_actual_controls):
+                      baseline_retention,candidate_retention,*,controls,baseline_actual_controls,candidate_actual_controls,
+                      direction_contract=None):
     """Same student, actual matched update/token budgets, DEV-only feedback.
 
     An incomparable or non-improving experiment remains recorded. Evaluation
@@ -23,6 +25,11 @@ def compare_data_arms(budget,baseline_training,candidate_training,baseline_dev,c
     require(all(isinstance(s,Scored) for s in (baseline_dev,candidate_dev,baseline_retention,candidate_retention)),
             "actual scored records required")
     require(isinstance(controls,dict) and digest(controls)==budget.parameters_digest,"budget control mismatch")
+    if direction_contract is not None:
+        require(isinstance(direction_contract,DirectionSetContract),"explicit direction set contract required")
+        for s in (baseline_dev,candidate_dev):
+            require(s.report.get("direction_contract_digest")==direction_contract.contract_digest,
+                    "dev scores direction contract mismatch")
     require(all(type(controls.get(k)) is int for k in ("seed","max_steps","token_tolerance","update_tolerance")),
             "explicit matched controls required")
     require(controls["max_steps"]>0 and controls["token_tolerance"]>=0 and controls["update_tolerance"]>=0,
@@ -78,8 +85,11 @@ def compare_data_arms(budget,baseline_training,candidate_training,baseline_dev,c
                                                "regressed":regressed,
                                                "candidate_semantic_status":rm["candidate_semantic_status"]}
             ret_cap["regressed"]=ret_cap["regressed"] or regressed
-        next_req=next_candidate_version_request(dev,base_snapshot_digest=budget.common_fit_digest)
+        next_req=next_candidate_version_request(dev,base_snapshot_digest=budget.common_fit_digest,
+                                                direction_contract=direction_contract)
         result.update(dev=dev,retention=ret,feedback=feedback_requests(dev),
                       summary_digest=summary["summary_digest"],
                       retention_capability=ret_cap,next_candidate_version=next_req)
+    if direction_contract is not None:
+        result["direction_contract_digest"]=direction_contract.contract_digest
     return {**result,"report_id":digest(result)}

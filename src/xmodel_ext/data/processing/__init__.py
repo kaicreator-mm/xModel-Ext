@@ -289,3 +289,14 @@ def load_local(project,ns,kind,role,path,*,expected_sha256,mapping=None):
     require(hash_bytes(path.read_bytes()).hexdigest()==expected_sha256,"source drift")
     rows=[{k:r[v] for k,v in mapping.items()} for r in ds]
     return import_rows(project,ns,kind,role,expected_sha256,rows)
+
+
+# Scoped T07A directional candidate/processing API. Imported last so all legacy
+# symbols above are bound; legacy TextAsset/_validate/DIRECTIONS stay unchanged.
+from .directional import (  # noqa: E402
+    DIRECTIONAL_ASSET_SCOPE, DirectionalRoleBinding, DirectionalTextAsset,
+    bind_directional_roles, check_directional_partitions, combine_directional,
+    directional_view, import_directional_rows, read_directional_arrow,
+    read_directional_parquet, reopen_directional_arrow, reopen_directional_parquet,
+    write_directional_arrow, write_directional_parquet,
+)

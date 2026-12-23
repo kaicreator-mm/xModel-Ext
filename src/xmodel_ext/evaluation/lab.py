@@ -8,6 +8,7 @@ import hashlib
 import re
 from ..contracts import DIRECTIONS, canonical, digest, loads, record_identity, require
 from ..contracts.identity import NAMESPACES, sha256
+from ..contracts.directional import DirectionSetContract
 from .directional import (_comparable, development_gate, paired_family_intervals,
                           INCOMPLETE_MARKERS, SEMANTIC_STATUSES)
 
@@ -206,11 +207,11 @@ def feedback_requests(pair):
             "training_authorized":False}
 
 
-def _clean_gap_request(r):
+def _clean_gap_request(r, *, allowed_directions=DIRECTIONS):
     """Whitelist one aggregate gap request so no free text can enter feedback."""
     require(type(r) is dict,"aggregate gap request object required")
     direction,kind,count=r.get("direction"),r.get("kind"),r.get("observed_count")
-    require(direction in DIRECTIONS and kind in FEEDBACK_GAP_KINDS and type(count) is int and count>=0,
+    require(direction in allowed_directions and kind in FEEDBACK_GAP_KINDS and type(count) is int and count>=0,
             "unsupported or non-aggregate gap request")
     out={"direction":direction,"kind":kind,"observed_count":count}
     if kind=="DOMAIN_RULE_GAP":
@@ -227,15 +228,22 @@ def _optional_digest(value):
     return value
 
 
-def next_candidate_version_request(source,*,base_snapshot_digest,base_snapshot=None):
+def next_candidate_version_request(source,*,base_snapshot_digest,base_snapshot=None,direction_contract=None):
     """DEV-only request for a NEW candidate FIT data version from aggregate gaps.
 
     Never mutates or overwrites the original snapshot: base_snapshot_digest is
     bound as immutable parent lineage (and verified against base_snapshot bytes
     when supplied). Refuses INDEPENDENT_EVAL/RETENTION pairs, HOLD feedback,
     non-DEV feedback and unverified snapshots. Pure in-memory computation only.
+    Legacy default (direction_contract=None) accepts only legacy DIRECTIONS.
     """
     sha256(base_snapshot_digest)
+    if direction_contract is not None:
+        require(isinstance(direction_contract, DirectionSetContract),
+                "explicit direction set contract required")
+        allowed_directions = direction_contract.directions
+    else:
+        allowed_directions = DIRECTIONS
     if base_snapshot is not None:
         require(type(base_snapshot) is bytes and
                 hashlib.sha256(base_snapshot).hexdigest()==base_snapshot_digest,
@@ -251,10 +259,10 @@ def next_candidate_version_request(source,*,base_snapshot_digest,base_snapshot=N
         manifest_digest=_optional_digest(source.get("manifest_digest"))
         source_comparison=_optional_digest(source.get("comparison_digest"))
         feedback=feedback_requests(source)
-        requests=[_clean_gap_request(r) for r in feedback["requests"]]
+        requests=[_clean_gap_request(r,allowed_directions=allowed_directions) for r in feedback["requests"]]
         aggregate_gaps={}
         for direction,m in source["metrics"].items():
-            require(direction in DIRECTIONS and type(m) is dict,"invalid direction metric summary")
+            require(direction in allowed_directions and type(m) is dict,"invalid direction metric summary")
             n=m["n"]
             csem=m.get("candidate_semantic_status")
             if csem not in SEMANTIC_STATUSES:
@@ -291,7 +299,7 @@ def next_candidate_version_request(source,*,base_snapshot_digest,base_snapshot=N
         source_comparison=_optional_digest(source.get("source_comparison"))
         unique={}
         for r in source["requests"]:
-            clean=_clean_gap_request(r)
+            clean=_clean_gap_request(r,allowed_directions=allowed_directions)
             unique[canonical(clean)]=clean
         requests=[unique[k] for k in sorted(unique)]
         aggregate_gaps={}
@@ -315,4 +323,6 @@ def next_candidate_version_request(source,*,base_snapshot_digest,base_snapshot=N
           "aggregate_only":True,"includes_reference_text":False,"includes_output_text":False,
           "includes_row_data":False,"training_authorized":False,"data_admission":"UNKNOWN",
           "scientific_adoption":"NOT_DETERMINED","requires_quality_review_and_admission":True}
+    if direction_contract is not None:
+        body["direction_contract_digest"] = direction_contract.contract_digest
     return {**body,"request_digest":digest(body)}

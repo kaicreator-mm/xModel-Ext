@@ -12,6 +12,7 @@ from ..contracts import (DatasetManifest, EvaluationProtocol, EvaluationReport,
                          TrainingReceipt, ComparisonReport, digest, canonical, loads,
                          record_identity, require, DIRECTIONS)
 from ..contracts.identity import sha256
+from ..contracts.directional import DirectionSetContract
 
 ROLES = {"DEV_SELECTION", "INDEPENDENT_EVAL", "RETENTION"}
 COMPLETE = {"COMPLETE", "EOS"}
@@ -337,7 +338,8 @@ def protocol_for(role, specification):
 
 def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
           route_digest, controls, severe_labels=None, domain_rules=None,
-          blind_read=None, family_resamples=1000, family_seed=0):
+          blind_read=None, family_resamples=1000, family_seed=0,
+          direction_contract=None):
     """Score every expected row. Missing/failed outputs count as incomplete.
 
     Adds per-direction sentence-mean chrF++ alongside corpus chrF++ (fixed row
@@ -346,8 +348,19 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
     markers, and deterministic family-cluster bootstrap intervals. Family bootstrap
     runs here while raw hypotheses/references are in memory; persisted direction
     metrics hold aggregate intervals and family counts only.
+
+    Legacy default (direction_contract=None) accepts only legacy DIRECTIONS and
+    produces the unchanged schema-1 report. Supplying an explicit
+    DirectionSetContract scopes allowed directions to contract.directions and
+    records contract_digest plus explicit missing-direction gaps.
     """
     from sacrebleu.metrics import CHRF
+    if direction_contract is not None:
+        require(isinstance(direction_contract, DirectionSetContract),
+                "explicit direction set contract (DirectionSetContract) required")
+        allowed_directions = direction_contract.directions
+    else:
+        allowed_directions = DIRECTIONS
     require(isinstance(manifest, DatasetManifest) and manifest.role in ROLES,
             "evaluation-role manifest required")
     require(isinstance(protocol, EvaluationProtocol) and protocol.role == manifest.role,
@@ -362,7 +375,7 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
     refs = {}
     for r in rows:
         require(type(r) is dict and r.get("role") == manifest.role and
-                r.get("direction") in DIRECTIONS and all(isinstance(r.get(k), str) and r[k].strip()
+                r.get("direction") in allowed_directions and all(isinstance(r.get(k), str) and r[k].strip()
                 for k in ("id", "group", "source", "target")), "invalid reference row")
         require(r["id"] not in refs, "duplicate reference id")
         refs[r["id"]] = r
@@ -455,9 +468,33 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
               "blind_read":blind_block,
               "adjudication_complete":all(d["adjudication_complete"] for d in result.values()),
               "data_admission":"UNKNOWN","authenticity":"DECLARED_NOT_AUTHENTICATED"}
+    if direction_contract is not None:
+        missing_dirs = sorted(set(direction_contract.directions) - set(result))
+        report.update(direction_contract_digest=direction_contract.contract_digest,
+                      expected_directions=sorted(direction_contract.directions),
+                      missing_directions=missing_dirs,
+                      direction_coverage_complete=not missing_dirs,
+                      training_authorized=False)
     return Scored(EvaluationReport(manifest.namespace, manifest.role, protocol.protocol_digest,
                                   model_digest, manifest.manifest_digest, digest(report)),
                   canonical(report).decode())
+
+
+def score_directional(manifest, rows, source_digest, protocol, model_digest, outputs, *,
+                      contract, route_digest, controls, severe_labels=None,
+                      domain_rules=None, blind_read=None, family_resamples=1000, family_seed=0):
+    """Scoped directional evaluation entry requiring an explicit DirectionSetContract.
+
+    Identical scoring and denominator semantics to score(); legacy score() callers
+    are unaffected. Never grants data admission or training authorization.
+    """
+    require(isinstance(contract, DirectionSetContract),
+            "explicit direction set contract (DirectionSetContract) required")
+    return score(manifest, rows, source_digest, protocol, model_digest, outputs,
+                 route_digest=route_digest, controls=controls, severe_labels=severe_labels,
+                 domain_rules=domain_rules, blind_read=blind_read,
+                 family_resamples=family_resamples, family_seed=family_seed,
+                 direction_contract=contract)
 
 
 def _comparable(*scores):
@@ -465,6 +502,8 @@ def _comparable(*scores):
     first = scores[0].report
     keys = ("namespace","role","protocol_digest","manifest_digest","controls_digest")
     require(all(all(s.report[k] == first[k] for k in keys) for s in scores), "evaluation identity/control mismatch")
+    require(all(s.report.get("direction_contract_digest") == first.get("direction_contract_digest")
+                for s in scores), "direction contract mismatch")
     require(all(set(s.report["directions"]) == set(first["directions"]) for s in scores),
             "direction mismatch")
     for s in scores[1:]:
