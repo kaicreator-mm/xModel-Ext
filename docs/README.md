@@ -7,6 +7,7 @@
 | [L1 产品分析](product/0.1.x/L1-product-analysis.md) | 定位、集成优先、研究及产品边界 |
 | [L1 特化研究 r1](product/0.1.x/L1-specialization-research-r1.md) | 论文、替代方案和研究证据 |
 | [0.1.0 PRD](product/0.1.x/PRD-0.1.0.md) | 当前受审范围与验收要求 |
+| [R4.5 可行性与实施计划](architecture/0.1.0/R4_5_FEASIBILITY.md) | #85–87 的工程分析、Task DAG、逐任务 L3 和本地交接入口 |
 | [工作台闭环建设分析](architecture/0.1.0/R4_5_STUDIO_CLOSURE_PROPOSAL.md) | 训练模板、预检、执行、评价和经验推荐的候选实施顺序 |
 | [V100 训练实践与经验](evidence/v010/specialization/V100_PRACTICE_TRANSFER.md) | 实测来源、适用边界与工作台改进建议 |
 | [中英 + X 翻译特化设计](architecture/0.1.0/TRANSLATION_SPECIALIZATION.md) | 三级演进、三语对齐、训练对照和平台接入边界，设计候选 |
