@@ -1204,6 +1204,168 @@ class RunRecoveryTests(unittest.TestCase):
         self.assertIn(published.resolve(), synced)
         self.assertIn(published.parent.resolve(), synced)
         self.assertTrue(workflow_state.load_checkpoint(published, expected_plan_id=self.plan.identity))
+    # ----- review regression: Windows transient rename lock hardening in save_checkpoint -----
+
+    def _ckpt_payload(self):
+        record = {"plan_id": self.plan.identity, "step": 2, "supervised_tokens": 26,
+                  "components": {k: {"d": H, "step": 2} for k in workflow_state.CHECKPOINT_COMPONENTS}}
+        files = {"adapter.bin": b"adapter-payload", "optimizer.pt": b"optimizer-payload"}
+        return record, files
+
+    def test_save_checkpoint_retries_transient_permission_error_reusing_staging(self):
+        parent = self.root / "ckpt-transient"
+        published = parent / "step-2"
+        record, files = self._ckpt_payload()
+        real_rename = os.rename
+        limit = getattr(workflow_state, "_CHECKPOINT_RENAME_ATTEMPTS", 6)
+
+        for fail_times in (2, limit - 1):
+            with self.subTest(fail_times=fail_times):
+                target = published if fail_times == 2 else (parent / ("step-2-limit-%d" % fail_times))
+                seen_src, seen_dst = [], []
+                state = {"n": 0}
+
+                def flaky_rename(src, dst):
+                    state["n"] += 1
+                    seen_src.append(Path(src))
+                    seen_dst.append(Path(dst))
+                    if state["n"] <= fail_times:
+                        raise PermissionError(13, "Access is denied", str(src), 5)
+                    return real_rename(src, dst)
+
+                with mock.patch.object(workflow_state.os, "rename", side_effect=flaky_rename), \
+                        mock.patch.object(workflow_state.time, "sleep") as sleep_spy:
+                    manifest = workflow_state.save_checkpoint(target, record, files=files)
+                self.assertEqual(state["n"], fail_times + 1)
+                # Same already-written staging directory reused across retries (no re-staging).
+                self.assertEqual(len(set(seen_src)), 1)
+                self.assertEqual(set(seen_dst), {target})
+                # Bounded small sleeps (mocked, zero real sleep).
+                self.assertEqual(sleep_spy.call_count, fail_times)
+                for c in sleep_spy.call_args_list:
+                    self.assertGreater(c.args[0], 0)
+                    self.assertLessEqual(c.args[0], 0.5)
+                self.assertEqual(list(parent.glob(".staging-*")), [])
+                self.assertTrue(workflow_state.load_checkpoint(target, expected_plan_id=self.plan.identity))
+                self.assertEqual(manifest["step"], 2)
+
+    def test_save_checkpoint_persistent_failure_cleans_staging_and_never_overwrites(self):
+        parent = self.root / "ckpt-persistent"
+        published = parent / "step-2"
+        record, files = self._ckpt_payload()
+        limit = getattr(workflow_state, "_CHECKPOINT_RENAME_ATTEMPTS", 6)
+
+        # Persistent PermissionError: bounded attempts, staging removed, PermissionError raised.
+        with mock.patch.object(workflow_state.os, "rename",
+                               side_effect=PermissionError(13, "Access is denied")) as rename_spy, \
+                mock.patch.object(workflow_state.time, "sleep") as sleep_spy:
+            with self.assertRaises(PermissionError):
+                workflow_state.save_checkpoint(published, record, files=files)
+        self.assertEqual(rename_spy.call_count, limit)
+        self.assertEqual(sleep_spy.call_count, limit - 1)
+        total_sleep = sum(c.args[0] for c in sleep_spy.call_args_list)
+        self.assertLess(total_sleep, 2.0)
+        self.assertFalse(published.exists())
+        self.assertEqual(list(parent.glob(".staging-*")), [])
+
+        # After lock clears, retrying to the same path succeeds cleanly (no residue conflict).
+        m = workflow_state.save_checkpoint(published, record, files=files)
+        self.assertEqual(m["step"], 2)
+
+        # Never overwrite existing final directory (original bytes intact).
+        other_dir = parent / "already-published"
+        m_first = workflow_state.save_checkpoint(other_dir, record, files=files)
+        with self.assertRaises(ValueError):
+            workflow_state.save_checkpoint(other_dir, record, files={"adapter.bin": b"other"})
+        loaded = workflow_state.load_checkpoint(other_dir)
+        self.assertEqual(loaded, m_first)
+
+        # Race: another publisher's dir appears while rename reports PermissionError -> no overwrite,
+        # immediate FileExistsError (not PermissionError -> no outer busy retry), own staging cleaned.
+        race_target = parent / "race-target"
+
+        def racing_rename(src, dst):
+            Path(dst).mkdir(parents=True, exist_ok=False)
+            (Path(dst) / "other-writer.marker").write_bytes(b"winner")
+            raise PermissionError(13, "Access is denied", str(src), 5)
+
+        with mock.patch.object(workflow_state.os, "rename", side_effect=racing_rename) as r_spy, \
+                mock.patch.object(workflow_state.time, "sleep") as r_sleep:
+            with self.assertRaises(FileExistsError):
+                workflow_state.save_checkpoint(race_target, record, files=files)
+        self.assertEqual(r_spy.call_count, 1)
+        self.assertEqual(r_sleep.call_count, 0)
+        self.assertEqual((race_target / "other-writer.marker").read_bytes(), b"winner")
+        self.assertEqual(list(parent.glob(".staging-*")), [])
+
+        # Non-PermissionError OSError is never retried and also cleans staging.
+        os_error_target = parent / "oserror-target"
+        with mock.patch.object(workflow_state.os, "rename",
+                               side_effect=OSError(22, "Invalid argument")) as o_spy, \
+                mock.patch.object(workflow_state.time, "sleep") as o_sleep:
+            with self.assertRaises(OSError):
+                workflow_state.save_checkpoint(os_error_target, record, files=files)
+        self.assertEqual(o_spy.call_count, 1)
+        self.assertEqual(o_sleep.call_count, 0)
+        self.assertFalse(os_error_target.exists())
+        self.assertEqual(list(parent.glob(".staging-*")), [])
+
+        # PermissionError before rename (payload write/fsync) is not rename-retried and cleans staging.
+        write_target = parent / "write-permission-error"
+        with mock.patch.object(workflow_state.os, "fsync",
+                               side_effect=PermissionError(13, "Access is denied")), \
+                mock.patch.object(workflow_state.os, "rename", wraps=os.rename) as w_rspy, \
+                mock.patch.object(workflow_state.time, "sleep") as w_sleep:
+            with self.assertRaises(PermissionError):
+                workflow_state.save_checkpoint(write_target, record, files=files)
+        self.assertEqual(w_rspy.call_count, 0)
+        self.assertEqual(w_sleep.call_count, 0)
+        self.assertEqual(list(parent.glob(".staging-*")), [])
+
+    def test_transient_checkpoint_lock_does_not_cascade_into_busy_claim(self):
+        # Full run path: transient rename PermissionError inside stage checkpoint is absorbed;
+        # run completes and next queued run can claim without resource-busy stall.
+        rid_a = self.s.start(self.plan.identity, "ckpt-lock-run-a")["id"]
+        rid_b = self.s.start(self.plan.identity, "ckpt-lock-run-b")["id"]
+        ga = self.s.claim(rid_a, "owner-a", ttl=60)
+        run_dir_a = self._run_dir(rid_a)
+        progress = {"step": 0, "tokens": 0}
+        calls = {}
+        record, files = self._ckpt_payload()
+        real_rename = os.rename
+        locks = {"remaining": 2}
+
+        def flaky_once(src, dst):
+            if locks["remaining"] > 0:
+                locks["remaining"] -= 1
+                raise PermissionError(13, "Access is denied", str(src), 5)
+            return real_rename(src, dst)
+
+        def before_stage(sid):
+            if sid == "stage_a":
+                target = run_dir_a / "checkpoints" / "step-2-locked"
+                workflow_state.save_checkpoint(target, record, files=files)
+
+        handler = self._make_stage_handler(run_dir_a, self.plan, progress, calls, before_stage=before_stage,
+                                           label="lock-test")
+
+        def persist(sid, input_digest, version, upstream, identities, result):
+            _, stored = self._write_stage_file(run_dir_a, self.plan, sid, input_digest, upstream, result)
+            self.s.stage(rid_a, "owner-a", ga, sid, stored,
+                         verify_artifact=lambda x: self._verify_stage_artifact(run_dir_a, self.plan, x))
+            return stored["receipt_digest"]
+
+        with mock.patch.object(workflow_state.time, "sleep"), \
+                mock.patch.object(workflow_state.os, "rename", side_effect=flaky_once):
+            run_graph(self.recipe, self.plan, self.inputs, {CAP: handler}, check=lambda: None, persist=persist)
+        term, tv = self._native_terminal(run_dir_a, self.plan, rid_a, step=6, tokens=81)
+        self.s.finish(rid_a, "owner-a", ga, "COMPLETE", native_terminal=term, verify_artifact=tv)
+        self.assertEqual(self.s.run(rid_a)["state"], "COMPLETE")
+        self.assertFalse(self.s.busy())
+        # Next queued run claims immediately without busy preemption/conflict.
+        gb = self.s.claim(rid_b, "owner-b", ttl=60)
+        self.assertEqual(gb, 1)
+        self.s.finish(rid_b, "owner-b", gb, "FAILED", "done")
 
 
 if __name__ == "__main__":

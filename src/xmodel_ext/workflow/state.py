@@ -11,6 +11,7 @@ import hashlib
 import math
 import os
 from pathlib import Path, PurePosixPath
+import shutil
 import sqlite3
 import tempfile
 import threading
@@ -28,6 +29,7 @@ CHECKPOINT_MANIFEST = "manifest.json"
 CHECKPOINT_COMPONENTS = ("model", "data", "backend", "optimizer", "scheduler", "rng", "sampler")
 _STAGING_PREFIX = ".staging-"
 _MAX_MANIFEST_BYTES = 1024 * 1024
+_CHECKPOINT_RENAME_ATTEMPTS = 6
 
 
 def _safe_relative_file(name):
@@ -59,6 +61,33 @@ def _fsync_dir(path):
             pass
 
 
+def _rename_no_replace(staging, directory, *, attempts=None, sleep=None):
+    """Rename staging dir onto a non-existing target, retrying only PermissionError.
+
+    Windows AV/indexer/reader handles can briefly lock a freshly written directory
+    (WinError 5). Only PermissionError is retried, reusing the already-fsynced
+    staging dir, with small bounded backoff and an explicit non-overwrite check
+    before every attempt. Other OSErrors (including FileExistsError) never retry.
+    """
+    if attempts is None:
+        attempts = _CHECKPOINT_RENAME_ATTEMPTS
+    require(type(attempts) is int and attempts >= 1, "invalid rename attempt count")
+    if sleep is None:
+        sleep = time.sleep
+    for attempt in range(attempts):
+        if directory.exists() or directory.is_symlink():
+            raise FileExistsError("checkpoint directory already exists: " + str(directory))
+        try:
+            os.rename(staging, directory)
+            return
+        except PermissionError:
+            if directory.exists() or directory.is_symlink():
+                raise FileExistsError("checkpoint directory already exists: " + str(directory))
+            if not staging.exists() or attempt + 1 >= attempts:
+                raise
+            sleep(0.05 * (attempt + 1))
+
+
 def _validate_checkpoint_record(record):
     require(type(record) is dict, "checkpoint record required")
     plan_id = record.get("plan_id")
@@ -83,13 +112,15 @@ def save_checkpoint(directory, record, *, files):
     record carries plan_id, step, supervised_tokens and components recording model,
     data, backend, optimizer, scheduler, rng and sampler position. files maps safe
     relative names to exact payload bytes. Payloads and manifest are written and
-    fsynced in a private sibling staging directory, then published by one rename,
-    followed by best-effort fsync of the published directory and its parent
-    (Windows-safe no-op where directory fsync is unsupported).
+    fsynced in a private sibling staging directory, then published by one rename
+    (bounded retry on PermissionError only, small backoff, never overwriting an
+    existing target), followed by best-effort fsync of the published directory and
+    its parent (Windows-safe no-op where directory fsync is unsupported).
 
     This is filesystem-only atomic publication, NOT atomic with any SQLite write.
-    Existing directories are never overwritten; leftover staging directories are
-    rejected by load_checkpoint.
+    Existing directories are never overwritten; on failure this call removes its
+    own staging directory and re-raises (load_checkpoint also rejects any stray
+    .staging-* directories defensively).
     """
     directory = Path(directory)
     require(not directory.name.startswith(_STAGING_PREFIX) and directory.name not in {"", ".", ".."},
@@ -114,20 +145,25 @@ def save_checkpoint(directory, record, *, files):
     parent = directory.parent
     parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=_STAGING_PREFIX + directory.name + "-", dir=str(parent)))
-    base = staging.resolve()
-    for rel, data in sorted(clean.items()):
-        target = staging / PurePosixPath(rel)
-        require(target.resolve().is_relative_to(base), "checkpoint path escapes staging")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with target.open("xb") as f:
-            f.write(data)
+    try:
+        base = staging.resolve()
+        for rel, data in sorted(clean.items()):
+            target = staging / PurePosixPath(rel)
+            require(target.resolve().is_relative_to(base), "checkpoint path escapes staging")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+        with (staging / CHECKPOINT_MANIFEST).open("xb") as f:
+            f.write(raw)
             f.flush()
             os.fsync(f.fileno())
-    with (staging / CHECKPOINT_MANIFEST).open("xb") as f:
-        f.write(raw)
-        f.flush()
-        os.fsync(f.fileno())
-    os.rename(staging, directory)
+        _rename_no_replace(staging, directory)
+    except BaseException:
+        # Only remove this attempt's own staging; never touch other writers' staging dirs.
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
     _fsync_dir(directory)
     _fsync_dir(parent)
     return manifest
