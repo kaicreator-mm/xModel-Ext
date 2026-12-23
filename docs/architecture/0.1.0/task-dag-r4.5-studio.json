@@ -3,43 +3,24 @@
   "version": "0.1.0",
   "revision": "R4.5",
   "product": "Small Model Specialization Studio",
-  "status": "PLANNED_ENGINEERING",
+  "status": "PARTIAL_SCOPED_ENGINEERING",
   "tracking_issue": 88,
   "parent_issue": 1,
   "base_commit": "5d697dcd5a508f9df39db2c48a53fa576748e9c0",
+  "implementation_head": "5845011a97f04bf654db433540faca71f37bc5bf",
   "node_count": 13,
   "edge_count": 17,
-  "toolchain_completed": 0,
+  "toolchain_completed": 7,
+  "closeout_evidence": "docs/evidence/v010/r45-studio/R45_CLOSEOUT.md",
   "topological_layers": [
-    [
-      "T01",
-      "T02A",
-      "T06A"
-    ],
-    [
-      "T02B",
-      "T04A"
-    ],
-    [
-      "T03A",
-      "T05A"
-    ],
-    [
-      "T03B"
-    ],
-    [
-      "T05B"
-    ],
-    [
-      "T06B",
-      "T07A"
-    ],
-    [
-      "T07B"
-    ],
-    [
-      "Z01"
-    ]
+    ["T01", "T02A", "T06A"],
+    ["T02B", "T04A"],
+    ["T03A", "T05A"],
+    ["T03B"],
+    ["T05B"],
+    ["T06B", "T07A"],
+    ["T07B"],
+    ["Z01"]
   ],
   "nodes": [
     {
@@ -50,7 +31,7 @@
       "resource": "CPU",
       "write_scope": "contracts/recipe.py、method_pool.py、studio.py",
       "review_policy": "recommended",
-      "state": "PLANNED",
+      "state": "COMPLETE_SCOPED",
       "acceptance": "模板快照、解析前后差异及旧版回归",
       "l3_ref": "R4_5_L3.md#t01"
     },
@@ -62,21 +43,19 @@
       "resource": "CPU_HF",
       "write_scope": "data/translation_corpus.py、data/processing、data/typed_registry.py",
       "review_policy": "required",
-      "state": "PLANNED",
+      "state": "COMPLETE_SCOPED",
       "acceptance": "真实往返、跨版本冲突、旧版路径绕过拒绝、无授权结果",
       "l3_ref": "R4_5_L3.md#t02a"
     },
     {
       "id": "T02B",
       "title": "模型和后端预检",
-      "depends_on": [
-        "T01"
-      ],
+      "depends_on": ["T01"],
       "priority": "P0",
       "resource": "CPU",
       "write_scope": "models/inspector.py、workflow/service.py、workflow/df13_cuda.py",
       "review_policy": "recommended",
-      "state": "PLANNED",
+      "state": "COMPLETE_SCOPED",
       "acceptance": "环境矩阵、拒绝样例和配置变更失效测试",
       "l3_ref": "R4_5_L3.md#t02b"
     },
@@ -88,142 +67,134 @@
       "resource": "CPU",
       "write_scope": "contracts/experience_seed.py、experience.py、extension_sdk.py",
       "review_policy": "required",
-      "state": "PLANNED",
+      "state": "COMPLETE_SCOPED",
       "acceptance": "16 条历史记录身份对照、过滤/API 测试和扩展拒绝测试",
       "l3_ref": "R4_5_L3.md#t06a"
     },
     {
       "id": "T03A",
       "title": "本地运行与恢复",
-      "depends_on": [
-        "T02B"
-      ],
+      "depends_on": ["T02B"],
       "priority": "P0",
       "resource": "CPU",
       "write_scope": "workflow/state.py、engine.py、service.py",
       "review_policy": "required",
-      "state": "PLANNED",
+      "state": "COMPLETE_SCOPED",
       "acceptance": "故障注入日志、恢复前后步序与监督 token 对照、无重复写入",
       "l3_ref": "R4_5_L3.md#t03a"
     },
     {
       "id": "T03B",
       "title": "中缅 LoRA 真实训练",
-      "depends_on": [
-        "T02A",
-        "T03A"
-      ],
+      "depends_on": ["T02A", "T03A"],
       "priority": "P0",
       "resource": "V100",
       "write_scope": "workflow/df13_arms.py、df13_cuda.py、adapters/training",
       "review_policy": "required",
-      "state": "PLANNED",
-      "acceptance": "计划与实际预算、每向抽样和唯一行、适配器哈希、重载复现、真实恢复或未支持说明",
-      "l3_ref": "R4_5_L3.md#t03b"
+      "state": "BLOCKED",
+      "acceptance": "真实 Hy-MT3 原生预检通过；GPU 占用使真实训练与对照评价未执行",
+      "l3_ref": "R4_5_L3.md#t03b",
+      "last_success": "native-preflight plan 23f54b40f3d592bbe049dc597cf574e31237edc28ced43e718d8bb3dfc6adae1",
+      "blocker": "V100 occupied by another authorized job at Z01; no preemption allowed",
+      "recovery_entrypoint": "After V100 is free, rerun native-preflight and bounded native-run in fresh attempt roots, then native-verify/native-recovery"
     },
     {
       "id": "T04A",
       "title": "逐方向评价和数据反馈",
-      "depends_on": [
-        "T02A",
-        "T01"
-      ],
+      "depends_on": ["T02A", "T01"],
       "priority": "P0",
       "resource": "CPU",
       "write_scope": "evaluation/directional.py、data_evolution.py、lab.py",
       "review_policy": "required",
-      "state": "PLANNED",
+      "state": "COMPLETE_SCOPED",
       "acceptance": "分数复算、负例、缺失计数、反馈脱敏与角色隔离测试",
       "l3_ref": "R4_5_L3.md#t04a"
     },
     {
       "id": "T05A",
       "title": "配置面板与服务接入",
-      "depends_on": [
-        "T01",
-        "T02B"
-      ],
+      "depends_on": ["T01", "T02B"],
       "priority": "P0",
       "resource": "CPU_WEB",
       "write_scope": "api/__init__.py、workflow/service.py、apps/web/src/StudioPanels.tsx、api.ts",
       "review_policy": "recommended",
-      "state": "PLANNED",
+      "state": "COMPLETE_SCOPED",
       "acceptance": "组件与 API 测试、浏览器冷启和错误恢复截图",
       "l3_ref": "R4_5_L3.md#t05a"
     },
     {
       "id": "T05B",
       "title": "工作台端到端交付",
-      "depends_on": [
-        "T03B",
-        "T04A",
-        "T05A"
-      ],
+      "depends_on": ["T03B", "T04A", "T05A"],
       "priority": "P0",
       "resource": "WEB_V100",
       "write_scope": "apps/web/src、api、workflow/service.py、models/registry/artifacts.py",
       "review_policy": "recommended",
-      "state": "PLANNED",
-      "acceptance": "生产构建、浏览器轨迹与截图、run_id 对应原生日志、重载输出核验",
-      "l3_ref": "R4_5_L3.md#t05b"
+      "state": "BLOCKED",
+      "acceptance": "真实 Chromium fixture 全链路通过；UI 发起的真实 DF13 运行依赖 T03B",
+      "l3_ref": "R4_5_L3.md#t05b",
+      "last_success": "Production Chromium fixture: double-click, refresh, compare, archive/reload, cancel, external-kill resume",
+      "blocker": "T03B actual training has not run",
+      "recovery_entrypoint": "After T03B, submit the minimal real DF13 run through the workbench and compare run_id/native logs"
     },
     {
       "id": "T06B",
       "title": "有依据的参数建议",
-      "depends_on": [
-        "T05B",
-        "T06A"
-      ],
+      "depends_on": ["T05B", "T06A"],
       "priority": "P1",
       "resource": "CPU_WEB",
       "write_scope": "contracts/advisor.py、experience.py、StudioPanels.tsx",
       "review_policy": "recommended",
-      "state": "PLANNED",
-      "acceptance": "建议来源追踪、拒绝越权和提案不变测试",
-      "l3_ref": "R4_5_L3.md#t06b"
+      "state": "DEPENDENCY_BLOCKED",
+      "acceptance": "可信回执建议与采纳 API/UI 已实现；无本地可比正例，故无真实数值建议",
+      "l3_ref": "R4_5_L3.md#t06b",
+      "last_success": "API 15/15; full frontend 90/90; UNKNOWN without comparable local positive evidence",
+      "blocker": "T05B dependency is blocked; current native receipts are insufficient for real numeric advice",
+      "recovery_entrypoint": "After T05B, derive only persisted structured local evidence and re-run advisor plus fresh preflight"
     },
     {
       "id": "T07A",
       "title": "六方向数据契约",
-      "depends_on": [
-        "T05B"
-      ],
+      "depends_on": ["T05B"],
       "priority": "P1",
       "resource": "CPU_HF",
       "write_scope": "contracts、data/translation_corpus.py、data/processing、evaluation",
       "review_policy": "required",
-      "state": "PLANNED",
-      "acceptance": "6 向真实 Parquet 往返、缺边、换 X 及旧版回归",
-      "l3_ref": "R4_5_L3.md#t07a"
+      "state": "DEPENDENCY_BLOCKED",
+      "acceptance": "6 向真实 Parquet 往返、缺边、换 X 及旧版回归已实现",
+      "l3_ref": "R4_5_L3.md#t07a",
+      "last_success": "Six-direction Arrow/Parquet, missing-edge/X-swap/role isolation; data 139/139",
+      "blocker": "T05B dependency is blocked; no six-direction training admission was granted",
+      "recovery_entrypoint": "After T05B, re-run scoped direction contract and admission tests before native validation"
     },
     {
       "id": "T07B",
       "title": "六方向受控验证",
-      "depends_on": [
-        "T07A"
-      ],
+      "depends_on": ["T07A"],
       "priority": "P1",
       "resource": "WEB_V100",
       "write_scope": "workflow、evaluation、apps/web/src、tests/ui",
       "review_policy": "recommended",
-      "state": "PLANNED",
-      "acceptance": "逐向分母、资源、语义状态和迁移限制，单列未测项",
-      "l3_ref": "R4_5_L3.md#t07b"
+      "state": "BLOCKED",
+      "acceptance": "六向计划、准入、三臂评价和 UI 已实现；真实 FIT 与 scoped GPU worker 不存在",
+      "l3_ref": "R4_5_L3.md#t07b",
+      "last_success": "Scoped plan/admission/comparison and UI tests; actual training balance NOT_ASSESSED",
+      "blocker": "No qualified six-direction FIT or scoped GPU runner; V100 occupied",
+      "recovery_entrypoint": "Provide checked six-direction FIT/Parquet/partitions, startup HMAC admission, then separately approve a scoped native worker"
     },
     {
       "id": "Z01",
       "title": "综合验证与交接",
-      "depends_on": [
-        "T06B",
-        "T07B"
-      ],
+      "depends_on": ["T06B", "T07B"],
       "priority": "CLOSEOUT",
       "resource": "CPU_WEB",
       "write_scope": "docs/evidence/v010、任务状态与 #88",
       "review_policy": "recommended",
-      "state": "PLANNED",
-      "acceptance": "版本分支 SHA、测试计数、负结果、恢复入口和未证明事项",
-      "l3_ref": "R4_5_L3.md#z01"
+      "state": "IN_PROGRESS",
+      "acceptance": "571/571 Linux、90/90 UI、真实预检与 fixture 浏览器证据；阻塞项和恢复入口已列出",
+      "l3_ref": "R4_5_L3.md#z01",
+      "last_success": "docs/evidence/v010/r45-studio/R45_CLOSEOUT.md",
+      "blocker": "Final independent review, merge/readback and Issue ledger update remain"
     }
   ]
 }
