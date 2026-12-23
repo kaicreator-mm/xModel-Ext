@@ -314,15 +314,16 @@ def native_dependency_matrix(package_overrides=None):
             version_ok = _version_at_least(version_text, minimum)
             if version_ok is False:
                 reasons.append("NATIVE_DEPENDENCY_VERSION_TOO_OLD")
-        elif installed and minimum is not None and _release_tuple(version_text) is None:
-            version_ok = None
-            reasons.append("NATIVE_DEPENDENCY_VERSION_UNPARSEABLE")
+            elif version_ok is None:
+                reasons.append("NATIVE_DEPENDENCY_VERSION_UNPARSEABLE")
         if not installed:
             reasons.append("NATIVE_DEPENDENCY_MISSING" if required else "OPTIONAL_DEPENDENCY_NOT_INSTALLED")
         elif not importable:
             reasons.append("NATIVE_DEPENDENCY_NOT_IMPORTABLE")
-        ok = bool(installed and importable and (version_ok is not False) and
-                  (version_ok is True or minimum is None))
+        if minimum is not None:
+            ok = bool(installed and importable and version_ok is True)
+        else:
+            ok = bool(installed and importable)
         state = "PASS" if ok else ("HOLD" if required else "OPTIONAL_UNAVAILABLE")
         entries[name] = {
             "package": name, "required": required, "installed": bool(installed),
@@ -334,10 +335,13 @@ def native_dependency_matrix(package_overrides=None):
     missing = sorted(n for n, e in entries.items() if e["required"] and not e["installed"])
     too_old = sorted(n for n, e in entries.items() if e["required"] and e["installed"]
                      and e["version_ok"] is False)
-    all_required_ok = not missing and not too_old and all(
+    unparseable = sorted(n for n, e in entries.items() if e["required"] and e["installed"]
+                         and "NATIVE_DEPENDENCY_VERSION_UNPARSEABLE" in e["reasons"])
+    all_required_ok = not missing and not too_old and not unparseable and all(
         e["ok"] for e in entries.values() if e["required"])
     return {"scope": "NATIVE_DEPENDENCY_MATRIX", "packages": entries,
             "required_missing": missing, "version_mismatches": too_old,
+            "version_unparseable": unparseable,
             "all_required_ok": all_required_ok, "auto_install": False}
 
 
@@ -452,4 +456,129 @@ def observe_preflight_environment(*, environment=None, route=None, dtype=None, r
         "identity": identity_body,
         "environment_digest": digest(identity_body),
     }
+    crosscheck, blockers = _snapshot_crosscheck(env, environment_block, matrix, peek)
+    environment_block["live_crosscheck"] = crosscheck
+    environment_block["confirmation_policy"] = "LIVE_OBSERVED_ONLY_NO_SNAPSHOT_AUTHORITY"
+    environment_block["confirmation_blockers"] = blockers
+    environment_block["run_confirmation_allowed"] = (not blockers)
+    environment_block["training_authorized"] = False
     return environment_block, measured
+
+
+def _snapshot_crosscheck(env, environment_block, matrix, peek):
+    """Cross-check caller snapshots against live package metadata / device where available.
+
+    Diagnostics never turn a snapshot into live evidence: any CALLER_SUPPLIED_SNAPSHOT
+    is non-confirming for actual runs and may be stale or replayed.
+    """
+    source = environment_block["source"]
+    live_matrix = native_dependency_matrix(None) if env else matrix
+    pkg_checks, pkg_mismatches = {}, []
+    for name, entry in matrix["packages"].items():
+        live_v = live_matrix["packages"][name]["version"]
+        used_v = entry["version"]
+        overridden = entry.get("observation") == "PACKAGE_OVERRIDE"
+        if overridden:
+            if live_v is not None:
+                match = (used_v == live_v)
+                if not match:
+                    pkg_mismatches.append(name)
+                pkg_checks[name] = {"snapshot_version": used_v, "live_metadata_version": live_v,
+                                    "live_metadata_available": True, "match": match}
+            else:
+                pkg_checks[name] = {"snapshot_version": used_v, "live_metadata_version": None,
+                                    "live_metadata_available": False, "match": None}
+        else:
+            pkg_checks[name] = {"snapshot_version": used_v, "live_metadata_version": live_v,
+                                "live_metadata_available": live_v is not None,
+                                "match": (used_v == live_v)}
+
+    live_peek = None
+    if env:
+        try:
+            import sys
+            torch_mod = sys.modules.get("torch")
+            if torch_mod is not None and torch_mod.cuda.is_available():
+                live_peek = peek_cuda()
+        except Exception:
+            live_peek = None
+    dev_mm = []
+    compared = False
+    dev_match = None
+    if isinstance(peek, dict) and live_peek is not None:
+        compared = True
+        s_cap, l_cap = peek.get("capability"), live_peek.get("capability")
+        if s_cap is not None and list(s_cap) != list(l_cap):
+            dev_mm.append("DEVICE_CAPABILITY_SNAPSHOT_MISMATCH")
+        s_name, l_name = peek.get("name"), live_peek.get("name")
+        if isinstance(s_name, str) and s_name != l_name:
+            dev_mm.append("DEVICE_NAME_SNAPSHOT_MISMATCH")
+        s_cnt, l_cnt = peek.get("device_count"), live_peek.get("device_count")
+        if type(s_cnt) is int and s_cnt != l_cnt:
+            dev_mm.append("DEVICE_COUNT_SNAPSHOT_MISMATCH")
+        dev_match = not dev_mm
+    device_cross = {"snapshot_device_supplied": isinstance(peek, dict) and bool(env),
+                    "live_device_observed": live_peek is not None,
+                    "compared": compared, "match": dev_match, "mismatches": dev_mm,
+                    "snapshot_cuda_none_but_live_gpu_present": (bool(env) and peek is None and live_peek is not None)}
+
+    cross = {"live_package_metadata_checked": True, "package_checks": pkg_checks,
+             "package_mismatches": sorted(pkg_mismatches),
+             "device": device_cross, "live_gpu_observed_for_crosscheck": live_peek is not None}
+    blockers = []
+    if source != "LIVE_OBSERVED":
+        blockers.extend(["CALLER_SUPPLIED_SNAPSHOT_NOT_CONFIRMATION_AUTHORITY",
+                         "SNAPSHOT_MAY_BE_REPLAYED_OR_STALE"])
+    if pkg_mismatches:
+        blockers.append("PACKAGE_VERSION_SNAPSHOT_MISMATCH")
+    if dev_mm:
+        blockers.append("DEVICE_SNAPSHOT_MISMATCH")
+    if not environment_block["gpu_live_observed"]:
+        blockers.append("LIVE_GPU_NOT_OBSERVED")
+    if source == "LIVE_OBSERVED" and not matrix["all_required_ok"]:
+        blockers.append("LIVE_DEPENDENCY_MATRIX_NOT_OK")
+    return cross, list(dict.fromkeys(blockers))
+
+
+def require_live_gpu_admission(dtype):
+    """Admission gate for actual T03B GPU runs: live observation only, never snapshots.
+
+    Rejects any non-live/supplied-snapshot environment and any live/snapshot
+    mismatch before touching training. Passing admission still requires explicit
+    --approve-gpu from the caller and never sets training_authorized.
+    """
+    train_route(dtype)
+    env_block, measured = observe_preflight_environment(route=train_route(dtype), dtype=dtype)
+    cross = env_block.get("live_crosscheck") or {}
+    if env_block.get("source") != "LIVE_OBSERVED" or not env_block.get("gpu_live_observed") or \
+            not env_block.get("run_confirmation_allowed") or cross.get("package_mismatches"):
+        raise ValueError("LIVE_OBSERVED GPU environment required; caller snapshots cannot confirm a run: " +
+                         "|".join(env_block.get("confirmation_blockers") or ["SNAPSHOT_REJECTED"]))
+    check = cuda_preflight(peek_cuda(), dtype=dtype)
+    require(check["state"] == "READY_FOR_EXPLICIT_GPU_RUN",
+            "cuda preflight blocked: " + "|".join(check["reasons"]))
+    return {"environment": env_block, "measured": measured, "cuda_preflight": check,
+            "source": "LIVE_OBSERVED", "run_confirmation_allowed": True,
+            "training_authorized": False, "requires_explicit_approval": True}
+
+
+def train_cuda_bounded(spec, model, tokenizer, output_root, *, student_dir, run_id, plan_id,
+                       df13_plan_id=None, dtype=None, gradient_accumulation_steps=1, **kwargs):
+    """Bounded zero-start CUDA arm via the shared native runner (writes native-terminal.json).
+
+    Preserves DF13 routes trl-peft-cuda-{fp32,fp16,bf16}-v1. Checkpoints, export and
+    state checkpoints live under <output_root>/native; receipts live directly in
+    <output_root>. Caller must supply explicit approval and a fresh CUDA base.
+    """
+    suffix = spec.route.rsplit("-", 2)[-2]
+    route_dtype = {"fp32": "float32", "fp16": "float16", "bf16": "bfloat16"}.get(suffix)
+    dtype = dtype or route_dtype
+    require(dtype == route_dtype and spec.route == train_route(dtype), "route/dtype mismatch")
+    from ..adapters.training.native import execute_native_attempt
+    extra_cb = kwargs.pop("extra_callbacks", ())
+    base_loader = kwargs.pop("base_loader", None) or (lambda: load_base_cuda(student_dir, dtype))
+    return execute_native_attempt(
+        spec, model, tokenizer, output_root, run_id=run_id, plan_id=plan_id,
+        df13_plan_id=df13_plan_id, render_prompt=render_prompt, device="cuda", dtype=dtype,
+        route=spec.route, gradient_accumulation_steps=gradient_accumulation_steps,
+        student_dir=str(student_dir), base_loader=base_loader, extra_callbacks=extra_cb, **kwargs)

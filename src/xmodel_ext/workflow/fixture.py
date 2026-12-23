@@ -266,7 +266,7 @@ def execute_fixture(service,project_id,request_key,raw=None,overrides=None,expec
     try:
         root.mkdir(parents=True,exist_ok=False);(root/"stages").mkdir()
         run_graph(recipe,plan,inputs,handlers,check=check,persist=persist)
-        service.store.finish(rid,owner,generation,"COMPLETE","engineering fixture only")
+        service.store.finish(rid,owner,generation,"COMPLETE","engineering fixture only",legacy_fixture=True)
     except Exception as exc:
         try:
             cancelled=service.store.cancelled(rid,owner,generation)

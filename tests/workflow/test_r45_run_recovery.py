@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 from xmodel_ext.contracts import (
     DatasetManifest, EvaluationProtocol, EvaluationReport, ModelRef, RecipeDefinition,
@@ -739,7 +740,8 @@ class RunRecoveryTests(unittest.TestCase):
             self.assertFalse(t.is_alive())
             self.assertEqual(errors, [])
             self.assertTrue(finished_handler.is_set())
-            self.s.finish(a, owner, g, "COMPLETE")
+            term_a, tv_a = self._native_terminal(self._run_dir(a), self.plan, a, step=1, tokens=12)
+            self.s.finish(a, owner, g, "COMPLETE", native_terminal=term_a, verify_artifact=tv_a)
 
         # Context exit stopped heartbeat thread and join completed synchronously.
         self.assertTrue(lease.stopped.is_set())
@@ -885,7 +887,8 @@ class RunRecoveryTests(unittest.TestCase):
 
         run_graph(self.recipe, self.plan, self.inputs, {CAP: chandler},
                   check=lambda: None, persist=cpersist, expected_plan_id=self.plan.identity)
-        reopened.finish(ctrl_id, "ctrl-owner", cg, "COMPLETE")
+        term_c, tv_c = self._native_terminal(ctrl_dir, self.plan, ctrl_id, step=cprog["step"], tokens=cprog["tokens"])
+        reopened.finish(ctrl_id, "ctrl-owner", cg, "COMPLETE", native_terminal=term_c, verify_artifact=tv_c)
         ctrl = reopened.run(ctrl_id)
         ctrl_steps = [n for s in ctrl["stages"] for n in s["receipt"]["evidence"]["updates"]]
         ctrl_tokens = [s["receipt"]["evidence"]["supervised_tokens"] for s in ctrl["stages"]]
@@ -1078,6 +1081,129 @@ class RunRecoveryTests(unittest.TestCase):
         with self.assertRaises(StateConflict):
             self.s.finish(rid, owner, g, "COMPLETE")
         self.assertEqual(self.s.claim(other, "next-owner"), 1)
+
+    # ----- review regressions: M3/L1/L6/L9 -----
+
+    def test_bare_complete_refused_for_native_and_df13_plans(self):
+        # Native/application plan cannot use bare finish(COMPLETE).
+        native_spec = RunSpec.create(self.p["id"], "application", H, {"student": H},
+                                     {CAP: "native-training-v1"}, {"max_steps": 4})
+        df13_spec = RunSpec.create(self.p["id"], "engineering_fixture", H, {"student": H},
+                                   {"train": "t03b-native"}, {"max_steps": 4})
+        df13_param_spec = RunSpec.create(self.p["id"], "engineering_fixture", H, {"student": H},
+                                         {CAP: "v1"}, {"scope": "DF13_MATCHED_ARMS_PLAN", "max_steps": 4})
+        for label, spec, opt_in in (
+            ("native-application-bare", native_spec, False),
+            ("native-application-legacy-optin", native_spec, True),
+            ("df13-adapter-bare", df13_spec, False),
+            ("df13-adapter-legacy-optin", df13_spec, True),
+            ("df13-params-legacy-optin", df13_param_spec, True),
+            ("fixture-bare-no-optin", self.plan, False),
+        ):
+            with self.subTest(label=label):
+                self.s.save_plan(spec, executable=True)
+                rid = self.s.start(spec.identity, "bare-" + label)["id"]
+                g = self.s.claim(rid, "w", ttl=60)
+                with self.assertRaises(StateConflict):
+                    if opt_in:
+                        self.s.finish(rid, "w", g, "COMPLETE", legacy_fixture=True)
+                    else:
+                        self.s.finish(rid, "w", g, "COMPLETE")
+                row = self.s.run(rid)
+                self.assertEqual(row["state"], "RUNNING")
+                self.assertEqual(row["owner"], "w")
+                self.assertFalse(any(e["kind"] == "COMPLETE" for e in row["events"]))
+                # Release CPU cleanly for the next subtest; COMPLETE must never be emitted.
+                self.s.finish(rid, "w", g, "FAILED", "end subtest")
+
+        # Exact legacy fixture opt-in still works for fixture plans (namespace engineering_fixture, non-DF13).
+        legacy_plan = RunSpec.create(self.p["id"], "engineering_fixture", H, {"x": H}, {"x": "v1"}, {"steps": 4})
+        self.s.save_plan(legacy_plan, executable=True)
+        rid = self.s.start(legacy_plan.identity, "legacy-optin-ok")["id"]
+        g = self.s.claim(rid, "w", ttl=60)
+        self.s.finish(rid, "w", g, "COMPLETE", legacy_fixture=True)
+        self.assertEqual(self.s.run(rid)["state"], "COMPLETE")
+
+        # legacy_fixture flag must be strictly boolean.
+        rid2 = self.s.start(legacy_plan.identity, "legacy-flag-type")["id"]
+        g2 = self.s.claim(rid2, "w", ttl=60)
+        with self.assertRaises(ValueError):
+            self.s.finish(rid2, "w", g2, "COMPLETE", legacy_fixture=1)
+        self.assertEqual(self.s.run(rid2)["state"], "RUNNING")
+
+    def test_record_worker_exit_honors_cancel_requested_over_complete(self):
+        for mode in ("verified_terminal", "no_terminal"):
+            with self.subTest(mode=mode):
+                rid = self.s.start(self.plan.identity, "exit-cancel-" + mode)["id"]
+                run_dir = self._run_dir(rid)
+                g = self.s.claim(rid, "w", ttl=60)
+                self._commit_one_stage(self.s, rid, "w", g, run_dir, self.plan)
+                # Cancel requested while worker still running, then process exits.
+                self.s.request_cancel(rid)
+                self.assertTrue(self.s.cancelled(rid, "w", g))
+                if mode == "verified_terminal":
+                    receipt, verify = self._native_terminal(run_dir, self.plan, rid, step=6, tokens=81)
+                    row = self.s.record_worker_exit(rid, "w", g, 0, native_terminal=receipt, verify_artifact=verify)
+                else:
+                    row = self.s.record_worker_exit(rid, "w", g, 0)
+                self.assertEqual(row["state"], "CANCELLED")
+                self.assertEqual(row["cancel_requested"], 1)
+                self.assertIsNone(row["owner"])
+                self.assertIsNone(row["expires"])
+                self.assertFalse(self.s.busy())
+                full = self.s.run(rid)
+                kinds = [e["kind"] for e in full["events"]]
+                self.assertIn("CANCELLED", kinds)
+                self.assertNotIn("COMPLETE", kinds)
+                exits = [e for e in full["events"] if e["kind"] == "WORKER_EXITED"]
+                self.assertTrue(exits[-1]["detail"]["cancel_requested"])
+                # Cancelled run cannot be claimed directly.
+                with self.assertRaises(StateConflict):
+                    self.s.claim(rid, "other")
+
+        # Also cancel + nonzero exit stays CANCELLED.
+        rid = self.s.start(self.plan.identity, "exit-cancel-code1")["id"]
+        g = self.s.claim(rid, "w", ttl=60)
+        self.s.request_cancel(rid)
+        row = self.s.record_worker_exit(rid, "w", g, 1)
+        self.assertEqual(row["state"], "CANCELLED")
+        self.assertIsNone(row["owner"])
+
+    def test_checkpoint_rejects_colon_names_and_dir_fsync_windows_safe(self):
+        ckpt_parent = self.root / "colon-checkpoints"
+        ckpt_parent.mkdir(parents=True, exist_ok=True)
+        record = {"plan_id": self.plan.identity, "step": 1, "supervised_tokens": 10,
+                  "components": {k: {"d": H} for k in workflow_state.CHECKPOINT_COMPONENTS}}
+        for i, name in enumerate(("adapter.bin:stream", "C:evil.pt", "sub/:bad.pt", "a:b/c.pt")):
+            with self.subTest(name=name):
+                with self.assertRaises(ValueError):
+                    workflow_state.save_checkpoint(ckpt_parent / ("ck-%d" % i), record, files={name: b"payload"})
+        # Rejection happens before any staging directory is created.
+        self.assertEqual(list(ckpt_parent.iterdir()), [])
+
+        # load_checkpoint also refuses colon manifest paths before touching filesystem entries.
+        forged = ckpt_parent / "forged-colon"
+        forged.mkdir()
+        manifest = {**record, "schema_version": 1,
+                    "files": {"adapter.bin:stream": hashlib.sha256(b"x").hexdigest()}}
+        (forged / "manifest.json").write_bytes(canonical(manifest) + b"\n")
+        with self.assertRaises(ValueError):
+            workflow_state.load_checkpoint(forged)
+
+        # Directory fsync helper is Windows-safe and survives unsupported directory fsync errors.
+        workflow_state._fsync_dir(self.root)
+        with mock.patch.object(workflow_state.os, "open", side_effect=PermissionError(13, "dir open denied")):
+            workflow_state._fsync_dir(self.root)
+
+        # save_checkpoint fsyncs the published (staging) directory and its parent after rename.
+        valid_files = {"adapter.bin": b"adapter-bytes"}
+        published = ckpt_parent / "valid-fsync"
+        with mock.patch.object(workflow_state, "_fsync_dir", wraps=workflow_state._fsync_dir) as spy:
+            workflow_state.save_checkpoint(published, record, files=valid_files)
+        synced = [Path(c.args[0]).resolve() for c in spy.call_args_list]
+        self.assertIn(published.resolve(), synced)
+        self.assertIn(published.parent.resolve(), synced)
+        self.assertTrue(workflow_state.load_checkpoint(published, expected_plan_id=self.plan.identity))
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ _MAX_MANIFEST_BYTES = 1024 * 1024
 
 
 def _safe_relative_file(name):
-    require(isinstance(name, str) and bool(name) and "\\" not in name and "\x00" not in name,
+    require(isinstance(name, str) and bool(name) and "\\" not in name and ":" not in name and "\x00" not in name,
             "invalid checkpoint relative path")
     pure = PurePosixPath(name)
     require(not pure.is_absolute() and ".." not in pure.parts and str(pure) != ".",
@@ -39,6 +39,24 @@ def _safe_relative_file(name):
     require(pure.name != CHECKPOINT_MANIFEST and not pure.parts[0].startswith(_STAGING_PREFIX),
             "checkpoint manifest/staging name not allowed as payload")
     return pure
+
+
+def _fsync_dir(path):
+    """Best-effort directory fsync; Windows-safe no-op where directory open/fsync unsupported."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    try:
+        fd = os.open(str(path), flags)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
 
 
 def _validate_checkpoint_record(record):
@@ -65,7 +83,9 @@ def save_checkpoint(directory, record, *, files):
     record carries plan_id, step, supervised_tokens and components recording model,
     data, backend, optimizer, scheduler, rng and sampler position. files maps safe
     relative names to exact payload bytes. Payloads and manifest are written and
-    fsynced in a private sibling staging directory, then published by one rename.
+    fsynced in a private sibling staging directory, then published by one rename,
+    followed by best-effort fsync of the published directory and its parent
+    (Windows-safe no-op where directory fsync is unsupported).
 
     This is filesystem-only atomic publication, NOT atomic with any SQLite write.
     Existing directories are never overwritten; leftover staging directories are
@@ -108,6 +128,8 @@ def save_checkpoint(directory, record, *, files):
         f.flush()
         os.fsync(f.fileno())
     os.rename(staging, directory)
+    _fsync_dir(directory)
+    _fsync_dir(parent)
     return manifest
 
 
@@ -504,15 +526,33 @@ class StateStore:
                 type(native_terminal.get("exit_code",0)) is int and native_terminal.get("exit_code",0)==0 and
                 verify_artifact(native_terminal) is True)
 
+    def _legacy_fixture_allowed(self,db,plan_id):
+        """Narrow legacy bare-COMPLETE eligibility; never DF13/native training plans."""
+        row=self._plan_row(db,plan_id)
+        spec=RunSpec(**loads(row["spec_json"]))
+        if "df13" in row["spec_json"].lower():
+            return False
+        versions=loads(spec.adapter_versions_json)
+        if any(str(v).lower().startswith("t03") for v in versions.values()):
+            return False
+        if spec.namespace=="engineering_fixture":
+            return True
+        # Dataset Factory candidate-only fixture path also runs under application namespace.
+        return (spec.namespace=="application" and type(versions) is dict and bool(versions) and
+                all(k.startswith("data.factory_") for k in versions) and len(set(versions.values()))==1)
+
     def finish(self,run_id,owner,generation,state,detail="",*,native_terminal=None,verify_artifact=None,
-               expected_plan_id=None):
+               expected_plan_id=None,legacy_fixture=False):
         """Worker completion/terminal commit; releases owner and lease.
 
-        Legacy callers omit native_terminal. Supplying native_terminal for COMPLETE
+        COMPLETE without native_terminal is refused unless legacy_fixture=True
+        is explicitly opted into by the exact legacy engineering-fixture callers
+        and passes _legacy_fixture_allowed. Supplying native_terminal for COMPLETE
         makes verify_artifact mandatory and verifies run/plan/status binding.
         """
         require(state in {"COMPLETE","FAILED","CANCELLED","PAUSED","INTERRUPTED"},"invalid terminal state")
         require(isinstance(detail,str),"detail must be string")
+        require(type(legacy_fixture) is bool,"legacy_fixture must be boolean")
         if native_terminal is not None:
             require(state=="COMPLETE","native terminal receipt requires COMPLETE state")
             require(callable(verify_artifact),"verify_artifact server callback required")
@@ -529,6 +569,11 @@ class StateStore:
                 require(native_terminal.get("plan_id")==row["plan_id"],"native terminal plan mismatch")
             if row["cancel_requested"] and state not in {"CANCELLED","FAILED"}:
                 raise StateConflict("cancel must be acknowledged")
+            if state=="COMPLETE" and native_terminal is None:
+                if not legacy_fixture:
+                    raise StateConflict("bare COMPLETE requires verified native_terminal outside legacy fixture paths")
+                if not self._legacy_fixture_allowed(db,row["plan_id"]):
+                    raise StateConflict("legacy fixture completion not allowed for native/DF13 plan")
             db.execute("UPDATE runs SET state=?,owner=NULL,expires=NULL,detail=? WHERE id=?",(state,detail,run_id))
             if native_terminal is not None:
                 self._event(db,run_id,state,{"detail":detail,"native_terminal_digest":digest(native_terminal)})
@@ -539,11 +584,11 @@ class StateStore:
                           expected_plan_id=None):
         """Supervisor path after observing actual worker process exit.
 
-        Process exit (even exit_code=0) NEVER implies COMPLETE: only exit_code==0
-        plus a native_terminal receipt verified by the mandatory verify_artifact
-        server callback and bound to this run/plan completes the run. Any other
-        exit transitions RUNNING/RECOVERY_REQUIRED to INTERRUPTED, releasing
-        owner and expires so it cannot block or be mistaken for success.
+        A requested cancel is always honored as CANCELLED with ownership released.
+        Otherwise process exit (even exit_code=0) NEVER implies COMPLETE: only
+        exit_code==0 plus a native_terminal receipt verified by the mandatory
+        verify_artifact server callback and bound to this run/plan completes the
+        run. Any other exit transitions RUNNING/RECOVERY_REQUIRED to INTERRUPTED.
         """
         require(type(exit_code) is int,"integer process exit code required")
         verified=False
@@ -562,11 +607,18 @@ class StateStore:
                 raise StateConflict("worker exit identity mismatch")
             if expected_plan_id is not None:
                 self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
-            complete=bool(verified) and native_terminal.get("plan_id")==row["plan_id"]
+            verified=bool(verified) and native_terminal.get("plan_id")==row["plan_id"]
+            cancelled=bool(row["cancel_requested"])
+            complete=verified and not cancelled
             self._event(db,run_id,"WORKER_EXITED",{"exit_code":exit_code,
                         "native_terminal_present":native_terminal is not None,
-                        "native_terminal_verified":complete,"owner":owner,"generation":generation})
-            if complete:
+                        "native_terminal_verified":verified,"cancel_requested":cancelled,
+                        "owner":owner,"generation":generation})
+            if cancelled:
+                detail="worker exited after cancel requested"
+                db.execute("UPDATE runs SET state='CANCELLED',owner=NULL,expires=NULL,detail=? WHERE id=?",(detail,run_id))
+                self._event(db,run_id,"CANCELLED",{"detail":detail,"exit_code":exit_code})
+            elif complete:
                 detail="native terminal receipt verified after worker exit"
                 db.execute("UPDATE runs SET state='COMPLETE',owner=NULL,expires=NULL,detail=? WHERE id=?",(detail,run_id))
                 self._event(db,run_id,"COMPLETE",{"detail":detail,"exit_code":exit_code,

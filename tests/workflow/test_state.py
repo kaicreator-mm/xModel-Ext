@@ -18,7 +18,7 @@ class StateTests(unittest.TestCase):
         a=self.new("a");self.assertEqual(a,self.new("a"));b=self.new("b")
         gen=self.s.claim(a,"worker")
         with self.assertRaises(StateConflict):self.s.claim(b,"other")
-        self.s.finish(a,"worker",gen,"COMPLETE")
+        self.s.finish(a,"worker",gen,"COMPLETE",legacy_fixture=True)
         self.assertEqual(self.s.claim(b,"other"),1)
     def test_expired_lease_restart_and_stale_worker(self):
         a=self.new("a");b=self.new("b");g=self.s.claim(a,"worker",ttl=1)
