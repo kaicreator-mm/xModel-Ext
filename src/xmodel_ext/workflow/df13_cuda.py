@@ -7,8 +7,13 @@ supervised-token totals exact. Nothing here allocates or touches a device at
 import; the caller owns admission and explicit approval.
 """
 from pathlib import Path
+import importlib.metadata as importlib_metadata
+import importlib.util
 import json
 from math import isfinite
+import platform
+import re
+import shutil
 import time
 
 from ..contracts import ExportReceipt, TrainingReceipt, canonical, digest, require, record_identity
@@ -24,8 +29,13 @@ def peek_cuda():
     import torch
     require(torch.cuda.is_available(), "CUDA required")
     props = torch.cuda.get_device_properties(0)
+    free_memory = None
+    try:
+        free_memory = int(torch.cuda.mem_get_info(0)[0])
+    except Exception:
+        free_memory = None
     return {"name": props.name, "capability": [props.major, props.minor],
-            "total_memory_bytes": int(props.total_memory),
+            "total_memory_bytes": int(props.total_memory), "free_memory_bytes": free_memory,
             "device_count": torch.cuda.device_count(),
             "torch_version": torch.__version__, "cuda_version": torch.version.cuda}
 
@@ -232,3 +242,214 @@ def generate_outputs(model, tokenizer, rows, *, max_new_tokens):
                         "latency_ms": latency, "generated_tokens": len(fresh),
                         "peak_vram_bytes": int(torch.cuda.max_memory_allocated())})
     return outputs
+
+
+# ---------------------------------------------------------------------------
+# T02B native dependency/version matrix and environment observation.
+# Nothing here downloads, installs, allocates a GPU or runs a training backend.
+# ---------------------------------------------------------------------------
+
+NATIVE_DEPENDENCIES = {
+    "torch": {"minimum_version": "2.1", "required": True},
+    "transformers": {"minimum_version": "4.44", "required": True},
+    "trl": {"minimum_version": "0.12", "required": True},
+    "peft": {"minimum_version": "0.12", "required": True},
+    "accelerate": {"minimum_version": "1.0", "required": True},
+    "datasets": {"minimum_version": "2.20", "required": True},
+    "tokenizers": {"minimum_version": "0.19", "required": True},
+    "safetensors": {"minimum_version": "0.4", "required": True},
+    # Optional: only QLoRA/4-bit routes need bitsandbytes; lora_sft never requires it.
+    "bitsandbytes": {"minimum_version": None, "required": False},
+}
+
+
+def _release_tuple(version_text):
+    if not isinstance(version_text, str):
+        return None
+    m = re.match(r"\s*(\d+(?:\.\d+)*)", version_text)
+    if m is None:
+        return None
+    return tuple(int(x) for x in m.group(1).split("."))
+
+
+def _version_at_least(version_text, minimum_text):
+    v, m = _release_tuple(version_text), _release_tuple(minimum_text)
+    if v is None or m is None:
+        return None
+    width = max(len(v), len(m))
+    return v + (0,) * (width - len(v)) >= m + (0,) * (width - len(m))
+
+
+def native_dependency_matrix(package_overrides=None):
+    """Version/presence matrix via metadata without importing packages at module load.
+
+    package_overrides (optional dict name -> version string or None for missing)
+    represents a declared environment snapshot and is labelled per entry.
+    """
+    overrides = package_overrides if isinstance(package_overrides, dict) else {}
+    entries = {}
+    for name, spec in NATIVE_DEPENDENCIES.items():
+        minimum = spec["minimum_version"]
+        required = spec["required"]
+        reasons = []
+        overridden = name in overrides
+        if overridden:
+            version_text = overrides[name] if isinstance(overrides[name], str) else None
+            installed = version_text is not None
+            importable = installed
+            source = "PACKAGE_OVERRIDE"
+        else:
+            try:
+                version_text = importlib_metadata.version(name)
+            except Exception:
+                version_text = None
+            try:
+                importable = importlib.util.find_spec(name) is not None
+            except (ImportError, ValueError, AttributeError):
+                importable = False
+            installed = version_text is not None and importable
+            source = "LIVE_METADATA"
+        version_ok = None
+        if installed and minimum is not None:
+            version_ok = _version_at_least(version_text, minimum)
+            if version_ok is False:
+                reasons.append("NATIVE_DEPENDENCY_VERSION_TOO_OLD")
+        elif installed and minimum is not None and _release_tuple(version_text) is None:
+            version_ok = None
+            reasons.append("NATIVE_DEPENDENCY_VERSION_UNPARSEABLE")
+        if not installed:
+            reasons.append("NATIVE_DEPENDENCY_MISSING" if required else "OPTIONAL_DEPENDENCY_NOT_INSTALLED")
+        elif not importable:
+            reasons.append("NATIVE_DEPENDENCY_NOT_IMPORTABLE")
+        ok = bool(installed and importable and (version_ok is not False) and
+                  (version_ok is True or minimum is None))
+        state = "PASS" if ok else ("HOLD" if required else "OPTIONAL_UNAVAILABLE")
+        entries[name] = {
+            "package": name, "required": required, "installed": bool(installed),
+            "importable": bool(importable), "version": version_text,
+            "minimum_version": minimum, "version_ok": version_ok,
+            "state": state, "ok": ok if required else True,
+            "reasons": reasons, "observation": source,
+        }
+    missing = sorted(n for n, e in entries.items() if e["required"] and not e["installed"])
+    too_old = sorted(n for n, e in entries.items() if e["required"] and e["installed"]
+                     and e["version_ok"] is False)
+    all_required_ok = not missing and not too_old and all(
+        e["ok"] for e in entries.values() if e["required"])
+    return {"scope": "NATIVE_DEPENDENCY_MATRIX", "packages": entries,
+            "required_missing": missing, "version_mismatches": too_old,
+            "all_required_ok": all_required_ok, "auto_install": False}
+
+
+def _clean_device_identity(peek):
+    if not isinstance(peek, dict):
+        return None
+    capability = peek.get("capability")
+    cap = None
+    if isinstance(capability, (list, tuple)) and len(capability) == 2 and \
+            all(type(x) is int for x in capability):
+        cap = [int(capability[0]), int(capability[1])]
+    total = peek.get("total_memory_bytes")
+    return {"name": peek.get("name") if isinstance(peek.get("name"), str) else None,
+            "capability": cap,
+            "total_memory_bytes": int(total) if type(total) is int and not isinstance(total, bool) else None,
+            "device_count": peek.get("device_count") if type(peek.get("device_count")) is int else None}
+
+
+def observe_preflight_environment(*, environment=None, route=None, dtype=None, renderer=None,
+                                  disk_path=None):
+    """Observe native deps, Python/CUDA/device and instantaneous resource readings.
+
+    Transient free-memory/disk readings are kept in measured_readings and never
+    enter environment_identity, so ordinary memory fluctuation is not mistaken
+    for an environment identity change.
+    """
+    env = environment if isinstance(environment, dict) else {}
+    matrix = native_dependency_matrix(env.get("packages"))
+    torch_version = matrix["packages"]["torch"]["version"]
+    cuda_runtime_version = env.get("torch_cuda_version", "__LIVE__")
+
+    gpu_live_observed = False
+    if "cuda" in env:
+        peek = env["cuda"] if isinstance(env["cuda"], dict) else None
+        cuda_runtime_version = env.get("torch_cuda_version",
+                                       (peek or {}).get("cuda_version")) if cuda_runtime_version == "__LIVE__" else cuda_runtime_version
+    elif env.get("cuda_available") is False:
+        peek = None
+    else:
+        peek = None
+        if matrix["packages"]["torch"]["installed"]:
+            try:
+                peek = peek_cuda()
+                gpu_live_observed = True
+            except Exception:
+                peek = None
+    if cuda_runtime_version == "__LIVE__":
+        cuda_runtime_version = (peek or {}).get("cuda_version")
+        if cuda_runtime_version is None and matrix["packages"]["torch"]["installed"] and not env:
+            try:
+                import torch
+                cuda_runtime_version = torch.version.cuda
+            except Exception:
+                cuda_runtime_version = None
+
+    measured_ram = None
+    if "available_ram_bytes" in env:
+        measured_ram = env["available_ram_bytes"]
+    else:
+        try:
+            from ..models.selection.local_runtime import available_cpu_bytes
+            measured_ram = available_cpu_bytes()
+        except Exception:
+            measured_ram = None
+
+    free_vram = None
+    if "free_vram_bytes" in env:
+        free_vram = env["free_vram_bytes"]
+    elif "available_vram_bytes" in env:
+        free_vram = env["available_vram_bytes"]
+    elif isinstance(peek, dict):
+        free_vram = peek.get("free_memory_bytes")
+
+    total_vram = env.get("total_vram_bytes",
+                         peek.get("total_memory_bytes") if isinstance(peek, dict) else None)
+
+    free_disk = env.get("free_disk_bytes")
+    total_disk = None
+    if free_disk is None and disk_path is not None:
+        try:
+            usage = shutil.disk_usage(str(disk_path))
+            free_disk, total_disk = int(usage.free), int(usage.total)
+        except OSError:
+            free_disk = None
+
+    measured = {"kind": "MEASURED_OBSERVATION", "measured": True,
+                "available_ram_bytes": measured_ram,
+                "free_vram_bytes": free_vram, "total_vram_bytes": total_vram,
+                "free_disk_bytes": free_disk, "total_disk_bytes": total_disk,
+                "device_capability": list(peek["capability"]) if isinstance(peek, dict) and
+                                     isinstance(peek.get("capability"), (list, tuple)) else None,
+                "device_name": peek.get("name") if isinstance(peek, dict) else None,
+                "measured_peak_bytes": None, "measured_peak_vram_bytes": None,
+                "gpu_allocated": False}
+
+    identity_body = {
+        "python_version": platform.python_version(),
+        "package_versions": {name: matrix["packages"][name]["version"] for name in sorted(NATIVE_DEPENDENCIES)},
+        "torch_version": torch_version,
+        "torch_cuda_version": cuda_runtime_version,
+        "device": _clean_device_identity(peek),
+        "route": route, "dtype": dtype, "renderer": renderer,
+    }
+    environment_block = {
+        "source": "LIVE_OBSERVED" if not env else "CALLER_SUPPLIED_SNAPSHOT",
+        "gpu_live_observed": gpu_live_observed,
+        "python_version": identity_body["python_version"],
+        "torch_version": torch_version, "torch_cuda_version": cuda_runtime_version,
+        "cuda_available": peek is not None,
+        "device": peek,
+        "dependency_matrix": matrix,
+        "identity": identity_body,
+        "environment_digest": digest(identity_body),
+    }
+    return environment_block, measured

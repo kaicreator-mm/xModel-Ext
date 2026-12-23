@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {QualityPanel} from "./QualityPanel.tsx";
 import {IterationPanel} from "./IterationPanel.tsx";
 import {DatasetRegistryPanel} from "./DatasetRegistryPanel.tsx";
-import {MethodPanel,ArtifactPanel,ExperiencePanel,ExperienceTable,DatasetStudioPanel} from "./StudioPanels.tsx";
+import {MethodPanel,ArtifactPanel,ExperiencePanel,ExperienceTable,DatasetStudioPanel,StudioConfigPanel} from "./StudioPanels.tsx";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
 import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput,FactoryClient} from "./api.ts";
 
@@ -296,6 +296,7 @@ export function ToolWorkspace({project,page,client,factory}:{project:string;page
         </>}
       </Space>
     </Card>}
+    {page==="recipes"&&<StudioConfigPanel key={"studio-cfg-"+project} project={project} tools={client} disabled={running}/>}
     {page==="recipes"&&<MethodPanel project={project} client={client} disabled={running}/>}
     {page==="artifacts"&&<><ArtifactPanel project={project} client={client} disabled={running} onUse={p=>{setStudioModelPath(p);setStudioProposal(null)}}/><ExperiencePanel project={project} client={client} disabled={running}/></>}
     {(page==="recipes"||page==="runs")&&<Card title="特化配方与工程运行计划">

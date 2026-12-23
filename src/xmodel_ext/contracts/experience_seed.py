@@ -86,3 +86,203 @@ V100_TRANSFER_JSON = r'''[
   }
 ]'''
 SEED_JSON = SEED_JSON[:-1] + "," + V100_TRANSFER_JSON[1:]
+
+# Canonical witness/commit provenance for the 16 historical experience_ids.
+# Appended metadata only: SEED_JSON and historical experience_id values are unchanged.
+HISTORICAL_EXPERIENCE_IDS = (
+    "78a7818f3a3b0b0268737a5cee8608c4bea75b4d2838ee6bd987817d8805f758",
+    "fbbbdc42cef1a1f9c591b60fc02cb6fbe4c489e1ea91e8f03530bfb1e19e1e14",
+    "160e949355597fb5d75d66e574b675544b23267c032551ed2dff90c357c4bdc2",
+    "1a936e0e0b214be1ded7b88f208280f99f12f716fed0ea258cd4e8245b4d46a4",
+    "ca78b36f5e792fb482c36000658ecbb39f1e874efc9bd562387208773189f1ee",
+    "ba3b47a100133971b7a9f73b6707968e6fdfb72b1ffccfbdf0067f7211f1cb43",
+    "208678a435481f56d97b930913f38e2b3a30d27414f3eaddf3c8b78e6fe304af",
+    "75d5dec1e2ecfebfde7f8b7e9be01d86b631551c32122ac56210fdb5eff42741",
+    "dbe959a7044124856a995eb91ff76ac9e2451498610ee7c1888610de680b2707",
+    "774c13285e4cbe01bdb1872f158c45555b1bc248061d4ebf6b3c6db6f76d0ae3",
+    "5b9954b34fc3bb1847770bf80bba203dbcc6e4848705a636a1f8d76873bd34cf",
+    "6fd255aadabe788d81fd4993852c772cd0482a81eebefa624aa682ad6de61914",
+    "626222b4ad97004c3fda77dacbf54020c467c5c6468240c5b3ecebb3c54e3fcb",
+    "ddd195f9a9fe776b00f6a40792fc81c2155565bee78becd34f74fda6e77ae183",
+    "35d5665d9dadf59ae19c318184d241f8519a44bcd12df65c63d4e548ff7e0e3c",
+    "581a152d67720af6b795ca3da75ea4fc6d8545f1ba8acd996875f75e9540117d",
+)
+
+WITNESS_MAP_JSON = r'''[
+{
+  "experience_id": "78a7818f3a3b0b0268737a5cee8608c4bea75b4d2838ee6bd987817d8805f758",
+  "witness_id": "job_01M9ZJKVY1004MKRJPEVMH06J6",
+  "canonical_witness_id": "job_01M9ZJKVY1004MKRJPEVMH06J6",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZJKVY1004MKRJPEVMH06J6",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "fbbbdc42cef1a1f9c591b60fc02cb6fbe4c489e1ea91e8f03530bfb1e19e1e14",
+  "witness_id": "job_01M9ZJKVY1004MKRJPEVMH06J6",
+  "canonical_witness_id": "job_01M9ZJKVY1004MKRJPEVMH06J6",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZJKVY1004MKRJPEVMH06J6",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "160e949355597fb5d75d66e574b675544b23267c032551ed2dff90c357c4bdc2",
+  "witness_id": "job_01M9ZKN31500DXAD529YXG3AD8",
+  "canonical_witness_id": "job_01M9ZKN31500DXAD529YXG3AD8",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZKN31500DXAD529YXG3AD8",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "1a936e0e0b214be1ded7b88f208280f99f12f716fed0ea258cd4e8245b4d46a4",
+  "witness_id": "job_01M9ZM2QR400PPN1E6C88VVP9Z",
+  "canonical_witness_id": "job_01M9ZM2QR400PPN1E6C88VVP9Z",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZM2QR400PPN1E6C88VVP9Z",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "ca78b36f5e792fb482c36000658ecbb39f1e874efc9bd562387208773189f1ee",
+  "witness_id": "job_01M9ZMFWYV00P4419HCDJEBAS2",
+  "canonical_witness_id": "job_01M9ZMFWYV00P4419HCDJEBAS2",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZMFWYV00P4419HCDJEBAS2",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "ba3b47a100133971b7a9f73b6707968e6fdfb72b1ffccfbdf0067f7211f1cb43",
+  "witness_id": "job_01M9ZMFWYV00P4419HCDJEBAS2",
+  "canonical_witness_id": "job_01M9ZMFWYV00P4419HCDJEBAS2",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZMFWYV00P4419HCDJEBAS2",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "208678a435481f56d97b930913f38e2b3a30d27414f3eaddf3c8b78e6fe304af",
+  "witness_id": "job_01M9ZNWSR1003W64D6N66PY7N8",
+  "canonical_witness_id": "job_01M9ZNWSR1003W64D6N66PY7N8",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZNWSR1003W64D6N66PY7N8",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "75d5dec1e2ecfebfde7f8b7e9be01d86b631551c32122ac56210fdb5eff42741",
+  "witness_id": "job_01M9ZPNPX5004PW6AE4428E0KB",
+  "canonical_witness_id": "job_01M9ZPNPX5004PW6AE4428E0KB",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZPNPX5004PW6AE4428E0KB",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "dbe959a7044124856a995eb91ff76ac9e2451498610ee7c1888610de680b2707",
+  "witness_id": "job_01M9ZQ89KA00TZSY942K3TQ3QC",
+  "canonical_witness_id": "job_01M9ZQ89KA00TZSY942K3TQ3QC",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZQ89KA00TZSY942K3TQ3QC",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "774c13285e4cbe01bdb1872f158c45555b1bc248061d4ebf6b3c6db6f76d0ae3",
+  "witness_id": "job_01M9ZQ89KA00TZSY942K3TQ3QC",
+  "canonical_witness_id": "job_01M9ZQ89KA00TZSY942K3TQ3QC",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": null,
+  "witness_ref": "job_01M9ZQ89KA00TZSY942K3TQ3QC",
+  "witness_path": null,
+  "witness_url": null
+},
+{
+  "experience_id": "5b9954b34fc3bb1847770bf80bba203dbcc6e4848705a636a1f8d76873bd34cf",
+  "witness_id": "mt-pruning@c72a0f1cb111abcdfc05caa9619ba0b9784405d:P02",
+  "canonical_witness_id": "mt-pruning@c72a0f1cb111abcdfc05caa9619ba0b9784405d1:P02",
+  "origin": "EXTERNAL",
+  "origin_repo": "kaicreator-mm/mt-pruning-platform",
+  "witness_commit": "c72a0f1cb111abcdfc05caa9619ba0b9784405d1",
+  "witness_ref": "P02",
+  "witness_path": "docs/research/r39-specialization/results/P02/receipt.json",
+  "witness_url": "https://github.com/kaicreator-mm/mt-pruning-platform/blob/c72a0f1cb111abcdfc05caa9619ba0b9784405d1/docs/research/r39-specialization/results/P02/receipt.json"
+},
+{
+  "experience_id": "6fd255aadabe788d81fd4993852c772cd0482a81eebefa624aa682ad6de61914",
+  "witness_id": "mt-pruning@c72a0f1cb111abcdfc05caa9619ba0b9784405d:F02",
+  "canonical_witness_id": "mt-pruning@c72a0f1cb111abcdfc05caa9619ba0b9784405d1:F02",
+  "origin": "EXTERNAL",
+  "origin_repo": "kaicreator-mm/mt-pruning-platform",
+  "witness_commit": "c72a0f1cb111abcdfc05caa9619ba0b9784405d1",
+  "witness_ref": "F02",
+  "witness_path": "docs/research/r39-specialization/results/F02/experience/r39-r1-f02-sft-20261220.yaml",
+  "witness_url": "https://github.com/kaicreator-mm/mt-pruning-platform/blob/c72a0f1cb111abcdfc05caa9619ba0b9784405d1/docs/research/r39-specialization/results/F02/experience/r39-r1-f02-sft-20261220.yaml"
+},
+{
+  "experience_id": "626222b4ad97004c3fda77dacbf54020c467c5c6468240c5b3ecebb3c54e3fcb",
+  "witness_id": "mt-pruning@748da1983fc263971b99d21037c8dbd643bd6049:volume320",
+  "canonical_witness_id": "mt-pruning@748da1983fc263971b99d21037c8dbd643bd6049:volume320",
+  "origin": "EXTERNAL",
+  "origin_repo": "kaicreator-mm/mt-pruning-platform",
+  "witness_commit": "748da1983fc263971b99d21037c8dbd643bd6049",
+  "witness_ref": "volume320",
+  "witness_path": null,
+  "witness_url": "https://github.com/kaicreator-mm/mt-pruning-platform/blob/748da1983fc263971b99d21037c8dbd643bd6049/docs/research/r39-r2-execution/results/T01/receipt-training.md"
+},
+{
+  "experience_id": "ddd195f9a9fe776b00f6a40792fc81c2155565bee78becd34f74fda6e77ae183",
+  "witness_id": "mt-pruning:issue154:7951501099",
+  "canonical_witness_id": "mt-pruning:issue154:7951501099",
+  "origin": "EXTERNAL",
+  "origin_repo": "kaicreator-mm/mt-pruning-platform",
+  "witness_commit": null,
+  "witness_ref": "issues/154#issuecomment-7951501099",
+  "witness_path": null,
+  "witness_url": "https://github.com/kaicreator-mm/mt-pruning-platform/issues/154#issuecomment-7951501099"
+},
+{
+  "experience_id": "35d5665d9dadf59ae19c318184d241f8519a44bcd12df65c63d4e548ff7e0e3c",
+  "witness_id": "mt-pruning:issue152:7907022631",
+  "canonical_witness_id": "mt-pruning:issue152:7907022631",
+  "origin": "EXTERNAL",
+  "origin_repo": "kaicreator-mm/mt-pruning-platform",
+  "witness_commit": null,
+  "witness_ref": "issues/152#issuecomment-7907022631",
+  "witness_path": null,
+  "witness_url": "https://github.com/kaicreator-mm/mt-pruning-platform/issues/152#issuecomment-7907022631"
+},
+{
+  "experience_id": "581a152d67720af6b795ca3da75ea4fc6d8545f1ba8acd996875f75e9540117d",
+  "witness_id": "xModel-Ext@ad9bce0928ad34c3f50aa5757f052661535c1f5a:R44-DF13",
+  "canonical_witness_id": "xModel-Ext@ad9bce0928ad34c3f50aa5757f052661535c1f5a:R44-DF13",
+  "origin": "LOCAL",
+  "origin_repo": "kaicreator-mm/xModel-Ext",
+  "witness_commit": "ad9bce0928ad34c3f50aa5757f052661535c1f5a",
+  "witness_ref": "R44-DF13",
+  "witness_path": "docs/evidence/v010/dataset-factory/R44_DF13_MATCHED_EVOLUTION.md",
+  "witness_url": "https://github.com/kaicreator-mm/xModel-Ext/blob/ad9bce0928ad34c3f50aa5757f052661535c1f5a/docs/evidence/v010/dataset-factory/R44_DF13_MATCHED_EVOLUTION.md"
+}
+]'''

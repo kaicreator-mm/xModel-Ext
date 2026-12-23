@@ -60,6 +60,33 @@ export type LocalPreflight={state:"READY_FOR_EXPLICIT_NATIVE_PROBE"|"HOLD";model
 export type HostedTeacherPreflight={state:"READY_FOR_EXPLICIT_NATIVE_PROBE"|"HOLD";model_id:string;role:"teacher";provider:"deepseek";native_load:"NOT_APPLICABLE";runnable:false;training_authorized:false;registry_digest:string;metadata:Record<string,unknown>;remote_configured:boolean;live_request:"NOT_RUN";estimated_load_bytes:null;available_bytes:null};
 export type LocalDevInput={teacher:string;student:string;dev:string;max_new_tokens:number};
 export type LocalDevPlan={state:"READY"|"HOLD";plan_id:string;scope:"EXPOSED_SYNTHETIC_DEV_ONLY";namespace:"engineering_fixture";application_runnable:false;selection_authorized:false;training_authorized:false;dev_rows:number;dev_groups:number;teacher:LocalPreflight|HostedTeacherPreflight;student:LocalPreflight;teacher_route?:"local"|"hosted"};
+export type StudioFieldError={field:string;reason:string;code?:string;range?:Record<string,unknown>|null;allowed?:unknown[]|null;suggestion?:string};
+export type StudioTemplateSummary={template_id:string;version:string;title?:string;method_id?:string;training_objective?:string|null;adaptation_method?:string|null;method_family?:string|null;editable_parameters?:string[];runnable:false;training_authorized:false};
+export type StudioTemplateList={scope:"STUDIO_TEMPLATES";templates:StudioTemplateSummary[];catalog_digest:string;runnable:false;training_authorized:false};
+export type StudioTemplateResolution={
+  scope:"STUDIO_TEMPLATE_RESOLUTION";snapshot_version?:string;template_format_version?:string;
+  template_id:string;base_template_id?:string;version:string;source_template_version?:string;
+  title?:string;recipe_id?:string;recipe_revision?:string;revision?:string;recipe_digest:string;snapshot_digest:string;
+  training_objective?:string|null;adaptation_method?:string|null;method_id?:string|null;method_family?:string|null;
+  editable_parameters:string[];native_editable_specs:Record<string,Record<string,unknown>>;
+  read_only_parameters:Record<string,Record<string,unknown>>;unwired_parameters?:Record<string,Record<string,unknown>>;
+  parameters:Record<string,unknown>;resolved_parameters?:Record<string,unknown>;
+  overrides:Record<string,unknown>;base_overrides?:Record<string,unknown>;
+  sources:Record<string,string>;
+  diff:{changes:Record<string,unknown>[];before?:Record<string,unknown>;after?:Record<string,unknown>;complete?:boolean};
+  stage_candidates?:Record<string,Record<string,unknown>[]>;
+  resource_bindings?:Record<string,unknown>;plan_digest?:string;run_block_reason?:string;
+  config_valid:true;runnable:false;training_authorized:false;
+};
+export type StudioResolveInput={template_id:string;version?:string;overrides:Record<string,unknown>;model_ref?:unknown;data_refs?:unknown};
+export type StudioPlanPreflight={
+  state:"PLANNABLE"|"HOLD";plannable:boolean;plan_digest:string;
+  fields:Record<string,unknown>[]|Record<string,unknown>;field_errors:StudioFieldError[];
+  environment:Record<string,unknown>;resources:Record<string,unknown>;bindings:Record<string,unknown>;
+  preflight_digest:string;runnable:false;verified_runnable:false;training_authorized:false;
+  scope?:string;reasons?:unknown;snapshot_digest?:string;template_id?:string;version?:string;
+};
+export type StudioPreflightInput={template_id:string;version?:string;overrides:Record<string,unknown>;model_ref?:unknown;data_refs?:unknown;expected_snapshot_digest:string};
 export interface ToolClient {
   localDevPlan(project:string,input:LocalDevInput):Promise<LocalDevPlan>;
   localDevRun(project:string,input:LocalDevInput,planId:string,key:string):Promise<Run>;
@@ -71,6 +98,9 @@ export interface ToolClient {
   preview(project:string,path:string,role?:string):Promise<Record<string,unknown>>;
   deriveDemand(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   studioProposal(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
+  studioTemplates(project:string):Promise<StudioTemplateList>;
+  studioResolveTemplate(project:string,input:StudioResolveInput):Promise<StudioTemplateResolution>;
+  studioPlanPreflight(project:string,input:StudioPreflightInput):Promise<StudioPlanPreflight>;
   studioExperience(project:string,input:Record<string,unknown>):Promise<Record<string,unknown>>;
   experienceLibrary(project:string,outcome?:string):Promise<Record<string,unknown>>;
   methodCatalog(project:string):Promise<Record<string,unknown>>;
@@ -123,13 +153,133 @@ function parseRun(x:unknown):Run{
     throw Error("运行状态格式无效");
   return r as Run;
 }
+export class StudioHttpError extends Error{
+  readonly status:number;readonly fieldErrors:StudioFieldError[];
+  constructor(message:string,status:number,fieldErrors:StudioFieldError[]=[]){super(message);this.name="StudioHttpError";this.status=status;this.fieldErrors=fieldErrors;}
+}
+function fieldErrorItem(x:unknown):StudioFieldError|null{
+  if(!obj(x))return null;
+  const field=typeof x.field==="string"?x.field:Array.isArray(x.loc)?x.loc.filter(p=>p!=="body").map(String).join("."):null;
+  const reason=typeof x.reason==="string"?x.reason:typeof x.msg==="string"?x.msg:null;
+  if(!field||reason===null)return null;
+  const out:StudioFieldError={field,reason};
+  if(typeof x.code==="string")out.code=x.code;
+  if(obj(x.range))out.range=x.range;else if(x.range===null)out.range=null;
+  if(Array.isArray(x.allowed))out.allowed=x.allowed;
+  if(typeof x.suggestion==="string")out.suggestion=x.suggestion;
+  return out;
+}
+function extractStudioFieldErrors(body:unknown):StudioFieldError[]{
+  if(!obj(body))return [];
+  const lists=[body.field_errors,body.errors];
+  if(obj(body.detail))lists.push(body.detail.field_errors,body.detail.errors);
+  for(const list of lists)if(Array.isArray(list)){
+    const items=list.map(fieldErrorItem).filter((e):e is StudioFieldError=>e!==null);
+    if(items.length)return items;
+  }
+  if(Array.isArray(body.detail)){
+    const items=body.detail.map(fieldErrorItem).filter((e):e is StudioFieldError=>e!==null);
+    if(items.length)return items;
+  }
+  return [];
+}
+const TEMPLATE_ALIASES:Record<string,string>={lora_sft:"teacher-assisted-lora"};
+function sameJson(a:unknown,b:unknown):boolean{
+  if(a===b)return true;
+  if(Array.isArray(a)&&Array.isArray(b))return a.length===b.length&&a.every((v,i)=>sameJson(v,b[i]));
+  if(obj(a)&&obj(b)){const ka=Object.keys(a),kb=Object.keys(b);return ka.length===kb.length&&ka.every(k=>k in b&&sameJson(a[k],b[k]));}
+  return false;
+}
+function hasForeignProjectRef(value:unknown,projectId:string,depth=0):boolean{
+  if(!projectId||depth>8||!value)return false;
+  if(Array.isArray(value))return value.some(v=>hasForeignProjectRef(v,projectId,depth+1));
+  if(!obj(value))return false;
+  for(const key of ["project","project_id"])if(typeof value[key]==="string"&&value[key]!==projectId)return true;
+  for(const key of ["asset","model","dataset","binding","data_ref","refs","data_refs","model_ref","items","bindings"])
+    if(key in value&&hasForeignProjectRef(value[key],projectId,depth+1))return true;
+  return false;
+}
+function assertStudioProject(r:Record<string,unknown>,projectId:string|undefined,label:string,bindings?:unknown){
+  if(!projectId)return;
+  if((typeof r.project_id==="string"&&r.project_id!==projectId)||(typeof r.project==="string"&&r.project!==projectId)||
+    hasForeignProjectRef(r.bindings,projectId)||hasForeignProjectRef(bindings,projectId))
+    throw Error(label+"跨项目引用被拒绝（与当前项目 "+projectId+" 不符）");
+}
+export function parseStudioTemplateList(x:unknown,projectId?:string):StudioTemplateList{
+  const r=record(x);
+  if(r.scope!=="STUDIO_TEMPLATES"||r.runnable!==false||r.training_authorized!==false||!str(r.catalog_digest)||!Array.isArray(r.templates))
+    throw Error("Studio 模板列表范围或格式无效（期望 scope=STUDIO_TEMPLATES 且 runnable/training_authorized=false）");
+  assertStudioProject(r,projectId,"模板列表");
+  const templates:StudioTemplateSummary[]=[];
+  for(const item of r.templates){
+    if(!obj(item)||!str(item.template_id)||!str(item.version)||item.runnable!==false||item.training_authorized!==false)
+      throw Error("Studio 模板列表包含伪造支持状态或无效模板项");
+    templates.push(item as StudioTemplateSummary);
+  }
+  if(new Set(templates.map(t=>t.template_id+"\n"+t.version)).size!==templates.length)
+    throw Error("Studio 模板列表包含重复模板版本");
+  return {...r,scope:"STUDIO_TEMPLATES",templates} as unknown as StudioTemplateList;
+}
+export function parseStudioTemplateResolution(x:unknown,input?:{template_id?:string;version?:string;overrides?:Record<string,unknown>;expected_snapshot_digest?:string},projectId?:string):StudioTemplateResolution{
+  const r=record(x);
+  if(r.scope!=="STUDIO_TEMPLATE_RESOLUTION")throw Error("Studio 模板解析范围无效（未知或伪造 scope）");
+  if(r.runnable!==false||r.training_authorized!==false)throw Error("Studio 模板解析范围无效：runnable/training_authorized 必须为 false");
+  const fieldErrors=extractStudioFieldErrors(r);
+  if(r.config_valid===false||(Array.isArray(r.field_errors)&&fieldErrors.length))
+    throw new StudioHttpError("Studio 配置解析未通过："+(typeof r.detail==="string"?r.detail:fieldErrors.map(e=>e.field+": "+e.reason).join("；")||"字段错误"),200,fieldErrors);
+  if(r.config_valid!==true||!str(r.template_id)||!str(r.version)||!str(r.snapshot_digest)||!str(r.recipe_digest)||
+    !obj(r.parameters)||!obj(r.sources)||!obj(r.overrides)||!obj(r.read_only_parameters)||!obj(r.native_editable_specs)||
+    !obj(r.diff)||!Array.isArray(r.diff.changes)||!Array.isArray(r.editable_parameters)||!r.editable_parameters.every(str))
+    throw Error("Studio 模板解析快照格式无效");
+  assertStudioProject(r,projectId,"模板解析",r.resource_bindings);
+  if(input?.template_id&&r.template_id!==input.template_id&&TEMPLATE_ALIASES[input.template_id]!==r.template_id)
+    throw Error("Studio 模板解析 template_id 与请求不符");
+  if(input?.version&&r.version!==input.version)throw Error("Studio 模板版本与请求不符（拒绝过期或跨版本摘要）");
+  if(input?.expected_snapshot_digest&&r.snapshot_digest!==input.expected_snapshot_digest)
+    throw Error("Studio 模板快照摘要与预期不符（过期摘要被拒绝）");
+  for(const [k,v] of Object.entries(input?.overrides??{}))
+    if(!(k in (r.parameters as Record<string,unknown>))||!sameJson((r.parameters as Record<string,unknown>)[k],v))
+      throw Error("Studio 模板参数未被解析消费或静默丢参："+k);
+  return r as unknown as StudioTemplateResolution;
+}
+const PREFLIGHT_SCOPES=new Set(["STUDIO_PLAN_PREFLIGHT","STUDIO_PREFLIGHT","STUDIO_CONFIG_PREFLIGHT"]);
+export function parseStudioPlanPreflight(x:unknown,input?:{template_id?:string;version?:string;expected_snapshot_digest?:string},projectId?:string):StudioPlanPreflight{
+  const r=record(x);
+  if(r.scope!==undefined&&(typeof r.scope!=="string"||!PREFLIGHT_SCOPES.has(r.scope)))
+    throw Error("Studio 计划预检范围无效（未知或伪造 scope）");
+  if(r.runnable!==false||r.verified_runnable!==false||r.training_authorized!==false)
+    throw Error("Studio 计划预检范围无效：runnable、verified_runnable、training_authorized 必须全部为 false");
+  if((r.state!=="PLANNABLE"&&r.state!=="HOLD")||typeof r.plannable!=="boolean"||(r.state==="PLANNABLE")!==r.plannable)
+    throw Error("Studio 计划预检状态与 plannable 标志不一致");
+  if(!str(r.plan_digest)||!str(r.preflight_digest)||
+    !(Array.isArray(r.fields)||obj(r.fields))||!Array.isArray(r.field_errors)||
+    !obj(r.environment)||!obj(r.resources)||!obj(r.bindings))
+    throw Error("Studio 计划预检格式无效（缺少字段、摘要、环境、资源或绑定信息）");
+  const fieldErrors=r.field_errors.map(fieldErrorItem);
+  if(fieldErrors.some(e=>e===null))throw Error("Studio 计划预检 field_errors 格式无效");
+  if(r.state==="PLANNABLE"&&fieldErrors.length>0)throw Error("Studio 计划预检范围矛盾：PLANNABLE 不得携带 field_errors");
+  assertStudioProject(r,projectId,"计划预检",r.bindings);
+  if(input?.template_id&&typeof r.template_id==="string"&&r.template_id!==input.template_id)
+    throw Error("Studio 计划预检 template_id 与当前模板不符");
+  if(input?.version&&typeof r.version==="string"&&r.version!==input.version)
+    throw Error("Studio 计划预检模板版本与当前版本不符（过期摘要）");
+  if(input?.expected_snapshot_digest&&typeof r.snapshot_digest==="string"&&r.snapshot_digest!==input.expected_snapshot_digest)
+    throw Error("Studio 计划预检快照摘要已过期（与当前解析快照不符）");
+  return r as unknown as StudioPlanPreflight;
+}
 export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
   async function request(path:string,body?:unknown):Promise<unknown>{
     const response=await fetcher("/api/v1"+path,body===undefined?{headers:{Accept:"application/json"}}:
       {method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},body:JSON.stringify(body)});
     if(!response.headers.get("content-type")?.includes("application/json"))throw Error("无法连接本地 JSON API (HTTP "+response.status+")");
     const result=await response.json();
-    if(!response.ok)throw Error("HTTP "+response.status+"："+(obj(result)&&typeof result.detail==="string"?result.detail:"请求未通过，请检查输入及服务状态"));
+    if(!response.ok){
+      const fieldErrors=extractStudioFieldErrors(result);
+      const detail=obj(result)?result.detail:undefined;
+      const detailText=typeof detail==="string"?detail:detail!==undefined?JSON.stringify(detail):
+        fieldErrors.map(e=>e.field+": "+e.reason).join("；")||"请求未通过，请检查输入及服务状态";
+      throw new StudioHttpError("HTTP "+response.status+"："+detailText,response.status,fieldErrors);
+    }
     return result;
   }
   const project=(id:string)=>"/projects/"+enc(id);
@@ -176,6 +326,20 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
       const r=record(await request(project(id)+"/studio/proposal",input));
       if(r.state!=="PROPOSAL_ONLY"||r.runnable!==false||r.training_authorized!==false||!str(r.proposal_id)||!Array.isArray(r.steps)||!r.steps.every(s=>obj(s)&&s.runnable===false)||!Array.isArray(r.data_requirements))throw Error("特化方案范围无效");
       return r;
+    },
+    studioTemplates:async id=>{
+      if(!str(id))throw Error("项目 ID 不能为空");
+      return parseStudioTemplateList(await request(project(id)+"/studio/templates"),id);
+    },
+    studioResolveTemplate:async(id,input)=>{
+      if(!str(id)||!obj(input)||!str(input.template_id)||!obj(input.overrides))throw Error("Studio 模板解析请求无效");
+      const body={template_id:input.template_id,version:input.version??null,overrides:input.overrides,model_ref:input.model_ref??null,data_refs:input.data_refs??null};
+      return parseStudioTemplateResolution(await request(project(id)+"/studio/templates/resolve",body),{template_id:input.template_id,...(input.version?{version:input.version}:{}) ,overrides:input.overrides},id);
+    },
+    studioPlanPreflight:async(id,input)=>{
+      if(!str(id)||!obj(input)||!str(input.template_id)||!obj(input.overrides)||!str(input.expected_snapshot_digest))throw Error("Studio 计划预检请求无效");
+      const body={template_id:input.template_id,version:input.version??null,overrides:input.overrides,model_ref:input.model_ref??null,data_refs:input.data_refs??null,expected_snapshot_digest:input.expected_snapshot_digest};
+      return parseStudioPlanPreflight(await request(project(id)+"/studio/plan-preflight",body),{template_id:input.template_id,...(input.version?{version:input.version}:{}) ,expected_snapshot_digest:input.expected_snapshot_digest},id);
     },
     studioExperience:async(id,input)=>{
       const r=record(await request(project(id)+"/studio/experience-advice",input));

@@ -1,9 +1,11 @@
 """Local same-origin API, with no network-exposed execution by default."""
+from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from urllib.parse import urlsplit
 from ..workflow import ApplicationService, StateConflict
+from ..contracts.recipe import FieldError
 
 
 class StrictBody(BaseModel):
@@ -287,6 +289,18 @@ class RecipeInput(StrictBody):
     overrides:dict|None=None
 
 
+class StudioTemplateResolveInput(StrictBody):
+    template_id:str=Field(min_length=1,max_length=128)
+    version:str|None=Field(default=None,min_length=1,max_length=64)
+    overrides:dict[str,Any]|None=None
+    model_ref:Any=None
+    data_refs:Any=None
+
+
+class StudioPlanPreflightInput(StudioTemplateResolveInput):
+    expected_snapshot_digest:str=Field(min_length=64,max_length=64)
+
+
 def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localhost","[::1]")):
     app=FastAPI(title="xModel-Ext local API",docs_url=None,redoc_url=None,openapi_url=None)
 
@@ -318,6 +332,16 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         request_key=getattr(exc,"factory_request_key",None)
         if request_key is not None:body["request_key"]=request_key
         return JSONResponse(body,status_code=400)
+    @app.exception_handler(FieldError)
+    async def invalid_studio_field(request,exc):
+        field_errors=[{"field":item.get("field") or exc.field or "overrides",
+                       "reason":item.get("reason") or exc.reason or str(exc),
+                       "code":item.get("code") or exc.code,
+                       "range":item.get("range"),
+                       "allowed":list(item["allowed"]) if isinstance(item.get("allowed"),(list,tuple)) else None}
+                      for item in exc.field_errors]
+        return JSONResponse({"detail":str(exc),"field_errors":field_errors,
+                             "config_valid":False,"runnable":False,"training_authorized":False},status_code=400)
     @app.exception_handler(KeyError)
     async def unknown(request,exc):
         return JSONResponse({"detail":"record not found"},status_code=404)
@@ -406,6 +430,17 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/studio/proposal")
     def studio_proposal(project_id:str,body:StudioGoal):
         return service.studio_proposal(project_id,body.domain,body.goals,teacher=body.teacher,base_parameters=body.base_parameters,target_parameters=body.target_parameters,target_bytes=body.target_bytes,available_bytes=body.available_bytes)
+    @app.get("/api/v1/projects/{project_id}/studio/templates")
+    def studio_templates(project_id:str):return service.studio_templates(project_id)
+    @app.post("/api/v1/projects/{project_id}/studio/templates/resolve")
+    def studio_resolve_template(project_id:str,body:StudioTemplateResolveInput):
+        return service.studio_resolve_template(project_id,body.template_id,body.overrides,
+                                               version=body.version,model_ref=body.model_ref,data_refs=body.data_refs)
+    @app.post("/api/v1/projects/{project_id}/studio/plan-preflight")
+    def studio_plan_preflight(project_id:str,body:StudioPlanPreflightInput):
+        return service.studio_plan_preflight(project_id,body.template_id,body.overrides,
+                                             version=body.version,model_ref=body.model_ref,data_refs=body.data_refs,
+                                             expected_snapshot_digest=body.expected_snapshot_digest)
     @app.get("/api/v1/projects/{project_id}/dataset-factory/methods")
     def factory_methods(project_id:str):return service.data_factory_methods(project_id)
     @app.post("/api/v1/projects/{project_id}/dataset-factory/import")

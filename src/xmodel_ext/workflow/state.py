@@ -1,7 +1,19 @@
-"""SQLite-backed durable project, plan and single-resource worker ownership."""
+"""SQLite-backed durable project, plan and single-resource worker ownership.
+
+Filesystem artifacts/checkpoints and SQLite commits are separate resources: this
+module never claims cross-filesystem/DB atomicity. Durable files are published by
+atomic rename before receipt commit, and restart/replay always re-verifies them
+through mandatory server callbacks before trusting completion or resuming.
+"""
 from contextlib import contextmanager
-from pathlib import Path
+from dataclasses import asdict
+import hashlib
+import math
+import os
+from pathlib import Path, PurePosixPath
 import sqlite3
+import tempfile
+import threading
 import time
 import uuid
 from ..contracts import canonical, digest, loads, require, RunSpec
@@ -10,6 +22,218 @@ from ..contracts.identity import sha256
 
 class StateConflict(RuntimeError):
     pass
+
+
+CHECKPOINT_MANIFEST = "manifest.json"
+CHECKPOINT_COMPONENTS = ("model", "data", "backend", "optimizer", "scheduler", "rng", "sampler")
+_STAGING_PREFIX = ".staging-"
+_MAX_MANIFEST_BYTES = 1024 * 1024
+
+
+def _safe_relative_file(name):
+    require(isinstance(name, str) and bool(name) and "\\" not in name and "\x00" not in name,
+            "invalid checkpoint relative path")
+    pure = PurePosixPath(name)
+    require(not pure.is_absolute() and ".." not in pure.parts and str(pure) != ".",
+            "invalid checkpoint relative path")
+    require(pure.name != CHECKPOINT_MANIFEST and not pure.parts[0].startswith(_STAGING_PREFIX),
+            "checkpoint manifest/staging name not allowed as payload")
+    return pure
+
+
+def _validate_checkpoint_record(record):
+    require(type(record) is dict, "checkpoint record required")
+    plan_id = record.get("plan_id")
+    require(isinstance(plan_id, str), "checkpoint plan_id required")
+    sha256(plan_id)
+    step = record.get("step")
+    require(type(step) is int and step >= 0, "invalid checkpoint step")
+    tokens = record.get("supervised_tokens")
+    require(type(tokens) is int and tokens >= 0, "invalid checkpoint supervised tokens")
+    components = record.get("components")
+    require(type(components) is dict and set(CHECKPOINT_COMPONENTS) <= set(components),
+            "checkpoint missing required state components")
+    for key in CHECKPOINT_COMPONENTS:
+        value = components[key]
+        require((type(value) is dict and bool(value)) or (isinstance(value, str) and bool(value.strip())),
+                "invalid checkpoint component: " + key)
+
+
+def save_checkpoint(directory, record, *, files):
+    """Publish an immutable local checkpoint directory via atomic directory rename.
+
+    record carries plan_id, step, supervised_tokens and components recording model,
+    data, backend, optimizer, scheduler, rng and sampler position. files maps safe
+    relative names to exact payload bytes. Payloads and manifest are written and
+    fsynced in a private sibling staging directory, then published by one rename.
+
+    This is filesystem-only atomic publication, NOT atomic with any SQLite write.
+    Existing directories are never overwritten; leftover staging directories are
+    rejected by load_checkpoint.
+    """
+    directory = Path(directory)
+    require(not directory.name.startswith(_STAGING_PREFIX) and directory.name not in {"", ".", ".."},
+            "invalid checkpoint directory")
+    _validate_checkpoint_record(record)
+    require(type(files) is dict and bool(files), "checkpoint payload files required")
+    clean = {}
+    for name, data in files.items():
+        pure = _safe_relative_file(name)
+        require(type(data) is bytes and len(data) > 0, "checkpoint payload must be non-empty bytes")
+        key = str(pure)
+        require(key not in clean, "duplicate checkpoint file path")
+        clean[key] = data
+    manifest = {**record, "schema_version": 1,
+                "files": {k: hashlib.sha256(v).hexdigest() for k, v in sorted(clean.items())}}
+    try:
+        raw = canonical(manifest) + b"\n"
+    except Exception:
+        require(False, "checkpoint manifest must be canonical JSON")
+    require(len(raw) <= _MAX_MANIFEST_BYTES, "checkpoint manifest too large")
+    require(not directory.exists() and not directory.is_symlink(), "checkpoint directory already exists")
+    parent = directory.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=_STAGING_PREFIX + directory.name + "-", dir=str(parent)))
+    base = staging.resolve()
+    for rel, data in sorted(clean.items()):
+        target = staging / PurePosixPath(rel)
+        require(target.resolve().is_relative_to(base), "checkpoint path escapes staging")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("xb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+    with (staging / CHECKPOINT_MANIFEST).open("xb") as f:
+        f.write(raw)
+        f.flush()
+        os.fsync(f.fileno())
+    os.rename(staging, directory)
+    return manifest
+
+
+def load_checkpoint(directory, *, expected_plan_id=None):
+    """Strictly verify a published checkpoint directory; raise ValueError on any defect.
+
+    Fails closed on staging directories, missing/truncated/non-canonical manifests,
+    missing model/data/backend/optimizer/scheduler/rng/sampler components, plan
+    digest drift, symlinks, missing/extra files or payload hash mismatches.
+    """
+    directory = Path(directory)
+    require(not directory.name.startswith(_STAGING_PREFIX), "unpublished checkpoint staging directory")
+    require(directory.is_dir() and not directory.is_symlink(), "checkpoint directory required")
+    marker = directory / CHECKPOINT_MANIFEST
+    require(marker.is_file() and not marker.is_symlink(), "checkpoint manifest missing")
+    raw = marker.read_bytes()
+    require(0 < len(raw) <= _MAX_MANIFEST_BYTES, "invalid checkpoint manifest size")
+    try:
+        manifest = loads(raw.decode("utf-8"))
+    except Exception:
+        require(False, "corrupt checkpoint manifest")
+    require(type(manifest) is dict and canonical(manifest) + b"\n" == raw,
+            "non-canonical checkpoint manifest")
+    require(manifest.get("schema_version") == 1, "unsupported checkpoint manifest schema")
+    _validate_checkpoint_record(manifest)
+    if expected_plan_id is not None:
+        require(isinstance(expected_plan_id, str) and manifest["plan_id"] == expected_plan_id,
+                "checkpoint plan digest mismatch")
+    files = manifest.get("files")
+    require(type(files) is dict and bool(files), "checkpoint files manifest missing")
+    expected = set()
+    for rel, h in files.items():
+        pure = _safe_relative_file(rel)
+        require(str(pure) == rel, "non-normalized checkpoint file path")
+        sha256(h)
+        expected.add(rel)
+    base = directory.resolve()
+    seen = set()
+    for p in directory.rglob("*"):
+        require(not p.is_symlink(), "checkpoint symlink not allowed")
+        if p.is_dir():
+            require(p.resolve().is_relative_to(base), "checkpoint directory escapes root")
+            continue
+        require(p.is_file(), "unsupported checkpoint entry")
+        rel = p.relative_to(directory).as_posix()
+        if rel == CHECKPOINT_MANIFEST:
+            continue
+        require(rel in expected and rel not in seen, "unexpected checkpoint file: " + rel)
+        seen.add(rel)
+        digest_hex = hashlib.sha256(p.read_bytes()).hexdigest()
+        require(digest_hex == files[rel], "checkpoint file digest mismatch: " + rel)
+    require(seen == expected, "checkpoint payload files missing")
+    return manifest
+
+
+class LeaseHeartbeat:
+    """Background lease renewal for a single owned run/generation.
+
+    Uses store.heartbeat inside its own per-beat SQLite transaction. Stops on stop()
+    or immediately on StateConflict (stale owner/generation, expired lease or run no
+    longer RUNNING), never resurrecting an expired lease or overlapping an owner.
+    """
+
+    def __init__(self, store, run_id, owner, generation, *, ttl=60, interval=None, on_beat=None):
+        require(isinstance(store, StateStore) and type(ttl) is int and 1 <= ttl <= 3600, "invalid lease")
+        if interval is None:
+            interval = min(max(ttl / 4.0, 0.05), 30.0)
+        require(isinstance(interval, (int, float)) and type(interval) is not bool and
+                math.isfinite(interval) and 0.01 <= interval < ttl, "invalid heartbeat interval")
+        require(on_beat is None or callable(on_beat), "on_beat must be callable")
+        self.store = store
+        self.run_id = run_id
+        self.owner = owner
+        self.generation = generation
+        self.ttl = ttl
+        self.interval = float(interval)
+        self.on_beat = on_beat
+        self.beats = 0
+        self.lost = None
+        self.stopped = threading.Event()
+        self._stop = threading.Event()
+        self._thread = None
+
+    def start(self):
+        require(self._thread is None and not self._stop.is_set(), "heartbeat already started or stopped")
+        self.store.heartbeat(self.run_id, self.owner, self.generation, ttl=self.ttl)
+        self.beats = 1
+        if self.on_beat is not None:
+            self.on_beat(self.beats)
+        self._thread = threading.Thread(target=self._run, name="lease-heartbeat-" + self.run_id[:8], daemon=True)
+        self._thread.start()
+        return self
+
+    def _run(self):
+        try:
+            while not self._stop.wait(self.interval):
+                try:
+                    self.store.heartbeat(self.run_id, self.owner, self.generation, ttl=self.ttl)
+                except StateConflict as exc:
+                    self.lost = exc
+                    return
+                self.beats += 1
+                if self.on_beat is not None:
+                    self.on_beat(self.beats)
+        except Exception as exc:
+            self.lost = exc
+        finally:
+            self.stopped.set()
+
+    def stop(self):
+        self._stop.set()
+        t = self._thread
+        if t is not None and t is not threading.current_thread():
+            t.join(timeout=10.0)
+
+    @property
+    def running(self):
+        return self._thread is not None and self._thread.is_alive()
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, exc_type, exc, tb):
+        self.stop()
+        return False
+
 
 
 SCHEMA = """
@@ -118,9 +342,29 @@ class StateStore:
                     "plan authority mismatch; create new authenticated plan")
         return spec.identity
 
-    def start(self,plan_id,request_key):
+    @staticmethod
+    def _plan_row(db,plan_id):
+        row=StateStore._one(db,"SELECT * FROM plans WHERE id=?",(plan_id,))
+        try:
+            fields=loads(row["spec_json"])
+            spec=RunSpec(**fields)
+            raw=canonical(asdict(spec)).decode()
+        except Exception:
+            require(False,"stored plan record corrupt")
+        require(spec.identity==row["id"] and raw==row["spec_json"] and
+                spec.project_id==row["project_id"],"stored plan identity mismatch")
+        return row
+
+    def _verify_plan_digest(self,db,plan_id,expected_plan_id):
+        self._plan_row(db,plan_id)
+        if expected_plan_id is not None:
+            require(isinstance(expected_plan_id,str) and expected_plan_id==plan_id,
+                    "expected plan digest mismatch")
+
+    def start(self,plan_id,request_key,*,expected_plan_id=None):
         require(isinstance(request_key,str) and 0<len(request_key)<=128,"invalid request key")
         with self._tx() as db:
+            self._verify_plan_digest(db,plan_id,expected_plan_id)
             plan=self._one(db,"SELECT * FROM plans WHERE id=?",(plan_id,))
             if not plan["executable"]: raise StateConflict("plan not executable")
             prior=db.execute("SELECT * FROM runs WHERE request_key=?",(request_key,)).fetchone()
@@ -161,11 +405,12 @@ class StateStore:
             db.execute("UPDATE runs SET state='INTERRUPTED',owner=NULL,expires=NULL WHERE id=?",(run_id,))
             self._event(db,run_id,"INTERRUPTED",{"reason":"previous worker reaped"})
 
-    def claim(self,run_id,owner,ttl=60):
+    def claim(self,run_id,owner,ttl=60,*,expected_plan_id=None):
         require(isinstance(owner,str) and bool(owner) and type(ttl) is int and 1<=ttl<=3600,"invalid lease")
         self.reconcile()
         with self._tx() as db:
             row=self._one(db,"SELECT * FROM runs WHERE id=?",(run_id,))
+            self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
             if row["state"]!="QUEUED": raise StateConflict("run not queued")
             if db.execute("SELECT 1 FROM runs WHERE state IN ('RUNNING','RECOVERY_REQUIRED')").fetchone():
                 raise StateConflict("CPU resource busy or unreconciled")
@@ -174,6 +419,29 @@ class StateStore:
                        (owner,generation,self.clock()+ttl,run_id))
             self._event(db,run_id,"CLAIMED",{"owner":owner,"generation":generation})
             return generation
+
+    def claim_next(self,owner,ttl=60,*,expected_plan_id=None):
+        """Atomically claim oldest persisted QUEUED run, or None when busy/empty.
+
+        Never preempts RUNNING or unreconciled RECOVERY_REQUIRED owners.
+        """
+        require(isinstance(owner,str) and bool(owner) and type(ttl) is int and 1<=ttl<=3600,"invalid lease")
+        self.reconcile()
+        with self._tx() as db:
+            if db.execute("SELECT 1 FROM runs WHERE state IN ('RUNNING','RECOVERY_REQUIRED') LIMIT 1").fetchone():
+                return None
+            row=db.execute("SELECT * FROM runs WHERE state='QUEUED' ORDER BY rowid LIMIT 1").fetchone()
+            if row is None: return None
+            self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
+            generation=row["generation"]+1
+            db.execute("UPDATE runs SET state='RUNNING',owner=?,generation=?,expires=? WHERE id=?",
+                       (owner,generation,self.clock()+ttl,row["id"]))
+            self._event(db,row["id"],"CLAIMED",{"owner":owner,"generation":generation})
+            return dict(self._one(db,"SELECT * FROM runs WHERE id=?",(row["id"],)))
+
+    def maintain_lease(self,run_id,owner,generation,ttl=60,*,interval=None,on_beat=None):
+        """Context manager running automatic lease heartbeats during blocking stages."""
+        return LeaseHeartbeat(self,run_id,owner,generation,ttl=ttl,interval=interval,on_beat=on_beat)
 
     def _owned(self,db,run_id,owner,generation):
         row=self._one(db,"SELECT * FROM runs WHERE id=?",(run_id,))
@@ -210,15 +478,18 @@ class StateStore:
             self._event(db,run_id,"STAGE_FAILED",{"stage_id":stage_id,"evidence":evidence,
                                                   "evidence_digest":digest(evidence)})
 
-    def stage(self,run_id,owner,generation,stage_id,receipt,*,verify_artifact):
+    def stage(self,run_id,owner,generation,stage_id,receipt,*,verify_artifact,expected_plan_id=None):
         """Internal worker path. Verify durable files first, then transactional receipt.
         No filesystem/DB atomicity claim; reconciliation must reverify on restart.
         """
         require(isinstance(stage_id,str) and bool(stage_id) and type(receipt) is dict,"stage receipt required")
+        require(callable(verify_artifact),"verify_artifact server callback required")
         require(verify_artifact(receipt) is True,"artifact verification failed")
         encoded=canonical(receipt).decode()
         with self._tx() as db:
             row=self._owned(db,run_id,owner,generation)
+            if expected_plan_id is not None:
+                self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
             if row["cancel_requested"]: raise StateConflict("cancel requested")
             prior=db.execute("SELECT receipt_json FROM stage_receipts WHERE run_id=? AND stage_id=?",(run_id,stage_id)).fetchone()
             if prior:
@@ -227,38 +498,149 @@ class StateStore:
             db.execute("INSERT INTO stage_receipts VALUES(?,?,?)",(run_id,stage_id,encoded))
             self._event(db,run_id,"STAGE_COMMITTED",{"stage_id":stage_id,"receipt_digest":digest(receipt)})
 
-    def finish(self,run_id,owner,generation,state,detail=""):
-        require(state in {"COMPLETE","FAILED","CANCELLED","PAUSED"},"invalid terminal state")
+    def _native_terminal_ok(self,run_id,native_terminal,verify_artifact):
+        return (type(native_terminal) is dict and native_terminal.get("status")=="COMPLETE" and
+                native_terminal.get("run_id")==run_id and
+                type(native_terminal.get("exit_code",0)) is int and native_terminal.get("exit_code",0)==0 and
+                verify_artifact(native_terminal) is True)
+
+    def finish(self,run_id,owner,generation,state,detail="",*,native_terminal=None,verify_artifact=None,
+               expected_plan_id=None):
+        """Worker completion/terminal commit; releases owner and lease.
+
+        Legacy callers omit native_terminal. Supplying native_terminal for COMPLETE
+        makes verify_artifact mandatory and verifies run/plan/status binding.
+        """
+        require(state in {"COMPLETE","FAILED","CANCELLED","PAUSED","INTERRUPTED"},"invalid terminal state")
+        require(isinstance(detail,str),"detail must be string")
+        if native_terminal is not None:
+            require(state=="COMPLETE","native terminal receipt requires COMPLETE state")
+            require(callable(verify_artifact),"verify_artifact server callback required")
+            try:
+                verified=self._native_terminal_ok(run_id,native_terminal,verify_artifact)
+            except Exception:
+                verified=False
+            require(verified,"native terminal receipt verification failed")
         with self._tx() as db:
             row=self._owned(db,run_id,owner,generation)
+            if expected_plan_id is not None:
+                self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
+            if native_terminal is not None:
+                require(native_terminal.get("plan_id")==row["plan_id"],"native terminal plan mismatch")
             if row["cancel_requested"] and state not in {"CANCELLED","FAILED"}:
                 raise StateConflict("cancel must be acknowledged")
             db.execute("UPDATE runs SET state=?,owner=NULL,expires=NULL,detail=? WHERE id=?",(state,detail,run_id))
-            self._event(db,run_id,state,{"detail":detail})
+            if native_terminal is not None:
+                self._event(db,run_id,state,{"detail":detail,"native_terminal_digest":digest(native_terminal)})
+            else:
+                self._event(db,run_id,state,{"detail":detail})
 
-    def resume(self,run_id,*,verify_checkpoint):
+    def record_worker_exit(self,run_id,owner,generation,exit_code,*,native_terminal=None,verify_artifact=None,
+                          expected_plan_id=None):
+        """Supervisor path after observing actual worker process exit.
+
+        Process exit (even exit_code=0) NEVER implies COMPLETE: only exit_code==0
+        plus a native_terminal receipt verified by the mandatory verify_artifact
+        server callback and bound to this run/plan completes the run. Any other
+        exit transitions RUNNING/RECOVERY_REQUIRED to INTERRUPTED, releasing
+        owner and expires so it cannot block or be mistaken for success.
+        """
+        require(type(exit_code) is int,"integer process exit code required")
+        verified=False
+        if native_terminal is not None:
+            require(callable(verify_artifact),"verify_artifact server callback required")
+            if exit_code==0:
+                try:
+                    verified=self._native_terminal_ok(run_id,native_terminal,verify_artifact)
+                except Exception:
+                    verified=False
+                if verified and expected_plan_id is not None:
+                    verified=native_terminal.get("plan_id")==expected_plan_id
+        with self._tx() as db:
+            row=self._one(db,"SELECT * FROM runs WHERE id=?",(run_id,))
+            if row["state"] not in {"RUNNING","RECOVERY_REQUIRED"} or row["owner"]!=owner or row["generation"]!=generation:
+                raise StateConflict("worker exit identity mismatch")
+            if expected_plan_id is not None:
+                self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
+            complete=bool(verified) and native_terminal.get("plan_id")==row["plan_id"]
+            self._event(db,run_id,"WORKER_EXITED",{"exit_code":exit_code,
+                        "native_terminal_present":native_terminal is not None,
+                        "native_terminal_verified":complete,"owner":owner,"generation":generation})
+            if complete:
+                detail="native terminal receipt verified after worker exit"
+                db.execute("UPDATE runs SET state='COMPLETE',owner=NULL,expires=NULL,detail=? WHERE id=?",(detail,run_id))
+                self._event(db,run_id,"COMPLETE",{"detail":detail,"exit_code":exit_code,
+                            "native_terminal_digest":digest(native_terminal)})
+            else:
+                detail="worker exited without verified native terminal receipt"
+                db.execute("UPDATE runs SET state='INTERRUPTED',owner=NULL,expires=NULL,detail=? WHERE id=?",(detail,run_id))
+                self._event(db,run_id,"INTERRUPTED",{"reason":detail,"exit_code":exit_code})
+            return dict(self._one(db,"SELECT * FROM runs WHERE id=?",(run_id,)))
+
+    def resume(self,run_id,*,verify_checkpoint,expected_plan_id=None):
         # Supervisor proves checkpoint/artifact validity, not an HTTP supplied boolean.
+        require(callable(verify_checkpoint),"verify_checkpoint server callback required")
         row=self.run(run_id)
         if row["state"] not in {"PAUSED","INTERRUPTED"}: raise StateConflict("run not resumable")
+        with self._db() as db:
+            self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
         require(verify_checkpoint(row) is True,"checkpoint not verified")
         with self._tx() as db:
             now=self._one(db,"SELECT * FROM runs WHERE id=?",(run_id,))
-            if now["state"]!=row["state"] or now["generation"]!=row["generation"]:
+            if now["state"]!=row["state"] or now["generation"]!=row["generation"] or \
+                    now["plan_id"]!=row["plan_id"] or now["request_key"]!=row["request_key"]:
                 raise StateConflict("run changed during checkpoint verification")
-            db.execute("UPDATE runs SET state='QUEUED',cancel_requested=0,detail='' WHERE id=?",(run_id,))
+            if expected_plan_id is not None:
+                self._verify_plan_digest(db,now["plan_id"],expected_plan_id)
+            db.execute("UPDATE runs SET state='QUEUED',cancel_requested=0,detail='',owner=NULL,expires=NULL WHERE id=?",(run_id,))
             self._event(db,run_id,"RESUME_QUEUED",{})
 
-    def retry(self,run_id,*,verify_checkpoint):
+    def retry(self,run_id,*,verify_checkpoint,expected_plan_id=None):
         """Explicitly retry a failed/cancelled run after verifying all prior outputs."""
+        require(callable(verify_checkpoint),"verify_checkpoint server callback required")
         row=self.run(run_id)
         if row["state"] not in {"FAILED","CANCELLED"}:raise StateConflict("run not retryable")
+        with self._db() as db:
+            self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
         require(verify_checkpoint(row) is True,"checkpoint not verified")
         with self._tx() as db:
             now=self._one(db,"SELECT * FROM runs WHERE id=?",(run_id,))
-            if now["state"]!=row["state"] or now["generation"]!=row["generation"]:
+            if now["state"]!=row["state"] or now["generation"]!=row["generation"] or \
+                    now["plan_id"]!=row["plan_id"] or now["request_key"]!=row["request_key"]:
                 raise StateConflict("run changed during checkpoint verification")
+            if expected_plan_id is not None:
+                self._verify_plan_digest(db,now["plan_id"],expected_plan_id)
             db.execute("UPDATE runs SET state='QUEUED',cancel_requested=0,detail='',owner=NULL,expires=NULL WHERE id=?",(run_id,))
             self._event(db,run_id,"RETRY_QUEUED",{"previous_state":row["state"]})
+
+    def progress(self,run_id,*,stage_order=None):
+        """Additive progress/recovery view derived from committed stage receipts.
+
+        Unknown counters (e.g. legacy receipts without step/supervised_tokens)
+        are reported as None rather than fabricated.
+        """
+        if stage_order is not None:
+            require(isinstance(stage_order,(list,tuple)) and all(isinstance(x,str) for x in stage_order),
+                    "stage_order must be a sequence of stage ids")
+        row=self.run(run_id)
+        committed=[s["stage_id"] for s in row["stages"]]
+        step=tokens=None
+        if row["stages"]:
+            latest=row["stages"][-1]["receipt"]
+            scope=latest.get("evidence") if isinstance(latest,dict) and isinstance(latest.get("evidence"),dict) else latest
+            if isinstance(scope,dict):
+                if type(scope.get("step")) is int: step=scope["step"]
+                if type(scope.get("supervised_tokens")) is int: tokens=scope["supervised_tokens"]
+        order=list(stage_order) if stage_order is not None else None
+        return {"run_id":row["id"],"plan_id":row["plan_id"],"request_key":row["request_key"],
+                "state":row["state"],"terminal":row["state"] in {"COMPLETE","FAILED","CANCELLED"},
+                "recovery_required":row["state"] in {"RECOVERY_REQUIRED","INTERRUPTED"},
+                "completed_stages":committed,"completed":len(committed),
+                "total":len(order) if order is not None else None,
+                "next":next((sid for sid in order if sid not in committed),None) if order is not None else None,
+                "owner":row["owner"],"generation":row["generation"],"expires":row["expires"],
+                "cancel_requested":bool(row["cancel_requested"]),"step":step,"supervised_tokens":tokens,
+                "detail":row["detail"]}
 
     def busy(self):
         self.reconcile()

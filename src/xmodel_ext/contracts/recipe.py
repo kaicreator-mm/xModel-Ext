@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from math import isfinite
 import re
-from .legacy import require, canonical, loads, digest
+from .legacy import ContractError, require, canonical, loads, digest
 from .identity import (VIEWS, sha256, ModelRef, ProviderModelRef, model_subject_digest, DatasetManifest, EvaluationProtocol,
                        SelectionReceipt, RunSpec, record_identity)
 
@@ -143,6 +143,157 @@ def check_param(spec):
         require(spec["exclusiveMinimum"]<spec["maximum"], "inconsistent exclusive bound")
     if "default" in spec:
         check_value(spec["default"],spec)
+
+NATIVE_BOUNDS = MappingProxyType({
+    "rank": MappingProxyType({"minimum":1,"maximum":64}),
+    "learning_rate": MappingProxyType({"exclusiveMinimum":0}),
+    "keep_layer": MappingProxyType({"minimum":0,"maximum":4095}),
+    "max_length": MappingProxyType({"minimum":8,"maximum":4096}),
+    "max_steps": MappingProxyType({"minimum":1}),
+    "max_new_tokens": MappingProxyType({"minimum":1}),
+})
+
+class FieldError(ContractError):
+    """ValueError-compatible field error carrying field, reason and allowed range."""
+
+    def __init__(self,field,reason,range=None,*,code="INVALID_FIELD",allowed=None,details=None):
+        self.field=field
+        self.reason=reason
+        self.range=dict(range) if isinstance(range,dict) else range
+        self.code=code
+        self.allowed=list(allowed) if allowed is not None else None
+        self._details=[dict(d) for d in details] if details is not None else [self.field_dict()]
+        super().__init__(f"{field}: {reason}; allowed range={self.range!r}")
+
+    def field_dict(self):
+        item={"field":self.field,"reason":self.reason,"range":self.range,"code":self.code}
+        if self.allowed is not None:
+            item["allowed"]=list(self.allowed)
+        return item
+
+    @property
+    def field_errors(self):
+        return [dict(d) for d in self._details]
+
+    @property
+    def errors(self):
+        return self.field_errors
+
+    @property
+    def runnable(self):
+        return False
+
+    @property
+    def config_valid(self):
+        return False
+
+    def to_dict(self):
+        return {**self.field_dict(),"errors":self.field_errors,"runnable":False,
+                "config_valid":False,"training_authorized":False}
+
+    @classmethod
+    def from_errors(cls,errors):
+        items=list(errors)
+        require(bool(items),"FieldError requires at least one field error")
+        first=items[0]
+        return cls(first.field,first.reason,first.range,code=first.code,allowed=first.allowed,
+                   details=[e.field_dict() for e in items])
+
+def _tighter_lower(a,b):
+    if a is None:
+        return b
+    if b is None:
+        return a
+    if b[0]!=a[0]:
+        return b if b[0]>a[0] else a
+    return (a[0],a[1] or b[1])
+
+def intersect_ranges(*ranges):
+    """Intersect parameter range dicts using schema minimum/maximum/exclusiveMinimum keys."""
+    lower=upper=type_name=None
+    for r in ranges:
+        if not r:
+            continue
+        type_name=type_name or r.get("type")
+        if r.get("minimum") is not None:
+            lower=_tighter_lower(lower,(r["minimum"],False))
+        if r.get("exclusiveMinimum") is not None:
+            lower=_tighter_lower(lower,(r["exclusiveMinimum"],True))
+        if r.get("maximum") is not None:
+            upper=r["maximum"] if upper is None else min(upper,r["maximum"])
+    out={}
+    if type_name is not None:
+        out["type"]=type_name
+    if lower is not None:
+        out["exclusiveMinimum" if lower[1] else "minimum"]=lower[0]
+    if upper is not None:
+        out["maximum"]=upper
+    return out
+
+def parameter_range(spec=None,native_names=()):
+    """Effective schema + native invariant range for a parameter."""
+    ranges=[]
+    if spec is not None:
+        ranges.append({k:spec[k] for k in ("type","minimum","maximum","exclusiveMinimum") if k in spec})
+    for name in native_names:
+        if name in NATIVE_BOUNDS:
+            bound=dict(NATIVE_BOUNDS[name])
+            if spec is not None:
+                bound["type"]=spec["type"]
+            ranges.append(bound)
+    return intersect_ranges(*ranges)
+
+def _parameter_bindings(value):
+    result={k:[] for k in value["parameters"]}
+    for stage in value["stages"]:
+        for native_name,ref in stage.get("parameters",{}).items():
+            key=ref[6:]
+            if key in result:
+                result[key].append({"stage":stage["id"],"capability":stage["capability"],"parameter":native_name})
+    for rows in result.values():
+        rows.sort(key=lambda b:(b["stage"],b["parameter"]))
+    return result
+
+def _native_names_map(value):
+    return {k:tuple(sorted({b["parameter"] for b in rows})) for k,rows in _parameter_bindings(value).items()}
+
+def _validate_parameter_value(field,value,spec,native_names=()):
+    rng=parameter_range(spec=spec,native_names=native_names)
+    if not numeric(value,spec["type"]):
+        raise FieldError(field,"wrong parameter type",rng,code="INVALID_PARAMETER_TYPE")
+    try:
+        check_value(value,spec)
+    except ContractError as exc:
+        raise FieldError(field,"parameter out of range",rng,code="PARAMETER_OUT_OF_RANGE") from exc
+    for native_name in native_names:
+        try:
+            native_parameter(native_name,value)
+        except ContractError as exc:
+            raise FieldError(field,f"parameter out of range (native control: {native_name})",rng,
+                             code="PARAMETER_OUT_OF_RANGE") from exc
+
+def parameter_diff(before,after,*,sources=None):
+    """Describe resolved-value changes and explicitly surface added/removed keys."""
+    require(type(before) is dict and type(after) is dict,"parameter diff requires dicts")
+    keys=sorted(set(before)|set(after),key=lambda k:str(k))
+    changes=[];by_field={};preserved={};added={};removed={}
+    for k in keys:
+        if k not in before:
+            added[k]=after[k]
+        elif k not in after:
+            removed[k]=before[k]
+        elif before[k]!=after[k]:
+            entry={"field":k,"before":before[k],"after":after[k]}
+            if sources is not None and k in sources:
+                entry["source"]=sources[k]
+            changes.append(entry)
+            by_field[k]={"before":before[k],"after":after[k]}
+        else:
+            preserved[k]=after[k]
+    return {"before":dict(before),"after":dict(after),"changes":changes,
+            "changed_fields":[c["field"] for c in changes],"by_field":by_field,
+            "added":added,"removed":removed,"preserved":preserved,
+            "complete":not added and not removed}
 
 def native_parameter(name,value):
     # Allowlisted native controls with invariant bounds, independent of imported preset schema.
@@ -371,29 +522,139 @@ class RecipeDefinition:
     @property
     def order(self):
         return validate_graph(loads(self.canonical_json))
+    def describe_parameters(self):
+        """Describe schema v1 parameters, effective ranges, native bindings and sources.
+
+        Template-level policy (which native parameters are currently editable)
+        is layered by contracts.studio; this view reflects native Recipe wiring.
+        """
+        value=loads(self.canonical_json)
+        bindings=_parameter_bindings(value)
+        names=_native_names_map(value)
+        out={}
+        for key,spec in value["parameters"].items():
+            rng=parameter_range(spec=spec,native_names=names[key])
+            has_default="default" in spec
+            wired=bool(bindings[key])
+            default_source=f"recipe.parameters.{key}.default" if has_default else None
+            item={"name":key,"field":key,"type":spec["type"],"default":spec.get("default"),
+                  "recipe_default":spec.get("default"),"has_default":has_default,
+                  "required":bool(spec.get("required",False)) and not has_default,
+                  "range":rng,"default_source":default_source,"source":f"recipe.parameters.{key}",
+                  "sources":{"default":default_source,
+                             "range":["recipe.parameters."+key]+[f"recipe.native_parameter.{n}" for n in names[key]]},
+                  "native_wired":wired,"recipe_wired":wired,"in_recipe_schema":True,
+                  "bindings":[dict(b) for b in bindings[key]],"editable":wired,"read_only":not wired,
+                  "reason":"native_stage_wired" if wired else "unwired_no_native_stage_binding"}
+            for bound in ("minimum","maximum","exclusiveMinimum"):
+                if bound in rng:
+                    item[bound]=rng[bound]
+            out[key]=item
+        return out
+
     def resolve_parameters(self, overrides):
         value=loads(self.canonical_json)
         specs=value["parameters"]
-        require(type(overrides) is dict and set(overrides)<=specs.keys(),"unsupported parameter override")
+        if type(overrides) is not dict:
+            raise FieldError("overrides","parameter overrides must be a dict",None,code="INVALID_OVERRIDES")
+        native_names=_native_names_map(value)
+        errors=[]
+        for key in sorted((k for k in overrides if k not in specs),key=lambda k:str(k)):
+            errors.append(FieldError(key,"unknown parameter override",None,code="UNKNOWN_PARAMETER",
+                                     allowed=sorted(specs)))
         result={}
-        for key,spec in specs.items():
-            require(key in overrides or "default" in spec,"missing required parameter")
+        for key in sorted(specs):
+            spec=specs[key]
+            rng=parameter_range(spec=spec,native_names=native_names[key])
+            if key not in overrides and "default" not in spec:
+                errors.append(FieldError(key,"missing required parameter",rng,code="MISSING_REQUIRED_PARAMETER"))
+                continue
             v=overrides[key] if key in overrides else spec["default"]
-            check_value(v,spec)
+            try:
+                _validate_parameter_value(key,v,spec,native_names[key])
+            except FieldError as exc:
+                errors.append(exc)
+                continue
             result[key]=v
-        for stage in value["stages"]:
-            for name,ref in stage.get("parameters",{}).items(): native_parameter(name,result[ref[6:]])
+        if errors:
+            raise FieldError.from_errors(errors)
         validate_relationships(value, resolved=result)
         return result
+
+    def validate_overrides(self,overrides):
+        """Non-raising validation view; configuration errors never grant run admission."""
+        try:
+            resolved=self.resolve_parameters(overrides)
+        except FieldError as exc:
+            return {"config_valid":False,"valid":False,"field_errors":exc.field_errors,
+                    "error":exc.to_dict(),"parameters":None,"runnable":False,"training_authorized":False}
+        except ContractError as exc:
+            return {"config_valid":False,"valid":False,
+                    "field_errors":[{"field":None,"reason":str(exc),"range":None,"code":"PARAMETER_RELATIONSHIP"}],
+                    "error":None,"parameters":None,"runnable":False,"training_authorized":False}
+        return {"config_valid":True,"valid":True,"field_errors":[],"parameters":resolved,
+                "runnable":False,"training_authorized":False}
+
+    def resolve_with_diff(self,overrides=None,*,base_overrides=None):
+        """Resolve parameters via resolve_parameters and report before/after differences."""
+        overrides={} if overrides is None else overrides
+        base_overrides={} if base_overrides is None else base_overrides
+        if type(overrides) is not dict:
+            raise FieldError("overrides","parameter overrides must be a dict",None,code="INVALID_OVERRIDES")
+        if type(base_overrides) is not dict:
+            raise FieldError("base_overrides","base parameter overrides must be a dict",None,code="INVALID_OVERRIDES")
+        effective={**base_overrides,**overrides}
+        after=self.resolve_parameters(effective)
+        specs=loads(self.canonical_json)["parameters"]
+        baseline=dict(base_overrides)
+        for key,spec in specs.items():
+            if key not in baseline and "default" not in spec and key in effective:
+                baseline[key]=effective[key]
+        before=self.resolve_parameters(baseline)
+        sources={k:("override" if k in overrides else "base_override" if k in base_overrides else "default") for k in after}
+        diff=parameter_diff(before,after,sources=sources)
+        value=loads(self.canonical_json)
+        return {"recipe":self,"recipe_digest":self.identity,"recipe_id":value["recipe_id"],
+                "revision":value["revision"],"schema_version":value["schema_version"],
+                "parameters":after,"resolved_parameters":after,"before":before,"diff":diff,
+                "overrides":dict(overrides),"base_overrides":dict(base_overrides),"sources":sources,
+                "runnable":False,"training_authorized":False}
+
     def clone(self, revision, overrides):
         value=loads(self.canonical_json)
-        require(revision!=value["revision"],"clone requires new revision")
-        require(type(overrides) is dict and set(overrides)<=value["parameters"].keys(),"unsupported override")
+        if not isinstance(revision,str) or re.fullmatch(r"\d+\.\d+\.\d+",revision) is None:
+            raise FieldError("revision","invalid revision",{"pattern":r"\d+\.\d+\.\d+"},code="INVALID_REVISION")
+        if revision==value["revision"]:
+            raise FieldError("revision","clone requires new revision",None,code="REVISION_UNCHANGED")
+        if type(overrides) is not dict:
+            raise FieldError("overrides","clone overrides must be a dict",None,code="INVALID_OVERRIDES")
+        specs=value["parameters"]
+        native_names=_native_names_map(value)
+        errors=[]
+        for key in sorted((k for k in overrides if k not in specs),key=lambda k:str(k)):
+            errors.append(FieldError(key,"unsupported clone override field",None,code="UNKNOWN_PARAMETER",
+                                     allowed=sorted(specs)))
+        for key in sorted(k for k in overrides if k in specs):
+            try:
+                _validate_parameter_value(key,overrides[key],specs[key],native_names[key])
+            except FieldError as exc:
+                errors.append(exc)
+        if errors:
+            raise FieldError.from_errors(errors)
         for key,v in overrides.items():
-            check_value(v,value["parameters"][key])
             value["parameters"][key]["default"]=v
         value["revision"]=revision
         return RecipeDefinition.from_json(canonical(value).decode())
+
+    def clone_with_diff(self,revision,overrides):
+        """Clone into a new immutable revision and report default diffs without drops."""
+        value=loads(self.canonical_json)
+        cloned=self.clone(revision,overrides)
+        before={k:s.get("default") for k,s in value["parameters"].items()}
+        after={k:s.get("default") for k,s in loads(cloned.canonical_json)["parameters"].items()}
+        return {"recipe":cloned,"diff":parameter_diff(before,after),"defaults_diff":parameter_diff(before,after),
+                "previous_revision":value["revision"],"revision":revision,
+                "parent_identity":self.identity,"identity":cloned.identity}
 
     def build_plan(self, project_id, namespace, inputs, adapters, overrides):
         """Build a typed immutable plan; W01 separately checks actual route and authority."""

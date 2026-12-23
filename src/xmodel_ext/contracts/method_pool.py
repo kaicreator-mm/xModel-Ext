@@ -2,8 +2,8 @@
 from dataclasses import dataclass,asdict
 from math import isfinite
 from types import MappingProxyType
-from .legacy import require,digest
-from .recipe import CAPABILITIES
+from .legacy import require,digest,canonical,loads
+from .recipe import CAPABILITIES,FieldError
 
 VERSION="specialization-method-pool-v1"
 DATA=MappingProxyType({
@@ -38,16 +38,85 @@ PRESETS=MappingProxyType({
 def parameter_spec(method_id):
     return {k:{"type":PARAMETERS[k][0],"minimum":PARAMETERS[k][1],"maximum":PARAMETERS[k][2],"default":PARAMETERS[k][3]} for k in PRESETS.get(method_id,())}
 
+# Native training-spec bounds (adapters/training/full_sft.py FullSFTSpec and
+# recipe.native_parameter), kept separate from advisory method_pool ranges above.
+NATIVE_TRAINING_LIMITS=MappingProxyType({
+ "rank":MappingProxyType({"type":"integer","minimum":1,"maximum":64}),
+ "learning_rate":MappingProxyType({"type":"number","exclusiveMinimum":0,"maximum":1.0}),
+ "max_steps":MappingProxyType({"type":"integer","minimum":1,"maximum":1000000}),
+})
+
+# LoRA runtime settings consumed natively or derived by adapters but not wired as
+# training.lora_sft Recipe v1 parameters. Sources name the actual code owners.
+_LORA_UNWIRED_FACTS=(
+ {"name":"alpha","field":"alpha","native_parameter":"lora_alpha","type":"integer","default":None,
+  "value_rule":"2 * rank","reason":"derived_from_rank_in_native_LoraConfig_not_in_recipe_schema",
+  "source":"LoraConfig(lora_alpha=2*rank) in workflow/df13_cuda.py, workflow/df13_arms.py and adapters/training/efficient.py"},
+ {"name":"dropout","field":"dropout","native_parameter":"lora_dropout","type":"number","default":0.0,
+  "range":{"type":"number","minimum":0.0,"maximum":1.0},
+  "reason":"fixed_by_native_LoraConfig_not_overridable_via_recipe_v1",
+  "source":"LoraConfig(lora_dropout=0.0) in workflow/df13_cuda.py, workflow/df13_arms.py and adapters/training/efficient.py"},
+ {"name":"target_modules","field":"target_modules","native_parameter":"target_modules","type":"list[string]",
+  "default":["down_proj","gate_proj","k_proj","o_proj","q_proj","up_proj","v_proj"],
+  "reason":"candidate_suffixes_intersected_with_student_linear_modules_at_plan_time_not_recipe_parameter",
+  "source":"workflow/df13_arms.py LORA_SUFFIXES and meta_layout linear-module intersection"},
+ {"name":"dtype","field":"dtype","native_parameter":"dtype","type":"string","default":None,
+  "options":["float32","float16","bfloat16"],
+  "reason":"route_and_hardware_preflight_dependent_not_recipe_parameter_and_no_bf16_assumed",
+  "source":"workflow/df13_arms.py ROUTE_SUFFIX/train_route and workflow/df13_cuda.py cuda_preflight"},
+ {"name":"max_length","field":"max_length","native_parameter":"max_length","type":"integer","default":128,
+  "range":{"type":"integer","minimum":8,"maximum":4096},
+  "reason":"native_TrainingSpec_and_FullSFTSpec_field_absent_from_training_lora_sft_capability_params",
+  "source":"adapters/training/full_sft.py FullSFTSpec.max_length and workflow/df13_arms.py TrainingSpec"},
+)
+
+def native_training_ranges():
+    """Return fresh native training range specs (distinct from advisory ranges)."""
+    return {k:{rk:rv for rk,rv in item.items()} for k,item in NATIVE_TRAINING_LIMITS.items()}
+
+def lora_unwired_parameters():
+    """Fresh descriptions of LoRA parameters not wired through Recipe v1 inputs."""
+    items={}
+    for raw in _LORA_UNWIRED_FACTS:
+        item=loads(canonical(dict(raw)).decode())
+        item.update({"read_only":True,"editable":False,"native_wired":False,"recipe_wired":False,
+                     "in_recipe_schema":False,"native_consumed":True,
+                     "value":item["default"],"default_source":item["source"],
+                     "sources":{"default":item["source"],"range":item["source"]}})
+        if item.get("range"):
+            for bound in ("minimum","maximum","exclusiveMinimum"):
+                if bound in item["range"]:
+                    item[bound]=item["range"][bound]
+        items[item["field"]]=item
+    return items
+
+def _method_range(item):
+    return {k:item[k] for k in ("type","minimum","maximum")}
+
 def resolve_parameters(method_id,parameters):
-    require(parameters is None or type(parameters) is dict,"invalid method parameters")
-    parameters=parameters or {};spec=parameter_spec(method_id)
-    require(set(parameters)<=set(spec),"unsupported advisory parameter")
+    require(method_id in METHODS,"unknown method")
+    if parameters is None:
+        parameters={}
+    elif type(parameters) is not dict:
+        raise FieldError("parameters","invalid method parameters",None,code="INVALID_METHOD_PARAMETERS")
+    spec=parameter_spec(method_id)
+    errors=[]
+    for key in sorted((k for k in parameters if k not in spec),key=lambda k:str(k)):
+        errors.append(FieldError(key,"unsupported advisory parameter (unknown field)",None,
+                                 code="UNKNOWN_PARAMETER",allowed=sorted(spec)))
     result={}
     for key,item in spec.items():
         v=parameters.get(key,item["default"])
-        require(type(v) is int if item["type"]=="integer" else type(v) in (int,float) and isfinite(v),"invalid parameter type")
-        require(item["minimum"]<=v<=item["maximum"],"parameter out of proposal range")
-        result[key]=v
+        rng=_method_range(item)
+        type_ok=(type(v) is int) if item["type"]=="integer" else (type(v) in (int,float) and isfinite(v))
+        if not type_ok:
+            errors.append(FieldError(key,"invalid parameter type",rng,code="INVALID_PARAMETER_TYPE"))
+        elif not item["minimum"]<=v<=item["maximum"]:
+            errors.append(FieldError(key,"parameter out of proposal range",rng,code="PARAMETER_OUT_OF_RANGE"))
+        else:
+            result[key]=v
+    if errors:
+        raise FieldError.from_errors(errors)
     return result
 
 

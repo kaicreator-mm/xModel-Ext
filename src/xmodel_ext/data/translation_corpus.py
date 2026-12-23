@@ -9,7 +9,7 @@ from hashlib import sha256
 import re
 import unicodedata
 
-from ..contracts import canonical, digest, loads, require, DIRECTIONS
+from ..contracts import canonical, digest, loads, require, ContractError, DIRECTIONS
 
 _ID = re.compile(r"[a-zA-Z0-9_.:-]+")
 _LANG = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
@@ -21,7 +21,11 @@ _SOURCE = set("dataset version record_id path file_sha256 row direction original
               "original_family original_status".split())
 _EXPRESSION = set("id text sha256 origin producer parents speakers".split())
 _EDGE = set("src tgt status evidence".split())
+_MAPPING = set("row_id semantic_id family_id src tgt kind source_speakers target_speakers "
+               "src_sha256 tgt_sha256 alignment_evidence".split())
 _SPLITS = {"train", "cal", "dev", "diagnostic", "test", "unassigned"}
+_HELD_OUT_ORIGINAL_SPLITS = {"cal", "dev", "diagnostic", "test"}
+_UNKNOWN_SPLITS = {"unknown", "unassigned"}
 
 
 def _matches(pattern, value):
@@ -125,6 +129,84 @@ def _normalized(text):
     return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
 
 
+def mapping_digest(mapping):
+    """Canonical digest of mapping entries, independent of list order."""
+    require(type(mapping) in (list, tuple), "mapping list required")
+    items = [loads(m) if isinstance(m, (str, bytes)) else m for m in mapping]
+    require(all(type(m) is dict and isinstance(m.get("row_id"), str) for m in items),
+            "mapping entries require row_id")
+    try:
+        return digest(sorted(items, key=lambda m: m["row_id"]))
+    except TypeError as exc:
+        raise ContractError("mapping entries must be JSON objects") from exc
+
+
+def _validate_mapping(rows, mapping, *, family_namespace, source_language=None, target_language=None):
+    """Verify an exact 1:1 bijection between rows and corpus mapping entries."""
+    require(_matches(_ID, family_namespace), "stable family namespace required")
+    require(type(mapping) is list and bool(rows) and len(mapping) == len(rows),
+            "complete mapping required for every row")
+    require(all(isinstance(r.get("id"), str) for r in rows)
+            and len({r["id"] for r in rows}) == len(rows), "duplicate or invalid row id")
+    by_id = {}
+    for entry in mapping:
+        require(type(entry) is dict and set(entry) == _MAPPING, "mapping fields mismatch")
+        require(_matches(_HASH, entry["row_id"]) and _matches(_ID, entry["semantic_id"])
+                and _matches(_ID, entry["family_id"]), "invalid mapping identity")
+        require(entry["kind"] in ("text", "dialogue") and _text(entry["alignment_evidence"]),
+                "invalid mapping kind or evidence")
+        require(_matches(_HASH, entry["src_sha256"]) and _matches(_HASH, entry["tgt_sha256"]),
+                "invalid mapping expression hash")
+        require(_strings(entry["source_speakers"]) and _strings(entry["target_speakers"]),
+                "invalid mapping speakers")
+        require(entry["row_id"] not in by_id, "duplicate mapping row_id")
+        by_id[entry["row_id"]] = entry
+    expected_direction = (source_language + "-" + target_language
+                          if source_language is not None and target_language is not None else None)
+    for row in rows:
+        entry = by_id.get(row["id"])
+        require(entry is not None, "missing mapping for row")
+        require(row["group"] == digest([family_namespace, entry["family_id"]]),
+                "scenario family group mismatch")
+        require(_hash(row["source"]) == entry["src_sha256"]
+                and _hash(row["target"]) == entry["tgt_sha256"], "mapping text hash mismatch")
+        if expected_direction is not None:
+            require(row["direction"] == expected_direction, "row direction mismatch")
+    return by_id
+
+
+def check_cross_snapshot_history(snapshots):
+    """Reject family, normalized text or original-family split changes across snapshots.
+
+    Single-snapshot validation cannot see historical partition relabeling. This
+    compares visible labels only and never grants training authorization.
+    """
+    require(type(snapshots) in (list, tuple) and bool(snapshots)
+            and all(isinstance(s, CorpusSnapshot) for s in snapshots), "snapshots required")
+    family_splits, text_splits, original_family_splits = {}, {}, {}
+    for snapshot in snapshots:
+        for unit in snapshot.units:
+            split, family = unit["split"], unit["family_id"]
+            require(family_splits.setdefault(family, split) == split,
+                    "family crosses snapshot partitions")
+            for lang, variants in unit["expressions"].items():
+                for expression in variants:
+                    key = (lang, _normalized(expression["text"]))
+                    require(text_splits.setdefault(key, split) == split,
+                            "normalized text crosses snapshot partitions")
+            for source in unit["sources"]:
+                ofam, osplit = source["original_family"], source["original_split"]
+                if ofam not in _UNKNOWN_SPLITS and osplit not in _UNKNOWN_SPLITS:
+                    okey = (source["dataset"], ofam)
+                    require(original_family_splits.setdefault(okey, osplit) == osplit,
+                            "original_family crosses historical original_split partitions")
+    return {"schema": "mt-corpus-cross-snapshot-history-v1", "status": "CONSISTENT",
+            "snapshots": len(snapshots),
+            "snapshot_sha256": sorted({s.file_sha256 for s in snapshots}),
+            "families": len(family_splits), "data_admission": "UNKNOWN",
+            "training_authorized": False}
+
+
 @dataclass(frozen=True, slots=True)
 class CorpusSnapshot:
     file_sha256: str
@@ -189,6 +271,8 @@ def project_candidates(snapshot, *, family_namespace, source_language, target_la
     for unit in snapshot.units:
         if unit["split"] != "train" or unit["state"] != "candidate" or unit["flags"]:
             continue
+        require(all(s["original_split"] not in _HELD_OUT_ORIGINAL_SPLITS for s in unit["sources"]),
+                "historical source original_split partition conflict")
         by_id = _validate_unit(unit)
         for edge in unit["alignments"]:
             src, tgt = edge["src"], edge["tgt"]
@@ -225,6 +309,10 @@ def legacy_typed_candidate(projection, *, project, namespace):
     require(direction in DIRECTIONS, "direction unsupported by legacy typed consumers")
     require(all(loads(item)["kind"] == "text" for item in projection.mapping_json),
             "dialogue requires a role-aware consumer")
+    _validate_mapping(projection.rows, [loads(x) for x in projection.mapping_json],
+                      family_namespace=projection.family_namespace,
+                      source_language=projection.source_language,
+                      target_language=projection.target_language)
     rows = []
     for row in projection.rows:
         family = digest({"project": project, "namespace": namespace, "mt_family": row["group"]})
@@ -233,6 +321,98 @@ def legacy_typed_candidate(projection, *, project, namespace):
                      digest({"method": "mt_corpus_v1_projection",
                              "projection_id": projection.manifest["projection_id"]}),
                      tuple(canonical(row).decode() for row in rows))
+
+
+def corpus_provenance(projection):
+    """Explicit provenance binding snapshot, projection, mapping and family namespace."""
+    require(isinstance(projection, CandidateProjection), "candidate projection required")
+    _validate_mapping(projection.rows, [loads(x) for x in projection.mapping_json],
+                      family_namespace=projection.family_namespace,
+                      source_language=projection.source_language,
+                      target_language=projection.target_language)
+    manifest = projection.manifest
+    return {"kind": "IMPORT", "operation": "mt_corpus_v1_projection",
+            "receipt_digests": [manifest["projection_id"]],
+            "projection_id": manifest["projection_id"],
+            "snapshot_sha256": projection.snapshot_sha256,
+            "mapping_digest": mapping_digest(projection.mapping_json),
+            "family_namespace": projection.family_namespace}
+
+
+def publish_corpus_candidate(registry, projection, *, project, namespace, name, tags=()):
+    """Publish a legacy-compatible corpus candidate with mapping provenance.
+
+    Publication stores a candidate only; training_authorized remains False and
+    training entry separately verifies external admission credentials.
+    """
+    asset = legacy_typed_candidate(projection, project=project, namespace=namespace)
+    return registry.publish_typed(project, asset, name=name, tags=tags,
+                                  provenance=corpus_provenance(projection))
+
+
+def _overlap_items(value):
+    from .processing import TextAsset
+
+    items = [value] if isinstance(value, (CandidateProjection, TextAsset)) else value
+    require(type(items) in (list, tuple) and items
+            and all(isinstance(x, (CandidateProjection, TextAsset)) for x in items),
+            "projections or typed assets required")
+    return list(items)
+
+
+def overlap_report(baseline, candidate):
+    """Aggregate overlap and net-new report by source sentence, pair and scenario family.
+
+    Accepts one or more CandidateProjection or TextAsset items per side (so a new
+    snapshot projection can be compared with a previously registered snapshot).
+    Counts are unique-set counts; raw sentences are never emitted, only digests.
+    """
+    b_items, c_items = _overlap_items(baseline), _overlap_items(candidate)
+
+    def collect(items, direction=None):
+        source_keys, pair_keys, family_keys = set(), set(), set()
+        rows, directions = 0, set()
+        projections, assets = [], []
+        for item in items:
+            if isinstance(item, CandidateProjection):
+                projections.append(item.manifest["projection_id"])
+            else:
+                assets.append(item.identity)
+            for row in item.rows:
+                if direction is not None and row["direction"] != direction:
+                    continue
+                rows += 1
+                directions.add(row["direction"])
+                source_keys.add(_normalized(row["source"]))
+                pair_keys.add((row["direction"], _normalized(row["source"]), _normalized(row["target"])))
+                family_keys.add(row["group"])
+        return (source_keys, pair_keys, family_keys), {
+            "rows": rows, "projections": sorted(set(projections)),
+            "assets": sorted(set(assets)), "directions": directions,
+        }
+
+    names = ("source_sentence", "bilingual_pair", "scenario_family")
+
+    def summarize(b_sets, c_sets):
+        result = {}
+        for name, b, c in zip(names, b_sets, c_sets):
+            overlap, net_new, removed = b & c, c - b, b - c
+            result[name] = {"baseline": len(b), "candidate": len(c), "overlap": len(overlap),
+                            "net_new": len(net_new), "removed": len(removed),
+                            "overlap_digest": digest(sorted(overlap)),
+                            "net_new_digest": digest(sorted(net_new))}
+        return result
+
+    b_sets, b_meta = collect(b_items)
+    c_sets, c_meta = collect(c_items)
+    directions = sorted(b_meta["directions"] | c_meta["directions"])
+    by_direction = {d: summarize(collect(b_items, d)[0], collect(c_items, d)[0]) for d in directions}
+    body = {"schema": "mt-corpus-overlap-report-v1",
+            "baseline": {k: b_meta[k] for k in ("rows", "projections", "assets")},
+            "candidate": {k: c_meta[k] for k in ("rows", "projections", "assets")},
+            "dimensions": summarize(b_sets, c_sets), "by_direction": by_direction,
+            "data_admission": "UNKNOWN", "training_authorized": False}
+    return {**body, "report_digest": digest(body)}
 
 
 def main(argv=None):
