@@ -1,0 +1,255 @@
+{
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "semantic_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.:-]+$"
+    },
+    "family_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.:-]+$"
+    },
+    "domain": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "kind": {
+      "enum": [
+        "text",
+        "dialogue"
+      ]
+    },
+    "split": {
+      "enum": [
+        "train",
+        "cal",
+        "dev",
+        "diagnostic",
+        "test",
+        "unassigned"
+      ]
+    },
+    "state": {
+      "enum": [
+        "candidate",
+        "review",
+        "quarantine"
+      ]
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "training_admitted": {
+      "const": false
+    },
+    "external_accepted": {
+      "const": false
+    },
+    "admission_status": {
+      "const": "PENDING_VERIFICATION"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:-]+$"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "record_id": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "path": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "file_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "direction": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "original_split": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "original_family": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "original_status": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "dataset",
+          "version",
+          "record_id",
+          "path",
+          "file_sha256",
+          "row",
+          "direction",
+          "original_split",
+          "original_family",
+          "original_status"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "expressions": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+      },
+      "minProperties": 2,
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_.:-]+$"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "origin": {
+              "enum": [
+                "imported",
+                "generated",
+                "revised",
+                "native"
+              ]
+            },
+            "producer": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "parents": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.:-]+$"
+              },
+              "minItems": 0
+            },
+            "speakers": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "id",
+            "text",
+            "sha256",
+            "origin",
+            "producer",
+            "parents",
+            "speakers"
+          ],
+          "additionalProperties": false
+        },
+        "minItems": 1
+      }
+    },
+    "alignments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "src": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:-]+$"
+          },
+          "tgt": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:-]+$"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "checked",
+              "disputed",
+              "rejected"
+            ]
+          },
+          "evidence": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "src",
+          "tgt",
+          "status",
+          "evidence"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "semantic_id",
+    "family_id",
+    "domain",
+    "kind",
+    "split",
+    "state",
+    "synthetic",
+    "training_admitted",
+    "external_accepted",
+    "admission_status",
+    "sources",
+    "expressions",
+    "alignments",
+    "constraints",
+    "flags"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
