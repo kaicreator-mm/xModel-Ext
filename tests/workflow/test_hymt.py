@@ -22,6 +22,47 @@ class Tokenizer:
         return "x" if ids else ""
 
 
+class TemplateTokenizer:
+    """Token-level chat template double with native special tokens around content."""
+
+    def __init__(self, eos=120020, trailing=(120026,), generation=True, target_ids=None, mutate=None):
+        self.eos_token_id = eos
+        self.trailing = tuple(trailing)
+        self.generation = generation
+        self.target_ids = target_ids
+        self.mutate = mutate
+        self.vocab = {}
+        self.prompt = None
+
+    def text_ids(self, text):
+        ids = []
+        for ch in text:
+            if ch not in self.vocab:
+                self.vocab[ch] = 1000 + len(self.vocab)
+            ids.append(self.vocab[ch])
+        return ids
+
+    def apply_chat_template(self, messages, *, tokenize, add_generation_prompt, return_dict):
+        self.prompt = messages[0]["content"]
+        ids = [120000, 120006] + self.text_ids(self.prompt) + [120007]
+        if len(messages) == 1:
+            return ids if add_generation_prompt and self.generation else ids + list(self.trailing)
+        body = []
+        for m in messages[1:]:
+            body = self.text_ids(m["content"])
+            if m["content"] and self.target_ids is not None:
+                body = list(self.target_ids)
+            ids += body + [self.eos_token_id]
+        ids += list(self.trailing)
+        if self.mutate is not None and messages[-1]["content"]:
+            ids = self.mutate(ids, body)
+        return list(ids)
+
+    def decode(self, ids, **kwargs):
+        # Post-EOS special tokens decode to non-empty strings, as on Hy-MT 1.8B.
+        return "".join("<special>" if i >= 120000 else "t" for i in ids)
+
+
 class HyMTTest(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
@@ -61,6 +102,117 @@ class HyMTTest(unittest.TestCase):
         tok.eos_token_id = 9
         with self.assertRaises(ValueError):
             h.encode(tok, row, 5, True)
+
+    def test_native_suffix_and_exact_masks(self):
+        row = self.rows["FIT"][0]
+        tok = TemplateTokenizer(eos=120020, trailing=(120026,), target_ids=[501,502,503])
+        prompt = h.encode(tok, row, 512, False)
+        n = len(prompt)
+        self.assertIn("Chinese" if row["direction"]=="my-zh" else "缅甸语", tok.prompt)
+        ids, labels = h.encode(tok, row, n+4, True)
+        self.assertEqual(ids, prompt+[501,502,503,120020])
+        self.assertEqual(labels, [-100]*n+[501,502,503,120020])
+        self.assertEqual(labels[:n], [-100]*n)
+        self.assertEqual(labels[n:], ids[n:])
+        self.assertEqual(ids[-1], tok.eos_token_id)
+        self.assertEqual(labels[-1], tok.eos_token_id)
+        self.assertNotIn(120026, ids)
+        self.assertNotIn(120026, labels)
+        with self.assertRaises(ValueError):
+            h.encode(tok, row, n+3, True)
+        # Suffix is derived from the live template, never hardcoded.
+        other = TemplateTokenizer(eos=55555, trailing=(66666,), target_ids=[501])
+        o_prompt = h.encode(other, row, 512, False)
+        self.assertEqual(h.encode(other, row, 512, True),
+                         (o_prompt+[501,55555], [-100]*len(o_prompt)+[501,55555]))
+        for r in self.rows["FIT"]:
+            p_r = h.encode(tok, r, 512, False)
+            got, mask = h.encode(tok, r, 512, True)
+            self.assertEqual(got, p_r+[501,502,503,120020])
+            self.assertEqual(mask, [-100]*len(p_r)+got[len(p_r):])
+
+    def test_7b_suffix_behavior_preserved(self):
+        row = self.rows["FIT"][1]
+        # 7B template ignores add_generation_prompt and appends only EOS.
+        tok = TemplateTokenizer(eos=2, trailing=(), generation=False, target_ids=[501,502])
+        prompt = h.encode(tok, row, 512, False)
+        n = len(prompt)
+        ids, labels = h.encode(tok, row, n+3, True)
+        self.assertEqual(ids, prompt+[501,502,2])
+        self.assertEqual(labels, [-100]*n+[501,502,2])
+        for mutate in (lambda ids, body: ids+[503], lambda ids, body: ids[:-1]+[9]):
+            tok.mutate = mutate
+            with self.assertRaises(ValueError):
+                h.encode(tok, row, 512, True)
+
+    def test_wrong_special_suffix_rejected(self):
+        row = self.rows["FIT"][0]
+        for mutate in (
+                lambda ids, body: ids[:-1]+[120025],          # wrong trailing special token
+                lambda ids, body: ids[:-2]+[120021,120026],   # wrong EOS special token
+                lambda ids, body: ids[:-1],                   # missing post-EOS template token
+                lambda ids, body: ids[:-2]+[120026,120020],   # swapped suffix order
+                lambda ids, body: ids+[120027]):              # extra special after suffix
+            tok = TemplateTokenizer(mutate=mutate)
+            with self.assertRaises(ValueError):
+                h.encode(tok, row, 512, True)
+
+    def test_content_after_suffix_rejected(self):
+        row = self.rows["FIT"][0]
+        for mutate in (
+                lambda ids, body: ids+[777],                  # extra text after legal suffix
+                lambda ids, body: ids[:-1]+[777,ids[-1]],     # text between EOS and suffix
+                lambda ids, body: ids+body):                  # repeated translation after suffix
+            tok = TemplateTokenizer(mutate=mutate)
+            with self.assertRaises(ValueError):
+                h.encode(tok, row, 512, True)
+
+    def test_early_eos_and_empty_target_rejected(self):
+        row = self.rows["FIT"][0]
+        for body in ([501,120020,502], [120020,501], [501,502,120020]):
+            # Final template suffix [120020, 120026] stays intact despite early EOS.
+            tok = TemplateTokenizer(target_ids=body)
+            with self.assertRaises(ValueError):
+                h.encode(tok, row, 512, True)
+        with self.assertRaises(ValueError):
+            h.encode(TemplateTokenizer(), dict(row, target=""), 512, True)
+        tok = TemplateTokenizer(mutate=lambda ids, body: [999999]+ids[1:])
+        with self.assertRaises(ValueError):
+            h.encode(tok, row, 512, True)
+
+    def test_real_hymt_tokenizer_when_configured(self):
+        path = os.getenv("XMODEL_EXT_HYMT_TOKENIZER")
+        if not path:
+            self.skipTest("set XMODEL_EXT_HYMT_TOKENIZER to check a real local tokenizer")
+        try:
+            from transformers import AutoTokenizer
+        except ImportError:
+            self.skipTest("transformers is not installed")
+        tok = AutoTokenizer.from_pretrained(path, local_files_only=True, trust_remote_code=False)
+        self.assertTrue(tok.chat_template and type(tok.eos_token_id) is int)
+        for row in self.rows["FIT"]:
+            prompt = h.encode(tok, row, 512, False)
+            n = len(prompt)
+            with patch.object(tok, "apply_chat_template", wraps=tok.apply_chat_template) as chat:
+                ids, labels = h.encode(tok, row, 512, True)
+            user_messages = [dict(m) for m in chat.call_args_list[0].args[0] if m["role"] == "user"]
+            self.assertEqual(len(user_messages), 1)
+            self.assertEqual(user_messages[0]["role"], "user")
+            self.assertEqual(ids[:n], prompt)
+            self.assertEqual(labels, [-100]*n+ids[n:])
+            self.assertEqual(ids[-1], tok.eos_token_id)
+            self.assertNotIn(tok.eos_token_id, ids[n:-1])
+            self.assertEqual(h.encode(tok, row, len(ids), True), (ids, labels))
+            with self.assertRaises(ValueError):
+                h.encode(tok, row, len(ids)-1, True)
+            render = lambda msgs: list(tok.apply_chat_template(
+                msgs, tokenize=True, add_generation_prompt=False, return_dict=False))
+            empty = render(list(user_messages)+[dict(role="assistant", content="")])
+            full = render(list(user_messages)+[dict(role="assistant", content=row["target"])])
+            suffix = empty[n:]
+            cut = len(full)-len(suffix)+suffix.index(tok.eos_token_id)
+            self.assertEqual(full[:cut+1], ids)
+            self.assertEqual(full[cut+1:], suffix[suffix.index(tok.eos_token_id)+1:])
 
     def test_profiles_and_balance(self):
         p = self.plan()

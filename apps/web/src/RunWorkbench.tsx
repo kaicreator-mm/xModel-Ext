@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useReducer,useRef} from "react";import {Alert,Button,Card,Checkbox,Col,Descriptions,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
-import {StudioHttpError} from "./api.ts";
+import {StudioHttpError,effectiveRunParameters} from "./api.ts";
 import type {
   PairAssessment,ProjectRun,QualityStatus,RunComparison,RunKind,RunPlanPreflight,
   RunArchiveRecord,ArtifactReloadResult,StudioFieldError,StudioTemplateSummary,ToolClient,
@@ -600,6 +600,7 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
   const run=state.run;
   const displayRunId=state.runId||run?.id||"";
   const pf=state.preflight;
+  const effPf=pf?effectiveRunParameters(pf):null;
   const templatesForKind=state.kind==="fixture"
     ?state.templates.filter(t=>t.template_id==="teacher-assisted-lora")
     :state.templates.filter(t=>t.template_id===state.templateId);
@@ -713,6 +714,16 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
           {key:"pfd",label:"preflight_digest",children:pf.preflight_digest},
           {key:"rk",label:"request_key（本预检幂等键）",children:<code data-testid="preflight-request-key">{state.requestKey??"—"}</code>},
         ]}/>
+        {effPf&&<div style={{padding:8,border:"1px dashed #d9d9d9",borderRadius:6}} data-testid="run-effective-parameters">
+          <Typography.Text strong>服务端实际消费参数（确认前核对，非未校验请求回显）</Typography.Text>
+          <Descriptions size="small" column={2} bordered style={{marginTop:6}} items={[
+            {key:"route",label:"route（训练路线）",children:<span data-testid="effective-route">{effPf.route??"—"}</span>},
+            {key:"dtype",label:"dtype（精度）",children:<span data-testid="effective-dtype">{effPf.dtype??"—"}</span>},
+            {key:"row_budget",label:"row_budget（行预算）",children:<span data-testid="effective-row-budget">{effPf.row_budget??"—"}</span>},
+            {key:"max_steps",label:"max_steps（步数上限）",children:<span data-testid="effective-max-steps">{effPf.max_steps??"—"}</span>},
+            {key:"max_new_tokens",label:"max_new_tokens（生成预算）",children:<span data-testid="effective-max-new-tokens">{effPf.max_new_tokens??"—"}</span>},
+          ]}/>
+        </div>}
         <Table size="small" rowKey="key" pagination={false} dataSource={preflightFieldList(pf)} columns={[
           {title:"检查字段",dataIndex:"field"},{title:"状态",dataIndex:"state",render:v=><Tag color={v==="PASS"?"blue":v==="HOLD"?"red":"default"}>{text(v)}</Tag>},
           {title:"原因",dataIndex:"reason"},{title:"纠正建议/说明",dataIndex:"suggestion"}]}/>

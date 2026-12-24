@@ -11,7 +11,7 @@
 
 ## 两步实机验证
 
-在版本固定的 Linux 原生环境中运行。使用 Python 3.12 和项目 native 依赖，7B 加装 qlora 可选依赖。核对 CUDA、驱动及 PyTorch 实际支持 SM70，核对 bitsandbytes 可执行 NF4。优先复用已验证的离线环境，记录版本差异。仅加载本机普通文件组成的完整 safetensors 模型目录，需要 tokenizer.json、tokenizer_config.json、config.json 和有效聊天模板。避免 Hub 符号链接、远程代码、自动下载。请在仓库根目录设置 MODEL 为实际模型目录，OUT 为尚不存在的独立输出目录。分别指定 PROFILE=1.8b 和 PROFILE=7b，串行执行。
+在版本固定的 Linux 原生环境中运行。使用项目支持的 Python 3.12 或 3.13 和 native 依赖，7B 加装 qlora 可选依赖。核对 CUDA、驱动及 PyTorch 实际支持 SM70，核对 bitsandbytes 可执行 NF4。优先复用已验证的离线环境，记录版本差异。仅加载本机普通文件组成的完整 safetensors 模型目录，需要 tokenizer.json、tokenizer_config.json、config.json 和有效聊天模板。避免 Hub 符号链接、远程代码、自动下载。请在仓库根目录设置 MODEL 为实际模型目录，OUT 为尚不存在的独立输出目录。分别指定 PROFILE=1.8b 和 PROFILE=7b，串行执行。
 
 ~~~bash
 set -euo pipefail

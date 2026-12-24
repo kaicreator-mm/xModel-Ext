@@ -240,14 +240,25 @@ class WorkbenchAPITests(unittest.TestCase):
         self.assertIs(pf["candidate_only"], True)
         self.assertIs(pf["training_authorized"], False)
         self.assertIs(pf["runnable"], False)
-        # Without live V100/CUDA this CPU host preflight is HOLD and cannot be submitted.
-        self.assertEqual(pf["state"], "HOLD", pf.get("blocking_fields"))
-        self.assertIs(pf["plannable"], False)
-        sub = self.client.post(self.run_base(pid), json={
-            "request_key": "df13-cpu-hold", "expected_plan_digest": pf["plan_digest"],
-            "expected_preflight_digest": pf["preflight_digest"], "confirmed": True, "background": False})
-        self.assertEqual(sub.status_code, 409, sub.text)
-        self.assertNotIn("run_id", sub.json())
+        consumed = pf["plan_summary"]["consumed_overrides"]
+        self.assertEqual(consumed["row_budget"], 4)
+        self.assertEqual(consumed["max_steps"], 2)
+        self.assertEqual(consumed["max_length"], 32)
+        self.assertEqual(consumed["max_new_tokens"], 4)
+        self.assertEqual(consumed["dtype"], "float16")
+        if pf["environment"].get("cuda_available") is True:
+            # A live capable GPU is PLANNABLE; do not submit a training job in this API test.
+            self.assertEqual(pf["state"], "PLANNABLE", pf.get("blocking_fields"))
+            self.assertIs(pf["plannable"], True)
+        else:
+            # Without live V100/CUDA this CPU host preflight is HOLD and cannot be submitted.
+            self.assertEqual(pf["state"], "HOLD", pf.get("blocking_fields"))
+            self.assertIs(pf["plannable"], False)
+            sub = self.client.post(self.run_base(pid), json={
+                "request_key": "df13-cpu-hold", "expected_plan_digest": pf["plan_digest"],
+                "expected_preflight_digest": pf["preflight_digest"], "confirmed": True, "background": False})
+            self.assertEqual(sub.status_code, 409, sub.text)
+            self.assertNotIn("run_id", sub.json())
 
         # Client cannot pass environment snapshots or authority flags over HTTP.
         for extra in ({"environment": {"cuda": {"name": "fake"}}}, {"confirmed": True}, {"runnable": True}):
