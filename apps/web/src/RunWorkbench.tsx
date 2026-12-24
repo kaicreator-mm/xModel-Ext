@@ -804,6 +804,7 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
             <Alert type="warning" showIcon message="原生终态回执未通过当前磁盘核验，不显示成功" data-testid="terminal-unverified-banner"/>}
           {showTrainingVerifiedBanner&&
             <Alert type="info" showIcon message="训练执行与产物字节校验完成（候选范围，不代表质量达标或采纳）" data-testid="run-verified-banner"/>}
+          {comp.quality_status==="POSITIVE"&&<Alert type="info" message="自动指标为正。请另行核对双向语义和保留集，尚不能据此采纳模型。"/>}
           {comp.quality_status==="NEGATIVE"&&
             <Alert type="warning" showIcon style={{marginTop:8}} message="工程质量负结果：候选未形成正向质量改进，可归档但不替换基座" data-testid="negative-quality-banner"/>}
           {comp.quality_status==="UNEVALUATED"&&

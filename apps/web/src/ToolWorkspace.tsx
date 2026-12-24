@@ -1,3 +1,4 @@
+import {HyMTPanel} from "./HyMTPanel.tsx";
 import {useEffect,useRef,useState} from "react";
 import {QualityPanel} from "./QualityPanel.tsx";
 import {IterationPanel} from "./IterationPanel.tsx";
@@ -372,6 +373,7 @@ export function ToolWorkspace({project,page,client,factory}:{project:string;page
         </>}
       </Space>
     </Card>}
+    {page==="runs"&&<HyMTPanel key={"hymt-"+project} project={project}/>}
     {page==="runs"&&<RunWorkbenchPanel key={"run-wb-"+project} project={project} tools={client}/>}
     {page==="runs"&&<SixDirectionPanel key={"sd-run-"+project} project={project} tools={client}/>}
     {page==="evaluation"&&<SixDirectionPanel key={"sd-eval-"+project} project={project} tools={client}/>}
