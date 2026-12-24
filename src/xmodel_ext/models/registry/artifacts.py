@@ -4,7 +4,11 @@ SQLite stores content/lineage metadata. All actual reloads are format-specific
 and check current bytes; a registration alone is never runnable qualification.
 """
 from pathlib import Path
+import os
 import sqlite3
+import subprocess
+import sys
+import tempfile
 from contextlib import contextmanager
 from ...contracts import canonical,digest,loads,require
 from ...contracts.identity import sha256
@@ -106,6 +110,95 @@ class ArtifactRegistry:
             asset_id=r["parent_id"]
         return result
 
+    def reload_probe_checked(self,project,asset_id,prompt,*,expected_artifact_digest=None):
+        r=self.verify(project,asset_id)
+        if expected_artifact_digest is not None:
+            require(isinstance(expected_artifact_digest,str) and len(expected_artifact_digest)==64,
+                    "expected_artifact_digest must be 64-hex")
+            require(r["artifact_digest"]==expected_artifact_digest,"artifact digest does not match expected digest")
+        probe=self.reload_probe(project,asset_id,prompt)
+        require(probe["artifact_digest"]==r["artifact_digest"] and probe["asset_id"]==asset_id,
+                "reload probe identity mismatch")
+        return probe
+
+    def reload_probe_checked_mode(self,project,asset_id,prompt,*,mode="new_process",expected_artifact_digest=None,timeout=300):
+        require(mode in ("new_process","in_process"),"reload mode must be new_process or in_process")
+        require(type(timeout) in (int,float) and not isinstance(timeout,bool) and 1<=timeout<=1800,
+                "invalid reload timeout")
+        r=self.verify(project,asset_id)
+        if expected_artifact_digest is not None:
+            require(isinstance(expected_artifact_digest,str) and len(expected_artifact_digest)==64,
+                    "expected_artifact_digest must be 64-hex")
+            require(r["artifact_digest"]==expected_artifact_digest,"artifact digest does not match expected digest")
+        if mode=="in_process":
+            probe=self.reload_probe_checked(project,asset_id,prompt,
+                                            expected_artifact_digest=expected_artifact_digest)
+            return {"scope":"ARTIFACT_NATIVE_RELOAD_MODE","mode":"in_process","process_isolated":False,
+                    "server_pid":os.getpid(),"child_pid":None,"exit_code":0,"receipt":probe,
+                    "asset_id":asset_id,"artifact_digest":probe["artifact_digest"],
+                    "selected_model_qualified":False,"runnable":False,"training_authorized":False}
+        return self.reload_probe_new_process(project,asset_id,prompt,
+                                             expected_artifact_digest=expected_artifact_digest,timeout=timeout)
+
+    def reload_probe_new_process(self,project,asset_id,prompt,*,expected_artifact_digest=None,timeout=300):
+        """Run reload_probe in a fresh Python subprocess with fixed module argv.
+
+        Verifies bytes before and after the child runs, never trusts caller
+        receipts and requires the child PID to differ from this process PID.
+        """
+        r=self.verify(project,asset_id)
+        if expected_artifact_digest is not None:
+            require(isinstance(expected_artifact_digest,str) and len(expected_artifact_digest)==64,
+                    "expected_artifact_digest must be 64-hex")
+            require(r["artifact_digest"]==expected_artifact_digest,"artifact digest does not match expected digest")
+        require(isinstance(prompt,str) and 0<len(prompt.strip())<=512,"bounded prompt required")
+        pkg_root=str(Path(__file__).resolve().parents[3])
+        spec={"version":"artifact-reload-probe-v1","database":str(self.db),"asset_root":str(self.root),
+              "project":project,"asset_id":asset_id,"prompt":prompt,
+              "expected_artifact_digest":expected_artifact_digest}
+        env=dict(os.environ)
+        env["PYTHONPATH"]=pkg_root
+        env["PYTHONUTF8"]="1";env["PYTHONIOENCODING"]="utf-8";env["PYTHONDONTWRITEBYTECODE"]="1"
+        env["HF_HUB_OFFLINE"]="1";env["TRANSFORMERS_OFFLINE"]="1"
+        with tempfile.TemporaryDirectory(prefix="xmodel-reload-probe-") as tmp:
+            spec_path=Path(tmp)/"probe-spec.json"
+            spec_path.write_bytes(canonical(spec))
+            proc=subprocess.run(
+                [sys.executable,"-P","-m","xmodel_ext.models.registry.artifacts","--reload-probe",str(spec_path)],
+                capture_output=True,text=True,encoding="utf-8",errors="replace",
+                timeout=timeout,check=False,shell=False,env=env,cwd=tmp)
+        if proc.returncode!=0:
+            lines=[ln.strip() for ln in (proc.stderr or "").splitlines() if ln.strip()]
+            tail=lines[-1][:300] if lines else ("exit code "+str(proc.returncode))
+            raise ValueError("new-process reload probe failed: "+tail)
+        payload=None
+        for line in reversed((proc.stdout or "").splitlines()):
+            line=line.strip()
+            if not line:continue
+            try: candidate=loads(line)
+            except Exception: continue
+            if isinstance(candidate,dict) and "receipt" in candidate:
+                payload=candidate;break
+        require(type(payload) is dict and type(payload.get("child_pid")) is int and payload["child_pid"]>0,
+                "new-process reload probe returned invalid envelope")
+        child_pid=payload["child_pid"]
+        require(child_pid!=os.getpid(),"reload probe child_pid must differ from server pid")
+        probe=payload.get("receipt")
+        require(type(probe) is dict and probe.get("scope")=="ARTIFACT_NATIVE_RELOAD",
+                "new-process reload probe scope invalid")
+        body={k:v for k,v in probe.items() if k!="receipt_digest"}
+        require(probe.get("receipt_digest")==digest(body),"new-process reload receipt digest mismatch")
+        require(probe.get("asset_id")==asset_id and probe.get("artifact_digest")==r["artifact_digest"],
+                "new-process reload artifact identity mismatch")
+        require(probe.get("finite") is True and probe.get("selected_model_qualified") is False,
+                "new-process reload probe returned non-finite or qualified claim")
+        # Re-verify current bytes after child exit so swapped files cannot pass.
+        self.verify(project,asset_id)
+        return {"scope":"ARTIFACT_NATIVE_RELOAD_MODE","mode":"new_process","process_isolated":True,
+                "server_pid":os.getpid(),"child_pid":child_pid,"exit_code":0,"receipt":probe,
+                "asset_id":asset_id,"artifact_digest":probe["artifact_digest"],
+                "selected_model_qualified":False,"runnable":False,"training_authorized":False}
+
     def reload_probe(self,project,asset_id,prompt):
         import torch
         from transformers import AutoModelForCausalLM,AutoTokenizer
@@ -135,3 +228,33 @@ class ArtifactRegistry:
               "format":r["kind"],"finite":True,"logits_shape":list(logits.shape),
               "selected_model_qualified":False}
         return {**body,"receipt_digest":digest(body)}
+
+
+def _reload_probe_child(argv):
+    import json
+    if len(argv)!=2 or argv[0]!="--reload-probe":
+        return 64
+    p=Path(argv[1])
+    if not p.is_absolute() or not p.is_file() or p.is_symlink():
+        return 64
+    try:
+        spec=loads(p.read_bytes().decode("utf-8"))
+        expected={"version","database","asset_root","project","asset_id","prompt","expected_artifact_digest"}
+        if not isinstance(spec,dict) or set(spec)!=expected or spec["version"]!="artifact-reload-probe-v1":
+            return 64
+        reg=ArtifactRegistry(spec["database"],spec["asset_root"])
+        if str(reg.root)!=str(Path(spec["asset_root"]).resolve()) or reg.db!=Path(spec["database"]).resolve():
+            return 66
+        probe=reg.reload_probe_checked(spec["project"],spec["asset_id"],spec["prompt"],
+                                       expected_artifact_digest=spec["expected_artifact_digest"])
+        sys.stdout.write(json.dumps({"child_pid":os.getpid(),"receipt":probe},ensure_ascii=False)+"\n")
+        sys.stdout.flush()
+        return 0
+    except Exception as exc:
+        sys.stderr.write(type(exc).__name__+": "+str(exc)[:300]+"\n")
+        sys.stderr.flush()
+        return 1
+
+
+if __name__=="__main__":
+    raise SystemExit(_reload_probe_child(sys.argv[1:]))

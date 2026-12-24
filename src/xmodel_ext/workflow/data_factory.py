@@ -248,7 +248,7 @@ def preflight_run(store,registry,executor,teacher,source,config,request_key,*,pr
         return digest(rec)
     try:
         result=run_graph(recipe,plan,{k:Value(v) for k,v in records.items()},handlers,check=check,persist=persist)
-        store.finish(rid,owner,generation,"COMPLETE")
+        store.finish(rid,owner,generation,"COMPLETE",legacy_fixture=True)
         return store.run(rid),result["publish"]["candidate"].record
     except _PreflightPaused:
         return store.run(rid),None

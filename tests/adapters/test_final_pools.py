@@ -57,7 +57,7 @@ class FinalPoolsTests(unittest.TestCase):
             self.assertTrue(r["baseline_preserved"])
             self.assertEqual(value.record.candidate_digest,r["training"]["artifact_digest"])
             self.assertEqual(value.record.fit_manifest_digest,fit.manifest.manifest_digest)
-            store.finish(rid,owner,generation,"COMPLETE")
+            store.finish(rid,owner,generation,"COMPLETE",legacy_fixture=True)
             actual=store.run(rid)
             self.assertEqual(actual["state"],"COMPLETE");self.assertEqual(len(actual["stages"]),1)
             self.assertEqual(sealed_fixture_ref(base),sr)

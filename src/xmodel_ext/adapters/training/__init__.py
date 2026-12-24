@@ -243,3 +243,10 @@ def reload_cpu(spec,base,tokenizer,export,prompt,expected_artifact_digest):
     evidence={"artifact":artifact,"spec":spec.identity,"shape":list(logits.shape),
               "finite":True,"route":"CPU_FP32_FORWARD","gpu_route":"UNKNOWN"}
     return ExportReceipt(spec.data.manifest.namespace,spec.student.content_digest,artifact,digest(evidence)),evidence
+
+
+# T03B bounded zero-start native route, receipts and recovery (imports no torch at module load).
+from .native import (RECOVERY_POLICY, NATIVE_TERMINAL_FILENAME, NATIVE_FAILURE_FILENAME,
+                     NativeAttemptError, execute_native_attempt, run_bounded_native,
+                     make_native_terminal_verifier, record_native_worker_exit,
+                     label_mask_regression, verify_native_reload, inspect_df13_recovery)

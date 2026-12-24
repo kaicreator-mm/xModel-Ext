@@ -5,17 +5,27 @@ Scores and declared receipts are not data admission or authenticated service evi
 from dataclasses import dataclass
 from collections import Counter
 from math import isfinite
+from random import Random
 from typing import Callable
 from ..contracts import (DatasetManifest, EvaluationProtocol, EvaluationReport,
                          SelectionReceipt, TeacherQualificationReceipt, MatchedBudgetPlan,
                          TrainingReceipt, ComparisonReport, digest, canonical, loads,
                          record_identity, require, DIRECTIONS)
 from ..contracts.identity import sha256
+from ..contracts.directional import DirectionSetContract
 
 ROLES = {"DEV_SELECTION", "INDEPENDENT_EVAL", "RETENTION"}
 COMPLETE = {"COMPLETE", "EOS"}
 STATUSES = COMPLETE | {"LENGTH", "FAILED", "UNKNOWN", "CANCELLED", "BLOCKED"}
 SEVERE = {"SEVERE", "CLEAR", "UNKNOWN"}
+SEVERITY_LABELS = SEVERE | {"DISPUTED"}
+BLIND_READ_SOURCES = {"HUMAN_BLIND", "READER_AGENT_BLIND", "TEACHER_SELF_REVIEW"}
+SEMANTIC_STATUSES = frozenset({"REVIEWED", "PENDING_REVIEW", "DEGRADED"})
+INCOMPLETE_MARKERS = frozenset({"ADJUDICATION_MISSING", "ADJUDICATION_INCOMPLETE",
+                               "ADJUDICATION_DISPUTED", "OUTPUTS_INCOMPLETE"})
+INTERVAL_METHOD = "FAMILY_CLUSTER_BOOTSTRAP_PERCENTILE"
+PAIRED_INTERVAL_METHOD = "PAIRED_FAMILY_CLUSTER_BOOTSTRAP_PERCENTILE"
+PINNED_SACREBLEU_VERSION = "2.6.0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,15 +49,318 @@ def _finite(x):
     return type(x) in (int, float) and isfinite(x)
 
 
+def _chrfpp_metric():
+    """Pinned chrF++ metric with explicit version and private-API capability guard.
+
+    Family bootstrap uses CHRF._extract_corpus_statistics and
+    CHRF._compute_score_from_stats. Any version drift from pyproject/requirements.lock
+    (sacrebleu==2.6.0), missing/non-callable private method, or failed behavioral
+    probe raises ContractError (ValueError) before computing scores or intervals.
+    Not cached: runtime monkeypatching or environment drift must fail immediately.
+    """
+    import sacrebleu
+    from sacrebleu.metrics import CHRF
+    require(getattr(sacrebleu, "__version__", None) == PINNED_SACREBLEU_VERSION,
+            "sacrebleu version mismatch for pinned chrF++ statistics")
+    for name in ("_extract_corpus_statistics", "_compute_score_from_stats"):
+        require(callable(getattr(CHRF, name, None)), "sacrebleu CHRF private statistics API missing")
+    metric = CHRF(char_order=6, word_order=2, beta=2, lowercase=False)
+    ok = False
+    try:
+        stats = metric._extract_corpus_statistics(["ab", ""], [["ab", "cd"]])
+        width = 3 * (metric.char_order + metric.word_order)
+        if (isinstance(stats, list) and len(stats) == 2 and
+                all(isinstance(s, (list, tuple)) and len(s) == width and all(_finite(v) for v in s)
+                    for s in stats)):
+            s_exact = getattr(metric._compute_score_from_stats(stats[0]), "score", None)
+            s_empty = getattr(metric._compute_score_from_stats(stats[1]), "score", None)
+            ok = _finite(s_exact) and _finite(s_empty) and s_exact == 100.0 and s_empty == 0.0
+    except Exception:
+        ok = False
+    require(ok, "sacrebleu CHRF private statistics capability probe failed")
+    return metric
+
+
+def reference_complete(d):
+    """Explicit reference-coverage proof; absent/unknown keys fail closed (never default 0/n)."""
+    if type(d) is not dict:
+        return False
+    n, mc, rc = d.get("n"), d.get("missing_reference_count"), d.get("reference_count")
+    return (type(n) is int and n > 0 and type(mc) is int and mc == 0
+            and type(rc) is int and rc == n)
+
+
+def _percentile(ordered, q):
+    """Linear-interpolated percentile over a non-empty sorted sequence."""
+    pos = (len(ordered) - 1) * q
+    lo = int(pos)
+    hi = min(lo + 1, len(ordered) - 1)
+    v = ordered[lo] * (1.0 - (pos - lo)) + ordered[hi] * (pos - lo)
+    return 0.0 if v == 0 else v
+
+
+def _interval_summary(point, replicates, confidence):
+    ordered = sorted(replicates)
+    tail = (1.0 - confidence) / 2.0
+    p = 0.0 if point == 0 else point
+    return {"point": p, "low": _percentile(ordered, tail),
+            "high": _percentile(ordered, 1.0 - tail)}
+
+
+def _blind_read_block(blind_read, has_labels):
+    """Declared reader provenance and its limits; never raw reviewer text."""
+    if blind_read is None:
+        source, blinded = ("UNDECLARED" if has_labels else "NONE"), False
+    else:
+        require(type(blind_read) is dict and set(blind_read) <= {"source", "blinded"},
+                "invalid blind_read provenance keys")
+        source, blinded = blind_read.get("source"), blind_read.get("blinded")
+        require(source in BLIND_READ_SOURCES and type(blinded) is bool,
+                "invalid blind_read source or blinded flag")
+    if source == "READER_AGENT_BLIND":
+        limitation = "READER_AGENT_BLIND_READ_NOT_INDEPENDENT_HUMAN_CERTIFICATION"
+    elif source == "TEACHER_SELF_REVIEW":
+        limitation = "TEACHER_SELF_REVIEW_NOT_INDEPENDENT_OR_BLIND"
+    elif source == "HUMAN_BLIND":
+        limitation = ("DECLARED_HUMAN_BLIND_NOT_SERVICE_AUTHENTICATED" if blinded
+                      else "HUMAN_BLIND_DECLARED_NOT_BLINDED")
+    elif source == "UNDECLARED":
+        limitation = "LABELS_WITHOUT_DECLARED_BLIND_READ_PROVENANCE"
+    else:
+        limitation = "NO_SEMANTIC_ADJUDICATION_PROVIDED"
+    return {"source": source, "blinded": blinded,
+            "independent_human_reader": source == "HUMAN_BLIND" and blinded,
+            "independent_human_certification": False,
+            "authenticity": "DECLARED_NOT_AUTHENTICATED", "limitation": limitation}
+
+
+def _semantic_fields(n, complete, severe, disputed, adjudicated):
+    """Deterministic semantic status and machine-readable incomplete markers."""
+    adjudication_complete = adjudicated == n and n > 0
+    if severe > 0:
+        status = "DEGRADED"
+    elif not adjudication_complete or disputed > 0:
+        status = "PENDING_REVIEW"
+    else:
+        status = "REVIEWED"
+    markers = []
+    if adjudicated == 0:
+        markers.append("ADJUDICATION_MISSING")
+    elif not adjudication_complete:
+        markers.append("ADJUDICATION_INCOMPLETE")
+    if disputed > 0:
+        markers.append("ADJUDICATION_DISPUTED")
+    if complete < n:
+        markers.append("OUTPUTS_INCOMPLETE")
+    return {"disputed_count": disputed,
+            "disputed_rate": disputed / n if adjudication_complete else None,
+            "unadjudicated_count": n - adjudicated,
+            "adjudication_complete": adjudication_complete,
+            "semantic_status": status, "incomplete_markers": markers}
+
+
+def _family_intervals(metric, group, raw_stats, strict_stats, raw_sents, strict_sents,
+                      raw_score, strict_score, resamples, seed, confidence=0.95):
+    """Deterministic family-cluster bootstrap; returns aggregate intervals only.
+
+    Missing/failed outputs stay in the fixed row denominator via strict empty-hypothesis
+    statistics. Family members are ordered canonically by id so float sums and RNG
+    draws do not depend on input row order. Raw texts and replicate arrays are never returned.
+    """
+    n = len(group)
+    fam_names = sorted({r["group"] for r in group})
+    fam_index = {g: i for i, g in enumerate(fam_names)}
+    k = len(fam_names)
+    width = len(strict_stats[0])
+    fam_n = [0] * k
+    fam_raw = [[0] * width for _ in range(k)]
+    fam_strict = [[0] * width for _ in range(k)]
+    fam_raw_sent = [0.0] * k
+    fam_strict_sent = [0.0] * k
+    for i in sorted(range(n), key=lambda j: (group[j]["group"], group[j]["id"])):
+        fi = fam_index[group[i]["group"]]
+        fam_n[fi] += 1
+        fam_raw_sent[fi] += raw_sents[i]
+        fam_strict_sent[fi] += strict_sents[i]
+        rr, rs = raw_stats[i], strict_stats[i]
+        fr, fs = fam_raw[fi], fam_strict[fi]
+        for j in range(width):
+            fr[j] += int(rr[j])
+            fs[j] += int(rs[j])
+    point_raw_sm = sum(fam_raw_sent) / n
+    point_strict_sm = sum(fam_strict_sent) / n
+    if resamples == 0:
+        return point_raw_sm, point_strict_sm, None
+    rng = Random(seed)
+    reps = {"raw_chrfpp": [], "strict_chrfpp": [],
+            "raw_chrfpp_sentence_mean": [], "strict_chrfpp_sentence_mean": []}
+    for _ in range(resamples):
+        draws = [rng.randrange(k) for _ in range(k)]
+        rt, st = [0] * width, [0] * width
+        m_rows, rs_sum, ss_sum = 0, 0.0, 0.0
+        for d in draws:
+            m_rows += fam_n[d]
+            rs_sum += fam_raw_sent[d]
+            ss_sum += fam_strict_sent[d]
+            fr, fs = fam_raw[d], fam_strict[d]
+            for j in range(width):
+                rt[j] += fr[j]
+                st[j] += fs[j]
+        reps["raw_chrfpp"].append(metric._compute_score_from_stats(rt).score)
+        reps["strict_chrfpp"].append(metric._compute_score_from_stats(st).score)
+        reps["raw_chrfpp_sentence_mean"].append(rs_sum / m_rows)
+        reps["strict_chrfpp_sentence_mean"].append(ss_sum / m_rows)
+    points = {"raw_chrfpp": raw_score, "strict_chrfpp": strict_score,
+              "raw_chrfpp_sentence_mean": point_raw_sm,
+              "strict_chrfpp_sentence_mean": point_strict_sm}
+    intervals = {"method": INTERVAL_METHOD, "confidence": confidence,
+                 "resamples": resamples, "seed": seed, "family_count": k, "n": n}
+    for name in points:
+        intervals[name] = _interval_summary(points[name], reps[name], confidence)
+    return point_raw_sm, point_strict_sm, intervals
+
+
+def paired_family_intervals(base_items, cand_items, *, point_corpus, point_sentence,
+                            resamples=1000, seed=0, confidence=0.95):
+    """Paired family-cluster bootstrap of candidate-minus-baseline chrF++ deltas.
+
+    base_items/cand_items carry only {"id", "group", "chrfpp_stats"} (integer n-gram
+    statistics, never text). Only aggregate delta intervals and counts are returned.
+    """
+    require(type(resamples) is int and resamples > 0, "positive resample count required")
+    require(type(seed) is int and 0 <= seed < 2**32, "invalid bootstrap seed")
+    _finite(confidence)
+    require(0 < confidence < 1 and len(base_items) == len(cand_items) and bool(base_items),
+            "paired bootstrap denominator mismatch")
+    bmap = {x["id"]: x for x in base_items}
+    cmap = {x["id"]: x for x in cand_items}
+    require(len(bmap) == len(base_items) and set(bmap) == set(cmap), "paired id mismatch")
+    for i in bmap:
+        require(bmap[i]["group"] == cmap[i]["group"], "paired family mismatch")
+    metric = _chrfpp_metric()
+    fam_names = sorted({x["group"] for x in base_items})
+    fids = {g: sorted(i for i in bmap if bmap[i]["group"] == g) for g in fam_names}
+    k = len(fam_names)
+    width = len(next(iter(bmap.values()))["chrfpp_stats"])
+    require(width == 3 * (metric.char_order + metric.word_order) and
+            all(len(x["chrfpp_stats"]) == width and len(cmap[i]["chrfpp_stats"]) == width
+                for i, x in bmap.items()),
+            "chrfpp statistics width mismatch with pinned metric")
+    fam_n, fam_b, fam_c, fam_bs, fam_cs = [], [], [], [], []
+    for g in fam_names:
+        ids = fids[g]
+        bn, cn = [0] * width, [0] * width
+        bs_sum, cs_sum = 0.0, 0.0
+        for i in ids:
+            bst, cst = bmap[i]["chrfpp_stats"], cmap[i]["chrfpp_stats"]
+            bs_sum += metric._compute_score_from_stats(bst).score
+            cs_sum += metric._compute_score_from_stats(cst).score
+            for j in range(width):
+                bn[j] += int(bst[j])
+                cn[j] += int(cst[j])
+        fam_n.append(len(ids)); fam_b.append(bn); fam_c.append(cn)
+        fam_bs.append(bs_sum); fam_cs.append(cs_sum)
+    rng = Random(seed)
+    dc_reps, ds_reps = [], []
+    for _ in range(resamples):
+        draws = [rng.randrange(k) for _ in range(k)]
+        bt, ct = [0] * width, [0] * width
+        m_rows, bs_sum, cs_sum = 0, 0.0, 0.0
+        for d in draws:
+            m_rows += fam_n[d]
+            bs_sum += fam_bs[d]
+            cs_sum += fam_cs[d]
+            fb, fc = fam_b[d], fam_c[d]
+            for j in range(width):
+                bt[j] += fb[j]
+                ct[j] += fc[j]
+        dc_reps.append(metric._compute_score_from_stats(ct).score -
+                       metric._compute_score_from_stats(bt).score)
+        ds_reps.append(cs_sum / m_rows - bs_sum / m_rows)
+    return {"method": PAIRED_INTERVAL_METHOD, "confidence": confidence,
+            "resamples": resamples, "seed": seed, "family_count": k, "n": len(base_items),
+            "delta_chrfpp": _interval_summary(point_corpus, dc_reps, confidence),
+            "delta_sentence_chrfpp": _interval_summary(point_sentence, ds_reps, confidence)}
+
+
+def development_gate(bd, cd, *, budget_matched=False):
+    """Aggregate direction development screen; never an adoption or training grant.
+
+    budget_matched defaults to False (unverified). Only an outer comparison that
+    actually verified training budgets (compare_data_arms) may pass True; a bare
+    matched-evaluation pair (compare_pair, training_budget_matched=False) passes False.
+    Requires explicit reference_complete fields (absent/unknown keys fail closed),
+    fixed matching denominators with complete candidate outputs, positive corpus and
+    sentence-mean chrF++ gains without sentence-positive/corpus-negative divergence,
+    no length-cap or severe/disputed increase, and completed non-degraded semantics.
+    """
+    require(type(budget_matched) is bool, "budget_matched flag must be bool")
+    reasons = []
+    if not budget_matched:
+        reasons.append("BUDGET_MISMATCH")
+    if not (reference_complete(bd) and reference_complete(cd)):
+        reasons.append("MISSING_REFERENCE")
+    n_b, n_c = bd.get("n"), cd.get("n")
+    if type(n_b) is not int or type(n_c) is not int or n_b <= 0 or n_c != n_b:
+        reasons.append("DENOMINATOR_MISMATCH")
+    comp = cd.get("complete")
+    if type(comp) is not int or type(n_c) is not int or comp != n_c:
+        reasons.append("CANDIDATE_OUTPUTS_INCOMPLETE")
+    b_c, c_c = bd.get("strict_chrfpp"), cd.get("strict_chrfpp")
+    dc = (c_c - b_c) if (_finite(b_c) and _finite(c_c)) else None
+    bs, cs = bd.get("strict_chrfpp_sentence_mean"), cd.get("strict_chrfpp_sentence_mean")
+    ds = (cs - bs) if (_finite(bs) and _finite(cs)) else None
+    if ds is not None and dc is not None and ds > 0 and dc < 0:
+        reasons.append("SENTENCE_POSITIVE_CORPUS_NEGATIVE")
+    if dc is None or dc <= 0:
+        reasons.append("CORPUS_CHRFPP_NOT_IMPROVED")
+    if ds is None or ds <= 0:
+        reasons.append("SENTENCE_MEAN_NOT_IMPROVED")
+    if cd.get("length_cap_rate", 0) > bd.get("length_cap_rate", 0):
+        reasons.append("LENGTH_CAP_INCREASED")
+    csem = cd.get("semantic_status", "PENDING_REVIEW")
+    if csem == "DEGRADED":
+        reasons.append("SEMANTIC_DEGRADED")
+    elif csem != "REVIEWED":
+        reasons.append("SEMANTIC_PENDING_REVIEW")
+    if cd.get("severe_count", 0) > bd.get("severe_count", 0) and "SEMANTIC_DEGRADED" not in reasons:
+        reasons.append("SEVERE_COUNT_INCREASED")
+    if (cd.get("disputed_count", 0) > bd.get("disputed_count", 0)
+            and "SEMANTIC_PENDING_REVIEW" not in reasons and "SEMANTIC_DEGRADED" not in reasons):
+        reasons.append("DISPUTED_INCREASED")
+    return {"passed": not reasons, "reasons": reasons}
+
+
 def protocol_for(role, specification):
     require(role in ROLES and isinstance(specification, dict) and specification, "evaluation specification required")
     return EvaluationProtocol(digest({"role": role, "specification": specification}), role)
 
 
 def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
-          route_digest, controls, severe_labels=None, domain_rules=None):
-    """Score every expected row. Missing/failed outputs count as incomplete."""
+          route_digest, controls, severe_labels=None, domain_rules=None,
+          blind_read=None, family_resamples=1000, family_seed=0,
+          direction_contract=None):
+    """Score every expected row. Missing/failed outputs count as incomplete.
+
+    Adds per-direction sentence-mean chrF++ alongside corpus chrF++ (fixed row
+    denominator), explicit length-cap counts/rates, severe/disputed adjudication
+    counts and semantic_status, declared blind-read provenance with incomplete
+    markers, and deterministic family-cluster bootstrap intervals. Family bootstrap
+    runs here while raw hypotheses/references are in memory; persisted direction
+    metrics hold aggregate intervals and family counts only.
+
+    Legacy default (direction_contract=None) accepts only legacy DIRECTIONS and
+    produces the unchanged schema-1 report. Supplying an explicit
+    DirectionSetContract scopes allowed directions to contract.directions and
+    records contract_digest plus explicit missing-direction gaps.
+    """
     from sacrebleu.metrics import CHRF
+    if direction_contract is not None:
+        require(isinstance(direction_contract, DirectionSetContract),
+                "explicit direction set contract (DirectionSetContract) required")
+        allowed_directions = direction_contract.directions
+    else:
+        allowed_directions = DIRECTIONS
     require(isinstance(manifest, DatasetManifest) and manifest.role in ROLES,
             "evaluation-role manifest required")
     require(isinstance(protocol, EvaluationProtocol) and protocol.role == manifest.role,
@@ -62,7 +375,7 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
     refs = {}
     for r in rows:
         require(type(r) is dict and r.get("role") == manifest.role and
-                r.get("direction") in DIRECTIONS and all(isinstance(r.get(k), str) and r[k].strip()
+                r.get("direction") in allowed_directions and all(isinstance(r.get(k), str) and r[k].strip()
                 for k in ("id", "group", "source", "target")), "invalid reference row")
         require(r["id"] not in refs, "duplicate reference id")
         refs[r["id"]] = r
@@ -79,25 +392,33 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
         by_id[o["id"]] = o
     severe_labels = {} if severe_labels is None else severe_labels
     require(type(severe_labels) is dict and set(severe_labels) <= set(refs), "invalid adjudication ids")
-    require(all(isinstance(x, str) and x in SEVERE for x in severe_labels.values()), "invalid severity")
+    require(all(isinstance(x, str) and x in SEVERITY_LABELS for x in severe_labels.values()), "invalid severity")
+    require(type(family_resamples) is int and 0 <= family_resamples <= 100000,
+            "invalid family_resamples count")
+    require(type(family_seed) is int and 0 <= family_seed < 2**32, "invalid family_seed")
     rules = {} if domain_rules is None else domain_rules
     require(type(rules) is dict and all(isinstance(k, str) and callable(v) for k,v in rules.items()),
             "invalid domain rules")
+    blind_block = _blind_read_block(blind_read, any(v != "UNKNOWN" for v in severe_labels.values()))
+    metric = _chrfpp_metric()
     result, details = {}, []
     for direction in sorted({r["direction"] for r in rows}):
         group = [r for r in rows if r["direction"] == direction]
         raw, strict, targets, statuses, flags = [], [], [], Counter(), Counter()
-        severe, adjudicated, complete = 0, 0, 0
+        severe, disputed, adjudicated, complete, length_cap = 0, 0, 0, 0, 0
         latency, tokens, peaks = [], [], []
+        start = len(details)
         for r in group:
             o = by_id.get(r["id"], {"id": r["id"], "text": "", "status": "MISSING"})
             valid = o["status"] in COMPLETE and bool(o["text"].strip())
             complete += int(valid)
             status = o["status"] if valid or o["status"] not in COMPLETE else "EMPTY"
             statuses[status] += 1
+            length_cap += int(o["status"] == "LENGTH")
             label = severe_labels.get(r["id"], "UNKNOWN")
             adjudicated += int(label != "UNKNOWN")
             severe += int(label == "SEVERE")
+            disputed += int(label == "DISPUTED")
             row_flags = {}
             for name, rule in rules.items():
                 flag = rule(r, o)
@@ -111,28 +432,69 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
             raw.append(o["text"]); strict.append(o["text"] if valid else ""); targets.append(r["target"])
             details.append({"id":r["id"], "group":r["group"], "direction":direction,
                             "status":status, "text":o["text"], "severity":label, "flags":row_flags})
-        metric = CHRF(char_order=6, word_order=2, beta=2, lowercase=False)
         raw_score = metric.corpus_score(raw,[targets]).score
         strict_score = metric.corpus_score(strict,[targets]).score
         char = CHRF(char_order=6, word_order=0, beta=2, lowercase=False)
-        result[direction] = {"n":len(group), "groups":len({r["group"] for r in group}),
+        raw_stats = metric._extract_corpus_statistics(raw, [targets])
+        strict_stats = metric._extract_corpus_statistics(strict, [targets])
+        for j in range(len(group)):
+            details[start + j]["chrfpp_stats"] = [int(v) for v in strict_stats[j]]
+        raw_sents = [metric.sentence_score(raw[i], [targets[i]]).score for i in range(len(group))]
+        strict_sents = [metric.sentence_score(strict[i], [targets[i]]).score for i in range(len(group))]
+        raw_sm, strict_sm, intervals = _family_intervals(
+            metric, group, raw_stats, strict_stats, raw_sents, strict_sents,
+            raw_score, strict_score, family_resamples, family_seed)
+        n = len(group)
+        result[direction] = {"n":n, "groups":len({r["group"] for r in group}),
+            "family_count": len({r["group"] for r in group}),
             "raw_chrfpp":raw_score, "strict_chrfpp":strict_score,
+            "raw_chrfpp_sentence_mean":raw_sm, "strict_chrfpp_sentence_mean":strict_sm,
             "strict_chrf":char.corpus_score(strict,[targets]).score,
-            "complete":complete, "completion_rate":complete/len(group),
+            "complete":complete, "completion_rate":complete/n,
+            "length_cap_count":length_cap, "length_cap_rate":length_cap/n,
             "status_counts":dict(statuses), "severe_count":severe,
-            "adjudicated":adjudicated, "severe_rate":severe/len(group) if adjudicated == len(group) else None,
+            "adjudicated":adjudicated, "severe_rate":severe/n if adjudicated == n else None,
+            "reference_count":n, "missing_reference_count":0,
+            "intervals":intervals, "blind_read":dict(blind_block),
             "domain_flags":dict(flags), "signature":str(metric.get_signature()),
             "resources":{"latency_ms_total":sum(latency) if latency else None,"latency_n":len(latency),
                          "generated_tokens":sum(tokens) if tokens else None,"tokens_n":len(tokens),
-                         "peak_vram_bytes":max(peaks) if peaks else None,"peak_n":len(peaks)}}
+                         "peak_vram_bytes":max(peaks) if peaks else None,"peak_n":len(peaks)},
+            **_semantic_fields(n, complete, severe, disputed, adjudicated)}
     report = {"schema":1,"namespace":manifest.namespace,"role":manifest.role,
               "protocol_digest":protocol.protocol_digest,"model_digest":model_digest,
               "manifest_digest":manifest.manifest_digest,"route_digest":route_digest,
               "controls_digest":digest(controls),"directions":result,"rows":details,
+              "blind_read":blind_block,
+              "adjudication_complete":all(d["adjudication_complete"] for d in result.values()),
               "data_admission":"UNKNOWN","authenticity":"DECLARED_NOT_AUTHENTICATED"}
+    if direction_contract is not None:
+        missing_dirs = sorted(set(direction_contract.directions) - set(result))
+        report.update(direction_contract_digest=direction_contract.contract_digest,
+                      expected_directions=sorted(direction_contract.directions),
+                      missing_directions=missing_dirs,
+                      direction_coverage_complete=not missing_dirs,
+                      training_authorized=False)
     return Scored(EvaluationReport(manifest.namespace, manifest.role, protocol.protocol_digest,
                                   model_digest, manifest.manifest_digest, digest(report)),
                   canonical(report).decode())
+
+
+def score_directional(manifest, rows, source_digest, protocol, model_digest, outputs, *,
+                      contract, route_digest, controls, severe_labels=None,
+                      domain_rules=None, blind_read=None, family_resamples=1000, family_seed=0):
+    """Scoped directional evaluation entry requiring an explicit DirectionSetContract.
+
+    Identical scoring and denominator semantics to score(); legacy score() callers
+    are unaffected. Never grants data admission or training authorization.
+    """
+    require(isinstance(contract, DirectionSetContract),
+            "explicit direction set contract (DirectionSetContract) required")
+    return score(manifest, rows, source_digest, protocol, model_digest, outputs,
+                 route_digest=route_digest, controls=controls, severe_labels=severe_labels,
+                 domain_rules=domain_rules, blind_read=blind_read,
+                 family_resamples=family_resamples, family_seed=family_seed,
+                 direction_contract=contract)
 
 
 def _comparable(*scores):
@@ -140,6 +502,8 @@ def _comparable(*scores):
     first = scores[0].report
     keys = ("namespace","role","protocol_digest","manifest_digest","controls_digest")
     require(all(all(s.report[k] == first[k] for k in keys) for s in scores), "evaluation identity/control mismatch")
+    require(all(s.report.get("direction_contract_digest") == first.get("direction_contract_digest")
+                for s in scores), "direction contract mismatch")
     require(all(set(s.report["directions"]) == set(first["directions"]) for s in scores),
             "direction mismatch")
     for s in scores[1:]:
@@ -214,14 +578,26 @@ def compare(base, teacher, reference, candidate, reference_training, candidate_t
           abs(r.actual_updates-c.actual_updates) <= controls["update_tolerance"], "UPDATES")
     check(r.actual_tokens > 0 and c.actual_tokens > 0 and
           abs(r.actual_tokens-c.actual_tokens) <= controls["token_tolerance"], "TOKENS")
+    check(all(reference_complete(s.report["directions"][d])
+              for s in (base, teacher, reference, candidate) for d in s.report["directions"]),
+          "MISSING_REFERENCE")
     metrics = {}
     if not reasons:
         for direction, cd in candidate.report["directions"].items():
             rd = reference.report["directions"][direction]
-            metrics[direction] = {"n":cd["n"],"candidate_minus_reference_chrfpp":
-                cd["strict_chrfpp"]-rd["strict_chrfpp"],"candidate_minus_reference_completion":
+            dc = cd["strict_chrfpp"] - rd["strict_chrfpp"]
+            cs = cd.get("strict_chrfpp_sentence_mean")
+            rs = rd.get("strict_chrfpp_sentence_mean")
+            ds = (cs - rs) if (cs is not None and rs is not None) else None
+            metrics[direction] = {"n":cd["n"],"candidate_minus_reference_chrfpp":dc,
+                "candidate_minus_reference_sentence_chrfpp":ds,
+                "candidate_minus_reference_completion":
                 cd["completion_rate"]-rd["completion_rate"],"candidate_severe_rate":cd["severe_rate"],
-                "reference_severe_rate":rd["severe_rate"]}
+                "reference_severe_rate":rd["severe_rate"],
+                "sentence_positive_corpus_negative":bool(ds is not None and ds > 0 and dc < 0),
+                "sentence_corpus_divergent":bool(ds is not None and ((ds > 0 and dc < 0) or (ds < 0 and dc > 0))),
+                "candidate_semantic_status":cd.get("semantic_status", "PENDING_REVIEW"),
+                "reference_semantic_status":rd.get("semantic_status", "PENDING_REVIEW")}
     report = {"comparable":not reasons,"reasons":reasons,"metrics":metrics,
               "budget":record_identity(budget),"reference_training":record_identity(r),
               "candidate_training":record_identity(c),"scores":[record_identity(s.receipt) for s in (base,teacher,reference,candidate)],

@@ -193,6 +193,52 @@ class FactoryPreflightTests(unittest.TestCase):
                 self.assertEqual(len(calls),2)
                 self.assertEqual(len(self.reg.load_typed(self.project,ref.version_id).rows),1)
 
+    def test_reward_task_factory_allows_df13_hex_project_id(self):
+        # Deterministic proof for Linux probabilistic failure: project_id starts with 'df13',
+        # unseeded reward_task factory runs under 'application' namespace and finishes with
+        # legacy_fixture=True after real stage execution.
+        from xmodel_ext.workflow.data_factory import build_factory_plan
+        pid="df13"+"0"*28
+        with self.store._tx() as db:
+            db.execute("INSERT INTO projects(id,name,domain) VALUES(?,?,?)",(pid,"df13-hex-reward","translation"))
+        method="reward_task"
+        calls=[]
+        def send(key,body,timeout):
+            calls.append(body)
+            prompt=body["messages"][0]["content"]
+            fields=json.loads(prompt.split("exactly these string fields: ",1)[1].split(". No Markdown.",1)[0])
+            data={}
+            for field in fields:
+                data[field]="exact" if field=="verifier" else "" if field=="input" else field+" "+str(len(calls))
+            return {"model":body["model"],"id":method+"-"+str(len(calls)),"system_fingerprint":"fixture",
+                    "choices":[{"message":{"role":"assistant","content":canonical(data).decode()},"finish_reason":"stop"}],
+                    "usage":{"prompt_tokens":100,"completion_tokens":20,"total_tokens":120}}
+        provider=DeepSeekAdapter(api_key="fixture-not-real",allow_remote=True,send=send,timeout=1)
+        settings=loads(self.cfg.settings_json)
+        settings.update(method=method,kind="reward",include_seed_labels=False,
+            seed_ids=None,direction=None,weights=None)
+        cfg=replace(self.cfg,project=pid,namespace="application",settings_json=canonical(settings).decode())
+        _,_,plan=build_factory_plan(None,cfg)
+        self.assertEqual(plan.project_id,pid)
+        self.assertEqual(plan.namespace,"application")
+        self.store.save_plan(plan,executable=True)
+        with self.store._db() as db:
+            self.assertTrue(self.store._legacy_fixture_allowed(db,plan.identity))
+        run,ref=preflight_run(self.store,self.reg,self.executor,self.teacher,None,cfg,
+            "reward-task-df13-hex",provider_for=lambda r:provider,authorize=lambda plan,r:True,
+            token_bound=lambda r:2048)
+        self.assertEqual(run["state"],"COMPLETE")
+        self.assertEqual(len(calls),2)
+        self.assertEqual(len(self.reg.load_typed(pid,ref.version_id).rows),1)
+
+        # Actual DF13 plan with clean project id is still refused legacy fixture completion.
+        from xmodel_ext.contracts import RunSpec
+        df13_spec=RunSpec.create(self.project,"engineering_fixture",H,{"student":H},
+                                 {"evaluation.generate_score":"v1"},{"scope":"DF13_MATCHED_ARMS_PLAN"})
+        self.store.save_plan(df13_spec,executable=True)
+        with self.store._db() as db:
+            self.assertFalse(self.store._legacy_fixture_allowed(db,df13_spec.identity))
+
     def test_interrupted_resume_heartbeats_without_teacher_resend(self):
         paused,_=self.run_factory(pause_after="generate")
         rid=paused["id"]

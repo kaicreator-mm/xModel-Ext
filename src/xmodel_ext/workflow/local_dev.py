@@ -103,7 +103,7 @@ def execute_local_dev(service,project_id,teacher,student,dev,max_new_tokens,expe
             p=(root/x["path"]).resolve(strict=True)
             return p.is_relative_to(root.resolve()) and p.stat().st_size==x["bytes"] and hashlib.sha256(p.read_bytes()).hexdigest()==x["sha256"]
         service.store.stage(rid,owner,generation,"local_dev_diagnostic",stored,verify_artifact=verify)
-        service.store.finish(rid,owner,generation,"COMPLETE","exposed DEV diagnostic only; no selection or training qualification")
+        service.store.finish(rid,owner,generation,"COMPLETE","exposed DEV diagnostic only; no selection or training qualification",legacy_fixture=True)
     except Exception as exc:
         try:
             cancelled=service.store.cancelled(rid,owner,generation)

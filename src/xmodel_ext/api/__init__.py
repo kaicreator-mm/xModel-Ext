@@ -1,9 +1,11 @@
 """Local same-origin API, with no network-exposed execution by default."""
+from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from urllib.parse import urlsplit
 from ..workflow import ApplicationService, StateConflict
+from ..contracts.recipe import FieldError
 
 
 class StrictBody(BaseModel):
@@ -287,6 +289,138 @@ class RecipeInput(StrictBody):
     overrides:dict|None=None
 
 
+class StudioTemplateResolveInput(StrictBody):
+    template_id:str=Field(min_length=1,max_length=128)
+    version:str|None=Field(default=None,min_length=1,max_length=64)
+    overrides:dict[str,Any]|None=None
+    model_ref:Any=None
+    data_refs:Any=None
+
+
+class StudioPlanPreflightInput(StudioTemplateResolveInput):
+    expected_snapshot_digest:str=Field(min_length=64,max_length=64)
+
+
+class StudioParameterAdviceInput(StrictBody):
+    # Conditions/proposal/baseline context only. StrictBody forbids client trusted_receipts,
+    # structured_records, allow_synthetic_fixtures and all authority flags (HTTP 422).
+    template_id:str=Field(default="teacher-assisted-lora",min_length=1,max_length=128)
+    version:str|None=Field(default=None,min_length=1,max_length=64)
+    overrides:dict[str,Any]|None=None
+    base_overrides:dict[str,Any]|None=None
+    model_ref:Any=None
+    data_refs:Any=None
+    proposal:dict[str,Any]|None=None
+    run_id:str|None=Field(default=None,min_length=1,max_length=128)
+    conditions:dict[str,Any]|None=None
+    model:dict[str,Any]|None=None
+    directions:list[str]|None=Field(default=None,min_length=1,max_length=8)
+    backend:dict[str,Any]|None=None
+    data_distribution:dict[str,Any]|None=None
+    budget:dict[str,Any]|None=None
+
+
+class StudioParameterAdviceApplyInput(StrictBody):
+    accepted:bool=Field(default=False,strict=True)
+    suggestion_ids:list[str]|None=Field(default=None,min_length=1,max_length=3)
+    suggestion_id:str|None=Field(default=None,min_length=1,max_length=64)
+    advice_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    advice:dict[str,Any]|None=None
+    advice_context:dict[str,Any]|None=None
+    edited_overrides:dict[str,Any]|None=None
+    prior_preflight_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    run_preflight:bool=Field(default=False,strict=True)
+    # Same replay context fields so callers without advice_context can still bind re-derivation.
+    template_id:str=Field(default="teacher-assisted-lora",min_length=1,max_length=128)
+    version:str|None=Field(default=None,min_length=1,max_length=64)
+    overrides:dict[str,Any]|None=None
+    base_overrides:dict[str,Any]|None=None
+    model_ref:Any=None
+    data_refs:Any=None
+    proposal:dict[str,Any]|None=None
+    run_id:str|None=Field(default=None,min_length=1,max_length=128)
+    conditions:dict[str,Any]|None=None
+    model:dict[str,Any]|None=None
+    directions:list[str]|None=Field(default=None,min_length=1,max_length=8)
+    backend:dict[str,Any]|None=None
+    data_distribution:dict[str,Any]|None=None
+    budget:dict[str,Any]|None=None
+
+
+class RunPlanPreflightInput(StrictBody):
+    kind:str=Field(default="fixture",min_length=1,max_length=32)
+    template_id:str=Field(default="teacher-assisted-lora",min_length=1,max_length=128)
+    version:str|None=Field(default=None,min_length=1,max_length=64)
+    overrides:dict[str,Any]|None=None
+    model_ref:Any=None
+    data_refs:Any=None
+    selection_id:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_preflight_digest:str|None=Field(default=None,min_length=64,max_length=64)
+
+
+class RunSubmitInput(StrictBody):
+    request_key:str=Field(min_length=1,max_length=128)
+    expected_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_plan_id:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_preflight_digest:str=Field(min_length=64,max_length=64)
+    confirmed:bool=Field(default=False,strict=True)
+    background:bool=Field(default=True,strict=True)
+
+
+class RunRecoveryInput(StrictBody):
+    expected_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    expected_plan_id:str|None=Field(default=None,min_length=64,max_length=64)
+    background:bool=Field(default=True,strict=True)
+
+
+class RunArchiveInput(StrictBody):
+    root:str=Field(min_length=1,max_length=4096)
+    arm:str=Field(default="teacher",min_length=1,max_length=32)
+    expected_artifact_digest:str=Field(min_length=64,max_length=64)
+    expected_plan_digest:str=Field(min_length=64,max_length=64)
+    confirmed:bool=Field(default=False,strict=True)
+    note:str|None=Field(default=None,max_length=500)
+
+
+class ArtifactReloadInput(StrictBody):
+    root:str=Field(min_length=1,max_length=4096)
+    asset_id:str=Field(min_length=64,max_length=64)
+    prompt:str=Field(min_length=1,max_length=512)
+    mode:str=Field(default="new_process",min_length=1,max_length=32)
+    expected_artifact_digest:str|None=Field(default=None,min_length=64,max_length=64)
+
+
+class SixDirectionContractInput(StrictBody):
+    x_language:str|None=Field(default=None,min_length=2,max_length=3)
+    languages:list[str]|None=Field(default=None,min_length=3,max_length=3)
+    version:str=Field(default="1.0.0",min_length=1,max_length=32)
+    directions:list[str]|None=Field(default=None,min_length=1,max_length=6)
+
+
+class SixDirectionPlanInput(StrictBody):
+    direction_contract:dict[str,Any]
+    weights:dict[str,float]|None=None
+    budget:dict[str,Any]|None=None
+    data_ref:str|None=Field(default=None,max_length=4096)
+    model_ref:str|None=Field(default=None,max_length=4096)
+    specialist_directions:list[str]|None=Field(default=None,min_length=1,max_length=6)
+    namespace:str=Field(default="engineering_fixture",min_length=1,max_length=64)
+
+
+class SixDirectionAdmissionInput(StrictBody):
+    direction_contract:dict[str,Any]
+    data_ref:str=Field(min_length=1,max_length=4096)
+    namespace:str=Field(default="engineering_fixture",min_length=1,max_length=64)
+    record_ledger:bool=Field(default=True,strict=True)
+
+
+class SixDirectionCompareInput(StrictBody):
+    direction_contract:dict[str,Any]
+    data_ref:str=Field(min_length=1,max_length=4096)
+    namespace:str=Field(default="engineering_fixture",min_length=1,max_length=64)
+
+
 def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localhost","[::1]")):
     app=FastAPI(title="xModel-Ext local API",docs_url=None,redoc_url=None,openapi_url=None)
 
@@ -318,6 +452,16 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         request_key=getattr(exc,"factory_request_key",None)
         if request_key is not None:body["request_key"]=request_key
         return JSONResponse(body,status_code=400)
+    @app.exception_handler(FieldError)
+    async def invalid_studio_field(request,exc):
+        field_errors=[{"field":item.get("field") or exc.field or "overrides",
+                       "reason":item.get("reason") or exc.reason or str(exc),
+                       "code":item.get("code") or exc.code,
+                       "range":item.get("range"),
+                       "allowed":list(item["allowed"]) if isinstance(item.get("allowed"),(list,tuple)) else None}
+                      for item in exc.field_errors]
+        return JSONResponse({"detail":str(exc),"field_errors":field_errors,
+                             "config_valid":False,"runnable":False,"training_authorized":False},status_code=400)
     @app.exception_handler(KeyError)
     async def unknown(request,exc):
         return JSONResponse({"detail":"record not found"},status_code=404)
@@ -393,6 +537,12 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/studio/assets/status")
     def artifact_status(project_id:str,body:ArtifactStatus):
         return service.artifact_status(project_id,**body.model_dump())
+    @app.post("/api/v1/projects/{project_id}/studio/assets/reload")
+    def artifact_reload(project_id:str,body:ArtifactReloadInput):
+        if body.mode not in ("new_process","in_process"):
+            raise ValueError("reload mode must be new_process or in_process")
+        return service.artifact_reload_probe(project_id,body.root,body.asset_id,body.prompt,
+                                             mode=body.mode,expected_artifact_digest=body.expected_artifact_digest)
     @app.get("/api/v1/projects/{project_id}/studio/methods")
     def method_catalog(project_id:str):return service.method_catalog(project_id)
     @app.post("/api/v1/projects/{project_id}/studio/method-preflight")
@@ -406,6 +556,27 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/studio/proposal")
     def studio_proposal(project_id:str,body:StudioGoal):
         return service.studio_proposal(project_id,body.domain,body.goals,teacher=body.teacher,base_parameters=body.base_parameters,target_parameters=body.target_parameters,target_bytes=body.target_bytes,available_bytes=body.available_bytes)
+    @app.get("/api/v1/projects/{project_id}/studio/templates")
+    def studio_templates(project_id:str):return service.studio_templates(project_id)
+    @app.post("/api/v1/projects/{project_id}/studio/templates/resolve")
+    def studio_resolve_template(project_id:str,body:StudioTemplateResolveInput):
+        return service.studio_resolve_template(project_id,body.template_id,body.overrides,
+                                               version=body.version,model_ref=body.model_ref,data_refs=body.data_refs)
+    @app.post("/api/v1/projects/{project_id}/studio/plan-preflight")
+    def studio_plan_preflight(project_id:str,body:StudioPlanPreflightInput):
+        return service.studio_plan_preflight(project_id,body.template_id,body.overrides,
+                                             version=body.version,model_ref=body.model_ref,data_refs=body.data_refs,
+                                             expected_snapshot_digest=body.expected_snapshot_digest)
+
+    # R4.5 T06B evidence-bounded parameter advice & explicit-acceptance apply.
+    # Project-scoped; evidence and trusted_receipts come only from server persisted receipts.
+    @app.post("/api/v1/projects/{project_id}/studio/parameter-advice")
+    def studio_parameter_advice(project_id:str,body:StudioParameterAdviceInput):
+        return service.studio_parameter_advice(project_id,**body.model_dump())
+
+    @app.post("/api/v1/projects/{project_id}/studio/parameter-advice/apply")
+    def studio_parameter_advice_apply(project_id:str,body:StudioParameterAdviceApplyInput):
+        return service.studio_parameter_suggestion_apply(project_id,**body.model_dump())
     @app.get("/api/v1/projects/{project_id}/dataset-factory/methods")
     def factory_methods(project_id:str):return service.data_factory_methods(project_id)
     @app.post("/api/v1/projects/{project_id}/dataset-factory/import")
@@ -490,5 +661,102 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def stage_result(run_id:str,stage_id:str):return service.stage_result(run_id,stage_id)
     @app.post("/api/v1/runs/{run_id}/cancel")
     def cancel(run_id:str,body:StrictBody):return service.cancel_run(run_id)
+
+    # R4.5 T03A candidate run routes (additive; workspace runs capability stays PENDING).
+    # Project-scoped; never accept command/verifier/authority/support flags or receipt bodies.
+    @app.post("/api/v1/projects/{project_id}/runs/plan-preflight")
+    def run_plan_preflight(project_id:str,body:RunPlanPreflightInput):
+        if body.kind not in ("fixture","df13"):
+            raise ValueError("unsupported HTTP run kind: "+body.kind)
+        return service.run_plan_preflight(project_id,body.kind,template_id=body.template_id,
+                                          overrides=body.overrides,version=body.version,
+                                          model_ref=body.model_ref,data_refs=body.data_refs,
+                                          expected_plan_digest=body.expected_plan_digest,
+                                          expected_preflight_digest=body.expected_preflight_digest,
+                                          selection_id=body.selection_id)
+
+    @app.post("/api/v1/projects/{project_id}/runs")
+    def submit_project_run(project_id:str,body:RunSubmitInput):
+        return service.submit_run(project_id,body.request_key,expected_plan_digest=body.expected_plan_digest,
+                                  expected_plan_id=body.expected_plan_id,
+                                  expected_preflight_digest=body.expected_preflight_digest,
+                                  confirmed=body.confirmed,background=body.background)
+
+    @app.get("/api/v1/projects/{project_id}/runs")
+    def list_project_runs(project_id:str):
+        return service.list_project_runs(project_id)
+
+    @app.get("/api/v1/projects/{project_id}/runs/{run_id}")
+    def project_run_status(project_id:str,run_id:str):
+        return service.project_run_status(project_id,run_id)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/cancel")
+    def cancel_project_run(project_id:str,run_id:str,body:StrictBody):
+        return service.cancel_project_run(project_id,run_id)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/resume")
+    def resume_project_run(project_id:str,run_id:str,body:RunRecoveryInput):
+        return service.resume_project_run(project_id,run_id,expected_plan_id=body.expected_plan_id,
+                                          expected_plan_digest=body.expected_plan_digest,
+                                          background=body.background)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/retry")
+    def retry_project_run(project_id:str,run_id:str,body:RunRecoveryInput):
+        return service.retry_project_run(project_id,run_id,expected_plan_id=body.expected_plan_id,
+                                         expected_plan_digest=body.expected_plan_digest,
+                                         background=body.background)
+
+    # R4.5 T05B workbench delivery routes (candidate-only; reuses T03A/DF13 receipts).
+    # Application-studio execution stays fail-closed and never routes here.
+    # T07B: optional explicit zh/en/X direction-set selection parameterizes the
+    # expected comparison slots; default query (no x_language) stays legacy two-direction.
+    @app.get("/api/v1/projects/{project_id}/runs/{run_id}/comparison")
+    def project_run_comparison(project_id:str,run_id:str,x_language:str|None=None,
+                               direction_set_version:str="1.0.0",directions:str|None=None):
+        if x_language is None:
+            return service.project_run_comparison(project_id,run_id)
+        from ..contracts.directional import DirectionSetContract
+        dirs=tuple(x.strip() for x in directions.split(",") if x.strip()) if directions is not None else None
+        contract=DirectionSetContract(x_language,version=direction_set_version,directions=dirs)
+        return service.project_run_comparison(project_id,run_id,direction_contract=contract)
+
+    # R4.5 T07B scoped six-direction controlled validation routes (CPU, candidate-only).
+    # Never launch GPU or training; never accept HMAC keys/verifiers in request bodies.
+    @app.post("/api/v1/projects/{project_id}/six-direction/contract")
+    def six_direction_contract(project_id:str,body:SixDirectionContractInput):
+        return service.six_direction_contract(project_id,x_language=body.x_language,
+            version=body.version,directions=body.directions,languages=body.languages)
+
+    @app.post("/api/v1/projects/{project_id}/six-direction/plan")
+    def six_direction_plan(project_id:str,body:SixDirectionPlanInput):
+        return service.six_direction_plan(project_id,direction_contract=body.direction_contract,
+            weights=body.weights,budget=body.budget,data_ref=body.data_ref,model_ref=body.model_ref,
+            specialist_directions=body.specialist_directions,namespace=body.namespace)
+
+    @app.post("/api/v1/projects/{project_id}/six-direction/admission/verify")
+    def six_direction_admission_verify(project_id:str,body:SixDirectionAdmissionInput):
+        return service.six_direction_admission(project_id,direction_contract=body.direction_contract,
+            data_ref=body.data_ref,namespace=body.namespace,record_ledger=body.record_ledger)
+
+    @app.get("/api/v1/projects/{project_id}/six-direction/admission/receipts")
+    def six_direction_admission_receipts(project_id:str):
+        return service.six_direction_admission_receipts(project_id)
+
+    @app.post("/api/v1/projects/{project_id}/six-direction/compare")
+    def six_direction_compare(project_id:str,body:SixDirectionCompareInput):
+        return service.six_direction_comparison(project_id,direction_contract=body.direction_contract,
+            data_ref=body.data_ref,namespace=body.namespace)
+
+    @app.get("/api/v1/projects/{project_id}/runs/{run_id}/archives")
+    def project_run_archives(project_id:str,run_id:str):
+        return service.project_run_archives(project_id,run_id)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/archive")
+    def archive_project_run(project_id:str,run_id:str,body:RunArchiveInput):
+        return service.archive_project_run_artifact(
+            project_id,run_id,root=body.root,arm=body.arm,
+            expected_artifact_digest=body.expected_artifact_digest,
+            expected_plan_digest=body.expected_plan_digest,
+            confirmed=body.confirmed,note=body.note)
 
     return app
