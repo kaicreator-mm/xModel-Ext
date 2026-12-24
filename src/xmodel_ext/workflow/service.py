@@ -5036,7 +5036,11 @@ def _t05b_build_summary(service, row, run_dir, sub, pf_record, *, direction_cont
         for d in evaluated_dirs:
             m = directions[d]
             dc, ds, sem = m["delta_corpus_chrfpp"], m["delta_sentence_chrfpp"], m["candidate_semantic_status"]
-            ok = (dc is not None and dc > 0 and (ds is None or ds > 0) and sem != "DEGRADED")
+            if ds is None:
+                m["reasons"].append("SENTENCE_COMPONENT_MISSING")
+                if "SENTENCE_COMPONENT_MISSING" not in comp_reasons:
+                    comp_reasons.append("SENTENCE_COMPONENT_MISSING")
+            ok = (dc is not None and dc > 0 and ds is not None and ds > 0 and sem != "DEGRADED")
             (improving if ok else non_improving).append(d)
         if comparable is False:
             quality_status = "INCOMPARABLE"
@@ -5588,7 +5592,11 @@ def _t06b_load_project_evidence(service, project_id):
     records, tr_map, items, rejected = [], {}, [], []
     scanned = 0
     if ev_dir.is_dir():
-        files = sorted(p for p in ev_dir.glob("*.json"))[:2000]
+        all_files = sorted(p for p in ev_dir.glob("*.json"))
+        require(len(all_files) <= 2000,
+                "parameter evidence file count " + str(len(all_files)) +
+                " exceeds maximum 2000; refusing truncated evidence load (fail closed)")
+        files = all_files
         scanned = len(files)
         for p in files:
             try:

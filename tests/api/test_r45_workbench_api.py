@@ -7,6 +7,7 @@ without base replacement + corrupt/missing artifact fail-closed + new-process
 reload probe via existing ArtifactRegistry.reload_probe. Application-studio
 execution remains fail-closed.
 """
+import copy
 import hashlib
 import importlib.util
 import json
@@ -421,6 +422,110 @@ class WorkbenchAPITests(unittest.TestCase):
         self.assertEqual(ast["record"]["availability"], "MISSING_OR_CHANGED")
         self.assertIs(ast["runnable"], False)
         self.service.stop_run_supervisor(timeout=15.0)
+
+    @unittest.skipUnless(HAS_NATIVE, "native CPU training runtime not installed")
+    def test_comparison_missing_sentence_chrfpp_never_classified_positive(self):
+        from xmodel_ext.contracts import canonical
+        from xmodel_ext.contracts.identity import StageReceipt
+        from xmodel_ext.workflow.service import (
+            _t05b_build_summary, _t05b_load_submission, _t05b_preflight_record,
+        )
+
+        pid = self.project("sentence-component-required")
+        selection_id = self.bind_selection(pid)
+        pf = self.fixture_preflight(pid, selection_id=selection_id)
+        r = self.client.post(self.run_base(pid), json={
+            "request_key": "t05b-missing-sentence-ds", "expected_plan_digest": pf["plan_digest"],
+            "expected_preflight_digest": pf["preflight_digest"], "confirmed": True, "background": True})
+        self.assertEqual(r.status_code, 200, r.text)
+        run_id = r.json()["run_id"]
+        done = self.wait_terminal(pid, run_id)
+        self.assertEqual(done["state"], "COMPLETE", done.get("detail"))
+
+        # Real persisted fixture run row and verified compare stage receipt from disk.
+        row, run_dir, sub = _t05b_load_submission(self.service, run_id)
+        self.assertEqual(sub.get("kind"), "fixture")
+        pf_record = _t05b_preflight_record(self.service, sub)
+        baseline = _t05b_build_summary(self.service, row, run_dir, sub, pf_record)
+        self.assertEqual(baseline["evaluation_status"], "EVALUATED")
+
+        real_cmp_entry = next(s["receipt"] for s in row["stages"] if s["stage_id"] == "compare")
+        cmp_file_before = (Path(run_dir) / real_cmp_entry["path"]).read_bytes()
+        real_body = json.loads(cmp_file_before.decode("utf-8"))
+
+        def summary_with_sentence_case(tag, sentence_deltas, *, comparable=True):
+            # Clearly synthetic in-memory missing-component mutation of the real fixture run row:
+            # mutated compare evidence goes to a separate non-committed file referenced ONLY by an
+            # in-memory copy of the row; real committed run files and SQLite rows stay untouched.
+            body = copy.deepcopy(real_body)
+            metrics = {}
+            for d in ("zh-my", "my-zh"):
+                m = dict(body["evidence"]["report"]["metrics"].get(d) or {})
+                m.update({"n": 1, "candidate_minus_reference_chrfpp": 2.0,
+                          "candidate_semantic_status": "REVIEWED"})
+                ds = sentence_deltas.get(d)
+                if ds is None:
+                    m.pop("candidate_minus_reference_sentence_chrfpp", None)
+                    m.pop("delta_sentence_chrfpp", None)
+                else:
+                    m["candidate_minus_reference_sentence_chrfpp"] = ds
+                metrics[d] = m
+            report = {**body["evidence"]["report"], "comparable": comparable,
+                      "reasons": [] if comparable else ["SYNTHETIC_IN_MEMORY_MUTATION_NOT_COMPARABLE"],
+                      "metrics": metrics}
+            ev = {**body["evidence"], "report": report,
+                  "receipt": {**body["evidence"]["receipt"], "result_digest": digest(report),
+                              "comparable": report["comparable"],
+                              "budget_digest": report.get("budget")}}
+            body["evidence"] = ev
+            raw = canonical(body)
+            rel_name = f"compare-synthetic-mutation-{tag}.json"
+            (Path(run_dir) / rel_name).write_bytes(raw)
+            sha = hashlib.sha256(raw).hexdigest()
+
+            entry = copy.deepcopy(real_cmp_entry)
+            entry.update({"path": rel_name, "sha256": sha, "bytes": len(raw), "evidence": ev})
+            sr_old = entry["stage_receipt"]
+            sr = StageReceipt(sr_old["run_digest"], sr_old["namespace"], sr_old["stage_id"],
+                              sr_old["stage_input_digest"], sr_old["adapter_version"],
+                              tuple(sr_old["upstream_receipt_digests"]), (sha,), sr_old["status"])
+            entry["stage_receipt"] = {**sr_old, "artifact_digests": [sha]}
+            entry["receipt_digest"] = sr.identity
+
+            row_mut = copy.deepcopy(row)
+            for s in row_mut["stages"]:
+                if s["stage_id"] == "compare":
+                    s["receipt"] = entry
+            return _t05b_build_summary(self.service, row_mut, run_dir, sub, pf_record)
+
+        # Positive control: dc>0, ds>0, non-degraded on both directions still classifies POSITIVE.
+        pos = summary_with_sentence_case("both-present", {"zh-my": 1.5, "my-zh": 1.4})
+        self.assertEqual(pos["quality_status"], "POSITIVE", pos["reasons"])
+        self.assertNotIn("SENTENCE_COMPONENT_MISSING", pos["reasons"])
+
+        # Missing delta_sentence_chrfpp on zh-my must NOT be treated as non-regressing/POSITIVE.
+        missing = summary_with_sentence_case("zh-my-missing", {"zh-my": None, "my-zh": 1.4})
+        self.assertIsNone(missing["directions"]["zh-my"]["delta_sentence_chrfpp"])
+        self.assertEqual(missing["directions"]["zh-my"]["delta_corpus_chrfpp"], 2.0)
+        self.assertNotEqual(missing["quality_status"], "POSITIVE")
+        self.assertEqual(missing["quality_status"], "MIXED")
+        self.assertIn("SENTENCE_COMPONENT_MISSING", missing["reasons"])
+        self.assertIn("SENTENCE_COMPONENT_MISSING", missing["directions"]["zh-my"]["reasons"])
+        self.assertNotIn("SENTENCE_COMPONENT_MISSING", missing["directions"]["my-zh"]["reasons"])
+
+        # Legacy other statuses preserved: negative ds -> MIXED, incomparable -> INCOMPARABLE.
+        neg_ds = summary_with_sentence_case("one-neg", {"zh-my": -0.5, "my-zh": 1.4})
+        self.assertEqual(neg_ds["quality_status"], "MIXED")
+        self.assertNotIn("SENTENCE_COMPONENT_MISSING", neg_ds["reasons"])
+        inc = summary_with_sentence_case("incomparable", {"zh-my": None, "my-zh": 1.4}, comparable=False)
+        self.assertEqual(inc["quality_status"], "INCOMPARABLE")
+
+        # Persisted run evidence on disk/DB was never replaced by the synthetic mutation.
+        self.assertEqual((Path(run_dir) / real_cmp_entry["path"]).read_bytes(), cmp_file_before)
+        after = self.client.get(f"{self.run_base(pid)}/{run_id}/comparison")
+        self.assertEqual(after.status_code, 200, after.text)
+        self.assertEqual(after.json()["quality_status"], baseline["quality_status"])
+        self.assertEqual(after.json()["comparison_receipt_digest"], baseline["comparison_receipt_digest"])
 
     @unittest.skipUnless(HAS_NATIVE, "native CPU training runtime not installed")
     def test_interrupt_unevaluated_archive_and_http_resume_skips_committed_stages(self):

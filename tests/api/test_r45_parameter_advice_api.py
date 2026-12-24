@@ -320,6 +320,44 @@ class R45AdviceScenarioAPITests(ParameterAdviceAPITests):
         self.assertTrue(all(s["value"] != 0.0001 for s in rep["suggestions"]))
         self.assert_no_authority(rep)
 
+    def test_evidence_over_2000_files_fails_closed_instead_of_silent_truncation(self):
+        good = {"rank": 16, "learning_rate": 0.0002, "max_steps": 80}
+        for s in (701, 702):
+            self.persist(persist_env(self.pid, run_id=f"syn-cap-{s}", seed=s, parameters=good))
+        ev_dir = self.service.root / "parameter-evidence" / self.pid
+        # 1998 filler files named z-*.json sort AFTER every 64-hex envelope filename, so with
+        # 2001 files total the old [:2000] slice deterministically dropped BOTH real envelopes
+        # (silent evidence drift: SUGGESTED on 2 receipts -> UNKNOWN on 0 receipts).
+        for i in range(1998):
+            (ev_dir / f"z-filler-{i:04d}.json").write_bytes(b'{"filler":true}')
+
+        # Boundary: exactly 2000 files still loads completely (all real receipts visible).
+        rep_ok = self.post_advice({"conditions": conditions()}, expect=200)
+        self.assertEqual(rep_ok["service_evidence"]["scanned_files"], 2000)
+        self.assertEqual(rep_ok["service_evidence"]["accepted_record_count"], 2)
+        self.assertEqual(rep_ok["state"], "SUGGESTED")
+
+        # 2001st file: client gets a clear failure, never a silently truncated advice report.
+        (ev_dir / "z-filler-1998.json").write_bytes(b'{"filler":true}')
+        r = self.client.post(self.advice_url(), json={"conditions": conditions()})
+        self.assertEqual(r.status_code, 400, r.text)
+        detail = r.json().get("detail", "")
+        self.assertIn("2000", detail)
+        self.assertIn("evidence", detail.lower())
+        self.assertNotIn("advice_digest", r.json())
+
+        with self.assertRaises(ValueError) as ctx:
+            self.service.studio_parameter_advice(self.pid, conditions=conditions())
+        self.assertIn("2000", str(ctx.exception))
+
+        # Apply path reuses the same evidence loader and must fail closed as well.
+        r_apply = self.client.post(self.apply_url(), json={
+            "accepted": True, "suggestion_ids": [rep_ok["suggestions"][0]["suggestion_id"]],
+            "advice_digest": rep_ok["advice_digest"], "advice_context": rep_ok["advice_context"],
+        })
+        self.assertEqual(r_apply.status_code, 400, r_apply.text)
+        self.assertIn("2000", r_apply.json().get("detail", ""))
+
 
 class R45AdviceForgeryAndImmutabilityTests(ParameterAdviceAPITests):
     def setUp(self):
