@@ -759,4 +759,6 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
             expected_plan_digest=body.expected_plan_digest,
             confirmed=body.confirmed,note=body.note)
 
+    from ..workflow.hymt import install
+    install(app, service)
     return app

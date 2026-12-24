@@ -554,7 +554,10 @@ def require_live_gpu_admission(dtype):
             not env_block.get("run_confirmation_allowed") or cross.get("package_mismatches"):
         raise ValueError("LIVE_OBSERVED GPU environment required; caller snapshots cannot confirm a run: " +
                          "|".join(env_block.get("confirmation_blockers") or ["SNAPSHOT_REJECTED"]))
-    check = cuda_preflight(peek_cuda(), dtype=dtype)
+    from .gpu_slot import pressure
+    live = peek_cuda()
+    pressure(live, 2 * 1024**3)
+    check = cuda_preflight(live, dtype=dtype)
     require(check["state"] == "READY_FOR_EXPLICIT_GPU_RUN",
             "cuda preflight blocked: " + "|".join(check["reasons"]))
     return {"environment": env_block, "measured": measured, "cuda_preflight": check,

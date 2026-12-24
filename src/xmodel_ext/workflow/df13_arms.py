@@ -52,8 +52,8 @@ from ..contracts import (DIRECTIONS, ModelRef, MatchedBudgetPlan, canonical,
 from ..contracts.legacy import read_json
 from ..data.inventory import DataView, import_jsonl, role_view
 from ..data.processing import import_rows, select
-from ..data.composition import compose
 from ..data.registry import DatasetRegistry
+from .gpu_slot import guarded
 from ..adapters.training import TrainingSpec, prompt_completion_ids, _files, trainable_layout_digest
 from ..evaluation.directional import protocol_for, score
 from ..evaluation.data_evolution import compare_data_arms
@@ -147,6 +147,7 @@ def composition_arm(fit_view, *, project, row_budget, seed, token_count, tokeniz
                   strata={r["id"]: "scenario_pool" for r in projected},
                   token_count=token_count, tokenizer_digest=tokenizer_digest,
                   near_threshold=near_threshold, check_language=check_language)
+    from ..data.composition import compose
     candidate, control, report = compose([pool], **kwargs)
     repeat, repeat_control, repeat_report = compose([pool], **kwargs)
     require(report == repeat_report and repeat.rows == candidate.rows, "composition must be deterministic")
@@ -346,6 +347,7 @@ def link_comparison(registry, project, built, comparison, training):
             "includes_reference_text": False, "training_authorized": False}
 
 
+@guarded
 def execute_run(built, out, *, dtype, max_new_tokens, registry=None, registry_project=None):
     """Actual two-arm run on a real CUDA device; caller owns explicit approval."""
     import torch
@@ -723,6 +725,7 @@ def _fresh_cpu_base_from_dir(student_dir):
     return model
 
 
+@guarded
 def execute_native_bounded(built, arm, *, run_id, root, plan_id=None, device="cuda", dtype=None,
                            gradient_accumulation_steps=1, model=None, tokenizer=None,
                            base_loader=None, extra_callbacks=(), stop_at=None, max_grad_norm=1.0,

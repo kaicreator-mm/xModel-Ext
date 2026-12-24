@@ -4018,6 +4018,10 @@ def _load_latest_rel_manifest(run_dir, plan_id):
 
 # ----- DF13 native matched-arm runtime (train_cuda entrypoint per verified arm stage) -----
 
+from .gpu_slot import guarded
+
+
+@guarded
 def _run_df13_arms(service, store, run_dir, plan, submission, run_id, owner, generation,
                    check, active):
     from . import df13_cuda
@@ -4096,6 +4100,8 @@ def _run_df13_arms(service, store, run_dir, plan, submission, run_id, owner, gen
         _publish_after_stage_commit(root, plan, submission, sr_result.evidence,
                                     base_digest=built["student"].content_digest, data_digest=fit_md,
                                     adapter_version=adapter_version, role="FIT")
+    from .df13_evaluate import evaluate_exports
+    evaluate_exports(root, plan, ctx, store.run(run_id)["stages"], check)
     return stage_order
 
 
