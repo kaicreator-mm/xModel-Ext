@@ -8,6 +8,7 @@ Tracking: #88 / PR #90. Scope: implementation and engineering validation only; n
 - Implementation HEAD: `9bf5c38c7ab3a4f13a0d6e35791d048c2831fe63`.
 - Tree: `95bf441136c5cd8c9d0c05bf561b8c493db7ef92`.
 - Target: `version/v0.1.0`; task branch `task/xModel-Ext-i88-k3`.
+- Merged version SHA: `bc932e8984907b7204390202bd0c563a3e7dc66c` (PR #90, merged 2026-12-24T00:35:19Z).
 - Commits: `31e56ea`, `271dd82`, `632d710`, `091aab5`, `901d8d8`, `a7e6aa2`, `8150b06`, `309dee8`, `02fa7f8`, `485757d`, `5845011`, `9bf5c38`.
 - Product Freeze #1/7728788304 is unchanged. Six-direction work is isolated engineering only.
 
@@ -36,7 +37,7 @@ Tracking: #88 / PR #90. Scope: implementation and engineering validation only; n
 | T06B parameter advice | **DEPENDENCY_BLOCKED** | Trusted-receipt advisor API/UI; API 15/15, UI 90/90; UNKNOWN without comparable local positive | Formal T05B dependency is blocked. No real hyperparameter recommendation was produced; synthetic persisted fixtures are explicitly not model evidence |
 | T07A six-direction contract | **DEPENDENCY_BLOCKED** | Six-direction Parquet/Arrow, missing-edge/X-swap/role isolation; data 139/139, evaluation 36+ suites | Formal T05B dependency is blocked; no six-direction training admission was granted |
 | T07B controlled six-direction validation | **BLOCKED** | Scoped planning, admission verification, three-arm contract, UI 83/83 at that checkpoint; actual training balance `NOT_ASSESSED` | No qualified six-direction FIT, no scoped GPU runner, GPU occupied. Exact recovery entrypoints are in `workflow.six_direction` and the UI |
-| Z01 closeout | IN_PROGRESS | This receipt and final exact-HEAD validation | Final independent review, PR merge/readback and Issue ledger update remain |
+| Z01 closeout | COMPLETE_SCOPED | PR #90 merged as `bc932e8984907b7204390202bd0c563a3e7dc66c`; independent review accepted the scoped implementation | T03B/T05B/T07B remain BLOCKED; T06B/T07A remain DEPENDENCY_BLOCKED; recovery stays open |
 
 ## Real Hy-MT3 native preflight
 
@@ -76,4 +77,4 @@ Production build + same-origin FastAPI + Chromium 151.0.7922.34:
 
 ## Review and release boundary
 
-Independent required review at `a768742` accepted all required nodes in scoped form; its two P2 findings were repaired and independently re-reviewed at `9bf5c38` with no new findings. T02A, T06A, T03A and T04A are `ACCEPT_SCOPED_ENGINEERING`; T03B and T07A remain blocked by their actual dependencies; T05B/T07B remain blocked. Recommended-scope review is consistent with that disposition, not self-approval. No release, production deployment, model replacement or full 13/13 completion is claimed. Z01 remains IN_PROGRESS until merge/readback and the Issue ledger update.
+Independent required review at `a768742` accepted all required nodes in scoped form; its two P2 findings were repaired and independently re-reviewed at `9bf5c38` with no new findings. The evidence-only successor `f2c81cf` was confirmed with `validation_impact=none`. PR #90 merged as `bc932e8984907b7204390202bd0c563a3e7dc66c` and the remote version ref was read back at the same SHA. T02A, T06A, T03A and T04A are `ACCEPT_SCOPED_ENGINEERING`; T03B and T07A remain blocked by their actual dependencies; T05B/T07B remain blocked. Recommended-scope review is consistent with that disposition, not self-approval. No release, production deployment, model replacement or full 13/13 completion is claimed. Z01 is COMPLETE_SCOPED with those blockers retained.

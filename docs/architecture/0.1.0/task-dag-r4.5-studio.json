@@ -8,6 +8,7 @@
   "parent_issue": 1,
   "base_commit": "5d697dcd5a508f9df39db2c48a53fa576748e9c0",
   "implementation_head": "9bf5c38c7ab3a4f13a0d6e35791d048c2831fe63",
+  "merge_commit": "bc932e8984907b7204390202bd0c563a3e7dc66c",
   "node_count": 13,
   "edge_count": 17,
   "toolchain_completed": 7,
@@ -190,11 +191,11 @@
       "resource": "CPU_WEB",
       "write_scope": "docs/evidence/v010、任务状态与 #88",
       "review_policy": "recommended",
-      "state": "IN_PROGRESS",
+      "state": "COMPLETE_SCOPED",
       "acceptance": "573/573 Linux、90/90 UI、真实预检与 fixture 浏览器证据；阻塞项和恢复入口已列出",
       "l3_ref": "R4_5_L3.md#z01",
       "last_success": "docs/evidence/v010/r45-studio/R45_CLOSEOUT.md",
-      "blocker": "Merge/readback and Issue ledger update remain; required independent review accepted the scoped implementation"
+      "blocker": "No closeout blocker; T03B/T05B/T07B remain BLOCKED and T06B/T07A remain DEPENDENCY_BLOCKED with recovery entrypoints"
     }
   ]
 }
