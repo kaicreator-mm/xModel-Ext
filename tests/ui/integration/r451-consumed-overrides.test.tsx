@@ -298,6 +298,36 @@ test("[MOCKED RESPONSE] Hy-MT poller retries 404/500/network with bounded backof
   poller.stop();
 });
 
+test("[MOCKED RESPONSE] Hy-MT repeated 404 pauses after three attempts and manual refresh restarts only GET polling", async () => {
+  const ft = makeFakeTimers();
+  const methods: string[] = [];
+  const retrying: boolean[] = [];
+  const fetcher = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    methods.push(init?.method ?? "GET");
+    return Response.json({detail: "recipe route disabled or not found"}, {status: 404});
+  }) as typeof fetch;
+  const poller = createHyMTPoller({
+    fetcher, project: "non-hymt-project", pollMs: 400,
+    onData: () => { throw new Error("unexpected data"); },
+    onError: (_msg, _failures, _hint, canRetry) => retrying.push(canRetry),
+    setTimer: ft.setTimer, clearTimer: ft.clearTimer,
+  });
+  poller.start();
+  await flush();
+  assert.deepEqual(retrying, [true]);
+  await ft.fireNext();
+  assert.deepEqual(retrying, [true, true]);
+  await ft.fireNext();
+  assert.deepEqual(retrying, [true, true, false]);
+  assert.equal(ft.timers.size, 0, "permanent 404 must pause rather than retry forever");
+  poller.refreshNow();
+  await flush();
+  assert.deepEqual(retrying, [true, true, false, true]);
+  assert.equal(ft.timers.size, 1, "manual refresh restarts polling");
+  assert.ok(methods.every(m => m === "GET"), "404 handling must never issue training POST");
+  poller.stop();
+});
+
 test("[MOCKED RESPONSE] Hy-MT poller refreshNow cancels pending timer and stop prevents late updates", async () => {
   const ft = makeFakeTimers();
   let calls = 0;

@@ -1620,7 +1620,7 @@ export function createHyMTLauncher(opts:{
 export interface HyMTPollerOptions{
   fetcher:typeof fetch;project:string;
   onData:(snap:HyMTSnapshot)=>void;
-  onError:(message:string,failures:number,logHint:string|null)=>void;
+  onError:(message:string,failures:number,logHint:string|null,retrying:boolean)=>void;
   pollMs?:number;retryDelays?:readonly number[];
   setTimer?:(cb:()=>void,ms:number)=>unknown;clearTimer?:(handle:unknown)=>void;
 }
@@ -1646,8 +1646,9 @@ export function createHyMTPoller(opts:HyMTPollerOptions):{start:()=>void;refresh
     }catch(e){
       if(stopped)return;
       failures+=1;
-      opts.onError(e instanceof Error?e.message:String(e),failures,e instanceof HyMTHttpError?e.logHint:null);
-      schedule(hymtRetryDelay(failures,delays));
+      const retrying=!(e instanceof HyMTHttpError&&e.status===404&&failures>=3);
+      opts.onError(e instanceof Error?e.message:String(e),failures,e instanceof HyMTHttpError?e.logHint:null,retrying);
+      if(retrying)schedule(hymtRetryDelay(failures,delays));
     }finally{
       running=false;
       if(queued&&!stopped){queued=false;void tick();}

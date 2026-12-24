@@ -18,6 +18,7 @@ export function HyMTPanel({project,fetcher,pollMs,retryDelays}:{
   const [launchError,setLaunchError]=useState("");
   const [logHint,setLogHint]=useState<string|null>(null);
   const [failures,setFailures]=useState(0);
+  const [retrying,setRetrying]=useState(true);
   const pollerRef=useRef<PollerHandle|null>(null);
   const launcherRef=useRef<LauncherHandle|null>(null);
   const reasonId=useId();
@@ -26,11 +27,11 @@ export function HyMTPanel({project,fetcher,pollMs,retryDelays}:{
     const poller=createHyMTPoller({
       fetcher:doFetch,project,pollMs,retryDelays,
       onData:next=>{
-        setData(next);setPollError("");setFailures(0);
+        setData(next);setPollError("");setFailures(0);setRetrying(true);
         setLogHint(next.log_hint??next.status.log_hint??null);
       },
-      onError:(msg,f,serverLogHint)=>{
-        setPollError(msg);setFailures(f);
+      onError:(msg,f,serverLogHint,canRetry)=>{
+        setPollError(msg);setFailures(f);setRetrying(canRetry);
         if(serverLogHint)setLogHint(serverLogHint);
       },
     });
@@ -53,16 +54,20 @@ export function HyMTPanel({project,fetcher,pollMs,retryDelays}:{
   const refreshBtn=<Button size="small" data-testid="hymt-refresh" aria-label="刷新 Hy-MT 状态"
     disabled={busy} onClick={()=>pollerRef.current?.refreshNow()}>刷新状态</Button>;
 
-  if(!data)return <Card title="Hy-MT · 中缅双向微调" data-testid="hymt-panel" extra={<Tag>{failures>0?"退避重试中":"加载中"}</Tag>}>
+  if(!data)return <Card title="Hy-MT · 中缅双向微调" data-testid="hymt-panel" extra={<Tag>{retrying?"退避重试中":"等待配置/手动刷新"}</Tag>}>
     <Space direction="vertical" style={{width:"100%"}}>
       <div data-testid="hymt-empty">
         <Empty description={failures>0?
-          "尚未获取到 Hy-MT 计划快照（服务端配方可能尚未生成、接口未启用或服务暂不可达）；下方展示服务端详情并按有限退避继续只读轮询。":
+          retrying?
+            "尚未获取到 Hy-MT 计划快照（服务端配方可能尚未生成、接口未启用或服务暂不可达）；下方展示服务端详情并按有限退避继续只读轮询。":
+            "连续 404：未配置 Hy-MT 配方或接口未启用。只读轮询已暂停，请检查配方或服务后手动刷新；不会自动发起训练。":
           "正在加载 Hy-MT 计划快照…"}/>
       </div>
       <Space wrap>{refreshBtn}</Space>
       {pollError&&<Alert type="warning" showIcon data-testid="hymt-error" message={pollError}
-        description={"连续失败 "+failures+" 次 · 只读 GET 自动退避重试中（不自动发起训练 POST）。"+effectiveHint}/>}
+        description={retrying?
+          "连续失败 "+failures+" 次 · 只读 GET 自动退避重试中（不自动发起训练 POST）。"+effectiveHint:
+          "连续失败 "+failures+" 次 · 只读轮询已暂停，可手动刷新（不自动发起训练 POST）。"+effectiveHint}/>}
     </Space>
   </Card>;
 
@@ -116,7 +121,9 @@ export function HyMTPanel({project,fetcher,pollMs,retryDelays}:{
       {typeof s.step==="number"&&<Progress percent={Math.floor(100*s.step/p.steps)} format={()=>s.step+" / "+p.steps+" · loss "+s.loss?.toFixed(4)}/>}
       {s.role&&<span>{s.role} · {s.direction} · {s.completed} / {s.total}</span>}
       {pollError&&<Alert type="warning" showIcon data-testid="hymt-error" message={pollError}
-        description={"只读 GET 将按有限退避继续自动刷新（连续失败 "+failures+" 次，不自动重试训练 POST）。"+effectiveHint}/>}
+        description={retrying?
+          "只读 GET 将按有限退避继续自动刷新（连续失败 "+failures+" 次，不自动重试训练 POST）。"+effectiveHint:
+          "连续失败 "+failures+" 次 · 只读轮询已暂停，可手动刷新（不自动重试训练 POST）。"+effectiveHint}/>}
       {launchError&&<Alert type="error" showIcon data-testid="hymt-launch-error" message={launchError}
         description={"训练启动 POST 失败（不会自动重试 POST；已重置忙碌状态并刷新只读状态）。日志线索："+effectiveHint}/>}
       {(statusMessage||s.log_hint)&&<Alert type="error" showIcon data-testid="hymt-status-error"
