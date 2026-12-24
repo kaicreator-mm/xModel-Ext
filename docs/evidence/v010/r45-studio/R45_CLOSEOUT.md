@@ -5,17 +5,17 @@ Tracking: #88 / PR #90. Scope: implementation and engineering validation only; n
 ## Exact implementation subject
 
 - Baseline: `6121bd27d1dc70e9aea483ebf9f789943ead8ca7`.
-- Implementation HEAD: `5845011a97f04bf654db433540faca71f37bc5bf`.
-- Tree: `f11861f80a4a95cba741d26d0dee5d9151a647b9`.
+- Implementation HEAD: `9bf5c38c7ab3a4f13a0d6e35791d048c2831fe63`.
+- Tree: `95bf441136c5cd8c9d0c05bf561b8c493db7ef92`.
 - Target: `version/v0.1.0`; task branch `task/xModel-Ext-i88-k3`.
-- Commits: `31e56ea`, `271dd82`, `632d710`, `091aab5`, `901d8d8`, `a7e6aa2`, `8150b06`, `309dee8`, `02fa7f8`, `485757d`, `5845011`.
+- Commits: `31e56ea`, `271dd82`, `632d710`, `091aab5`, `901d8d8`, `a7e6aa2`, `8150b06`, `309dee8`, `02fa7f8`, `485757d`, `5845011`, `9bf5c38`.
 - Product Freeze #1/7728788304 is unchanged. Six-direction work is isolated engineering only.
 
 ## Final validation tuple at the implementation HEAD
 
 - Linux x86_64, V100 worker CPU-only (`CUDA_VISIBLE_DEVICES=""`), Python 3.13.18, Torch 2.10.0+cu126, Transformers 5.24.1, datasets 5.2.0, sacrebleu 2.6.0.
-- Explicit `tests/run_full_suite.py`: **80 files / 571 tests, 571 PASS, 0 failures, 0 errors, 0 skipped**.
-- Linux log SHA256: `f36d6a2b93fa235a5e086a284588bf03ebe6f00a3d6dafe946db17082c64eef7`.
+- Explicit `tests/run_full_suite.py`: **80 files / 573 tests, 573 PASS, 0 failures, 0 errors, 0 skipped**.
+- Linux log SHA256: `c986e6812fe73452f91a283846b94d1aca34a639346ca52def5303222b0f0c07`.
 - V100 Node 22.22.1 / pnpm 10.34.5: **90/90 UI PASS**; `tsc --noEmit` and Vite production build PASS. Existing AntD/chunk warnings only.
 - Windows development tuple: full-suite platform limitation is limited to the four native `x86` quantization tests on a runtime exposing only `onednn`; the Linux tuple executes the complete suite. No test was skipped or weakened.
 - Earlier failed attempts remain evidence: baseline CRLF/source-hash failures, Windows fsync error, missing native dependencies, Linux child import failures, structured-gate false positive, supervisor integration defects, DF13 scheduling defects, browser refresh confirmation defect, and transient Windows checkpoint rename failures. Each was fixed with regressions rather than hidden by retries.
@@ -76,4 +76,4 @@ Production build + same-origin FastAPI + Chromium 151.0.7922.34:
 
 ## Review and release boundary
 
-Required independent review on the exact PR HEAD is pending for T02A, T06A, T03A, T03B, T04A and T07A. Recommended review will also be recorded, not self-approved. No release, production deployment, model replacement or full 13/13 completion is claimed.
+Independent required review at `a768742` accepted all required nodes in scoped form; its two P2 findings were repaired and independently re-reviewed at `9bf5c38` with no new findings. T02A, T06A, T03A and T04A are `ACCEPT_SCOPED_ENGINEERING`; T03B and T07A remain blocked by their actual dependencies; T05B/T07B remain blocked. Recommended-scope review is consistent with that disposition, not self-approval. No release, production deployment, model replacement or full 13/13 completion is claimed. Z01 remains IN_PROGRESS until merge/readback and the Issue ledger update.
