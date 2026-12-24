@@ -904,14 +904,71 @@ export function parseRunPlanPreflight(x:unknown,input?:{kind?:string;overrides?:
   if(projectId&&(r.project_id!==projectId||hasForeignProjectRef(r.bindings,projectId)))
     throw Error("运行预检跨项目引用被拒绝");
   if(input?.kind&&r.run_kind!==input.kind)throw Error("运行预检 run_kind 与请求不符");
-  const params=(r.plan_summary as Record<string,unknown>).parameters;
-  if(input?.overrides&&obj(params)){
-    for(const [k,v] of Object.entries(input.overrides)){
-      if(!(k in params)||!sameJson(params[k],v))
+  const summary=r.plan_summary as Record<string,unknown>;
+  const params=summary.parameters;
+  const consumed=summary.consumed_overrides;
+  if(consumed!==undefined&&!obj(consumed))
+    throw Error("运行预检 plan_summary.consumed_overrides 格式无效（必须为服务端实际消费参数对象）");
+  const requested=input?.overrides&&obj(input.overrides)?input.overrides:undefined;
+  const hasOwn=(o:Record<string,unknown>,k:string)=>Object.prototype.hasOwnProperty.call(o,k);
+  if(r.run_kind==="df13"){
+    if(!obj(consumed))
+      throw Error("运行预检缺少 plan_summary.consumed_overrides（DF13 必须核对服务端实际消费参数，拒绝跳过覆盖核验）");
+    for(const [k,v] of Object.entries(requested??{})){
+      if(!hasOwn(consumed,k)||!sameJson(consumed[k],v))
+        throw Error("运行预检 plan_summary.consumed_overrides 未消费当前参数覆盖："+k+"（拒绝过期或错配摘要）");
+    }
+    // Anti-echo consistency: consumed values must agree with canonical RunSpec/summary/binding fields.
+    const bindings=r.bindings as Record<string,unknown>;
+    if(consumed.dtype!==undefined){
+      if(summary.dtype!=null&&!sameJson(consumed.dtype,summary.dtype))
+        throw Error("运行预检 consumed_overrides.dtype 与 plan_summary.dtype 不一致（疑似伪造回显）");
+      if(bindings.dtype!=null&&!sameJson(consumed.dtype,bindings.dtype))
+        throw Error("运行预检 consumed_overrides.dtype 与 bindings.dtype 不一致（疑似伪造回显）");
+    }
+    if(obj(params)){
+      for(const [k,v] of Object.entries(params)){
+        if(hasOwn(consumed,k)&&!sameJson(consumed[k],v))
+          throw Error("运行预检 consumed_overrides."+k+" 与 plan_summary.parameters 不一致（疑似伪造回显）");
+      }
+    }
+    for(const k of ["row_budget","max_new_tokens"]){
+      if(summary[k]!=null&&hasOwn(consumed,k)&&!sameJson(consumed[k],summary[k]))
+        throw Error("运行预检 consumed_overrides."+k+" 与 plan_summary."+k+" 不一致（疑似伪造回显）");
+    }
+    if(consumed.namespace_id!==undefined&&summary.namespace!=null&&!sameJson(consumed.namespace_id,summary.namespace))
+      throw Error("运行预检 consumed_overrides.namespace_id 与 plan_summary.namespace 不一致（疑似伪造回显）");
+    const route=typeof summary.route==="string"?summary.route:typeof bindings.route==="string"?bindings.route:null;
+    const routeDtype:Record<string,string>={"trl-peft-cuda-fp32-v1":"float32","trl-peft-cuda-fp16-v1":"float16","trl-peft-cuda-bf16-v1":"bfloat16"};
+    if(route&&routeDtype[route]&&consumed.dtype!==undefined&&consumed.dtype!==routeDtype[route])
+      throw Error("运行预检 consumed_overrides.dtype 与训练路线 "+route+" 不一致（拒绝错配回显）");
+  }else if(requested&&Object.keys(requested).length>0){
+    // Backward-compatible fixture receipts predate consumed_overrides and bind parameters.
+    if(!obj(params))throw Error("运行预检 plan_summary.parameters 缺失或无效，无法核验当前参数覆盖");
+    for(const [k,v] of Object.entries(requested)){
+      if(!hasOwn(params,k)||!sameJson(params[k],v))
         throw Error("运行预检 plan_summary 未消费当前参数覆盖："+k+"（拒绝过期或错配摘要）");
     }
   }
   return {...r,field_errors:fieldErrors} as unknown as RunPlanPreflight;
+}
+export interface RunEffectiveParameters{
+  route:string|null;dtype:string|null;row_budget:number|null;max_steps:number|null;max_new_tokens:number|null;
+}
+export function effectiveRunParameters(p:{plan_summary:Record<string,unknown>;bindings?:Record<string,unknown>}):RunEffectiveParameters{
+  const s=p.plan_summary??{};
+  const consumed=obj(s.consumed_overrides)?s.consumed_overrides:{};
+  const params=obj(s.parameters)?s.parameters:{};
+  const b=p.bindings??{};
+  const pickStr=(...vals:unknown[])=>{for(const v of vals)if(str(v))return v as string;return null;};
+  const pickNum=(...vals:unknown[])=>{for(const v of vals)if(typeof v==="number"&&Number.isFinite(v))return v;return null;};
+  return {
+    route:pickStr(consumed.route,s.route,b.route),
+    dtype:pickStr(consumed.dtype,s.dtype,params.dtype,b.dtype),
+    row_budget:pickNum(consumed.row_budget,params.row_budget,s.row_budget),
+    max_steps:pickNum(consumed.max_steps,params.max_steps,s.max_steps),
+    max_new_tokens:pickNum(consumed.max_new_tokens,params.max_new_tokens,s.max_new_tokens),
+  };
 }
 export function parseArtifactReload(x:unknown,opts?:{assetId?:string;expectedArtifactDigest?:string;mode?:"new_process"|"in_process"}):ArtifactReloadResult{
   const r=record(x);
@@ -1459,5 +1516,146 @@ export function factoryClient(fetcher:typeof fetch=fetch):FactoryClient{
     experiences:async(project,method,outcome)=>parseFactoryExperiences(await request(base(project)+"/experience"+
       (method||outcome?"?"+[method?"method="+enc(method):"",outcome?"outcome="+enc(outcome):""].filter(Boolean).join("&"):""))),
     cancel:async runId=>runRow(await request("/runs/"+enc(runId)+"/cancel",{}))
+  };
+}
+
+// Hy-MT opt-in recipe status/launch helpers: bounded-backoff read-only GET polling,
+// server detail/log hints surfaced, and single-shot POST (never auto-retried).
+export type HyMTMetric = {corpus:number;sentence:number;empty:number;truncated:number};
+export type HyMTScores = Record<string,Record<string,HyMTMetric>>;
+export interface HyMTSnapshot {
+  plan:{plan_id:string;profile:string;route:string;scope:string;minimum_free_gib:number;
+    model_digest:string;parameters:{steps:number;rank:number;alpha:number;targets:string;
+      accumulation:number;lr:number;seed:number};counts:Record<string,Record<string,number>>};
+  status:{state:string;step?:number;loss?:number;role?:string;direction?:string;
+    completed?:number;total?:number;error?:string;detail?:string;error_detail?:string;log_hint?:string;
+    result?:{M0:HyMTScores;M1:HyMTScores;delta:HyMTScores;
+      training:{adapter_digest:string;supervised_tokens:number}}};
+  log_hint?:string;detail?:string;
+}
+export const HYMT_POLL_INTERVAL_MS=4000;
+export const HYMT_RETRY_DELAYS_MS:readonly number[]=[1000,2000,4000,8000,15000];
+export const HYMT_TERMINAL_STATES:readonly string[]=["COMPLETE","FAILED","INTERRUPTED"];
+
+export function hymtRetryDelay(consecutiveFailures:number,delays:readonly number[]=HYMT_RETRY_DELAYS_MS):number{
+  const list=delays.length?delays:HYMT_RETRY_DELAYS_MS;
+  const idx=Math.min(Math.max(0,Math.floor(consecutiveFailures)-1),list.length-1);
+  const d=list[idx];
+  return typeof d==="number"&&Number.isFinite(d)&&d>=0?d:list[list.length-1]!;
+}
+export class HyMTHttpError extends Error{
+  readonly status:number;readonly logHint:string|null;
+  constructor(message:string,status:number,logHint:string|null=null){super(message);this.name="HyMTHttpError";this.status=status;this.logHint=logHint;}
+}
+export function hyMTLogHint(project:string,serverHint?:unknown,planId?:string):string{
+  if(typeof serverHint==="string"&&serverHint.trim())return serverHint;
+  const rel="hymt/"+project+"/"+(typeof planId==="string"&&planId.trim()?planId:"<plan_id>")+".log";
+  return "服务端日志线索：状态目录下 "+rel+"（worker stdout/stderr 完整错误）及 API 服务端日志";
+}
+export async function readHyMTHttpError(res:Response):Promise<{message:string;logHint:string|null}>{
+  const raw=await res.text().catch(()=>"");
+  let body:unknown=null;
+  try{body=raw?JSON.parse(raw):null;}catch{body=null;}
+  let detail="";
+  if(obj(body)){
+    if(typeof body.detail==="string"&&body.detail.trim())detail=body.detail;
+    else if(body.detail!==undefined&&body.detail!==null)detail=JSON.stringify(body.detail);
+    else if(typeof body.error==="string"&&body.error.trim())detail=body.error;
+    if(Array.isArray(body.field_errors)&&body.field_errors.length){
+      const parts=body.field_errors.map(e=>obj(e)?(str(e.field)?e.field+": ":"")+(typeof e.reason==="string"?e.reason:typeof e.msg==="string"?e.msg:""):"").filter(Boolean);
+      if(parts.length)detail+=(detail?"；":"")+parts.join("；");
+    }
+  }
+  if(!detail){const t=raw.trim();detail=t?(t.length<=400?t:t.slice(0,400)+"…"):(res.statusText||"无服务端详情");}
+  const logHint=obj(body)?(typeof body.log_hint==="string"&&body.log_hint.trim()?body.log_hint:typeof body.log_path==="string"&&body.log_path.trim()?body.log_path:null):null;
+  return {message:"HTTP "+res.status+"："+detail,logHint};
+}
+export function parseHyMTSnapshot(x:unknown):HyMTSnapshot{
+  if(!obj(x)||!obj(x.plan)||!str(x.plan.plan_id)||typeof x.plan.profile!=="string"||
+     typeof x.plan.route!=="string"||typeof x.plan.scope!=="string"||typeof x.plan.model_digest!=="string"||
+     !obj(x.plan.parameters)||!obj(x.plan.counts)||!obj(x.status)||!str(x.status.state))
+    throw Error("Hy-MT 快照格式无效（缺少 plan.plan_id 或 status.state 等必需字段）");
+  return x as unknown as HyMTSnapshot;
+}
+export async function fetchHyMTSnapshot(fetcher:typeof fetch,project:string,signal?:AbortSignal):Promise<HyMTSnapshot>{
+  const res=await fetcher("/api/v1/projects/"+enc(project)+"/hymt",
+    {method:"GET",cache:"no-store",headers:{Accept:"application/json"},...(signal?{signal}:{})});
+  if(!res.ok){const {message,logHint}=await readHyMTHttpError(res);throw new HyMTHttpError(message,res.status,logHint);}
+  let json:unknown;
+  try{json=await res.json();}catch{throw Error("Hy-MT 快照响应不是有效 JSON（HTTP "+res.status+"）");}
+  return parseHyMTSnapshot(json);
+}
+export async function launchHyMTTraining(fetcher:typeof fetch,project:string,planId:string):Promise<void>{
+  const res=await fetcher("/api/v1/projects/"+enc(project)+"/hymt",
+    {method:"POST",headers:{Accept:"application/json","Content-Type":"application/json"},
+      body:JSON.stringify({plan_id:planId,approve_gpu:true})});
+  if(!res.ok){const {message,logHint}=await readHyMTHttpError(res);throw new HyMTHttpError(message,res.status,logHint);}
+}
+export function createHyMTLauncher(opts:{
+  fetcher:typeof fetch;project:string;
+  onBusy:(busy:boolean)=>void;onError:(message:string,logHint:string|null)=>void;refresh:()=>void;
+}):{isBusy:()=>boolean;launch:(planId:string)=>Promise<boolean>}{
+  let busy=false;
+  return {
+    isBusy:()=>busy,
+    launch:async planId=>{
+      if(busy||!str(planId))return false;
+      busy=true;
+      opts.onBusy(true);
+      opts.onError("",null);
+      try{
+        await launchHyMTTraining(opts.fetcher,opts.project,planId);
+        return true;
+      }catch(e){
+        opts.onError(e instanceof Error?e.message:String(e),e instanceof HyMTHttpError?e.logHint:null);
+        return false;
+      }finally{
+        busy=false;
+        opts.onBusy(false);
+        opts.refresh();
+      }
+    },
+  };
+}
+export interface HyMTPollerOptions{
+  fetcher:typeof fetch;project:string;
+  onData:(snap:HyMTSnapshot)=>void;
+  onError:(message:string,failures:number,logHint:string|null)=>void;
+  pollMs?:number;retryDelays?:readonly number[];
+  setTimer?:(cb:()=>void,ms:number)=>unknown;clearTimer?:(handle:unknown)=>void;
+}
+export function createHyMTPoller(opts:HyMTPollerOptions):{start:()=>void;refreshNow:()=>void;stop:()=>void}{
+  const pollMs=opts.pollMs&&opts.pollMs>0?opts.pollMs:HYMT_POLL_INTERVAL_MS;
+  const delays=opts.retryDelays&&opts.retryDelays.length?opts.retryDelays:HYMT_RETRY_DELAYS_MS;
+  const setT=opts.setTimer??((cb:()=>void,ms:number)=>setTimeout(cb,ms));
+  const clearT=opts.clearTimer??((h:unknown)=>clearTimeout(h as ReturnType<typeof setTimeout>));
+  let stopped=false,started=false,running=false,queued=false,failures=0;
+  let timer:unknown=null;
+  const cancelTimer=()=>{if(timer!==null){clearT(timer);timer=null;}};
+  const schedule=(ms:number)=>{if(stopped)return;cancelTimer();timer=setT(()=>{timer=null;void tick();},ms);};
+  async function tick():Promise<void>{
+    if(stopped)return;
+    if(running){queued=true;return;}
+    cancelTimer();
+    running=true;
+    try{
+      const snap=await fetchHyMTSnapshot(opts.fetcher,opts.project);
+      if(stopped)return;
+      failures=0;opts.onData(snap);
+      if(!HYMT_TERMINAL_STATES.includes(snap.status.state))schedule(pollMs);
+    }catch(e){
+      if(stopped)return;
+      failures+=1;
+      opts.onError(e instanceof Error?e.message:String(e),failures,e instanceof HyMTHttpError?e.logHint:null);
+      schedule(hymtRetryDelay(failures,delays));
+    }finally{
+      running=false;
+      if(queued&&!stopped){queued=false;void tick();}
+    }
+  }
+  return {
+    start(){if(started||stopped)return;started=true;void tick();},
+    refreshNow(){if(stopped)return;failures=0;cancelTimer();void tick();},
+    stop(){stopped=true;cancelTimer();},
   };
 }

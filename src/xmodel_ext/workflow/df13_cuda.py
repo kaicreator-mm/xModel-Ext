@@ -7,13 +7,16 @@ supervised-token totals exact. Nothing here allocates or touches a device at
 import; the caller owns admission and explicit approval.
 """
 from pathlib import Path
+import csv
 import importlib.metadata as importlib_metadata
 import importlib.util
 import json
 from math import isfinite
+import os
 import platform
 import re
 import shutil
+import subprocess
 import time
 
 from ..contracts import ExportReceipt, TrainingReceipt, canonical, digest, require, record_identity
@@ -25,18 +28,36 @@ CAPABILITY = {"float32": (7, 0), "float16": (7, 0), "bfloat16": (8, 0)}
 
 
 def peek_cuda():
-    """Observe the actual device; observation is not admission."""
+    """Observe through a short-lived driver probe, without a caller CUDA context."""
     import torch
     require(torch.cuda.is_available(), "CUDA required")
-    props = torch.cuda.get_device_properties(0)
-    free_memory = None
-    try:
-        free_memory = int(torch.cuda.mem_get_info(0)[0])
-    except Exception:
-        free_memory = None
-    return {"name": props.name, "capability": [props.major, props.minor],
-            "total_memory_bytes": int(props.total_memory), "free_memory_bytes": free_memory,
-            "device_count": torch.cuda.device_count(),
+    output = subprocess.check_output(
+        ["nvidia-smi", "--query-gpu=index,uuid,name,compute_cap,memory.total,memory.free",
+         "--format=csv,noheader,nounits"], text=True, timeout=10)
+    devices = []
+    for row in csv.reader(output.splitlines()):
+        require(len(row) == 6, "invalid nvidia-smi device row")
+        index, uuid, name, capability, total, free = (part.strip() for part in row)
+        major, minor = capability.split(".", 1)
+        devices.append({"index": int(index), "uuid": uuid, "name": name,
+                        "capability": [int(major), int(minor)],
+                        "total_memory_bytes": int(total) * 1024**2,
+                        "free_memory_bytes": int(free) * 1024**2})
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    if visible:
+        selectors = [part.strip() for part in visible.split(",") if part.strip()]
+        if all(part.isdigit() for part in selectors):
+            indexes = {int(part) for part in selectors}
+            devices = [device for device in devices if device["index"] in indexes]
+        else:
+            uuids = set(selectors)
+            devices = [device for device in devices if device["uuid"] in uuids]
+    require(devices and len(devices) == torch.cuda.device_count(), "CUDA device observation mismatch")
+    first = devices[0]
+    return {"name": first["name"], "capability": first["capability"],
+            "total_memory_bytes": first["total_memory_bytes"],
+            "free_memory_bytes": first["free_memory_bytes"],
+            "device_count": len(devices),
             "torch_version": torch.__version__, "cuda_version": torch.version.cuda}
 
 

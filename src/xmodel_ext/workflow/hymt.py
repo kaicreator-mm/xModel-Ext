@@ -136,13 +136,18 @@ def encode(tok, row, limit, train):
     require(0 < len(prompt) <= limit, "prompt length exceeded")
     if not train:
         return prompt
-    messages.append(dict(role="assistant", content=row["target"]))
+    messages.append(dict(role="assistant", content=""))
+    empty = render(False)
+    messages[-1]["content"] = row["target"]
     ids = render(False)
     n = len(prompt)
-    require(ids[:n] == prompt and tok.eos_token_id in ids[n:], "chat template prefix/EOS mismatch")
-    end = ids.index(tok.eos_token_id, n)
+    require(empty[:n] == prompt and tok.eos_token_id in empty[n:], "chat template prefix/EOS mismatch")
+    suffix = empty[n:]
+    require(ids[:n] == prompt and len(ids) >= n + len(suffix) and ids[-len(suffix):] == suffix,
+            "chat template suffix mismatch")
+    end = len(ids) - len(suffix) + suffix.index(tok.eos_token_id)
     require(end > n and end + 1 <= limit, "empty target or sequence too long")
-    require(not tok.decode(ids[end+1:], skip_special_tokens=False).strip(), "unexpected tokens after EOS")
+    require(tok.eos_token_id not in ids[n:end], "early EOS in target")
     return ids[:end+1], [-100]*n + ids[n:end+1]
 
 

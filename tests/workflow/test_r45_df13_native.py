@@ -1129,6 +1129,36 @@ class EnvironmentSnapshotCrosscheckTests(NativeTestBase):
                                          run_id="x", plan_id="9" * 64, dtype="float16")
         self.assertFalse((self.root / "never-cuda-b").exists())
 
+    def test_nvidia_smi_peek_avoids_caller_cuda_context(self):
+        with patch.object(torch.cuda, "is_available", return_value=True), \
+             patch.object(torch.cuda, "device_count", return_value=1), \
+             patch.object(torch.cuda, "get_device_properties",
+                          side_effect=AssertionError("must not create a caller CUDA context")), \
+             patch.object(df13_cuda.subprocess, "check_output",
+                          return_value="0, GPU-UUID, Tesla V100, 7.0, 16384, 16000\n") as probe, \
+             patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": "GPU-UUID"}):
+            got = df13_cuda.peek_cuda()
+        self.assertEqual(got["name"], "Tesla V100")
+        self.assertEqual(got["capability"], [7, 0])
+        self.assertEqual(got["total_memory_bytes"], 16 * 1024**3)
+        self.assertEqual(got["free_memory_bytes"], 16000 * 1024**2)
+        self.assertEqual(got["device_count"], 1)
+        self.assertIn("compute_cap", probe.call_args.args[0][1])
+
+    def test_gpu_slot_only_allows_current_worker_and_rejects_parent_or_external(self):
+        from xmodel_ext.contracts.legacy import ContractError
+        from xmodel_ext.workflow import gpu_slot
+        with patch("xmodel_ext.workflow.df13_cuda.peek_cuda", return_value=dict(self.V100_SNAP)), \
+             patch.object(gpu_slot, "pressure"), patch("filelock.FileLock"):
+            with patch.object(gpu_slot.subprocess, "check_output", return_value=f"{os.getpid()}\n"):
+                with gpu_slot.slot(0) as gpu:
+                    self.assertEqual(gpu["capability"], [7, 0])
+            for occupied in (os.getppid(), 999999):
+                with patch.object(gpu_slot.subprocess, "check_output", return_value=f"{occupied}\n"):
+                    with self.assertRaises(ContractError):
+                        with gpu_slot.slot(0):
+                            pass
+
 
 class CliDryRunAndWorkerTests(NativeTestBase):
     def common_args(self, student, pilot, out, extra=()):

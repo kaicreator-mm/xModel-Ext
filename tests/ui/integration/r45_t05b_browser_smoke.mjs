@@ -92,8 +92,10 @@ const step = async (name, data = {}) => {
 };
 
 async function selectOption(ariaLabel, optionText) {
-  const cb = page.getByRole("combobox", {name: ariaLabel, exact: true});
-  await cb.click();
+  const cb = page.getByRole("combobox", {name: ariaLabel, exact: true}).first();
+  // AntD Select intercepts pointer events on inner input; click the selector container.
+  const selector = page.locator(".ant-select").filter({has: cb}).first().locator(".ant-select-selector").first();
+  await selector.click();
   const opt = page.locator(".ant-select-item-option").filter({hasText: optionText});
   await opt.first().waitFor({state: "visible", timeout: 20000});
   await opt.first().click();
@@ -515,7 +517,14 @@ try {
     await selectOption("候选运行类型", "df13（DF13 匹配臂候选）");
     await page.getByLabel("候选学生模型目录", {exact: true}).fill(info.student_dir);
     await page.getByLabel("候选 pilot 数据目录", {exact: true}).fill(info.pilot_dir);
-    if (flags.overrides) await page.getByLabel("候选附加覆盖 JSON", {exact: true}).fill(flags.overrides);
+    if (flags.overrides) {
+      const overridesInput = page.getByLabel("候选附加覆盖 JSON", {exact: true});
+      const details = page.locator("details").filter({has: overridesInput}).first();
+      const isOpen = await details.evaluate(el => Boolean(el.open)).catch(() => false);
+      if (!isOpen) await details.locator("summary").first().click();
+      await overridesInput.waitFor({state: "visible", timeout: 20000});
+      await overridesInput.fill(flags.overrides);
+    }
     await page.getByText("候选命名空间固定为 engineering_fixture", {exact: false}).first().waitFor();
 
     const baseSnapshot = () => readdirSync(info.student_dir).sort().map(n => [n, statSync(join(info.student_dir, n)).size]);

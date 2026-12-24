@@ -3154,6 +3154,10 @@ def _run_plan_preflight(service, project_id, kind="fixture", template_id="teache
             dtype=ctx["dtype"], route=ctx["route"], environment=environment,
             output_dir=str(service.root), path_guard=guard, namespace=ctx["plan"].namespace,
             expected_plan_digest=expected_plan_digest)
+        consumed = {key: (ctx["max_new_tokens"] if key == "max_new_tokens" else
+                          ctx["dtype"] if key == "dtype" else ctx["build_kwargs"][key])
+                    for key in _DF13_OVERRIDE_DEFAULTS}
+        receipt["plan_summary"]["consumed_overrides"] = _jsonable(consumed)
         receipt = _finalize_preflight_digest(receipt)
         binding = {
             "kind": "df13", "plan_digest": ctx["plan"].identity, "build_kwargs": ctx["build_kwargs"],
