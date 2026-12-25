@@ -217,6 +217,13 @@ class SourceSpec:
         return normalize_source(value)
 
 
+def _remote_revision(segments):
+    """Split refs/... revisions from the optional file path in a repository URL."""
+    if len(segments) >= 4 and segments[1] == "refs":
+        return "/".join(segments[1:4])
+    return segments[1]
+
+
 def _parse_remote_url(text, kind_hint):
     parts = urlsplit(text)
     require(parts.scheme.lower() in ("http", "https"), "only http(s) remote URLs supported")
@@ -243,7 +250,7 @@ def _parse_remote_url(text, kind_hint):
         if rem:
             require(rem[0] in ("tree", "resolve", "blob", "raw"), "unsupported HF URL subpath")
             require(len(rem) >= 2, "missing revision in HF URL")
-            url_rev = "/".join(rem[1:]) if rem[0] == "tree" else rem[1]
+            url_rev = _remote_revision(rem)
     else:
         require(len(segs) >= 2 and segs[0] not in ("topics", "features", "orgs", "settings", "marketplace"),
                 "expected GitHub repository URL")
@@ -254,7 +261,7 @@ def _parse_remote_url(text, kind_hint):
         if rem:
             if rem[0] in ("tree", "commit", "commits", "blob", "raw"):
                 require(len(rem) >= 2, "missing revision in GitHub URL")
-                url_rev = rem[1]
+                url_rev = _remote_revision(rem)
             elif rem[0] == "releases" and len(rem) >= 3 and rem[1] == "tag":
                 url_rev = rem[2]
             else:

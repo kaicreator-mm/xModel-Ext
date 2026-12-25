@@ -883,8 +883,12 @@ def inspect_model_import(path,*,allowed_root=None,license_name=None,license_sour
     else:
         if not any(x.endswith(".gguf") for x in weight_names):warnings.add("CONFIG_MISSING")
 
-    if config.get("auto_map"):warnings.add("REMOTE_CODE_DECLARED")
-    if any(f["path"].endswith(".py") for f in files):warnings.add("CODE_FILE_PRESENT")
+    if config.get("auto_map"):
+        warnings.add("REMOTE_CODE_DECLARED")
+        errors.add("REMOTE_CODE_DECLARED")
+    if any(f["path"].endswith(".py") for f in files):
+        warnings.add("CODE_FILE_PRESENT")
+        errors.add("CODE_FILE_PRESENT")
     if any(n.endswith((".pt",".pth",".pkl")) for n in os.listdir(root)):
         warnings.add("UNSUPPORTED_PICKLE_ARTIFACT_IGNORED")
 

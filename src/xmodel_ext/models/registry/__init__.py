@@ -642,14 +642,19 @@ class ModelImportRegistry:
         prov = provider if provider is not None else self.provider
 
         if spec.kind == "github":
-            return self._preview_github(spec, project_id, override_path, selection, license,
+            result = self._preview_github(spec, project_id, override_path, selection, license,
                                         artifact_kind, approved_roots, persist)
-        if spec.kind == "huggingface":
-            return self._preview_hf(spec, project_id, override_path, selection, license,
+        elif spec.kind == "huggingface":
+            result = self._preview_hf(spec, project_id, override_path, selection, license,
                                     artifact_kind, approved_roots, prov, cache_roots,
                                     remote_cache_roots, persist)
-        return self._preview_local(spec, project_id, override_path, staging_dir is not None,
-                                   selection, license, artifact_kind, approved_roots, persist)
+        else:
+            result = self._preview_local(spec, project_id, override_path, staging_dir is not None,
+                                       selection, license, artifact_kind, approved_roots, persist)
+        allowed = (self.approved_roots if approved_roots is None else tuple(
+            Path(p).expanduser().resolve() for p in approved_roots))
+        result.context["approved_roots"] = [str(p) for p in allowed]
+        return result
 
     def _preview_github(self, spec, project_id, override_path, selection, license,
                         artifact_kind, approved_roots, persist):
@@ -687,6 +692,34 @@ class ModelImportRegistry:
 
     def _preview_hf(self, spec, project_id, override_path, selection, license,
                     artifact_kind, approved_roots, provider, cache_roots, remote_cache_roots, persist):
+        if override_path is not None:
+            local_dir = Path(override_path).expanduser().resolve(strict=True)
+            require(local_dir.is_dir(), "HF scan path must be a directory")
+            self._check_approved(local_dir, approved_roots)
+            repo_root, snapshot_commit = _hf_snapshot_layout(local_dir)
+            requested_commit = spec.revision.lower() if spec.revision and HEX40.fullmatch(spec.revision) else None
+            if requested_commit and snapshot_commit and requested_commit != snapshot_commit:
+                raise ModelImportConflict("HF scan path commit differs from requested revision")
+            target_commit = requested_commit or snapshot_commit
+            from ..inspector import inspect_model_import
+            rep = inspect_model_import(
+                local_dir, allowed_root=repo_root or local_dir, license_name=license,
+                license_source="CALLER_DECLARED" if license else None, selection=selection,
+                artifact_kind=artifact_kind)
+            if target_commit is None:
+                rep = dict(rep, errors=sorted(set(rep["errors"]) | {"EXACT_REVISION_REQUIRED"}), usable=False)
+            ctx = {"resolved_path": str(local_dir), "scanned": True,
+                   "cache_repo_root": str(repo_root) if repo_root is not None else None,
+                   "moving_ref": False, "ref_name": None, "license_arg": license,
+                   "license_source_arg": "CALLER_DECLARED" if license else None,
+                   "expected_remote_files": None, "extra_warnings": []}
+            usable = rep["usable"]
+            return self._make_preview(
+                spec, project_id, rep, source_kind_label="HF_CACHE" if repo_root else "HF_LOCAL_SCAN",
+                commit_sha=target_commit, revision_locked=target_commit, clue_only=False, usable=usable,
+                state="PREVIEW_READY" if usable else "PREVIEW_BLOCKED",
+                availability="LOCAL_FILES_VERIFIED" if usable else "INCOMPLETE_OR_UNUSABLE",
+                context=ctx, persist=persist)
         search_caches = self._cache_search_plan(cache_roots, remote_cache_roots)
         meta = _query_hf_metadata(provider, spec.locator, spec.revision) if provider is not None else None
         meta_commit = meta["commit"] if meta else None
@@ -967,7 +1000,7 @@ class ModelImportRegistry:
         if not resolved or not Path(resolved).is_dir():
             raise ModelImportConflict("model source directory is missing since preview; re-preview required")
         local_dir = Path(resolved).resolve()
-        self._check_approved(local_dir)
+        self._check_approved(local_dir, ctx.get("approved_roots"))
         allowed_root = ctx.get("cache_repo_root") or str(local_dir)
         from ..inspector import inspect_model_import
         live = inspect_model_import(
