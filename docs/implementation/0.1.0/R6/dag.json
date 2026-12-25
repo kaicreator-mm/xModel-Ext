@@ -1,0 +1,778 @@
+{
+  "schema": "xmodel.r6.planning.v1",
+  "issue": 106,
+  "base": "b6284cb2f256845c89157672deaf5297f89455cb",
+  "delivery": "single",
+  "autostart": false,
+  "status": "L3_CANDIDATE",
+  "waves": [
+    [
+      "01A"
+    ],
+    [
+      "01B"
+    ],
+    [
+      "01C",
+      "02A"
+    ],
+    [
+      "01D",
+      "02B",
+      "03A",
+      "07A"
+    ],
+    [
+      "03B",
+      "03C",
+      "04A",
+      "07B"
+    ],
+    [
+      "04B",
+      "04C"
+    ],
+    [
+      "05A"
+    ],
+    [
+      "05B"
+    ],
+    [
+      "03D",
+      "05C"
+    ],
+    [
+      "06A",
+      "10A"
+    ],
+    [
+      "06B",
+      "06C",
+      "06F",
+      "09A"
+    ],
+    [
+      "06D",
+      "06E",
+      "07C",
+      "08A",
+      "10D"
+    ],
+    [
+      "08B",
+      "09B"
+    ],
+    [
+      "09C"
+    ],
+    [
+      "10B"
+    ],
+    [
+      "10C"
+    ]
+  ],
+  "nodes": [
+    {
+      "id": "01A",
+      "group": 1,
+      "title": "基线整合清单",
+      "depends_on": [],
+      "resource": "CPU",
+      "review": "recommended",
+      "paths": [
+        "docs/implementation"
+      ],
+      "tests": "开放、已合、漂移三种情况",
+      "contract": "refs→SourceMap",
+      "implementation": "核实 #93→#97 父链与 #105 预览，逐项给出等价实现、冲突、迁移、回退；#98/#104 只取研究输入",
+      "failure": "不覆盖本地修改或整体搬入旧脚本",
+      "evidence": "源树、旧库与差异表"
+    },
+    {
+      "id": "01B",
+      "group": 1,
+      "title": "目标和版本存储",
+      "depends_on": [
+        "01A"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/contracts/studio.py",
+        "src/xmodel_ext/workflow/state.py"
+      ],
+      "tests": "旧库双次升级、跨项目、事务失败",
+      "contract": "Project+Objective→Revision",
+      "implementation": "加侧表、索引、不可变引用；目标含语言、领域、部署、质量优先级、对照；保留旧 ID 和未知字段",
+      "failure": "失败回滚并用旧程序重开备份",
+      "evidence": "行数和摘要对照"
+    },
+    {
+      "id": "01C",
+      "group": 1,
+      "title": "工作台外壳与 Element",
+      "depends_on": [
+        "01B"
+      ],
+      "resource": "WEB",
+      "review": "recommended",
+      "paths": [
+        "apps/web/src/App.tsx",
+        "apps/web/src/ToolWorkspace.tsx",
+        "apps/web/src/elements"
+      ],
+      "tests": "空配置、深链、窄屏、重复挂卸",
+      "contract": "project+route→view",
+      "implementation": "接入 de-ui List/Chat/Dag，首页、五入口、项目切换、目标编辑、设置与旧路由迁移",
+      "failure": "组件失败保留只读入口，卸载释放订阅",
+      "evidence": "双宽度截图、焦点和依赖来源"
+    },
+    {
+      "id": "02A",
+      "group": 2,
+      "title": "模型导入",
+      "depends_on": [
+        "01B"
+      ],
+      "resource": "IO",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/models/registry",
+        "src/xmodel_ext/models/inspector.py",
+        "src/xmodel_ext/data/sources.py"
+      ],
+      "tests": "HF ID 与 URL 归一、GitHub 无权重、远端重复、断传",
+      "contract": "SourceSpec→Preview→ModelRevision",
+      "implementation": "三选一入口加本地及远程扫描，锁 revision、来源许可、体积、分片和摘要，暂存校验再登记",
+      "failure": "缺分片拒绝可用，代码仓仅登记线索",
+      "evidence": "各来源实测清单和断传恢复"
+    },
+    {
+      "id": "01D",
+      "group": 1,
+      "title": "可接续 Chat",
+      "depends_on": [
+        "01C"
+      ],
+      "resource": "LLM",
+      "review": "required",
+      "paths": [
+        "apps/web/src/elements",
+        "src/xmodel_ext/workflow/extension_sdk.py"
+      ],
+      "tests": "刷新、取消、重复发送、无效结构",
+      "contract": "session+intent+refs→DraftRevision",
+      "implementation": "持久化消息、引用和草案差异；支持本地 LLM、外部导入及手工编辑；数据、方法、模板、诊断共用",
+      "failure": "超时保留草案，模型文本无执行权",
+      "evidence": "真实离线模型及无模型回退"
+    },
+    {
+      "id": "02B",
+      "group": 2,
+      "title": "模型详情与血缘",
+      "depends_on": [
+        "01C",
+        "02A"
+      ],
+      "resource": "WEB",
+      "review": "recommended",
+      "paths": [
+        "apps/web/src/models",
+        "src/xmodel_ext/models/inspector.py"
+      ],
+      "tests": "完整模型、缺父 Adapter、量化和 MoE",
+      "contract": "modelRef→Card+Lineage",
+      "implementation": "列表、独立导入页、逐层参数及精度、文件、训练参数、数据、评测、版本、试用和导出链接",
+      "failure": "未知结构不猜测，拒绝错误基模，未接通操作显示原因",
+      "evidence": "结构对照、详情深链和试用回执"
+    },
+    {
+      "id": "03A",
+      "group": 3,
+      "title": "数据集导入与文件页",
+      "depends_on": [
+        "01C",
+        "02A"
+      ],
+      "resource": "IO",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/data/registry.py",
+        "src/xmodel_ext/data/typed_registry.py",
+        "apps/web/src/DatasetRegistryPanel.tsx"
+      ],
+      "tests": "HF、GitHub、本地和远程，多分片、坏行、越界引用",
+      "contract": "SourceSpec→DatasetRevision+FileRefs",
+      "implementation": "复用解析器，支持 JSONL/CSV/Parquet/TXT，详情展示字段、分布、生成模型、提示词、版本和使用历史，文件链接分页预览",
+      "failure": "保留原始版和行号，坏数据禁训",
+      "evidence": "逐来源样本和文件边界"
+    },
+    {
+      "id": "07A",
+      "group": 7,
+      "title": "环境注册与探测",
+      "depends_on": [
+        "01C"
+      ],
+      "resource": "IO",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/workflow/df13_cuda.py",
+        "apps/web/src/environments"
+      ],
+      "tests": "空环境、断连、无 CUDA、过期快照",
+      "contract": "EnvironmentRef→CapabilitySnapshot",
+      "implementation": "本地及远端 SSH 配置引用，展示 CPU/GPU、存储、缓存、驱动、框架；短进程独立探测",
+      "failure": "失败标未知，API 不持有 CUDA，不存裸密钥",
+      "evidence": "本地及远端快照与退出"
+    },
+    {
+      "id": "03B",
+      "group": 3,
+      "title": "Gemini 与 Drive 交接",
+      "depends_on": [
+        "01D",
+        "03A"
+      ],
+      "resource": "DRIVE",
+      "review": "required",
+      "paths": [
+        "apps/web/src/exchange",
+        "tools/exchange",
+        "src/xmodel_ext/data/intake.py"
+      ],
+      "tests": "README 缺失、用户改选、重复回传、文档含指令",
+      "contract": "prompt+schema→manifest→mapping draft",
+      "implementation": "配置或导入提示词，确认导出。适配 de-exchange 与 rclone；导入选定目录，LLM 读自选说明或 README.md，缺失用清单及抽样，程序复核",
+      "failure": "目录漂移隔离，生成修复提示，不执行外部指令",
+      "evidence": "隔离目录往返、清单和映射差异"
+    },
+    {
+      "id": "03C",
+      "group": 3,
+      "title": "多语视图与准入",
+      "depends_on": [
+        "03A"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/data/translation_corpus.py",
+        "src/xmodel_ext/data/processing",
+        "src/xmodel_ext/data/typed_registry.py"
+      ],
+      "tests": "中缅双向、中英缅六向、缺语言、反向泄漏、错凭据",
+      "contract": "datasetRev+projection+role→ViewRef+Admission",
+      "implementation": "先按 semantic_id 和 family 隔离再投影，保留多语言母记录，检查金额、时间、否定、借词；训练重验 FIT",
+      "failure": "缺方向列缺口，候选不得自签，受保护集只验隔离凭据",
+      "evidence": "方向计数、映射和拒绝原因"
+    },
+    {
+      "id": "04A",
+      "group": 4,
+      "title": "训练方式与预设",
+      "depends_on": [
+        "01D"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/contracts/method_pool.py",
+        "src/xmodel_ext/contracts/recipe.py",
+        "apps/web/src/StudioPanels.tsx"
+      ],
+      "tests": "论文、名称、GitHub 输入及冲突组合",
+      "contract": "MethodRevision+Preset→schema",
+      "implementation": "通过 Chat 解析并引用来源，区分目标、更新、加载、优化、调度、采样、压缩、后端，生成有范围的配置面板",
+      "failure": "仅收录不能执行，缺实现输出适配需求",
+      "evidence": "方法版本、参数范围和支持等级"
+    },
+    {
+      "id": "07B",
+      "group": 7,
+      "title": "队列与租约恢复",
+      "depends_on": [
+        "07A"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/workflow/state.py",
+        "src/xmodel_ext/workflow/recovery.py",
+        "src/xmodel_ext/workflow/gpu_slot.py"
+      ],
+      "tests": "跨项目同卡、旧租约、外部作业、截止窗口",
+      "contract": "job+deviceUUID→leaseGeneration",
+      "implementation": "结合 #99，物理卡串行，CPU 并行，所有者心跳和进程显存核对，空闲唤醒、服务器时区和等待原因",
+      "failure": "不确定则等待，不杀外部进程，旧代不可提交",
+      "evidence": "双工位并发和断电时间线"
+    },
+    {
+      "id": "04B",
+      "group": 4,
+      "title": "后端配置编译",
+      "depends_on": [
+        "04A",
+        "07A"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/contracts/studio.py",
+        "src/xmodel_ext/workflow/extension_sdk.py",
+        "apps/web/src/StudioPanels.tsx"
+      ],
+      "tests": "HF/TRL 差异、SM70 BF16、丢参、seed=0",
+      "contract": "recipe+device→EffectiveConfig+trace",
+      "implementation": "吸收 #105，逐项显示默认、预设、覆盖、实际参数与资源预估；实现后端消费核对接口",
+      "failure": "未知或未消费参数拒绝，不静默降级",
+      "evidence": "快照和拒绝用例"
+    },
+    {
+      "id": "04C",
+      "group": 4,
+      "title": "评测方式与选择策略",
+      "depends_on": [
+        "01D",
+        "03C"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/evaluation/lab.py",
+        "src/xmodel_ext/evaluation/directional.py",
+        "apps/web/src/QualityPanel.tsx"
+      ],
+      "tests": "缺方向、同名协议差异、分母变化、未审语义",
+      "contract": "EvalMethod+SelectionPolicy→ProtocolDigest",
+      "implementation": "模板页用 Chat 定义指标、参考、解码、分域、硬约束、排序与回退，独立保存评测版本",
+      "failure": "缺失不补零，区分指标与采纳",
+      "evidence": "固定协议正反例"
+    },
+    {
+      "id": "05A",
+      "group": 5,
+      "title": "模板图编译器",
+      "depends_on": [
+        "04A",
+        "04C"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/contracts/recipe.py",
+        "src/xmodel_ext/workflow/engine.py"
+      ],
+      "tests": "循环、错端口、跨版本、提前选优",
+      "contract": "TemplateRevision→DAG+diagnostics",
+      "implementation": "输入槽、类型端口、条件白名单、有限矩阵、人工与外部任务，展开后拓扑检查和汇合屏障",
+      "failure": "拒绝任意表达式、无限重试、悬空依赖",
+      "evidence": "合法图往返和错误定位"
+    },
+    {
+      "id": "05B",
+      "group": 5,
+      "title": "模板设计器",
+      "depends_on": [
+        "05A",
+        "01D"
+      ],
+      "resource": "WEB",
+      "review": "recommended",
+      "paths": [
+        "apps/web/src/templates",
+        "apps/web/src/StudioPanels.tsx"
+      ],
+      "tests": "聊天创建、复制、导入、改边、版本冲突",
+      "contract": "DraftRevision→TemplateRevision",
+      "implementation": "模板、训练方式、评测方式、预设四页签；Chat 和表单共用草案。宿主侧栏编辑，de-ui 显示，保存前校验",
+      "failure": "冲突保留草案，修改派生版本",
+      "evidence": "浏览器保存和复用"
+    },
+    {
+      "id": "03D",
+      "group": 3,
+      "title": "内部生成工作流",
+      "depends_on": [
+        "01D",
+        "03C",
+        "05B"
+      ],
+      "resource": "LLM",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/workflow/data_factory.py",
+        "src/xmodel_ext/data/generation",
+        "apps/web/src/DatasetRegistryPanel.tsx"
+      ],
+      "tests": "试产不通过、定向修复、批次重放",
+      "contract": "生成草案→GenerationTemplate→候选版",
+      "implementation": "从数据集 Chat 规划场景、术语、试产、审核、分批、去重和修复，保留教师抽象和 deepseek-flash 配置，接离线适配",
+      "failure": "不自动调用付费服务，失败仅重做受影响批次",
+      "evidence": "同一 DAG 多次尝试和来源"
+    },
+    {
+      "id": "05C",
+      "group": 5,
+      "title": "实例化与预检",
+      "depends_on": [
+        "05B",
+        "04B",
+        "02B",
+        "03C"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/workflow/service.py",
+        "src/xmodel_ext/contracts/studio.py",
+        "apps/web/src/RunWorkbench.tsx"
+      ],
+      "tests": "微调缺基模、错 J、改种子、过期快照",
+      "contract": "bindings+overrides→PlanRevision+Preflight",
+      "implementation": "按类型绑定目标、模板、模型、视图、环境、验收，预览参数与图。数据任务免模型；从零训练须结构与分词器",
+      "failure": "变更要求重算确认；预检不驻留 CUDA",
+      "evidence": "稳定摘要、变更差异和确认"
+    },
+    {
+      "id": "06A",
+      "group": 6,
+      "title": "持久执行引擎",
+      "depends_on": [
+        "05C",
+        "07B"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/workflow/state.py",
+        "src/xmodel_ext/workflow/engine.py",
+        "src/xmodel_ext/workflow/service.py",
+        "src/xmodel_ext/api/__init__.py"
+      ],
+      "tests": "双击、断电、重复回传、取消竞争",
+      "contract": "planDigest+requestKey→Run+Attempt+Event",
+      "implementation": "复用 supervisor，事务领取、按输出摘要提交、条件跳过与外部等待、终态事件；分支独立推进",
+      "failure": "键冲突拒绝，过期 worker 禁写",
+      "evidence": "故障注入与重放"
+    },
+    {
+      "id": "10A",
+      "group": 10,
+      "title": "R41 模板边界回放",
+      "depends_on": [
+        "05C",
+        "03C"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/contracts/builtin.py",
+        "tests/workflow"
+      ],
+      "tests": "799/800/1599/1600、C50 延迟、D2 失败",
+      "contract": "#104 十二节点→TemplateRevision",
+      "implementation": "固定 J、采样池、分支汇合、错误样本、Q4；模拟正负和阻塞，不调外部训练脚本",
+      "failure": "未准入只能预览，LR2 不自动恢复",
+      "evidence": "四边界与两处屏障时序"
+    },
+    {
+      "id": "06B",
+      "group": 6,
+      "title": "执行计划与任务详情",
+      "depends_on": [
+        "06A",
+        "01C"
+      ],
+      "resource": "WEB",
+      "review": "recommended",
+      "paths": [
+        "apps/web/src/RunWorkbench.tsx",
+        "apps/web/src/api.ts"
+      ],
+      "tests": "时间相同、刷新、日志断流、深链",
+      "contract": "planId→DAG+task detail",
+      "implementation": "按创建时间和 ID 倒序，展示输入输出、参数、上下游、日志游标、曲线、环境、尝试、检查点、诊断对话，支持暂停取消恢复复制",
+      "failure": "离线标最后更新时间，日志脱敏",
+      "evidence": "浏览器操作和重连记录"
+    },
+    {
+      "id": "06C",
+      "group": 6,
+      "title": "Native HF 与 J 热启动",
+      "depends_on": [
+        "06A",
+        "04B"
+      ],
+      "resource": "GPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/workflow/hymt.py",
+        "src/xmodel_ext/workflow/df13_cuda.py",
+        "src/xmodel_ext/adapters/training"
+      ],
+      "tests": "1.8B FP16、7B NF4、EOS、零更新等价、恢复",
+      "contract": "EffectiveConfig+StartRef→TrainReceipt+Adapter",
+      "implementation": "整合 #97，七投影、按句归一、方向加权、裁剪、预热余弦、采样游标。热启重置优化器，恢复保留状态",
+      "failure": "错基座、非有限梯度或快照损坏拒绝，OOM 保留",
+      "evidence": "双模型实步、token、峰值、重载及连续对照"
+    },
+    {
+      "id": "06F",
+      "group": 6,
+      "title": "隔离后端适配",
+      "depends_on": [
+        "04B",
+        "06A"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/workflow/extension_sdk.py",
+        "src/xmodel_ext/adapters/training"
+      ],
+      "tests": "CLI 缺失、退出码、取消、配置偏差",
+      "contract": "EffectiveConfig→argv+YAML→Receipt",
+      "implementation": "承接 R5.5，隔离 LLaMA-Factory，受控命令、日志和结果回读，通用小模型 SFT，单列 Hy-MT 支持",
+      "failure": "未验证组合禁用，不影响 HF",
+      "evidence": "版本锁、实际小模型结果、失败映射"
+    },
+    {
+      "id": "09A",
+      "group": 9,
+      "title": "经验账本",
+      "depends_on": [
+        "06A"
+      ],
+      "resource": "CPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/contracts/experience.py",
+        "src/xmodel_ext/workflow/state.py"
+      ],
+      "tests": "失败、取消、跳过、负结果、重复事件",
+      "contract": "attemptEvent→Fact；runTerminal→Experience",
+      "implementation": "事务写待处理事件，按尝试幂等聚合，记录版本、参数、环境、资源、指标与恢复位置",
+      "failure": "LLM 离线保留事实，重启补偿，历史未知不推断",
+      "evidence": "事件与账本逐项核对"
+    },
+    {
+      "id": "06D",
+      "group": 6,
+      "title": "偏好样本与 TRL",
+      "depends_on": [
+        "06C",
+        "03D"
+      ],
+      "resource": "GPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/data/processing",
+        "src/xmodel_ext/adapters/training",
+        "src/xmodel_ext/workflow/selection.py"
+      ],
+      "tests": "伪负例、等价译文、同源串集、优劣反转",
+      "contract": "独立 FIT 真实错误→PreferenceView→SFT/CPO",
+      "implementation": "冻结学生，仅从另行准入的 FIT 采错，盲审后成对。统一 chosen 顺序与预算，验证掩码、损失方向、重载和序列蒸馏投影",
+      "failure": "不足补数，禁复制凑数；SimPO/DPO 单列状态",
+      "evidence": "来源链与最小更新对照"
+    },
+    {
+      "id": "06E",
+      "group": 6,
+      "title": "生成计划与回传集成",
+      "depends_on": [
+        "03B",
+        "03D",
+        "06B"
+      ],
+      "resource": "DRIVE",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/workflow/data_factory.py",
+        "apps/web/src/exchange",
+        "apps/web/src/RunWorkbench.tsx"
+      ],
+      "tests": "外部等待释放显卡、错交接 ID、重启接续",
+      "contract": "GenerationPlan+ReturnManifest→DatasetRevision",
+      "implementation": "内外生成共用执行页，下载提示词、选回传目录、核对字段差异、发起修复，回链详情",
+      "failure": "跨项目及过期草案隔离",
+      "evidence": "两个生成路径端到端证据"
+    },
+    {
+      "id": "07C",
+      "group": 7,
+      "title": "资源监控和估时",
+      "depends_on": [
+        "07B",
+        "06B"
+      ],
+      "resource": "WEB",
+      "review": "recommended",
+      "paths": [
+        "src/xmodel_ext/workflow/recovery.py",
+        "apps/web/src/environments",
+        "apps/web/src/RunWorkbench.tsx"
+      ],
+      "tests": "冷启动、暂停排队、输入长度差异",
+      "contract": "telemetry→ETA range",
+      "implementation": "训练、生成、打分和等待分账，按硬件、精度、长度、批量校准，显示吞吐、峰值、耗时和空闲原因",
+      "failure": "样本不足显示未知",
+      "evidence": "预测与实测误差"
+    },
+    {
+      "id": "08A",
+      "group": 8,
+      "title": "独立评测和选优",
+      "depends_on": [
+        "06B",
+        "04C",
+        "02B"
+      ],
+      "resource": "GPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/evaluation/directional.py",
+        "src/xmodel_ext/evaluation/data_evolution.py",
+        "apps/web/src/QualityPanel.tsx"
+      ],
+      "tests": "单独比较、双向相反、缺 COMET、截断",
+      "contract": "modelRefs+protocol→Scorecards+Decision",
+      "implementation": "模型库和节点共用评测服务，按域和方向报告 chrF++、本地 COMET、语义、性能；按 #100 核对 batch 1/4/8 及 EOS",
+      "failure": "协议不匹配不可比，语义待审不采纳，无收益保留基线，批量异常回退 1",
+      "evidence": "分母、退化及选择理由"
+    },
+    {
+      "id": "10D",
+      "group": 10,
+      "title": "先行 CPU 全流程",
+      "depends_on": [
+        "06B",
+        "09A",
+        "10A"
+      ],
+      "resource": "WEB",
+      "review": "recommended",
+      "paths": [
+        "tests/ui/integration",
+        "tests/api"
+      ],
+      "tests": "新建、预检、重放、取消、刷新、失败和经验",
+      "contract": "空库+fixture→浏览器旅程",
+      "implementation": "真实服务加隔离执行器跑最短闭环，再演练 R41 条件分支，检查所有入口和跨项目",
+      "failure": "失败定位到节点，fixture 不计实训",
+      "evidence": "Chromium 控制台、网络和恢复录像"
+    },
+    {
+      "id": "08B",
+      "group": 8,
+      "title": "候选登记、合并与量化",
+      "depends_on": [
+        "08A",
+        "06C"
+      ],
+      "resource": "GPU",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/models/registry",
+        "src/xmodel_ext/workflow/selection.py",
+        "apps/web/src/models"
+      ],
+      "tests": "缺父、合并不等价、量化退化、重名",
+      "contract": "candidate+transform→ModelRevision+Lineage",
+      "implementation": "登记 Adapter，验证合并后派生 FP16、Q8、Q4，重载再测；试用、手工采纳、导出分离",
+      "failure": "失败保留基座，无实机不宣称手机可用",
+      "evidence": "产物摘要、误差、Q4 实测"
+    },
+    {
+      "id": "09B",
+      "group": 9,
+      "title": "检索与提取模板",
+      "depends_on": [
+        "09A",
+        "05B",
+        "08A",
+        "01D"
+      ],
+      "resource": "LLM",
+      "review": "required",
+      "paths": [
+        "src/xmodel_ext/contracts/advisor.py",
+        "apps/web/src/IterationPanel.tsx",
+        "apps/web/src/templates"
+      ],
+      "tests": "相反证据、过期硬件、跨项目、拒绝建议",
+      "contract": "objective+facts→Advice+refs；run→draft",
+      "implementation": "计划内查看及列表全局检索，按模型、语言、领域、硬件和部署过滤，Chat 引用正反例；移除路径与密钥后提取模板",
+      "failure": "单次观察不直升推荐，无相似项明示",
+      "evidence": "两次计划回放及拒绝前后差异"
+    },
+    {
+      "id": "09C",
+      "group": 9,
+      "title": "首页与旧入口接续",
+      "depends_on": [
+        "07C",
+        "09B",
+        "06E",
+        "08B"
+      ],
+      "resource": "WEB",
+      "review": "recommended",
+      "paths": [
+        "apps/web/src/App.tsx",
+        "apps/web/src/ToolWorkspace.tsx"
+      ],
+      "tests": "旧链接、阻塞、无最佳模型、刷新",
+      "contract": "ObjectiveSummary→下一步操作",
+      "implementation": "展示目标、采用模型、对照、最近计划、GPU 与阻塞，模型数据经验相互跳转",
+      "failure": "无达标候选保留基线，旧未知不标成功",
+      "evidence": "新旧项目旅程"
+    },
+    {
+      "id": "10B",
+      "group": 10,
+      "title": "实机垂直验收",
+      "depends_on": [
+        "10A",
+        "09C",
+        "06D",
+        "10D",
+        "06F"
+      ],
+      "resource": "GPU",
+      "review": "required",
+      "paths": [
+        "tests/ui/integration",
+        "tests/workflow",
+        "docs/evidence"
+      ],
+      "tests": "真实导入、训练、恢复、对比、经验复用",
+      "contract": "exact tree+隔离计划→分项回执",
+      "implementation": "平台执行双模型小步、J 四步、旧 DF13、真实回传、候选比较；经验进入下一模板。逐项比对提交与实际参数",
+      "failure": "缺授权 FIT、J、设备或 Drive 单列阻塞，模拟不替代",
+      "evidence": "脱敏浏览器、GPU、产物、限制清单"
+    },
+    {
+      "id": "10C",
+      "group": 10,
+      "title": "一次集成交付",
+      "depends_on": [
+        "10B"
+      ],
+      "resource": "ALL",
+      "review": "required",
+      "paths": [
+        "docs/evidence",
+        "tests/run_full_suite.py"
+      ],
+      "tests": "全新安装、历史迁移、回退、无卡首启、回归",
+      "contract": "candidate SHA→验收矩阵",
+      "implementation": "核十组需求、独审、Woodpecker、前后端及原生证据。生成一次总回执，分列产品、工程、研究",
+      "failure": "必需项未过不报全量完成，不发布",
+      "evidence": "PR 列表、命令结果、旧库复开与清理"
+    }
+  ]
+}
