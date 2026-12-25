@@ -17,6 +17,15 @@ class ProjectInput(StrictBody):
     domain:str=Field(min_length=1,max_length=120)
 
 
+class ObjectiveInput(StrictBody):
+    languages:list[str]=Field(min_length=1,max_length=16)
+    domain:str=Field(min_length=1,max_length=120)
+    deployment:str=Field(min_length=1,max_length=120)
+    quality_priorities:list[str]=Field(min_length=1,max_length=8)
+    comparator:dict[str,Any]|None=None
+    expected_revision:int|None=Field(default=None,ge=1,strict=True)
+
+
 class LocalPath(StrictBody):
     path:str=Field(min_length=1,max_length=4096)
 
@@ -476,6 +485,14 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def workspace(): return service.workspace()
     @app.post("/api/v1/projects",status_code=201)
     def create(body:ProjectInput):return service.create_project(body.name,body.domain)
+    @app.get("/api/v1/projects/{project_id}/objectives/{objective_id}")
+    def objective(project_id:str,objective_id:str):return service.objective(project_id,objective_id)
+    @app.put("/api/v1/projects/{project_id}/objectives/{objective_id}")
+    def save_objective(project_id:str,objective_id:str,body:ObjectiveInput):
+        payload=body.model_dump(exclude={"expected_revision"})
+        return service.save_objective(project_id,payload,objective_id=objective_id,expected_revision=body.expected_revision)
+    @app.get("/api/v1/projects/{project_id}/objectives/{objective_id}/revisions")
+    def objective_revisions(project_id:str,objective_id:str):return service.objective_revisions(project_id,objective_id)
     @app.post("/api/v1/projects/{project_id}/models/scan")
     def scan(project_id:str,body:LocalPath):return service.model_scan(project_id,body.path)
     @app.post("/api/v1/projects/{project_id}/models/inspect")

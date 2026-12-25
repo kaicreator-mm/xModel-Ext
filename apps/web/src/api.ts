@@ -6,9 +6,14 @@ export type Workspace = {
   capabilities: Record<string, "SUPPORTED"|"CANDIDATE"|"PENDING"|"UNSUPPORTED">;
 };
 export type ProjectInput = { name: string; domain: string };
+export type ObjectiveValue={languages:string[];domain:string;deployment:string;quality_priorities:string[];comparator:Record<string,unknown>|null};
+export type ObjectiveRecord={project_id:string;kind:"objective";id:string;revision:number;digest:string|null;state:string;objective:ObjectiveValue};
+export type ObjectiveInput=ObjectiveValue&{expected_revision?:number};
 export interface WorkspaceClient {
   workspace(signal?: AbortSignal): Promise<Workspace>;
   createProject(input: ProjectInput): Promise<Project>;
+  objective?(project:string,id?:string,signal?:AbortSignal):Promise<ObjectiveRecord>;
+  saveObjective?(project:string,id:string,input:ObjectiveInput):Promise<ObjectiveRecord>;
 }
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const str = (x: unknown): x is string => typeof x === "string" && !!x.trim();
@@ -33,6 +38,13 @@ export function parseWorkspace(x: unknown): Workspace {
   }
   return {projects,resources,capabilities};
 }
+export function parseObjective(x:unknown):ObjectiveRecord{
+  if(!obj(x)||!str(x.project_id)||x.kind!=="objective"||!str(x.id)||typeof x.revision!=="number"||
+      !obj(x.objective)||!Array.isArray(x.objective.languages)||!x.objective.languages.every(str)||
+      !str(x.objective.domain)||!str(x.objective.deployment)||!Array.isArray(x.objective.quality_priorities)||
+      !x.objective.quality_priorities.every(str))throw Error("服务返回的目标格式不正确");
+  return x as ObjectiveRecord;
+}
 export function httpClient(fetcher: typeof fetch = fetch): WorkspaceClient {
   async function request(path: string, init: RequestInit={}):Promise<unknown>{
     const res=await fetcher("/api/v1"+path,{...init,headers:{"Accept":"application/json",...init.headers}});
@@ -43,6 +55,9 @@ export function httpClient(fetcher: typeof fetch = fetch): WorkspaceClient {
   return {
     workspace:async signal=>parseWorkspace(await request("/workspace",{signal})),
     createProject:async input=>project(await request("/projects",{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(input)})),
+    objective:async(project,id="default",signal)=>parseObjective(await request(`/projects/${encodeURIComponent(project)}/objectives/${encodeURIComponent(id)}`,{signal})),
+    saveObjective:async(project,id,input)=>parseObjective(await request(`/projects/${encodeURIComponent(project)}/objectives/${encodeURIComponent(id)}`,{method:"PUT",
       headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}))
   };
 }

@@ -1,0 +1,38 @@
+{
+  "schema": "xmodel.r6.vendored-element.v1",
+  "package": "@kaicreator/de-ui",
+  "version": "0.1.0-alpha.4",
+  "repository": "kaicreator-mm/domain-elements",
+  "commit": "b0a047437a0cc9efb9d621861cffa2593d8a2e81",
+  "commit_tree": "aac0cc9a02f0932ae3d7e9dc82b22bfb2ad761b2",
+  "subtree": "dad73bd418550e959a3c8a31a2838b01e286b826",
+  "source_path": "packages/ui",
+  "license": {
+    "status": "NOT_DECLARED_UPSTREAM",
+    "spdx": null,
+    "usage": "INTERNAL_VALIDATION_ONLY_NO_DISTRIBUTION_CLAIM"
+  },
+  "registry": "NOT_PUBLISHED_NPM_404",
+  "files": {
+    "browser.mjs": {
+      "git_blob": "dd1189b86df87bb0305d5795c57ab9fa97ff9678",
+      "sha256": "4accb50dfca93a506bbb52e092c236bc47ecca6a1fd4e7f37a12a0dd7ee8ef23"
+    },
+    "index.mjs": {
+      "git_blob": "61d4240fb1b9be509752da5c39e16891876cd966",
+      "sha256": "cad4b468f18281bbcd349cba84cb8264f93e8ae63e6a57210774bbab7988b2e9"
+    },
+    "elements.json": {
+      "git_blob": "d052693de8f39082ec694331049b710793967b9a",
+      "sha256": "e6622966066162eaacb8c4fa51dcd443942099469d072d0f150c06213c72b45b"
+    },
+    "package.json": {
+      "git_blob": "df0e4fed76b4d6a50ce343ee10ff061b7ecbb6cd",
+      "sha256": "79c7819d4466fa1e06d958ff1f1258c456f3e5c6e0da18d4a37f70d4862b3617"
+    },
+    "SKILL.md": {
+      "git_blob": "6204188c4933a594b44af75c9135f8253a09f813",
+      "sha256": "65848a3912c76d9247e3f4354540a219e5ea22d6afc7c6def9ca324527f2eff6"
+    }
+  }
+}

@@ -34,6 +34,27 @@ class ApplicationService:
     def create_project(self,name,domain):
         return self.store.create_project(name,domain)
 
+    def objective(self,project_id,objective_id="default"):
+        project=self.store.project(project_id)
+        try:
+            return {**self.store.objective(project_id,objective_id).to_dict(),"state":"FROZEN_REVISION"}
+        except KeyError:
+            if objective_id!="default": raise
+            return {"project_id":project_id,"kind":"objective","id":objective_id,"revision":0,"digest":None,
+                    "objective":{"languages":["zh","my"],"domain":project["domain"],"deployment":"offline-mobile",
+                                 "quality_priorities":["domain_quality"],"comparator":None},"state":"DRAFT"}
+
+    def save_objective(self,project_id,payload,*,objective_id="default",expected_revision=None):
+        from ..contracts.studio import Objective
+        self.store.project(project_id)
+        objective=Objective.from_dict(payload)
+        revision=self.store.save_objective(project_id,objective_id,objective,expected_revision=expected_revision)
+        return {**revision.to_dict(),"state":"FROZEN_REVISION"}
+
+    def objective_revisions(self,project_id,objective_id="default"):
+        self.store.project(project_id)
+        return [item.to_dict() for item in self.store.objective_revisions(project_id,objective_id)]
+
     def model_scan(self,project_id,path):
         self.store.project(project_id)
         return discover_local(self.asset(path))
