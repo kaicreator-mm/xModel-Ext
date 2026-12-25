@@ -6,12 +6,104 @@ RecipeDefinition.resolve_parameters and plans delegate to build_plan.
 """
 from dataclasses import asdict, dataclass, is_dataclass
 from types import MappingProxyType
+import re
 from .legacy import ContractError, require, digest, loads, canonical
 from . import method_pool
 from .recipe import RecipeDefinition, FieldError, intersect_ranges, numeric, parameter_diff
 
 VERSION = "studio-goal-v1"
 GOALS = ("domain_quality", "parameter_reduction", "deployment_size")
+
+_REVISION_ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
+_LANGUAGE = re.compile(r"[a-z]{2,3}(?:-[A-Za-z]{4})?\Z")
+_PRIORITY = re.compile(r"[a-z][a-z0-9_]{0,39}\Z")
+_REVISION_KINDS = frozenset({"objective", "model", "dataset", "template", "plan", "environment", "run"})
+
+
+def _revision_id(value, field):
+    require(isinstance(value, str) and _REVISION_ID.fullmatch(value) is not None, "invalid " + field)
+
+
+@dataclass(frozen=True, slots=True)
+class RevisionRef:
+    """Project-scoped immutable reference shared by R6 domain records."""
+    project_id: str
+    kind: str
+    id: str
+    revision: int
+    digest: str
+
+    def __post_init__(self):
+        require(isinstance(self.project_id, str) and 0 < len(self.project_id) <= 128, "project_id required")
+        require(self.kind in _REVISION_KINDS, "unsupported revision kind")
+        _revision_id(self.id, "revision id")
+        require(type(self.revision) is int and self.revision >= 1, "invalid revision")
+        require(isinstance(self.digest, str) and re.fullmatch(r"[0-9a-f]{64}", self.digest) is not None,
+                "invalid revision digest")
+
+
+@dataclass(frozen=True, slots=True)
+class Objective:
+    languages: tuple[str, ...]
+    domain: str
+    deployment: str
+    quality_priorities: tuple[str, ...]
+    comparator: RevisionRef | None = None
+
+    def __post_init__(self):
+        require(type(self.languages) is tuple and 1 <= len(self.languages) <= 16 and
+                all(isinstance(x, str) and _LANGUAGE.fullmatch(x) is not None for x in self.languages) and
+                len(set(self.languages)) == len(self.languages), "invalid objective languages")
+        require(isinstance(self.domain, str) and 0 < len(self.domain.strip()) <= 120, "objective domain required")
+        require(isinstance(self.deployment, str) and 0 < len(self.deployment.strip()) <= 120,
+                "objective deployment required")
+        require(type(self.quality_priorities) is tuple and 1 <= len(self.quality_priorities) <= 8 and
+                all(isinstance(x, str) and _PRIORITY.fullmatch(x) is not None for x in self.quality_priorities) and
+                len(set(self.quality_priorities)) == len(self.quality_priorities), "invalid quality priorities")
+        require(self.comparator is None or isinstance(self.comparator, RevisionRef), "invalid objective comparator")
+
+    @classmethod
+    def from_dict(cls, value):
+        require(type(value) is dict and set(value) <= {"languages", "domain", "deployment", "quality_priorities", "comparator"},
+                "missing or unsupported objective fields")
+        require(set(value) == {"languages", "domain", "deployment", "quality_priorities", "comparator"},
+                "missing or unsupported objective fields")
+        comparator = value["comparator"]
+        if comparator is not None:
+            require(type(comparator) is dict and set(comparator) == {"project_id", "kind", "id", "revision", "digest"},
+                    "invalid comparator reference")
+            comparator = RevisionRef(**comparator)
+        require(type(value["languages"]) is list and type(value["quality_priorities"]) is list,
+                "objective lists required")
+        return cls(tuple(value["languages"]), value["domain"], value["deployment"],
+                   tuple(value["quality_priorities"]), comparator)
+
+    def to_dict(self):
+        return loads(canonical(asdict(self)).decode())
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectiveRevision:
+    ref: RevisionRef
+    objective: Objective
+
+    def to_dict(self):
+        return {"project_id": self.ref.project_id, "kind": self.ref.kind, "id": self.ref.id,
+                "revision": self.ref.revision, "digest": self.ref.digest,
+                "objective": self.objective.to_dict()}
+
+
+def new_objective_revision(project_id, objective_id, revision, objective):
+    require(isinstance(objective, Objective), "typed objective required")
+    require(objective.comparator is None or objective.comparator.project_id == project_id,
+            "cross-project objective comparator")
+    body = {"project_id": project_id, "kind": "objective", "id": objective_id, "revision": revision,
+            "objective": objective.to_dict()}
+    _revision_id(objective_id, "objective id")
+    require(type(revision) is int and revision >= 1, "invalid objective revision")
+    ref = RevisionRef(project_id, "objective", objective_id, revision, digest(body))
+    return ObjectiveRevision(ref, objective)
+
 METHODS = {
  "response_kd":{"family":"distillation","owner":"ST01","data":[{"role":"FIT","purpose":"teacher_supervision","schema":"instruction_or_translation"}]},
  "lora_sft":{"family":"fine_tuning","owner":"ST02","data":[{"role":"FIT","purpose":"domain_supervision","schema":"instruction_or_translation"}]},

@@ -298,6 +298,22 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
  id TEXT PRIMARY KEY, name TEXT NOT NULL, domain TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS objective_revisions (
+ project_id TEXT NOT NULL REFERENCES projects(id), id TEXT NOT NULL, revision INTEGER NOT NULL,
+ objective_json TEXT NOT NULL, digest TEXT NOT NULL,
+ PRIMARY KEY(project_id,id,revision), UNIQUE(project_id,id,digest),
+ CHECK(revision>=1)
+);
+CREATE TABLE IF NOT EXISTS objective_current (
+ project_id TEXT NOT NULL REFERENCES projects(id), id TEXT NOT NULL, revision INTEGER NOT NULL,
+ PRIMARY KEY(project_id,id),
+ FOREIGN KEY(project_id,id,revision) REFERENCES objective_revisions(project_id,id,revision)
+);
+CREATE INDEX IF NOT EXISTS objective_revision_order ON objective_revisions(project_id,id,revision DESC);
+CREATE TRIGGER IF NOT EXISTS objective_revisions_no_update BEFORE UPDATE ON objective_revisions
+BEGIN SELECT RAISE(ABORT,'objective revisions are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS objective_revisions_no_delete BEFORE DELETE ON objective_revisions
+BEGIN SELECT RAISE(ABORT,'objective revisions are immutable'); END;
 CREATE TABLE IF NOT EXISTS plans (
  id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
  spec_json TEXT NOT NULL, executable INTEGER NOT NULL CHECK(executable IN (0,1))
@@ -381,6 +397,57 @@ class StateStore:
         with self._tx() as db:
             db.execute("INSERT INTO projects VALUES(:id,:name,:domain)",result)
         return result
+
+    def save_objective(self,project_id,objective_id,objective,*,expected_revision=None):
+        """Append an objective revision and conditionally advance its current pointer."""
+        from ..contracts.studio import new_objective_revision
+        # Validate before opening the write transaction; no partial revision is retained.
+        new_objective_revision(project_id,objective_id,1,objective)
+        require(expected_revision is None or type(expected_revision) is int and expected_revision>=1,
+                "invalid expected objective revision")
+        with self._tx() as db:
+            self._one(db,"SELECT id FROM projects WHERE id=?",(project_id,))
+            row=db.execute("SELECT revision FROM objective_current WHERE project_id=? AND id=?",
+                           (project_id,objective_id)).fetchone()
+            current=row["revision"] if row is not None else 0
+            if expected_revision is None:
+                if current!=0: raise StateConflict("expected objective revision required")
+            else:
+                if current!=expected_revision: raise StateConflict("objective revision conflict")
+            revision=new_objective_revision(project_id,objective_id,current+1,objective)
+            db.execute("INSERT INTO objective_revisions(project_id,id,revision,objective_json,digest) VALUES(?,?,?,?,?)",
+                       (project_id,objective_id,revision.ref.revision,
+                        canonical(revision.objective.to_dict()).decode(),revision.ref.digest))
+            if current==0:
+                db.execute("INSERT INTO objective_current VALUES(?,?,?)",
+                           (project_id,objective_id,revision.ref.revision))
+            else:
+                changed=db.execute("UPDATE objective_current SET revision=? WHERE project_id=? AND id=? AND revision=?",
+                                   (revision.ref.revision,project_id,objective_id,current)).rowcount
+                if changed!=1: raise StateConflict("objective revision conflict")
+        return revision
+
+    def objective_revisions(self,project_id,objective_id):
+        from ..contracts.studio import new_objective_revision
+        with self._db() as db:
+            self._one(db,"SELECT id FROM projects WHERE id=?",(project_id,))
+            rows=db.execute("SELECT revision,objective_json FROM objective_revisions WHERE project_id=? AND id=? ORDER BY revision DESC",
+                            (project_id,objective_id)).fetchall()
+        from ..contracts.studio import Objective
+        return [new_objective_revision(project_id,objective_id,row["revision"],Objective.from_dict(loads(row["objective_json"])))
+                for row in rows]
+
+    def objective(self,project_id,objective_id,revision=None):
+        with self._db() as db:
+            self._one(db,"SELECT id FROM projects WHERE id=?",(project_id,))
+            if revision is None:
+                row=self._one(db,"SELECT revision FROM objective_current WHERE project_id=? AND id=?",
+                              (project_id,objective_id))
+                revision=row["revision"]
+            require(type(revision) is int and revision>=1,"invalid objective revision")
+        for item in self.objective_revisions(project_id,objective_id):
+            if item.ref.revision==revision: return item
+        raise KeyError("unknown objective revision")
 
     def project(self,project_id):
         with self._db() as db:
