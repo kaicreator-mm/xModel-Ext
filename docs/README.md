@@ -4,6 +4,8 @@
 
 | 文档 | 职责 |
 |---|---|
+| [0.1.0 R5 多框架工作台](implementation/0.1.0/R5.md) · [新会话提示词](implementation/0.1.0/R5-handoff.md) | [#101](https://github.com/kaicreator-mm/xModel-Ext/issues/101) 规划提案、适配边界和验收顺序 |
+| [Hy-MT3 R41 手机 Pilot](research/hy-mt3-r41-pilot.md) | J、7B 微调版、30B Q4 对照及适用边界 |
 | [L1 产品分析](product/0.1.x/L1-product-analysis.md) | 定位、集成优先、研究及产品边界 |
 | [L1 特化研究 r1](product/0.1.x/L1-specialization-research-r1.md) | 论文、替代方案和研究证据 |
 | [0.1.0 PRD](product/0.1.x/PRD-0.1.0.md) | 当前受审范围与验收要求 |
