@@ -1,0 +1,26 @@
+你接手 MT-Pruning 的 Hy-MT3 1.8B 中缅手机离线翻译 R40.2。直接完成训练、评测、分析和后续实验选择。使用一条统一的配方优化队列，按实际结果推进。先读 R40.2-训练计划.md 和所在项目 AGENTS.md。不要重新设计架构或重复历史审核。
+
+V100 工作目录为 /home/cc/.cache/mt-pruning/r402-luna-v1 。已放好时直接复用。如果不存在，将 HyMT3-R40.2.zip 解压到 ~/.cache/mt-pruning，使用新目录，禁止覆盖已有 jobs、eval 或历史模型。只能通过 aliyun-sg 跳转时使用以下 SSH 命令。
+ssh -o BatchMode=yes -o ConnectTimeout=7 -o StrictHostKeyChecking=yes -p 22022 cc@127.0.0.1
+aliyun-sg 仅做跳板。以下命令全在 V100 执行。先查看是否已有 r402 进程、同名 systemd 服务或其他任务，避免重复启动。
+cd /home/cc/.cache/mt-pruning/r402-luna-v1
+bash queue.sh check
+systemctl --user list-units 'r402-*'
+nvidia-smi
+
+首次预检通过且没有同名任务时，用下面命令启动。不要把整个会话绑在 SSH 上。
+systemd-run --user --unit=r402-first --working-directory="$PWD" /bin/bash "$PWD/queue.sh" start
+journalctl --user -u r402-first -n 60 --no-pager
+systemctl --user show r402-first -p ActiveState -p Result -p ExecMainStatus
+
+start 会跑 smoke 并在第 2 步强制暂停、自动恢复至 4 步，接着跑 pilot 和基准。确认 jobs/smoke/output/steps.jsonl 恰有连续四步，step-2 绑定正确，pilot 没有空译。旧 J 的 legacy 评分应接近计划表。若显著偏离，先检查模板、预算、权重和评测版本，再运行 j0 做对照。手机 P2 只可探索。逐句结果在 eval/面板/模型名。脚本默认对照 j，7t 是微调后的 7B。
+
+不要在提交任务后就宣称完成。检查系统日志、每个 DONE、receipt.json、逐句数量和比较结果。每个阶段结束再选择下一阶段，用新 unit 名重复上面的 systemd-run 方式，把最后的 start 替换成 curve、data 或 custom 加任务列表。长任务可使用下列命令。先确认没有同包队列在运行。
+systemd-run --user --unit=r402-curve --working-directory="$PWD" /bin/bash "$PWD/queue.sh" curve
+若手机训练数据还没通过准入，先完成 curve 及相关手机评价，再根据结果运行 w60、lr2、m64、j2。数据获准后优先 d50，再按收益选 stage、d70、kd。对每个候选同时做手机和历史回归。对照保持同预算和采样。仅缺少训练池时跳过依赖节点，不停整轮。
+
+一切 GPU 操作经包内共享 lease。退出码 75 自动等待，不强停他人任务。中断后用原参数和新 unit 名重跑。每 200 步保存 checkpoint.pt，训练满 9000 秒后会自动换租约恢复。评测按句保存，长评测分段恢复。训练早于首个检查点中断时，保留现场，使用独立新目录重试。哈希不一致、非有限数、OOM 或空译先查因，不得跳过检查、篡改原计划或将缺失结果记作通过。若仅 7B 受阻，单独使用 custom pilot:j legacy:j mobile:j 及其他可执行的 1.8B 任务。7B 位于 r39-r2-7b-qlora-formal-20261224/best-adapter。不要用 Base 冒充微调版。
+
+禁止接触 Test 或 holdout、伪造准入、将 Dev 转成训练数据、调用付费 API、发布模型或外发语料。仅使用已核实授权的训练数据。已有脚本覆盖配方训练与 Dev 评测。遇到后续数据未就绪、未完成的量化或真机任务，单独列出，不冒充已验证。
+
+每完成一个候选，按 decision.md 记录结果和可复用经验。保留负结果。阶段汇报只给完成项、正在运行的任务、双向相对 J 和当前最佳的增量、下一步和阻塞。最终返回 R402_LUNA_DELIVERY，列出全部任务状态、最佳候选与路径、SHA、逐项证据、未决风险和 GPU 是否释放。

@@ -1,0 +1,10 @@
+{
+  "sha256": "",
+  "review_sha256": "",
+  "training_admitted": false,
+  "external_accepted": false,
+  "historical_checked": false,
+  "dev_disjoint": false,
+  "test_fingerprints_disjoint": false,
+  "family_disjoint": false
+}
