@@ -5,18 +5,18 @@ ssh -o BatchMode=yes -o ConnectTimeout=7 -o StrictHostKeyChecking=yes -p 22022 c
 aliyun-sg 仅做跳板。以下命令全在 V100 执行。先查看是否已有 r402 进程、同名 systemd 服务或其他任务，避免重复启动。
 cd /home/cc/.cache/mt-pruning/r402-luna-v1
 bash queue.sh check
-systemctl --user list-units 'r402-*'
+systemctl --user list-units 'hyrecipe-*'
 nvidia-smi
 
 首次预检通过且没有同名任务时，用下面命令启动。不要把整个会话绑在 SSH 上。
-systemd-run --user --unit=r402-first --working-directory="$PWD" /bin/bash "$PWD/queue.sh" start
+systemd-run --user --unit=hyrecipe-first --working-directory="$PWD" /bin/bash "$PWD/queue.sh" start
 journalctl --user -u r402-first -n 60 --no-pager
 systemctl --user show r402-first -p ActiveState -p Result -p ExecMainStatus
 
 start 会跑 smoke 并在第 2 步强制暂停、自动恢复至 4 步，接着跑 pilot 和基准。确认 jobs/smoke/output/steps.jsonl 恰有连续四步，step-2 绑定正确，pilot 没有空译。旧 J 的 legacy 评分应接近计划表。若显著偏离，先检查模板、预算、权重和评测版本，再运行 j0 做对照。手机 P2 只可探索。逐句结果在 eval/面板/模型名。脚本默认对照 j，7t 是微调后的 7B。
 
 不要在提交任务后就宣称完成。检查系统日志、每个 DONE、receipt.json、逐句数量和比较结果。每个阶段结束再选择下一阶段，用新 unit 名重复上面的 systemd-run 方式，把最后的 start 替换成 curve、data 或 custom 加任务列表。长任务可使用下列命令。先确认没有同包队列在运行。
-systemd-run --user --unit=r402-curve --working-directory="$PWD" /bin/bash "$PWD/queue.sh" curve
+systemd-run --user --unit=hyrecipe-curve --working-directory="$PWD" /bin/bash "$PWD/queue.sh" curve
 若手机训练数据还没通过准入，先完成 curve 及相关手机评价，再根据结果运行 w60、lr2、m64、j2。数据获准后优先 d50，再按收益选 stage、d70、kd。对每个候选同时做手机和历史回归。对照保持同预算和采样。仅缺少训练池时跳过依赖节点，不停整轮。
 
 一切 GPU 操作经包内共享 lease。退出码 75 自动等待，不强停他人任务。中断后用原参数和新 unit 名重跑。每 200 步保存 checkpoint.pt，训练满 9000 秒后会自动换租约恢复。评测按句保存，长评测分段恢复。训练早于首个检查点中断时，保留现场，使用独立新目录重试。哈希不一致、非有限数、OOM 或空译先查因，不得跳过检查、篡改原计划或将缺失结果记作通过。若仅 7B 受阻，单独使用 custom pilot:j legacy:j mobile:j 及其他可执行的 1.8B 任务。7B 位于 r39-r2-7b-qlora-formal-20261224/best-adapter。不要用 Base 冒充微调版。
