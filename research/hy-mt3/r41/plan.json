@@ -1,0 +1,155 @@
+{
+  "id": "Hy-MT3-1.8B-R41.1",
+  "status": "PLAN_ONLY",
+  "autostart": false,
+  "training_admitted": false,
+  "hardware": "V100-16GB",
+  "max_concurrent_gpu_jobs": 1,
+  "paused": [
+    "LR2@200/3200"
+  ],
+  "excluded": [
+    "holdout",
+    "test",
+    "paid_api",
+    "7B_bulk_teacher",
+    "30B_bulk_teacher",
+    "reasoning_traces",
+    "logits_kd"
+  ],
+  "base": "J@3200",
+  "settings": {
+    "adapter": "continue_J_weights_reset_optimizer",
+    "rank": 32,
+    "alpha": 64,
+    "projections": 7,
+    "dtype": "fp16",
+    "seed": 0,
+    "steps": 800,
+    "snapshots": [
+      400,
+      800
+    ],
+    "per_direction_per_step": 8,
+    "loss_weights": {
+      "zh-my": 0.75,
+      "my-zh": 0.25
+    },
+    "peak_lr": 0.00001,
+    "warmup_steps": 40,
+    "end_lr": 0.000001,
+    "decay": "cosine",
+    "clip": 1,
+    "dropout": 0,
+    "weight_decay": 0
+  },
+  "arms": [
+    {
+      "id": "C0",
+      "mobile_percent": 0,
+      "mobile_draws_per_direction": 0,
+      "history_draws_per_direction": 6400,
+      "min_mobile_rows_per_direction": 800,
+      "condition": "B1_and_C_smoke"
+    },
+    {
+      "id": "C25",
+      "mobile_percent": 25,
+      "mobile_draws_per_direction": 1600,
+      "history_draws_per_direction": 4800,
+      "min_mobile_rows_per_direction": 800,
+      "condition": "B1_and_C_smoke"
+    },
+    {
+      "id": "C50",
+      "mobile_percent": 50,
+      "mobile_draws_per_direction": 3200,
+      "history_draws_per_direction": 3200,
+      "min_mobile_rows_per_direction": 1600,
+      "condition": "C25_safe_and_capacity_sufficient"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A1",
+      "depends_on": [],
+      "scope": "batch_equivalence"
+    },
+    {
+      "id": "A2",
+      "depends_on": [
+        "A1"
+      ],
+      "scope": "7t_mobile_dev_only"
+    },
+    {
+      "id": "B1",
+      "depends_on": [],
+      "scope": "independently_admitted_fit"
+    },
+    {
+      "id": "C_smoke",
+      "depends_on": [
+        "B1"
+      ],
+      "scope": "verify_J_reload_masks_and_resume"
+    },
+    {
+      "id": "C0",
+      "depends_on": [
+        "C_smoke"
+      ],
+      "scope": "matched_history_control"
+    },
+    {
+      "id": "C25",
+      "depends_on": [
+        "C0"
+      ],
+      "scope": "matched_mobile_mix"
+    },
+    {
+      "id": "C50",
+      "depends_on": [
+        "C25"
+      ],
+      "scope": "conditional_dose"
+    },
+    {
+      "id": "C_select",
+      "depends_on": [
+        "C25",
+        "A1"
+      ],
+      "scope": "J_or_safe_winner_include_C50_if_run"
+    },
+    {
+      "id": "D1",
+      "depends_on": [
+        "C_select"
+      ],
+      "scope": "mine_fit_only_and_review"
+    },
+    {
+      "id": "D2",
+      "depends_on": [
+        "D1"
+      ],
+      "scope": "chosen_only_SFT_vs_CPO_then_optional_SimPO"
+    },
+    {
+      "id": "E1",
+      "depends_on": [
+        "C_select"
+      ],
+      "scope": "confirm_winner_include_D2_if_eligible"
+    },
+    {
+      "id": "E2",
+      "depends_on": [
+        "E1"
+      ],
+      "scope": "merge_and_q4_regression"
+    }
+  ]
+}
