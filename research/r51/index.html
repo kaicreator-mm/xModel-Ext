@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>训练配置预览 · xModel-Ext</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6fa;color:#192c46;font:15px/1.6 system-ui;margin:0}
+main{max-width:1080px;margin:auto;padding:4vw}header,b{color:#136d64}h1{margin:10px 0 0}p{margin:6px 0 20px}
+article{display:grid;grid-template-columns:1fr 1.25fr;gap:20px}section,form{background:white;border:1px solid #dae1ea;border-radius:14px;padding:22px;min-width:0}
+label{display:block;margin:0 0 12px}input,select,button{display:block;width:100%;padding:10px;border:1px solid #bac8d8;border-radius:7px;background:white;font:inherit;color:inherit}
+button{background:#136d64;color:white;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6fa;padding:14px;border-radius:8px}
+small{display:block;color:#52637a;overflow-wrap:anywhere;margin:10px 0}#status{color:#91441b}h2{font-size:18px;margin:0 0 10px}
+@media(max-width:740px){article{grid-template-columns:1fr}}
+</style>
+<main><header>xModel-Ext　 /　 配方工作台　 /　 R5.1</header>
+<h1>训练配置预览</h1><p>仅使用工程样例。不会加载模型、申请设备或启动训练。</p>
+<article><form id="form"><h2>模型与训练参数</h2>
+<label>模型与后端<select id="example"></select></label>
+<label>设备<select id="device"><option>V100</option><option>CPU</option></select></label>
+<label>数据角色<select id="data"><option value="FIT">FIT · 训练样例</option><option value="DEV_SELECTION">Dev · 仅评估</option></select></label>
+<label>参数预设<select id="preset"></select></label>
+<label>LoRA 秩<input id="rank" type="number" required min="1" max="64"></label>
+<label>学习率<input id="learning_rate" type="number" required step="any" min="0" max="0.01"></label>
+<label>训练步数<input id="max_steps" type="number" required min="1" max="10"></label>
+<button disabled>预览原生参数</button></form>
+<section><h2>组合限制</h2><b id="summary"></b>
+<small>所有组合均未获运行资格。耗时与显存估计未知。</small>
+<div id="status" role="status">加载配置中…</div><div id="result" hidden>
+<h2>参数来源与映射</h2><div id="trace"></div><pre id="config"></pre>
+<small id="identity"></small></div></section></article></main>
+<script type="module">
+const el=id=>document.getElementById(id), fields=['rank','learning_rate','max_steps'];
+let revision=0;
+function reset(message){
+  revision++;
+  el('result').hidden=true;
+  el('identity').textContent=el('config').textContent=el('trace').textContent='';
+  el('status').textContent=message;
+}
+async function init(){
+  const {examples,presets}=await (await fetch('/catalog')).json();
+  for(const [key,v] of Object.entries(examples))
+    el('example').add(new Option(v.model+' · '+v.backend,key));
+  for(const key of Object.keys(presets)) el('preset').add(new Option(key,key));
+  function selectRoute(){
+    const v=examples[el('example').value];
+    el('device').value=v.device;
+    el('summary').textContent=['SFT',v.base_quantization==='none'?'LoRA':'QLoRA · NF4 双重量化',v.dtype,v.device,v.reason].join(' / ');
+  }
+  function defaults(){for(const k of fields) el(k).value=presets[el('preset').value][k]}
+  selectRoute(); defaults(); reset('请预览配置以检查参数。');
+  el('example').onchange=selectRoute;
+  el('preset').onchange=defaults;
+  el('form').oninput=()=>reset('参数已更改，请重新预览。');
+  el('form').onsubmit=async event=>{
+    event.preventDefault();
+    reset('检查中…');
+    const current=revision, body={overrides:{}};
+    for(const k of ['example','device','data','preset']) body[k]=el(k).value;
+    for(const k of fields){
+      const n=el(k).valueAsNumber;
+      if(n!==presets[body.preset][k]) body.overrides[k]=n;
+    }
+    try{
+      const response=await fetch('/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      const plan=await response.json();
+      if(current!==revision) return;
+      if(!response.ok) return reset(plan.error||'配置无效');
+      el('status').textContent='已解析，仅显示参数映射。实际消费待验证。';
+      for(const [k,v] of Object.entries(plan.mapped_parameters)){
+        const row=document.createElement('small');
+        row.textContent=k+' = '+v.value+(v.source==='preset'?'（预设）':'（手动）')+' → '+v.targets.join(', ');
+        el('trace').append(row);
+      }
+      el('config').textContent=JSON.stringify(plan.config,null,2);
+      el('identity').textContent='计划摘要 '+plan.identity;
+      el('result').hidden=false;
+    }catch{if(current===revision) reset('预览请求失败，请重试。')}
+  };
+  document.querySelector('button').disabled=false;
+}
+init().catch(()=>reset('无法读取配置，请刷新页面。'));
+</script></html>
