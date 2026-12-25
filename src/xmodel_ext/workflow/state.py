@@ -5,7 +5,7 @@ module never claims cross-filesystem/DB atomicity. Durable files are published b
 atomic rename before receipt commit, and restart/replay always re-verifies them
 through mandatory server callbacks before trusting completion or resuming.
 """
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import asdict
 import hashlib
 import math
@@ -352,8 +352,25 @@ class StateStore:
         self.path=Path(path)
         self.path.parent.mkdir(parents=True,exist_ok=True)
         self.clock=clock
+        self._snapshot_before_r6_upgrade()
         with self._db() as db:
-            db.executescript(SCHEMA)
+            try:
+                db.executescript("BEGIN IMMEDIATE;\n"+SCHEMA+"\nCOMMIT;")
+            except BaseException:
+                db.rollback()
+                raise
+
+    def _snapshot_before_r6_upgrade(self):
+        """Preserve an unmigrated backup once, without overwriting an earlier snapshot."""
+        if not self.path.is_file() or self.path.stat().st_size==0: return
+        with self._db() as source:
+            old=source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='projects'").fetchone()
+            upgraded=source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='objective_revisions'").fetchone()
+            if old is None or upgraded is not None: return
+            backup=self.path.with_name(self.path.name+".pre-r6")
+            if backup.exists(): return
+            with closing(sqlite3.connect(backup)) as target:
+                source.backup(target)
 
     @contextmanager
     def _db(self):
@@ -431,11 +448,17 @@ class StateStore:
         from ..contracts.studio import new_objective_revision
         with self._db() as db:
             self._one(db,"SELECT id FROM projects WHERE id=?",(project_id,))
-            rows=db.execute("SELECT revision,objective_json FROM objective_revisions WHERE project_id=? AND id=? ORDER BY revision DESC",
+            rows=db.execute("SELECT revision,objective_json,digest FROM objective_revisions WHERE project_id=? AND id=? ORDER BY revision DESC",
                             (project_id,objective_id)).fetchall()
         from ..contracts.studio import Objective
-        return [new_objective_revision(project_id,objective_id,row["revision"],Objective.from_dict(loads(row["objective_json"])))
-                for row in rows]
+        records=[]
+        for row in rows:
+            objective=Objective.from_dict(loads(row["objective_json"]))
+            require(canonical(objective.to_dict()).decode()==row["objective_json"],"stored objective JSON is not canonical")
+            item=new_objective_revision(project_id,objective_id,row["revision"],objective)
+            require(item.ref.digest==row["digest"],"stored objective identity mismatch")
+            records.append(item)
+        return records
 
     def objective(self,project_id,objective_id,revision=None):
         with self._db() as db:

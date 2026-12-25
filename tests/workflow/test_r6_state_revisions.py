@@ -1,10 +1,12 @@
-import shutil
+import hashlib
 import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
 
+from xmodel_ext.contracts import canonical
+from xmodel_ext.contracts.legacy import ContractError
 from xmodel_ext.contracts.studio import Objective
 from xmodel_ext.workflow.state import StateConflict, StateStore
 
@@ -19,13 +21,14 @@ class R6StateRevisionTests(unittest.TestCase):
             db.execute("INSERT INTO projects VALUES (?, ?, ?)", ("legacy", "Legacy", "translation"))
             db.execute("INSERT INTO projects VALUES (?, ?, ?)", ("other", "Other", "other-domain"))
             db.commit()
-        self.backup = Path(self.tmp.name) / "backup.sqlite3"
-        shutil.copy2(self.path, self.backup)
+        self.backup = self.path.with_name(self.path.name + ".pre-r6")
         self.store = StateStore(self.path)
         self.objective = Objective(("zh", "my"), "mobile", "offline", ("domain_quality",), None)
 
     def test_old_database_double_upgrade_and_append_only_revisions(self):
+        snapshot_hash = hashlib.sha256(self.backup.read_bytes()).hexdigest()
         self.assertEqual(StateStore(self.path).project("legacy")["name"], "Legacy")
+        self.assertEqual(hashlib.sha256(self.backup.read_bytes()).hexdigest(), snapshot_hash)
         first = self.store.save_objective("legacy", "mobile", self.objective)
         second = self.store.save_objective("legacy", "mobile", self.objective, expected_revision=1)
         self.assertEqual((first.ref.revision, second.ref.revision), (1, 2))
@@ -67,6 +70,31 @@ class R6StateRevisionTests(unittest.TestCase):
             db.execute("DROP TRIGGER reject_r6_objective")
             db.commit()
         self.assertEqual(self.store.save_objective("legacy", "mobile", self.objective).ref.revision, 1)
+
+    def test_read_rejects_stored_identity_mismatch(self):
+        raw = canonical(self.objective.to_dict()).decode()
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("INSERT INTO objective_revisions VALUES ('legacy','mobile',1,?,?)", (raw, "0" * 64))
+            db.commit()
+        with self.assertRaises(ContractError):
+            self.store.objective_revisions("legacy", "mobile")
+
+    def test_interrupted_schema_upgrade_rolls_back_and_keeps_snapshot(self):
+        path = Path(self.tmp.name) / "interrupted.sqlite3"
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, domain TEXT NOT NULL)")
+            db.execute("INSERT INTO projects VALUES ('legacy','Legacy','translation')")
+            db.execute("CREATE VIEW objective_revisions AS SELECT 'legacy' AS project_id")
+            db.commit()
+        with self.assertRaises(sqlite3.OperationalError):
+            StateStore(path)
+        backup = path.with_name(path.name + ".pre-r6")
+        self.assertTrue(backup.is_file())
+        with closing(sqlite3.connect(path)) as db:
+            self.assertEqual(db.execute("SELECT name FROM projects WHERE id='legacy'").fetchone()[0], "Legacy")
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='objective_current'").fetchone()[0], 0)
+        with closing(sqlite3.connect(backup)) as db:
+            self.assertEqual(db.execute("SELECT name FROM projects WHERE id='legacy'").fetchone()[0], "Legacy")
 
     def test_old_program_can_reopen_unmigrated_backup(self):
         self.store.save_objective("legacy", "mobile", self.objective)
