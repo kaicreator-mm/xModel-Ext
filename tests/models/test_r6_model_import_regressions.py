@@ -1,5 +1,8 @@
 import tempfile
 import unittest
+import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from test_r6_model_imports import SHA_A, write_config, write_safetensors
@@ -53,10 +56,20 @@ class R6ModelImportRegressionTests(unittest.TestCase):
         registry = ModelImportRegistry(self.root)
         preview = registry.preview(model, project_id="p", approved_roots=[self.base], revision=SHA_A)
         self.assertEqual(preview.context["approved_roots"], [str(self.base.resolve())])
+        with closing(sqlite3.connect(self.root / "model-imports.sqlite3")) as db:
+            stored = db.execute("SELECT context_json FROM model_previews WHERE preview_digest=?", (preview.preview_digest,)).fetchone()
+        self.assertEqual(json.loads(stored[0])["approved_roots"], [str(self.base.resolve())])
         reopened = ModelImportRegistry(self.root)
         revision = reopened.commit(preview_digest=preview.preview_digest, project_id="p", request_key="bounded-root")
         self.assertEqual(revision["project_id"], "p")
         self.assertEqual(revision["source_revision"], SHA_A)
+        with closing(sqlite3.connect(self.root / "model-imports.sqlite3")) as db:
+            context = json.loads(stored[0])
+            context["approved_roots"] = [str(self.base / "other-root")]
+            db.execute("UPDATE model_previews SET context_json=? WHERE preview_digest=?", (json.dumps(context), preview.preview_digest))
+            db.commit()
+        with self.assertRaises(ValueError):
+            reopened.commit(preview_digest=preview.preview_digest, project_id="p", request_key="out-of-bounded-root")
 
 
 if __name__ == "__main__":

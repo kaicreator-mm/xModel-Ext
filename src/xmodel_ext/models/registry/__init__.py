@@ -654,6 +654,8 @@ class ModelImportRegistry:
         allowed = (self.approved_roots if approved_roots is None else tuple(
             Path(p).expanduser().resolve() for p in approved_roots))
         result.context["approved_roots"] = [str(p) for p in allowed]
+        if persist:
+            self._save_preview(result)
         return result
 
     def _preview_github(self, spec, project_id, override_path, selection, license,
@@ -912,8 +914,6 @@ class ModelImportRegistry:
         }
         snapshot = {**body, "path": context.get("resolved_path"), "preview_digest": digest(body)}
         pv = ModelImportPreview(snapshot, dict(context))
-        if persist:
-            self._save_preview(pv)
         return pv
 
     def _save_preview(self, pv):
