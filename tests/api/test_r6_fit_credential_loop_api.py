@@ -516,7 +516,9 @@ class R6FitCredentialLoopApiTests(unittest.TestCase):
             "handler_bindings": {cap: "engineering.pass"
                                  for cap in sorted({n.get("capability") for n in pv["plan"]["graph"]["nodes"] if n.get("capability")})},
             "facts": facts_d, "credential": cred}, 202).json()
-        direct_view = self.svc.supervise_dag_run(dd1["run_id"])
+        # Poll HTTP until COMPLETE (the background supervisor started by the earlier
+        # background=True dispatch may claim the QUEUED run concurrently — either way it runs to COMPLETE).
+        direct_view = self._wait_run(base, dd1["run_id"], ("COMPLETE",), timeout=90.0)
         self.assertEqual(direct_view["state"], "COMPLETE")
         self._assert_non_training(direct_view)
         direct_body = {
