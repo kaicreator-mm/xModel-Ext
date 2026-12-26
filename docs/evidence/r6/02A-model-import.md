@@ -68,4 +68,4 @@
 - **真实网络断点续传（HTTP Range resume）NOT_RUN**：产品策略不下载远端权重（`REMOTE_METADATA_ONLY` 不可 commit），“断传恢复”已证明的范围是**本地目录 / 本地 HF cache 的 `.incomplete` 补齐 + 原子落盘后重新 preview commit**；从远端断网恢复字节流下载的能力不存在于该设计，不作为已证明项。
 - **大模型真实规模与权重加载 NOT_RUN**：分片体积/摘要核对基于合成小 safetensors；未扫描真实 1.8B/7B 多 GB 模型目录，未做模型前向加载或 GPU 验证。
 - **浏览器端导入点击流程本轮未重跑**：`ModelsPage.tsx` 导入卡片有实现，且他任务 `r6_shell_browser.py` 含浏览器导入断言，但本轮未启动 Chromium（浏览器点击级导入证据本轮 NOT_RUN；HTTP 层已由 `test_model_import_list_and_detail` 实测 PASS）。
-- **独立 review**：`review=required`。提交 `97391a7`/`148c578` 表明历史上曾有针对 02A 边界的 review 修复，但本地 `docs/` 与 git log 未找到绑定当前 HEAD 的 02A 独立审查 PASS 回执；远端 PR review 状态本轮未查询（**NOT_RUN**）。本文不宣称独立 review 通过。
+- **独立 review**：`review=required`。后续基础节点独立复审结论 **PASS（P0=0 / P1=0）**。P3-b：远端元数据预览曾把「未扫描」写成 `missing_shards` 非空，已改为 `missing_shards=[]`（仅本地扫描能确立缺失；提交 `a2d87d4`，测试 `test_r6_model_imports.py`）并经复审方独立 VERIFIED。本文其余内容仍为 Builder 测试证据。

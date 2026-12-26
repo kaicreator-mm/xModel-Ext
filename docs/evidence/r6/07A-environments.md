@@ -71,4 +71,4 @@
 - **本地真实快照的覆盖边界**：本机真实短子进程与本地 probe 已跑通，但因本机无 GPU，其真实快照结论是 CPU-only 下的 **HOLD（无可用 CUDA、training_authorized=False）**，**没有本机 READY GPU 能力快照实测证据**。
 - **API 进程不 import torch 的范围**：测试断言覆盖 `environments`/probe 路径与 fake probes；本轮未对整个 FastAPI 应用所有路由（含 06C/08B 等其他模块懒加载路径）做长期运行 torch 驻留审计，仅就 07A 探测链路证明 API 父进程不加载 torch/CUDA。
 - **前端 UI 为 mock fetcher + SSR**：`r6-environments.test.tsx` 显式声明全部 payload 为 mocked response（文件内 `MOCK_BANNER`），非真实 FastAPI + 浏览器联调；真实 Chromium 环境页渲染截图本轮 **NOT_RUN**（HTTP 后端联调已由 `test_r6_import_environment_api.py` 进程内 TestClient 覆盖）。
-- **独立 review**：`review=required`。本地 `docs/` 与 git log 未检索到绑定当前 exact SHA 的 07A 独立审查 PASS 回执；远端 GitHub PR review 状态本轮未联网核实（**NOT_RUN**）。本文不宣称独立 review 通过。
+- **独立 review**：`review=required`。后续基础节点独立复审结论 **PASS（P0=0 / P1=0）**。P2-2：持久化环境快照曾被接受为「可解析但非规范 JSON」，已改为要求 `canonical(snap.to_dict()) == snapshot_json` 且内嵌 ref 等于完整查询到的 EnvironmentRef（提交 `a2d87d4`，`PersistentEnvironmentSnapshotIntegrityTests`）并经复审方独立 VERIFIED；遗留 1 条 P3：快照内容摘要残差（快照从不授予能力，非阻断）。本文其余内容仍为 Builder 测试证据。

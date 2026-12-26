@@ -81,4 +81,4 @@
   - 真实断电后 SQLite 崩溃恢复（WAL/fsync 在真实掉电下的持久性）、真实残留 `systemd` unit 上电状态核对均 = **NOT_RUN**。
 - **真实远端 GPU / SSH / nvidia-smi / systemctl 执行 NOT_RUN**：`SubprocessLeaseInspector` 与 unit action 脚本仅用 `FakeRunner` 验证 argv 拼装与 JSON 解析失败时返回 unknown（`test_local_and_ssh_argv_and_json_parsing`、`test_runner_timeout_or_nonzero_or_bad_json_returns_unknown_observation`）；未在真实 Linux GPU 服务器上执行 `leases.py` 探测/回收脚本（`test_pure_parsers_fail_closed_and_script_sources_compile` 只编译检查脚本源码语法）。
 - **真实显存压力与大模型 OOM 下租约行为 NOT_RUN**：本轮不加载模型、不分配 GPU 显存。
-- **独立 review**：`review=required`。本地 `docs/` 与 git log 未检索到绑定当前 exact SHA 的 07B 独立审查 PASS 回执；远端 GitHub PR review 状态本轮未联网核实（**NOT_RUN**）。本文不宣称独立 review 通过。
+- **独立 review**：`review=required`。后续基础节点独立复审结论 **PASS（P0=0 / P1=0）**，无待办项。本文其余内容仍为 Builder 测试证据。

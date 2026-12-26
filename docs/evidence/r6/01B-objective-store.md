@@ -56,4 +56,4 @@
 - **“未知字段保留”口径边界**：01B 对**旧库表/行/旧 ID** 采用纯侧表追加、原行不动（有实测保留证据）；但对**目标 JSON 内的未知字段**采用严格拒绝（`Objective.from_dict` 精确键集、HTTP `extra` 422，测试 `test_unknown_and_nonfinite_values_fail_closed` 与 `test_unknown_project_cross_project_and_strict_fields`），并非把未知键原样存入 `Objective`。若 L3“保留未知字段”指 payload 未知键透传保留，则当前实现与该解释不一致；本证据如实记录，不改冻结语义。
 - **“旧程序重开”验证层级**：`test_old_program_can_reopen_unmigrated_backup` 使用 `sqlite3.connect` 执行旧 schema SQL 查询验证兼容性，**未检出/启动真实 pre-R6 历史提交的可执行程序**对升级后库做完整业务流程重开；真实历史二进制回开 = **NOT_RUN**。
 - **多进程真实并发写竞争**：CAS 冲突在单进程多调用与 SQL 触发器注入下验证，未做独立多进程高并发压测（NOT_RUN）。
-- **独立 review**：`review=required`。本地 `docs/` 与 git log 未检索到绑定当前 exact SHA 的 01B 独立审查 PASS 回执；远端 GitHub PR/Issue review 状态本轮未联网核实（**NOT_RUN**）。本文仅为 Builder 测试证据，不宣称独立 review 通过。
+- **独立 review**：`review=required`。后续基础节点独立复审（覆盖 01B/02A/03A/07A/07B）结论 **PASS（P0=0 / P1=0）**：01B「未知字段」判定不构成合同违反；P3-a（`INSERT INTO projects` 未写未知旧列时插入失败）已修复为仅写 `id/name/domain`（提交 `a2d87d4`，测试 `test_create_project_preserves_unknown_legacy_columns`）并经复审方独立 VERIFIED；遗留 1 条措辞说明级 P3（非阻断）。本文其余内容仍为 Builder 测试证据。

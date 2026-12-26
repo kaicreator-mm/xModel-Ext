@@ -16,6 +16,38 @@ from ...adapters.training import _files
 
 KINDS={"BASE_MODEL","FULL_MODEL","PRUNED_MODEL","PEFT_ADAPTER","XMODEL_INT8"}
 
+# The new-process reload probe gets an ALLOW-LISTED environment: OS basics needed to
+# start the interpreter plus runtime tuning prefixes; secret-like names are dropped even
+# inside allowed prefixes (e.g. HF_TOKEN). Tool tokens and session metadata stay in the
+# parent (base review P3).
+_RELOAD_PROBE_ENV_EXACT=frozenset({
+    "PATH","PATHEXT","SYSTEMROOT","WINDIR","COMSPEC","SYSTEMDRIVE","TEMP","TMP","TMPDIR",
+    "USERPROFILE","HOME","APPDATA","LOCALAPPDATA","PROGRAMDATA","PROGRAMFILES","PROGRAMFILES(X86)",
+    "PROGRAMW6432","COMMONPROGRAMFILES","COMMONPROGRAMFILES(X86)","COMMONPROGRAMW6432","ALLUSERSPROFILE",
+    "HOMEDRIVE","HOMEPATH","USERNAME","USERDOMAIN","USER","LOGONSERVER","SESSIONNAME","OS",
+    "PROCESSOR_ARCHITECTURE","NUMBER_OF_PROCESSORS","SHELL","LANG","TZ",
+})
+_RELOAD_PROBE_ENV_PREFIXES=("LC_","PYTHON","CUDA","NVIDIA","LD_LIBRARY_PATH","DYLD_","SSL_CERT",
+                            "REQUESTS_CA","CURL_CA","VIRTUAL_ENV","CONDA","OMP_","MKL_","KMP_",
+                            "TORCH","XDG_","HF_","TRANSFORMERS_")
+_RELOAD_PROBE_SECRET_ENV_HINTS=("TOKEN","SECRET","PASSWORD","PASSPHRASE","PASS","API_KEY","APIKEY",
+                                 "PRIVATE_KEY","CREDENTIAL","AUTH","COOKIE")
+
+
+def _reload_probe_child_env(pkg_root):
+    env={}
+    for name,value in os.environ.items():
+        upper=name.upper()
+        allowed=(upper in _RELOAD_PROBE_ENV_EXACT
+                 or any(upper.startswith(prefix) for prefix in _RELOAD_PROBE_ENV_PREFIXES))
+        if allowed and not any(hint in upper for hint in _RELOAD_PROBE_SECRET_ENV_HINTS):
+            env[name]=value
+    env["PYTHONPATH"]=pkg_root
+    env["PYTHONUTF8"]="1";env["PYTHONIOENCODING"]="utf-8";env["PYTHONDONTWRITEBYTECODE"]="1"
+    env["HF_HUB_OFFLINE"]="1";env["TRANSFORMERS_OFFLINE"]="1"
+    return env
+
+
 class ArtifactRegistry:
     def __init__(self,database,asset_root):
         self.root=Path(asset_root).resolve(strict=True)
@@ -156,10 +188,7 @@ class ArtifactRegistry:
         spec={"version":"artifact-reload-probe-v1","database":str(self.db),"asset_root":str(self.root),
               "project":project,"asset_id":asset_id,"prompt":prompt,
               "expected_artifact_digest":expected_artifact_digest}
-        env=dict(os.environ)
-        env["PYTHONPATH"]=pkg_root
-        env["PYTHONUTF8"]="1";env["PYTHONIOENCODING"]="utf-8";env["PYTHONDONTWRITEBYTECODE"]="1"
-        env["HF_HUB_OFFLINE"]="1";env["TRANSFORMERS_OFFLINE"]="1"
+        env=_reload_probe_child_env(pkg_root)
         with tempfile.TemporaryDirectory(prefix="xmodel-reload-probe-") as tmp:
             spec_path=Path(tmp)/"probe-spec.json"
             spec_path.write_bytes(canonical(spec))
