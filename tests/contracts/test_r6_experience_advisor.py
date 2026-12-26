@@ -159,6 +159,13 @@ def make_run_experience(facts, project_id=PID, run_id=None, status="COMPLETE", q
     ).to_dict()
 
 
+def find_assess(advice, field, task_id=None):
+    rows = [r for r in advice["parameter_assessments"].values()
+            if r.get("field") == field and (task_id is None or r.get("task_id") == task_id)]
+    assert len(rows) == 1, f"expected 1 assessment for {field}/{task_id}, got {len(rows)}"
+    return rows[0]
+
+
 def make_rejection(advice, *, suggestion_key=None, suggestion_id=None, reason="用户拒绝该建议", project_id=PID):
     if suggestion_key is None and advice.get("suggestions"):
         s0 = advice["suggestions"][0]
@@ -240,7 +247,7 @@ class ContraryAndPolarityTests(unittest.TestCase):
         self.assertEqual(advice["suggestions"], [])
         self.assertTrue(advice["keep_preset"])
         self.assertIn("CONTRADICTED_EVIDENCE", advice["reason_codes"])
-        lr = advice["parameter_assessments"]["learning_rate"]
+        lr = find_assess(advice, "learning_rate")
         self.assertEqual(lr["state"], "UNKNOWN")
         self.assertIsNone(lr["suggested_value"])
         self.assertEqual(lr["value"], 0.0005)
@@ -307,14 +314,16 @@ class SingleObservationAndRetrievalTests(unittest.TestCase):
         self.assertEqual(lr_s["stage"], "RECOMMENDATION")
         self.assertEqual(set(lr_s["source_run_ids"]), {"run-1", "run-2"})
         self.assertEqual(a1["advice_digest"], a2["advice_digest"])
-        # Wall clock `now` is excluded from advice_digest when freshness outcome is unchanged (L2 rule).
+        # L2 rule: wall clock `evaluated_at` / `age_seconds` are excluded from canonical advice_digest
+        # when freshness outcome is unchanged, so Chat-replayed proposal digest stays identical.
         a_diff_clock = advise_from_objective_facts(obj, [f1, f2], project_id=PID, now=1120.0)
-        # Full-body digest covers evaluated_at (both are FRESH at their own now, digests differ).
         self.assertEqual(a_diff_clock["state"], "SUGGESTED")
-        self.assertNotEqual(a1["advice_digest"], a_diff_clock["advice_digest"])
+        self.assertEqual(a1["advice_digest"], a_diff_clock["advice_digest"])
         self.assertTrue(verify_advice_digest(a_diff_clock))
-        tamper_eval_at = dict(a1, evaluated_at=1105.0)
-        self.assertFalse(verify_advice_digest(tamper_eval_at))
+        wall_only_change = dict(a1, evaluated_at=1105.0)
+        self.assertTrue(verify_advice_digest(wall_only_change))
+        tamper_notice = dict(a1, recommendation_notice="tampered semantic notice")
+        self.assertFalse(verify_advice_digest(tamper_notice))
         tampered = dict(a1, state="UNKNOWN")
         self.assertFalse(verify_advice_digest(tampered))
         self.assertTrue(all(s["runnable"] is False and s["auto_apply"] is False for s in a1["suggestions"])
@@ -484,8 +493,8 @@ class RejectionAndDiffTests(unittest.TestCase):
         self.assertTrue(after["keep_preset"])
         self.assertIn("SUGGESTION_REJECTED_BY_USER", after["reason_codes"])
         self.assertTrue(after["rejected_suggestions"])
-        self.assertEqual(after["parameter_assessments"]["learning_rate"]["value"], 0.0005)
-        self.assertIsNone(after["parameter_assessments"]["learning_rate"]["suggested_value"])
+        self.assertEqual(find_assess(after, "learning_rate")["value"], 0.0005)
+        self.assertIsNone(find_assess(after, "learning_rate")["suggested_value"])
         # Evidence is NOT erased by rejection.
         self.assertTrue({r["fact_id"] for r in before["positive_refs"]}.issubset(
             {r["fact_id"] for r in after["refs"] if r.get("fact_id")}))
@@ -526,7 +535,7 @@ class RejectionAndDiffTests(unittest.TestCase):
         self.assertNotEqual(after["state"], "SUGGESTED")
         self.assertEqual(after["suggestions"], [])
         self.assertTrue(after["keep_preset"])
-        self.assertEqual(after["parameter_assessments"]["learning_rate"]["value"], 0.0005)
+        self.assertEqual(find_assess(after, "learning_rate")["value"], 0.0005)
         # Rejection remains explicitly disclosed instead of silently vanishing behind contradiction.
         self.assertTrue(after["rejected_suggestions"])
         self.assertTrue(any(rs["suggestion_key"] == target["suggestion_key"] and rs["rejected"] is True
@@ -539,16 +548,22 @@ class RejectionAndDiffTests(unittest.TestCase):
         f3 = make_fact(run_id="run-3", learning_rate=0.003, seq_base=300, improved=True)
         f4 = make_fact(run_id="run-4", learning_rate=0.003, seq_base=400, improved=True)
         obj_a = {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"}
-        obj_b = {"languages": ["zh", "my"], "domain": "legal-translation", "deployment": "android_offline_q4"}
         base_a = advise_from_objective_facts(obj_a, [f1, f2], project_id=PID, now=1100.0)
         key_lr = next(s["suggestion_key"] for s in base_a["suggestions"] if s["field"] == "learning_rate")
         rej = make_rejection(base_a, suggestion_key=key_lr)
         # Same objective with value 0.002 facts only: 0.002 suppressed.
         a_sup = advise_from_objective_facts(obj_a, [f1, f2], project_id=PID, now=1100.0, rejections=[rej])
         self.assertEqual(a_sup["suggestions"], [])
-        # Different objective B with same facts: not suppressed (scope_digest differs).
-        b_other_obj = advise_from_objective_facts(obj_b, [f1, f2], project_id=PID, now=1100.0, rejections=[rej])
+        # Different objective scope on hardware filter (still matching facts): not suppressed.
+        b_other_obj = advise_from_objective_facts(obj_a, [f1, f2], project_id=PID, now=1100.0,
+                                                  filters={"hardware": "NVIDIA V100"}, rejections=[rej])
+        self.assertNotEqual(b_other_obj["rejection_scope_digest"], base_a["rejection_scope_digest"])
         self.assertTrue(b_other_obj["suggestions"])
+        # Different objective domain now strict: no similar (never cross-domain auto-suggested).
+        obj_other_dom = {"languages": ["zh", "my"], "domain": "legal-translation", "deployment": "android_offline_q4"}
+        b_dom = advise_from_objective_facts(obj_other_dom, [f1, f2], project_id=PID, now=1100.0, rejections=[rej])
+        self.assertEqual(b_dom["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertEqual(b_dom["suggestions"], [])
 
 
 class ChatCitationTests(unittest.TestCase):
@@ -811,8 +826,10 @@ class ReviewP1PureHardeningTests(unittest.TestCase):
         ):
             self.assertNotIn(leak, tb)
             self.assertNotIn(leak, cb)
-        for k in ("mix", "model_id", "protocol_digest", "accessToken", "credential_list"):
+        for k in ("mix", "accessToken", "credential_list"):
             self.assertIn(k, out["unbound_fields"], k)
+        for k in ("model_id", "protocol_digest", "command", "sample_text", "sample"):
+            self.assertNotIn(k, out["unbound_fields"], k)
         n1p = out["template"]["nodes"][0]["parameters"]
         self.assertIn("mix", n1p)
         self.assertIn("keep", n1p["mix"])
@@ -877,12 +894,26 @@ class ReviewP1PureHardeningTests(unittest.TestCase):
         a_fd = advise_from_objective_facts(self.OBJ, base_f, project_id=PID,
                                            filters={"domain": "nonexistent-domain-xyz"}, now=1100.0)
         self.assertTrue(a_fd["no_similar_experience"])
-        # Domain-only mismatch uses explicit disclosed fallback tier.
+        # Domain-only mismatch is STRICT by default (consistent with search no_similar).
         obj_dom = {**self.OBJ, "domain": "other-domain-only"}
         a_dom = advise_from_objective_facts(obj_dom, base_f, project_id=PID, now=1100.0)
-        self.assertTrue(a_dom["domain_fallback_used"])
-        self.assertIn("OBJECTIVE_DOMAIN_FALLBACK", a_dom["reason_codes"])
-        self.assertIn("领域降级", a_dom["recommendation_notice"])
+        self.assertEqual(a_dom["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertTrue(a_dom["no_similar_experience"])
+        self.assertEqual(a_dom["suggestions"], [])
+        self.assertFalse(a_dom["domain_fallback_used"])
+        # Explicit opt-in allow_domain_fallback lists reference hypotheses ONLY, never SUGGESTED.
+        a_opt = advise_from_objective_facts(obj_dom, base_f, project_id=PID, now=1100.0,
+                                            allow_domain_fallback=True)
+        self.assertEqual(a_opt["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertTrue(a_opt["no_similar_experience"])
+        self.assertTrue(a_opt["domain_fallback_used"])
+        self.assertEqual(a_opt["suggestions"], [])
+        self.assertTrue(a_opt["keep_preset"])
+        self.assertTrue(a_opt["hypotheses"])
+        self.assertTrue(all(h["promoted"] is False and h["suggested"] is False
+                            and h.get("domain_fallback") is True for h in a_opt["hypotheses"]))
+        self.assertIn("OBJECTIVE_DOMAIN_FALLBACK", a_opt["reason_codes"])
+        self.assertIn("allow_domain_fallback", a_opt["recommendation_notice"])
 
     def test_08a_decision_digest_project_and_model_hay_and_refs(self):
         f = [make_fact(run_id="e1", seq_base=10), make_fact(run_id="e2", seq_base=20)]
@@ -1008,9 +1039,10 @@ class ReviewP1PureHardeningTests(unittest.TestCase):
         an = advise_from_objective_facts(self.OBJ, pf, project_id=PID, now=1100.0,
                                          current_parameters={"learning_rate": 0.002})
         self.assertFalse(any(s["field"] == "learning_rate" for s in an["suggestions"]))
-        self.assertEqual(an["parameter_assessments"]["learning_rate"]["state"], "UNCHANGED")
-        self.assertTrue(an["parameter_assessments"]["learning_rate"]["keep_preset"])
-        self.assertIn("VALUE_ALREADY_CURRENT", an["parameter_assessments"]["learning_rate"]["reason_codes"])
+        an_row = find_assess(an, "learning_rate")
+        self.assertEqual(an_row["state"], "UNCHANGED")
+        self.assertTrue(an_row["keep_preset"])
+        self.assertIn("VALUE_ALREADY_CURRENT", an_row["reason_codes"])
         if an["suggestions"] == []:
             self.assertTrue(an["keep_preset"])
 
@@ -1058,6 +1090,121 @@ class ReviewP1PureHardeningTests(unittest.TestCase):
         r1_rev = [r for r in a1["refs"] if r.get("kind") == "template"]
         r2_rev = [r for r in a2["refs"] if r.get("kind") == "template"]
         self.assertEqual(r1_rev, r2_rev)
+
+
+class Round3PureHardeningTests(unittest.TestCase):
+    OBJ = {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"}
+
+    def test_strict_domain_default_and_opt_in_fallback_hypotheses_only(self):
+        cross_f = [make_fact(run_id="x1", learning_rate=0.004, seq_base=100, domain="legal-unrelated"),
+                   make_fact(run_id="x2", learning_rate=0.004, seq_base=200, domain="legal-unrelated")]
+        obj_med = {**self.OBJ, "domain": "medical-target-domain"}
+        r_search = retrieve_facts(obj_med, cross_f, project_id=PID, now=1100.0)
+        self.assertEqual(r_search["matched_count"], 0)
+        self.assertTrue(r_search["no_similar_experience"])
+
+        d = advise_from_objective_facts(obj_med, cross_f, project_id=PID, now=1100.0)
+        self.assertEqual(d["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertTrue(d["no_similar_experience"])
+        self.assertEqual(d["suggestions"], [])
+        self.assertFalse(d["domain_fallback_used"])
+        self.assertEqual(d["hypotheses"], [])
+
+        opt = advise_from_objective_facts(obj_med, cross_f, project_id=PID, now=1100.0,
+                                          allow_domain_fallback=True)
+        self.assertNotEqual(opt["state"], "SUGGESTED")
+        self.assertEqual(opt["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertTrue(opt["no_similar_experience"])
+        self.assertEqual(opt["suggestions"], [])
+        self.assertEqual(opt["similar_count"], 0)
+        self.assertTrue(opt["domain_fallback_used"])
+        self.assertTrue(opt["hypotheses"])
+        self.assertTrue(all(h["promoted"] is False and h["suggested"] is False
+                            and "CROSS_DOMAIN_REFERENCE_ONLY" in h["reason_codes"]
+                            for h in opt["hypotheses"]))
+        self.assertEqual(opt["positive_refs"], [])
+        self.assertEqual(opt["positive_examples"], [])
+
+        # Explicit filters.domain never relaxed even with allow_domain_fallback=True.
+        opt_f = advise_from_objective_facts(obj_med, cross_f, project_id=PID, now=1100.0,
+                                            filters={"domain": "explicit-domain"}, allow_domain_fallback=True)
+        self.assertFalse(opt_f["domain_fallback_used"])
+        self.assertEqual(opt_f["suggestions"], [])
+
+        # Non-bool flag fails closed.
+        from xmodel_ext.contracts.recipe import FieldError
+        with self.assertRaises(FieldError):
+            advise_from_objective_facts(obj_med, cross_f, project_id=PID, now=1100.0,
+                                        allow_domain_fallback="yes")
+
+    def test_advice_digest_wall_exclusion_and_semantic_tamper(self):
+        fs = [make_fact(run_id="w1", learning_rate=0.002, seq_base=10),
+              make_fact(run_id="w2", learning_rate=0.002, seq_base=20)]
+        a1 = advise_from_objective_facts(self.OBJ, fs, project_id=PID, now=1100.0)
+        a2 = advise_from_objective_facts(self.OBJ, fs, project_id=PID, now=1115.0)
+        self.assertEqual(a1["advice_digest"], a2["advice_digest"])
+        self.assertTrue(verify_advice_digest(a2))
+        tamper_param = copy.deepcopy(a1)
+        tamper_param["suggestions"][0]["value"] = 999.0
+        self.assertFalse(verify_advice_digest(tamper_param))
+        tamper_note = dict(a1, recommendation_notice="forged notice")
+        self.assertFalse(verify_advice_digest(tamper_note))
+
+    def test_normalize_rejections_scope_none_or_missing_never_suppresses(self):
+        from xmodel_ext.contracts.advisor_r6 import _normalize_rejections
+        fs = [make_fact(run_id="n1", learning_rate=0.002, seq_base=10),
+              make_fact(run_id="n2", learning_rate=0.002, seq_base=20)]
+        base = advise_from_objective_facts(self.OBJ, fs, project_id=PID, now=1100.0)
+        sk = base["suggestions"][0]["suggestion_key"]
+        r = {"project_id": PID, "decision": "REJECTED", "scope_digest": "f" * 64,
+             "suppressed_keys": [sk], "suppressed_ids": [], "decision_id": "d1"}
+        self.assertEqual(_normalize_rejections([r], PID, None), (set(), set(), []))
+        self.assertEqual(_normalize_rejections([r], PID, ""), (set(), set(), []))
+        r_no_scope = {k: v for k, v in r.items() if k != "scope_digest"}
+        self.assertEqual(_normalize_rejections([r_no_scope], PID, "f" * 64), (set(), set(), []))
+        # Pure advice with scopeless rejection record: does not suppress active suggestions.
+        a = advise_from_objective_facts(self.OBJ, fs, project_id=PID, now=1100.0,
+                                        rejections=[r_no_scope])
+        self.assertEqual(len(a["suggestions"]), len(base["suggestions"]))
+        # Exact scope match still suppresses.
+        r_match = {**r, "scope_digest": base["rejection_scope_digest"]}
+        a2 = advise_from_objective_facts(self.OBJ, fs, project_id=PID, now=1100.0, rejections=[r_match])
+        self.assertEqual(a2["suggestions"], [])
+
+    def test_assess_key_stable_across_task_counts(self):
+        f1 = [make_fact(run_id="a1", task_id="train", learning_rate=0.002, seq_base=10)]
+        a1 = advise_from_objective_facts(self.OBJ, f1, project_id=PID, now=1100.0)
+        key_train_1 = next(k for k, v in a1["parameter_assessments"].items() if v["task_id"] == "train")
+
+        f2 = f1 + [
+            make_fact(run_id="b1", task_id="prep", learning_rate=0.003, seq_base=20),
+            make_fact(run_id="b2", task_id="prep", learning_rate=0.003, seq_base=30),
+        ]
+        a2 = advise_from_objective_facts(self.OBJ, f2, project_id=PID, now=1100.0)
+        train_rows_2 = [k for k, v in a2["parameter_assessments"].items()
+                        if v["task_id"] == "train" and v["field"] == "learning_rate"]
+        self.assertEqual(train_rows_2, [key_train_1])
+        self.assertEqual(key_train_1, f"{a1['parameter_assessments'][key_train_1]['task_id']}.learning_rate")
+
+    def test_unbound_fields_only_secret_and_path_bindings(self):
+        graph = TemplateExtractionPureTests()._dirty_graph()
+        graph["nodes"] = [copy.deepcopy(graph["nodes"][0])]
+        graph["edges"] = []
+        graph["dependencies"] = {graph["nodes"][0]["id"]: []}
+        graph["nodes"][0]["parameters"] = {
+            "api_key": "sk-secret-unbound-123456", "model_path": "D:/secret/m.bin",
+            "command": "python train.py", "sample_text": "raw sample body",
+            "model_id": "concrete-model-x", "protocol_digest": "e" * 64, "learning_rate": 0.01,
+        }
+        out = build_template_draft_from_run({"run_id": "u1", "project_id": PID},
+                                            project_id=PID, graph=graph, facts=[])
+        ub = set(out["unbound_fields"])
+        self.assertIn("api_key", ub)
+        self.assertIn("model_path", ub)
+        self.assertTrue({"command", "sample_text", "model_id", "protocol_digest", "learning_rate"}.isdisjoint(ub))
+        # Removed metadata still records non-binding removals separately.
+        rem_paths = {e["key"] for e in out["removed_fields"]}
+        self.assertTrue({"command", "sample_text", "model_id"}.issubset(rem_paths))
 
 
 if __name__ == "__main__":

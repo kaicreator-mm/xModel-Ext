@@ -641,11 +641,26 @@ def run_journey(browser, base_url, archive_dir: Path | None, work_evidence: Path
         assert len(cb["draft"]["proposal"]["positive_examples"]) >= 1
         assert len(cb["draft"]["proposal"]["counterexamples"]) >= 1
         assert cb["draft"]["refs"] and cb["draft"]["proposal"]["revision_refs"] == cb["draft"]["refs"]
+        kinds_seen = set()
+        plans_list = hc.get(f"/api/v1/projects/{pid}/plans", params={"limit": 50}).json()
+        plan_items = plans_list if isinstance(plans_list, list) else (plans_list.get("items") or [])
         for r in cb["draft"]["refs"]:
-            assert r["project_id"] == pid and r["kind"] in ("template", "method", "preset"), r
-            seg = {"template": "templates", "method": "methods", "preset": "presets"}[r["kind"]]
-            tr = hc.get(f"/api/v1/projects/{pid}/{seg}/{r['id']}", params={"revision": r["revision"]})
-            assert tr.status_code == 200 and tr.json()["digest"] == r["digest"], (r, tr.status_code)
+            assert r["project_id"] == pid and r["kind"] in ("template", "plan", "objective", "environment"), r
+            kinds_seen.add(r["kind"])
+            if r["kind"] == "template":
+                tr = hc.get(f"/api/v1/projects/{pid}/templates/{r['id']}", params={"revision": r["revision"]})
+                assert tr.status_code == 200 and tr.json()["digest"] == r["digest"], (r, tr.status_code)
+            elif r["kind"] == "objective":
+                tr = hc.get(f"/api/v1/projects/{pid}/objectives/{r['id']}")
+                assert tr.status_code == 200 and tr.json()["digest"] == r["digest"], (r, tr.status_code)
+            elif r["kind"] == "environment":
+                tr = hc.get(f"/api/v1/projects/{pid}/environments/{r['id']}", params={"revision": r["revision"]})
+                assert tr.status_code == 200 and tr.json()["digest"] == r["digest"], (r, tr.status_code)
+            elif r["kind"] == "plan":
+                assert any(str(pl.get("plan_id") or pl.get("id")) == r["id"]
+                           and str(pl.get("plan_digest") or pl.get("digest")) == r["digest"]
+                           for pl in plan_items), r
+        assert "plan" in kinds_seen or "objective" in kinds_seen, f"non-template refs must be preserved: {kinds_seen}"
         check("single-observation-not-promoted-and-chat-refs-revisionstore-resolvable", {
             "chat_revision": cb["draft"]["revision"], "state": a1["state"],
             "revision_refs": len(cb["draft"]["refs"]),
@@ -801,6 +816,8 @@ def run_journey(browser, base_url, archive_dir: Path | None, work_evidence: Path
         cats = ex["redaction_summary"]["counts_by_category"]
         assert cats.get("secret", 0) >= 1 and cats.get("path", 0) >= 1, cats
         assert "model_path" in ex["unbound_fields"] and "api_key" in ex["unbound_fields"]
+        for bad_unb in ("command", "sample_text", "model_id"):
+            assert bad_unb not in ex["unbound_fields"], bad_unb
         assert ex["chat"] and ex["chat"]["execution_started"] is False
         assert ex["saved_template"] and ex["saved_template"]["revision"] == 1
         # Saved template_ref included in persisted Chat refs (P1-6) and resolvable in RevisionStore.
@@ -966,6 +983,55 @@ def run_journey(browser, base_url, archive_dir: Path | None, work_evidence: Path
         assert panel.locator('[data-testid="09b-advice-result"]').count() == 0
         assert panel.locator('[data-testid="09b-filter-model"]').input_value() == ""
         check("project-switch-back-loads-current-project-cleanly")
+
+        # Round 3 P1-1: strict domain default NO_SIMILAR on search & advice + explicit opt-in hypotheses-only.
+        obj_cross = {"languages": ["zh", "my"], "domain": "cross-domain-empty-browser-xyz",
+                     "deployment": "android_offline_q4"}
+        a_cross_def = hc.post(f"/api/v1/projects/{pid}/experience-advisor/advice",
+                              json={"objective": obj_cross, "persist_chat": False}).json()["advice"]
+        assert a_cross_def["state"] == "NO_SIMILAR_EVIDENCE" and a_cross_def["no_similar_experience"] is True
+        assert a_cross_def["suggestions"] == [] and a_cross_def["domain_fallback_used"] is False
+        a_cross_opt = hc.post(f"/api/v1/projects/{pid}/experience-advisor/advice",
+                              json={"objective": obj_cross, "persist_chat": False,
+                                    "allow_domain_fallback": True}).json()["advice"]
+        assert a_cross_opt["state"] == "NO_SIMILAR_EVIDENCE" and a_cross_opt["suggestions"] == []
+        assert a_cross_opt["no_similar_experience"] is True and a_cross_opt["domain_fallback_used"] is True
+        assert a_cross_opt["hypotheses"] and all(h["promoted"] is False for h in a_cross_opt["hypotheses"])
+        check("cross-domain-strict-default-and-optin-http-hypotheses-only", {
+            "default_state": a_cross_def["state"], "opt_state": a_cross_opt["state"],
+            "opt_hypotheses": len(a_cross_opt["hypotheses"]),
+        })
+
+        # UI opt-in checkbox produces fallback warning Alert; default (unchecked) strict has no fallback and no SUGGESTED.
+        panel.locator('[aria-label="09B目标领域"]').fill("cross-domain-empty-browser-xyz")
+        cb_fb = _ant_checkbox_input(page, "09b-allow-domain-fallback-check")
+        cb_fb.check()
+        expect(cb_fb).to_be_checked()
+        with page.expect_response(lambda r: r.url.endswith("/experience-advisor/advice") and r.request.method == "POST",
+                                  timeout=30000) as afb_info:
+            panel.locator('[data-testid="09b-advice-btn"]').click()
+        afb = afb_info.value.json()["advice"]
+        assert afb["domain_fallback_used"] is True and afb["suggestions"] == []
+        expect(panel.locator('[data-testid="09b-domain-fallback-alert"]')).to_be_visible(timeout=15000)
+        expect(panel.locator('[data-testid="09b-domain-fallback-tag"]')).to_be_visible()
+        expect(panel.locator('[data-testid="09b-advice-state"]')).to_have_text("NO_SIMILAR_EVIDENCE")
+        expect(panel.locator('[data-testid="09b-advice-no-similar-tag"]')).to_be_visible()
+        check_layout("cross-domain-fallback-warning")
+        shot("cross-domain-fallback-warning")
+
+        cb_fb.uncheck()
+        expect(cb_fb).not_to_be_checked()
+        with page.expect_response(lambda r: r.url.endswith("/experience-advisor/advice") and r.request.method == "POST",
+                                  timeout=30000) as afb2_info:
+            panel.locator('[data-testid="09b-advice-btn"]').click()
+        afb2 = afb2_info.value.json()["advice"]
+        assert afb2["domain_fallback_used"] is False and afb2["suggestions"] == [] and afb2["state"] == "NO_SIMILAR_EVIDENCE"
+        expect(panel.locator('[data-testid="09b-domain-fallback-alert"]')).to_have_count(0)
+        # Restore objective domain to translation for clean state.
+        panel.locator('[aria-label="09B目标领域"]').fill("translation")
+        check("cross-domain-ui-optin-warning-alert-and-strict-no-similar", {
+            "optin_fallback_used": afb["domain_fallback_used"], "default_fallback_used": afb2["domain_fallback_used"],
+        })
 
         # 09A facts from before rejection were never mutated or deleted.
         facts_after_map = {f["fact_id"]: f["fact_digest"] for f in svc.store.experience_facts(pid)}

@@ -260,6 +260,9 @@ export type Advice = {
   rejection_scope_digest: string;
   state: AdviceState;
   adoption: string;
+  domain_fallback?: boolean;
+  domain_fallback_used?: boolean;
+  allow_domain_fallback?: boolean;
   no_similar_experience: boolean;
   keep_preset: boolean;
   min_distinct_runs: number;
@@ -421,6 +424,11 @@ export function parseAdvice(raw: unknown, projectId?: string): Advice {
   if (raw.real_llm !== "NOT_RUN") {
     throw new ExperienceAdvisorParseError("09B 顶层 real_llm 必须为 NOT_RUN", "REAL_LLM_NOT_RUN_REQUIRED");
   }
+  for (const flag of ["allow_domain_fallback", "domain_fallback_used"] as const) {
+    if (flag in raw && typeof raw[flag] !== "boolean") {
+      throw new ExperienceAdvisorParseError(`${flag} 必须为 boolean`, "INVALID_DOMAIN_FALLBACK_FLAG");
+    }
+  }
   const scope = reqStr(raw, "scope");
   if (scope !== "R6_09B_EXPERIENCE_ADVICE") throw new ExperienceAdvisorParseError(`未知 advice scope: ${scope}`);
   const digest = reqStr(raw, "advice_digest");
@@ -463,12 +471,37 @@ export function parseAdvice(raw: unknown, projectId?: string): Advice {
   };
 }
 
+const ADVISOR_CHAT_REF_KINDS = ["template", "plan", "objective", "environment"] as const;
+
 function parseChatInfo(raw: unknown, projectId?: string): ChatInfo | null {
   if (raw === null || raw === undefined) return null;
   if (!isObj(raw)) throw new ExperienceAdvisorParseError("chat 信息不是对象");
   assertNonExecuting(raw, "chat", projectId);
   if (raw.execution_started !== false || raw.training_authorized !== false) {
     throw new ExperienceAdvisorParseError("ChatStore 响应必须 execution_started=false / training_authorized=false");
+  }
+  // Strict RevisionRef validation on 09B Chat draft refs (never arbitrary kind/project/digest strings).
+  if (raw.draft !== null && raw.draft !== undefined) {
+    if (!isObj(raw.draft) || !Array.isArray(raw.draft.refs)) {
+      throw new ExperienceAdvisorParseError("chat.draft.refs 必须为数组", "CHAT_REF_INVALID");
+    }
+    const expectedKeys = ["digest", "id", "kind", "project_id", "revision"];
+    for (const r of raw.draft.refs) {
+      if (!isObj(r) || JSON.stringify(Object.keys(r).sort()) !== JSON.stringify(expectedKeys)) {
+        throw new ExperienceAdvisorParseError("chat ref 必须恰含 5 个 RevisionRef 字段", "CHAT_REF_INVALID");
+      }
+      if (typeof r.project_id !== "string" || (projectId && r.project_id !== projectId)) {
+        throw new ExperienceAdvisorParseError("chat ref project_id 跨项目或不匹配", "CROSS_PROJECT_RESPONSE");
+      }
+      if (typeof r.kind !== "string" || !(ADVISOR_CHAT_REF_KINDS as readonly string[]).includes(r.kind)) {
+        throw new ExperienceAdvisorParseError(`09B chat ref kind 非法: ${String(r.kind)}`, "CHAT_REF_KIND_INVALID");
+      }
+      if (typeof r.id !== "string" || !r.id || typeof r.revision !== "number"
+          || !Number.isInteger(r.revision) || r.revision < 1
+          || typeof r.digest !== "string" || !isHex64(r.digest)) {
+        throw new ExperienceAdvisorParseError("chat ref id/revision/digest 不合法", "CHAT_REF_INVALID");
+      }
+    }
   }
   return raw as unknown as ChatInfo;
 }

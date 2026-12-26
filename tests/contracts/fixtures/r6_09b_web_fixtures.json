@@ -2,8 +2,9 @@
   "advice_no_similar": {
     "adoption": "NOT_DETERMINED",
     "adoption_policy": "HUMAN_DECISION_ONLY",
-    "advice_digest": "5193a9bfc548b394f0206861c30c72902c5e07cfbed953a8c314c9fa06c9e731",
+    "advice_digest": "f5813c5aa927e1d025198eab0ac5f756f60d34cbc908e215b96ca56a74d6acf8",
     "advice_version": "r6-09b-advisor-v1",
+    "allow_domain_fallback": false,
     "auto_apply": false,
     "auto_execute": false,
     "auto_executed": false,
@@ -16,8 +17,10 @@
     "chat_session_id": null,
     "contradictions": [],
     "counterexamples": [],
+    "cross_domain_hypotheses_count": 0,
     "current_parameters": {},
     "current_parameters_input": null,
+    "domain_fallback": false,
     "domain_fallback_used": false,
     "evaluated_at": 1100,
     "evaluations_considered": 0,
@@ -144,8 +147,9 @@
   "advice_single_observation": {
     "adoption": "NOT_DETERMINED",
     "adoption_policy": "HUMAN_DECISION_ONLY",
-    "advice_digest": "a8e2913221d1b49f806363232a1c3c625ef33bdb3a21439f99c5f855fd085387",
+    "advice_digest": "8695e55c540a5d7dd23127810f5c543c2bf8f1a42aaa7426b4894826896bbef3",
     "advice_version": "r6-09b-advisor-v1",
+    "allow_domain_fallback": false,
     "auto_apply": false,
     "auto_execute": false,
     "auto_executed": false,
@@ -158,8 +162,10 @@
     "chat_session_id": null,
     "contradictions": [],
     "counterexamples": [],
+    "cross_domain_hypotheses_count": 0,
     "current_parameters": {},
     "current_parameters_input": null,
+    "domain_fallback": false,
     "domain_fallback_used": false,
     "evaluated_at": 1100,
     "evaluations_considered": 0,
@@ -254,7 +260,7 @@
     },
     "objective_digest": "60d6735702d56a8d9645a2b1df74a33663bb1b739db7f2a3facd12cdcbb63689",
     "parameter_assessments": {
-      "learning_rate": {
+      "train.learning_rate": {
         "changes_current": false,
         "contradicted": false,
         "counterexample_count": 0,
@@ -404,15 +410,16 @@
     "unchanged_parameters": [],
     "unknown_hardware": [],
     "unknown_parameters": [
-      "learning_rate"
+      "train.learning_rate"
     ],
     "view_scope": "global"
   },
   "advice_suggested": {
     "adoption": "NOT_DETERMINED",
     "adoption_policy": "HUMAN_DECISION_ONLY",
-    "advice_digest": "9f5f10678371f59b937ce6cbac58f67edd99368f799af29cbbf6e275488cc128",
+    "advice_digest": "92df824675c6c8f3c8911620ba3c9ac0fc92d09284c629da61781ffc672471ad",
     "advice_version": "r6-09b-advisor-v1",
+    "allow_domain_fallback": false,
     "auto_apply": false,
     "auto_execute": false,
     "auto_executed": false,
@@ -461,10 +468,12 @@
         "task_id": "train"
       }
     ],
+    "cross_domain_hypotheses_count": 0,
     "current_parameters": {
       "learning_rate": 0.0005
     },
     "current_parameters_input": null,
+    "domain_fallback": false,
     "domain_fallback_used": false,
     "evaluated_at": 1100,
     "evaluations_considered": 0,
@@ -547,7 +556,7 @@
     },
     "objective_digest": "60d6735702d56a8d9645a2b1df74a33663bb1b739db7f2a3facd12cdcbb63689",
     "parameter_assessments": {
-      "learning_rate": {
+      "train.learning_rate": {
         "changes_current": true,
         "contradicted": false,
         "counterexample_count": 1,
@@ -1350,19 +1359,12 @@
     "unbound_fields": [
       "access_token",
       "api_key",
-      "attempt_id",
       "checkpoint_path",
-      "command",
       "hf_token",
       "model_path",
       "note",
       "output_dir",
-      "password",
-      "predictions",
-      "resume_ref",
-      "run_id",
-      "sample_text",
-      "worker_pid"
+      "password"
     ],
     "valid": true,
     "validation": {
@@ -1665,8 +1667,9 @@
     "after": {
       "adoption": "NOT_DETERMINED",
       "adoption_policy": "HUMAN_DECISION_ONLY",
-      "advice_digest": "1997af4e78e362c310a5374f622236ede3e6dba496e3d1acb6ca23253fa157c4",
+      "advice_digest": "f7277e4d77b81f007e2d96277a2c65d269021cef4bee6caab7dca0be7057237d",
       "advice_version": "r6-09b-advisor-v1",
+      "allow_domain_fallback": false,
       "auto_apply": false,
       "auto_execute": false,
       "auto_executed": false,
@@ -1715,10 +1718,12 @@
           "task_id": "train"
         }
       ],
+      "cross_domain_hypotheses_count": 0,
       "current_parameters": {
         "learning_rate": 0.0005
       },
       "current_parameters_input": null,
+      "domain_fallback": false,
       "domain_fallback_used": false,
       "evaluated_at": 1100,
       "evaluations_considered": 0,
@@ -1801,7 +1806,7 @@
       },
       "objective_digest": "60d6735702d56a8d9645a2b1df74a33663bb1b739db7f2a3facd12cdcbb63689",
       "parameter_assessments": {
-        "learning_rate": {
+        "train.learning_rate": {
           "changes_current": false,
           "contradicted": false,
           "counterexample_count": 1,
@@ -2159,15 +2164,16 @@
       "unchanged_parameters": [],
       "unknown_hardware": [],
       "unknown_parameters": [
-        "learning_rate"
+        "train.learning_rate"
       ],
       "view_scope": "global"
     },
     "before": {
       "adoption": "NOT_DETERMINED",
       "adoption_policy": "HUMAN_DECISION_ONLY",
-      "advice_digest": "9f5f10678371f59b937ce6cbac58f67edd99368f799af29cbbf6e275488cc128",
+      "advice_digest": "92df824675c6c8f3c8911620ba3c9ac0fc92d09284c629da61781ffc672471ad",
       "advice_version": "r6-09b-advisor-v1",
+      "allow_domain_fallback": false,
       "auto_apply": false,
       "auto_execute": false,
       "auto_executed": false,
@@ -2216,10 +2222,12 @@
           "task_id": "train"
         }
       ],
+      "cross_domain_hypotheses_count": 0,
       "current_parameters": {
         "learning_rate": 0.0005
       },
       "current_parameters_input": null,
+      "domain_fallback": false,
       "domain_fallback_used": false,
       "evaluated_at": 1100,
       "evaluations_considered": 0,
@@ -2302,7 +2310,7 @@
       },
       "objective_digest": "60d6735702d56a8d9645a2b1df74a33663bb1b739db7f2a3facd12cdcbb63689",
       "parameter_assessments": {
-        "learning_rate": {
+        "train.learning_rate": {
           "changes_current": true,
           "contradicted": false,
           "counterexample_count": 1,
@@ -2711,9 +2719,9 @@
       ]
     },
     "diff": {
-      "after_advice_digest": "1997af4e78e362c310a5374f622236ede3e6dba496e3d1acb6ca23253fa157c4",
+      "after_advice_digest": "f7277e4d77b81f007e2d96277a2c65d269021cef4bee6caab7dca0be7057237d",
       "auto_executed": false,
-      "before_advice_digest": "9f5f10678371f59b937ce6cbac58f67edd99368f799af29cbbf6e275488cc128",
+      "before_advice_digest": "92df824675c6c8f3c8911620ba3c9ac0fc92d09284c629da61781ffc672471ad",
       "changed_fields": [
         "learning_rate"
       ],
@@ -2733,7 +2741,20 @@
           "before_state": "SUGGESTED",
           "before_suggested_value": 0.002,
           "before_value": 0.0005,
-          "changed": true
+          "changed": true,
+          "task_id": "train"
+        }
+      },
+      "parameters_by_task": {
+        "train.learning_rate": {
+          "after_state": "UNKNOWN",
+          "after_suggested_value": null,
+          "after_value": 0.0005,
+          "before_state": "SUGGESTED",
+          "before_suggested_value": 0.002,
+          "before_value": 0.0005,
+          "changed": true,
+          "task_id": "train"
         }
       },
       "refs": {

@@ -235,6 +235,7 @@ export function projectScopedResetSnapshot(opts?: {
     searching: false,
     adviceEnv: null as {advice: Advice; chat: ChatInfo | null; text?: string | null} | null,
     adviceStale: false,
+    allowDomainFallback: false,
     selectedReject: null as {key?: string; id?: string; label: string} | null,
     rejectReason: "",
     rejectConfirmed: false,

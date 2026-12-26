@@ -179,16 +179,25 @@ def _canon_numbers(value):
 
 
 def _strip_volatile_wall_fields(value):
-    """Full-body digest helper: only the self field `advice_digest` is excluded."""
+    """L2 canonical digest projection: exclude self `advice_digest` and wall-only fields.
+
+    Per L2 transient-time rule, `evaluated_at` and relative `age_seconds` do not change
+    semantic advice identity; Chat delivery routing fields (`chat_session_id`/`chat_intent`)
+    are delivery metadata rather than advice content and likewise excluded. Semantic
+    freshness fields (`state`/`stale`/`sampled_at`/`ttl_seconds`/`reasons`) and all
+    parameters/evidence remain covered.
+    """
     if isinstance(value, dict):
-        return {k: _strip_volatile_wall_fields(v) for k, v in value.items() if k != "advice_digest"}
+        return {k: _strip_volatile_wall_fields(v) for k, v in value.items()
+                if k not in ("advice_digest", "evaluated_at", "age_seconds",
+                             "chat_session_id", "chat_intent")}
     if isinstance(value, list):
         return [_strip_volatile_wall_fields(v) for v in value]
     return value
 
 
 def _advice_digest_of(advice_dict):
-    """Full-body canonical advice digest (covers every field except `advice_digest`)."""
+    """L2 canonical advice digest (excludes self digest, wall fields, Chat routing metadata)."""
     return digest(_canon_numbers(_strip_volatile_wall_fields(advice_dict)))
 
 
@@ -316,7 +325,7 @@ def _walk_redact(value, path, in_params, entries, unbound, counts, parent_key=No
                 entries.append({"path": sub, "key": ks, "category": cat,
                                 "reason": f"{cat.upper()}_KEY_REMOVED"})
                 counts[cat] = counts.get(cat, 0) + 1
-                if cat in ("secret", "path") or child_in_params:
+                if cat in ("secret", "path"):
                     unbound.add(ks)
                     if parent_key:
                         unbound.add(parent_key)
@@ -1254,6 +1263,9 @@ def _verify_and_normalize_evaluations(evaluations, project_id):
 
 def _normalize_rejections(rejections, project_id, scope_digest):
     out_keys, out_ids, records = set(), set(), []
+    # Fail closed on missing expected scope: never cross-target suppress.
+    if not isinstance(scope_digest, str) or not scope_digest.strip():
+        return out_keys, out_ids, records
     for r in rejections or ():
         if not isinstance(r, dict):
             continue
@@ -1265,7 +1277,7 @@ def _normalize_rejections(rejections, project_id, scope_digest):
         if r.get("decision", "REJECTED") != "REJECTED":
             continue
         rscope = r.get("scope_digest")
-        if rscope is not None and rscope != scope_digest:
+        if not isinstance(rscope, str) or not rscope.strip() or rscope != scope_digest:
             continue
         keys = [k for k in (r.get("suppressed_keys") or []) if isinstance(k, str)]
         ids = [i for i in (r.get("suppressed_ids") or []) if isinstance(i, str)]
@@ -1285,6 +1297,46 @@ def _normalize_rejections(rejections, project_id, scope_digest):
             "suppressed_keys": sorted(set(keys)), "suppressed_ids": sorted(set(ids)),
         })
     return out_keys, out_ids, records
+
+
+def _cross_domain_hypotheses(fb_items, *, min_distinct_runs):
+    """Build cross-domain reference hypotheses ONLY (promoted=False, suggested=False)."""
+    pairs = sorted({
+        (i["task_id"], k) for i in fb_items
+        if i.get("polarity") == "POSITIVE" and i.get("freshness", {}).get("state") == "FRESH"
+        for k in (i.get("candidate_parameters") or {})
+        if _is_suggest_target_key(k)
+    })
+    out = []
+    for task_id, p in pairs:
+        members = [i for i in fb_items
+                   if i["task_id"] == task_id and i.get("polarity") == "POSITIVE"
+                   and i.get("freshness", {}).get("state") == "FRESH"
+                   and p in (i.get("candidate_parameters") or {})]
+        groups = {}
+        for it in members:
+            vk = canonical(it["candidate_parameters"][p]).decode("utf-8")
+            groups.setdefault(vk, []).append(it)
+        for vk in sorted(groups.keys()):
+            supporters = sorted(groups[vk], key=lambda x: (x["run_id"], x["fact_id"]))
+            sample_v = supporters[0]["candidate_parameters"][p]
+            sup_runs = sorted({i["run_id"] for i in supporters})
+            out.append({
+                "kind": "CROSS_DOMAIN_REFERENCE_HYPOTHESIS", "stage": "HYPOTHESIS",
+                "field": p, "parameter": p, "task_id": task_id, "scope_task": task_id,
+                "value": sample_v, "promoted": False, "suggested": False,
+                "distinct_run_count": len(sup_runs), "sample_count": len(supporters),
+                "run_count": len(sup_runs), "required_distinct_runs": min_distinct_runs,
+                "domain_fallback": True, "cross_domain_reference_only": True,
+                "reason_codes": ["OBJECTIVE_DOMAIN_FALLBACK", "CROSS_DOMAIN_REFERENCE_ONLY"],
+                "reasons": ["目标领域无相似经验；跨领域事实仅在显式 allow_domain_fallback 下作为参考假设列出，"
+                            "不生成激活建议、不晋级、须人工核对领域与硬件差异"],
+                "source_run_ids": sup_runs,
+                "fact_ids": sorted(i["fact_id"] for i in supporters),
+                "runnable": False, "training_authorized": False,
+            })
+    out.sort(key=lambda h: (h["task_id"], h["field"], canonical(h["value"]).decode("utf-8")))
+    return out
 
 
 def _safe_param_defaults(mapping):
@@ -1307,17 +1359,17 @@ def advise_from_objective_facts(
     run_contexts=None, baseline_parameters=None, current_parameters=None, now=None,
     min_distinct_runs=MIN_DISTINCT_RUNS_DEFAULT, default_ttl_seconds=DEFAULT_TTL_SECONDS,
     require_semantic_complete=False, llm_descriptor=None, include_evaluations=True,
-    chat_session_id=None, chat_intent=None,
+    chat_session_id=None, chat_intent=None, allow_domain_fallback=False,
 ):
-    """Pure `objective + facts -> Advice + refs` with full-body `advice_digest`.
+    """Pure `objective + facts -> Advice + refs` with L2 canonical `advice_digest`.
 
     Rules (fail-closed):
-      - Objective model/language/direction/hardware/deployment hard-filter similarity by
-        default (explicit `filters` narrow further). Objective `domain` is also a default
-        filter; when no domain-exact match exists and no explicit `filters.domain` was
-        given, a loudly disclosed domain fallback may cite hard-target-compatible facts
-        from other domains (`domain_fallback_used=True` + reason code + uncertainty).
-        Explicit `filters.domain` is never relaxed.
+      - Objective model/language/domain/direction/hardware/deployment hard-filter similarity
+        by default (explicit `filters` narrow further). Domain is strict by default: zero
+        in-domain match yields `NO_SIMILAR_EVIDENCE`, `no_similar_experience=True`,
+        `suggestions=[]` (consistent with search). Cross-domain reference is ONLY available
+        via explicit opt-in `allow_domain_fallback=True` and lists reference hypotheses ONLY
+        (`state="NO_SIMILAR_EVIDENCE"`, `no_similar_experience=True`, `suggestions=[]`).
       - Only `freshness.state == "FRESH"` facts count as positive support (`UNKNOWN` or
         `STALE` never promote). Without finite `now` nothing is FRESH -> nothing promotes.
       - Promotion per `(task_id, parameter, value)` on >= `min_distinct_runs` distinct runs.
@@ -1326,13 +1378,15 @@ def advise_from_objective_facts(
         == False`) are marked `UNCHANGED` in assessments, never active `SUGGESTED`.
       - Rejections bind `(project_id, model, hardware, core objective)` and specific
         `suggestion_key`/`suggestion_id`. Rejection never mutates facts or evidence refs.
-      - `advice_digest` is a full-body canonical digest (only `advice_digest` key excluded),
-        with integer-valued floats normalized to int for Python/JS round-trip stability.
+      - `advice_digest` is the L2 canonical digest excluding only self `advice_digest` and
+        wall-only `evaluated_at`/`age_seconds` and Chat routing metadata (floats normalized).
     """
     if not (type(min_distinct_runs) is int and min_distinct_runs >= 1):
         _fail("min_distinct_runs", "min_distinct_runs must be int >= 1", "INVALID_MIN_RUNS")
     if type(require_semantic_complete) is not bool or type(include_evaluations) is not bool:
         _fail("flags", "require_semantic_complete/include_evaluations must be bool", "INVALID_FLAG")
+    if type(allow_domain_fallback) is not bool:
+        _fail("flags", "allow_domain_fallback must be bool", "INVALID_FLAG")
 
     norm_obj = normalize_objective(objective, project_id=project_id)
     eff_pid = project_id or norm_obj.get("project_id")
@@ -1344,9 +1398,11 @@ def advise_from_objective_facts(
         default_ttl_seconds=default_ttl_seconds, relax_objective_domain=False,
         apply_objective_defaults=True,
     )
+    # Main advice/references always come from STRICT retrieval only (never cross-domain auto-promotion).
     domain_fallback = False
+    cross_hyp = []
     retr = retr_strict
-    if (retr_strict["matched_count"] == 0 and not nf.get("domain")
+    if (allow_domain_fallback and retr_strict["matched_count"] == 0 and not nf.get("domain")
             and isinstance(norm_obj.get("domain"), str) and norm_obj["domain"].strip()):
         retr_fb = retrieve_facts(
             norm_obj, facts, project_id=eff_pid, filters=nf, scope=scope, plan_id=plan_id,
@@ -1355,8 +1411,8 @@ def advise_from_objective_facts(
             apply_objective_defaults=True,
         )
         if retr_fb["matched_count"] > 0:
-            retr = retr_fb
-            domain_fallback = True
+            cross_hyp = _cross_domain_hypotheses(retr_fb["items"], min_distinct_runs=min_distinct_runs)
+            domain_fallback = bool(cross_hyp)
 
     eff_pid = retr["project_id"]
     objective_digest = digest(norm_obj)
@@ -1416,12 +1472,9 @@ def advise_from_objective_facts(
         (i["task_id"], k) for i in positive_fresh for k in i["candidate_parameters"]
         if _is_suggest_target_key(k)
     })
-    tasks_for_param = {}
-    for tid, k in task_param_pairs:
-        tasks_for_param.setdefault(k, set()).add(tid)
-
     def assess_key(tid, p):
-        return p if len(tasks_for_param.get(p, {tid})) <= 1 else f"{tid}.{p}"
+        # Stable task-qualified key: never changes with how many tasks contain `p`.
+        return f"{tid}.{p}"
 
     assessments = {}
     suggestions = []
@@ -1711,7 +1764,9 @@ def advise_from_objective_facts(
             rejected_suggestions.append(item)
     suggestions.sort(key=lambda s: (s["field"], s.get("task_id") or ""))
     rejected_suggestions.sort(key=lambda s: (s["field"], s.get("task_id") or ""))
-    hypotheses.sort(key=lambda h: (h.get("field") or "", h.get("task_id") or "",
+    if domain_fallback and cross_hyp:
+        hypotheses.extend(cross_hyp)
+    hypotheses.sort(key=lambda h: (h.get("task_id") or "", h.get("field") or "",
                                    canonical(h.get("value")).decode("utf-8")))
     assessments_out = {k: assessments[k] for k in sorted(assessments.keys())}
     contradictions.sort(key=lambda c: (c["parameter"], c.get("task_id") or "",
@@ -1727,7 +1782,7 @@ def advise_from_objective_facts(
     if any(a["rejected"] for a in assessments_out.values()):
         all_rcodes.append("SUGGESTION_REJECTED_BY_USER")
     if domain_fallback:
-        all_rcodes.append("OBJECTIVE_DOMAIN_FALLBACK")
+        all_rcodes.extend(["OBJECTIVE_DOMAIN_FALLBACK", "CROSS_DOMAIN_REFERENCE_ONLY"])
     if hypotheses and any(h.get("stage") == "HYPOTHESIS" and "INSUFFICIENT_INDEPENDENT_RUNS" in h["reason_codes"]
                           for h in hypotheses):
         all_rcodes.append("INSUFFICIENT_INDEPENDENT_RUNS")
@@ -1742,13 +1797,15 @@ def advise_from_objective_facts(
         reason_codes = ["NO_SIMILAR_EXPERIENCE", "PRESET_RETAINED_UNKNOWN"]
         notice = ("无相似经验（明示无相似项）：在当前模型/语言/领域/硬件/部署目标约束与过滤条件下没有可引用的"
                   "兼容相似事实或经验，未编造建议或假设，已保留现有基线/预设。可显式调整过滤条件或切换计划内/全局查看。")
+        if domain_fallback:
+            reason_codes.extend(["OBJECTIVE_DOMAIN_FALLBACK", "CROSS_DOMAIN_REFERENCE_ONLY"])
+            notice += (f" 另按显式 opt-in allow_domain_fallback 附列 {len(cross_hyp)} 条跨领域参考假设"
+                       "（domain_fallback，仅作参考假设、非参数建议、不激活 SUGGESTED、不作晋级依据）。")
     elif suggestions:
         state = "SUGGESTED"
         reason_codes = _ordered_unique(["MULTI_RUN_POSITIVE_VERIFIED"] + all_rcodes)
         notice = (f"检索到 {len(positive_fresh)} 条 FRESH 硬件快照上的正向事实；部分参数由 ≥{min_distinct_runs} 个独立运行复验支持"
                   "形成建议（已引用正例与反例来源）。")
-        if domain_fallback:
-            notice += " 本次使用了明示的目标领域降级（domain_fallback）：目标领域无精确匹配，已降级到同模型/语言/部署兼容的其他领域事实，须人工核对领域差异。"
         notice += "建议可拒绝、可追溯，应用须显式确认与新预检；不自动执行、不授予训练或模型采纳权限。"
     else:
         state = "UNKNOWN"
@@ -1916,7 +1973,9 @@ def advise_from_objective_facts(
         "filters": _jcopy(nf), "view_scope": scope, "plan_id": plan_id,
         "objective_constraints": {**_jcopy(retr.get("objective_filters") or {}),
                                   "domain_fallback_used": domain_fallback},
-        "domain_fallback_used": domain_fallback,
+        "domain_fallback_used": domain_fallback, "domain_fallback": domain_fallback,
+        "allow_domain_fallback": bool(allow_domain_fallback),
+        "cross_domain_hypotheses_count": len(cross_hyp) if domain_fallback else 0,
         "rejection_scope_digest": rejection_scope_digest,
         "evaluated_at": now if _is_finite_number(now) else None,
         "min_distinct_runs": min_distinct_runs, "require_semantic_complete": require_semantic_complete,
@@ -1989,7 +2048,7 @@ def _ordered_unique(items):
 
 
 def verify_advice_digest(advice):
-    """Verify full-body canonical `advice_digest` (only `advice_digest` key excluded)."""
+    """Verify canonical L2 `advice_digest` (`advice_digest`/`evaluated_at`/`age_seconds` excluded)."""
     try:
         if not isinstance(advice, dict) or advice.get("scope") != R6_ADVICE_SCOPE:
             return False
@@ -2023,21 +2082,31 @@ def diff_advice(before, after):
 
     pa_b = before.get("parameter_assessments") or {}
     pa_a = after.get("parameter_assessments") or {}
-    params, changed_fields = {}, []
-    for f in sorted(set(pa_b.keys()) | set(pa_a.keys())):
-        b = pa_b.get(f) or {}
-        a = pa_a.get(f) or {}
-        changed = any(canonical(b.get(k)) != canonical(a.get(k))
-                      for k in ("value", "suggested_value", "state"))
-        params[f] = {
+    params, changed_fields, params_by_task = {}, [], {}
+    for k in sorted(set(pa_b.keys()) | set(pa_a.keys())):
+        b = pa_b.get(k) or {}
+        a = pa_a.get(k) or {}
+        changed = any(canonical(b.get(k2)) != canonical(a.get(k2))
+                      for k2 in ("value", "suggested_value", "state"))
+        field = a.get("field") or b.get("field") or k
+        entry = {
+            "task_id": a.get("task_id") or b.get("task_id"),
             "before_value": b.get("value"), "after_value": a.get("value"),
             "before_suggested_value": b.get("suggested_value"),
             "after_suggested_value": a.get("suggested_value"),
             "before_state": b.get("state"), "after_state": a.get("state"),
             "changed": changed,
         }
-        if changed:
-            changed_fields.append(f)
+        params_by_task[k] = entry
+        # `parameters` and `changed_fields` are keyed by parameter field name (stable across tasks).
+        if field not in params or changed:
+            merged = dict(entry)
+            if field in params and params[field]["changed"] and not changed:
+                merged["changed"] = True
+            params[field] = merged
+        if changed and field not in changed_fields:
+            changed_fields.append(field)
+    changed_fields.sort()
 
     b_fids = {r["fact_id"] for r in (before.get("refs") or []) if r.get("fact_id")}
     a_fids = {r["fact_id"] for r in (after.get("refs") or []) if r.get("fact_id")}
@@ -2057,7 +2126,7 @@ def diff_advice(before, after):
             "modified": [brief(a_map[k]) for k in modified],
             "changed": bool(removed_keys or added_keys or modified),
         },
-        "parameters": params, "changed_fields": changed_fields,
+        "parameters": params, "parameters_by_task": params_by_task, "changed_fields": changed_fields,
         "rejected_suggestions": {
             "before_count": len(before.get("rejected_suggestions") or []),
             "after_count": len(after.get("rejected_suggestions") or []),
@@ -2338,7 +2407,6 @@ def build_template_draft_from_run(run, *, project_id=None, template_id=None, tit
                 sub = f"nodes.{bid}.parameters.{pk}"
                 node_removed_entries.append({"path": sub, "key": pk, "category": "binding",
                                              "reason": "CONCRETE_RESOURCE_OR_DIGEST_UNBOUND"})
-                unbound_param_names.add(pk)
         for pk, pv in clean_p.items():
             if isinstance(pk, str) and _is_suggest_target_key(pk):
                 if type(pv) in (int, float, bool):
@@ -2428,7 +2496,6 @@ def build_template_draft_from_run(run, *, project_id=None, template_id=None, tit
     if not (_is_hex64(pdg)) and isinstance(pb.get("graph"), dict):
         pdg = pb["graph"].get("protocol_digest")
     if isinstance(pdg, str) and pdg:
-        unbound_param_names.add("protocol_digest")
         node_removed_entries.append({"path": "protocol", "key": "protocol_digest",
                                      "category": "binding",
                                      "reason": "CONCRETE_PROTOCOL_UNBOUND"})

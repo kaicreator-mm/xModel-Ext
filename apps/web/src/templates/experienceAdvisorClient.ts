@@ -33,6 +33,7 @@ export type AdviceRequestInput = {
   require_semantic_complete?: boolean;
   baseline_parameters?: Dict;
   current_parameters?: Dict;
+  allow_domain_fallback?: boolean;
 };
 
 export type RejectRequestInput = {

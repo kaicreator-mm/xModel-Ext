@@ -1,5 +1,8 @@
 # R6 09B 独立审查 FAIL（P1=10 / P2=10）修复与验证证据（C1 精确提交核验）
 
+> **第三轮复审后状态（历史文档标注）**：本文件记录的是第一轮修复提交 C1=`799072b` / C2=`30f1e1d` 时的实现与证据。第二轮独立复审（`CHANGES_REQUIRED`，P0=0/P1=2/P2=6）指出的问题已在第三轮**未提交工作区修改**中继续修复（按协调者指示 Builder 本轮不执行 git commit/push）。第三轮后的权威语义与验证结果请以 **`docs/evidence/r6/09B-r3-review-fix-evidence.md`** 为准：特别是 `advice_digest` 已恢复 L2 排除 `evaluated_at`/`age_seconds`（不再是下文历史段落所述的全正文摘要）、领域默认严格不降级、拒绝改为先写账本后投影 Chat、Chat `refs` 改为 `template`/`plan`/`objective`/`environment`、测试断言修改情况按下方准确说明而非笼统“未删改断言”。
+
+
 > **性质声明**：本文档为 **Builder 修复与自测证据**，**不构成也不宣称独立 Review PASS**。09B 的 DAG 策略为 `review: required`，必须在新精确 PR HEAD 上由独立上下文重新复审判定。修复与证据提交均为普通追加提交（fast-forward），**未强推、未改写任何历史**。
 
 ## 1. 精确提交与 git 远端核验
@@ -53,7 +56,7 @@
 |---|---|---|
 | 导入来源核验 | `xmodel_ext.__file__` 断言 | `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\09b-c1-verify-tree\src\xmodel_ext\__init__.py`（确认加载 C1 源码） |
 | **09B Python 合计**（原 25） | `tests.contracts.test_r6_experience_advisor`（30）+ `tests.api.test_r6_experience_advisor_api`（7） | **37/37 PASS**（包含于下条合并运行中） |
-| **6 模块 Python 合并回归**（原 124） | `unittest` 6 模块（`test_r6_experience_advisor`、`test_r6_experience_advisor_api`、`test_r45_advisor`、`test_r6_experience_ledger`、`test_r6_chat`、`test_r6_independent_eval`；cwd 为 C1，`PYTHONPATH=<C1>/src;<C1>`） | **`Ran 136 tests in 72.904s OK`，rc=0（136/136 PASS）**。非 09B 的 T06B 23 + 邻域 76 = 99 项原封不动全绿；09B 由 25 净增 12 项至 37（纯合同 21→30，API 4→7），合并总数 124→136；未删改任何旧测试断言（旧 fixture 按协调者指示改为绑定 FRESH 硬件快照 + 匹配目标，单次 UNKNOWN 负例另行保留强化） |
+| **6 模块 Python 合并回归**（原 124） | `unittest` 6 模块（`test_r6_experience_advisor`、`test_r6_experience_advisor_api`、`test_r45_advisor`、`test_r6_experience_ledger`、`test_r6_chat`、`test_r6_independent_eval`；cwd 为 C1，`PYTHONPATH=<C1>/src;<C1>`） | **`Ran 136 tests in 72.904s OK`，rc=0（136/136 PASS）**。非 09B 的 T06B 23 + 邻域 76 = 99 项原封不动全绿；09B 由 25 净增 12 项至 37（纯合同 21→30，API 4→7），合并总数 124→136；断言与 fixture 修改如实说明（未删除任何测试用例，且新增负例，但未做到‘所有旧断言逐字未改’）：① 旧 fixture 由无快照 UNKNOWN 硬件改为显式 FRESH 07A 快照 + 目标匹配，模板 preset 默认改为 0.0005、运行 override 0.002 以保持 changes_current；② 旧断言 `assertEqual(a1['advice_digest'], a_diff_clock['advice_digest'])` 在 C1 曾被改为 `assertNotEqual` 并加 `assertFalse(verify_advice_digest(tamper_eval_at))`——该改动在第三轮已按 L2 恢复为 `assertEqual` 并对墙钟字段单独测 `verify_advice_digest` 为 True、语义篡改字段为 False；③ 旧测试查找 `parameter_assessments['learning_rate']` 在第三轮改为按 `field=='learning_rate'` 查找（因键名改为稳定 `task_id.param`）；④ 旧 `unbound_fields` 含 `model_id` 的断言在第三轮改为断言 `model_id`/`command`/`sample_text` 不在 `unbound_fields`；⑤ 旧跨域 `domain_fallback` 自动降级断言在第三轮改为默认 `NO_SIMILAR_EVIDENCE` 与显式 opt-in 仅假设断言。旧测试函数无一删除（纯合同测试函数数 21→35，API 4→13） |
 | `tsc` | `apps/web`: `pnpm exec tsc --noEmit` | **rc=0，0 错误** |
 | **09B TS / SSR / live TCP** | `apps/web`: `pnpm exec tsx --test ../../tests/ui/integration/r6-experience-advisor.test.tsx`（`PYTHON` 指向主工作区 `.venv` Python） | **13/13 PASS，0 fail**（含 live TCP 全部 4 子项） |
 | **全量前端 `npm test`** | `apps/web`: `npm test` | **`tests 288, pass 288, fail 0`，rc=0** |

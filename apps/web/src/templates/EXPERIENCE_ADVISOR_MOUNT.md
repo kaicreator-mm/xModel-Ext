@@ -35,11 +35,11 @@
 | `apps/web/src/templates/controller.ts` | `loadChat` 会话/序号守卫与 `setSessionId` 可选 `{force}` | `loadChat` 在响应返回时校验 `op.isLatest()` 且当前 `sessionId === requestedSessionId`（乱序旧会话响应直接丢弃）；reducer `chat/loaded` 在 `force !== true && t.dirty` 时保留本地 proposal。既有 2 参数调用 100% 兼容。 |
 
 ### 测试与证据
-- 纯合同测试：`tests/contracts/test_r6_experience_advisor.py`（30 项）。
-- 真实服务/HTTP 集成测试：`tests/api/test_r6_experience_advisor_api.py`（7 项，直接使用内建挂载的 stock `create_app(svc)` + `TestClient` + SQLite，FRESH 07A 环境快照绑定的真实 05C/06A 运行、真实 08A 持久化评测、真实 01D `ChatStore`、真实 05B `RevisionStore`；合计 09B Python **37** 项）。
+- 纯合同测试：`tests/contracts/test_r6_experience_advisor.py`（35 项）。
+- 真实服务/HTTP 集成测试：`tests/api/test_r6_experience_advisor_api.py`（13 项，直接使用内建挂载的 stock `create_app(svc)` + `TestClient` + SQLite，FRESH 07A 环境快照绑定的真实 05C/06A 运行、真实 08A 持久化评测、真实 01D `ChatStore`、真实 05B `RevisionStore`；合计 09B Python **48** 项）。
 - 确定性 Python 生成前端 fixture：`tests/contracts/r6_09b_web_fixture.py` → `tests/contracts/fixtures/r6_09b_web_fixtures.json`。
-- TS/SSR/真实 TCP 测试：`tests/ui/integration/r6-experience-advisor.test.tsx`（13 项，含嵌套权限/项目/real_llm 解析负例、reset/bridge 纯函数、`loadChat` 乱序会话守卫、真实 uvicorn TCP 全链路）；全量 `npm --prefix apps/web test` **288** 项。
-- 真实 Chromium 1280/390 旅程：`tests/ui/integration/r6_09b_browser.py`（真实 `App.tsx` 生产包 + stock `create_app` 零手动挂载，64/64 检查项）。
+- TS/SSR/真实 TCP 测试：`tests/ui/integration/r6-experience-advisor.test.tsx`（14 项，含嵌套权限/项目/real_llm 解析负例、严格 09B Chat `RevisionRef` kind/schema 校验、reset/bridge 纯函数、`loadChat` 乱序会话守卫、真实 uvicorn TCP 全链路）；全量 `npm --prefix apps/web test` **306** 项（含 09C 等邻域增长）。
+- 真实 Chromium 1280/390 旅程：`tests/ui/integration/r6_09b_browser.py`（真实 `App.tsx` 生产包 + stock `create_app` 零手动挂载，70/70 检查项，含跨领域严格默认与显式 opt-in UI 警示）。
 
 ---
 
@@ -73,7 +73,7 @@ app.include_router(_create_exp_adv_router(_get_exp_adv_service(service)))
 | GET | `/capabilities` | — | 合同、五维过滤、复验门槛、拒绝与提取规则、`boundaries.real_llm="NOT_RUN"`、`real_gpu="NOT_RUN"` |
 | GET | `/experiences` | query：`scope`(`global`/`plan`)、`plan_id`、`model`、`language`、`domain`、`hardware`、`deployment`、`outcome`、`method`、`template_id`、`q`、`limit`、`cursor` | `items`（匹配 09A Fact 及关联 `experience_id`/`run_outcome`）、`run_experiences`、`scorecards`（08A 摘要）、`matched_total`、`no_similar_experience`、`exclusion_reason_counts`、`notice` |
 | GET | `/plans/{plan_id}/experiences` | query 过滤参数 | 计划内查看（未知或跨项目 `plan_id` 统一 404 `PLAN_NOT_FOUND`） |
-| POST | `/advice` | `{objective?, objective_id?, filters?, scope?, plan_id?, persist_chat?, session_id?, chat_intent?, request_key?, include_evaluations?, require_semantic_complete?, baseline_parameters?, current_parameters?}`（客户端 `now` 一律忽略并在响应标 `client_now_ignored`，服务端墙钟决定 FRESH/STALE） | `{advice, chat, text}`；`advice` 含全正文 `advice_digest` |
+| POST | `/advice` | `{objective?, objective_id?, filters?, scope?, plan_id?, persist_chat?, session_id?, chat_intent?, request_key?, include_evaluations?, require_semantic_complete?, baseline_parameters?, current_parameters?, allow_domain_fallback?}`（客户端 `now` 一律忽略并在响应标 `client_now_ignored`，服务端墙钟决定 FRESH/STALE） | `{advice, chat, text}`；`advice` 含 L2 语义 `advice_digest`（默认严格领域） |
 | POST | `/chat` | 同 `/advice`（强制 `persist_chat=true`） | 同上，始终写入 01D `ChatStore`（`intent` 默认 `diagnostic`） |
 | POST | `/reject` | `{advice 或 advice_digest, suggestion_id? 或 suggestion_key?, reason, confirmed:true, request_key, session_id?}`（`before` 必须是服务端已签发快照；未签发 `advice_digest` → 404 `ADVICE_NOT_ISSUED`） | `{decision, before, after, diff, chat, chat_session_id, facts_unchanged, replayed}`；同步刷新 ChatStore 后返回最新 `chat` |
 | GET | `/decisions` | `limit`, `cursor` | 追加式拒绝审计列表（读取时重算 `record_digest` 校验防篡改） |
@@ -93,7 +93,8 @@ app.include_router(_create_exp_adv_router(_get_exp_adv_service(service)))
    - TS 解析器要求响应顶层 `project_id` 非空（`MISSING_PROJECT_ID`），且所有嵌套 `project_id`、`chat.draft.project_id`、`reject.before/after.project_id` 必须一致；`adoption` 恒为 `NOT_DETERMINED`；`runnable`/`training_authorized`/`auto_promote`/`auto_execute`/`adoption_authorized` 等嵌套标志 `=== true` 一律拒绝展示。
 2. **过滤与目标默认约束**：
    - 目标（`objective` 或已存 `objectives/default`）默认约束 `model`（含 08A 空 `model_hay` 永不 fail-open）、`language`、`domain`、`hardware`、`deployment`，叠加显式 `filters`。
-   - 当严格目标领域匹配为 0 且未显式指定 `filters.domain` 时，允许**明示的领域降级层**（`domain_fallback=true`、`OBJECTIVE_DOMAIN_FALLBACK` reason、通知中明示「领域降级」，仍强制匹配模型/语言/部署/硬件等其余目标轴）；显式 `filters` 永不被放宽。
+   - **领域严格默认**：当目标领域匹配为 0 时，`search`（`no_similar_experience=true`）与 `advice`（`state="NO_SIMILAR_EVIDENCE"`、`no_similar_experience=true`、`suggestions=[]`、`keep_preset=true`）保持一致，绝不自动跨领域降级产生 `SUGGESTED`。
+   - **显式跨领域 opt-in**：仅当显式传 `allow_domain_fallback=true`（默认 `false`）且未指定 `filters.domain`、严格领域匹配为 0 时，才把跨领域 FRESH 正向事实以**参考假设**形式列入 `hypotheses`（`domain_fallback=true`、`promoted=false`、`suggested=false`、`CROSS_DOMAIN_REFERENCE_ONLY`）；`state` 仍为 `NO_SIMILAR_EVIDENCE`、`no_similar_experience` 仍为 `true`、`suggestions` 恒为 `[]`、`positive_refs`/`positive_examples` 不混入跨域事实；UI 显示专属橙色徽标与 `09b-domain-fallback-alert` 警告条，并提供默认不勾选的 opt-in 复选框。显式 `filters`（含 `filters.domain`）永不被放宽。
    - `run_contexts` 按稳定键排序、`revision_refs` 去重后按 key 排序（输入事实顺序变化不改变输出）；`in_scope_fact_count` 在统一过滤循环内精确计数。
    - 无相似项时 `state="NO_SIMILAR_EVIDENCE"`、`no_similar_experience=true`，明示中文提示，不编造证据。
 3. **硬件新鲜度（仅 FRESH 晋级）与 HTTP `now` 防护**：
@@ -102,24 +103,24 @@ app.include_router(_create_exp_adv_router(_get_exp_adv_service(service)))
    - HTTP `/advice`、`/chat` 弹出并忽略请求体 `now`（返回 `client_now_ignored` 标记），防客户端伪造 `now` 让过期快照变 FRESH。纯函数单测仍可显式传固定 `now`。
 4. **单次观察、按值+同条件反例、任务分组与 `seed`**：
    - 晋级要求同一 `(task_id, 参数)` 取值获得 `≥ min_distinct_runs`（默认 2）个不同 `run_id` 的 **FRESH** 正向支持。内部键（`graph_digest`、`*_digest`、`scope` 等）不参与建议目标；`seed` 不作为建议参数，但保留在 `candidate_parameters` 并在建议中统计 `seed_count`/`seeds`。
-   - 分组键为 `(task_id, param)`（同参数跨任务时 `assess_key` 形如 `task_id.param`），`suggestion_key = "param:{task_id}:{param}={value}"`；建议携带 `task_id`、`task_overrides`、`overrides`（仅参数本身）。
+   - 分组键为 `(task_id, param)`，`parameter_assessments` 的 `assess_key` **恒为** `"task_id.param"`（不随任务数在 `p` 与 `task_id.p` 之间变化）；`suggestion_key = "param:{task_id}:{param}={value}"`；建议携带 `task_id`、`task_overrides`、`overrides`（仅参数本身）。`diff.parameters`/`changed_fields` 仍以参数 `field` 名索引并另附 `parameters_by_task`。
    - 反例按**参数取值 + 同条件**（同 `task_id`、模型、GPU 名/`resource_kind`、`protocol_digest`（若存在）、预算签名 `max_steps/token_budget/max_tokens/batch_size`）判定：同值且同条件的 FRESH 负例才阻断该取值晋级（不字段级扩散）；其余负例如实标注 `MATCHED_CONDITIONS_DIFFERENT_VALUE` 或 `DIFFERENT_CONDITION_RISK_CONTEXT` 进入 `counterexamples` 供参考。
    - 当 `changes_current=false`（建议值 == 当前值）时进入 `UNCHANGED`（`keep_preset=true`、`VALUE_ALREADY_CURRENT`），**绝不产生 `SUGGESTED`**；所有状态的参数行 `value` 保持当前值 `cur_v`，建议值放在 `suggested_value`。
-5. **拒绝建议、full-body digest 与 Chat 同步**：
-   - `advice_digest` 为**全正文摘要**（仅剔除 `advice_digest` 自身键，数字规范化后哈希 `evaluated_at`/`age_seconds` 亦纳入正文摘要）；`verify_advice_digest` 全量重算，篡改正文或摘要返回 400 `ADVICE_DIGEST_MISMATCH`。
-   - Chat 幂等与全正文摘要解耦：`_advice_semantic_basis_digest` 只剔除 `advice_digest`、`evaluated_at`、`age_seconds` 三个 wall 字段后哈希，存于不可变 `chat_request_index`；同 `request_key` 且同 basis 直接回放已存 Chat 响应（不新增 revision、不 409），basis 不同返回 409 `REQUEST_KEY_CONFLICT`。
+5. **拒绝建议、L2 语义摘要与先账本后投影 Chat**：
+   - `advice_digest` 遵循 **L2 规范摘要规则**：剔除 `advice_digest` 自身、`evaluated_at`、`age_seconds` 墙钟字段以及 Chat 投递路由元数据（`chat_session_id`/`chat_intent`），对规范化后的其余全部语义内容哈希；墙钟变化但新鲜度状态不变时摘要稳定，`chat.draft.proposal.advice_digest` 与 envelope 返回的 `advice.advice_digest` 一致。`verify_advice_digest` 重算校验，语义篡改返回 400 `ADVICE_DIGEST_MISMATCH`。
+   - Chat 幂等使用同一个规范摘要（`_advice_semantic_basis_digest` 与 `advice_digest` 同一算法，无双重摘要），默认 Chat `request_key` 按内容寻址为 `"adv-" + advice_digest[:32]`；同 `request_key` 且同 basis 直接回放已存 Chat 响应（不新增 revision、不 409），basis 不同返回 409 `REQUEST_KEY_CONFLICT`。
    - `POST /reject` 强制 `confirmed===true`、非空 `reason`、`request_key` 幂等；`before` 必须是 `advice_snapshots` 中存在的服务端签发快照（未签发 `advice_digest` → 404 `ADVICE_NOT_ISSUED`）。
    - `rejection_scope_digest` 的 `objective_core` 包含 `model`、`hardware`、`languages`/`directions`、`domain`、`deployment`（跨模型/跨硬件不误伤）。
    - `after` 显式继承 `before` 的 `baseline_parameters_input`、`current_parameters_input`、`include_evaluations`、`require_semantic_complete` 与原 `evaluated_at` 评估时点。
-   - 拒绝在写账本前同步刷新 ChatStore（`_post_chat_recoverable`，键 `rejchat-<decision_id[:32]>` 幂等），响应返回 `chat` 与 `chat_session_id`；前端使用 `res.chat` 渲染，绝不把拒绝后 `after` 与拒绝前旧 Chat 混显。
+   - **先写权威账本、后做可重放 Chat 投影**：拒绝先把决策行插入不可变 `advisor_decisions`（临时拒绝记录携带与落盘后完全一致的 `decision_digest`，故 `after` 与随后重算的 `advice_digest` 一致），提交成功后再投影 ChatStore（内容寻址键 `"adv-" + after.advice_digest[:32]`）。同 `request_key` 重放会先核对账本行，再从持久化 `after` 幂等补做/回放 Chat 投影：账本未提交前崩溃则账本与 Chat 均未生效；账本提交后 Chat 前崩溃则新 `advice` 已抑制、Chat 未虚假宣告生效，同 key 重试自愈且不膨胀 Chat 版本。前端使用 `res.chat` 渲染。
    - 被拒绝值若后来出现同值反例导致矛盾，`rejected_suggestions` 仍保留用户拒绝记录与原因（不会静默消失），同时 `state` 保持非 `SUGGESTED` 并保留基线。
 6. **Chat 引用、崩溃恢复与 `run→draft` 原子幂等**：
-   - 写入 01D ChatStore 的 `refs` 只包含 `kind ∈ {template, method, preset}` 且经 `RevisionStore.get` 实际读取并核对 `digest` 的版本引用（`proposal.revision_refs` 与 `refs` 一致）；`save_template=true` 保存成功后已存 `template_ref` 优先放入 `refs`。
-   - Chat 崩溃重试：若 01D `chat_requests` 存在 `response_json IS NULL` 的占位 pending 行，`_post_chat_recoverable` 会重新执行确定性 provider 计算出的原 `proposal`，经 `ChatStore._finish` 原子完成原请求（恢复原 proposal 与 DraftRevision），不会永久停在占位手工草案；已完成行同 basis 幂等回放。
-   - `run→draft` 幂等与原子：先查 `extraction_requests` 已完成记录直接回放（零副作用）；未完成恢复只用预留的 `target_revision`/`expected_revision`（不会重复加版本）；在 `template_save` 之前完成会话存在性/ intent、模板 `valid`、Chat payload 冲突预检，固定 `chat_request_key` 重试不新增模板 revision、不 409。
+   - 写入 01D ChatStore 的 `refs` 只包含 `kind ∈ {template, plan, objective, environment}`（均为合法 studio `RevisionRef` kind）且经各自权威源实际验证的版本引用：`template` 经 `RevisionStore.get` 核对 `digest`；`plan` 经只读 `plan-authority` 记录核对 `plan_id/revision/plan_digest`；`objective` 经 `StateStore.objective` 核对 `digest` 与 `revision`；`environment` 经环境注册表 `registry.get` 核对 `EnvironmentRef.digest` 与 `revision`（`proposal.revision_refs` 与 `refs` 一致）；`save_template=true` 保存成功后已存 `template_ref` 优先放入 `refs`。TS 解析器严格校验 ref 5 字段、kind 白名单、hex64 digest 与项目归属。`search()` 的 08A scorecards 在 `model` 过滤（含目标默认 `model`）存在且 `model_hay` 为空时不 fail-open。
+   - Chat 崩溃重试：若 01D `chat_requests` 存在 `response_json IS NULL` 的占位 pending 行，`_post_chat_recoverable` **先比较原行 `payload_digest` 与本次重算 `pdg`**：不等立即 409 `REQUEST_KEY_CONFLICT` 且**绝不 UPDATE `payload_digest`**、不完成请求；相等才重新执行确定性 provider 原 `proposal` 经 `ChatStore._finish` 完成恢复；已完成行同 basis 幂等回放。
+   - `run→draft` 幂等与原子：`extraction_requests` 的 `request_digest` 覆盖规范化 `session_id`（含按模板派生默认 session）、`persist_chat` 及实际预留 `revision`（默认 `ik` 亦绑定 `session_id`/`persist_chat`）；改 `session_id` 或 `persist_chat` 走新默认 key 或显式同 key 409 `REQUEST_KEY_CONFLICT`，绝不回放旧会话句柄。所有预校验（`session_id` 格式、会话 intent、模板 `valid`、Chat 已存在 `request_key` 的 `payload_digest` 冲突）都在插入 `IN_PROGRESS` 预留行**之前**完成，预校验失败零预留残留；恢复只用预留的 `target_revision`/`expected_revision`。`_extraction_row` 仅保留单一方法定义。
 7. **`run→draft` 去绑定与脱敏**：
    - 支持 camelCase 键归一（`accessToken`/`clientSecret`/`hfToken`/`privateKey` 等识别为 secret），数组元素逐项检查路径/内联密钥并在 `unbound_fields` 记录父字段，自由文本密钥与 `./`、`../`、绝对路径同样脱敏；`credential` 归入 secret 而 `max_tokens`/`token_budget` 不误伤；`unbound_fields` 完整覆盖被移除字段。
-   - 节点参数中的具体绑定键（`model_id`、`protocol_digest`、`*_digest` 等）作为 `binding` 类别移除并记入 `unbound_fields`，模板 `protocol` 置空（源协议摘要仅保留在 envelope `source.protocol_digest`），不在模板里写死 `model_id`/`protocol_digest`。
+   - 节点参数中的具体绑定键（`model_id`、`protocol_digest`、`*_digest` 等）作为 `binding` 类别从参数移除并记录在 `removed_fields`（类别 `binding`），模板 `protocol` 置空，不在模板里写死 `model_id`/`protocol_digest`；`unbound_fields` **仅收 `secret`/`path` 类别的真实需重绑定字段**（数组部分删除路径仍回填父键），脚本 `command`、样本 `sample_text`、运行时字段与 `binding` 类 `model_id`/`protocol_digest` 不再混入 `unbound_fields`。
    - 实际使用传入的 `base_template`（缺省时继承其 `slots` 与经脱敏的 `notes` 等结构）；`seed=0` 完整保留；`chat_proposal` 满足 05B `normalizeTemplateProposal` 与 01D `_chat_proposal` 禁键合同。
 
 ## 4. LLM / Provider 注入与真实边界
@@ -189,13 +190,13 @@ import {ExperienceAdvisorPanel} from "./templates/ExperienceAdvisorPanel.tsx";
 ```bash
 cd D:/xDev/xModel-Ext/xModel-Ext-i106-r6-k3
 
-# 后端 09B 纯合同（30）+ 真实服务/API（7）+ T06B/邻域回归（99）= 136（原 124 + 09B 净增 12 项）
+# 后端 09B 纯合同（35）+ 真实服务/API（13）+ T06B/邻域回归（99）= 147（第三轮基线 136 + 新增 11 项）
 PYTHONPATH=src .venv/Scripts/python.exe -m unittest   tests.contracts.test_r6_experience_advisor   tests.api.test_r6_experience_advisor_api   tests.contracts.test_r45_advisor   tests.workflow.test_r6_experience_ledger tests.workflow.test_r6_chat   tests.evaluation.test_r6_independent_eval
 
 # 重新生成确定性 Python→TS fixture
 PYTHONPATH=src .venv/Scripts/python.exe tests/contracts/r6_09b_web_fixture.py
 
-# TypeScript 检查、09B TS/SSR/真实 TCP 测试与全量前端测试（288 项）
+# TypeScript 检查、09B TS/SSR/真实 TCP 测试（14 项）与全量前端测试（306 项）
 cd apps/web
 pnpm exec tsc --noEmit
 pnpm exec tsx --test ../../tests/ui/integration/r6-experience-advisor.test.tsx

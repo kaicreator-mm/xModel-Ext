@@ -73,6 +73,7 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
   const [adviceSessionId, setAdviceSessionId] = useState(props.defaultAdviceSessionId ?? "experience-advisor");
   const [adviceEnv, setAdviceEnv] = useState<{advice: Advice; chat: ChatInfo | null; text?: string | null} | null>(null);
   const [adviceStale, setAdviceStale] = useState(false);
+  const [allowDomainFallback, setAllowDomainFallback] = useState(false);
 
   const [selectedReject, setSelectedReject] = useState<{key?: string; id?: string; label: string} | null>(null);
   const [rejectReason, setRejectReason] = useState("");
@@ -204,6 +205,7 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
     setAdviceEnv(snap.adviceEnv);
     setAdviceStale(snap.adviceStale);
     setAdviceSessionId(props.defaultAdviceSessionId ?? "experience-advisor");
+    setAllowDomainFallback(false);
     setSelectedReject(snap.selectedReject);
     setRejectReason(snap.rejectReason);
     setRejectConfirmed(snap.rejectConfirmed);
@@ -270,11 +272,14 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
 
   async function handleGenerateAdvice(persistChat: boolean) {
     await runExclusive(persistChat ? "adviceChat" : "advice", async signal => {
-      const body = buildAdviceRequest({
-        projectId: project, objectiveForm: objForm, filters, scope: viewScope,
-        planId: viewScope === "plan" ? planId : undefined,
-        persistChat, sessionId: adviceSessionId,
-      });
+      const body = {
+        ...buildAdviceRequest({
+          projectId: project, objectiveForm: objForm, filters, scope: viewScope,
+          planId: viewScope === "plan" ? planId : undefined,
+          persistChat, sessionId: adviceSessionId,
+        }),
+        ...(allowDomainFallback ? {allow_domain_fallback: true} : {}),
+      };
       // Omit request_key -> backend derives idempotency key from canonical advice_digest:
       // identical advice replays ChatStore response; changed facts/advice append a new revision.
       const res = await client.advice(project, body as Parameters<ExperienceAdvisorClient["advice"]>[1], {signal});
@@ -637,15 +642,31 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
                 </Space>
               </Col>
             </Row>
+            <div>
+              <Checkbox data-testid="09b-allow-domain-fallback-check" checked={allowDomainFallback}
+                        onChange={e => {setAllowDomainFallback(e.target.checked); invalidateAdvice();}}>
+                显式跨领域参考 opt-in（allow_domain_fallback：仅列跨领域参考假设，不生成 SUGGESTED 建议）
+              </Checkbox>
+            </div>
 
             {advice && (
               <div data-testid="09b-advice-result" style={{width: "100%"}}>
                 <Space direction="vertical" size={10} style={{width: "100%"}}>
+                  {advice.domain_fallback_used && (
+                    <Alert
+                      type="warning" showIcon data-testid="09b-domain-fallback-alert" style={{width: "100%"}}
+                      message="跨领域参考警示（显式 opt-in allow_domain_fallback）：目标领域内无相似经验"
+                      description="下方跨领域内容仅以参考假设形式列出（domain_fallback=true），不生成激活 SUGGESTED 建议、不作参数晋级依据；请人工核对领域、模型与硬件差异。上方目标检索保持无相似项明示。"
+                    />
+                  )}
                   <Space wrap>
                     <span>状态：</span>
                     <Tag color={adviceStateColor(advice.state)} data-testid="09b-advice-state">{advice.state}</Tag>
                     <Typography.Text type="secondary">{stateLabelZh(advice.state)}</Typography.Text>
                     {advice.no_similar_experience && <Tag data-testid="09b-advice-no-similar-tag">no_similar_experience=true</Tag>}
+                    {advice.domain_fallback_used && (
+                      <Tag color="orange" data-testid="09b-domain-fallback-tag">domain_fallback=true（仅参考假设）</Tag>
+                    )}
                     {advice.keep_preset && <Tag>keep_preset=true（保留基线/预设）</Tag>}
                     <Tag>real_llm={advice.real_llm}</Tag>
                     <Tag data-testid="09b-advice-adoption-tag">adoption={advice.adoption}</Tag>

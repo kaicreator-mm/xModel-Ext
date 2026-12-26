@@ -8,6 +8,7 @@ template validation/revision stores. CPU only; real external LLM and GPU NOT_RUN
 """
 from __future__ import annotations
 
+import copy
 import json
 import shutil
 import sys
@@ -28,7 +29,7 @@ from xmodel_ext.evaluation.independent import get_independent_evaluation_service
 from xmodel_ext.workflow.engine import prepare_dag_graph, run_dag_graph
 from xmodel_ext.workflow.environments import CapabilitySnapshot
 from xmodel_ext.workflow.experience_advisor import (
-    ExperienceAdvisorService, create_experience_advisor_router, get_experience_advisor_service,
+    ExperienceAdvisorService, create_experience_advisor_router, get_experience_advisor_service, ExperienceAdvisorError,
 )
 from xmodel_ext.workflow.service import ApplicationService
 
@@ -148,11 +149,28 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
     def _assert_chat_refs_resolvable(self, project_id, draft):
         rs = self.svc._revision_store()
         self.assertLessEqual(len(draft["refs"]), 32)
+        kinds_seen = set()
         for r in draft["refs"]:
             self.assertEqual(r["project_id"], project_id)
-            self.assertIn(r["kind"], ("template", "method", "preset"))
-            rec = rs.get(r["kind"], project_id, r["id"], revision=r["revision"])
-            self.assertEqual(rec["digest"], r["digest"])
+            self.assertIn(r["kind"], ("template", "plan", "objective", "environment"))
+            kinds_seen.add(r["kind"])
+            if r["kind"] == "template":
+                rec = rs.get("template", project_id, r["id"], revision=r["revision"])
+                self.assertEqual(rec["digest"], r["digest"])
+            elif r["kind"] == "plan":
+                plans = self.advisor._plan_records_readonly(project_id)
+                self.assertTrue(any(pr.get("revision") == r["revision"]
+                                    and pr.get("plan_digest") == r["digest"]
+                                    and r["id"] in (pr.get("plan_id"), pr.get("plan_digest"))
+                                    for pr in plans), f"plan ref not resolvable: {r}")
+            elif r["kind"] == "objective":
+                rec = self.svc.store.objective(project_id, r["id"]).to_dict()
+                self.assertEqual(rec["digest"], r["digest"])
+                self.assertEqual(rec["revision"], r["revision"])
+            elif r["kind"] == "environment":
+                rec_obj = self.svc.environments.registry.get(project_id, r["id"], revision=r["revision"])
+                self.assertEqual(rec_obj.ref.to_dict()["digest"], r["digest"])
+        return kinds_seen
 
     def _make_plan(self, template_id, emit, default_lr=0.002, title="09B计划模板"):
         env_ref = self._fresh_env_ref(self.pid)
@@ -826,6 +844,376 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
         self._assert_chat_refs_resolvable(self.pid, d1)
         adv_restart.close()
 
+
+    # ---------------- Round 3 hardening negative & consistency tests ----------------
+
+    def _dirty_run_for_extract(self, tag="r3"):
+        pid = self.pid
+        self.svc.stop_run_supervisor(timeout=10.0)
+        nodes = [
+            {"id": "train", "kind": "capability", "capability": "engineering.cpu_scripted",
+             "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
+             "output_ports": {"out": {"type": "DatasetRevision"}}, "inputs": {},
+             "parameters": {"emit": {"ok": True}, "learning_rate": 0.003, "seed": 0,
+                            "command": "echo secret-cmd", "sample_text": "raw sample must not bind",
+                            "api_key": "sk-r3-secret-112233445566", "model_id": "concrete-m"}},
+        ]
+        graph = {"schema": DAG_SCHEMA, "template_id": f"t-r3-{tag}", "revision": 1,
+                 "template_digest": digest({"t": tag, "pid": pid}), "project_id": pid, "nodes": nodes,
+                 "edges": [], "dependencies": {"train": []}, "parameters": {"learning_rate": 0.003}}
+        prep = prepare_dag_graph(graph)
+        pdg = digest({"r3-plan": tag, "pid": pid})
+        spec = RunSpec.create(pid, "engineering_fixture", digest({"e": tag, "pid": pid}), {"plan_digest": pdg},
+                              {"dag.engine": "r6-06a-dag-engine-v1"},
+                              {"plan_digest": pdg, "graph_digest": prep["graph_digest"], "scope": "R6_06A_DAG"})
+        row = self.svc.store.start_dag_run(spec, digest({"ik": tag, "pid": pid}), {
+            "project_id": pid, "plan_digest": pdg, "plan_id": f"plan-r3-{tag}",
+            "graph_digest": prep["graph_digest"], "graph": graph,
+            "public_request_key": f"pub-r3-{tag}-{pid[:6]}", "request_digest": digest({"r": tag, "pid": pid}),
+            "facts": {}, "options": {},
+        }, [{"task_id": "train", "kind": "capability", "human_gate": 0}])
+        rid = row["id"]
+        gen = self.svc.store.claim(rid, "r3-worker", ttl=60)
+        out = run_dag_graph(graph, store=self.svc.store, run_id=rid, owner="r3-worker", generation=gen,
+                            run_dir=self.root / "engine-runs" / tag / rid)
+        self.assertEqual(out["state"], "COMPLETE", out)
+        return rid
+
+    def test_r3_strict_domain_http_and_opt_in_fallback_hypotheses_only(self):
+        plan = self._make_plan("t-r3-dom-pos", {"improved": True, "outcome": "IMPROVED",
+                                               "metrics": {"delta_corpus_chrfpp": 1.3}}, default_lr=0.002)
+        self._replay_plan(plan, "r1")
+        self._replay_plan(plan, "r2")
+        obj_no_match = {"languages": ["zh", "my"], "domain": "medical-zero-match-domain",
+                        "deployment": "android_offline_q4"}
+        s = self.hc.get(self.eb + "/experiences", params={"domain": "medical-zero-match-domain"})
+        self.assertEqual(s.status_code, 200, s.text)
+        self.assertTrue(s.json()["no_similar_experience"])
+        self.assertEqual(s.json()["matched_total"], 0)
+
+        a_def = self.hc.post(self.eb + "/advice", json={"objective": obj_no_match, "persist_chat": False})
+        self.assertEqual(a_def.status_code, 200, a_def.text)
+        ad = a_def.json()["advice"]
+        self.assertEqual(ad["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertTrue(ad["no_similar_experience"])
+        self.assertEqual(ad["suggestions"], [])
+        self.assertFalse(ad["domain_fallback_used"])
+
+        a_opt = self.hc.post(self.eb + "/advice", json={
+            "objective": obj_no_match, "persist_chat": False, "allow_domain_fallback": True})
+        self.assertEqual(a_opt.status_code, 200, a_opt.text)
+        ao = a_opt.json()["advice"]
+        self.assertEqual(ao["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertTrue(ao["no_similar_experience"])
+        self.assertTrue(ao["domain_fallback_used"])
+        self.assertEqual(ao["suggestions"], [])
+        self.assertTrue(ao["hypotheses"])
+        self.assertTrue(all(h["promoted"] is False and h.get("domain_fallback") is True for h in ao["hypotheses"]))
+
+    def test_r3_extraction_session_persist_revision_binding_and_prevalidation_before_reservation(self):
+        import inspect
+        rid = self._dirty_run_for_extract("bind")
+        self.assertEqual(inspect.getsource(ExperienceAdvisorService).count("def _extraction_row("), 1)
+
+        adv = self.advisor
+        rA = adv.draft_from_run(self.pid, rid, template_id="tpl-r3-bind", session_id="extract-session-A",
+                                persist_chat=True, save_template=False)
+        self.assertEqual(rA["chat"]["session_id"], "extract-session-A")
+        self.assertFalse(rA["replayed"])
+        rB = adv.draft_from_run(self.pid, rid, template_id="tpl-r3-bind", session_id="extract-session-B",
+                                persist_chat=True, save_template=False)
+        self.assertEqual(rB["chat"]["session_id"], "extract-session-B")
+        self.assertFalse(rB["replayed"])
+        with adv._chat()._db() as db:
+            sb = db.execute("SELECT id FROM chat_sessions WHERE project_id=? AND id=?",
+                            (self.pid, "extract-session-B")).fetchone()
+        self.assertIsNotNone(sb, "session B must actually be created in ChatStore")
+        rA2 = adv.draft_from_run(self.pid, rid, template_id="tpl-r3-bind", session_id="extract-session-A",
+                                 persist_chat=True, save_template=False)
+        self.assertTrue(rA2["replayed"])
+        self.assertEqual(rA2["chat"]["session_id"], "extract-session-A")
+
+        adv.draft_from_run(self.pid, rid, template_id="tpl-r3-pc", save_template=False,
+                           persist_chat=True, session_id="extract-pc-A", chat_request_key="rk-r3-pc")
+        with self.assertRaises(ExperienceAdvisorError) as ctx:
+            adv.draft_from_run(self.pid, rid, template_id="tpl-r3-pc", save_template=False,
+                               persist_chat=False, session_id="extract-pc-A", chat_request_key="rk-r3-pc")
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertEqual(ctx.exception.code, "REQUEST_KEY_CONFLICT")
+
+        body1 = {"template_id": "tpl-r3-http", "session_id": "http-extract-A",
+                 "persist_chat": True, "chat_request_key": "http-r3-fixed-key"}
+        h1 = self.hc.post(self.eb + f"/runs/{rid}/extract-template", json=body1)
+        self.assertEqual(h1.status_code, 200, h1.text)
+        h2 = self.hc.post(self.eb + f"/runs/{rid}/extract-template",
+                          json={**body1, "session_id": "http-extract-B"})
+        self.assertEqual(h2.status_code, 409, h2.text)
+        self.assertEqual(h2.json()["detail"]["code"], "REQUEST_KEY_CONFLICT")
+        h2_pc = self.hc.post(self.eb + f"/runs/{rid}/extract-template",
+                             json={**body1, "persist_chat": False})
+        self.assertEqual(h2_pc.status_code, 409, h2_pc.text)
+
+        rk_bad_sess = "rk-r3-bad-session"
+        with self.assertRaises(ExperienceAdvisorError):
+            adv.draft_from_run(self.pid, rid, template_id="tpl-r3-poison", save_template=True,
+                               expected_revision=None, persist_chat=True,
+                               session_id="bad session id", chat_request_key=rk_bad_sess)
+        self.assertIsNone(adv._extraction_row(self.pid, rk_bad_sess))
+
+        adv.advice_with_chat(self.pid, objective=self.objective_record, persist_chat=True,
+                             session_id="r3-diag-intent-sess", chat_intent="diagnostic")
+        rk_bad_intent = "rk-r3-bad-intent"
+        with self.assertRaises(ExperienceAdvisorError) as ctx2:
+            adv.draft_from_run(self.pid, rid, template_id="tpl-r3-poison-intent", save_template=True,
+                               session_id="r3-diag-intent-sess", chat_request_key=rk_bad_intent)
+        self.assertEqual(ctx2.exception.code, "CHAT_SESSION_INTENT_MISMATCH")
+        self.assertIsNone(adv._extraction_row(self.pid, rk_bad_intent))
+
+        base_t = rA["template"]
+        other_t = copy.deepcopy(base_t)
+        other_t["template_id"] = "tpl-r3-poison"
+        other_t["title"] = "external writer r1"
+        other_t = TemplateRevision.from_dict(other_t).to_dict()
+        self.svc.template_save(self.pid, other_t, expected_revision=0)
+        outs = [adv.draft_from_run(self.pid, rid, template_id="tpl-r3-poison", save_template=True,
+                                   expected_revision=None, persist_chat=True,
+                                   session_id="valid-session-retry", chat_request_key=rk_bad_sess)
+                for _ in range(2)]
+        self.assertFalse(outs[0]["replayed"])
+        self.assertTrue(outs[1]["replayed"])
+        self.assertEqual(self.svc.template_get(self.pid, "tpl-r3-poison")["revision"], 2)
+
+        ex_dirty = adv.draft_from_run(self.pid, rid, template_id=None, persist_chat=False, save_template=False)
+        self.assertIn("api_key", ex_dirty["unbound_fields"])
+        for bad in ("command", "sample_text", "model_id"):
+            self.assertNotIn(bad, ex_dirty["unbound_fields"], bad)
+
+    def test_r3_pending_chat_payload_digest_mismatch_409_no_rewrite_and_positive_recovery(self):
+        plan = self._make_plan("t-r3-pend-pos", {"improved": True, "outcome": "IMPROVED",
+                                                "metrics": {"delta_corpus_chrfpp": 1.3}}, default_lr=0.002)
+        self._replay_plan(plan, "p1")
+        self._replay_plan(plan, "p2")
+        cs = self.advisor._chat()
+        orig_finish = cs._finish
+        flag = [True]
+
+        def crash_once(*a, **kw):
+            if flag[0]:
+                flag[0] = False
+                raise RuntimeError("injected crash before _finish")
+            return orig_finish(*a, **kw)
+
+        cs._finish = crash_once
+        try:
+            with self.assertRaises(RuntimeError):
+                self.advisor.advice_with_chat(
+                    self.pid, objective=self.objective_record, persist_chat=True,
+                    session_id="r3-pend-sess", request_key="r3-pend-rk",
+                    current_parameters={"learning_rate": 0.002})
+        finally:
+            cs._finish = orig_finish
+
+        def read_row():
+            with cs._db() as db:
+                return db.execute(
+                    "SELECT payload_digest, response_json FROM chat_requests WHERE session_id=? AND request_key=?",
+                    ("r3-pend-sess", "r3-pend-rk")).fetchone()
+
+        row_pre = read_row()
+        self.assertIsNotNone(row_pre)
+        self.assertIsNone(row_pre[1])
+        pdg_before = row_pre[0]
+
+        adv2 = ExperienceAdvisorService(app_service=self.svc, clock=self.advisor._clock)
+        with self.assertRaises(ExperienceAdvisorError) as ctx:
+            adv2.advice_with_chat(self.pid, objective=self.objective_record, persist_chat=True,
+                                  session_id="r3-pend-sess", request_key="r3-pend-rk",
+                                  current_parameters={"learning_rate": 0.009})
+        self.assertEqual(ctx.exception.status_code, 409)
+        self.assertEqual(ctx.exception.code, "REQUEST_KEY_CONFLICT")
+        row_after_bad = read_row()
+        self.assertEqual(row_after_bad[0], pdg_before, "payload_digest must never be rewritten on pending mismatch")
+        self.assertIsNone(row_after_bad[1], "mismatched retry must not finish pending request with wrong proposal")
+        user_msgs_before = [m for m in cs.messages(self.pid, "r3-pend-sess") if m["role"] == "user"]
+        self.assertEqual(len(user_msgs_before), 1)
+
+        ok = adv2.advice_with_chat(self.pid, objective=self.objective_record, persist_chat=True,
+                                   session_id="r3-pend-sess", request_key="r3-pend-rk",
+                                   current_parameters={"learning_rate": 0.002})
+        self.assertEqual(ok["chat"]["draft"]["source"], "DETERMINISTIC_ADVISOR")
+        self.assertEqual(ok["chat"]["draft"]["proposal"].get("proposal_kind"), "r6_09b_experience_advice")
+        self.assertIsNotNone(read_row()[1])
+        adv2.close()
+
+    def test_r3_reject_after_digest_and_chat_revision_no_inflation_and_after_recompute_match(self):
+        plan = self._make_plan("t-r3-rej-pos", {"improved": True, "outcome": "IMPROVED",
+                                               "metrics": {"delta_corpus_chrfpp": 1.3}}, default_lr=0.002)
+        self._replay_plan(plan, "r1")
+        self._replay_plan(plan, "r2")
+        env_b = self.advisor.advice_with_chat(self.pid, objective=self.objective_record, persist_chat=True,
+                                              session_id="r3-rej-cons-sess")
+        self.assertTrue(env_b["advice"]["suggestions"])
+        target = env_b["advice"]["suggestions"][0]
+        rej = self.advisor.reject_advice(
+            self.pid, advice=env_b["advice"], suggestion_key=target["suggestion_key"],
+            reason="digest consistency + no chat inflation", confirmed=True, request_key="r3-rej-cons-rk")
+        self.assertTrue(rej["decision"]["decision_digest"])
+        plain_after = self.advisor.advice(
+            self.pid, objective=env_b["advice"]["objective"], filters=env_b["advice"]["filters"],
+            scope=env_b["advice"]["view_scope"],
+            plan_id=env_b["advice"]["plan_id"] if env_b["advice"]["view_scope"] == "plan" else None,
+            now=env_b["advice"]["evaluated_at"], include_evaluations=env_b["advice"]["include_evaluations"],
+            require_semantic_complete=env_b["advice"]["require_semantic_complete"],
+            baseline_parameters=env_b["advice"]["baseline_parameters_input"],
+            current_parameters=env_b["advice"]["current_parameters_input"])
+        self.assertEqual(rej["after"]["advice_digest"], plain_after["advice_digest"])
+        rev_sync = rej["chat"]["revision"]
+        env_after = self.advisor.advice_with_chat(
+            self.pid, objective=self.objective_record, persist_chat=True, session_id="r3-rej-cons-sess")
+        self.assertEqual(env_after["advice"]["advice_digest"], rej["after"]["advice_digest"])
+        self.assertEqual(env_after["chat"]["revision"], rev_sync)
+        self.assertEqual(env_after["chat"]["draft"]["proposal"].get("advice_digest"),
+                         env_after["advice"]["advice_digest"])
+        rej2 = self.advisor.reject_advice(
+            self.pid, advice=env_b["advice"], suggestion_key=target["suggestion_key"],
+            reason="digest consistency + no chat inflation", confirmed=True, request_key="r3-rej-cons-rk")
+        self.assertTrue(rej2["replayed"])
+        self.assertEqual(rej2["decision"]["decision_id"], rej["decision"]["decision_id"])
+        self.assertEqual(rej2["chat"]["revision"], rev_sync)
+
+    def test_r3_rejection_ledger_first_and_crash_windows_converge_without_chat_leading_ledger(self):
+        from contextlib import contextmanager
+        plan = self._make_plan("t-r3-led-pos", {"improved": True, "outcome": "IMPROVED",
+                                               "metrics": {"delta_corpus_chrfpp": 1.3}}, default_lr=0.002)
+        self._replay_plan(plan, "r1")
+        self._replay_plan(plan, "r2")
+        obj = self.objective_record
+
+        env_a = self.advisor.advice_with_chat(self.pid, objective=obj, persist_chat=True, session_id="r3-win-a-sess")
+        orig_db = self.advisor._db
+        hit = [False]
+
+        @contextmanager
+        def fault_db(*, write=False):
+            cm = orig_db(write=write)
+            db = cm.__enter__()
+
+            class CP:
+                def execute(self, sql, *a, **kw):
+                    if write and isinstance(sql, str) and "INSERT INTO advisor_decisions" in sql and not hit[0]:
+                        hit[0] = True
+                        raise RuntimeError("injected crash before ledger commit")
+                    return db.execute(sql, *a, **kw)
+
+                def __getattr__(self, k):
+                    return getattr(db, k)
+
+            try:
+                yield CP()
+            except BaseException as e:
+                try:
+                    cm.__exit__(type(e), e, e.__traceback__)
+                except Exception:
+                    pass
+                raise
+            else:
+                cm.__exit__(None, None, None)
+
+        self.advisor._db = fault_db
+        try:
+            with self.assertRaises(RuntimeError):
+                self.advisor.reject_advice(self.pid, advice=env_a["advice"],
+                                           suggestion_key=env_a["advice"]["suggestions"][0]["suggestion_key"],
+                                           reason="winA", confirmed=True, request_key="r3-win-a-rk")
+        finally:
+            self.advisor._db = orig_db
+        self.assertTrue(hit[0])
+        adv_new = ExperienceAdvisorService(app_service=self.svc, clock=self.advisor._clock)
+        self.assertEqual(len(adv_new.list_decisions(self.pid)["items"]), 0)
+        self.assertTrue(adv_new.advice(self.pid, objective=obj)["suggestions"])
+        cd_a = adv_new._chat().current_draft(self.pid, "r3-win-a-sess")
+        self.assertTrue(cd_a["proposal"]["suggestions"])
+        self.assertNotIn("last_rejection_decision_id", cd_a["proposal"])
+        retry_a = adv_new.reject_advice(self.pid, advice=env_a["advice"],
+                                        suggestion_key=env_a["advice"]["suggestions"][0]["suggestion_key"],
+                                        reason="winA", confirmed=True, request_key="r3-win-a-rk")
+        self.assertEqual(len(adv_new.list_decisions(self.pid)["items"]), 1)
+        self.assertEqual(retry_a["after"]["suggestions"], [])
+        adv_new.close()
+
+        filters_b = {"hardware": "NVIDIA V100"}
+        env_b = self.advisor.advice_with_chat(self.pid, objective=obj, filters=filters_b, persist_chat=True,
+                                              session_id="r3-win-b-sess")
+        orig_post = self.advisor._post_chat_recoverable
+        bflag = [True]
+
+        def fail_post_once(*a, **kw):
+            if bflag[0]:
+                bflag[0] = False
+                raise RuntimeError("injected crash after ledger commit before Chat projection")
+            return orig_post(*a, **kw)
+
+        self.advisor._post_chat_recoverable = fail_post_once
+        try:
+            with self.assertRaises(RuntimeError):
+                self.advisor.reject_advice(self.pid, advice=env_b["advice"],
+                                           suggestion_key=env_b["advice"]["suggestions"][0]["suggestion_key"],
+                                           reason="winB", confirmed=True, request_key="r3-win-b-rk")
+        finally:
+            self.advisor._post_chat_recoverable = orig_post
+
+        adv_b2 = ExperienceAdvisorService(app_service=self.svc, clock=self.advisor._clock)
+        decs_b = [d for d in adv_b2.list_decisions(self.pid)["items"] if d["reason"] == "winB"]
+        self.assertEqual(len(decs_b), 1, "ledger decision committed first")
+        self.assertFalse(any(s["suggestion_key"] == env_b["advice"]["suggestions"][0]["suggestion_key"]
+                             for s in adv_b2.advice(self.pid, objective=obj, filters=filters_b)["suggestions"]))
+        cd_b = adv_b2._chat().current_draft(self.pid, "r3-win-b-sess")
+        self.assertNotEqual(cd_b["proposal"].get("last_rejection_decision_id"), decs_b[0]["decision_id"])
+
+        healed = adv_b2.reject_advice(self.pid, advice=env_b["advice"],
+                                      suggestion_key=env_b["advice"]["suggestions"][0]["suggestion_key"],
+                                      reason="winB", confirmed=True, request_key="r3-win-b-rk")
+        self.assertTrue(healed["replayed"])
+        self.assertEqual(len([d for d in adv_b2.list_decisions(self.pid)["items"] if d["reason"] == "winB"]), 1)
+        self.assertEqual(healed["chat"]["draft"]["proposal"].get("last_rejection_decision_id"),
+                         decs_b[0]["decision_id"])
+        env_after = adv_b2.advice_with_chat(self.pid, objective=obj, filters=filters_b, persist_chat=True, session_id="r3-win-b-sess")
+        self.assertEqual(env_after["chat"]["revision"], healed["chat"]["revision"])
+        adv_b2.close()
+
+    def test_r3_refs_preserve_plan_objective_environment_and_search_model_hay_empty_fail_closed(self):
+        from unittest.mock import patch
+        plan = self._make_plan("t-r3-refs-pos", {"improved": True, "outcome": "IMPROVED",
+                                                "metrics": {"delta_corpus_chrfpp": 1.3}}, default_lr=0.002)
+        self._replay_plan(plan, "r1")
+        self._replay_plan(plan, "r2")
+        env = self.advisor.advice_with_chat(self.pid, objective=self.objective_record, persist_chat=True,
+                                            session_id="r3-refs-sess")
+        kinds = self._assert_chat_refs_resolvable(self.pid, env["chat"]["draft"])
+        self.assertIn("plan", kinds, kinds)
+        self.assertIn("objective", kinds, kinds)
+        self.assertIn("template", kinds, kinds)
+
+        from xmodel_ext.evaluation.independent import get_independent_evaluation_service, scenario_catalog
+        ie = get_independent_evaluation_service(self.svc)
+        scs = {s["id"]: s for s in scenario_catalog(self.pid)}
+        s0 = scs["bidirectional_improve"]
+        ie.evaluate(self.pid, s0["model_refs"], s0["protocol"], dataset=s0["dataset"],
+                    benchmark=bool(s0.get("benchmark")), fixture_comet=s0.get("fixture_comet"))
+        all_sc = self.advisor.search(self.pid, filters={})["scorecards"]
+        self.assertTrue(all_sc)
+        mismatch_sc = self.advisor.search(self.pid, filters={"model": "no-such-model-xyz-999"})["scorecards"]
+        self.assertEqual(mismatch_sc, [])
+
+        from xmodel_ext.contracts import advisor_r6 as _ar6
+        fake_norm = [{"evaluation_id": "e1", "decision_digest": "a" * 64, "outcome": "IMPROVED",
+                      "decision_action": "RECOMMEND_CANDIDATE", "comparable": True, "polarity": "positive",
+                      "model_hay": [], "scorecards": []}]
+        with patch.object(_ar6, "_verify_and_normalize_evaluations", return_value=fake_norm):
+            sc_with_model = self.advisor.search(self.pid, filters={"model": "hy-mt"})["scorecards"]
+            self.assertEqual(sc_with_model, [])
+            sc_no_model = self.advisor.search(self.pid, filters={})["scorecards"]
+            self.assertEqual(len(sc_no_model), 1)
 
 if __name__ == "__main__":
     unittest.main()

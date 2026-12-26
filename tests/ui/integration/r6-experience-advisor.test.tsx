@@ -280,6 +280,26 @@ test("A4. strict parsers fail closed on nested authority/adoption/project, missi
                 (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "CROSS_PROJECT_RESPONSE");
   assert.throws(() => parseDecisionList({items: [{decision_id: "d1"}]}, pid),
                 (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "MISSING_PROJECT_ID");
+
+  const mkEnvWithRef = (ref: Dict) => ({
+    advice: fx.advice_suggested,
+    chat: {execution_started: false, training_authorized: false,
+           draft: {project_id: pid, revision: 1, refs: [ref], proposal: {}}, messages: []},
+  });
+  const goodRef = {project_id: pid, kind: "template", id: "t1", revision: 1, digest: "a".repeat(64)};
+  assert.throws(() => parseAdviceEnvelope(mkEnvWithRef({...goodRef, kind: "method"}), pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "CHAT_REF_KIND_INVALID");
+  assert.throws(() => parseAdviceEnvelope(mkEnvWithRef({...goodRef, kind: "unknown-kind"}), pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "CHAT_REF_KIND_INVALID");
+  assert.throws(() => parseAdviceEnvelope(mkEnvWithRef({...goodRef, digest: "not-hex64"}), pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "CHAT_REF_INVALID");
+  assert.throws(() => parseAdviceEnvelope(mkEnvWithRef({...goodRef, project_id: "proj-OTHER"}), pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "CROSS_PROJECT_RESPONSE");
+
+  const fbBad = cloneJson(fx.advice_suggested) as Dict;
+  fbBad.allow_domain_fallback = "yes";
+  assert.throws(() => parseAdvice(fbBad, pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "INVALID_DOMAIN_FALLBACK_FLAG");
 });
 
 test("A5. project switch reset clears stale state and session bridge never force-overwrites dirty edits", () => {
@@ -673,15 +693,37 @@ test("C1. live TCP HTTP client: filters, advice+Chat 正反例, rejection diff, 
     assert.equal(cbody.execution_started, false);
     assert.deepEqual(cbody.draft.proposal.revision_refs, cbody.draft.refs);
     assert.ok(cbody.draft.refs.length > 0);
-    for (const r of cbody.draft.refs as Dict[]) {
+    const refs = cbody.draft.refs as Dict[];
+    const kindsSeen = new Set<string>();
+    const plansResp = await fetch(`${base}/projects/${encodeURIComponent(pid)}/plans?limit=50`);
+    assert.equal(plansResp.status, 200);
+    const plansBody = (await plansResp.json()) as Dict;
+    const planList: Dict[] = Array.isArray(plansBody) ? plansBody : ((plansBody.items as Dict[]) ?? []);
+    for (const r of refs) {
       assert.equal(r.project_id, pid);
-      assert.ok(["template", "method", "preset"].includes(r.kind), `non RevisionStore ref kind ${r.kind}`);
-      const seg = r.kind === "template" ? "templates" : r.kind === "method" ? "methods" : "presets";
-      const tr = await fetch(`${base}/projects/${encodeURIComponent(pid)}/${seg}/${encodeURIComponent(r.id)}?revision=${r.revision}`);
-      assert.equal(tr.status, 200, `RevisionStore ref must resolve over HTTP: ${r.kind}/${r.id}`);
-      const tb = (await tr.json()) as Dict;
-      assert.equal(tb.digest, r.digest, "resolved RevisionStore digest must match chat ref digest");
+      assert.ok(["template", "plan", "objective", "environment"].includes(r.kind), `invalid 09B chat ref kind ${r.kind}`);
+      kindsSeen.add(String(r.kind));
+      if (r.kind === "template") {
+        const tr = await fetch(`${base}/projects/${encodeURIComponent(pid)}/templates/${encodeURIComponent(r.id)}?revision=${r.revision}`);
+        assert.equal(tr.status, 200, `template ref must resolve: ${r.id}`);
+        const tb = (await tr.json()) as Dict;
+        assert.equal(tb.digest, r.digest);
+      } else if (r.kind === "objective") {
+        const or_ = await fetch(`${base}/projects/${encodeURIComponent(pid)}/objectives/${encodeURIComponent(r.id)}`);
+        assert.equal(or_.status, 200);
+        const ob = (await or_.json()) as Dict;
+        assert.equal(ob.digest, r.digest);
+      } else if (r.kind === "environment") {
+        const er = await fetch(`${base}/projects/${encodeURIComponent(pid)}/environments/${encodeURIComponent(r.id)}?revision=${r.revision}`);
+        assert.equal(er.status, 200);
+        const eb = (await er.json()) as Dict;
+        assert.equal(eb.digest, r.digest);
+      } else if (r.kind === "plan") {
+        assert.ok(planList.some(pl => String(pl.plan_id ?? pl.id) === String(r.id)
+          && String(pl.plan_digest ?? pl.digest) === String(r.digest)), `plan ref must resolve: ${JSON.stringify(r)}`);
+      }
     }
+    assert.ok(kindsSeen.has("plan") || kindsSeen.has("objective"), `expected non-template refs preserved, got ${[...kindsSeen]}`);
     const posFids = (cbody.draft.proposal.positive_examples as Dict[]).map(e => String(e.fact_id));
     const negFids = (cbody.draft.proposal.counterexamples as Dict[]).map(e => String(e.fact_id));
     assert.ok(posFids.length >= 2 && negFids.length >= 1);
@@ -739,6 +781,9 @@ test("C1. live TCP HTTP client: filters, advice+Chat 正反例, rejection diff, 
     assert.equal(blob.includes(live.info.model_path), false);
     assert.ok(ex.unbound_fields.includes("api_key"));
     assert.ok(ex.unbound_fields.includes("model_path"));
+    for (const bad of ["command", "sample_text", "model_id"]) {
+      assert.ok(!ex.unbound_fields.includes(bad), `${bad} must not be in unbound_fields`);
+    }
 
     const cr = await fetch(`${base}/projects/${encodeURIComponent(pid)}/chats/tpl_tpl-ts-live-clean/messages`);
     assert.equal(cr.status, 200);
@@ -746,5 +791,20 @@ test("C1. live TCP HTTP client: filters, advice+Chat 正反例, rejection diff, 
     assert.equal(cbody.draft.intent, "template");
     assert.equal(cbody.draft.proposal.template_id, "tpl-ts-live-clean");
     assert.equal(cbody.execution_started, false);
+  });
+
+  await t.test("strict domain default NO_SIMILAR and opt-in allow_domain_fallback hypotheses-only over HTTP", async () => {
+    const objX = {project_id: pid, languages: ["zh", "my"], domain: "ts-no-such-domain-xyz", deployment: "android_offline_q4"};
+    const d = await client.advice(pid, {objective: objX, persist_chat: false});
+    assert.equal(d.advice.state, "NO_SIMILAR_EVIDENCE");
+    assert.equal(d.advice.no_similar_experience, true);
+    assert.equal(d.advice.suggestions.length, 0);
+    const opt = await client.advice(pid, {objective: objX, persist_chat: false, allow_domain_fallback: true});
+    assert.equal(opt.advice.state, "NO_SIMILAR_EVIDENCE");
+    assert.equal(opt.advice.no_similar_experience, true);
+    assert.equal(opt.advice.suggestions.length, 0);
+    assert.equal(opt.advice.domain_fallback_used, true);
+    assert.ok(opt.advice.hypotheses.length > 0);
+    assert.ok(opt.advice.hypotheses.every(h => h.promoted === false));
   });
 });

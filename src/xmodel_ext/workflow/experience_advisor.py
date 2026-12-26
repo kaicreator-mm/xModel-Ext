@@ -575,9 +575,10 @@ class ExperienceAdvisorService:
         if include_evaluations:
             from ..contracts.advisor_r6 import _verify_and_normalize_evaluations
             evs = _verify_and_normalize_evaluations(self._evaluations_readonly(project_id), project_id)
+            obj_inner = dobj.get("objective") if isinstance(dobj.get("objective"), dict) else {}
+            mfilter = nf.get("model") or obj_inner.get("model") or dobj.get("model") or ""
             for en in evs:
-                if nf.get("model") and en["model_hay"] and not any(
-                        nf["model"].lower() in h for h in en["model_hay"]):
+                if mfilter and not any(mfilter.lower() in h for h in en["model_hay"]):
                     continue
                 if len(scorecards_out) >= 50:
                     break
@@ -618,7 +619,7 @@ class ExperienceAdvisorService:
                         scope="global", plan_id=None, include_evaluations=True, now=None,
                         require_semantic_complete=False, baseline_parameters=None,
                         current_parameters=None, llm_descriptor=None, rejections_override=None,
-                        chat_session_id=None, chat_intent=None):
+                        chat_session_id=None, chat_intent=None, allow_domain_fallback=False):
         self._authorize_project(project_id)
         obj_norm = self._resolve_objective(project_id, objective, objective_id)
         pi = self._plan_lookup(project_id)
@@ -643,7 +644,7 @@ class ExperienceAdvisorService:
             min_distinct_runs=self.min_distinct_runs, default_ttl_seconds=self.default_ttl_seconds,
             require_semantic_complete=require_semantic_complete, llm_descriptor=llm_descriptor,
             include_evaluations=include_evaluations, chat_session_id=chat_session_id,
-            chat_intent=chat_intent,
+            chat_intent=chat_intent, allow_domain_fallback=allow_domain_fallback,
         )
         self._persist_advice_snapshot(project_id, advice)
         return advice, facts
@@ -713,12 +714,16 @@ class ExperienceAdvisorService:
         return RevisionStore(self.root / "r6-revisions.sqlite3")
 
     def _resolvable_revision_refs(self, project_id, candidates, *, priority_first=(), limit=32):
-        """Return ONLY RevisionRefs actually resolvable via RevisionStore with matching digest.
+        """Return ONLY real RevisionRefs verified against their authoritative stores/registries.
 
-        `priority_first` entries (e.g. newly saved template ref) are kept first, remaining
-        candidates appended deterministically; cap at `limit` (ChatStore max 32).
+        Supported kinds (all valid studio RevisionRef kinds): `template` via RevisionStore,
+        `plan` via verified plan-authority records, `objective` via StateStore objective records,
+        `environment` via PersistentEnvironmentRegistry ref digest/revision verification.
+        Never fabricates dangling refs; unresolvable candidates are dropped.
         """
         rs = self._revision_store_obj()
+        plan_records = None
+        env_registry = None
         ordered = []
         seen = set()
         for pool in (list(priority_first or ()), list(candidates or ())):
@@ -731,18 +736,47 @@ class ExperienceAdvisorService:
                     continue
                 if not is_valid_chat_ref_local(item, project_id):
                     continue
-                if item["kind"] not in ("template", "method", "preset"):
-                    continue
+                kind = item["kind"]
+                ok = False
                 try:
-                    rec = rs.get(item["kind"], project_id, item["id"], revision=item["revision"])
+                    if kind == "template":
+                        rec = rs.get("template", project_id, item["id"], revision=item["revision"])
+                        ok = isinstance(rec, dict) and rec.get("digest") == item["digest"] and (
+                            rec.get("project_id") == project_id or rec.get("project_id") is None)
+                    elif kind == "plan":
+                        if plan_records is None:
+                            plan_records = self._plan_records_readonly(project_id)
+                        ok = any(
+                            pr.get("revision") is not None and pr.get("revision") == item["revision"]
+                            and pr.get("plan_digest") == item["digest"]
+                            and item["id"] in (pr.get("plan_id"), pr.get("plan_digest"))
+                            for pr in plan_records
+                        )
+                    elif kind == "objective":
+                        rec = self.store.objective(project_id, item["id"]).to_dict()
+                        ok = (isinstance(rec, dict) and rec.get("project_id") == project_id
+                              and rec.get("digest") == item["digest"]
+                              and rec.get("revision") == item["revision"])
+                    elif kind == "environment":
+                        if env_registry is None:
+                            if self.app_service is not None:
+                                env_registry = self.app_service.environments.registry
+                            else:
+                                from .environments import PersistentEnvironmentRegistry
+                                env_registry = PersistentEnvironmentRegistry(self.store)
+                        rec_obj = env_registry.get(project_id, item["id"], revision=item["revision"])
+                        ref_d = rec_obj.ref.to_dict()
+                        ok = (ref_d.get("project_id") == project_id
+                              and ref_d.get("digest") == item["digest"]
+                              and ref_d.get("revision") == item["revision"])
                 except Exception:
+                    ok = False
+                if not ok:
                     continue
-                if isinstance(rec, dict) and rec.get("digest") == item["digest"] and (
-                        rec.get("project_id") == project_id or rec.get("project_id") is None):
-                    seen.add(ikey)
-                    ordered.append(item)
-                    if len(ordered) >= limit:
-                        return ordered
+                seen.add(ikey)
+                ordered.append(item)
+                if len(ordered) >= limit:
+                    return ordered
         return ordered
 
     @staticmethod
@@ -757,19 +791,9 @@ class ExperienceAdvisorService:
 
     @staticmethod
     def _advice_semantic_basis_digest(advice):
-        """Non-wall semantic identity of advice (excludes only full-body digest & wall time/age).
-
-        Used solely for Chat idempotency key binding so wall clock `age_seconds` ticks do not
-        create new Chat drafts; `advice.advice_digest` itself remains full-body.
-        """
-        def strip_wall(v):
-            if isinstance(v, dict):
-                return {k: strip_wall(x) for k, x in v.items()
-                        if k not in ("advice_digest", "evaluated_at", "age_seconds")}
-            if isinstance(v, list):
-                return [strip_wall(x) for x in v]
-            return v
-        return digest(strip_wall(advice))
+        """Unified semantic basis digest == canonical L2 `advice_digest` (no second digest)."""
+        from ..contracts.advisor_r6 import _advice_digest_of
+        return _advice_digest_of(advice)
 
     def _index_basis_get(self, project_id, session_id, request_key):
         if not self.db_path.is_file():
@@ -791,13 +815,13 @@ class ExperienceAdvisorService:
 
     def _post_chat_recoverable(self, project_id, session_id, intent, refs, proposal, text,
                                request_key, source_label, basis_digest=None):
-        """Persist deterministic proposal via ChatStore with semantic-basis idempotency.
+        """Persist deterministic proposal via ChatStore with canonical semantic idempotency.
 
-        - Completed same `request_key` + same `basis_digest` -> replay stored response (0 new rows).
+        - Completed same `request_key` + same `basis_digest` (== advice_digest) -> replay stored response.
         - Completed same `request_key` + different `basis_digest` -> 409 REQUEST_KEY_CONFLICT.
-        - Interrupted PENDING `chat_requests` row (`response_json IS NULL`) -> re-run our
-          deterministic provider proposal and finish atomically via `ChatStore._finish`,
-          so placeholder draft is never left permanent and subsequent retries replay.
+        - Interrupted PENDING `chat_requests` row (`response_json IS NULL`): first compare the
+          stored original `payload_digest` with recomputed `pdg`; mismatch -> 409 WITHOUT any
+          UPDATE of `payload_digest`; match -> re-run deterministic proposal via `ChatStore._finish`.
         """
         cs = self._chat()
         pdg, refs_norm = self._chat_payload_digest(project_id, session_id, intent, refs, text, proposal)
@@ -805,7 +829,8 @@ class ExperienceAdvisorService:
         basis = basis_digest or digest(proposal)
         with cs._db() as db:
             row = db.execute(
-                "SELECT response_json FROM chat_requests WHERE project_id=? AND session_id=? AND request_key=?",
+                "SELECT payload_digest, response_json FROM chat_requests "
+                "WHERE project_id=? AND session_id=? AND request_key=?",
                 (project_id, session_id, request_key),
             ).fetchone()
 
@@ -818,22 +843,21 @@ class ExperienceAdvisorService:
                                                  "chat request_key already bound to a different semantic request")
                 return stored_resp
             if canonical(stored_resp["draft"]["proposal"]) == canonical(proposal):
+                self._index_basis_put(project_id, session_id, request_key, basis)
                 return stored_resp
             raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
                                          "chat request_key already completed with different proposal")
 
         try:
             if row is not None and row["response_json"] is None:
+                if row["payload_digest"] != pdg:
+                    raise ExperienceAdvisorError(
+                        409, "REQUEST_KEY_CONFLICT",
+                        "chat request_key pending on a different payload_digest (refusing to rewrite original)")
                 stored_basis = self._index_basis_get(project_id, session_id, request_key)
                 if stored_basis is not None and stored_basis != basis:
                     raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
                                                  "chat request_key pending on different semantic request")
-                with cs._db(write=True) as db:
-                    db.execute(
-                        "UPDATE chat_requests SET payload_digest=? WHERE project_id=? AND session_id=? "
-                        "AND request_key=? AND response_json IS NULL",
-                        (pdg, project_id, session_id, request_key),
-                    )
                 resp = cs._finish(project_id, session_id, intent, refs_norm, proposal=proposal,
                                   warning=None, source=source_label, goal=text_clean,
                                   request_key=request_key)
@@ -867,12 +891,14 @@ class ExperienceAdvisorService:
 
     def advice(self, project_id, *, objective=None, objective_id="default", filters=None,
                scope="global", plan_id=None, include_evaluations=True, now=None,
-               require_semantic_complete=False, baseline_parameters=None, current_parameters=None):
+               require_semantic_complete=False, baseline_parameters=None, current_parameters=None,
+               allow_domain_fallback=False):
         advice, _ = self._compute_advice(
             project_id, objective=objective, objective_id=objective_id, filters=filters,
             scope=scope, plan_id=plan_id, include_evaluations=include_evaluations, now=now,
             require_semantic_complete=require_semantic_complete,
             baseline_parameters=baseline_parameters, current_parameters=current_parameters,
+            allow_domain_fallback=allow_domain_fallback,
         )
         return advice
 
@@ -926,7 +952,8 @@ class ExperienceAdvisorService:
                          filters=None, scope="global", plan_id=None, persist_chat=True,
                          session_id=None, chat_intent="diagnostic", request_key=None,
                          include_evaluations=True, now=None, require_semantic_complete=False,
-                         baseline_parameters=None, current_parameters=None):
+                         baseline_parameters=None, current_parameters=None,
+                         allow_domain_fallback=False):
         if chat_intent not in ("diagnostic", "objective", "template"):
             raise ExperienceAdvisorError(400, "INVALID_CHAT_INTENT",
                                          "chat_intent must be diagnostic, objective or template")
@@ -943,6 +970,7 @@ class ExperienceAdvisorService:
             baseline_parameters=baseline_parameters, current_parameters=current_parameters,
             chat_session_id=(sid if persist_chat else None),
             chat_intent=(chat_intent if persist_chat else None),
+            allow_domain_fallback=allow_domain_fallback,
         )
         advice0, _ = self._compute_advice(project_id, now=now, **kwargs)
         eff_now = advice0.get("evaluated_at")
@@ -1099,9 +1127,16 @@ class ExperienceAdvisorService:
                 if prior["request_digest"] != req_digest:
                     raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
                                                  "request_key already bound to different rejection payload")
-                resp = loads(prior["response_json"])
-                resp["replayed"] = True
-                return resp
+                r_out = loads(prior["response_json"])
+                # Ledger-first replayable projection: ensure Chat projection matches persisted ledger after.
+                sync_intent = self._rejection_sync_intent(r_out["before"])
+                chat_info = self._project_rejection_chat(
+                    project_id, r_out["after"], r_out["decision"]["decision_id"],
+                    r_out["decision"]["reason"], r_out["chat_session_id"], sync_intent,
+                )
+                r_out["chat"] = chat_info
+                r_out["replayed"] = True
+                return r_out
 
             before = server_snap
             active = list(before.get("suggestions") or [])
@@ -1131,7 +1166,6 @@ class ExperienceAdvisorService:
                 suppressed_ids = sorted({s["suggestion_id"] for s in active})
                 col_skey, col_sid = None, None
 
-            # Preserve ALL of before's baseline/current parameters and evaluation switches.
             all_rejs_before = self._rejections_readonly(project_id)
             facts_before_map = {f["fact_id"]: f["fact_digest"]
                                 for f in self.store.experience_facts(project_id)}
@@ -1139,50 +1173,6 @@ class ExperienceAdvisorService:
             decision_id = "dec-" + digest({
                 "project_id": project_id, "request_key": request_key, "request_digest": req_digest,
             })[:24]
-            new_rej_for_pure = {
-                "project_id": project_id, "decision": "REJECTED", "decision_id": decision_id,
-                "scope_digest": before["rejection_scope_digest"],
-                "suggestion_key": col_skey, "suggestion_id": col_sid,
-                "suppressed_keys": suppressed_keys, "suppressed_ids": suppressed_ids,
-                "reason": clean_reason, "created_at": created_at,
-            }
-
-            sync_sid = session_id or before.get("chat_session_id") or "experience-advisor"
-            sync_intent = before.get("chat_intent") if before.get("chat_intent") in (
-                "diagnostic", "objective", "template") else "diagnostic"
-            if before.get("chat_intent") in ("diagnostic", "objective", "template"):
-                sync_intent = before["chat_intent"]
-            self._precheck_chat_session(project_id, sync_sid, sync_intent)
-
-            after, _ = self._compute_advice(
-                project_id, objective=before.get("objective"), filters=before.get("filters"),
-                scope=before.get("view_scope") or "global",
-                plan_id=before.get("plan_id") if before.get("view_scope") == "plan" else None,
-                now=before.get("evaluated_at"),
-                include_evaluations=before.get("include_evaluations", True),
-                require_semantic_complete=before.get("require_semantic_complete", False),
-                baseline_parameters=before.get("baseline_parameters_input"),
-                current_parameters=before.get("current_parameters_input"),
-                rejections_override=all_rejs_before + [new_rej_for_pure],
-            )
-            facts_after_map = {f["fact_id"]: f["fact_digest"] for f in self.store.experience_facts(project_id)}
-            facts_unchanged = (facts_before_map == facts_after_map)
-            dff = diff_advice(before, after)
-
-            # Synchronize ChatStore with post-rejection `after` advice (idempotent by decision_id).
-            content = build_advice_chat_content(after)
-            sync_text = (f"【09B 用户拒绝建议已生效】decision={decision_id}，原因：{clean_reason}。"
-                         "以下为拒绝后的最新建议与正反证据引用：\n" + content["text"])[:19000]
-            sync_refs = self._resolvable_revision_refs(project_id, content["refs"])
-            sync_proposal = {**content["proposal"], "revision_refs": sync_refs,
-                             "last_rejection_decision_id": decision_id}
-            ck = "rejchat-" + decision_id[:32]
-            cresp = self._post_chat_recoverable(project_id, sync_sid, sync_intent, sync_refs,
-                                               sync_proposal, sync_text, ck, "DETERMINISTIC_ADVISOR",
-                                               basis_digest=self._advice_semantic_basis_digest(after))
-            chat_info = self._chat_info_from_resp(cresp, sid=sync_sid, intent=sync_intent, rk=ck,
-                                                  text=sync_text, extra={"rejection_synced": True})
-
             pub_row = {
                 "project_id": project_id, "decision_id": decision_id, "request_key": request_key,
                 "request_digest": req_digest, "decision": "REJECTED",
@@ -1196,15 +1186,53 @@ class ExperienceAdvisorService:
             pub_row["record_digest"] = rec_dg
             pub_row["decision_digest"] = rec_dg
 
-            resp_body = {
+            # Temporary rejection record carries the EXACT decision_digest that _rejections_readonly will emit.
+            new_rej_for_pure = {
+                "project_id": pub_row["project_id"], "decision": pub_row["decision"],
+                "decision_id": pub_row["decision_id"], "decision_digest": rec_dg,
+                "scope_digest": pub_row["scope_digest"], "suggestion_key": pub_row["suggestion_key"],
+                "suggestion_id": pub_row["suggestion_id"], "suppressed_keys": list(suppressed_keys),
+                "suppressed_ids": list(suppressed_ids), "reason": pub_row["reason"],
+                "created_at": pub_row["created_at"],
+            }
+            rejs_for_pure = sorted(
+                list(all_rejs_before) + [new_rej_for_pure],
+                key=lambda r: (r.get("created_at") or 0, r.get("decision_id") or ""),
+            )
+
+            sync_sid = session_id or before.get("chat_session_id") or "experience-advisor"
+            sync_intent = self._rejection_sync_intent(before)
+            self._precheck_chat_session(project_id, sync_sid, sync_intent)
+
+            after, _ = self._compute_advice(
+                project_id, objective=before.get("objective"), filters=before.get("filters"),
+                scope=before.get("view_scope") or "global",
+                plan_id=before.get("plan_id") if before.get("view_scope") == "plan" else None,
+                now=before.get("evaluated_at"),
+                include_evaluations=before.get("include_evaluations", True),
+                require_semantic_complete=before.get("require_semantic_complete", False),
+                baseline_parameters=before.get("baseline_parameters_input"),
+                current_parameters=before.get("current_parameters_input"),
+                rejections_override=rejs_for_pure,
+                chat_session_id=before.get("chat_session_id"),
+                chat_intent=before.get("chat_intent"),
+                allow_domain_fallback=before.get("allow_domain_fallback", False),
+            )
+            facts_after_map = {f["fact_id"]: f["fact_digest"] for f in self.store.experience_facts(project_id)}
+            facts_unchanged = (facts_before_map == facts_after_map)
+            dff = diff_advice(before, after)
+
+            resp_core = {
                 "scope": "R6_09B_REJECT_ADVICE", "project_id": project_id,
                 "decision": pub_row, "before": before, "after": after, "diff": dff,
-                "chat": chat_info, "chat_session_id": sync_sid,
+                "chat": None, "chat_session_id": sync_sid,
                 "facts_unchanged": facts_unchanged, "replayed": False,
                 "execution_started": False, "training_authorized": False, "auto_executed": False,
                 "runnable": False, "adoption": "NOT_DETERMINED",
             }
-            resp_json = canonical(resp_body).decode("utf-8")
+            resp_json = canonical(resp_core).decode("utf-8")
+
+            # STEP 1: Commit authoritative rejection ledger decision FIRST (Chat never leads ledger).
             try:
                 with self._db(write=True) as conn:
                     conn.execute(
@@ -1227,11 +1255,46 @@ class ExperienceAdvisorService:
                     ).fetchone()
                 if race is not None and race["request_digest"] == req_digest:
                     r_out = loads(race["response_json"])
+                    chat_info = self._project_rejection_chat(
+                        project_id, r_out["after"], r_out["decision"]["decision_id"],
+                        r_out["decision"]["reason"], r_out["chat_session_id"], sync_intent,
+                    )
+                    r_out["chat"] = chat_info
                     r_out["replayed"] = True
                     return r_out
                 raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
                                              "concurrent decision conflict on request_key")
+
+            # STEP 2: Replayable Chat projection AFTER ledger commit.
+            chat_info = self._project_rejection_chat(
+                project_id, after, decision_id, clean_reason, sync_sid, sync_intent,
+            )
+            resp_body = dict(resp_core)
+            resp_body["chat"] = chat_info
             return resp_body
+
+    @staticmethod
+    def _rejection_sync_intent(before):
+        bi = before.get("chat_intent")
+        return bi if bi in ("diagnostic", "objective", "template") else "diagnostic"
+
+    def _project_rejection_chat(self, project_id, after, decision_id, reason, sync_sid, sync_intent):
+        """Idempotent Chat projection of a persisted rejection (replayable by content-addressed key)."""
+        content = build_advice_chat_content(after)
+        sync_text = (f"【09B 用户拒绝建议已生效】decision={decision_id}，原因：{reason}。"
+                     "以下为拒绝后的最新建议与正反证据引用：\n" + content["text"])[:19000]
+        sync_refs = self._resolvable_revision_refs(project_id, content["refs"])
+        sync_proposal = {**content["proposal"], "revision_refs": sync_refs,
+                         "last_rejection_decision_id": decision_id}
+        basis_dg = after["advice_digest"]
+        # Content-addressed Chat request_key shared with default advice_with_chat on same advice_digest:
+        # subsequent identical advice_with_chat replays this exact draft without extra Chat revisions.
+        ck = "adv-" + basis_dg[:32]
+        cresp = self._post_chat_recoverable(project_id, sync_sid, sync_intent, sync_refs,
+                                           sync_proposal, sync_text, ck, "DETERMINISTIC_ADVISOR",
+                                           basis_digest=basis_dg)
+        return self._chat_info_from_resp(cresp, sid=sync_sid, intent=sync_intent, rk=ck,
+                                         text=sync_text, extra={"rejection_synced": True})
 
     def list_decisions(self, project_id, *, limit=50, cursor=None):
         self._authorize_project(project_id)
@@ -1268,15 +1331,6 @@ class ExperienceAdvisorService:
                 (project_id, ik),
             ).fetchone()
 
-    def _extraction_row(self, project_id, ik):
-        if not self.db_path.is_file():
-            return None
-        with self._db(write=False) as conn:
-            return conn.execute(
-                "SELECT * FROM extraction_requests WHERE project_id=? AND request_key=?",
-                (project_id, ik),
-            ).fetchone()
-
     def draft_from_run(self, project_id, run_id, *, template_id=None, title=None,
                        session_id=None, persist_chat=True, chat_request_key=None,
                        save_template=False, expected_revision=None, plan_id=None,
@@ -1294,114 +1348,124 @@ class ExperienceAdvisorService:
                 raise ExperienceAdvisorError(404, "RUN_NOT_IN_PLAN", "run does not belong to this plan")
 
         # Validate raw scalar inputs before ANY persistence.
+        if template_id is not None and not isinstance(template_id, str):
+            raise ExperienceAdvisorError(400, "INVALID_TEMPLATE_ID", "template_id must be string")
+        if title is not None and not isinstance(title, str):
+            raise ExperienceAdvisorError(400, "INVALID_TITLE", "title must be string")
         if save_template and expected_revision is not None:
             if type(expected_revision) is not int or expected_revision < 0:
                 raise ExperienceAdvisorError(400, "INVALID_EXPECTED_REVISION",
                                              "expected_revision must be non-negative int or null")
+        pc = bool(persist_chat)
+        st = bool(save_template)
+        req_rev = revision if (type(revision) is int and revision >= 1) else None
         explicit_ik = chat_request_key if chat_request_key is not None else request_key
         if explicit_ik is not None and (not isinstance(explicit_ik, str) or not (1 <= len(explicit_ik.strip()) <= 128)):
             raise ExperienceAdvisorError(400, "INVALID_REQUEST_KEY", "invalid chat_request_key/request_key")
         explicit_ik = explicit_ik.strip() if isinstance(explicit_ik, str) else None
-
-        logical_input = {
-            "project_id": project_id, "run_id": run_id, "template_id": template_id or "",
-            "title": title or "", "save_template": bool(save_template),
-            "expected_revision": expected_revision, "plan_id": plan_id,
-        }
-        logical_dg = digest(logical_input)
-        needs_persist = bool(save_template or persist_chat)
-        ik = (explicit_ik or ("x-" + logical_dg[:40])) if needs_persist else None
 
         pi = self._plan_lookup(project_id)
         plan_rec = pi["by_digest"].get(dag_row.get("plan_digest"))
         plan_body = plan_rec["body"] if plan_rec is not None else None
         facts = self.store.experience_facts(project_id, run_id=run_id)
 
-        if not needs_persist:
-            out = build_template_draft_from_run(
-                self._run_payload_for_draft(run_id, dag_row), project_id=project_id,
-                template_id=template_id, title=title, graph=dag_row.get("graph"),
-                facts=facts, plan_body=plan_body,
-                revision=revision if (type(revision) is int and revision >= 1) else 1)
-            return {**out, "chat": None, "saved_template": None, "template_ref": None,
+        # Candidate template_id derived independent of target revision for session normalization.
+        out_tmp0 = build_template_draft_from_run(
+            self._run_payload_for_draft(run_id, dag_row), project_id=project_id,
+            template_id=template_id, title=title, graph=dag_row.get("graph"),
+            facts=facts, plan_body=plan_body, revision=req_rev if req_rev is not None else 1)
+        tid_resolved0 = out_tmp0["template"]["template_id"]
+
+        if session_id is not None and (
+                not isinstance(session_id, str)
+                or (session_id.strip() and not _CHAT_ID_RE.fullmatch(session_id.strip()))):
+            raise ExperienceAdvisorError(400, "INVALID_SESSION_ID", "invalid Chat session_id")
+        sid = (session_id.strip() if isinstance(session_id, str) and session_id.strip()
+               else session_for_template_entity(tid_resolved0))
+
+        if not (st or pc):
+            # Non-persisted preview still honors explicit idempotency key conflict detection:
+            # an explicit chat_request_key already bound to another request_digest -> 409.
+            if explicit_ik is not None:
+                self._ensure_db()
+                ex_prev = self._extraction_row(project_id, explicit_ik)
+                if ex_prev is not None:
+                    base_prev = {
+                        "project_id": project_id, "run_id": run_id, "template_id": template_id or "",
+                        "title": title or "", "save_template": st, "persist_chat": pc,
+                        "session_id": sid, "expected_revision": expected_revision, "plan_id": plan_id,
+                        "requested_revision": req_rev,
+                    }
+                    cand_prev_dg = digest({**base_prev, "revision": ex_prev["target_revision"]})
+                    if ex_prev["request_digest"] != cand_prev_dg:
+                        raise ExperienceAdvisorError(
+                            409, "REQUEST_KEY_CONFLICT",
+                            "extraction chat_request_key already bound to different request_digest")
+            return {**out_tmp0, "chat": None, "saved_template": None, "template_ref": None,
                     "plan_id": plan_id or dag_row.get("plan_id"), "replayed": False}
+
+        base_logical = {
+            "project_id": project_id, "run_id": run_id, "template_id": template_id or "",
+            "title": title or "", "save_template": st, "persist_chat": pc,
+            "session_id": sid, "expected_revision": expected_revision, "plan_id": plan_id,
+            "requested_revision": req_rev,
+        }
+        base_dg = digest(base_logical)
+        ik = explicit_ik or ("x-" + base_dg[:40])
 
         self._ensure_db()
         with self._lock:
-            # 1) Persistent extraction idempotency record FIRST (before reading advanced revision).
             ex = self._extraction_row(project_id, ik)
             if ex is not None:
-                if ex["request_digest"] != logical_dg:
+                candidate_dg = digest({**base_logical, "revision": ex["target_revision"]})
+                if ex["request_digest"] != candidate_dg:
                     raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
                                                  "extraction idempotency key bound to different request")
                 if ex["result_json"] is not None:
                     r_out = loads(ex["result_json"])
+                    # Never replay another session's handle: session_id is part of request_digest.
+                    if pc and r_out.get("chat") and r_out["chat"].get("session_id") != sid:
+                        raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
+                                                     "stored extraction session differs from requested session")
                     r_out["replayed"] = True
                     return r_out
+                target_rev = ex["target_revision"]
+                exp_rev = ex["expected_revision"]
+                request_dg = ex["request_digest"]
             else:
-                # Discover derived template_id for pre-validation of target revision reservation.
-                out_tmp = build_template_draft_from_run(
-                    self._run_payload_for_draft(run_id, dag_row), project_id=project_id,
-                    template_id=template_id, title=title, graph=dag_row.get("graph"),
-                    facts=facts, plan_body=plan_body,
-                    revision=revision if (type(revision) is int and revision >= 1) else 1)
-                if save_template:
-                    if expected_revision is not None:
-                        exp_rev = expected_revision
-                    else:
+                if st:
+                    exp_rev = expected_revision
+                    if exp_rev is None:
                         try:
-                            exp_rev = self._template_get(project_id, out_tmp["template"]["template_id"])["revision"]
+                            exp_rev = self._template_get(project_id, tid_resolved0)["revision"]
                         except KeyError:
                             exp_rev = 0
                     target_rev = exp_rev + 1
                 else:
                     exp_rev = None
-                    target_rev = revision if (type(revision) is int and revision >= 1) else 1
-                now_ts = float(self._clock())
-                with self._db(write=True) as conn:
-                    conn.execute(
-                        "INSERT OR IGNORE INTO extraction_requests("
-                        "project_id,request_key,request_digest,status,target_revision,expected_revision,"
-                        "result_json,created_at,updated_at) VALUES(?,?,?,'IN_PROGRESS',?,?,NULL,?,?)",
-                        (project_id, ik, logical_dg, target_rev, exp_rev, now_ts, now_ts),
-                    )
-                ex = self._extraction_row(project_id, ik)
-                if ex is None:
-                    raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT", "extraction reservation race")
-                if ex["request_digest"] != logical_dg:
-                    raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
-                                                 "concurrent extraction key conflict")
-                if ex["result_json"] is not None:
-                    r_out = loads(ex["result_json"])
-                    r_out["replayed"] = True
-                    return r_out
+                    target_rev = req_rev if req_rev is not None else 1
+                request_dg = digest({**base_logical, "revision": target_rev})
 
-            # 2) Use ONLY reserved revisions from extraction_requests (never re-read advanced head).
-            target_rev = ex["target_revision"]
-            exp_rev = ex["expected_revision"]
+            # Build candidate draft at resolved target revision and run ALL pre-validation BEFORE reservation insert.
             out = build_template_draft_from_run(
                 self._run_payload_for_draft(run_id, dag_row), project_id=project_id,
                 template_id=template_id, title=title, graph=dag_row.get("graph"),
                 facts=facts, plan_body=plan_body, revision=target_rev)
             tid_resolved = out["template"]["template_id"]
-            sid = session_id or session_for_template_entity(tid_resolved)
 
-            # 3) Pre-validate session_id, session intent, template validity and Chat payload BEFORE writes.
-            if persist_chat and (not isinstance(sid, str) or not _CHAT_ID_RE.fullmatch(sid)):
-                raise ExperienceAdvisorError(400, "INVALID_SESSION_ID", "invalid Chat session_id")
-            if persist_chat:
+            if pc:
                 self._precheck_chat_session(project_id, sid, "template")
-            if save_template and not out["valid"]:
+            if st and not out["valid"]:
                 raise ExperienceAdvisorError(
                     400, "TEMPLATE_VALIDATION_FAILED", "extracted template failed validate_template",
                     details={"field_errors": out["validation"].get("field_errors", [])[:20]})
 
             chat_text = None
             chat_refs_det = []
-            if persist_chat:
+            if pc:
                 tref_raw = out["template"]["ref"]
                 tref_dict = {k: tref_raw[k] for k in ("project_id", "kind", "id", "revision", "digest")}
-                priority_refs = [tref_dict] if save_template else []
+                priority_refs = [tref_dict] if st else []
                 other_refs = self._resolvable_revision_refs(project_id, out["revision_refs"])
                 chat_refs_det = self._dedupe_ref_list(priority_refs + other_refs)[:32]
                 cats = out["redaction_summary"]["counts_by_category"]
@@ -1411,7 +1475,7 @@ class ExperienceAdvisorService:
                     f"清理统计：密钥字段/内容 {cats.get('secret', 0)} 处、路径 {cats.get('path', 0)} 处、"
                     f"运行态 {cats.get('runtime', 0)} 处、脚本 {cats.get('script', 0)} 处、样本正文 {cats.get('sample', 0)} 处；"
                     "移除的值本身不入库。\n"
-                    f"需在计划绑定时重新提供的路径/密钥/绑定字段：{', '.join(out['unbound_fields'][:16]) or '无'}。\n"
+                    f"需在计划绑定时重新提供的路径/密钥字段：{', '.join(out['unbound_fields'][:16]) or '无'}。\n"
                     f"服务端校验 valid={str(out['valid']).lower()}。在模板设计器「Chat 会话 ID」输入 {sid} 即可打开本共享草案；"
                     "草案确认不等于执行授权，不会启动训练或运行。"
                 )
@@ -1422,13 +1486,34 @@ class ExperienceAdvisorService:
                         "SELECT payload_digest, response_json FROM chat_requests WHERE project_id=? AND session_id=? AND request_key=?",
                         (project_id, sid, ik),
                     ).fetchone()
-                if crow is not None and crow["response_json"] is not None and crow["payload_digest"] != pdg_pre:
+                # Precheck Chat payload_digest conflict (completed OR pending) BEFORE side effects / reservation.
+                if crow is not None and crow["payload_digest"] != pdg_pre:
                     raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
-                                                 "chat_request_key already completed with a different Chat payload")
+                                                 "chat_request_key already bound to a different Chat payload")
 
-            # 4) Execute template save (idempotent skip if already saved with exact reserved body/digest).
+            if ex is None:
+                now_ts = float(self._clock())
+                with self._db(write=True) as conn:
+                    conn.execute(
+                        "INSERT OR IGNORE INTO extraction_requests("
+                        "project_id,request_key,request_digest,status,target_revision,expected_revision,"
+                        "result_json,created_at,updated_at) VALUES(?,?,?,'IN_PROGRESS',?,?,NULL,?,?)",
+                        (project_id, ik, request_dg, target_rev, exp_rev, now_ts, now_ts),
+                    )
+                ex = self._extraction_row(project_id, ik)
+                if ex is None:
+                    raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT", "extraction reservation race")
+                if ex["request_digest"] != request_dg:
+                    raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
+                                                 "concurrent extraction key conflict")
+                if ex["result_json"] is not None:
+                    r_out = loads(ex["result_json"])
+                    r_out["replayed"] = True
+                    return r_out
+
+            # Execute template save (idempotent skip if already saved with exact reserved body/digest).
             saved_template, template_ref = None, None
-            if save_template:
+            if st:
                 try:
                     cur = self._template_get(project_id, tid_resolved)
                 except KeyError:
@@ -1451,9 +1536,9 @@ class ExperienceAdvisorService:
                         saved_template = saved_template.to_dict()
                 template_ref = saved_template.get("ref") if isinstance(saved_template, dict) else None
 
-            # 5) Execute Chat write (crash-recoverable; refs all verified RevisionStore-resolvable).
+            # Execute Chat write (crash-recoverable; refs verified against real stores).
             chat_info = None
-            if persist_chat:
+            if pc:
                 chat_refs = self._resolvable_revision_refs(project_id, chat_refs_det)
                 if chat_refs != chat_refs_det:
                     raise ExperienceAdvisorError(500, "CHAT_REFS_UNRESOLVABLE",
@@ -1596,7 +1681,7 @@ def create_experience_advisor_router(service: ExperienceAdvisorService, *,
     _ADVICE_ALLOWED = {
         "objective", "objective_id", "filters", "scope", "plan_id", "include_evaluations",
         "now", "require_semantic_complete", "baseline_parameters", "current_parameters",
-        "persist_chat", "session_id", "chat_intent", "request_key",
+        "persist_chat", "session_id", "chat_intent", "request_key", "allow_domain_fallback",
     }
     _EXTRACT_ALLOWED = {
         "template_id", "title", "session_id", "persist_chat", "chat_request_key",
