@@ -8,6 +8,7 @@ import; the caller owns admission and explicit approval.
 """
 from pathlib import Path
 import csv
+import hashlib
 import importlib.metadata as importlib_metadata
 import importlib.util
 import json
@@ -19,7 +20,7 @@ import shutil
 import subprocess
 import time
 
-from ..contracts import ExportReceipt, TrainingReceipt, canonical, digest, require, record_identity
+from ..contracts import ExportReceipt, TrainingReceipt, canonical, digest, loads, require, record_identity
 from ..adapters.training import (TrainingSpec, _files, prompt_completion_ids,
                                  trainable_layout_digest, _parameter_digest, seal_checkpoint)
 from .df13_arms import render_prompt, train_route
@@ -873,14 +874,129 @@ def require_live_gpu_admission(dtype):
             "training_authorized": False, "requires_explicit_approval": True}
 
 
-def native_hf_gpu_admission(dtype, *, minimum_free_bytes=None, nf4=False, queue_idle_probe=None,
-                            live_admission_fn=None):
-    """LIVE_OBSERVED admission + profile VRAM floor + NF4 dependency + read-only queue idle.
+QUEUE_PROBE_RECEIPT_SCHEMA = "xmodel.r6.queue-idle-probe-receipt.v1"
+DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS = 60.0
 
-    Never modifies the existing V100 research queue, never kills external jobs and
-    never grants training_authorized by itself (explicit approve_gpu and the 07B
-    physical device lease are still required by the caller). ``queue_idle_probe``
-    is a read-only callable returning a mapping with ``idle: bool``.
+
+def queue_idle_probe_binding(*, effective_config_digest, project_id=None, start_ref_digest=None,
+                             model_dir=None, output_dir=None):
+    """Canonical job binding for one queue-idle probe receipt (prevents cross-job replay)."""
+    return {
+        "effective_config_digest": str(effective_config_digest),
+        "project_id": project_id if project_id is not None else None,
+        "start_ref_digest": start_ref_digest if start_ref_digest is not None else None,
+        "model_dir": (str(Path(model_dir).expanduser().resolve()) if model_dir is not None else None),
+        "output_dir": (str(Path(output_dir).expanduser().resolve()) if output_dir is not None else None),
+    }
+
+
+def run_queue_idle_probe_once(probe_fn, *, binding, queue_id=None, observed_at=None):
+    """Execute a read-only queue_idle_probe callable exactly ONCE and build a bound receipt.
+
+    Records busy or idle outcomes faithfully (self-digested); admission requires
+    ``receipt["idle"] is True`` (enforced separately via verify/idle gate).
+    """
+    require(callable(probe_fn), "queue_idle_probe must be a read-only callable")
+    raw_q = probe_fn()
+    require(isinstance(raw_q, dict) and type(raw_q.get("idle")) is bool,
+            "queue_idle_probe must return a dict with a boolean idle field")
+    try:
+        raw_bytes = canonical(raw_q)
+    except Exception as exc:
+        raise ValueError("queue_idle_probe result must be finite canonical JSON") from exc
+    require(len(raw_bytes) <= 256 * 1024, "queue_idle_probe result too large")
+    probe_result = loads(raw_bytes.decode("utf-8"))
+    obs_ts = float(time.time() if observed_at is None else observed_at)
+    require(isfinite(obs_ts) and obs_ts >= 0, "queue probe observed_at must be finite timestamp")
+    qid = str(queue_id or raw_q.get("queue_id") or raw_q.get("queue") or "external-v100-queue")
+    require(0 < len(qid) <= 128, "queue_id must be non-empty string <=128 chars")
+    b_copy = loads(canonical(dict(binding or {})).decode("utf-8"))
+    body = {
+        "schema": QUEUE_PROBE_RECEIPT_SCHEMA,
+        "queue_id": qid,
+        "idle": bool(raw_q["idle"]),
+        "observed_at": obs_ts,
+        "probe_result": probe_result,
+        "probe_result_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+        "binding": b_copy,
+    }
+    return {**body, "receipt_digest": digest(body)}
+
+
+def validate_queue_probe_max_age(value):
+    """Validate launcher-controlled max-age TTL: finite int/float in (0, 3600] (bool refused)."""
+    if type(value) not in (int, float) or not isfinite(float(value)) or \
+            not (0.0 < float(value) <= 3600.0):
+        raise ValueError(
+            f"QUEUE_PROBE_TTL_INVALID: max_age_seconds must be finite int/float in (0, 3600], got {value!r}")
+    return float(value)
+
+
+def verify_queue_idle_receipt(receipt, *, expected_binding=None, expected_receipt_digest=None,
+                              max_age_seconds=DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS,
+                              now=None, require_idle=True):
+    """Strictly verify a queue-idle receipt (never queries scheduler; always raises ValueError)."""
+    if not isinstance(receipt, dict) or receipt.get("schema") != QUEUE_PROBE_RECEIPT_SCHEMA:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: missing or unsupported receipt schema")
+    rd = receipt.get("receipt_digest")
+    if not isinstance(rd, str) or len(rd) != 64 or any(c not in "0123456789abcdef" for c in rd):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: invalid receipt_digest")
+    try:
+        body = {k: v for k, v in receipt.items() if k != "receipt_digest"}
+        self_digest_ok = (digest(body) == rd)
+    except Exception as exc:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: non-canonical receipt body") from exc
+    if not self_digest_ok:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: receipt_digest self-hash mismatch")
+
+    obs = receipt.get("observed_at")
+    if type(obs) not in (int, float) or not isfinite(float(obs)):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: observed_at must be finite int/float number")
+    if type(receipt.get("idle")) is not bool:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: idle must be a bool")
+    if not isinstance(receipt.get("queue_id"), str) or not receipt["queue_id"] or len(receipt["queue_id"]) > 128:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: queue_id must be non-empty string <=128")
+    if not isinstance(receipt.get("binding"), dict):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: binding must be a JSON object")
+    if not isinstance(receipt.get("probe_result"), dict):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: probe_result must be a JSON object")
+    try:
+        pr_raw = canonical(receipt["probe_result"])
+    except Exception as exc:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: probe_result not canonical JSON") from exc
+    if hashlib.sha256(pr_raw).hexdigest() != receipt.get("probe_result_sha256"):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: probe_result_sha256 mismatch")
+
+    max_age = validate_queue_probe_max_age(max_age_seconds)
+    if expected_receipt_digest is not None and rd != expected_receipt_digest:
+        raise ValueError("QUEUE_PROBE_BINDING_MISMATCH: receipt_digest differs from expected")
+    if expected_binding is not None:
+        if canonical(receipt["binding"]) != canonical(expected_binding):
+            raise ValueError("QUEUE_PROBE_BINDING_MISMATCH: receipt binding differs from current job/config/base/output")
+    try:
+        now_ts = float(time.time() if now is None else now)
+    except Exception as exc:
+        raise ValueError("QUEUE_PROBE_STALE: invalid clock value for receipt verification") from exc
+    if not isfinite(now_ts):
+        raise ValueError("QUEUE_PROBE_STALE: non-finite clock value for receipt verification")
+    age = now_ts - float(obs)
+    if age < -5.0 or age > max_age:
+        raise ValueError(f"QUEUE_PROBE_STALE: queue probe receipt age {age:.3f}s outside allowed TTL {max_age:.1f}s")
+    if require_idle and receipt["idle"] is not True:
+        raise ValueError("GPU_QUEUE_NOT_IDLE: queue probe receipt records busy/not-idle state")
+    return receipt
+
+
+def native_hf_gpu_admission(dtype, *, minimum_free_bytes=None, nf4=False, queue_idle_probe=None,
+                            queue_idle_receipt=None, queue_idle_binding=None,
+                            queue_probe_max_age_seconds=DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS,
+                            queue_id=None, live_admission_fn=None):
+    """LIVE_OBSERVED admission + profile VRAM floor + NF4 dependency + mandatory queue idle.
+
+    CUDA production NEVER skips external queue idle: exactly one of ``queue_idle_probe``
+    (read-only callable, executed once in the current process) or ``queue_idle_receipt``
+    (pre-verified parent probe receipt, never re-queried here) must be supplied. Neither
+    modifies the external queue or grants ``training_authorized`` by itself.
     """
     admit = live_admission_fn if live_admission_fn is not None else require_live_gpu_admission
     adm = admit(dtype)
@@ -894,15 +1010,30 @@ def native_hf_gpu_admission(dtype, *, minimum_free_bytes=None, nf4=False, queue_
         require(tuple(live.get("capability") or (0, 0)) >= (6, 0), "NF4_HARDWARE_BASELINE_NOT_MET")
         require(importlib.util.find_spec("bitsandbytes") is not None,
                 "BITSANDBYTES_NOT_INSTALLED: NF4 QLoRA requires bitsandbytes")
-    queue_info = None
+
+    if queue_idle_probe is not None and queue_idle_receipt is not None:
+        raise ValueError("AMBIGUOUS_QUEUE_IDLE_EVIDENCE: pass either queue_idle_probe or queue_idle_receipt, not both")
     if queue_idle_probe is not None:
-        require(callable(queue_idle_probe), "queue_idle_probe must be a read-only callable")
-        raw_q = queue_idle_probe()
-        queue_info = dict(raw_q) if isinstance(raw_q, dict) else {"raw_type": type(raw_q).__name__}
-        if not isinstance(raw_q, dict) or raw_q.get("idle") is not True:
-            raise ValueError("GPU_QUEUE_NOT_IDLE: external V100 queue is busy or unverified")
+        if not callable(queue_idle_probe):
+            raise ValueError("QUEUE_IDLE_PROBE_REQUIRED: queue_idle_probe must be a callable")
+        receipt = run_queue_idle_probe_once(
+            queue_idle_probe, binding=queue_idle_binding or {}, queue_id=queue_id)
+        verify_queue_idle_receipt(
+            receipt, expected_binding=(queue_idle_binding if queue_idle_binding is not None else receipt["binding"]),
+            max_age_seconds=queue_probe_max_age_seconds, require_idle=True)
+        queue_source = "probe_callable"
+    elif queue_idle_receipt is not None:
+        verify_queue_idle_receipt(
+            queue_idle_receipt, expected_binding=queue_idle_binding,
+            max_age_seconds=queue_probe_max_age_seconds, require_idle=True)
+        receipt = queue_idle_receipt
+        queue_source = "verified_parent_receipt"
+    else:
+        raise ValueError("QUEUE_IDLE_PROBE_REQUIRED: CUDA production requires explicit queue_idle_probe or verified parent receipt")
+
     return {**adm, "profile_minimum_free_bytes": minimum_free_bytes,
-            "nf4": bool(nf4), "queue_idle": queue_info,
+            "nf4": bool(nf4), "queue_idle": receipt, "queue_idle_receipt": receipt,
+            "queue_idle_source": queue_source,
             "queue_observation_read_only": True,
             "training_authorized": False}
 

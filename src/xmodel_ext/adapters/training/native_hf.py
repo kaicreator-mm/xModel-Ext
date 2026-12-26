@@ -1728,10 +1728,11 @@ def _run_training_loop(*, torch, model, optimizer, scheduler, scaler, sampler, p
                        should_snapshot_cb, on_step_complete=None, on_boundary_broken=None):
     """Execute bounded updates with per-sentence norm, direction weights, clip and cosine.
 
-    Each iteration snapshots the sampler/RNG boundary before drawing its batch. If an
-    exception interrupts a step before optimizer+scheduler commit, sampler cursor/queues,
-    global RNG and gradients are rolled back to that completed-step boundary so an
-    emergency checkpoint saved afterwards is strictly consistent and resumable.
+    Each iteration snapshots the sampler/RNG boundary before drawing its batch. In
+    ``pre_update`` (before scaler.step), exceptions roll back sampler, RNG and gradients
+    to the completed-step boundary. In ``updating`` (commit window from scaler.step to
+    scheduler step), weights cannot be rolled back here: boundary failure is reported
+    via ``on_boundary_broken`` and callers must mark the state non-resumable.
     """
     from .native import NativeAttemptError, EXIT_NONFINITE, EXIT_TRAINING
 
@@ -2056,6 +2057,8 @@ def _preflight_native_hf(
     approve_gpu, allow_cpu_fixture, zero_update, adapter_mode, expected_base_digest,
     project_id, service, store, base_model_obj, base_loader, tokenizer, tokenizer_loader,
     snapshot_steps, snapshot_every, stop_after_steps, max_repeats_per_row, stratum_key,
+    queue_idle_probe=None, queue_idle_receipt=None, queue_probe_max_age_seconds=60.0,
+    queue_id=None,
 ):
     from ...contracts.studio import EffectiveConfig, StartRef
 
@@ -2173,6 +2176,61 @@ def _preflight_native_hf(
 
     if model_dir is None and base_model_obj is None and base_loader is None:
         raise NativeHFContractError("BASE_MODEL_REQUIRED", "model_dir or base_model_obj required")
+
+    # Mandatory external queue idle for CUDA production (never skip when probe is None).
+    # Receipt path is verified here before root creation; callable probe runs ONCE at admission.
+    from ...workflow.df13_cuda import (
+        queue_idle_probe_binding, validate_queue_probe_max_age, verify_queue_idle_receipt,
+    )
+    queue_probe_for_gate = None
+    queue_precheck = {"required": False}
+    q_binding = None
+    if not cpu_fixture:
+        if queue_id is not None and (not isinstance(queue_id, str) or not queue_id or len(queue_id) > 128):
+            raise NativeHFContractError("INVALID_PARAMETER", "queue_id must be a non-empty string <=128 chars")
+        try:
+            queue_probe_max_age_seconds = validate_queue_probe_max_age(queue_probe_max_age_seconds)
+        except ValueError as exc:
+            raise NativeHFContractError("INVALID_PARAMETER", str(exc)) from exc
+        if queue_idle_probe is not None and queue_idle_receipt is not None:
+            raise NativeHFContractError("AMBIGUOUS_QUEUE_IDLE_EVIDENCE",
+                                        "pass either queue_idle_probe or queue_idle_receipt, not both")
+        q_binding = queue_idle_probe_binding(
+            effective_config_digest=eff.identity, project_id=pid,
+            start_ref_digest=(sr.digest if sr is not None else None),
+            model_dir=model_dir, output_dir=str(out_abs))
+        if queue_idle_receipt is not None:
+            try:
+                verify_queue_idle_receipt(
+                    queue_idle_receipt, expected_binding=q_binding,
+                    max_age_seconds=queue_probe_max_age_seconds, require_idle=True)
+                if queue_id is not None and queue_idle_receipt.get("queue_id") != queue_id:
+                    raise ValueError("QUEUE_PROBE_BINDING_MISMATCH: queue_id differs from expected")
+            except ValueError as exc:
+                raise NativeHFContractError("QUEUE_IDLE_RECEIPT_REJECTED", str(exc)) from exc
+            queue_precheck = {
+                "verified": True, "source": "parent_receipt",
+                "receipt_digest": queue_idle_receipt["receipt_digest"],
+                "queue_id": queue_idle_receipt.get("queue_id"),
+                "idle": True, "worker_rechecked_scheduler": False, "required": True,
+            }
+        else:
+            svc_probe = getattr(service, "queue_idle_probe", None) if service is not None else None
+            if queue_idle_probe is not None:
+                if not callable(queue_idle_probe):
+                    raise NativeHFContractError("QUEUE_IDLE_PROBE_REQUIRED",
+                                                "queue_idle_probe must be a read-only callable")
+                queue_probe_for_gate = queue_idle_probe
+                queue_precheck = {"required": True, "source": "explicit_callable",
+                                  "runs_once_at_admission": True}
+            elif callable(svc_probe):
+                queue_probe_for_gate = svc_probe
+                queue_precheck = {"required": True, "source": "service_injected",
+                                  "runs_once_at_admission": True}
+            else:
+                raise NativeHFContractError(
+                    "QUEUE_IDLE_PROBE_REQUIRED",
+                    "CUDA production requires an explicit queue_idle_probe (or service.queue_idle_probe / verified parent receipt)")
 
     # Pure CPU identity and data checks (no model weights loaded, no GPU touched).
     if model_dir is not None:
@@ -2332,6 +2390,9 @@ def _preflight_native_hf(
         "sampler": sampler, "snap_set": snap_list, "snapshot_every": snapshot_every,
         "stop_after_steps": stop_after_steps, "max_repeats_per_row": max_repeats_per_row,
         "expected_base_digest": expected_base_digest,
+        "queue_idle_probe": queue_probe_for_gate, "queue_idle_receipt": queue_idle_receipt,
+        "queue_probe_max_age_seconds": float(queue_probe_max_age_seconds), "queue_id": queue_id,
+        "queue_idle_binding": q_binding, "queue_idle_precheck": queue_precheck,
     }
 
 
@@ -3162,7 +3223,8 @@ def _execute_body_in_lease(pre, root, lease_handle, progress, admission_summary,
 # ---------------------------------------------------------------------------
 
 
-def _run_admission_gate(pre, *, service, live_admission_fn, queue_idle_probe):
+def _run_admission_gate(pre, *, service, live_admission_fn, queue_idle_probe=None,
+                        queue_idle_receipt=None, queue_probe_max_age_seconds=None):
     if pre["cpu_fixture"]:
         return {
             "source": "CPU_FIXTURE_EXPLICIT", "live_observed": False,
@@ -3170,11 +3232,21 @@ def _run_admission_gate(pre, *, service, live_admission_fn, queue_idle_probe):
         }
     from ...workflow import df13_cuda
     params = pre["params"]
+    probe_arg = queue_idle_probe if queue_idle_probe is not None else pre.get("queue_idle_probe")
+    receipt_arg = queue_idle_receipt if queue_idle_receipt is not None else pre.get("queue_idle_receipt")
+    if receipt_arg is not None:
+        # Worker path holds a verified parent receipt: never call a probe in this process.
+        probe_arg = None
+    max_age = queue_probe_max_age_seconds if queue_probe_max_age_seconds is not None \
+        else pre.get("queue_probe_max_age_seconds", df13_cuda.DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS)
     adm = df13_cuda.native_hf_gpu_admission(
         "float16", minimum_free_bytes=int(params["minimum_free_gib"]) * 1024 ** 3,
-        nf4=params["load_quantization"] == "nf4", queue_idle_probe=queue_idle_probe,
+        nf4=params["load_quantization"] == "nf4", queue_idle_probe=probe_arg,
+        queue_idle_receipt=receipt_arg, queue_idle_binding=pre.get("queue_idle_binding"),
+        queue_probe_max_age_seconds=max_age, queue_id=pre.get("queue_id"),
         live_admission_fn=live_admission_fn)
     live = (adm.get("cuda_preflight") or {}).get("device") or {}
+    q_receipt = adm.get("queue_idle_receipt")
     summary = {
         "source": adm.get("source"), "live_observed": True,
         "run_confirmation_allowed": bool(adm.get("run_confirmation_allowed")),
@@ -3183,11 +3255,15 @@ def _run_admission_gate(pre, *, service, live_admission_fn, queue_idle_probe):
         "profile_minimum_free_bytes": adm.get("profile_minimum_free_bytes"),
         "nf4": bool(adm.get("nf4")),
         "training_authorized": False,
+        "queue_idle_source": adm.get("queue_idle_source"),
+        "worker_rechecked_scheduler": adm.get("queue_idle_source") == "probe_callable",
+        "queue_idle_receipt": q_receipt,
+        "queue_idle": ({
+            "idle": q_receipt.get("idle"), "queue_id": q_receipt.get("queue_id"),
+            "receipt_digest": q_receipt.get("receipt_digest"),
+            "observed_at": q_receipt.get("observed_at"),
+        } if isinstance(q_receipt, dict) else None),
     }
-    if isinstance(adm.get("queue_idle"), dict):
-        summary["queue_idle"] = {
-            k: v for k, v in adm["queue_idle"].items() if isinstance(v, (str, int, float, bool, type(None)))
-        }
     return summary
 
 
@@ -3231,7 +3307,8 @@ def execute_native_hf_attempt(
     approve_gpu=False, allow_cpu_fixture=False, zero_update=False, adapter_mode=None,
     expected_base_digest=None, service=None, store=None, lease_manager=None,
     device_uuid=None, job_id=None, owner=None, capability_snapshot=None,
-    queue_idle_probe=None, live_admission_fn=None, lease_context_fn=None,
+    queue_idle_probe=None, queue_idle_receipt=None, queue_probe_max_age_seconds=60.0,
+    queue_id=None, live_admission_fn=None, lease_context_fn=None,
     base_model_obj=None, tokenizer=None, base_loader=None, reload_base_loader=None,
     tokenizer_loader=None, snapshot_steps=(), snapshot_every=None, stop_after_steps=None,
     max_repeats_per_row=None, stratum_key=None, gradient_checkpointing=None,
@@ -3254,7 +3331,9 @@ def execute_native_hf_attempt(
         store=store, base_model_obj=base_model_obj, base_loader=base_loader, tokenizer=tokenizer,
         tokenizer_loader=tokenizer_loader, snapshot_steps=snapshot_steps,
         snapshot_every=snapshot_every, stop_after_steps=stop_after_steps,
-        max_repeats_per_row=max_repeats_per_row, stratum_key=stratum_key)
+        max_repeats_per_row=max_repeats_per_row, stratum_key=stratum_key,
+        queue_idle_probe=queue_idle_probe, queue_idle_receipt=queue_idle_receipt,
+        queue_probe_max_age_seconds=queue_probe_max_age_seconds, queue_id=queue_id)
 
     attempt_started = time.monotonic()
     root = Path(pre["output_dir"])
@@ -3282,9 +3361,11 @@ def execute_native_hf_attempt(
             "recovery_policy": RECOVERY_POLICY,
             "independent_eval_read": False, "holdout_read": False,
             "training_authorized": False,
+            "queue_idle_precheck": pre.get("queue_idle_precheck"),
+            "queue_idle_receipt": (pre.get("queue_idle_receipt") if pre.get("queue_idle_receipt") is not None else None),
         })
         admission_summary = _run_admission_gate(
-            pre, service=service, live_admission_fn=live_admission_fn, queue_idle_probe=queue_idle_probe)
+            pre, service=service, live_admission_fn=live_admission_fn)
 
         cm = _lease_context(
             pre, service=service, store=store, lease_manager=lease_manager,

@@ -15,6 +15,7 @@ worker subprocess via ``launch_native_hf_worker`` or ``make_dag_handler``).
 import argparse
 from collections import Counter
 import gc
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -606,6 +607,16 @@ def make_dag_handler(bindings=None, *, service=None, store=None, launch_fn=None)
             receipt_d, adapter_d = res["result"]["receipt_dict"], res["result"]["adapter_dict"]
             nt_handle = res["native_terminal"]
         else:
+            probe_fn = b.get("queue_idle_probe")
+            if probe_fn is None and service is not None:
+                svc_p = getattr(service, "queue_idle_probe", None)
+                if callable(svc_p):
+                    probe_fn = svc_p
+            if probe_fn is None or not callable(probe_fn):
+                raise ValueError(
+                    "QUEUE_IDLE_PROBE_REQUIRED: CUDA make_dag_handler requires an explicit "
+                    "queue_idle_probe callable or server-injected service.queue_idle_probe")
+            qid = b.get("queue_id")
             from ..contracts.studio import StartRef
             sr_obj = None
             if sr_raw is not None:
@@ -635,19 +646,54 @@ def make_dag_handler(bindings=None, *, service=None, store=None, launch_fn=None)
                 job_dir = Path(b["job_dir"]) / f"{task_id}-{int(attempt)}"
             else:
                 job_dir = run_dir / "native-hf-jobs" / f"{task_id}-attempt-{int(attempt)}"
+            from . import df13_cuda as _dfc
+            max_age_val = _dfc.validate_queue_probe_max_age(
+                b.get("queue_probe_max_age_seconds", _dfc.DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS))
             if launch_fn is not None:
                 launched = launch_fn(job, state_root=state_root, approved_roots=approved_roots,
-                                     work_dir=job_dir)
+                                     work_dir=job_dir, queue_idle_probe=probe_fn, queue_id=qid,
+                                     queue_probe_max_age_seconds=max_age_val)
             else:
                 launched = launch_native_hf_worker(
                     job, state_root=state_root, approved_roots=approved_roots,
-                    work_dir=job_dir, approve_gpu=bool(b.get("approve_gpu", False)))
+                    work_dir=job_dir, approve_gpu=bool(b.get("approve_gpu", False)),
+                    queue_idle_probe=probe_fn, queue_id=qid,
+                    queue_probe_max_age_seconds=max_age_val)
             if not launched["ok"]:
                 raise RuntimeError("native_hf worker subprocess failed: " + launched["status"] +
                                    f"; log={launched['log_path']}")
-            nt = launched["terminal"]
-            receipt_d = nt["receipt"]
-            adapter_d = nt["adapter"]
+            # Re-verify child terminal on disk authoritatively (never trust launch_fn/return dict alone).
+            child_out = Path(job["output_dir"])
+            nt = load_and_verify_native_hf_terminal(
+                child_out, expected_config_digest=eff.identity, require_complete=True)
+            receipt_d = nt.get("receipt")
+            adapter_d = nt.get("adapter")
+            if not isinstance(receipt_d, dict) or not isinstance(adapter_d, dict):
+                raise RuntimeError("native_hf worker COMPLETE terminal lacks receipt/adapter")
+            nt_file = child_out / "native-terminal.json"
+            nt_raw = nt_file.read_bytes()
+            nt_handle = {"path": nt_file.name, "bytes": len(nt_raw),
+                         "sha256": hashlib.sha256(nt_raw).hexdigest()}
+            launch_qev = launched.get("queue_idle_evidence")
+            launch_qev = dict(launch_qev) if isinstance(launch_qev, dict) else {}
+
+        adm_block = nt.get("admission") if isinstance(nt, dict) and isinstance(nt.get("admission"), dict) else {}
+        q_receipt = adm_block.get("queue_idle_receipt") if isinstance(adm_block.get("queue_idle_receipt"), dict) else {}
+        q_info = adm_block.get("queue_idle") if isinstance(adm_block.get("queue_idle"), dict) else None
+        if allow_cpu_fixture:
+            queue_idle_ev_out = None
+        elif q_receipt or q_info or launch_qev:
+            queue_idle_ev_out = {
+                "idle": (q_receipt.get("idle") if q_receipt else (q_info or {}).get("idle")),
+                "receipt_digest": (q_receipt.get("receipt_digest") if q_receipt else None),
+                "receipt_file_sha256": launch_qev.get("receipt_file_sha256"),
+                "queue_idle_source": adm_block.get("queue_idle_source"),
+                "executed_in_parent": launch_qev.get("executed_in_parent"),
+                "worker_rechecked_scheduler": adm_block.get("worker_rechecked_scheduler"),
+                "queue_probe_max_age_seconds": launch_qev.get("queue_probe_max_age_seconds"),
+            }
+        else:
+            queue_idle_ev_out = None
 
         return {
             "schema": HANDLER_OUTPUT_SCHEMA, "status": "COMPLETE",
@@ -660,6 +706,8 @@ def make_dag_handler(bindings=None, *, service=None, store=None, launch_fn=None)
             "evidence_scope": receipt_d["evidence_scope"],
             "native_terminal": {"filename": nt_handle["path"], "sha256": nt_handle["sha256"],
                                 "bytes": nt_handle["bytes"]} if isinstance(nt_handle, dict) and "path" in nt_handle else None,
+            "queue_idle": q_info,
+            "queue_idle_evidence": queue_idle_ev_out,
             "training_authorized": False, "candidate_only": True,
         }
 
@@ -667,20 +715,77 @@ def make_dag_handler(bindings=None, *, service=None, store=None, launch_fn=None)
     return handler
 
 
+FORBIDDEN_JOB_QUEUE_KEYS = frozenset({
+    "queue_idle_probe", "queue_idle", "queue_idle_receipt", "queue_idle_receipt_sha256",
+    "queue_probe_max_age_seconds",
+})
+
+
+def _job_start_ref_digest(job_dict, eff_project_id):
+    from ..contracts.studio import StartRef
+    raw = job_dict.get("start_ref")
+    if raw is None:
+        return None, None
+    pid = eff_project_id or job_dict.get("project_id") or (
+        raw.get("project_id") if isinstance(raw, dict) else None)
+    sr = StartRef.parse(raw, project_id=pid) if isinstance(raw, str) else StartRef.from_dict(raw, project_id=pid)
+    return sr.digest, sr.project_id
+
+
 def launch_native_hf_worker(job, *, state_root, approved_roots=(), work_dir, approve_gpu=False,
-                            python_executable=None, timeout=None, extra_env=None):
+                            python_executable=None, timeout=None, extra_env=None,
+                            queue_idle_probe=None, queue_id=None, queue_probe_max_age_seconds=60.0):
     """Spawn a controlled ``python -m xmodel_ext.workflow.hymt --job ...`` child process.
 
-    Uses list argv with ``shell=False``, stdin=DEVNULL and file logs; never modifies
-    any external V100 queue. Verifies the child's on-disk ``native-terminal.json``
-    (including adapter hashes and failure.json sha256 binding) before reporting ok.
+    For CUDA jobs the parent executes ``queue_idle_probe`` ONCE read-only BEFORE
+    spawning (never serialized into ``job.json``). The bound probe receipt and job
+    evidence are written into ``work_dir`` and the receipt path + exact file sha256
+    are passed via controlled parent argv (``--queue-probe-json`` /
+    ``--queue-probe-sha256``). The worker verifies the receipt and never re-queries
+    the external scheduler. Never modifies any existing V100 queue.
     """
+    if not isinstance(job, dict):
+        raise ValueError("job must be a dict")
+    bad_q = sorted(set(job) & FORBIDDEN_JOB_QUEUE_KEYS)
+    if bad_q:
+        raise ValueError("QUEUE_IDLE_FORBIDDEN_IN_JOB_JSON: forbidden job keys " + ", ".join(bad_q))
+    from . import df13_cuda as _dfc_max
+    max_age_val = _dfc_max.validate_queue_probe_max_age(queue_probe_max_age_seconds)
+    clean_job = loads(canonical(job).decode("utf-8"))
+    is_cuda_job = not bool(clean_job.get("allow_cpu_fixture", False))
+    receipt = None
+    binding = None
+    if queue_id is not None:
+        if not isinstance(queue_id, str) or not queue_id or len(queue_id) > 128:
+            raise ValueError("queue_id must be non-empty string <=128 chars")
+        clean_job["queue_id"] = queue_id
+
+    if is_cuda_job:
+        from ..workflow import df13_cuda
+        from ..contracts.studio import EffectiveConfig
+        if queue_idle_probe is None or not callable(queue_idle_probe):
+            raise ValueError(
+                "QUEUE_IDLE_PROBE_REQUIRED: CUDA launch_native_hf_worker requires an explicit "
+                "read-only queue_idle_probe callable executed once in the parent before Popen")
+        eff_obj = EffectiveConfig.from_dict(clean_job["effective_config"])
+        sr_dig, sr_pid = _job_start_ref_digest(clean_job, eff_obj.project_id)
+        pid_eff = eff_obj.project_id or clean_job.get("project_id") or sr_pid
+        binding = df13_cuda.queue_idle_probe_binding(
+            effective_config_digest=eff_obj.identity, project_id=pid_eff,
+            start_ref_digest=sr_dig, model_dir=clean_job.get("model_dir"),
+            output_dir=clean_job.get("output_dir"))
+        # Executed ONCE here in parent; busy raises before writing job.json or spawning.
+        receipt = df13_cuda.run_queue_idle_probe_once(
+            queue_idle_probe, binding=binding, queue_id=queue_id)
+        if receipt["idle"] is not True:
+            raise ValueError("GPU_QUEUE_NOT_IDLE: parent queue probe reported busy before worker launch")
+
     job_dir = Path(work_dir).resolve()
     job_dir.mkdir(parents=True, exist_ok=True)
     job_file = job_dir / "job.json"
-    clean_job = loads(canonical(job).decode("utf-8"))
+    job_raw = canonical(clean_job) + b"\n"
     with job_file.open("xb") as stream:
-        stream.write(canonical(clean_job) + b"\n")
+        stream.write(job_raw)
         stream.flush()
         os.fsync(stream.fileno())
 
@@ -691,6 +796,34 @@ def launch_native_hf_worker(job, *, state_root, approved_roots=(), work_dir, app
         argv.extend(["--approved-root", str(r)])
     if approve_gpu:
         argv.append("--approve-gpu")
+
+    queue_evidence = None
+    if is_cuda_job:
+        receipt_path = job_dir / "queue-idle-probe-receipt.json"
+        receipt_raw = canonical(receipt) + b"\n"
+        receipt_sha = hashlib.sha256(receipt_raw).hexdigest()
+        with receipt_path.open("xb") as rstream:
+            rstream.write(receipt_raw)
+            rstream.flush()
+            os.fsync(rstream.fileno())
+        queue_evidence = {
+            "schema": "xmodel.r6.queue-idle-probe-evidence.v1",
+            "receipt_path": str(receipt_path), "receipt_file_sha256": receipt_sha,
+            "receipt_digest": receipt["receipt_digest"], "receipt": receipt,
+            "binding": binding, "executed_in_parent": True, "parent_pid": os.getpid(),
+            "worker_rechecked_scheduler": False,
+            "queue_probe_max_age_seconds": max_age_val,
+            "job_file_sha256": hashlib.sha256(job_raw).hexdigest(),
+            "job_path": str(job_file),
+        }
+        ev_path = job_dir / "queue-idle-probe-evidence.json"
+        ev_raw = canonical(queue_evidence) + b"\n"
+        with ev_path.open("xb") as estream:
+            estream.write(ev_raw)
+            estream.flush()
+            os.fsync(estream.fileno())
+        argv.extend(["--queue-probe-json", str(receipt_path), "--queue-probe-sha256", receipt_sha,
+                     "--queue-probe-max-age", str(max_age_val)])
 
     env = dict(os.environ)
     src_dir = str(Path(__file__).resolve().parents[2])
@@ -712,7 +845,7 @@ def launch_native_hf_worker(job, *, state_root, approved_roots=(), work_dir, app
         except OSError as exc:
             return {"ok": False, "returncode": -1, "status": "LAUNCH_FAILED",
                     "error": type(exc).__name__, "argv": argv, "job_dir": str(job_dir),
-                    "log_path": str(log_path), "terminal": None}
+                    "log_path": str(log_path), "terminal": None, "queue_idle_evidence": queue_evidence}
         try:
             rc = proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -738,6 +871,7 @@ def launch_native_hf_worker(job, *, state_root, approved_roots=(), work_dir, app
     return {
         "ok": ok, "returncode": rc, "status": status, "argv": argv,
         "job_dir": str(job_dir), "log_path": str(log_path), "terminal": terminal,
+        "queue_idle_evidence": queue_evidence,
         "receipt": (terminal or {}).get("receipt") if ok else None,
         "adapter": (terminal or {}).get("adapter") if ok else None,
     }
@@ -823,6 +957,13 @@ def _cli_main():
     parser.add_argument("--approved-root", action="append", default=[])
     parser.add_argument("--recipe")
     parser.add_argument("--job", help="canonical JSON Native HF worker job file")
+    parser.add_argument("--queue-probe-json", "--queue-probe-receipt", dest="queue_probe_json",
+                        help="controlled local queue-idle probe receipt JSON file")
+    parser.add_argument("--queue-probe-sha256", default=None,
+                        help="expected sha256 of exact probe receipt file bytes (parent-bound)")
+    parser.add_argument("--queue-probe-max-age", "--queue-probe-max-age-seconds", dest="queue_probe_max_age",
+                        default=None,
+                        help="launcher-controlled queue probe receipt max age seconds in (0, 3600]")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--approve-gpu", nargs="?", const=True, default=False,
                          metavar="PLAN_ID")
@@ -831,25 +972,69 @@ def _cli_main():
     service = ApplicationService(args.state, approved_roots=args.approved_root)
 
     if args.job:
+        if args.queue_probe_json is None and args.queue_probe_sha256 is not None:
+            raise ValueError("QUEUE_PROBE_SHA256_REQUIRES_FILE: --queue-probe-sha256 given without --queue-probe-json")
+        if args.queue_probe_json is not None and args.queue_probe_sha256 is None:
+            raise ValueError("QUEUE_PROBE_SHA256_REQUIRED: --queue-probe-json requires parent-bound --queue-probe-sha256")
+        from . import df13_cuda as _dfc_cli
+        if args.queue_probe_max_age is not None:
+            try:
+                raw_m = float(str(args.queue_probe_max_age).strip())
+            except Exception as exc:
+                raise ValueError("QUEUE_PROBE_TTL_INVALID: --queue-probe-max-age must be numeric seconds") from exc
+            max_age_val = _dfc_cli.validate_queue_probe_max_age(raw_m)
+        else:
+            max_age_val = _dfc_cli.validate_queue_probe_max_age(
+                _dfc_cli.DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS)
         job_path = Path(args.job).resolve(strict=True)
         job = loads(job_path.read_text(encoding="utf-8"))
         if not isinstance(job, dict):
             raise ValueError("job file must contain a JSON object")
+        forbidden_q = sorted(set(job) & FORBIDDEN_JOB_QUEUE_KEYS)
+        if forbidden_q:
+            raise ValueError("QUEUE_IDLE_FORBIDDEN_IN_JOB_JSON: cannot pass queue idle claims in job.json: " +
+                             ", ".join(forbidden_q))
         allowed_job = {
             "effective_config", "start_ref", "model_dir", "fit_rows", "fit_credentials",
             "adapter_dir", "start_checkpoint", "resume_from", "output_dir", "run_id",
             "namespace", "project_id", "approve_gpu", "allow_cpu_fixture", "zero_update",
             "adapter_mode", "expected_base_digest", "device_uuid", "job_id", "owner",
             "capability_snapshot", "snapshot_steps", "snapshot_every", "stop_after_steps",
-            "max_repeats_per_row", "stratum_key", "gradient_checkpointing",
+            "max_repeats_per_row", "stratum_key", "gradient_checkpointing", "queue_id",
         }
         unknown = sorted(set(job) - allowed_job)
         if unknown:
             raise ValueError("unknown job fields: " + ", ".join(unknown))
+
+        queue_receipt_obj = None
+        if args.queue_probe_json is not None:
+            rp = Path(args.queue_probe_json).expanduser().resolve(strict=True)
+            if not rp.is_file() or rp.is_symlink() or rp.stat().st_size > 512 * 1024:
+                raise ValueError("QUEUE_PROBE_FILE_INVALID: probe receipt must be regular non-symlink file <=512KiB")
+            raw_probe = rp.read_bytes()
+            actual_sha = hashlib.sha256(raw_probe).hexdigest()
+            exp_sha = str(args.queue_probe_sha256).strip().lower()
+            if len(exp_sha) != 64 or any(c not in "0123456789abcdef" for c in exp_sha):
+                raise ValueError("QUEUE_PROBE_SHA256_INVALID: expected sha256 must be 64 lowercase hex chars")
+            if actual_sha != exp_sha:
+                raise ValueError("QUEUE_PROBE_SHA256_MISMATCH: receipt file bytes do not match parent sha256")
+            try:
+                queue_receipt_obj = loads(raw_probe.decode("utf-8"))
+            except Exception as exc:
+                raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: invalid receipt JSON") from exc
+            if not isinstance(queue_receipt_obj, dict):
+                raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: receipt JSON must be an object")
+
         job = dict(job)
         job["service"] = service
         # Explicit CLI flag is required for CUDA approval even if file claims approve_gpu.
         job["approve_gpu"] = bool(args.approve_gpu is True)
+        if queue_receipt_obj is not None:
+            # Passed via controlled file transport, never from job.json; engine verifies binding/TTL/idle.
+            job["queue_idle_receipt"] = queue_receipt_obj
+            job["queue_idle_probe"] = None
+        # Controlled CLI TTL (validated (0, 3600]) passed as Python kwarg, never via job.json.
+        job["queue_probe_max_age_seconds"] = max_age_val
         result = execute_native_hf_attempt(**job)
         nt_path = Path(job["output_dir"]) / "native-terminal.json"
         nt = load_and_verify_native_hf_terminal(nt_path.parent) if nt_path.is_file() else None
@@ -858,6 +1043,9 @@ def _cli_main():
         raise SystemExit(0 if result["exit_code"] == 0 and result["status"] == "COMPLETE" else
                          max(1, min(255, int(result["exit_code"]))))
 
+    if (args.queue_probe_json is not None or args.queue_probe_sha256 is not None or
+            args.queue_probe_max_age is not None):
+        raise ValueError("--queue-probe-json/--queue-probe-sha256/--queue-probe-max-age require --job worker mode")
     if not args.recipe:
         raise ValueError("either --job or --recipe required")
     cfg = recipe(args.recipe)

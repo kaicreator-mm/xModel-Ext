@@ -8,6 +8,7 @@ unrelated to the mathematical boundary under test; weights, gradients, masks,
 optimizer/scheduler/RNG/cursor states and snapshots are real.
 """
 from dataclasses import asdict
+import hashlib
 import json
 import math
 import os
@@ -21,6 +22,8 @@ import unittest
 from unittest.mock import patch
 
 from xmodel_ext.adapters.training import native_hf as nh
+from xmodel_ext.workflow import df13_cuda
+from xmodel_ext.workflow import hymt as h
 from xmodel_ext.contracts import canonical, digest, loads
 from xmodel_ext.contracts.studio import StartRef, compile_effective_config
 
@@ -1054,6 +1057,716 @@ class NativeHFEngineTests(unittest.TestCase):
                          _digest_of_adapter(launched["adapter"]["path"]))
         nt = nh.load_and_verify_native_hf_terminal(job_out, require_complete=True)
         self.assertEqual(nt["receipt_digest"], launched["receipt"]["digest"])
+
+
+class QueueIdleProbeChainTests(unittest.TestCase):
+    """10B review: mandatory queue_idle_probe across parent->worker subprocess chain."""
+
+    def _live_adm(self):
+        return {
+            "source": "LIVE_OBSERVED", "run_confirmation_allowed": True,
+            "cuda_preflight": {"device": {"capability": [7, 0], "free_memory_bytes": 15 * 1024 ** 3,
+                                          "uuid": "GPU-q"}},
+        }
+
+    def _cuda_setup(self, tmp):
+        from xmodel_ext.workflow import ApplicationService
+        tmp = Path(tmp)
+        mdir = tmp / "base-model"
+        mdir.mkdir(exist_ok=True)
+        (mdir / "config.json").write_text('{"model_type": "llama"}', encoding="utf-8")
+        svc = ApplicationService(tmp / "ws", approved_roots=[tmp])
+        eff = compile_effective_config(
+            {"profile": "1.8b", "rank": 8, "max_steps": 2, "targets": "all"},
+            "V100", backend="hymt_hf", project_id=PID)
+        return tmp, svc, mdir, eff
+
+    def test_native_hf_gpu_admission_requires_probe_or_receipt_and_no_none_skip(self):
+        from xmodel_ext.workflow import df13_cuda
+        live = self._live_adm()
+        with self.assertRaisesRegex(ValueError, "QUEUE_IDLE_PROBE_REQUIRED"):
+            df13_cuda.native_hf_gpu_admission("float16", queue_idle_probe=None,
+                                              live_admission_fn=lambda d: dict(live))
+        with self.assertRaisesRegex(ValueError, "AMBIGUOUS_QUEUE_IDLE_EVIDENCE"):
+            df13_cuda.native_hf_gpu_admission(
+                "float16", queue_idle_probe=lambda: {"idle": True},
+                queue_idle_receipt={"idle": True}, live_admission_fn=lambda d: dict(live))
+
+    def test_queue_probe_once_busy_and_idle_receipt_semantics(self):
+        from xmodel_ext.workflow import df13_cuda
+        live = self._live_adm()
+        calls = []
+
+        def busy_probe():
+            calls.append(1)
+            return {"idle": False, "queue_id": "r42", "active": ["other"]}
+
+        with self.assertRaisesRegex(ValueError, "GPU_QUEUE_NOT_IDLE"):
+            df13_cuda.native_hf_gpu_admission(
+                "float16", queue_idle_probe=busy_probe, live_admission_fn=lambda d: dict(live))
+        self.assertEqual(len(calls), 1)
+
+        for bad_ret in ([1, 2], {"idle": "yes"}, {"idle": True, "x": float("nan")}):
+            with self.subTest(bad=type(bad_ret).__name__):
+                with self.assertRaises(ValueError):
+                    df13_cuda.native_hf_gpu_admission(
+                        "float16", queue_idle_probe=lambda br=bad_ret: br,
+                        live_admission_fn=lambda d: dict(live))
+
+        b = df13_cuda.queue_idle_probe_binding(
+            effective_config_digest="a" * 64, model_dir="m", output_dir="o")
+        ok_calls = []
+        adm = df13_cuda.native_hf_gpu_admission(
+            "float16", queue_idle_probe=lambda: (ok_calls.append(1) or {"idle": True, "queue": "r42"}),
+            queue_idle_binding=b, live_admission_fn=lambda d: dict(live))
+        self.assertEqual(len(ok_calls), 1)
+        self.assertEqual(adm["queue_idle_source"], "probe_callable")
+        rec = adm["queue_idle_receipt"]
+        self.assertTrue(rec["idle"])
+        self.assertEqual(rec["receipt_digest"], rec["receipt_digest"])
+        # Worker path verifies parent receipt structure directly (no callable accepted alongside).
+        adm2 = df13_cuda.native_hf_gpu_admission(
+            "float16", queue_idle_receipt=rec, queue_idle_binding=b,
+            live_admission_fn=lambda d: dict(live))
+        self.assertEqual(adm2["queue_idle_source"], "verified_parent_receipt")
+
+        # Bare forged dict without self digest is rejected.
+        with self.assertRaisesRegex(ValueError, "QUEUE_PROBE_RECEIPT_INVALID"):
+            df13_cuda.native_hf_gpu_admission(
+                "float16", queue_idle_receipt={"idle": True}, queue_idle_binding=b,
+                live_admission_fn=lambda d: dict(live))
+
+    def test_engine_cuda_preflight_no_probe_fails_closed_and_service_injection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp, svc, mdir, eff = self._cuda_setup(tmp)
+            self.addCleanup(svc.close)
+            out = tmp / "out-no-probe"
+            loader = unittest.mock.Mock(side_effect=AssertionError("model must not load"))
+            with self.assertRaisesRegex(ValueError, "QUEUE_IDLE_PROBE_REQUIRED"):
+                nh.execute_native_hf_attempt(
+                    eff, None, model_dir=str(mdir), fit_credentials=[{"vid": "a" * 64}],
+                    output_dir=str(out), approve_gpu=True, service=svc, base_loader=loader)
+            self.assertFalse(out.exists())
+            self.assertEqual(loader.call_count, 0)
+
+            # service-injected parent callable passes preflight presence check without running probe in preflight.
+            probe_calls = []
+
+            def svc_probe():
+                probe_calls.append(1)
+                return {"idle": True}
+
+            svc.queue_idle_probe = svc_probe
+            try:
+                nh.execute_native_hf_attempt(
+                    eff, None, model_dir=str(mdir), fit_credentials=[{"vid": "a" * 64}],
+                    output_dir=str(out), approve_gpu=True, service=svc)
+            except Exception as exc:
+                self.assertNotIn("QUEUE_IDLE_PROBE_REQUIRED", str(exc))
+            self.assertEqual(len(probe_calls), 0, "preflight must not run the live probe")
+            self.assertFalse(out.exists())
+            del svc.queue_idle_probe
+
+    def test_admission_gate_worker_receipt_does_not_call_probe_and_records_it(self):
+        from xmodel_ext.workflow import df13_cuda
+        b = df13_cuda.queue_idle_probe_binding(
+            effective_config_digest="e" * 64, project_id=PID, model_dir="m", output_dir="o")
+        receipt = df13_cuda.run_queue_idle_probe_once(
+            lambda: {"idle": True, "queue_id": "r42-queue", "queued": 0}, binding=b)
+        pre = {
+            "cpu_fixture": False, "params": {"minimum_free_gib": 8, "load_quantization": "none"},
+            "queue_idle_binding": b, "queue_id": None,
+            "queue_probe_max_age_seconds": 60.0,
+            "queue_idle_probe": unittest.mock.Mock(return_value={"idle": True}),
+            "queue_idle_receipt": receipt,
+        }
+        summary = nh._run_admission_gate(
+            pre, service=None, live_admission_fn=lambda d: self._live_adm())
+        self.assertEqual(pre["queue_idle_probe"].call_count, 0, "worker must not invoke probe on receipt path")
+        self.assertFalse(summary["worker_rechecked_scheduler"])
+        self.assertEqual(summary["queue_idle_source"], "verified_parent_receipt")
+        self.assertEqual(summary["queue_idle"]["receipt_digest"], receipt["receipt_digest"])
+        self.assertEqual(summary["queue_idle_receipt"], receipt)
+
+        # Direct callable path runs probe once at admission and records it.
+        pre2 = dict(pre, queue_idle_probe=lambda: {"idle": True, "queue_id": "r42-queue"},
+                    queue_idle_receipt=None)
+        pre2["queue_idle_probe"] = unittest.mock.Mock(return_value={"idle": True, "queue_id": "r42-queue"})
+        summary2 = nh._run_admission_gate(
+            pre2, service=None, live_admission_fn=lambda d: self._live_adm())
+        self.assertEqual(pre2["queue_idle_probe"].call_count, 1)
+        self.assertTrue(summary2["worker_rechecked_scheduler"])
+        self.assertEqual(summary2["queue_idle_source"], "probe_callable")
+
+    def test_launcher_missing_or_busy_probe_never_spawns_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp, svc, mdir, eff = self._cuda_setup(tmp)
+            self.addCleanup(svc.close)
+            job = {
+                "effective_config": eff.to_dict(), "model_dir": str(mdir),
+                "output_dir": str(tmp / "child-out"), "fit_credentials": [{"vid": "a" * 64}],
+            }
+            wd_missing = tmp / "wd-missing"
+            with self.assertRaisesRegex(ValueError, "QUEUE_IDLE_PROBE_REQUIRED"):
+                h.launch_native_hf_worker(job, state_root=tmp / "st", work_dir=wd_missing,
+                                          approve_gpu=True)
+            self.assertFalse(wd_missing.exists())
+
+            wd_busy = tmp / "wd-busy"
+            calls = []
+
+            def busy():
+                calls.append(1)
+                return {"idle": False, "r42_active_job": "job-123"}
+
+            with patch("subprocess.Popen") as popen_spy:
+                with self.assertRaisesRegex(ValueError, "GPU_QUEUE_NOT_IDLE"):
+                    h.launch_native_hf_worker(job, state_root=tmp / "st", work_dir=wd_busy,
+                                              approve_gpu=True, queue_idle_probe=busy)
+                popen_spy.assert_not_called()
+            self.assertEqual(len(calls), 1)
+            self.assertFalse(wd_busy.exists())
+
+            # Non-serializable callable injected into job dict is refused explicitly.
+            bad_job = dict(job, queue_idle_probe=lambda: {"idle": True})
+            with self.assertRaisesRegex(ValueError, "QUEUE_IDLE_FORBIDDEN_IN_JOB_JSON"):
+                h.launch_native_hf_worker(bad_job, state_root=tmp / "st",
+                                          work_dir=tmp / "wd-forbid", approve_gpu=True)
+
+    def test_make_dag_handler_never_puts_probe_in_job_and_requires_probe_before_launch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp, svc, mdir, eff = self._cuda_setup(tmp)
+            self.addCleanup(svc.close)
+            ctx = SimpleNamespace(run_id="r1", task_id="t1", attempt=1, inputs={}, parameters={},
+                                  run_dir=str(tmp / "run"), check=lambda: None)
+            captured = {}
+
+            def fake_launch(job, **kwargs):
+                captured["job"] = job
+                captured["kwargs"] = kwargs
+                canonical(job)
+                return {"ok": False, "status": "STOPPED_IN_TEST", "log_path": str(tmp / "l.log")}
+
+            # No probe anywhere -> refuses before launch_fn.
+            h_missing = h.make_dag_handler(
+                {"effective_config": eff.to_dict(), "model_dir": str(mdir),
+                 "fit_credentials": [{"vid": "a" * 64}], "state_root": str(tmp / "st")},
+                launch_fn=fake_launch)
+            with self.assertRaisesRegex(ValueError, "QUEUE_IDLE_PROBE_REQUIRED"):
+                h_missing(ctx)
+            self.assertNotIn("job", captured)
+
+            # Probe supplied -> passed as launch kwarg (callable), never in job dict.
+            probe_fn = lambda: {"idle": True}
+            h_with = h.make_dag_handler(
+                {"effective_config": eff.to_dict(), "model_dir": str(mdir),
+                 "fit_credentials": [{"vid": "a" * 64}], "state_root": str(tmp / "st"),
+                 "queue_idle_probe": probe_fn},
+                launch_fn=fake_launch)
+            with self.assertRaisesRegex(RuntimeError, "native_hf worker subprocess failed"):
+                h_with(ctx)
+            self.assertIn("job", captured)
+            self.assertEqual(set(captured["job"]) & h.FORBIDDEN_JOB_QUEUE_KEYS, set())
+            self.assertIs(captured["kwargs"].get("queue_idle_probe"), probe_fn)
+            canonical(captured["job"])
+
+    def test_real_subprocess_cli_rejects_forged_idle_tamper_stale_and_binding_replay(self):
+        import time as _time
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            mdir = tmp / "m"
+            mdir.mkdir()
+            (mdir / "config.json").write_text("{}", encoding="utf-8")
+            eff = compile_effective_config(
+                {"profile": "1.8b", "rank": 8, "max_steps": 2}, "V100",
+                backend="hymt_hf", project_id=PID)
+            state_root = tmp / "state"
+            state_root.mkdir()
+
+            def run_cli(job_obj, extra=()):
+                job_dir = tmp / ("jdir-" + str(len(list(tmp.glob('jdir-*')))))
+                job_dir.mkdir()
+                job_file = job_dir / "job.json"
+                job_file.write_text(json.dumps(job_obj), encoding="utf-8")
+                argv = [sys.executable, "-m", "xmodel_ext.workflow.hymt", "--job", str(job_file),
+                        "--state", str(state_root), "--approved-root", str(tmp),
+                        "--approve-gpu"]
+                argv.extend(list(extra))
+                env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[3] / "src"))
+                p = subprocess.run(argv, capture_output=True, text=True, timeout=90,
+                                   shell=False, env=env, cwd=str(job_dir))
+                return p.returncode, p.stdout + p.stderr
+
+            base_job = {
+                "effective_config": eff.to_dict(), "model_dir": str(mdir),
+                "output_dir": str(tmp / "out"), "fit_credentials": [{"vid": "b" * 64}],
+            }
+
+            # 1. Forged idle claims inside job.json -> CLI rejects explicitly.
+            for k, v in (("queue_idle", True), ("queue_idle_receipt", {"idle": True}),
+                         ("queue_idle_probe", "some-command")):
+                rc, out_txt = run_cli(dict(base_job, **{k: v}))
+                self.assertNotEqual(rc, 0)
+                self.assertIn("QUEUE_IDLE_FORBIDDEN_IN_JOB_JSON", out_txt)
+
+            # 2. Bare forged {"idle": true} local file -> receipt schema check rejects.
+            bare_file = tmp / "bare.json"
+            bare_raw = b'{"idle": true}'
+            bare_file.write_bytes(bare_raw)
+            rc, out_txt = run_cli(base_job, ["--queue-probe-json", str(bare_file),
+                                             "--queue-probe-sha256", hashlib.sha256(bare_raw).hexdigest()])
+            self.assertNotEqual(rc, 0)
+            self.assertIn("QUEUE_PROBE_RECEIPT_INVALID", out_txt)
+
+            # 3. Correct parent receipt file with WRONG --queue-probe-sha256 -> sha256 mismatch before engine.
+            out_valid = tmp / "out-valid"
+            binding = df13_cuda.queue_idle_probe_binding(
+                effective_config_digest=eff.identity, project_id=eff.project_id,
+                start_ref_digest=None, model_dir=str(mdir), output_dir=str(out_valid))
+            receipt = df13_cuda.run_queue_idle_probe_once(
+                lambda: {"idle": True, "queue_id": "r42-ext"}, binding=binding)
+            rec_file = tmp / "receipt.json"
+            raw_rec = canonical(receipt) + b"\n"
+            rec_file.write_bytes(raw_rec)
+            sha_hex = hashlib.sha256(raw_rec).hexdigest()
+
+            rc, out_txt = run_cli(dict(base_job, output_dir=str(out_valid)),
+                                  ["--queue-probe-json", str(rec_file),
+                                   "--queue-probe-sha256", "0" * 64])
+            self.assertNotEqual(rc, 0)
+            self.assertIn("QUEUE_PROBE_SHA256_MISMATCH", out_txt)
+            self.assertFalse(out_valid.exists())
+
+            # 4. Tampered byte in receipt file after parent sha -> sha mismatch.
+            tampered_file = tmp / "tampered.json"
+            tampered_file.write_bytes(raw_rec.replace(b'"idle":true', b'"idle":True'))
+            rc, out_txt = run_cli(dict(base_job, output_dir=str(out_valid)),
+                                  ["--queue-probe-json", str(tampered_file),
+                                   "--queue-probe-sha256", sha_hex])
+            self.assertNotEqual(rc, 0)
+            self.assertIn("QUEUE_PROBE_SHA256_MISMATCH", out_txt)
+
+            # 5. Cross-output binding replay (recomputed sha256 on receipt file for different output_dir).
+            rc, out_txt = run_cli(base_job, ["--queue-probe-json", str(rec_file),
+                                             "--queue-probe-sha256", sha_hex])
+            self.assertNotEqual(rc, 0)
+            self.assertIn("QUEUE_PROBE_BINDING_MISMATCH", out_txt)
+            self.assertFalse(Path(base_job["output_dir"]).exists())
+
+            # 6. Stale receipt with matching sha256 -> TTL check rejects.
+            stale_rec = df13_cuda.run_queue_idle_probe_once(
+                lambda: {"idle": True}, binding=binding,
+                observed_at=_time.time() - 3600.0)
+            stale_file = tmp / "stale.json"
+            stale_raw = canonical(stale_rec) + b"\n"
+            stale_file.write_bytes(stale_raw)
+            rc, out_txt = run_cli(dict(base_job, output_dir=str(out_valid)),
+                                  ["--queue-probe-json", str(stale_file),
+                                   "--queue-probe-sha256", hashlib.sha256(stale_raw).hexdigest()])
+            self.assertNotEqual(rc, 0)
+            self.assertIn("QUEUE_PROBE_STALE", out_txt)
+
+            # 7. Busy receipt with valid self-hash and matching sha256 -> GPU_QUEUE_NOT_IDLE.
+            busy_rec = df13_cuda.run_queue_idle_probe_once(
+                lambda: {"idle": False}, binding=binding)
+            busy_file = tmp / "busy.json"
+            busy_raw = canonical(busy_rec) + b"\n"
+            busy_file.write_bytes(busy_raw)
+            rc, out_txt = run_cli(dict(base_job, output_dir=str(out_valid)),
+                                  ["--queue-probe-json", str(busy_file),
+                                   "--queue-probe-sha256", hashlib.sha256(busy_raw).hexdigest()])
+            self.assertNotEqual(rc, 0)
+            self.assertIn("GPU_QUEUE_NOT_IDLE", out_txt)
+
+            # 8. Valid bound parent receipt + matching sha256 -> queue preflight ACCEPTED (moves past
+            #    queue gate to next preflight failure, NOT any queue error).
+            rc, out_txt = run_cli(dict(base_job, output_dir=str(out_valid)),
+                                  ["--queue-probe-json", str(rec_file),
+                                   "--queue-probe-sha256", sha_hex])
+            self.assertNotEqual(rc, 0)
+            for qerr in ("QUEUE_IDLE_PROBE_REQUIRED", "QUEUE_IDLE_FORBIDDEN_IN_JOB_JSON",
+                         "QUEUE_PROBE_RECEIPT_INVALID", "QUEUE_PROBE_BINDING_MISMATCH",
+                         "QUEUE_PROBE_SHA256_MISMATCH", "QUEUE_PROBE_STALE", "GPU_QUEUE_NOT_IDLE"):
+                self.assertNotIn(qerr, out_txt)
+
+    def test_launch_native_hf_worker_parent_evidence_and_child_receipt_acceptance(self):
+        """End-to-end real subprocess launch: parent runs probe once, records job evidence;
+        child accepts bound receipt without queue error and never receives callable."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            mdir = tmp / "m"
+            mdir.mkdir()
+            (mdir / "config.json").write_text("{}", encoding="utf-8")
+            eff = compile_effective_config(
+                {"profile": "1.8b", "rank": 8, "max_steps": 2}, "V100",
+                backend="hymt_hf", project_id=PID)
+            job = {
+                "effective_config": eff.to_dict(), "model_dir": str(mdir),
+                "output_dir": str(tmp / "out"), "fit_credentials": [{"vid": "b" * 64}],
+            }
+            p_calls = []
+
+            def idle_probe():
+                p_calls.append(os.getpid())
+                return {"idle": True, "queue_id": "r42-ext", "queued": 0}
+
+            launched = h.launch_native_hf_worker(
+                job, state_root=tmp / "st", approved_roots=[tmp],
+                work_dir=tmp / "jobdir", approve_gpu=True,
+                queue_idle_probe=idle_probe, timeout=90)
+            # Parent executed probe once in THIS pid; child never executed it.
+            self.assertEqual(p_calls, [os.getpid()])
+            self.assertFalse(launched["ok"])  # No real GPU / admission on CPU host: expected refusal later.
+            self.assertNotEqual(launched["returncode"], 0)
+
+            job_dir = Path(launched["job_dir"])
+            rec_path = job_dir / "queue-idle-probe-receipt.json"
+            ev_path = job_dir / "queue-idle-probe-evidence.json"
+            self.assertTrue(rec_path.is_file())
+            self.assertTrue(ev_path.is_file())
+            ev = loads(ev_path.read_text(encoding="utf-8"))
+            self.assertTrue(ev["executed_in_parent"])
+            self.assertFalse(ev["worker_rechecked_scheduler"])
+            self.assertEqual(ev["receipt_file_sha256"], hashlib.sha256(rec_path.read_bytes()).hexdigest())
+            self.assertEqual(ev["job_file_sha256"], hashlib.sha256((job_dir / "job.json").read_bytes()).hexdigest())
+            self.assertEqual(ev["receipt"]["receipt_digest"], df13_cuda.verify_queue_idle_receipt(
+                ev["receipt"])["receipt_digest"])
+
+            # Receipt file bytes match controlled argv sha256; job.json has zero queue fields.
+            self.assertIn("--queue-probe-json", launched["argv"])
+            self.assertIn("--queue-probe-sha256", launched["argv"])
+            i = launched["argv"].index("--queue-probe-sha256")
+            self.assertEqual(launched["argv"][i + 1], hashlib.sha256(rec_path.read_bytes()).hexdigest())
+            saved_job = loads((job_dir / "job.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(saved_job) & h.FORBIDDEN_JOB_QUEUE_KEYS, set())
+
+            # Child accepted the bound receipt and failed at a later gate (log free of queue errors).
+            log_txt = (Path(launched["log_path"])).read_text(encoding="utf-8", errors="replace")
+            for qerr in ("QUEUE_IDLE_PROBE_REQUIRED", "QUEUE_PROBE_RECEIPT_INVALID",
+                         "QUEUE_PROBE_BINDING_MISMATCH", "QUEUE_PROBE_SHA256_MISMATCH",
+                         "QUEUE_PROBE_STALE", "GPU_QUEUE_NOT_IDLE"):
+                self.assertNotIn(qerr, log_txt)
+
+
+
+class QueueIdleDeltaReviewTests(unittest.TestCase):
+    """Independent delta review P1-1/P1-2/P2-1/P2-2 strict regressions."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="q-delta-")
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+
+    def _cuda_job_fixture(self, name="base"):
+        mdir = self.root / name
+        mdir.mkdir(exist_ok=True)
+        (mdir / "config.json").write_text('{"model_type": "llama"}', encoding="utf-8")
+        eff = compile_effective_config(
+            {"profile": "1.8b", "rank": 8, "max_steps": 2}, "V100",
+            backend="hymt_hf", project_id=PID)
+        return mdir, eff
+
+    def _run_cli(self, job_obj, extra=(), state_name="state"):
+        state_root = self.root / state_name
+        state_root.mkdir(exist_ok=True)
+        job_dir = self.root / ("job-" + str(len(list(self.root.glob('job-*')))) + "-" + str(os.getpid()))
+        job_dir.mkdir()
+        job_file = job_dir / "job.json"
+        job_file.write_text(json.dumps(job_obj), encoding="utf-8")
+        argv = [sys.executable, "-m", "xmodel_ext.workflow.hymt", "--job", str(job_file),
+                "--state", str(state_root), "--approved-root", str(self.root), "--approve-gpu"]
+        argv.extend(list(extra))
+        env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[3] / "src"))
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=90, shell=False,
+                           env=env, cwd=str(job_dir))
+        return p.returncode, p.stdout + p.stderr
+
+    def _binding_for(self, eff, mdir, out_dir):
+        return df13_cuda.queue_idle_probe_binding(
+            effective_config_digest=eff.identity, project_id=eff.project_id,
+            start_ref_digest=None, model_dir=str(mdir), output_dir=str(out_dir))
+
+    def test_p1_1_self_consistent_forged_idle_without_sha_rejected_symmetric(self):
+        mdir, eff = self._cuda_job_fixture()
+        out_target = self.root / "out-p11"
+        job = {
+            "effective_config": eff.to_dict(), "model_dir": str(mdir),
+            "output_dir": str(out_target), "fit_credentials": [{"vid": "c" * 64}],
+        }
+        # Fully self-consistent receipt with EXACT matching binding (would pass engine if unguarded).
+        binding = self._binding_for(eff, mdir, out_target)
+        forged = df13_cuda.run_queue_idle_probe_once(
+            lambda: {"idle": True, "queue_id": "forged-queue"}, binding=binding)
+        self.assertTrue(forged["idle"])
+        f_file = self.root / "forged-self-consistent.json"
+        raw_f = canonical(forged) + b"\n"
+        f_file.write_bytes(raw_f)
+        sha_f = hashlib.sha256(raw_f).hexdigest()
+
+        # Missing --queue-probe-sha256 -> fail closed before engine even runs.
+        rc, txt = self._run_cli(job, ["--queue-probe-json", str(f_file)])
+        self.assertNotEqual(rc, 0)
+        self.assertIn("QUEUE_PROBE_SHA256_REQUIRED", txt)
+        self.assertFalse(out_target.exists())
+        self.assertFalse((out_target / "attempt-start.json").exists())
+
+        # Symmetric: --queue-probe-sha256 without --queue-probe-json -> also fail closed.
+        rc2, txt2 = self._run_cli(job, ["--queue-probe-sha256", sha_f])
+        self.assertNotEqual(rc2, 0)
+        self.assertIn("QUEUE_PROBE_SHA256_REQUIRES_FILE", txt2)
+        self.assertFalse(out_target.exists())
+
+        # Control: WITH parent-supplied --queue-probe-sha256 the same file passes queue gate
+        # (no queue error; fails later at non-queue preflight gate on this dummy base).
+        rc3, txt3 = self._run_cli(job, ["--queue-probe-json", str(f_file),
+                                        "--queue-probe-sha256", sha_f])
+        self.assertNotEqual(rc3, 0)
+        self.assertNotIn("QUEUE_PROBE_SHA256_REQUIRED", txt3)
+        self.assertNotIn("QUEUE_PROBE_SHA256_MISMATCH", txt3)
+        self.assertNotIn("QUEUE_IDLE_RECEIPT_REJECTED", txt3)
+
+    def test_p1_2_cuda_ok_true_branch_real_disk_terminal_and_queue_evidence(self):
+        from xmodel_ext.workflow import hymt as h
+        tok = _make_tokenizer()
+        tiny_base = _write_tiny_base(self.root / "tiny-base", tok, seed=321)
+        fit = _fit_rows(6)
+        eff = _compile_eff(max_steps=2, lr=1e-3, rank=4)
+        # Produce genuine adapter + receipt via real CPU fixture training with the exact eff identity.
+        seed_res = nh.execute_native_hf_attempt(
+            eff, None, model_dir=str(tiny_base), fit_rows=fit,
+            output_dir=str(self.root / "seed-run"), allow_cpu_fixture=True)
+        self.assertEqual(seed_res["status"], "COMPLETE")
+        seed_nt = nh.load_and_verify_native_hf_terminal(
+            self.root / "seed-run", require_complete=True)
+        calls = []
+        def server_probe():
+            calls.append(1)
+            return {"idle": True, "queue_id": "r42-q"}
+
+        def fake_cuda_launch(job, *, state_root, approved_roots, work_dir,
+                             queue_idle_probe=None, queue_id=None, queue_probe_max_age_seconds=60.0):
+            self.assertTrue(callable(queue_idle_probe))
+            self.assertNotIn("queue_idle_probe", job)
+            self.assertNotIn("queue_probe_max_age_seconds", job)
+            out_dir = Path(job["output_dir"])
+            out_dir.mkdir(parents=True)
+            shutil.copytree(self.root / "seed-run" / "adapter", out_dir / "adapter")
+            # Execute parent probe callable once here and bind it to this job output.
+            pr = df13_cuda.run_queue_idle_probe_once(
+                queue_idle_probe, binding=self._binding_for(eff, tiny_base, job["output_dir"]))
+            rec_path = Path(work_dir) / "queue-idle-probe-receipt.json"
+            rec_path.parent.mkdir(parents=True, exist_ok=True)
+            rec_raw = canonical(pr) + b"\n"
+            rec_path.write_bytes(rec_raw)
+            rec_sha = hashlib.sha256(rec_raw).hexdigest()
+
+            body = {k: v for k, v in seed_nt.items() if k != "payload_digest"}
+            body["admission"] = {
+                **(seed_nt.get("admission") or {}),
+                "queue_idle": {"idle": True, "queue_id": pr["queue_id"],
+                               "receipt_digest": pr["receipt_digest"], "observed_at": pr["observed_at"]},
+                "queue_idle_receipt": pr,
+                "queue_idle_source": "verified_parent_receipt",
+                "worker_rechecked_scheduler": False,
+            }
+            nh._publish_terminal(out_dir, body)
+            verified_nt = nh.load_and_verify_native_hf_terminal(
+                out_dir, expected_config_digest=eff.identity, require_complete=True)
+            ev = {"receipt_file_sha256": rec_sha, "receipt_digest": pr["receipt_digest"],
+                  "executed_in_parent": True, "queue_probe_max_age_seconds": queue_probe_max_age_seconds}
+            return {"ok": True, "status": "COMPLETE", "terminal": verified_nt, "queue_idle_evidence": ev}
+
+        ctx = SimpleNamespace(run_id="run-cuda-ok", task_id="train-cuda", attempt=1,
+                              inputs={}, parameters={}, run_dir=str(self.root / "dag"),
+                              check=lambda: None)
+        # Provide state_root via bindings (service None in test) to make handler fully self-contained.
+        handler = h.make_dag_handler(
+            {"effective_config": eff.to_dict(), "model_dir": str(tiny_base),
+             "fit_credentials": [{"vid": "d" * 64}], "state_root": str(self.root / "st"),
+             "queue_idle_probe": server_probe, "queue_probe_max_age_seconds": 180.0},
+            service=None, launch_fn=fake_cuda_launch)
+        out = handler(ctx)  # Previously raised UnboundLocalError on ok=True branch.
+        canonical(out)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(out["status"], "COMPLETE")
+        self.assertEqual(out["receipt_digest"], out["receipt"]["digest"])
+        self.assertEqual(out["artifact_digest"], out["adapter"]["artifact_digest"])
+        self.assertEqual(out["train_receipt"]["actual_updates"], 2)
+        self.assertIsNotNone(out["native_terminal"])
+        self.assertEqual(out["native_terminal"]["filename"], "native-terminal.json")
+
+        nt_path = Path(ctx.run_dir) / "native-hf" / ctx.task_id / f"attempt-{ctx.attempt}" / "native-terminal.json"
+        raw_disk = nt_path.read_bytes()
+        self.assertEqual(out["native_terminal"]["sha256"], hashlib.sha256(raw_disk).hexdigest())
+        self.assertEqual(out["native_terminal"]["bytes"], len(raw_disk))
+
+        self.assertIsNotNone(out["queue_idle"])
+        self.assertTrue(out["queue_idle"]["idle"])
+        self.assertIsNotNone(out["queue_idle_evidence"])
+        qev = out["queue_idle_evidence"]
+        self.assertEqual(qev["idle"], True)
+        self.assertEqual(qev["receipt_digest"], out["queue_idle"]["receipt_digest"])
+        self.assertTrue(qev["receipt_file_sha256"])
+        self.assertTrue(qev["executed_in_parent"])
+        self.assertFalse(qev["worker_rechecked_scheduler"])
+        self.assertEqual(qev["queue_probe_max_age_seconds"], 180.0)
+
+    def test_p2_1_observed_at_bad_types_rejected_cleanly_and_unified_native_error(self):
+        b = df13_cuda.queue_idle_probe_binding(
+            effective_config_digest=("a" * 64), project_id=PID, model_dir="m", output_dir="o")
+        base_rec = df13_cuda.run_queue_idle_probe_once(lambda: {"idle": True}, binding=b)
+
+        def resign(r):
+            b2 = {k: v for k, v in r.items() if k != "receipt_digest"}
+            r2 = dict(r)
+            r2["receipt_digest"] = digest(b2)
+            return r2
+
+        bad_vals = [("missing", "__DELETE__"), ("none", None), ("str_num", "123"),
+                    ("str_other", "not-a-time"), ("bool_true", True), ("bool_false", False),
+                    ("list", [1, 2]), ("dict", {"t": 1})]
+        for label, val in bad_vals:
+            r = dict(base_rec)
+            if val == "__DELETE__":
+                r.pop("observed_at", None)
+            else:
+                r["observed_at"] = val
+            bad_r = resign(r) if val != "__DELETE__" else resign(r)
+            with self.subTest(label=label):
+                with self.assertRaises(ValueError) as c1:
+                    df13_cuda.verify_queue_idle_receipt(bad_r, expected_binding=b)
+                self.assertIn("QUEUE_PROBE_RECEIPT_INVALID", str(c1.exception))
+
+        # Non-finite floats (NaN/Inf) also raise ValueError with QUEUE_PROBE_ code (never TypeError).
+        for nf in (float("nan"), float("inf"), float("-inf")):
+            r = dict(base_rec, observed_at=nf)
+            r["receipt_digest"] = "0" * 64
+            with self.subTest(nf=repr(nf)):
+                with self.assertRaises(ValueError) as c2:
+                    df13_cuda.verify_queue_idle_receipt(r, expected_binding=b)
+                self.assertIn("QUEUE_PROBE", str(c2.exception))
+
+        # Valid int timestamp accepted.
+        r_int = dict(base_rec, observed_at=int(__import__("time").time()))
+        r_int_ok = resign(r_int)
+        self.assertEqual(df13_cuda.verify_queue_idle_receipt(r_int_ok, expected_binding=b)["receipt_digest"],
+                         r_int_ok["receipt_digest"])
+
+        # Engine preflight wraps every invalid receipt error into NativeHFContractError(QUEUE_IDLE_RECEIPT_REJECTED).
+        from xmodel_ext.workflow import ApplicationService
+        svc = ApplicationService(self.root / "ws", approved_roots=[self.root])
+        self.addCleanup(svc.close)
+        mdir = self.root / "engine-base"
+        mdir.mkdir()
+        (mdir / "config.json").write_text('{"model_type": "llama"}', encoding="utf-8")
+        eff = compile_effective_config(
+            {"profile": "1.8b", "rank": 8, "max_steps": 2}, "V100", backend="hymt_hf", project_id=PID)
+
+        for label, val in bad_vals:
+            r = dict(base_rec, binding=self._binding_for(eff, mdir, self.root / f"eng-out-{label}"))
+            if val == "__DELETE__":
+                r.pop("observed_at", None)
+            else:
+                r["observed_at"] = val
+            bad_r = resign(r)
+            out_dir = self.root / f"eng-out-{label}"
+            with self.subTest(engine_label=label):
+                with self.assertRaises(nh.NativeHFContractError) as ec:
+                    nh.execute_native_hf_attempt(
+                        eff, None, model_dir=str(mdir), fit_credentials=[{"vid": "e" * 64}],
+                        output_dir=str(out_dir), approve_gpu=True, service=svc,
+                        queue_idle_receipt=bad_r)
+                self.assertIs(type(ec.exception), nh.NativeHFContractError)
+                self.assertEqual(ec.exception.code, "QUEUE_IDLE_RECEIPT_REJECTED")
+                self.assertIn("QUEUE_PROBE_RECEIPT_INVALID", str(ec.exception))
+                self.assertFalse(out_dir.exists())
+
+    def test_p2_2_launcher_ttl_argv_passthrough_actual_child_ttl_and_caps(self):
+        import time as _time
+        mdir, eff = self._cuda_job_fixture("ttl-base")
+        job_base = {
+            "effective_config": eff.to_dict(), "model_dir": str(mdir),
+            "output_dir": str(self.root / "ttl-out"), "fit_credentials": [{"vid": "f" * 64}],
+        }
+
+        # Default 60s safe TTL in controlled argv, absent from job.json, present in job evidence.
+        launched_def = h.launch_native_hf_worker(
+            job_base, state_root=self.root / "st-def", work_dir=self.root / "wd-def",
+            approve_gpu=True, queue_idle_probe=lambda: {"idle": True}, timeout=90)
+        self.assertIn("--queue-probe-max-age", launched_def["argv"])
+        i = launched_def["argv"].index("--queue-probe-max-age")
+        self.assertEqual(float(launched_def["argv"][i + 1]), 60.0)
+        jd_def = loads((Path(launched_def["job_dir"]) / "job.json").read_text(encoding="utf-8"))
+        self.assertNotIn("queue_probe_max_age_seconds", jd_def)
+        ev_def = loads((Path(launched_def["job_dir"]) / "queue-idle-probe-evidence.json").read_text(encoding="utf-8"))
+        self.assertEqual(ev_def["queue_probe_max_age_seconds"], 60.0)
+
+        # Custom launcher TTL=300 passed in controlled argv and job evidence, not job.json.
+        launched_c = h.launch_native_hf_worker(
+            job_base, state_root=self.root / "st-c", work_dir=self.root / "wd-c",
+            approve_gpu=True, queue_idle_probe=lambda: {"idle": True},
+            queue_probe_max_age_seconds=300, timeout=90)
+        i2 = launched_c["argv"].index("--queue-probe-max-age")
+        self.assertEqual(float(launched_c["argv"][i2 + 1]), 300.0)
+        jd_c = loads((Path(launched_c["job_dir"]) / "job.json").read_text(encoding="utf-8"))
+        self.assertNotIn("queue_probe_max_age_seconds", jd_c)
+        ev_c = loads((Path(launched_c["job_dir"]) / "queue-idle-probe-evidence.json").read_text(encoding="utf-8"))
+        self.assertEqual(ev_c["queue_probe_max_age_seconds"], 300.0)
+
+        # Actual child TTL differential: receipt aged ~120s fails default 60s TTL, passes controlled 300s TTL.
+        ttl_job = dict(job_base, output_dir=str(self.root / "ttl-child-out"))
+        b = self._binding_for(eff, mdir, ttl_job["output_dir"])
+        aged = df13_cuda.run_queue_idle_probe_once(
+            lambda: {"idle": True}, binding=b, observed_at=_time.time() - 120.0)
+        rec_file = self.root / "aged-receipt.json"
+        raw_a = canonical(aged) + b"\n"
+        rec_file.write_bytes(raw_a)
+        sha_a = hashlib.sha256(raw_a).hexdigest()
+
+        rc_def, txt_def = self._run_cli(ttl_job, ["--queue-probe-json", str(rec_file),
+                                                  "--queue-probe-sha256", sha_a])
+        self.assertNotEqual(rc_def, 0)
+        self.assertIn("QUEUE_PROBE_STALE", txt_def)
+
+        rc_300, txt_300 = self._run_cli(ttl_job, ["--queue-probe-json", str(rec_file),
+                                                 "--queue-probe-sha256", sha_a,
+                                                 "--queue-probe-max-age", "300"])
+        self.assertNotEqual(rc_300, 0)
+        self.assertNotIn("QUEUE_PROBE_STALE", txt_300)
+        self.assertNotIn("QUEUE_IDLE_RECEIPT_REJECTED", txt_300)
+
+        # Launcher caps <=3600 and >0, finite int/float only (bool refused) before work_dir creation.
+        for bad_m in (0, -1, 3601, float("nan"), float("inf"), True):
+            wd = self.root / f"bad-wd-{repr(bad_m)}"
+            with self.subTest(bad_launcher_max_age=repr(bad_m)):
+                with self.assertRaises(ValueError) as bc:
+                    h.launch_native_hf_worker(
+                        job_base, state_root=self.root / "st-cap", work_dir=wd,
+                        queue_idle_probe=lambda: {"idle": True}, queue_probe_max_age_seconds=bad_m)
+                self.assertIn("QUEUE_PROBE_TTL_INVALID", str(bc.exception))
+                self.assertFalse(wd.exists())
+
+        # Boundary 3600 accepted, 3600.001 rejected.
+        self.assertEqual(df13_cuda.validate_queue_probe_max_age(3600), 3600.0)
+        with self.assertRaises(ValueError):
+            df13_cuda.validate_queue_probe_max_age(3600.001)
+
+        # CLI invalid --queue-probe-max-age values rejected with QUEUE_PROBE_TTL_INVALID.
+        for bad_str in ("3601", "0", "nan", "inf", "-2", "abc"):
+            rc_b, txt_b = self._run_cli(ttl_job, ["--queue-probe-json", str(rec_file),
+                                                 "--queue-probe-sha256", sha_a,
+                                                 "--queue-probe-max-age", bad_str])
+            self.assertNotEqual(rc_b, 0, bad_str)
+            self.assertIn("QUEUE_PROBE_TTL_INVALID", txt_b)
+        self.assertFalse(Path(ttl_job["output_dir"]).exists())
+
+        # job.json injection of max_age forbidden even when CLI arg is valid.
+        rc_j, txt_j = self._run_cli(dict(ttl_job, queue_probe_max_age_seconds=300),
+                                    ["--queue-probe-json", str(rec_file),
+                                     "--queue-probe-sha256", sha_a, "--queue-probe-max-age", "300"])
+        self.assertNotEqual(rc_j, 0)
+        self.assertIn("QUEUE_IDLE_FORBIDDEN_IN_JOB_JSON", txt_j)
+
 
 
 def _load_ck_base(ck_dir):
