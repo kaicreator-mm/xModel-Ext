@@ -719,6 +719,54 @@ class PlanRunSubmitInput(StrictBody):
     confirmation_id:str=Field(min_length=1,max_length=128)
 
 
+# R6 06A durable execution engine request models (strict; no authority overrides).
+class PlanDagDispatchInput(StrictBody):
+    plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    preflight_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    confirmation_id:str|None=Field(default=None,min_length=1,max_length=128)
+    request_key:str|None=Field(default=None,min_length=1,max_length=128)
+    confirmed:bool=Field(default=False,strict=True)
+    execution_mode:str=Field(default="cpu_engineering",min_length=1,max_length=32)
+    background:bool=Field(default=False,strict=True)
+    facts:dict[str,Any]|None=None
+    handler_bindings:dict[str,str]|None=None
+
+
+class PlanDagDirectDispatchInput(StrictBody):
+    plan_digest:str=Field(min_length=64,max_length=64)
+    preflight_digest:str=Field(min_length=64,max_length=64)
+    confirmation_id:str=Field(min_length=1,max_length=128)
+    request_key:str=Field(min_length=1,max_length=128)
+    confirmed:bool=Field(default=False,strict=True)
+    execution_mode:str=Field(default="cpu_engineering",min_length=1,max_length=32)
+    background:bool=Field(default=False,strict=True)
+    facts:dict[str,Any]|None=None
+    handler_bindings:dict[str,str]|None=None
+
+
+class RunDagActionInput(StrictBody):
+    action:str=Field(min_length=1,max_length=32)
+    expected_generation:int|None=Field(default=None,ge=0,strict=True)
+    background:bool=Field(default=True,strict=True)
+    task_id:str|None=Field(default=None,min_length=1,max_length=128)
+    facts:dict[str,Any]|None=None
+    decision:Any=None
+
+
+class DagHandoffPreviewInput(StrictBody):
+    manifest_digest:str=Field(min_length=64,max_length=64)
+    mapping_revision:str|int|None=None
+    payload:dict[str,Any]|None=None
+
+
+class DagHandoffAcceptInput(StrictBody):
+    preview_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    manifest_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    mapping_revision:str|int|None=None
+    payload:dict[str,Any]|None=None
+    background:bool=Field(default=True,strict=True)
+
+
 def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localhost","[::1]")):
     app=FastAPI(title="xModel-Ext local API",docs_url=None,redoc_url=None,openapi_url=None)
 
@@ -1288,5 +1336,69 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.plan_compiler_run_submit(project_id,plan_id,plan_digest=body.plan_digest,
             preflight_digest=body.preflight_digest,confirmed=body.confirmed,
             request_key=body.request_key,confirmation_id=body.confirmation_id)
+
+    # R6 06A durable execution engine routes (explicit dispatch of 05C HOLD intents or
+    # direct plan+request_key; CPU engineering only, never auto training/GPU).
+    # Legacy /runs and 05C HOLD routes above stay unchanged.
+    @app.post("/api/v1/projects/{project_id}/plans/{plan_id}/runs/{run_id}/dispatch",status_code=202)
+    def plan_dag_dispatch_intent(project_id:str,plan_id:str,run_id:str,body:PlanDagDispatchInput):
+        return service.plan_compiler_dispatch(project_id,plan_id,plan_digest=body.plan_digest,
+            preflight_digest=body.preflight_digest,confirmation_id=body.confirmation_id,
+            confirmed=body.confirmed,request_key=body.request_key,run_id=run_id,
+            execution_mode=body.execution_mode,background=body.background,
+            facts=body.facts,handler_bindings=body.handler_bindings)
+
+    @app.post("/api/v1/projects/{project_id}/plans/{plan_id}/dispatch",status_code=202)
+    def plan_dag_direct_dispatch(project_id:str,plan_id:str,body:PlanDagDirectDispatchInput):
+        return service.plan_compiler_dispatch(project_id,plan_id,plan_digest=body.plan_digest,
+            preflight_digest=body.preflight_digest,confirmation_id=body.confirmation_id,
+            confirmed=body.confirmed,request_key=body.request_key,
+            execution_mode=body.execution_mode,background=body.background,
+            facts=body.facts,handler_bindings=body.handler_bindings)
+
+    @app.get("/api/v1/projects/{project_id}/plans/{plan_id}/runs")
+    def plan_dag_list_runs(project_id:str,plan_id:str,limit:int=50,cursor:str|None=None):
+        return service.plan_dag_list(project_id,plan_id=plan_id,limit=limit,cursor=cursor)
+
+    @app.get("/api/v1/projects/{project_id}/runs/{run_id}/tasks/{task_id}")
+    def dag_run_task_detail(project_id:str,run_id:str,task_id:str,attempt:int|None=None,
+                            after:int=0,limit:int=50):
+        return service.dag_run_task_detail(project_id,run_id,task_id,attempt=attempt,
+                                           after=after,limit=limit)
+
+    @app.get("/api/v1/projects/{project_id}/runs/{run_id}/logs")
+    def dag_run_logs(project_id:str,run_id:str,after:int=0,limit:int=100,
+                     task_id:str|None=None,attempt:int|None=None):
+        return service.dag_run_logs(project_id,run_id,after=after,limit=limit,
+                                    task_id=task_id,attempt=attempt)
+
+    @app.get("/api/v1/projects/{project_id}/runs/{run_id}/events")
+    def dag_run_events(project_id:str,run_id:str,after:int=0,limit:int=100,
+                       task_id:str|None=None,attempt:int|None=None):
+        return service.dag_run_logs(project_id,run_id,after=after,limit=limit,
+                                    task_id=task_id,attempt=attempt)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/actions")
+    def dag_run_actions(project_id:str,run_id:str,body:RunDagActionInput):
+        return service.dag_run_action(project_id,run_id,body.action,
+            expected_generation=body.expected_generation,background=body.background,
+            task_id=body.task_id,facts=body.facts,decision=body.decision)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/tasks/{task_id}/handoff/preview")
+    def dag_handoff_preview(project_id:str,run_id:str,task_id:str,body:DagHandoffPreviewInput):
+        return service.dag_handoff_preview(project_id,run_id,task_id,
+            manifest_digest=body.manifest_digest,mapping_revision=body.mapping_revision,
+            payload=body.payload)
+
+    @app.post("/api/v1/projects/{project_id}/runs/{run_id}/tasks/{task_id}/handoff/accept")
+    def dag_handoff_accept(project_id:str,run_id:str,task_id:str,body:DagHandoffAcceptInput):
+        return service.dag_handoff_accept(project_id,run_id,task_id,
+            preview_digest=body.preview_digest,manifest_digest=body.manifest_digest,
+            mapping_revision=body.mapping_revision,payload=body.payload,
+            background=body.background)
+
+    @app.get("/api/v1/projects/{project_id}/dag-handoffs/{handoff_id}")
+    def dag_handoff_detail(project_id:str,handoff_id:str):
+        return service.dag_handoff_detail(project_id,handoff_id)
 
     return app

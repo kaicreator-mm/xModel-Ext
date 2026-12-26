@@ -77,6 +77,7 @@ class ApplicationService:
                                 "pruning":"UNSUPPORTED","quantization":"UNSUPPORTED"}}
 
     def close(self):
+        self.stop_run_supervisor(timeout=10.0)
         store=self.__dict__.get("_r6_eval_store")
         if store is not None:store.close()
 
@@ -1616,19 +1617,45 @@ class ApplicationService:
         row=self.store.run(run_id)
         receipt=next((s["receipt"] for s in row["stages"] if s["stage_id"]==stage_id),None)
         if receipt is None:raise KeyError("stage not found")
+        is_dag=self.store.dag_run(run_id,required=False) is not None
+        if not is_dag:
+            # Legacy runs (test_worker / fixture / df13 / native_fixture): exact original path.
+            root=(self.root/"runs"/row["id"]).resolve(strict=True)
+            require(root.is_relative_to(self.root),"run root drift")
+            path=(root/receipt["path"]).resolve(strict=True)
+            require(path.is_relative_to(root) and path.is_file(),"stage artifact unavailable")
+            raw=path.read_bytes()
+            require(len(raw)==receipt["bytes"] and hashlib.sha256(raw).hexdigest()==receipt["sha256"],"stage artifact changed")
+            return {"stage_id":stage_id,"receipt":receipt,"result":loads(raw.decode())}
+        from .state import verify_task_receipt_artifact
+        art=receipt.get("artifact") if isinstance(receipt.get("artifact"),dict) else {}
+        has_file_path=isinstance(art.get("path"),str) and bool(art.get("path"))
+        if not has_file_path:
+            # DAG external/human task receipts have no local artifact file: return
+            # verified outputs directly (never KeyError->404 on artifact.path).
+            if not verify_task_receipt_artifact(self.root/"runs"/row["id"],run_id,row["plan_id"],
+                                                stage_id,receipt):
+                raise StateConflict("task receipt integrity verification failed")
+            return {"stage_id":stage_id,"receipt":receipt,"result":receipt.get("outputs"),
+                    "outputs":receipt.get("outputs"),"source":receipt.get("source")}
         root=(self.root/"runs"/row["id"]).resolve(strict=True)
         require(root.is_relative_to(self.root),"run root drift")
-        path=(root/receipt["path"]).resolve(strict=True)
+        path=(root/art["path"]).resolve(strict=True)
         require(path.is_relative_to(root) and path.is_file(),"stage artifact unavailable")
         raw=path.read_bytes()
-        require(len(raw)==receipt["bytes"] and hashlib.sha256(raw).hexdigest()==receipt["sha256"],"stage artifact changed")
+        require(len(raw)==art["bytes"] and hashlib.sha256(raw).hexdigest()==art["sha256"],"stage artifact changed")
         return {"stage_id":stage_id,"receipt":receipt,"result":loads(raw.decode())}
 
     def run_status(self,run_id):
         self.store.reconcile()
+        if self.store.dag_run(run_id,required=False) is not None:
+            return _dag_run_view(self,run_id)
         return self.store.run(run_id)
 
     def cancel_run(self,run_id):
+        if self.store.dag_run(run_id,required=False) is not None:
+            self.store.cancel_dag_run(run_id)
+            return _dag_run_view(self,run_id)
         self.store.request_cancel(run_id)
         return self.store.run(run_id)
 
@@ -1892,6 +1919,70 @@ class ApplicationService:
 
     def plan_compiler_get(self,project_id,plan_id,*,revision=None):
         return _05c_plan_get(self,project_id,plan_id,revision=revision)
+
+    # R6 06A durable execution engine (reuses StateStore, RunSupervisor and 07B leases).
+    def plan_compiler_dispatch(self,project_id,plan_id,*,plan_digest=None,preflight_digest=None,
+                               confirmation_id=None,confirmed=False,request_key=None,run_id=None,
+                               execution_mode="cpu_engineering",background=False,facts=None,
+                               handler_bindings=None):
+        return _06a_plan_dispatch(self,project_id,plan_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmation_id=confirmation_id,
+            confirmed=confirmed,request_key=request_key,run_id=run_id,
+            execution_mode=execution_mode,background=background,facts=facts,
+            handler_bindings=handler_bindings)
+
+    def plan_dag_list(self,project_id,*,plan_id=None,plan_digest=None,limit=50,cursor=None):
+        return _06a_plan_dag_list(self,project_id,plan_id=plan_id,plan_digest=plan_digest,
+                                  limit=limit,cursor=cursor)
+
+    def dag_run_status(self,project_id,run_id):
+        return _project_run_status(self,project_id,run_id)
+
+    def dag_run_task_detail(self,project_id,run_id,task_id,*,attempt=None,after=0,limit=50):
+        return _06a_task_detail(self,project_id,run_id,task_id,attempt=attempt,after=after,limit=limit)
+
+    def dag_run_logs(self,project_id,run_id,*,after=0,limit=100,task_id=None,attempt=None):
+        return _06a_run_logs(self,project_id,run_id,after=after,limit=limit,task_id=task_id,attempt=attempt)
+
+    def dag_run_action(self,project_id,run_id,action,*,expected_generation=None,background=True,
+                       task_id=None,facts=None,decision=None):
+        return _06a_run_action(self,project_id,run_id,action,expected_generation=expected_generation,
+            background=background,task_id=task_id,facts=facts,decision=decision)
+
+    def dag_handoff_preview(self,project_id,run_id,task_id,*,manifest_digest,
+                            mapping_revision=None,payload=None):
+        return _06a_handoff_preview(self,project_id,run_id,task_id,manifest_digest=manifest_digest,
+                                    mapping_revision=mapping_revision,payload=payload)
+
+    def dag_handoff_accept(self,project_id,run_id,task_id,*,preview_digest=None,manifest_digest=None,
+                           mapping_revision=None,payload=None,background=True):
+        return _06a_handoff_accept(self,project_id,run_id,task_id,preview_digest=preview_digest,
+            manifest_digest=manifest_digest,mapping_revision=mapping_revision,payload=payload,
+            background=background)
+
+    def dag_handoff_detail(self,project_id,handoff_id):
+        h=self.store.dag_handoff(handoff_id)
+        if h is None or h["project_id"]!=project_id:
+            raise KeyError("handoff not found")
+        t=next((x for x in self.store.dag_tasks(h["run_id"]) if x["task_id"]==h["task_id"]),None)
+        return {**_jsonable(h),"task_status":t["status"] if t else None,
+                "training_authorized":False,"autostart":False}
+
+    def supervise_dag_run(self,run_id,*,expected_plan_id=None,owner=None,lease_ttl=60,timeout=None):
+        row=self.store.run(run_id)
+        if self.store.dag_run(run_id,required=False) is None:
+            raise KeyError("not a durable DAG run")
+        sup=RunSupervisor(self)
+        try:
+            sup.supervise_run(run_id,expected_plan_id=expected_plan_id or row["plan_id"],
+                              owner=owner,lease_ttl=lease_ttl,timeout=timeout)
+        finally:
+            self.store.reconcile_dag_after_exit(run_id)
+        return _dag_run_view(self,run_id)
+
+    # Python-only controlled fault-injection harness hook; never exposed over HTTP.
+    def set_dag_test_faults(self,run_id,faults):
+        return _set_dag_test_faults(self,run_id,faults)
 
 
 class PlanCompilerGateError(Exception):
@@ -2378,6 +2469,803 @@ def _05c_latest_preflight(store,project_id,plan_digest):
         row=db.execute("SELECT preflight_digest FROM preflight_records WHERE project_id=? AND plan_digest=? "
                        "ORDER BY rowid DESC LIMIT 1",(project_id,plan_digest)).fetchone()
     return store.get_preflight(project_id,row["preflight_digest"]) if row is not None else None
+
+
+# ---------------------------------------------------------------------------
+# R6 06A durable execution engine service helpers.
+# Reuses StateStore runs/events/stage_receipts, RunSupervisor (kind="plan_dag"
+# internal worker), 07B CPU leases and 05C PlanAuthorityStore + HOLD intents.
+# Never auto-starts training or GPU; default execution is CPU engineering only.
+# ---------------------------------------------------------------------------
+
+_DAG_WORKER_KIND="plan_dag"
+_DAG_SCOPE="R6_06A_PLAN_DAG"
+_DAG_ADAPTER="r6-06a-dag-engine-v1"
+_DAG_EXECUTION_MODES=frozenset({"cpu_engineering"})
+_DAG_FAULT_KEYS=frozenset({"kill_task","kill_after_task","kill_before_commit","half_write_task",
+                           "exit_zero_without_terminal"})
+_REDACT_SUBSTRINGS=("password","secret","private_key","passphrase","api_key","credential","hmac","token")
+
+
+def _dag_canonical(value):
+    from ..contracts import canonical
+    return canonical(value)
+
+
+def _dag_digest(value):
+    from ..contracts import digest
+    return digest(value)
+
+
+def _redact_dag_detail(value,depth=0):
+    if depth>20: return None
+    if isinstance(value,dict):
+        out={}
+        for k,v in value.items():
+            kl=str(k).lower()
+            if any(s in kl for s in _REDACT_SUBSTRINGS):
+                out[str(k)]="***REDACTED***"
+            else:
+                out[str(k)]=_redact_dag_detail(v,depth+1)
+        return out
+    if isinstance(value,(list,tuple)):
+        return [_redact_dag_detail(v,depth+1) for v in value]
+    return value
+
+
+def _06a_run_spec(project_id,plan_digest,graph_digest):
+    from ..contracts import RunSpec
+    return RunSpec.create(project_id,"engineering_fixture",_dag_digest({"r6-06a-recipe":1}),
+                          {"plan_digest":plan_digest},{"dag.engine":_DAG_ADAPTER},
+                          {"plan_digest":plan_digest,"graph_digest":graph_digest,
+                           "scope":"R6_06A_DAG"})
+
+
+def _06a_validate_handler_bindings(handler_bindings):
+    from .engine import default_cpu_engineering_handlers
+    if handler_bindings is None: return {}
+    if not isinstance(handler_bindings,dict):
+        raise ValueError("handler_bindings must be a JSON object")
+    allowed=set(default_cpu_engineering_handlers())
+    clean={}
+    for k,v in handler_bindings.items():
+        if not isinstance(k,str) or not k.strip() or len(k)>200:
+            raise ValueError("invalid handler_bindings key")
+        if not isinstance(v,str) or v not in allowed:
+            raise ValueError("handler_bindings only allow server CPU engineering handlers: "+str(v))
+        clean[k]=v
+    return clean
+
+
+def _06a_load_intent(service,project_id,plan_id,run_id):
+    with _05c_run_intent_db(service) as db:
+        row=db.execute("SELECT * FROM plan_run_intents WHERE project_id=? AND run_id=?",
+                       (project_id,run_id)).fetchone()
+    if row is None:
+        raise PlanCompilerGateError(404,"运行意向不存在或不属于该项目",["RUN_INTENT_NOT_FOUND"])
+    if row["plan_id"]!=plan_id:
+        raise PlanCompilerGateError(404,"运行意向不属于路径指定的 plan_id",["RUN_INTENT_PLAN_MISMATCH"])
+    if row["state"]!="HOLD":
+        raise PlanCompilerGateError(409,"运行意向当前不是可派发的 HOLD 状态",["RUN_INTENT_NOT_HOLD"])
+    return dict(row)
+
+
+def _06a_live_admission(service,intent,*,full_recheck):
+    """Live confirmation + optional full live FIT/environment/input re-validation."""
+    from ..contracts.studio import PlanRevision
+    store=_05c_authority_store(service)
+    _05c_current_valid_confirmation(store,service,intent["project_id"],intent["plan_digest"],
+                                    intent["preflight_digest"],intent["confirmation_id"])
+    if full_recheck:
+        compiler=_05c_compiler(service)
+        vs=compiler.verify_run_submission(
+            project_id=intent["project_id"],plan_digest=intent["plan_digest"],
+            preflight_digest=intent["preflight_digest"],confirmed=True,
+            confirmation_id=intent["confirmation_id"])
+        if not vs.get("ok") or not vs.get("accepted_for_dispatch"):
+            reasons=list(vs.get("reasons") or ["PREFLIGHT_NOT_READY"]) or ["PREFLIGHT_NOT_READY"]
+            raise PlanCompilerGateError(409,"06A 派发前实时准入复核未通过（live FIT/环境/确认复核）",reasons)
+    try:
+        body=store.get_plan(intent["project_id"],intent["plan_digest"])
+        pobj=PlanRevision.from_dict(body)
+    except Exception as exc:
+        raise PlanCompilerGateError(409,"服务端计划记录完整性校验失败",
+                                    ["PLAN_INVALID_OR_DIGEST_MISMATCH"]) from exc
+    if pobj.digest!=intent["plan_digest"] or pobj.project_id!=intent["project_id"] or \
+            pobj.plan_id!=intent["plan_id"] or not isinstance(pobj.graph,dict):
+        raise PlanCompilerGateError(409,"计划摘要、项目或 plan_id 与运行意向不一致",
+                                    ["PLAN_ID_MISMATCH"])
+    return pobj
+
+
+def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_digest=None,
+                       confirmation_id=None,confirmed=False,request_key=None,run_id=None,
+                       execution_mode="cpu_engineering",background=False,facts=None,
+                       handler_bindings=None):
+    service.store.project(project_id)
+    if execution_mode not in _DAG_EXECUTION_MODES:
+        raise PlanCompilerGateError(409,
+            "06A 当前仅开放显式 CPU 工程派发（execution_mode=cpu_engineering）；不自动训练或分配 GPU",
+            ["EXECUTION_MODE_NOT_SUPPORTED"])
+    if confirmed is not True:
+        raise PlanCompilerGateError(409,"显式派发必须 confirmed=True（确认仅表达意愿，不授予训练权限）",
+                                    ["CONFIRMATION_REQUIRED"])
+    if facts is not None and not isinstance(facts,dict):
+        raise ValueError("facts must be a JSON object")
+    facts_clean=facts if facts is not None else {}
+    _dag_canonical(facts_clean)
+    hb_clean=_06a_validate_handler_bindings(handler_bindings)
+    if type(background) is not bool:
+        raise ValueError("background must be bool")
+
+    if run_id is not None:
+        intent=_06a_load_intent(service,project_id,plan_id,run_id)
+        if preflight_digest is not None and preflight_digest!=intent["preflight_digest"]:
+            raise PlanCompilerGateError(409,"preflight_digest 与运行意向不一致",["PREFLIGHT_DIGEST_MISMATCH"])
+        if plan_digest is not None and plan_digest!=intent["plan_digest"]:
+            raise PlanCompilerGateError(409,"plan_digest 与运行意向不一致",["PLAN_DIGEST_MISMATCH"])
+        if confirmation_id is not None and confirmation_id!=intent["confirmation_id"]:
+            raise PlanCompilerGateError(409,"confirmation_id 与运行意向不一致",["CONFIRMATION_MISMATCH"])
+        if request_key is not None and request_key!=intent["request_key"]:
+            raise PlanCompilerGateError(409,"request_key 与运行意向不一致",["IDEMPOTENCY_KEY_CONFLICT"])
+        # Full live admission runs on first dispatch and on replay of an intent whose
+        # live confirmation must still be valid (checked inside _06a_live_admission).
+        existing=service.store.dag_run(intent["run_id"],required=False)
+        pobj=_06a_live_admission(service,intent,full_recheck=existing is None)
+    else:
+        missing_reasons={"plan_digest":"PLAN_DIGEST_REQUIRED",
+                         "preflight_digest":"PREFLIGHT_DIGEST_REQUIRED",
+                         "confirmation_id":"CONFIRMATION_REQUIRED",
+                         "request_key":"IDEMPOTENCY_KEY_REQUIRED"}
+        for name,val in (("plan_digest",plan_digest),("preflight_digest",preflight_digest),
+                         ("confirmation_id",confirmation_id),("request_key",request_key)):
+            if not isinstance(val,str) or not val.strip():
+                raise PlanCompilerGateError(400,"直接派发缺少必填参数 "+name,
+                                            [missing_reasons[name]])
+        _05c_load_stored_plan_preflight(_05c_authority_store(service),project_id,plan_id,
+                                        plan_digest,preflight_digest)
+        submit=_05c_plan_run_submit(service,project_id,plan_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmed=True,request_key=request_key,
+            confirmation_id=confirmation_id)
+        intent=_06a_load_intent(service,project_id,plan_id,submit["run_id"])
+        existing=service.store.dag_run(intent["run_id"],required=False)
+        pobj=_06a_live_admission(service,intent,full_recheck=existing is None)
+
+    return _06a_materialize_dag_run(service,intent,pobj,execution_mode=execution_mode,
+        background=background,facts=facts_clean,handler_bindings=hb_clean)
+
+
+def _06a_materialize_dag_run(service,intent,pobj,*,execution_mode,background,facts,handler_bindings):
+    from .engine import prepare_dag_graph
+    from .state import StateConflict
+    from ..contracts import RunSpec
+    project_id=intent["project_id"]
+    plan_digest=intent["plan_digest"]
+    graph=pobj.graph
+    prepared=prepare_dag_graph(graph)
+    graph_digest=prepared["graph_digest"]
+    run_id=intent["run_id"]
+    if not (isinstance(run_id,str) and len(run_id)==32 and all(c in "0123456789abcdef" for c in run_id)):
+        run_id=_dag_digest({"r6-06a-run-id":True,"intent_run_id":intent["run_id"],
+                           "project_id":project_id})[:32]
+    request_digest=_dag_digest({
+        "scope":"r6-06a-dispatch-request","project_id":project_id,"plan_digest":plan_digest,
+        "public_request_key":intent["request_key"],"execution_mode":execution_mode,
+        "facts":facts,"handler_bindings":handler_bindings})
+    existing=service.store.dag_run(run_id,required=False)
+    if existing is not None:
+        if existing["request_digest"]!=request_digest or existing["plan_digest"]!=plan_digest:
+            raise PlanCompilerGateError(409,"request_key 已绑定到另一派发内容（同键异内容冲突）",
+                                        ["IDEMPOTENCY_KEY_CONFLICT"])
+        if background and service.store.run(run_id)["state"]=="QUEUED":
+            service.start_run_supervisor()
+        return _dag_run_view(service,run_id,replayed=True)
+
+    run_spec=_06a_run_spec(project_id,plan_digest,graph_digest)
+    internal_key=_dag_digest({"r6-06a-run-request":True,"project_id":project_id,
+                              "public_request_key":intent["request_key"]})
+    stage_order=[n["id"] for n in prepared["nodes"]]
+    tasks=[{"task_id":nid,"kind":(prepared["node_map"][nid].get("kind") or "capability"),
+            "human_gate":1 if (prepared["node_map"][nid].get("kind")=="human" or
+                              prepared["node_map"][nid].get("human_gate")) else 0}
+           for nid in stage_order]
+
+    # Publish submission.json BEFORE runs row becomes QUEUED so supervisor can never
+    # claim a persisted run whose submission descriptor is missing.
+    run_dir=_run_dir_for(service,run_id)
+    run_dir.mkdir(parents=True,exist_ok=True)
+    binding={"kind":_DAG_WORKER_KIND,"plan_digest":plan_digest,
+             "preflight_digest":intent["preflight_digest"],
+             "confirmation_id":intent["confirmation_id"],"handler_bindings":handler_bindings}
+    summary={"version":RUN_SERVICE_VERSION,"project_id":project_id,"kind":_DAG_WORKER_KIND,
+             "expected_plan_digest":plan_digest,"run_spec_id":run_spec.identity,
+             "namespace":"engineering_fixture","admission_scope":"R6_06A_LIVE_PLAN_ADMISSION",
+             "cpu_engineering":True,"native_training":False}
+    sub_body={
+        "version":RUN_SERVICE_VERSION,"run_id":run_id,"project_id":project_id,
+        "request_key":intent["request_key"],"kind":_DAG_WORKER_KIND,"scope":_DAG_SCOPE,
+        "namespace":"engineering_fixture","expected_plan_digest":plan_digest,
+        "plan_digest":plan_digest,"preflight_digest":intent["preflight_digest"],
+        "plan_id":run_spec.identity,"summary":summary,"summary_digest":_dag_digest(summary),
+        "admission_scope":"R6_06A_LIVE_PLAN_ADMISSION","stage_order":stage_order,
+        "native_training":False,"binding":binding,"binding_digest":_dag_digest(binding),
+        "created_at":time.time(),"training_authorized":False,"application_runnable":False,
+        "candidate_only":True,
+    }
+    sub_body["submission_digest"]=_dag_digest(sub_body)
+    sub_path=run_dir/"submission.json"
+    try:
+        _atomic_write_json(sub_path,sub_body,exclusive=True)
+    except FileExistsError:
+        old=_read_canonical_json(sub_path,max_bytes=4*1024*1024,inside=run_dir)
+        if old.get("plan_digest")!=plan_digest or old.get("request_key")!=intent["request_key"] or \
+                old.get("binding_digest")!=sub_body["binding_digest"]:
+            raise PlanCompilerGateError(409,"request_key 已绑定到另一运行提交",
+                                        ["IDEMPOTENCY_KEY_CONFLICT"])
+
+    meta={
+        "project_id":project_id,"plan_digest":plan_digest,"plan_id":intent["plan_id"],
+        "preflight_digest":intent["preflight_digest"],
+        "confirmation_id":intent["confirmation_id"],"intent_run_id":intent["run_id"],
+        "public_request_key":intent["request_key"],"request_digest":request_digest,
+        "execution_mode":execution_mode,"graph_digest":graph_digest,"graph":graph,
+        "facts":facts,"options":{"handler_bindings":handler_bindings,
+                                 "cpu_engineering":True,"training_authorized":False},
+    }
+    try:
+        row=service.store.start_dag_run(run_spec,internal_key,meta,tasks,run_id=run_id,
+                                        expected_plan_id=run_spec.identity)
+    except StateConflict as exc:
+        raise PlanCompilerGateError(409,str(exc) or "request_key 冲突",["IDEMPOTENCY_KEY_CONFLICT"]) from exc
+    if background and row["state"]=="QUEUED":
+        service.start_run_supervisor()
+    return _dag_run_view(service,run_id,replayed=bool(row.get("dag_replayed",False)))
+
+
+def _06a_plan_dag_list(service,project_id,*,plan_id=None,plan_digest=None,limit=50,cursor=None):
+    service.store.project(project_id)
+    if plan_digest is None and plan_id is not None:
+        rows,next_cursor=_dag_list_by_plan_column(service,project_id,plan_id,limit,cursor)
+        items=[_dag_run_summary_view(service,m["run_id"]) for m in rows]
+        return {"items":items,"next":next_cursor,"project_id":project_id,"plan_id":plan_id,
+                "training_authorized":False,"autostart":False}
+    rows,next_cursor=service.store.list_dag_runs(project_id,plan_digest=plan_digest,
+                                                limit=limit,cursor=cursor)
+    items=[_dag_run_summary_view(service,m["run_id"]) for m in rows]
+    return {"items":items,"next":next_cursor,"project_id":project_id,"plan_digest":plan_digest,
+            "training_authorized":False,"autostart":False}
+
+
+def _dag_list_by_plan_column(service,project_id,plan_key,limit,cursor):
+    store=service.store
+    require_(type(limit) is int and 1<=limit<=200,"invalid limit")
+    sql=("SELECT * FROM dag_runs WHERE project_id=? AND (plan_id=? OR plan_digest=?)")
+    args=[project_id,plan_key,plan_key]
+    if cursor is not None:
+        cj=loads(cursor) if isinstance(cursor,str) and cursor.startswith("{") else None
+        if not isinstance(cj,dict) or not isinstance(cj.get("run_id"),str) or \
+                not isinstance(cj.get("created_at"),(int,float)):
+            raise ValueError("invalid cursor")
+        sql+=" AND (created_at<? OR (created_at=? AND run_id<?))"
+        args.extend([cj["created_at"],cj["created_at"],cj["run_id"]])
+    sql+=" ORDER BY created_at DESC, run_id DESC LIMIT ?"
+    args.append(limit+1)
+    with store._db() as db:
+        rows=db.execute(sql,tuple(args)).fetchall()
+    page=rows[:limit]
+    nxt=None
+    if len(rows)>limit and page:
+        from ..contracts import canonical
+        nxt=canonical({"created_at":page[-1]["created_at"],"run_id":page[-1]["run_id"]}).decode("utf-8")
+    out=[]
+    for r in page:
+        out.append(store._dag_from_row(r))
+    return out,nxt
+
+
+def require_(cond,msg):
+    if not cond: raise ValueError(msg)
+
+
+def _dag_available_actions(row,dr):
+    st=row["state"]
+    acts=[]
+    if st=="QUEUED": acts.extend(["pause","cancel"])
+    elif st=="RUNNING":
+        if not row["cancel_requested"]: acts.append("cancel")
+        if not dr.get("pause_requested"): acts.append("pause")
+    elif st in ("PAUSED","WAITING_EXTERNAL","INTERRUPTED"):
+        acts.extend(["resume","cancel"])
+    elif st=="RECOVERY_REQUIRED":
+        acts.append("cancel")
+    elif st=="FAILED": acts.extend(["resume","retry"])
+    elif st=="CANCELLED": acts.append("retry")
+    return acts
+
+
+def _dag_run_view(service,run_id,*,base=None,replayed=None):
+    from .engine import DAG_TASK_TERMINAL_STATES
+    store=service.store
+    dr=store.dag_run(run_id)
+    row=store.run(run_id)
+    view=dict(base) if base is not None else _run_view(service,run_id)
+    graph=dr["graph"]
+    nodes={n["id"]:n for n in graph.get("nodes",[])}
+    deps=graph.get("dependencies") or {}
+    down={}
+    for child,ps in deps.items():
+        for p in ps:
+            down.setdefault(p,[]).append(child)
+    attempts=store.dag_attempts(run_id)
+    by_task={}
+    for a in attempts:
+        by_task.setdefault(a["task_id"],[]).append(a)
+    tasks=[]
+    counts={}
+    succ_ids=[];skips={}
+    for t in store.dag_tasks(run_id):
+        tid=t["task_id"]; st=t["status"]
+        counts[st]=counts.get(st,0)+1
+        n=nodes.get(tid,{})
+        out=t.get("output") or {}
+        outputs=out.get("outputs") if isinstance(out,dict) and "outputs" in out else (
+            out if st=="SKIPPED" and isinstance(out,dict) else None)
+        if st=="SUCCEEDED": succ_ids.append(tid)
+        if st=="SKIPPED": skips[tid]=t.get("receipt_digest")
+        t_attempts=[_dag_attempt_brief(a) for a in by_task.get(tid,[])]
+        tasks.append({
+            "id":tid,"task_id":tid,"position":t["position"],"kind":t["kind"],
+            "capability":n.get("capability"),"status":st,"attempt":t["attempt"],
+            "lease_generation":t["lease_generation"],"receipt_digest":t["receipt_digest"],
+            "outputs":outputs,"output":t.get("output"),
+            "code":(t["output"].get("code") if isinstance(t.get("output"),dict) else None),"policy_skip":st=="SKIPPED","succeeded":st=="SUCCEEDED",
+            "skip_reason":t["skip_reason"],"block_reason":t["block_reason"],
+            "wait_reason":t["wait_reason"],"handoff_id":t["handoff_id"],
+            "human_gate":bool(t["human_gate"]),
+            "dependencies":deps.get(tid,[]),"dependents":sorted(down.get(tid,[])),
+            "required_parents":n.get("required_parents"),
+            "conditional_parents":n.get("conditional_parents"),
+            "terminal":st in DAG_TASK_TERMINAL_STATES,"attempts":t_attempts,
+            "training_authorized":False,
+        })
+    total=len(tasks)
+    completed=counts.get("SUCCEEDED",0)
+    skipped=counts.get("SKIPPED",0)
+    dr_outcome=dr.get("outcome")
+    if dr_outcome is None and row["state"]=="COMPLETE": dr_outcome="SUCCEEDED"
+    elif dr_outcome is None and row["state"]=="FAILED": dr_outcome="FAILED"
+    elif dr_outcome is None and row["state"]=="CANCELLED": dr_outcome="CANCELLED"
+    actions=_dag_available_actions(row,dr)
+    handoffs=[{"handoff_id":h["handoff_id"],"task_id":h["task_id"],"state":h["state"],
+               "channel":h["channel"],"preview_digest":h["preview_digest"],
+               "manifest_digest":h["manifest_digest"],"return_digest":h["return_digest"]}
+              for h in store.dag_handoffs(run_id)]
+    cursor=dr.get("cursor")
+    view.update({
+        "project_id":dr["project_id"],"kind":_DAG_WORKER_KIND,"scope":_DAG_SCOPE,
+        "plan_digest":dr["plan_digest"],"expected_plan_digest":dr["plan_digest"],
+        "plan_revision_id":dr["plan_id"],"run_spec_digest":row["plan_id"],
+        "intent_run_id":dr["intent_run_id"],"execution_mode":dr["execution_mode"],
+        "preflight_digest":dr["preflight_digest"],
+        "tasks":tasks,"task_counts":counts,"handoffs":handoffs,
+        "outcome":dr_outcome,"run_outcome":dr_outcome,"park_reason":dr["park_reason"],
+        "cursor":cursor,"cursor_digest":_dag_digest(cursor) if cursor is not None else None,
+        "pause_requested":bool(dr.get("pause_requested")),
+        "terminal":row["state"] in ("COMPLETE","FAILED","CANCELLED"),
+        "recovery_required":row["state"] in ("RECOVERY_REQUIRED","INTERRUPTED"),
+        "waiting_external":row["state"]=="WAITING_EXTERNAL",
+        "progress":{"run_id":run_id,"plan_id":dr["plan_digest"],"state":row["state"],
+                    "outcome":dr_outcome,"terminal":row["state"] in ("COMPLETE","FAILED","CANCELLED"),
+                    "succeeded":completed,"skipped":skipped,"failed":counts.get("FAILED",0),
+                    "blocked":counts.get("BLOCKED",0),"running":counts.get("RUNNING",0),
+                    "pending":counts.get("PENDING",0),
+                    "waiting_external":counts.get("WAITING_EXTERNAL",0),
+                    "paused":counts.get("PAUSED",0),"completed":completed,
+                    "completed_stages":succ_ids,"total":total,
+                    "policy_skipped":list(skips)},
+        "completed":completed,"total":total,"completed_stages":succ_ids,
+        "available_actions":actions,
+        "resume_available":"resume" in actions,
+        "retry_available":"retry" in actions,
+        "cancel_available":"cancel" in actions,
+        "pause_available":"pause" in actions,
+        "training_status":"NOT_TRAINING_CPU_ENGINEERING",
+        "quality_status":"UNEVALUATED","evaluation_status":"UNEVALUATED",
+        "adoption_status":"NOT_DETERMINED","artifact_status":"NOT_RECHECKED",
+        "native_training":False,"training_authorized":False,"application_training_evidence":False,
+        "candidate_only":True,"application_runnable":False,"runnable":False,"autostart":False,
+        "cpu_engineering":True,"gpu_allocated":False,"cuda_allocated":False,
+        "cuda_context_resident":False,"autostart_enabled":False,
+        "delivery_error":None,"verification_scope":"DAG_TASK_RECEIPTS",
+        "events":_redact_dag_detail(row["events"]),
+    })
+    if replayed is not None:
+        view["replayed"]=bool(replayed)
+    # Expose current authoritative per-task receipts (from append-only task_attempts,
+    # matched by dag_tasks.receipt_digest) rather than only the first stage_receipts row.
+    cur_receipts=store.dag_stage_receipts(run_id)
+    view["stages"]=[{"stage_id":t["task_id"],"task_id":t["task_id"],
+                     "attempt":t["attempt"],"receipt":cur_receipts[t["task_id"]]}
+                    for t in store.dag_tasks(run_id)
+                    if t["status"]=="SUCCEEDED" and t["task_id"] in cur_receipts]
+    return _jsonable(view)
+
+
+def _dag_attempt_brief(a):
+    return {"attempt_id":a["attempt_id"],"attempt":a["attempt"],"task_id":a["task_id"],
+            "status":a["status"],"worker_generation":a["worker_generation"],
+            "lease_generation":a["lease_generation"],"resource_kind":a["resource_kind"],
+            "input_digest":a["input_digest"],"output_digest":a["output_digest"],
+            "receipt_digest":a["receipt_digest"],"artifact_path":a["artifact_path"],
+            "error_type":a["error_type"],"error_detail":a["error_detail"],
+            "started_at":a["started_at"],"finished_at":a["finished_at"],
+            "expires_at":a["expires_at"]}
+
+
+def _dag_run_summary_view(service,run_id):
+    v=_dag_run_view(service,run_id)
+    # Summary keeps task list compact but preserves DAG progress/attempt counts.
+    v["tasks"]=[{k:t[k] for k in ("task_id","kind","status","attempt","receipt_digest",
+                                  "policy_skip","handoff_id","wait_reason","block_reason")}
+                for t in v["tasks"]]
+    v.pop("events",None)
+    return v
+
+
+def _06a_task_detail(service,project_id,run_id,task_id,*,attempt=None,after=0,limit=50):
+    from ..contracts.identity import sha256 as _sha
+    if attempt is not None and (type(attempt) is not int or attempt<1):
+        raise ValueError("attempt must be a positive integer")
+    require_(type(after) is int and after>=0 and type(limit) is int and 1<=limit<=500,
+             "invalid event cursor or limit")
+    service.store.project(project_id)
+    row=_project_run_row(service,project_id,run_id)
+    dr=service.store.dag_run(run_id,required=False)
+    if dr is None:
+        raise KeyError("not a durable DAG run")
+    graph=dr["graph"]
+    node=next((n for n in graph.get("nodes",[]) if n.get("id")==task_id),None)
+    t=next((x for x in service.store.dag_tasks(run_id) if x["task_id"]==task_id),None)
+    if t is None or node is None:
+        raise KeyError("task not found in run")
+    attempts=service.store.dag_attempts(run_id,task_id=task_id,attempt=attempt)
+    handoffs=[h for h in service.store.dag_handoffs(run_id,task_id=task_id)]
+    all_events=row["events"]
+    evs=[e for e in all_events if (e["detail"].get("task_id")==task_id or
+                                   e["detail"].get("stage_id")==task_id)]
+    if attempt is not None:
+        evs=[e for e in evs if e["detail"].get("attempt")==attempt]
+    evs=[e for e in evs if e["sequence"]>after]
+    page=evs[:limit]
+    has_more=len(evs)>limit
+    nxt=page[-1]["sequence"] if page else after
+    items=_redact_dag_detail(page)
+    logs=[{"sequence":e["sequence"],"kind":e["kind"],
+           "text":"%s %s"%(e["kind"],_dag_digest(e["detail"])[:12]),"detail":e["detail"]}
+          for e in items]
+    deps=graph.get("dependencies") or {}
+    downstream=sorted(k for k,ps in deps.items() if task_id in ps)
+    return _jsonable({
+        "run_id":run_id,"project_id":project_id,"plan_digest":dr["plan_digest"],
+        "run_state":row["state"],"task_id":task_id,"node":_redact_dag_detail(node),
+        "task":t,"status":t["status"],"attempt":t["attempt"],
+        "input_refs":node.get("input_refs") if node.get("input_refs") is not None else node.get("inputs"),
+        "bound_inputs":node.get("bound_inputs") or node.get("inputs"),
+        "parameters":node.get("parameters"),"output":t.get("output"),
+        "receipt_digest":t.get("receipt_digest"),
+        "upstream":deps.get(task_id,[]),"downstream":downstream,
+        "attempts":[_dag_attempt_brief(a) for a in attempts],"handoffs":handoffs,
+        "events":items,"logs":logs,"next":nxt,"next_cursor":nxt,"has_more":has_more,
+        "after":after,"last_sequence":all_events[-1]["sequence"] if all_events else 0,
+        "training_authorized":False,"autostart":False,
+    })
+
+
+def _06a_run_logs(service,project_id,run_id,*,after=0,limit=100,task_id=None,attempt=None):
+    if type(after) is not int or after<0 or type(limit) is not int or not 1<=limit<=500:
+        raise ValueError("invalid log cursor or limit")
+    service.store.project(project_id)
+    row=_project_run_row(service,project_id,run_id)
+    dr=service.store.dag_run(run_id,required=False)
+    if dr is None:
+        raise KeyError("not a durable DAG run")
+    evs=[]
+    for e in row["events"]:
+        d=e["detail"]
+        if task_id is not None and not (d.get("task_id")==task_id or d.get("stage_id")==task_id):
+            continue
+        if attempt is not None and d.get("attempt")!=attempt:
+            continue
+        if e["sequence"]>after:
+            evs.append(e)
+    page=evs[:limit]
+    nxt=page[-1]["sequence"] if page else after
+    items=_redact_dag_detail(page)
+    logs=[{"sequence":e["sequence"],"kind":e["kind"],
+           "task_id":e["detail"].get("task_id") or e["detail"].get("stage_id"),
+           "text":"%s %s"%(e["kind"],_dag_digest(e["detail"])[:12]),"detail":e["detail"]}
+          for e in items]
+    return {"run_id":run_id,"project_id":project_id,"items":items,"logs":logs,"events":items,
+            "next":nxt,"next_cursor":nxt,"has_more":len(evs)>limit,"after":after,
+            "last_sequence":row["events"][-1]["sequence"] if row["events"] else 0,
+            "offline":False,"redacted":True}
+
+
+def _06a_run_action(service,project_id,run_id,action,*,expected_generation=None,background=True,
+                    task_id=None,facts=None,decision=None):
+    service.store.project(project_id)
+    _project_run_row(service,project_id,run_id)
+    if service.store.dag_run(run_id,required=False) is None:
+        raise KeyError("not a durable DAG run")
+    if expected_generation is not None and (type(expected_generation) is not int or expected_generation<0):
+        raise ValueError("expected_generation must be a non-negative integer")
+    store=service.store
+    if action=="cancel":
+        res=store.cancel_dag_run(run_id,expected_generation=expected_generation)
+        _cancel_dag_07b_jobs(service,run_id)
+        out=_project_run_view(service,run_id)
+        out["action_result"]=res
+        return out
+    if action=="pause":
+        res=store.request_dag_pause(run_id,expected_generation=expected_generation)
+        out=_project_run_view(service,run_id)
+        out["action_result"]=res
+        return out
+    if action=="resume":
+        store.reconcile_dag_attempts(run_id)
+        row=store.resume_dag_run(run_id,expected_generation=expected_generation,facts=facts)
+        if background and row["state"]=="QUEUED":
+            service.start_run_supervisor()
+        return _project_run_view(service,run_id)
+    if action=="retry":
+        store.reconcile_dag_attempts(run_id)
+        row=store.retry_dag_run(run_id,task_id=task_id,expected_generation=expected_generation,
+                                facts=facts)
+        if background and row["state"]=="QUEUED":
+            service.start_run_supervisor()
+        return _project_run_view(service,run_id)
+    if action=="human_decision":
+        from .engine import build_external_task_receipt, verify_dag_task_receipt
+        if not isinstance(task_id,str) or not task_id:
+            raise ValueError("human_decision requires task_id")
+        if decision is None:
+            raise ValueError("human_decision requires decision payload")
+        payload=decision if isinstance(decision,dict) else {"decision":decision}
+        _dag_canonical(payload)
+        t=next((x for x in store.dag_tasks(run_id) if x["task_id"]==task_id),None)
+        if t is None: raise KeyError("task not found")
+        dr=store.dag_run(run_id)
+        by_id={x["task_id"]:x for x in store.dag_tasks(run_id)}
+        deps=(dr["graph"].get("dependencies") or {}).get(task_id,[])
+        input_digest=_dag_digest({"graph_digest":dr["graph_digest"],"task_id":task_id,
+                                  "upstream":[{"parent":p,"receipt_digest":by_id[p]["receipt_digest"]}
+                                              for p in deps if by_id.get(p,{}).get("receipt_digest")]})
+        rrow=store.run(run_id)
+        receipt=build_external_task_receipt(
+            run_id=run_id,plan_id=rrow["plan_id"],plan_digest=dr["plan_digest"],
+            graph_digest=dr["graph_digest"],task_id=task_id,input_digest=input_digest,
+            upstream_receipt_digests=[x["receipt_digest"] for x in up_valid(by_id,deps)],
+            outputs=payload,source="human_decision",actor="HUMAN",worker_generation=rrow["generation"])
+        run_dir=_run_dir_for(service,run_id)
+        res=store.commit_external_task_result(
+            run_id,task_id,receipt,source="human_decision",
+            verify_artifact=lambda r: verify_dag_task_receipt(run_dir,run_id,rrow["plan_id"],task_id,r),
+            run_dir=run_dir,actor="HUMAN")
+        if background and res["run_state"]=="QUEUED":
+            service.start_run_supervisor()
+        out=_project_run_view(service,run_id)
+        out["action_result"]=res
+        out["replayed"]=bool(res["duplicate"])
+        return out
+    raise ValueError("unsupported run action: "+str(action))
+
+
+def up_valid(by_id,deps):
+    return [{"receipt_digest":by_id[p]["receipt_digest"]} for p in deps
+            if p in by_id and by_id[p].get("receipt_digest")]
+
+
+def _cancel_dag_07b_jobs(service,run_id):
+    lm=service.store.leases
+    with service.store._db() as db:
+        rows=db.execute("SELECT job_id,state FROM job_queue WHERE run_id=? AND state IN "
+                        "('QUEUED','RUNNING','PAUSED','INTERRUPTED')",(run_id,)).fetchall()
+    for r in rows:
+        try:
+            lm.request_cancel(r["job_id"])
+        except Exception:
+            pass
+
+
+def _06a_get_task_handoff(service,project_id,run_id,task_id):
+    service.store.project(project_id)
+    _project_run_row(service,project_id,run_id)
+    if service.store.dag_run(run_id,required=False) is None:
+        raise KeyError("not a durable DAG run")
+    t=next((x for x in service.store.dag_tasks(run_id) if x["task_id"]==task_id),None)
+    if t is None:
+        raise KeyError("task not found in run")
+    if not t.get("handoff_id"):
+        raise PlanCompilerGateError(404,"该任务没有外部交接 handoff",["HANDOFF_NOT_FOUND"])
+    h=service.store.dag_handoff(t["handoff_id"])
+    if h is None or h["project_id"]!=project_id:
+        raise KeyError("handoff not found")
+    return t,h
+
+
+def _06a_check_handoff_payload(payload):
+    if payload is None: return {}
+    if not isinstance(payload,dict):
+        raise ValueError("handoff payload must be a JSON object")
+    _dag_canonical(payload)
+    raw=_dag_canonical(payload)
+    if len(raw)>1024*1024:
+        raise ValueError("handoff payload too large")
+    for bad in ("training_authorized","autostart","runnable"):
+        if payload.get(bad) is True:
+            raise ValueError("handoff payload cannot assert authority flag: "+bad)
+    return payload
+
+
+def _handoff_preview_digest(handoff_id,manifest_digest,mapping_revision,payload_digest):
+    return _dag_digest({"scope":"r6-06a-handoff-preview","handoff_id":handoff_id,
+                        "manifest_digest":manifest_digest,"mapping_revision":mapping_revision,
+                        "payload_digest":payload_digest})
+
+
+def _06a_handoff_preview(service,project_id,run_id,task_id,*,manifest_digest,mapping_revision=None,
+                         payload=None):
+    from ..contracts.identity import sha256 as _sha
+    t,h=_06a_get_task_handoff(service,project_id,run_id,task_id)
+    if not isinstance(manifest_digest,str):
+        raise PlanCompilerGateError(400,"manifest_digest 必须为 64 位十六进制",["INVALID_MANIFEST_DIGEST"])
+    try:
+        _sha(manifest_digest)
+    except Exception:
+        raise PlanCompilerGateError(400,"manifest_digest 必须为 64 位十六进制",["INVALID_MANIFEST_DIGEST"])
+    if mapping_revision is not None and not isinstance(mapping_revision,(str,int)):
+        raise ValueError("mapping_revision must be string or int")
+    payload_clean=_06a_check_handoff_payload(payload)
+    mr=None if mapping_revision is None else str(mapping_revision)
+    pd=_dag_digest(payload_clean)
+    prev_id=_handoff_preview_digest(h["handoff_id"],manifest_digest,mr,pd)
+    preview_body={"handoff_id":h["handoff_id"],"run_id":run_id,"task_id":task_id,
+                  "manifest_digest":manifest_digest,"mapping_revision":mapping_revision,
+                  "payload_digest":pd,"payload":payload_clean}
+    replayed=False
+    if h["state"]=="ACCEPTED":
+        if h["preview_digest"]!=prev_id:
+            raise PlanCompilerGateError(409,"handoff 已接收，异内容预览被拒绝（不同内容须显式修订/重试）",
+                                        ["HANDOFF_ALREADY_ACCEPTED"])
+        replayed=True
+    elif h["state"]!="PENDING":
+        raise PlanCompilerGateError(409,"handoff 当前不可预览（状态 "+h["state"]+"）",
+                                    ["HANDOFF_STATE_CONFLICT"])
+    else:
+        if h["preview_digest"]==prev_id:
+            replayed=True
+        else:
+            service.store.preview_dag_handoff(h["handoff_id"],manifest_digest=manifest_digest,
+                mapping_revision=mapping_revision,preview_digest=prev_id,preview_payload=preview_body)
+    cur=service.store.dag_handoff(h["handoff_id"])
+    t2=next(x for x in service.store.dag_tasks(run_id) if x["task_id"]==task_id)
+    return {"project_id":project_id,"run_id":run_id,"task_id":task_id,"handoff_id":h["handoff_id"],
+            "state":cur["state"],"task_status":t2["status"],"manifest_digest":manifest_digest,
+            "mapping_revision":mapping_revision,"mapping_revision_id":mr,"preview_digest":prev_id,
+            "preview":cur["preview"] or preview_body,"replayed":replayed,
+            "training_authorized":False,"autostart":False}
+
+
+def _06a_handoff_accept(service,project_id,run_id,task_id,*,preview_digest=None,manifest_digest=None,
+                        mapping_revision=None,payload=None,background=True):
+    from .engine import build_external_task_receipt, verify_dag_task_receipt
+    from .state import StateConflict
+    t,h=_06a_get_task_handoff(service,project_id,run_id,task_id)
+    pv=h.get("preview") if isinstance(h.get("preview"),dict) else None
+    if h["preview_digest"] is None or pv is None or "payload" not in pv or \
+            "payload_digest" not in pv or "manifest_digest" not in pv:
+        raise PlanCompilerGateError(409,"必须先调用 handoff 预览再接收回传",["HANDOFF_PREVIEW_REQUIRED"])
+
+    if h["state"]=="ACCEPTED":
+        # Strict duplicate check: caller must present an explicit identity anchor
+        # (preview_digest OR manifest_digest+payload), never a bare empty body/payload=None.
+        # All provided fields (including mapping_revision and explicit empty payload={})
+        # and the recomputed preview digest must match the stored preview.
+        if preview_digest is None and (manifest_digest is None or payload is None):
+            raise PlanCompilerGateError(409,
+                "重复回传必须携带 preview_digest 或完整 manifest_digest+payload 以校验幂等身份",
+                ["HANDOFF_RETURN_IDENTITY_REQUIRED","HANDOFF_RETURN_CONFLICT"])
+        eff_manifest=manifest_digest if manifest_digest is not None else h["manifest_digest"]
+        eff_mr=mapping_revision if mapping_revision is not None else pv["mapping_revision"]
+        eff_payload=payload if payload is not None else pv["payload"]
+        payload_clean=_06a_check_handoff_payload(eff_payload)
+        mr_norm=None if eff_mr is None else str(eff_mr)
+        computed_prev=_handoff_preview_digest(h["handoff_id"],eff_manifest,mr_norm,
+                                              _dag_digest(payload_clean))
+        mr_col_match=(h["mapping_revision"]==mr_norm)
+        pv_field_match=(eff_manifest==h["manifest_digest"] and
+                        _dag_digest(payload_clean)==pv["payload_digest"] and
+                        _dag_digest(payload_clean)==h.get("return_digest"))
+        if (computed_prev!=h["preview_digest"] or not mr_col_match or not pv_field_match or
+                (preview_digest is not None and
+                 (preview_digest!=computed_prev or preview_digest!=h["preview_digest"]))):
+            raise PlanCompilerGateError(409,
+                "重复回传与已接收预览的 payload/manifest/mapping_revision 不一致",
+                ["HANDOFF_RETURN_CONFLICT","HANDOFF_PREVIEW_MISMATCH"])
+        view=_dag_run_view(service,run_id)
+        view["action_result"]={"committed":False,"duplicate":True,"run_state":view["state"]}
+        view["handoff_id"]=h["handoff_id"]
+        view["handoff_state"]="ACCEPTED"
+        view["duplicate"]=True
+        view["committed"]=False
+        view["replayed"]=True
+        return view
+
+    if h["state"]!="PENDING":
+        raise PlanCompilerGateError(409,"handoff 当前不可接收（状态 "+h["state"]+"）",
+                                    ["HANDOFF_STATE_CONFLICT"])
+
+    # First accept: mapping_revision and omitted fields are backfilled from the stored
+    # preview (never dropped to None when preview_digest is supplied). The computed
+    # preview digest from the effective accept inputs MUST equal BOTH the caller's
+    # preview_digest (when given) AND the stored h["preview_digest"].
+    eff_manifest=manifest_digest if manifest_digest is not None else pv["manifest_digest"]
+    eff_mr=mapping_revision if mapping_revision is not None else pv["mapping_revision"]
+    eff_payload=payload if payload is not None else pv["payload"]
+    payload_clean=_06a_check_handoff_payload(eff_payload)
+    mr_norm=None if eff_mr is None else str(eff_mr)
+    payload_digest=_dag_digest(payload_clean)
+    computed_prev=_handoff_preview_digest(h["handoff_id"],eff_manifest,mr_norm,payload_digest)
+    resolved_preview=preview_digest if preview_digest is not None else computed_prev
+    strict_ok=(computed_prev==h["preview_digest"] and
+               resolved_preview==computed_prev and
+               resolved_preview==h["preview_digest"] and
+               eff_manifest==h["manifest_digest"]==pv["manifest_digest"] and
+               mr_norm==h["mapping_revision"] and
+               payload_digest==pv["payload_digest"])
+    if not strict_ok:
+        raise PlanCompilerGateError(409,
+            "回传 payload/mapping_revision/manifest 与已预览摘要不一致（禁止携带旧 preview_digest 提交未预览内容）",
+            ["HANDOFF_PREVIEW_MISMATCH","HANDOFF_RETURN_CONFLICT"])
+    # Explicitly verify caller-supplied mapping_revision equals the preview column value
+    # even when normalization produced a same string via a different raw type path.
+    if mapping_revision is not None and mr_norm!=h["mapping_revision"]:
+        raise PlanCompilerGateError(409,"mapping_revision 与预览不一致",["HANDOFF_PREVIEW_MISMATCH"])
+
+    dr=service.store.dag_run(run_id)
+    rrow=service.store.run(run_id)
+    by_id={x["task_id"]:x for x in service.store.dag_tasks(run_id)}
+    deps=(dr["graph"].get("dependencies") or {}).get(task_id,[])
+    up=[{"parent":p,"receipt_digest":by_id[p]["receipt_digest"]} for p in deps
+        if p in by_id and by_id[p].get("receipt_digest")]
+    input_digest=_dag_digest({"graph_digest":dr["graph_digest"],"task_id":task_id,"upstream":up})
+    receipt=build_external_task_receipt(
+        run_id=run_id,plan_id=rrow["plan_id"],plan_digest=dr["plan_digest"],
+        graph_digest=dr["graph_digest"],task_id=task_id,input_digest=input_digest,
+        upstream_receipt_digests=[x["receipt_digest"] for x in up],outputs=payload_clean,
+        source="external_return",handoff_id=h["handoff_id"],manifest_digest=h["manifest_digest"],
+        actor="EXTERNAL",worker_generation=rrow["generation"])
+    run_dir=_run_dir_for(service,run_id)
+    try:
+        res=service.store.commit_external_task_result(
+            run_id,task_id,receipt,source="external_return",
+            verify_artifact=lambda r: verify_dag_task_receipt(run_dir,run_id,rrow["plan_id"],task_id,r),
+            handoff_id=h["handoff_id"],preview_digest=resolved_preview,
+            manifest_digest=eff_manifest,mapping_revision=mr_norm,
+            run_dir=run_dir,actor="EXTERNAL")
+    except StateConflict as exc:
+        raise PlanCompilerGateError(409,str(exc) or "handoff return conflict",
+                                    ["HANDOFF_RETURN_CONFLICT","HANDOFF_PREVIEW_MISMATCH"]) from exc
+    if background and res["run_state"]=="QUEUED":
+        service.start_run_supervisor()
+    view=_dag_run_view(service,run_id)
+    view["action_result"]=res
+    view["handoff_id"]=h["handoff_id"]
+    view["handoff_state"]=service.store.dag_handoff(h["handoff_id"])["state"]
+    view["duplicate"]=bool(res["duplicate"])
+    view["committed"]=bool(res["committed"])
+    view["replayed"]=bool(res["duplicate"])
+    return view
 
 
 PREFLIGHT_VERSION="r45-plan-preflight-v1"
@@ -4947,6 +5835,8 @@ def _project_run_status(service, project_id, run_id):
 
 def _project_run_view(service, run_id, *, replayed=None):
     view = _run_view(service, run_id, replayed=replayed)
+    if view.get("kind") == _DAG_WORKER_KIND or service.store.dag_run(run_id, required=False) is not None:
+        return _dag_run_view(service, run_id, base=view, replayed=replayed)
     _t05b_enrich_status_view(service, view)
     return view
 
@@ -4960,6 +5850,9 @@ def _list_project_runs(service, project_id):
             (project_id,)).fetchall()
     out = []
     for r in rows:
+        if service.store.dag_run(r["id"], required=False) is not None:
+            out.append(_dag_run_summary_view(service, r["id"]))
+            continue
         view = _run_view(service, r["id"])
         # Metadata-only listing: never claim byte-verified artifacts or quality from list polling.
         archives = _t05b_list_archives(service, view["project_id"], view["run_id"])
@@ -4980,6 +5873,10 @@ def _list_project_runs(service, project_id):
 def _cancel_project_run(service, project_id, run_id):
     service.store.project(project_id)
     _project_run_row(service, project_id, run_id)
+    if service.store.dag_run(run_id, required=False) is not None:
+        service.store.cancel_dag_run(run_id)
+        _cancel_dag_07b_jobs(service, run_id)
+        return _project_run_view(service, run_id)
     service.store.request_cancel(run_id)
     return _project_run_view(service, run_id)
 
@@ -5100,6 +5997,20 @@ def _resume_or_retry_project_run(service, project_id, run_id, action, *, expecte
     expected_plan = _resolve_expected_plan(expected_plan_id, expected_plan_digest)
     require(type(background) is bool, "background must be a boolean")
     row = _project_run_row(service, project_id, run_id)
+    dag_meta = service.store.dag_run(run_id, required=False)
+    if dag_meta is not None:
+        if expected_plan not in (dag_meta["plan_digest"], row["plan_id"]):
+            raise ValueError("expected plan digest mismatch")
+        service.store.reconcile_dag_attempts(run_id)
+        if action == "resume":
+            nxt = service.store.resume_dag_run(run_id)
+        elif action == "retry":
+            nxt = service.store.retry_dag_run(run_id)
+        else:
+            raise ValueError("unknown recovery action")
+        if background and nxt["state"] == "QUEUED":
+            service.start_run_supervisor()
+        return _project_run_view(service, run_id)
     run_dir = _run_dir_for(service, run_id)
     sub_path = run_dir / "submission.json"
     require(sub_path.is_file(), "run was not submitted through candidate run service")
@@ -5854,6 +6765,7 @@ class RunSupervisor:
     def _supervise_claimed(self, row, *, lease_ttl, timeout=None):
         run_id, owner, generation, plan_id = row["id"], row["owner"], int(row["generation"]), row["plan_id"]
         run_dir = _run_dir_for(self.service, run_id)
+        is_dag = self.store.dag_run(run_id, required=False) is not None
         lease_ttl = int(lease_ttl)
         try:
             sub = _read_canonical_json(run_dir / "submission.json", max_bytes=4 * 1024 * 1024, inside=run_dir)
@@ -5885,10 +6797,22 @@ class RunSupervisor:
                             break
                         st = self._light_state(run_id)
                         cancel_flag = bool(st[1]) if st is not None else False
-                        stale = (st is None or st[0] != "RUNNING" or st[2] != owner or
-                                 st[3] != generation or lease.lost is not None)
+                        settled_by_worker = bool(
+                            is_dag and st is not None and
+                            st[0] in ("COMPLETE", "FAILED", "CANCELLED", "PAUSED", "WAITING_EXTERNAL"))
+                        if settled_by_worker:
+                            # 06A worker already committed terminal/parked state and released
+                            # runs lease itself; do not misclassify its exit as stale preemption.
+                            stale = False
+                        else:
+                            stale = (st is None or st[0] != "RUNNING" or st[2] != owner or
+                                     st[3] != generation or lease.lost is not None)
                         timed_out = deadline is not None and time.monotonic() > deadline
-                        should_stop = cancel_flag or stale or timed_out or self._stop.is_set()
+                        pause_flag = self.store.dag_pause_requested(run_id) if is_dag else False
+                        if settled_by_worker:
+                            should_stop = timed_out or self._stop.is_set()
+                        else:
+                            should_stop = cancel_flag or stale or timed_out or self._stop.is_set() or pause_flag
                         if should_stop and term_at is None:
                             term_at = time.monotonic()
                             if stale:
@@ -5930,18 +6854,28 @@ class RunSupervisor:
                 except Exception:
                     nt_candidate = None
         verifier = _make_terminal_verifier(self.store, run_dir, plan_id, run_id, owner, generation, stage_order)
+        if is_dag:
+            try:
+                self.store.prepare_dag_worker_exit(run_id, owner, generation, cancelled=cancel_now)
+            except Exception:
+                pass
         try:
             exited = self.store.record_worker_exit(
                 run_id, owner, generation, exit_code, native_terminal=nt_candidate,
                 verify_artifact=verifier, expected_plan_id=plan_id)
         except StateConflict:
             exited = self.store.run(run_id)
-            if exited["state"] not in ("COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED"):
+            allowed = ("COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED")
+            if is_dag:
+                allowed = allowed + ("WAITING_EXTERNAL", "PAUSED", "QUEUED")
+            if exited["state"] not in allowed:
                 raise
 
         if exited["state"] == "INTERRUPTED":
             if self._read_cancel(run_id):
                 detail = "cancel acknowledged after worker exit"
+                if is_dag:
+                    self.store.cancel_remaining_dag_tasks_for_exit(run_id)
                 _transition_released_run(
                     self.store, run_id, "INTERRUPTED", "CANCELLED", detail,
                     {"detail": detail, "exit_code": exit_code, "worker_exit_recorded": True},
@@ -5964,10 +6898,18 @@ class RunSupervisor:
                         for e in full_now["events"])
                     if has_failed_event:
                         detail = "stage failed (%s) and worker exited with code %s" % (ff["error_type"], exit_code)
+                        if is_dag:
+                            self.store.mark_remaining_tasks_blocked_for_failed_exit(run_id)
                         _transition_released_run(
                             self.store, run_id, "INTERRUPTED", "FAILED", detail,
                             {"detail": detail, "exit_code": exit_code, "stage_id": ff.get("stage_id"),
                              "worker_exit_recorded": True})
+
+        if is_dag:
+            try:
+                self.store.reconcile_dag_after_exit(run_id, generation=generation)
+            except Exception:
+                pass
 
         try:
             (run_dir / "worker-process.json").unlink()
@@ -6034,6 +6976,83 @@ def _shared_run_supervisor(service):
             sup = RunSupervisor(service)
             service.__dict__["_r45_run_supervisor"] = sup
         return sup
+
+
+def _set_dag_test_faults(service, run_id, faults):
+    from ..contracts import canonical as _canonical
+    require(type(faults) is dict and set(faults) <= _DAG_FAULT_KEYS, "unsupported DAG fault keys")
+    require(service.store.dag_run(run_id, required=False) is not None,
+            "fault injection can only target plan_dag runs")
+    clean = _jsonable(faults)
+    _canonical(clean)
+    for k in ("kill_task", "kill_after_task", "kill_before_commit", "half_write_task"):
+        if k in clean and clean[k] is not None:
+            require(isinstance(clean[k], str) and bool(clean[k]), "fault task id must be string")
+    for k in ("exit_zero_without_terminal",):
+        if k in clean:
+            require(type(clean[k]) is bool, k + " must be boolean")
+    _atomic_write_json(_run_dir_for(service, run_id) / "dag-faults.json", clean)
+    return clean
+
+
+def _load_dag_faults(run_dir):
+    p = Path(run_dir) / "dag-faults.json"
+    if not p.is_file() or p.is_symlink():
+        return {}
+    try:
+        obj = _read_canonical_json(p, max_bytes=65536, inside=run_dir)
+        if isinstance(obj, dict) and set(obj) <= _DAG_FAULT_KEYS:
+            return obj
+    except Exception:
+        pass
+    return {}
+
+
+def _run_plan_dag_worker(service, store, run_dir, plan, sub, run_id, owner, generation,
+                         lease_ttl, lease, active):
+    """Child-process runtime for kind='plan_dag' using engine.run_dag_graph + 07B CPU leases."""
+    from .engine import default_cpu_engineering_handlers, run_dag_graph
+    dr = store.dag_run(run_id)
+    require(dr is not None and dr["plan_digest"] == sub.get("plan_digest"),
+            "dag run metadata mismatch")
+    graph = dr["graph"]
+    facts = dr.get("facts") or {}
+    binding = sub.get("binding") or {}
+    handler_bindings = binding.get("handler_bindings") or {}
+
+    def check():
+        if lease.lost is not None:
+            raise StateConflict("run lease heartbeat lost")
+
+    def fault_hook(hook_stage, info):
+        faults = _load_dag_faults(run_dir)
+        if not faults:
+            return
+        tid = info.get("task_id")
+        if hook_stage == "in_handler":
+            if faults.get("half_write_task") == tid:
+                stg = Path(run_dir) / "staging"
+                stg.mkdir(parents=True, exist_ok=True)
+                (stg / ("partial-%s-%s.json" % (tid, uuid.uuid4().hex[:8]))).write_bytes(
+                    b'{"partial_artifact":')
+            if faults.get("kill_task") == tid:
+                stg = Path(run_dir) / "staging"
+                stg.mkdir(parents=True, exist_ok=True)
+                (stg / ("killed-%s-%d.json" % (tid, info.get("attempt") or 0))).write_bytes(
+                    b'{"uncommitted_attempt":')
+                _crash_process(137)
+        elif hook_stage == "before_commit" and faults.get("kill_before_commit") == tid:
+            _crash_process(137)
+        elif hook_stage == "after_commit" and faults.get("kill_after_task") == tid:
+            _crash_process(137)
+
+    out = run_dag_graph(
+        graph, store=store, run_id=run_id, owner=owner, generation=generation,
+        run_dir=run_dir, handlers=default_cpu_engineering_handlers(),
+        handler_bindings=handler_bindings, facts=facts, expected_plan_id=plan.identity,
+        lease_ttl=int(lease_ttl), check=check, fault_hook=fault_hook, active=active)
+    # run_dag_graph already committed terminal/park state + cursor + events in SQLite.
+    return 0
 
 
 # ----- Child worker entrypoint (invoked only via Popen argv list; no shell) -----
@@ -6116,6 +7135,9 @@ def _worker_main(argv):
                     raise _WorkerCancelled("cancel requested")
 
             kind = sub["kind"]
+            if kind == "plan_dag":
+                return _run_plan_dag_worker(service, store, run_dir, plan, sub, run_id, owner,
+                                            generation, lease_ttl, lease, active)
             if kind == "test_worker":
                 _run_test_graph(service, store, run_dir, plan, sub, run_id, owner, generation, check, active)
             elif kind == "fixture":
@@ -6137,6 +7159,16 @@ def _worker_main(argv):
     except KeyboardInterrupt:
         return 130
     except Exception as exc:
+        if sub.get("kind")=="plan_dag":
+            # Concurrent external completion/handoff requeue/cancel or newer owner claim
+            # must never turn a losing worker into exit(1) with a false worker-failure file.
+            try:
+                cur=store.run(run_id)
+            except Exception:
+                cur=None
+            if cur is not None and not (cur["state"]=="RUNNING" and cur["owner"]==owner and
+                                        cur["generation"]==generation):
+                return 0
         try:
             with store._db() as db:
                 r = db.execute("SELECT cancel_requested FROM runs WHERE id=?", (run_id,)).fetchone()
