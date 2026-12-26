@@ -87,9 +87,10 @@ _RUNTIME_KEYS = frozenset({
     "unknown_fields", "resume_ref", "native_terminal_path", "exit_code", "recorded_at",
 })
 _SAMPLE_KEYS = frozenset({
-    "sample_text", "sample_rows", "sample_content", "samples", "predictions",
+    "sample", "sample_text", "sample_rows", "sample_content", "samples", "predictions",
     "reference_text", "hypothesis_text", "source_text", "target_text", "raw_outputs",
-    "prompt_body", "completion_text", "sample_body",
+    "prompt_body", "completion_text", "sample_body", "sample_data", "sample_items",
+    "sample_input", "sample_output",
 })
 _PATH_EXACT = frozenset({
     "path", "paths", "dir", "dirs", "directory", "directories", "model_path",
@@ -108,12 +109,15 @@ _AUTHORITY_KEYS = frozenset({
     "execution_authorized", "adoption_granted",
 })
 
-# Context/facet parameter names that describe what was run rather than a tunable value.
+# Context/facet or internal identity parameter names that are not tunable hyperparameters.
+# Note: `seed` is collected in candidate_parameters so supporters' seed_count/seeds are
+# accurate, and separately excluded from promoted target names below.
 _CONTEXT_PARAM_KEYS = frozenset({
     "model", "model_id", "model_ref", "base_model", "base_model_id", "adapter_id",
     "domain", "deployment", "deployment_target", "target_deployment", "languages",
     "language", "direction", "directions", "source_lang", "target_lang", "device",
-    "hardware", "gpu", "gpu_name", "seed",
+    "hardware", "gpu", "gpu_name", "graph_digest", "plan_digest", "scope", "digest",
+    "namespace", "admission_scope", "task_type", "template_id",
 })
 
 _ABS_PATH_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\|~/|/[A-Za-z_][A-Za-z0-9_.-]*(?:/|$))")
@@ -121,13 +125,14 @@ _INLINE_ABS_PATH_RE = re.compile(
     r"(?:[A-Za-z]:[\\/][A-Za-z0-9_.\\-]+|\\\\[A-Za-z0-9_.-]+\\[A-Za-z0-9_.\\-]+"
     r"|(?<![A-Za-z0-9:/])/(?:home|mnt|data|tmp|var|opt|root|Users|usr|etc)/[A-Za-z0-9_./-]*)"
 )
+_INLINE_REL_PATH_RE = re.compile(r"(?<![A-Za-z0-9_.])(?:\.\.?/)[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*")
 _SECRET_PATTERNS = (
     re.compile(r"sk-[A-Za-z0-9_-]{10,}"),
     re.compile(r"hf_[A-Za-z0-9]{10,}"),
     re.compile(r"AKIA[0-9A-Z]{12,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{16,}"),
     re.compile(r"(?i)Bearer\s+[A-Za-z0-9._-]{8,}"),
-    re.compile(r"(?i)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|secret)\s*[:=]\s*[^\s,;]+"),
+    re.compile(r"(?i)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|secret|token|client[_-]?secret|secret[_-]?key)\s*[:=]\s*[^\s,;]+"),
     re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@"),
 )
 
@@ -174,20 +179,16 @@ def _canon_numbers(value):
 
 
 def _strip_volatile_wall_fields(value):
-    """Remove wall-clock relative fields (`evaluated_at`, `age_seconds`) before digesting.
-
-    Freshness verdicts (`stale`, `state`, `sampled_at`, `ttl_seconds`, `reasons`) stay in
-    the digest; instantaneous wall ages/timestamps follow L2 rule excluding transient time.
-    """
+    """Full-body digest helper: only the self field `advice_digest` is excluded."""
     if isinstance(value, dict):
-        return {k: _strip_volatile_wall_fields(v) for k, v in value.items()
-                if k not in ("advice_digest", "evaluated_at", "age_seconds")}
+        return {k: _strip_volatile_wall_fields(v) for k, v in value.items() if k != "advice_digest"}
     if isinstance(value, list):
         return [_strip_volatile_wall_fields(v) for v in value]
     return value
 
 
 def _advice_digest_of(advice_dict):
+    """Full-body canonical advice digest (covers every field except `advice_digest`)."""
     return digest(_canon_numbers(_strip_volatile_wall_fields(advice_dict)))
 
 
@@ -235,9 +236,27 @@ def session_for_template_entity(template_id):
 # Path / secret / runtime / sample redaction (never echoes removed values)
 # ---------------------------------------------------------------------------
 
+def _norm_key_name(key):
+    s = str(key)
+    s = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", s)
+    s = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", s)
+    return s.lower().replace("-", "_").replace(" ", "_")
+
+
+def _is_internal_param_key(k):
+    return isinstance(k, str) and (k in _CONTEXT_PARAM_KEYS or k.endswith("_digest")
+                                   or _norm_key_name(k).endswith("_digest"))
+
+
+def _is_suggest_target_key(k):
+    return (isinstance(k, str) and _PARAM_NAME_RE.fullmatch(k) is not None
+            and k != "seed" and not _is_internal_param_key(k) and _key_category(k) is None)
+
+
 def _key_category(key):
-    kn = str(key).lower().replace("-", "_")
-    if kn in _SECRET_EXACT or kn.endswith("_api_key") or kn.endswith("_secret"):
+    kn = _norm_key_name(key)
+    if (kn in _SECRET_EXACT or kn.endswith("_api_key") or kn.endswith("_secret")
+            or "credential" in kn or kn == "token" or kn.endswith("_token")):
         return "secret"
     if kn in _SCRIPT_KEYS:
         return "script"
@@ -260,14 +279,15 @@ def _has_inline_secret(text):
 
 
 def redact_text_secrets_and_paths(text, *, max_len=None):
-    """Redact inline secrets and filesystem paths in free human text."""
+    """Redact inline secrets and filesystem (absolute or relative) paths in free text."""
     if not isinstance(text, str):
         return ""
     out = text
     for rx in _SECRET_PATTERNS:
         out = rx.sub("<REDACTED_SECRET>", out)
     out = _INLINE_ABS_PATH_RE.sub("<REDACTED_PATH>", out)
-    if _ABS_PATH_RE.match(out.strip()) or out.strip().startswith("file://"):
+    out = _INLINE_REL_PATH_RE.sub("<REDACTED_PATH>", out)
+    if _string_is_forbidden_value(out.strip()):
         out = "<REDACTED_PATH>"
     if max_len is not None:
         out = out[:max_len]
@@ -278,10 +298,13 @@ def _string_is_forbidden_value(s):
     if not isinstance(s, str):
         return False
     st = s.strip()
-    return bool(_ABS_PATH_RE.match(st) or st.startswith("file://") or _INLINE_ABS_PATH_RE.search(st))
+    return bool(
+        _ABS_PATH_RE.match(st) or st.startswith("file://") or _INLINE_ABS_PATH_RE.search(st)
+        or st.startswith("./") or st.startswith("../") or _INLINE_REL_PATH_RE.search(st)
+    )
 
 
-def _walk_redact(value, path, in_params, entries, unbound, counts):
+def _walk_redact(value, path, in_params, entries, unbound, counts, parent_key=None):
     if isinstance(value, dict):
         out = {}
         for k in sorted(value.keys(), key=lambda x: str(x)):
@@ -293,19 +316,22 @@ def _walk_redact(value, path, in_params, entries, unbound, counts):
                 entries.append({"path": sub, "key": ks, "category": cat,
                                 "reason": f"{cat.upper()}_KEY_REMOVED"})
                 counts[cat] = counts.get(cat, 0) + 1
-                if child_in_params and cat in ("secret", "path"):
+                if cat in ("secret", "path") or child_in_params:
                     unbound.add(ks)
+                    if parent_key:
+                        unbound.add(parent_key)
                 continue
             item = value[k]
             if isinstance(item, str) and _string_is_forbidden_value(item):
                 entries.append({"path": sub, "key": ks, "category": "path",
                                 "reason": "PATH_VALUE_REMOVED"})
                 counts["path"] = counts.get("path", 0) + 1
-                if child_in_params:
-                    unbound.add(ks)
+                unbound.add(ks)
+                if parent_key:
+                    unbound.add(parent_key)
                 continue
             if isinstance(item, str) and _has_inline_secret(item):
-                if in_params:
+                if child_in_params:
                     entries.append({"path": sub, "key": ks, "category": "secret",
                                     "reason": "INLINE_SECRET_IN_PARAMETER_REMOVED"})
                     counts["secret"] = counts.get("secret", 0) + 1
@@ -322,18 +348,35 @@ def _walk_redact(value, path, in_params, entries, unbound, counts):
                                 "reason": "NON_FINITE_NUMBER_REMOVED"})
                 counts["runtime"] = counts.get("runtime", 0) + 1
                 continue
-            out[k] = _walk_redact(item, sub, child_in_params, entries, unbound, counts)
+            out[k] = _walk_redact(item, sub, child_in_params, entries, unbound, counts,
+                                  parent_key=(ks if child_in_params else parent_key))
         return out
     if isinstance(value, (list, tuple)):
         out_list = []
         for i, item in enumerate(value):
             sub = f"{path}[{i}]"
             if isinstance(item, str) and _string_is_forbidden_value(item):
-                entries.append({"path": sub, "key": None, "category": "path",
-                                "reason": "ABS_PATH_LIST_ITEM_REMOVED"})
+                entries.append({"path": sub, "key": parent_key, "category": "path",
+                                "reason": "PATH_LIST_ITEM_REMOVED"})
                 counts["path"] = counts.get("path", 0) + 1
+                if parent_key:
+                    unbound.add(parent_key)
                 continue
-            out_list.append(_walk_redact(item, sub, in_params, entries, unbound, counts))
+            if isinstance(item, str) and _has_inline_secret(item):
+                if in_params:
+                    entries.append({"path": sub, "key": parent_key, "category": "secret",
+                                    "reason": "SECRET_LIST_ITEM_REMOVED"})
+                    counts["secret"] = counts.get("secret", 0) + 1
+                    if parent_key:
+                        unbound.add(parent_key)
+                    continue
+                entries.append({"path": sub, "key": parent_key, "category": "secret",
+                                "reason": "INLINE_SECRET_LIST_ITEM_REDACTED"})
+                counts["secret"] = counts.get("secret", 0) + 1
+                out_list.append(redact_text_secrets_and_paths(item))
+                continue
+            out_list.append(_walk_redact(item, sub, in_params, entries, unbound, counts,
+                                         parent_key=parent_key))
         return out_list
     if type(value) is float and not math.isfinite(value):
         return None
@@ -567,6 +610,13 @@ def normalize_advisor_filters(filters=None, **overrides):
 # ---------------------------------------------------------------------------
 
 def hardware_freshness(environment, *, now=None, default_ttl_seconds=DEFAULT_TTL_SECONDS):
+    """Fail-closed hardware snapshot freshness: FRESH only with observed snapshot within TTL.
+
+    Requires: dict snapshot present, `snapshot.status == "OBSERVED"`, `stale` not True,
+    finite `sampled_at` AND finite evaluation `now`, `env.status != "UNKNOWN"`, and
+    `0-ish age = now - sampled_at` inside `[-5, ttl_seconds]`. Without `now` TTL age cannot
+    be verified and state is `UNKNOWN` (never FRESH).
+    """
     env = environment if isinstance(environment, dict) else {}
     snap = env.get("snapshot") if isinstance(env.get("snapshot"), dict) else None
     sampled = env.get("sampled_at")
@@ -577,35 +627,44 @@ def hardware_freshness(environment, *, now=None, default_ttl_seconds=DEFAULT_TTL
     ttl = float(ttl_raw) if _is_finite_number(ttl_raw) and float(ttl_raw) > 0 else float(default_ttl_seconds)
 
     reasons = []
-    stale = False
-    if snap is not None and snap.get("stale") is True:
-        stale = True
-        reasons.append("SNAPSHOT_MARKED_STALE")
-    if snap is not None and snap.get("state") == "HOLD" and snap.get("status") == "UNKNOWN":
-        stale = True
-        if "SNAPSHOT_UNKNOWN_HOLD" not in reasons:
-            reasons.append("SNAPSHOT_UNKNOWN_HOLD")
-
     age = None
+    explicitly_stale = bool(snap is not None and snap.get("stale") is True)
+    if explicitly_stale:
+        reasons.append("SNAPSHOT_MARKED_STALE")
+
+    ttl_expired = False
+    clock_skew = False
     if sampled_at is not None and _is_finite_number(now):
         age = float(now) - sampled_at
         if age > ttl:
-            stale = True
+            ttl_expired = True
             reasons.append("SNAPSHOT_TTL_EXPIRED")
         elif age < -5.0:
-            stale = True
+            clock_skew = True
             reasons.append("SNAPSHOT_CLOCK_SKEW")
 
+    stale = bool(explicitly_stale or ttl_expired or clock_skew)
     if stale:
         state = "STALE"
-    elif sampled_at is not None and (snap is not None or env.get("status") in ("OBSERVED", "PARTIAL")):
-        state = "FRESH"
     else:
-        state = "UNKNOWN"
+        if snap is None or not snap:
+            reasons.append("SNAPSHOT_MISSING")
+        elif sampled_at is None:
+            reasons.append("SAMPLED_AT_MISSING")
+        if not _is_finite_number(now):
+            reasons.append("EVALUATION_TIME_REQUIRED_FOR_FRESHNESS")
+        if snap is not None and snap.get("status") != "OBSERVED":
+            reasons.append("SNAPSHOT_STATUS_NOT_OBSERVED")
+        if env.get("status") == "UNKNOWN":
+            reasons.append("ENVIRONMENT_STATUS_UNKNOWN")
+        state = "FRESH" if (not reasons and sampled_at is not None and age is not None) else "UNKNOWN"
+
+    ttl_out = int(ttl) if float(ttl).is_integer() else round(ttl, 6)
+    age_out = (int(round(age, 6)) if float(round(age, 6)).is_integer() else round(age, 6)) if age is not None else None
+    sampled_out = int(sampled_at) if (sampled_at is not None and sampled_at.is_integer()) else sampled_at
     return {
-        "state": state, "stale": bool(stale), "sampled_at": sampled_at,
-        "age_seconds": round(age, 6) if age is not None else None,
-        "ttl_seconds": ttl, "reasons": reasons,
+        "state": state, "stale": stale, "sampled_at": sampled_out,
+        "age_seconds": age_out, "ttl_seconds": ttl_out, "reasons": reasons,
     }
 
 
@@ -636,7 +695,7 @@ def _param_scalars(fd):
         for k, v in mapping.items():
             if not isinstance(k, str) or not _PARAM_NAME_RE.fullmatch(k):
                 continue
-            if k in _CONTEXT_PARAM_KEYS or _key_category(k) is not None:
+            if _is_internal_param_key(k) or _key_category(k) is not None:
                 continue
             if type(v) in (int, float) and _is_finite_number(v):
                 out[k] = v
@@ -899,18 +958,35 @@ def _build_fact_item(fd, run_context, filters, freshness, now):
     return item, (polarity, pkind, facets, cand_params, safe_failure)
 
 
+def _objective_constraint_filters(norm_obj, *, include_domain=True):
+    langs = norm_obj.get("directions") or norm_obj.get("languages") or []
+    d = norm_obj.get("domain") if include_domain else None
+    return {
+        "model": norm_obj.get("model") or None,
+        "language": list(langs) if langs else [],
+        "domain": d if isinstance(d, str) and d.strip() else None,
+        "hardware": norm_obj.get("hardware") or None,
+        "deployment": norm_obj.get("deployment") if norm_obj.get("deployment") else None,
+        "require_fresh_hardware": False,
+    }
+
+
 def retrieve_facts(objective, facts, *, project_id=None, filters=None, scope="global",
                    plan_id=None, plan_digests=None, run_contexts=None, now=None,
-                   default_ttl_seconds=DEFAULT_TTL_SECONDS):
+                   default_ttl_seconds=DEFAULT_TTL_SECONDS, relax_objective_domain=False,
+                   apply_objective_defaults=True):
     """Plan-scoped ("plan") or project-global ("global") Fact retrieval with filters.
 
-    Cross-project Facts always raise `FieldError(code="CROSS_PROJECT_EVIDENCE")`
-    (never silently dropped). Out-of-plan facts in `scope="plan"` are reported in
-    `excluded` with `OUTSIDE_PLAN_SCOPE` for transparency.
+    Objective core fields constrain similarity by default (AND-combined with explicit
+    `filters`). Explicit `filters` are never relaxed. Cross-project Facts raise
+    `FieldError(code="CROSS_PROJECT_EVIDENCE")`.
     """
     norm_obj = normalize_objective(objective, project_id=project_id)
     eff_pid = project_id or norm_obj.get("project_id")
     nf = normalize_advisor_filters(filters)
+    of = (_objective_constraint_filters(norm_obj, include_domain=not relax_objective_domain)
+          if apply_objective_defaults else
+          _objective_constraint_filters({}, include_domain=False))
     if scope not in ("global", "plan"):
         _fail("scope", "scope must be 'global' or 'plan'", "INVALID_VIEW_SCOPE")
     pd_set = {str(x) for x in (plan_digests or ()) if isinstance(x, str) and x}
@@ -937,13 +1013,18 @@ def retrieve_facts(objective, facts, *, project_id=None, filters=None, scope="gl
     rcs = run_contexts if isinstance(run_contexts, dict) else {}
     items, excluded = [], []
     reason_counts = {}
+    obj_reason_counts = {}
+    in_scope_cnt = 0
 
-    def exclude_one(entry, reasons):
+    def exclude_one(entry, reasons, obj_reasons=()):
         for r in reasons:
             reason_counts[r] = reason_counts.get(r, 0) + 1
+        for r in obj_reasons:
+            obj_reason_counts[r] = obj_reason_counts.get(r, 0) + 1
         if len(excluded) < 100:
             excluded.append({"fact_id": entry["fact_id"], "run_id": entry["run_id"],
                              "task_id": entry["task_id"], "reasons": sorted(set(reasons)),
+                             "objective_reasons": sorted(set(obj_reasons)),
                              "hardware_label": entry["hardware_label"], "polarity": entry["polarity"]})
 
     for fd in validated:
@@ -962,9 +1043,13 @@ def retrieve_facts(objective, facts, *, project_id=None, filters=None, scope="gl
         if not in_plan:
             exclude_one(item, ["OUTSIDE_PLAN_SCOPE"])
             continue
+        in_scope_cnt += 1
+        obj_reasons = _filter_exclusions(facets, fd, fr, of, "") if apply_objective_defaults else []
+        item["domain_match"] = ("DOMAIN_MISMATCH" not in obj_reasons)
         reasons = _filter_exclusions(facets, fd, fr, nf, "")
+        all_reasons = list(dict.fromkeys(obj_reasons + reasons))
         if nf.get("outcome") and item["polarity"] != nf["outcome"]:
-            reasons.append("OUTCOME_MISMATCH")
+            all_reasons.append("OUTCOME_MISMATCH")
         if nf.get("query"):
             q = nf["query"].lower()
             blob = " ".join([
@@ -973,10 +1058,10 @@ def retrieve_facts(objective, facts, *, project_id=None, filters=None, scope="gl
                 str(item_facets_template(facets)), canonical(item["candidate_parameters"]).decode("utf-8"),
                 " ".join(item["negative_reasons"]),
             ]).lower()
-            if q not in blob:
-                reasons.append("QUERY_TEXT_MISMATCH")
-        if reasons:
-            exclude_one(item, reasons)
+            if q not in blob and "QUERY_TEXT_MISMATCH" not in all_reasons:
+                all_reasons.append("QUERY_TEXT_MISMATCH")
+        if all_reasons:
+            exclude_one(item, all_reasons, obj_reasons)
         else:
             items.append(item)
 
@@ -985,29 +1070,19 @@ def retrieve_facts(objective, facts, *, project_id=None, filters=None, scope="gl
     stale_count = sum(1 for i in items if i["freshness"]["stale"])
     body = {
         "scope": R6_RETRIEVAL_SCOPE, "view_scope": scope, "project_id": eff_pid,
-        "plan_id": plan_id, "filters": nf,
-        "scanned_fact_count": len(validated),
-        "in_scope_fact_count": sum(1 for fd in validated
-                                   if not (scope == "plan" and False)),  # exact count below
+        "plan_id": plan_id, "filters": nf, "objective_filters": of,
+        "domain_relaxed": bool(relax_objective_domain),
+        "scanned_fact_count": len(validated), "in_scope_fact_count": in_scope_cnt,
         "matched_count": matched_count, "similar_count": matched_count,
         "no_similar_experience": matched_count == 0, "items": items,
         "excluded_count": len(validated) - matched_count, "excluded": excluded,
-        "exclusion_reason_counts": reason_counts, "stale_matched_count": stale_count,
+        "exclusion_reason_counts": reason_counts,
+        "objective_exclusion_reason_counts": obj_reason_counts,
+        "stale_matched_count": stale_count,
         "notice": ("无相似项：当前过滤条件与查看范围内未检索到相似事实，明示无相似项，不编造证据。"
                    if matched_count == 0 else
                    f"检索到 {matched_count} 条匹配事实（项目内范围，跨项目已隔离）。"),
     }
-    # Compute exact in-scope count for auditability.
-    in_scope_cnt = 0
-    for fd in validated:
-        if scope == "global":
-            in_scope_cnt += 1
-        else:
-            v_pd = (fd.get("versions") or {}).get("plan_digest")
-            v_prid = (fd.get("versions") or {}).get("plan_revision_id")
-            if ((v_pd is not None and v_pd in pd_set) or (plan_id is not None and v_prid == plan_id)):
-                in_scope_cnt += 1
-    body["in_scope_fact_count"] = in_scope_cnt
     body["retrieval_digest"] = digest(body)
     return body
 
@@ -1048,9 +1123,10 @@ def _fact_citation(item, *, role, polarity, usable, reason):
     }
 
 
-def _counterexample_item(item, *, context_note):
+def _counterexample_item(item, *, context_note, mismatch_reasons=None):
     return {
         "evidence_kind": "FACT_NEGATIVE", "kind": "FACT_NEGATIVE",
+        "project_id": item["project_id"],
         "fact_id": item["fact_id"], "fact_digest": item["fact_digest"],
         "run_id": item["run_id"], "task_id": item["task_id"], "attempt": item["attempt"],
         "polarity": "negative", "polarity_kind": item["polarity_kind"],
@@ -1061,8 +1137,47 @@ def _counterexample_item(item, *, context_note):
         "candidate_parameters": _jcopy(item["candidate_parameters"]),
         "hardware_label": item["hardware_label"],
         "freshness_state": item["freshness"]["state"],
-        "context_match": context_note,
+        "context_match": context_note, "mismatch_reasons": list(mismatch_reasons or []),
     }
+
+
+def _budget_sig(item):
+    p = (item.get("parameters") or {}).get("plan")
+    if not isinstance(p, dict):
+        p = {}
+    out = {}
+    for k in ("max_steps", "token_budget", "max_tokens", "batch_size"):
+        v = p.get(k)
+        if type(v) in (int, float) and _is_finite_number(v):
+            out[k] = v
+    return out
+
+
+def _same_condition_for(pos_item, neg_item):
+    """Context comparability for counterexamples (task, model, hardware, protocol, budget)."""
+    reasons = []
+    if pos_item.get("task_id") != neg_item.get("task_id"):
+        reasons.append("TASK_MISMATCH")
+    pf = pos_item.get("facets") or {}
+    nf = neg_item.get("facets") or {}
+    pm, nm = set(pf.get("models") or ()), set(nf.get("models") or ())
+    if (pm or nm) and not (pm & nm):
+        reasons.append("MODEL_MISMATCH")
+    pg = {str(g).lower() for g in (pf.get("gpu_names") or ())}
+    ng = {str(g).lower() for g in (nf.get("gpu_names") or ())}
+    if (pg or ng) and not (pg & ng):
+        reasons.append("HARDWARE_MISMATCH")
+    pa = next((t for t in ("cpu", "gpu") if t in (pf.get("hardware_tags") or ())), None)
+    nb = next((t for t in ("cpu", "gpu") if t in (nf.get("hardware_tags") or ())), None)
+    if pa and nb and pa != nb:
+        reasons.append("HARDWARE_MISMATCH")
+    pp = (pos_item.get("versions") or {}).get("protocol_digest")
+    np = (neg_item.get("versions") or {}).get("protocol_digest")
+    if (pp is not None or np is not None) and pp != np:
+        reasons.append("PROTOCOL_MISMATCH")
+    if _budget_sig(pos_item) != _budget_sig(neg_item):
+        reasons.append("BUDGET_MISMATCH")
+    return (not reasons), reasons
 
 
 def _verify_and_normalize_evaluations(evaluations, project_id):
@@ -1071,7 +1186,10 @@ def _verify_and_normalize_evaluations(evaluations, project_id):
         if not isinstance(ev, dict):
             _fail("evaluations", "evaluation must be a dict", "INVALID_EVALUATION")
         ev_pid = ev.get("project_id")
-        if project_id is not None and ev_pid is not None and ev_pid != project_id:
+        if not isinstance(ev_pid, str) or not ev_pid.strip():
+            _fail("evaluations", "08A evaluation requires project_id attribution",
+                  "EVALUATION_PROJECT_MISSING")
+        if project_id is not None and ev_pid != project_id:
             _fail("evaluations", "cross-project 08A evaluation", "CROSS_PROJECT_EVALUATION")
         scs = ev.get("scorecards")
         dec = ev.get("decision")
@@ -1080,17 +1198,30 @@ def _verify_and_normalize_evaluations(evaluations, project_id):
                   "INVALID_EVALUATION")
         from ..evaluation.independent import verify_scorecard_digest
         for sc in scs:
+            sc_pid = sc.get("project_id")
+            if isinstance(sc_pid, str) and sc_pid and sc_pid != ev_pid:
+                _fail("evaluations", "scorecard inner project_id differs from evaluation",
+                      "CROSS_PROJECT_EVALUATION")
+            mref = sc.get("model_ref") if isinstance(sc.get("model_ref"), dict) else {}
+            if isinstance(mref.get("project_id"), str) and mref["project_id"] and mref["project_id"] != ev_pid:
+                _fail("evaluations", "scorecard model_ref project_id differs from evaluation",
+                      "CROSS_PROJECT_EVALUATION")
             try:
                 verify_scorecard_digest(sc)
             except Exception as exc:
                 _fail("evaluations", f"08A scorecard digest verification failed: {exc}",
                       "SCORECARD_DIGEST_MISMATCH")
         dd = dec.get("decision_digest")
-        if dd is not None:
-            expected_dd = digest({k: v for k, v in dec.items() if k != "decision_digest"})
-            if expected_dd != dd:
-                _fail("evaluations", "08A decision_digest mismatch (tampered decision)",
-                      "DECISION_DIGEST_MISMATCH")
+        if not isinstance(dd, str) or not _is_hex64(dd):
+            _fail("evaluations", "08A decision_digest is required (hex64)", "DECISION_DIGEST_MISSING")
+        expected_dd = digest({k: v for k, v in dec.items() if k != "decision_digest"})
+        if expected_dd != dd:
+            _fail("evaluations", "08A decision_digest mismatch (tampered decision)",
+                  "DECISION_DIGEST_MISMATCH")
+        dec_pid = dec.get("project_id")
+        if isinstance(dec_pid, str) and dec_pid and dec_pid != ev_pid:
+            _fail("evaluations", "decision inner project_id differs from evaluation",
+                  "CROSS_PROJECT_EVALUATION")
         sc_digs = [sc["scorecard_digest"] for sc in scs]
         outcome = str(dec.get("outcome") or "")
         adoption = str(dec.get("adoption") or "NOT_DETERMINED")
@@ -1111,11 +1242,12 @@ def _verify_and_normalize_evaluations(evaluations, project_id):
             if isinstance(dec.get(k), str):
                 model_hay.append(dec[k].lower())
         out.append({
-            "raw": ev, "evaluation_id": ev.get("evaluation_id"),
-            "decision_digest": dd or digest(dec), "decision": dec, "scorecards": scs,
+            "raw": ev, "project_id": ev_pid, "evaluation_id": ev.get("evaluation_id"),
+            "decision_digest": dd, "decision": dec, "scorecards": scs,
             "scorecard_digests": sc_digs, "outcome": outcome, "decision_action": dec.get("decision"),
             "adoption": adoption, "comparable": comparable, "polarity": epol,
-            "model_hay": model_hay, "reasons": _redact_text_list(dec.get("reasons") or dec.get("rationale") or []),
+            "model_hay": sorted(set(model_hay)),
+            "reasons": _redact_text_list(dec.get("reasons") or dec.get("rationale") or []),
         })
     return out
 
@@ -1126,7 +1258,9 @@ def _normalize_rejections(rejections, project_id, scope_digest):
         if not isinstance(r, dict):
             continue
         rpid = r.get("project_id")
-        if project_id is not None and rpid is not None and rpid != project_id:
+        if not isinstance(rpid, str) or not rpid.strip():
+            _fail("rejections", "rejection decision requires project_id", "REJECTION_PROJECT_MISSING")
+        if project_id is not None and rpid != project_id:
             _fail("rejections", "cross-project rejection decision", "CROSS_PROJECT_REJECTION")
         if r.get("decision", "REJECTED") != "REJECTED":
             continue
@@ -1158,7 +1292,7 @@ def _safe_param_defaults(mapping):
         return {}
     out = {}
     for k, v in mapping.items():
-        if not isinstance(k, str) or k in _CONTEXT_PARAM_KEYS or _key_category(k) is not None:
+        if not isinstance(k, str) or k == "seed" or _is_internal_param_key(k) or _key_category(k) is not None:
             continue
         if (type(v) in (int, float) and _is_finite_number(v)) or type(v) is bool or (
                 isinstance(v, str) and not _string_is_forbidden_value(v) and not _has_inline_secret(v)
@@ -1172,29 +1306,66 @@ def advise_from_objective_facts(
     plan_digests=None, run_experiences=None, evaluations=None, rejections=None,
     run_contexts=None, baseline_parameters=None, current_parameters=None, now=None,
     min_distinct_runs=MIN_DISTINCT_RUNS_DEFAULT, default_ttl_seconds=DEFAULT_TTL_SECONDS,
-    require_semantic_complete=False, llm_descriptor=None,
+    require_semantic_complete=False, llm_descriptor=None, include_evaluations=True,
+    chat_session_id=None, chat_intent=None,
 ):
-    """Pure `objective + facts -> Advice + refs` (deterministic for fixed `now`)."""
+    """Pure `objective + facts -> Advice + refs` with full-body `advice_digest`.
+
+    Rules (fail-closed):
+      - Objective model/language/direction/hardware/deployment hard-filter similarity by
+        default (explicit `filters` narrow further). Objective `domain` is also a default
+        filter; when no domain-exact match exists and no explicit `filters.domain` was
+        given, a loudly disclosed domain fallback may cite hard-target-compatible facts
+        from other domains (`domain_fallback_used=True` + reason code + uncertainty).
+        Explicit `filters.domain` is never relaxed.
+      - Only `freshness.state == "FRESH"` facts count as positive support (`UNKNOWN` or
+        `STALE` never promote). Without finite `now` nothing is FRESH -> nothing promotes.
+      - Promotion per `(task_id, parameter, value)` on >= `min_distinct_runs` distinct runs.
+        Value contradictions only block THAT value when fresh negative facts match task,
+        model, hardware, protocol and budget conditions. Unchanged values (`changes_current
+        == False`) are marked `UNCHANGED` in assessments, never active `SUGGESTED`.
+      - Rejections bind `(project_id, model, hardware, core objective)` and specific
+        `suggestion_key`/`suggestion_id`. Rejection never mutates facts or evidence refs.
+      - `advice_digest` is a full-body canonical digest (only `advice_digest` key excluded),
+        with integer-valued floats normalized to int for Python/JS round-trip stability.
+    """
     if not (type(min_distinct_runs) is int and min_distinct_runs >= 1):
         _fail("min_distinct_runs", "min_distinct_runs must be int >= 1", "INVALID_MIN_RUNS")
-    if type(require_semantic_complete) is not bool:
-        _fail("require_semantic_complete", "require_semantic_complete must be bool", "INVALID_FLAG")
+    if type(require_semantic_complete) is not bool or type(include_evaluations) is not bool:
+        _fail("flags", "require_semantic_complete/include_evaluations must be bool", "INVALID_FLAG")
 
     norm_obj = normalize_objective(objective, project_id=project_id)
     eff_pid = project_id or norm_obj.get("project_id")
     nf = normalize_advisor_filters(filters)
-    retr = retrieve_facts(
+
+    retr_strict = retrieve_facts(
         norm_obj, facts, project_id=eff_pid, filters=nf, scope=scope, plan_id=plan_id,
         plan_digests=plan_digests, run_contexts=run_contexts, now=now,
-        default_ttl_seconds=default_ttl_seconds,
+        default_ttl_seconds=default_ttl_seconds, relax_objective_domain=False,
+        apply_objective_defaults=True,
     )
+    domain_fallback = False
+    retr = retr_strict
+    if (retr_strict["matched_count"] == 0 and not nf.get("domain")
+            and isinstance(norm_obj.get("domain"), str) and norm_obj["domain"].strip()):
+        retr_fb = retrieve_facts(
+            norm_obj, facts, project_id=eff_pid, filters=nf, scope=scope, plan_id=plan_id,
+            plan_digests=plan_digests, run_contexts=run_contexts, now=now,
+            default_ttl_seconds=default_ttl_seconds, relax_objective_domain=True,
+            apply_objective_defaults=True,
+        )
+        if retr_fb["matched_count"] > 0:
+            retr = retr_fb
+            domain_fallback = True
+
     eff_pid = retr["project_id"]
     objective_digest = digest(norm_obj)
-    # Rejection scope binds to project + core objective identity (languages/directions/domain/deployment),
-    # so toggling quality_priorities or extra filters does not accidentally drop a user rejection.
+    eff_model = (nf.get("model") or norm_obj.get("model") or "")
+    eff_hw = (nf.get("hardware") or norm_obj.get("hardware") or "")
     objective_core = {
         "languages": list(norm_obj["languages"]), "directions": list(norm_obj["directions"]),
         "domain": norm_obj["domain"].strip().lower(), "deployment": norm_obj["deployment"].strip().lower(),
+        "model": eff_model.strip().lower(), "hardware": eff_hw.strip().lower(),
     }
     rejection_scope_digest = digest({"project_id": eff_pid, "objective_core_digest": digest(objective_core)})
 
@@ -1206,33 +1377,33 @@ def advise_from_objective_facts(
                   "CROSS_PROJECT_EVIDENCE")
         run_exps_valid.append(r.to_dict())
 
-    ev_norm_all = _verify_and_normalize_evaluations(evaluations, eff_pid)
+    ev_norm_all = _verify_and_normalize_evaluations(evaluations if include_evaluations else [], eff_pid)
     mfilter = nf.get("model") or norm_obj.get("model")
     ev_in = []
     for en in ev_norm_all:
-        if mfilter and en["model_hay"] and not any(mfilter.lower() in h for h in en["model_hay"]):
+        # Empty model_hay NEVER fails open when a model constraint is present.
+        if mfilter and not any(mfilter.lower() in h for h in en["model_hay"]):
             continue
         ev_in.append(en)
+    ev_in.sort(key=lambda en: en["decision_digest"])
     ev_in = ev_in[:50]
     pending_reviews = [
         {"evaluation_id": en["evaluation_id"], "decision_digest": en["decision_digest"],
-         "outcome": en["outcome"], "reason": "SEMANTIC_REVIEW_PENDING"}
+         "outcome": en["outcome"], "reason": "SEMANTIC_REVIEW_PENDING", "project_id": eff_pid}
         for en in ev_in if en["outcome"] == "PENDING_REVIEW"
     ]
     semantic_blocked = bool(require_semantic_complete and pending_reviews)
 
     items = retr["items"]
-    positive_fresh = [i for i in items if i["polarity"] == "POSITIVE" and not i["freshness"]["stale"]]
-    stale_pos_items = [i for i in items if i["polarity"] == "POSITIVE" and i["freshness"]["stale"]]
+    positive_fresh = [i for i in items if i["polarity"] == "POSITIVE" and i["freshness"]["state"] == "FRESH"]
+    stale_pos_items = [i for i in items if i["polarity"] == "POSITIVE" and i["freshness"]["state"] == "STALE"]
+    unknown_pos_items = [i for i in items if i["polarity"] == "POSITIVE" and i["freshness"]["state"] == "UNKNOWN"]
     negative_items = [i for i in items if i["polarity"] == "NEGATIVE" and not i["invalidated"]]
-    fresh_neg_items = [i for i in negative_items if not i["freshness"]["stale"]]
+    fresh_neg_items = [i for i in negative_items if i["freshness"]["state"] == "FRESH"]
 
-    no_similar = retr["matched_count"] == 0
-    keep_preset_base = True
-    # Baseline/preset defaults: explicit caller overrides win; otherwise fall back to
-    # observed plan parameters (never echo secrets/paths via _safe_param_defaults).
+    no_similar = (retr["matched_count"] == 0)
     plan_observed_defaults = {}
-    for it in reversed(retr["items"]):
+    for it in reversed(items):
         psec = (it.get("parameters") or {}).get("plan")
         if isinstance(psec, dict):
             plan_observed_defaults = {**_safe_param_defaults(psec), **plan_observed_defaults}
@@ -1241,51 +1412,86 @@ def advise_from_objective_facts(
 
     rj_keys, rj_ids, rj_records = _normalize_rejections(rejections, eff_pid, rejection_scope_digest)
 
+    task_param_pairs = sorted({
+        (i["task_id"], k) for i in positive_fresh for k in i["candidate_parameters"]
+        if _is_suggest_target_key(k)
+    })
+    tasks_for_param = {}
+    for tid, k in task_param_pairs:
+        tasks_for_param.setdefault(k, set()).add(tid)
+
+    def assess_key(tid, p):
+        return p if len(tasks_for_param.get(p, {tid})) <= 1 else f"{tid}.{p}"
+
     assessments = {}
     suggestions = []
     hypotheses = []
     contradictions = []
-    param_candidate_fields = sorted({k for i in positive_fresh for k in i["candidate_parameters"]})
-    reason_codes = []
+    used_assess_keys = set()
 
-    for p in param_candidate_fields:
-        pool = [i for i in positive_fresh if p in i["candidate_parameters"]]
+    for task_id, p in task_param_pairs:
+        akey = assess_key(task_id, p)
+        used_assess_keys.add(akey)
+        pool = [i for i in positive_fresh if i["task_id"] == task_id and p in i["candidate_parameters"]]
+        task_neg_all = [n for n in negative_items if n["task_id"] == task_id]
+        task_fresh_neg = [n for n in task_neg_all if n["freshness"]["state"] == "FRESH"]
         groups = {}
         for it in pool:
             vk = canonical(it["candidate_parameters"][p]).decode("utf-8")
             groups.setdefault(vk, []).append(it)
-        neg_by_val = {}
-        for ni in fresh_neg_items:
-            if p in ni["candidate_parameters"]:
-                nvk = canonical(ni["candidate_parameters"][p]).decode("utf-8")
-                neg_by_val.setdefault(nvk, []).append(ni)
-        field_ce = [_counterexample_item(ni, context_note="MATCHED_CONDITIONS_NEGATIVE")
-                    for ni in negative_items if p in ni["candidate_parameters"]]
-        # If negative items at matched conditions did not record p, still cite top negative context.
-        if not field_ce:
-            field_ce = [_counterexample_item(ni, context_note="MATCHED_POOL_NEGATIVE_CONTEXT")
-                        for ni in negative_items[:20]]
 
-        field_contradiction = False
+        cur_v = current_params.get(p, baseline_params.get(p))
+        preset_v = baseline_params.get(p, cur_v)
         disagree_values = []
+        candidate_recs = []
+        noop_pool = []
         any_partial_run_support = False
+        value_contradicted_count = 0
 
         for vk in sorted(groups.keys()):
-            supporters = groups[vk]
+            supporters = sorted(groups[vk], key=lambda x: (x["run_id"], x["fact_id"]))
             sup_runs = sorted({i["run_id"] for i in supporters})
             sample_v = supporters[0]["candidate_parameters"][p]
-            n_same = neg_by_val.get(vk, [])
+            pos_ref = supporters[0]
+
+            # Negative items for this parameter on same task, each honestly context-labeled.
+            rel_negs = [ni for ni in task_neg_all if p in ni["candidate_parameters"]]
+            if not rel_negs:
+                rel_negs = task_neg_all
+            ce_for_val = []
+            n_same = []
+            for ni in rel_negs[:30]:
+                cond_ok, mm_reasons = _same_condition_for(pos_ref, ni)
+                ni_has_p = p in ni["candidate_parameters"]
+                same_val = ni_has_p and (canonical(ni["candidate_parameters"][p]).decode("utf-8") == vk)
+                is_fresh_blocker = (cond_ok and same_val and ni in fresh_neg_items
+                                    and all(_same_condition_for(s, ni)[0] for s in supporters))
+                if cond_ok and same_val:
+                    ctx_note = "MATCHED_VALUE_AND_CONDITIONS"
+                elif cond_ok:
+                    ctx_note = "MATCHED_CONDITIONS_DIFFERENT_VALUE"
+                else:
+                    ctx_note = "DIFFERENT_CONDITION_RISK_CONTEXT"
+                ce_item = _counterexample_item(ni, context_note=ctx_note, mismatch_reasons=mm_reasons)
+                ce_item["parameter"] = p
+                ce_item["observed_value"] = ni["candidate_parameters"].get(p)
+                ce_item["blocks_same_value_support"] = bool(is_fresh_blocker)
+                ce_for_val.append(ce_item)
+                if is_fresh_blocker:
+                    n_same.append(ni)
+
             if n_same:
-                field_contradiction = True
+                value_contradicted_count += 1
                 contradictions.append({
-                    "parameter": p, "value": sample_v,
+                    "parameter": p, "task_id": task_id, "value": sample_v,
                     "reason": "POSITIVE_AND_NEGATIVE_SAME_CONDITION_VALUE",
                     "positive_fact_ids": sorted(i["fact_id"] for i in supporters),
-                    "negative_fact_ids": sorted(i["fact_id"] for i in n_same),
+                    "negative_fact_ids": sorted({i["fact_id"] for i in n_same}),
                     "positive_run_ids": sup_runs,
                     "negative_run_ids": sorted({i["run_id"] for i in n_same}),
                 })
-            skey = f"param:{p}={vk}"
+
+            skey = f"param:{task_id}:{p}={vk}"
             sid = digest({
                 "scope": R6_ADVICE_SCOPE, "advice_version": R6_ADVICE_VERSION,
                 "project_id": eff_pid, "rejection_scope_digest": rejection_scope_digest,
@@ -1296,88 +1502,152 @@ def advise_from_objective_facts(
                 "source_run_id": i["run_id"], "task_id": i["task_id"], "seed": i["candidate_parameters"].get("seed"),
                 "value": sample_v, "polarity": "positive", "hardware_label": i["hardware_label"],
                 "freshness_state": i["freshness"]["state"],
-            } for i in sorted(supporters, key=lambda x: (x["run_id"], x["fact_id"]))]
+            } for i in supporters]
 
-            cur_val = current_params.get(p, baseline_params.get(p))
-            rejected_hit = (skey in rj_keys) or (sid in rj_ids)
+            seeds = sorted({s["seed"] for s in sources if type(s.get("seed")) is int})
             rec = {
                 "suggestion_id": sid, "suggestion_key": skey, "kind": "PARAMETER_VALUE",
-                "field": p, "parameter": p, "value": sample_v, "suggested_value": sample_v,
-                "current_value": cur_val, "preset_value": baseline_params.get(p, cur_val),
-                "changes_current": (canonical(sample_v) != canonical(cur_val)),
-                "overrides": {p: sample_v},
+                "field": p, "parameter": p, "task_id": task_id, "scope_task": task_id,
+                "value": sample_v, "suggested_value": sample_v,
+                "current_value": cur_v, "preset_value": preset_v,
+                "changes_current": (canonical(sample_v) != canonical(cur_v)),
+                "overrides": {p: sample_v}, "task_overrides": {task_id: {p: sample_v}},
                 "distinct_run_count": len(sup_runs), "run_count": len(sup_runs),
                 "sample_count": len(supporters),
-                "seed_count": len({s["seed"] for s in sources if type(s.get("seed")) is int}),
-                "seeds": sorted({s["seed"] for s in sources if type(s.get("seed")) is int}),
+                "seed_count": len(seeds), "seeds": seeds,
                 "sources": sources, "source_run_ids": sup_runs,
-                "counterexamples": field_ce, "counterexample_count": len(field_ce),
+                "counterexamples": ce_for_val, "counterexample_count": len(ce_for_val),
+                "domain_fallback": domain_fallback,
             }
+            candidate_recs.append(rec)
 
-            if len(sup_runs) < min_distinct_runs and not n_same:
+            enough_runs = (len(sup_runs) >= min_distinct_runs)
+            clean_value = (enough_runs and not n_same and not semantic_blocked)
+            if clean_value and rec["changes_current"]:
+                disagree_values.append((rec, (skey in rj_keys) or (sid in rj_ids)))
+            elif clean_value and not rec["changes_current"]:
+                noop_pool.append(rec)
+
+            if (1 <= len(sup_runs) < min_distinct_runs) and not n_same:
                 any_partial_run_support = True
                 hypotheses.append({
-                    "kind": "PARAMETER_HYPOTHESIS", "stage": "HYPOTHESIS", "field": p,
-                    "parameter": p, "value": sample_v, "promoted": False, "suggested": False,
+                    "kind": "PARAMETER_HYPOTHESIS", "stage": "HYPOTHESIS", "field": p, "parameter": p,
+                    "task_id": task_id, "scope_task": task_id,
+                    "value": sample_v, "promoted": False, "suggested": False,
                     "distinct_run_count": len(sup_runs), "sample_count": len(supporters),
                     "run_count": len(sup_runs), "required_distinct_runs": min_distinct_runs,
-                    "reason_codes": ["INSUFFICIENT_INDEPENDENT_RUNS"],
+                    "reason_codes": ["INSUFFICIENT_INDEPENDENT_RUNS"] + (["OBJECTIVE_DOMAIN_FALLBACK"] if domain_fallback else []),
                     "reasons": [f"仅 {len(sup_runs)} 个独立运行正向观察（需 ≥{min_distinct_runs} 个），单次观察不直升推荐"],
                     "source_run_ids": sup_runs,
                     "fact_ids": sorted(i["fact_id"] for i in supporters),
                 })
 
-            if (len(sup_runs) >= min_distinct_runs and not n_same and not field_contradiction
-                    and not semantic_blocked):
-                disagree_values.append((rec, rejected_hit))
-
-        # Determine field-level suggestion outcome (conservative on conflict/disagreement).
         active_pool = [rec for rec, rj_hit in disagree_values if not rj_hit]
         rejected_pool = [rec for rec, rj_hit in disagree_values if rj_hit]
-        cur_v = current_params.get(p, baseline_params.get(p))
+        all_same_cond_ce = [ce for ce in (active_pool[0]["counterexamples"] if active_pool else [])
+                            if ce["context_match"].startswith("MATCHED_CONDITIONS")
+                            or ce["context_match"] == "MATCHED_VALUE_AND_CONDITIONS"]
+        cross_cond_ce = [ce for rec in active_pool for ce in rec["counterexamples"]
+                         if ce["context_match"] == "DIFFERENT_CONDITION_RISK_CONTEXT"]
+
         row = {
-            "field": p, "parameter": p, "state": "UNKNOWN", "value": cur_v,
-            "suggested_value": None, "current_value": cur_v, "preset_value": baseline_params.get(p, cur_v),
+            "field": p, "parameter": p, "task_id": task_id, "scope_task": task_id,
+            "state": "UNKNOWN", "value": cur_v, "suggested_value": None,
+            "current_value": cur_v, "preset_value": preset_v,
             "changes_current": False, "keep_preset": True,
             "distinct_run_count": max([0] + [len({i["run_id"] for i in groups[vk]}) for vk in groups]),
             "sample_count": sum(len(v) for v in groups.values()),
             "suggestion_id": None, "suggestion_key": None,
-            "sources": [], "counterexamples": field_ce, "counterexample_count": len(field_ce),
-            "rejected": False, "contradicted": field_contradiction, "reason_codes": [],
-            "explanation": "", "uncertainty": {"level": "UNKNOWN", "reasons": []},
+            "sources": [],
+            "counterexamples": (active_pool[0]["counterexamples"] if active_pool else
+                                (ce_for_val if groups else [])),
+            "counterexample_count": 0,
+            "rejected": False, "contradicted": (value_contradicted_count > 0),
+            "value_contradicted_count": value_contradicted_count,
+            "reason_codes": [], "explanation": "",
+            "uncertainty": {"level": "UNKNOWN", "reasons": []},
             "runnable": False, "training_authorized": False,
         }
+        row["counterexample_count"] = len(row["counterexamples"])
+
+        # Attach rejected records of suppressed values to report-level rejected_suggestions list.
+        # Rejection disclosure is independent of later evidence becoming contradictory: keep listing
+        # user-suppressed candidates from `pool` (deduped by suggestion_key), while active_pool/state
+        # safety gates above remain completely unchanged (still never SUGGESTED when contradicted).
+        rej_from_pool = list(rejected_pool)
+        seen_rej_sk = {rec["suggestion_key"] for rec in rej_from_pool}
+        for rec in candidate_recs:
+            suppressed_hit = (rec["suggestion_key"] in rj_keys) or (rec["suggestion_id"] in rj_ids)
+            if suppressed_hit and rec["suggestion_key"] not in seen_rej_sk:
+                seen_rej_sk.add(rec["suggestion_key"])
+                rej_from_pool.append(rec)
+        for rec in rej_from_pool:
+            rej_meta = next((r for r in rj_records if rec["suggestion_key"] in r["suppressed_keys"]
+                             or (r["suggestion_id"] and r["suggestion_id"] == rec["suggestion_id"])),
+                            rj_records[0] if rj_records else {})
+            row_rec = {
+                **rec, "state": "REJECTED", "stage": "REJECTED", "rejected": True,
+                "suggested_value": None, "value": rec["value"], "fallback_value": cur_v,
+                "kept_baseline_value": cur_v, "keep_preset": True,
+                "rejection_id": rej_meta.get("decision_id"),
+                "rejection_decision_digest": rej_meta.get("decision_digest"),
+                "rejection_reason": rej_meta.get("reason") or "",
+                "explanation": f"{p}={rec['value']} 建议已被用户拒绝，回退当前/基线 {cur_v} 并抑制自动再推荐。",
+            }
+            row.setdefault("_rejected_items", []).append(row_rec)
 
         if semantic_blocked and pool:
             row["reason_codes"] = ["EVALUATION_SEMANTIC_PENDING", "PRESET_RETAINED_UNKNOWN"]
             row["explanation"] = "08A 评测语义待审（PENDING_REVIEW），按严格语义门禁不给出参数建议，保留基线。"
             row["uncertainty"] = {"level": "UNKNOWN", "reasons": ["SEMANTIC_REVIEW_PENDING"]}
-        elif field_contradiction:
-            row["reason_codes"] = ["CONTRADICTED_EVIDENCE", "PRESET_RETAINED_UNKNOWN"]
-            row["explanation"] = f"{p} 在相同匹配条件下同时存在正向支持与负向反例（相反证据），不给出建议并保留基线。"
-            row["uncertainty"] = {"level": "HIGH", "reasons": ["CONTRADICTED_EVIDENCE"]}
         elif len(active_pool) == 1:
             rec = active_pool[0]
             ureasons = []
             ulevel = "LOW"
-            if field_ce:
-                ulevel = "HIGH"
+
+            def bump(lv):
+                nonlocal ulevel
+                order = {"LOW": 0, "MEDIUM": 1, "HIGH": 2}
+                if order[lv] > order[ulevel]:
+                    ulevel = lv
+
+            same_cond_other_ce = [c for c in rec["counterexamples"] if c["context_match"] == "MATCHED_CONDITIONS_DIFFERENT_VALUE"]
+            other_ce = [c for c in rec["counterexamples"] if c["context_match"] == "DIFFERENT_CONDITION_RISK_CONTEXT"]
+            if same_cond_other_ce:
+                bump("HIGH")
                 ureasons.append("NONPOSITIVE_LOCAL_COUNTEREXAMPLES_AT_SAME_CONDITIONS")
+            if other_ce:
+                bump("MEDIUM")
+                ureasons.append("COUNTEREXAMPLES_AT_DIFFERENT_HARDWARE_OR_CONDITION")
+            if value_contradicted_count:
+                bump("MEDIUM")
+                ureasons.append("ALTERNATIVE_VALUE_CONTRADICTED_EXCLUDED")
             if rec["seed_count"] < 2:
-                ulevel = "MEDIUM" if ulevel == "LOW" else ulevel
+                bump("MEDIUM")
                 ureasons.append("SINGLE_SEED_SUPPORT")
+            if domain_fallback:
+                bump("MEDIUM")
+                ureasons.append("OBJECTIVE_DOMAIN_FALLBACK")
+            codes = ["MULTI_RUN_POSITIVE_VERIFIED"]
+            if rejected_pool:
+                codes.append("SOME_VALUES_REJECTED_BY_USER")
+            if value_contradicted_count:
+                codes.append("ALTERNATIVE_VALUE_CONTRADICTED_EXCLUDED")
+            explanation = (
+                f"任务 {task_id} 的 {p}={rec['value']} 由 {rec['distinct_run_count']} 个独立运行、"
+                f"{rec['sample_count']} 条 FRESH 硬件快照上的正向质量 Fact 复验支持，匹配当前目标与过滤条件；"
+                "仍需人工确认与新预检，不自动执行、不等于模型采纳。"
+            )
+            if domain_fallback:
+                explanation += " 注意：本次检索使用了明示的目标领域降级（domain_fallback），跨领域差异须人工核对。"
             row.update({
-                "state": "SUGGESTED", "value": rec["value"], "suggested_value": rec["value"],
-                "changes_current": rec["changes_current"], "keep_preset": False,
+                "state": "SUGGESTED", "value": cur_v, "suggested_value": rec["value"],
+                "changes_current": True, "keep_preset": False,
                 "suggestion_id": rec["suggestion_id"], "suggestion_key": rec["suggestion_key"],
                 "sources": rec["sources"], "distinct_run_count": rec["distinct_run_count"],
                 "sample_count": rec["sample_count"],
-                "reason_codes": ["MULTI_RUN_POSITIVE_VERIFIED"],
-                "explanation": (
-                    f"{p}={rec['value']} 由 {rec['distinct_run_count']} 个独立运行、{rec['sample_count']} 条"
-                    "新鲜硬件上的正向质量 Fact 复验支持，匹配当前过滤条件；仍需人工确认与新预检，"
-                    "不自动执行、不等于模型采纳。"
-                ),
+                "counterexamples": rec["counterexamples"], "counterexample_count": rec["counterexample_count"],
+                "reason_codes": codes, "explanation": explanation,
                 "uncertainty": {"level": ulevel, "reasons": ureasons},
             })
             s_out = {**rec, "stage": "RECOMMENDATION", "state": "SUGGESTED",
@@ -1387,122 +1657,123 @@ def advise_from_objective_facts(
                      "requires_fresh_preflight": True,
                      "uncertainty": row["uncertainty"], "explanation": row["explanation"]}
             suggestions.append(s_out)
-            if rejected_pool:
-                # Some other value for same field was rejected; record those rejections too.
-                row["reason_codes"] = row["reason_codes"] + ["OTHER_VALUE_REJECTED_BY_USER"]
         elif len(active_pool) > 1:
             row["reason_codes"] = ["PARAMETER_VALUE_DISAGREEMENT", "PRESET_RETAINED_UNKNOWN"]
-            row["explanation"] = f"{p} 有多个取值各自获得 ≥{min_distinct_runs} 个独立运行支持，存在分歧，不自动择值。"
+            row["explanation"] = f"{p}（任务 {task_id}）有多个取值各自获得 ≥{min_distinct_runs} 个独立运行支持，存在分歧，不自动择值。"
             row["uncertainty"] = {"level": "HIGH", "reasons": ["PARAMETER_VALUE_DISAGREEMENT"]}
             for rec in active_pool:
                 hypotheses.append({
                     "kind": "PARAMETER_HYPOTHESIS", "stage": "HYPOTHESIS", "field": p, "parameter": p,
+                    "task_id": task_id, "scope_task": task_id,
                     "value": rec["value"], "promoted": False, "suggested": False,
                     "distinct_run_count": rec["distinct_run_count"], "sample_count": rec["sample_count"],
                     "run_count": rec["run_count"], "reason_codes": ["PARAMETER_VALUE_DISAGREEMENT"],
                     "source_run_ids": rec["source_run_ids"], "fact_ids": [s["fact_id"] for s in rec["sources"]],
                 })
         else:
-            # No active non-rejected promoted pool.
-            codes = []
-            if rejected_pool:
-                row["rejected"] = True
-                codes.append("SUGGESTION_REJECTED_BY_USER")
-                for rec in rejected_pool:
-                    rej_meta = next((r for r in rj_records if rec["suggestion_key"] in r["suppressed_keys"]
-                                     or (r["suggestion_id"] and r["suggestion_id"] == rec["suggestion_id"])),
-                                    rj_records[0] if rj_records else {})
-                    row_rec = {
-                        **rec, "state": "REJECTED", "stage": "REJECTED", "rejected": True,
-                        "suggested_value": None, "value": rec["value"], "fallback_value": cur_v,
-                        "kept_baseline_value": cur_v, "keep_preset": True,
-                        "rejection_id": rej_meta.get("decision_id"),
-                        "rejection_decision_digest": rej_meta.get("decision_digest"),
-                        "rejection_reason": rej_meta.get("reason") or "",
-                        "explanation": f"{p}={rec['value']} 建议已被用户拒绝，回退保留基线/预设并抑制自动再推荐。",
-                    }
-                    row.setdefault("_rejected_items", []).append(row_rec)
-            if any_partial_run_support and pool:
-                codes.append("INSUFFICIENT_INDEPENDENT_RUNS")
-            if pool and not any_partial_run_support and not rejected_pool and not field_contradiction:
-                codes.append("INSUFFICIENT_INDEPENDENT_RUNS")
-            if not pool:
-                codes.append("NO_FRESH_POSITIVE_SUPPORT")
-            codes.append("PRESET_RETAINED_UNKNOWN")
-            row["reason_codes"] = codes
-            if row["rejected"]:
-                row["explanation"] = f"{p} 的建议已被用户拒绝，保留现有基线/预设（事实与正反证据仍保留引用）。"
-            elif any_partial_run_support:
-                row["explanation"] = f"{p} 仅有单次观察或独立运行复验不足（<{min_distinct_runs} 个独立运行），不直升推荐，保留基线。"
-            elif not pool:
-                row["explanation"] = f"{p} 没有新鲜硬件上的正向质量 Fact 支持（可能缺失、未知或硬件快照过期），保留基线。"
-            row["uncertainty"] = {"level": "UNKNOWN", "reasons": list(codes)}
-        assessments[p] = row
+            if noop_pool and not rejected_pool:
+                row["state"] = "UNCHANGED"
+                row["reason_codes"] = ["VALUE_ALREADY_CURRENT", "NO_CHANGE_SUGGESTION_SUPPRESSED"]
+                row["suggested_value"] = noop_pool[0]["value"]
+                row["changes_current"] = False
+                row["explanation"] = (
+                    f"{p}（任务 {task_id}）的正向支持取值 {noop_pool[0]['value']} 与当前值 {cur_v} 相同"
+                    "（changes_current=false），不生成激活变更建议，保留当前/基线。"
+                )
+                row["uncertainty"] = {"level": "LOW", "reasons": ["VALUE_ALREADY_CURRENT"]}
+            else:
+                codes = []
+                if rejected_pool:
+                    row["rejected"] = True
+                    codes.append("SUGGESTION_REJECTED_BY_USER")
+                if any_partial_run_support and pool:
+                    codes.append("INSUFFICIENT_INDEPENDENT_RUNS")
+                if pool and not any_partial_run_support and not rejected_pool and value_contradicted_count:
+                    codes.append("CONTRADICTED_EVIDENCE")
+                if not pool:
+                    codes.append("NO_FRESH_POSITIVE_SUPPORT")
+                codes.append("PRESET_RETAINED_UNKNOWN")
+                row["reason_codes"] = codes
+                if row["rejected"]:
+                    row["explanation"] = f"{p}（任务 {task_id}）的建议已被用户拒绝，回退当前/基线 {cur_v}（事实与正反证据仍保留引用）。"
+                elif value_contradicted_count and not rejected_pool:
+                    row["explanation"] = f"{p}（任务 {task_id}）候选取值在同条件下存在相反证据冲突，不给出建议并保留当前/基线 {cur_v}。"
+                elif any_partial_run_support:
+                    row["explanation"] = f"{p}（任务 {task_id}）仅有单次观察或独立运行复验不足（<{min_distinct_runs} 个独立运行），不直升推荐，保留当前/基线 {cur_v}。"
+                else:
+                    row["explanation"] = f"{p}（任务 {task_id}）没有 FRESH 硬件快照上的正向质量 Fact 支持（可能缺失、未知或快照过期），保留当前/基线 {cur_v}。"
+                row["uncertainty"] = {"level": "UNKNOWN", "reasons": list(codes)}
+        assessments[akey] = row
 
     rejected_suggestions = []
-    for p, a in assessments.items():
+    for a in assessments.values():
         for item in a.pop("_rejected_items", []):
             rejected_suggestions.append(item)
-    suggestions.sort(key=lambda s: s["field"])
-    rejected_suggestions.sort(key=lambda s: s["field"])
-    hypotheses.sort(key=lambda h: (h.get("field") or "", canonical(h.get("value")).decode("utf-8")))
-    assessments_out = {}
-    for k in sorted(assessments.keys()):
-        assessments_out[k] = assessments[k]
+    suggestions.sort(key=lambda s: (s["field"], s.get("task_id") or ""))
+    rejected_suggestions.sort(key=lambda s: (s["field"], s.get("task_id") or ""))
+    hypotheses.sort(key=lambda h: (h.get("field") or "", h.get("task_id") or "",
+                                   canonical(h.get("value")).decode("utf-8")))
+    assessments_out = {k: assessments[k] for k in sorted(assessments.keys())}
+    contradictions.sort(key=lambda c: (c["parameter"], c.get("task_id") or "",
+                                       canonical(c["value"]).decode("utf-8")))
 
-    # Aggregate report state & reason codes.
     all_rcodes = []
+    if contradictions:
+        all_rcodes.append("CONTRADICTED_EVIDENCE")
+    if stale_pos_items:
+        all_rcodes.append("STALE_HARDWARE_EXCLUDED")
+    if unknown_pos_items:
+        all_rcodes.append("HARDWARE_FRESHNESS_UNKNOWN_EXCLUDED")
+    if any(a["rejected"] for a in assessments_out.values()):
+        all_rcodes.append("SUGGESTION_REJECTED_BY_USER")
+    if domain_fallback:
+        all_rcodes.append("OBJECTIVE_DOMAIN_FALLBACK")
+    if hypotheses and any(h.get("stage") == "HYPOTHESIS" and "INSUFFICIENT_INDEPENDENT_RUNS" in h["reason_codes"]
+                          for h in hypotheses):
+        all_rcodes.append("INSUFFICIENT_INDEPENDENT_RUNS")
+    if semantic_blocked:
+        all_rcodes.append("EVALUATION_SEMANTIC_PENDING")
+    if negative_items:
+        all_rcodes.append("COUNTEREXAMPLES_CITED")
+
+    keep_preset = not bool(suggestions)
     if no_similar:
         state = "NO_SIMILAR_EVIDENCE"
-        keep_preset = True
         reason_codes = ["NO_SIMILAR_EXPERIENCE", "PRESET_RETAINED_UNKNOWN"]
-        notice = ("无相似经验（明示无相似项）：在当前模型/语言/领域/硬件/部署过滤条件与查看范围内没有可引用的"
-                  "相似事实或经验，未编造建议或假设，已保留现有基线/预设。可放宽过滤条件或切换计划内/全局查看。")
+        notice = ("无相似经验（明示无相似项）：在当前模型/语言/领域/硬件/部署目标约束与过滤条件下没有可引用的"
+                  "兼容相似事实或经验，未编造建议或假设，已保留现有基线/预设。可显式调整过滤条件或切换计划内/全局查看。")
+    elif suggestions:
+        state = "SUGGESTED"
+        reason_codes = _ordered_unique(["MULTI_RUN_POSITIVE_VERIFIED"] + all_rcodes)
+        notice = (f"检索到 {len(positive_fresh)} 条 FRESH 硬件快照上的正向事实；部分参数由 ≥{min_distinct_runs} 个独立运行复验支持"
+                  "形成建议（已引用正例与反例来源）。")
+        if domain_fallback:
+            notice += " 本次使用了明示的目标领域降级（domain_fallback）：目标领域无精确匹配，已降级到同模型/语言/部署兼容的其他领域事实，须人工核对领域差异。"
+        notice += "建议可拒绝、可追溯，应用须显式确认与新预检；不自动执行、不授予训练或模型采纳权限。"
     else:
-        if any(a["contradicted"] for a in assessments_out.values()):
-            all_rcodes.append("CONTRADICTED_EVIDENCE")
+        state = "UNKNOWN"
+        reason_codes = _ordered_unique(all_rcodes + ["PRESET_RETAINED_UNKNOWN"])
+        parts = []
+        if contradictions:
+            parts.append("部分候选取值存在同条件相反证据冲突，冲突取值保留基线")
         if stale_pos_items:
-            all_rcodes.append("STALE_HARDWARE_EXCLUDED")
-        if any(a["rejected"] for a in assessments_out.values()):
-            all_rcodes.append("SUGGESTION_REJECTED_BY_USER")
-        if hypotheses and any(h["stage"] == "HYPOTHESIS" and "INSUFFICIENT_INDEPENDENT_RUNS" in h["reason_codes"]
-                              for h in hypotheses):
-            all_rcodes.append("INSUFFICIENT_INDEPENDENT_RUNS")
+            parts.append(f"有 {len(stale_pos_items)} 条正向事实的硬件快照已过期（stale），不作正向支持")
+        if unknown_pos_items:
+            parts.append(f"有 {len(unknown_pos_items)} 条正向事实的硬件新鲜度未知（UNKNOWN/无快照），不作正向支持")
+        if rejected_suggestions:
+            parts.append(f"{len(rejected_suggestions)} 项建议已被用户拒绝并抑制（原事实与正反证据未删改）")
+        if any(a["state"] == "UNCHANGED" for a in assessments_out.values()):
+            parts.append("部分候选取值与当前值相同（changes_current=false），不生成变更建议")
+        if any(h.get("stage") == "HYPOTHESIS" for h in hypotheses):
+            parts.append("仅有单次观察或独立运行复验不足（单次观察不直升推荐），候选仅列为假设")
         if semantic_blocked:
-            all_rcodes.append("EVALUATION_SEMANTIC_PENDING")
-        if len(negative_items) > 0 and not any(a["contradicted"] for a in assessments_out.values()):
-            all_rcodes.append("COUNTEREXAMPLES_CITED")
+            parts.append("08A 语义评测待审（PENDING_REVIEW），严格门禁下不采纳")
+        if domain_fallback:
+            parts.append("使用了明示的领域降级引用（目标领域无精确匹配）")
+        if not parts:
+            parts.append("缺少满足条件的 FRESH 可比正向质量证据（未知不补零、SUCCEEDED 不推断质量收益）")
+        notice = "；".join(parts) + "。已保留当前/基线或预设，未执行任何训练或计划。"
 
-        if suggestions:
-            state = "SUGGESTED"
-            keep_preset = False
-            reason_codes = ["MULTI_RUN_POSITIVE_VERIFIED"] + _ordered_unique(all_rcodes)
-            notice = (f"检索到 {len(positive_fresh)} 条新鲜硬件正向事实；部分参数由 ≥{min_distinct_runs} 个独立运行复验支持"
-                      "形成建议（已引用正例与反例来源）。建议可拒绝、可追溯，应用须显式确认与新预检；"
-                      "不自动执行、不授予训练或模型采纳权限。")
-        else:
-            state = "UNKNOWN"
-            keep_preset = True
-            reason_codes = _ordered_unique(all_rcodes + ["PRESET_RETAINED_UNKNOWN"])
-            parts = []
-            if contradictions:
-                parts.append("存在相反证据（同一取值下既有正向观察又有负向结果），冲突项保留基线")
-            if stale_pos_items:
-                parts.append(f"有 {len(stale_pos_items)} 条正向事实的硬件环境快照已过期（stale），不作为当前硬件正向支持")
-            if rejected_suggestions:
-                parts.append(f"{len(rejected_suggestions)} 项建议已被用户拒绝并抑制（原事实与正反证据未删改）")
-            if any(h.get("stage") == "HYPOTHESIS" for h in hypotheses):
-                parts.append("仅有单次观察或独立运行复验不足（单次观察不直升推荐），候选仅列为假设")
-            if semantic_blocked:
-                parts.append("08A 语义评测待审（PENDING_REVIEW），严格门禁下不采纳")
-            if not parts:
-                parts.append("缺少满足条件的可比正向质量证据（未知不补零、SUCCEEDED 不推断质量收益）")
-            notice = "；".join(parts) + "。已保留现有基线/预设，未执行任何训练或计划。"
-
-    # Baseline parameters exposed cleanly.
-    baseline_out = dict(current_params)
-
-    # Unified evidence refs (facts, run experiences, scorecards, decisions).
     refs, positive_refs, negative_refs = [], [], []
     seen_ref = set()
 
@@ -1515,40 +1786,38 @@ def advise_from_objective_facts(
         if bucket is not None:
             bucket.append(r)
 
-    fresh_pos_ids = {i["fact_id"] for i in positive_fresh}
-    all_pos_ids = {i["fact_id"] for i in positive_fresh + stale_pos_items}
+    support_fids = {s["fact_id"] for sug in suggestions for s in sug["sources"]}
+    stale_ids = {i["fact_id"] for i in stale_pos_items}
+    unk_ids = {i["fact_id"] for i in unknown_pos_items}
     for i in items:
-        if i["fact_id"] in fresh_pos_ids:
-            role = ("SUPPORT" if any(i["fact_id"] in {s["fact_id"] for s in sug["sources"]}
-                                     for sug in suggestions) else "POSITIVE_OBSERVATION")
-            r = _fact_citation(i, role=role, polarity="positive", usable=True, reason="FRESH_POSITIVE_FACT")
+        if i["fact_id"] in {x["fact_id"] for x in positive_fresh}:
+            r = _fact_citation(i, role=("SUPPORT" if i["fact_id"] in support_fids else "POSITIVE_OBSERVATION"),
+                               polarity="positive", usable=True, reason="FRESH_POSITIVE_FACT")
             push_ref(r, positive_refs)
-        elif i["fact_id"] in {x["fact_id"] for x in stale_pos_items}:
-            r = _fact_citation(i, role="STALE_HARDWARE_CONTEXT", polarity="context", usable=False,
-                               reason="STALE_HARDWARE_SNAPSHOT")
-            push_ref(r)
+        elif i["fact_id"] in stale_ids:
+            push_ref(_fact_citation(i, role="STALE_HARDWARE_CONTEXT", polarity="context", usable=False,
+                                    reason="STALE_HARDWARE_SNAPSHOT"))
+        elif i["fact_id"] in unk_ids:
+            push_ref(_fact_citation(i, role="UNKNOWN_HARDWARE_CONTEXT", polarity="context", usable=False,
+                                    reason="HARDWARE_FRESHNESS_UNKNOWN"))
         elif i["polarity"] == "NEGATIVE":
             r = _fact_citation(i, role="COUNTEREXAMPLE", polarity="negative", usable=False,
                                reason=i["polarity_kind"])
             push_ref(r, negative_refs)
         else:
-            r = _fact_citation(i, role="NEUTRAL_OBSERVATION", polarity="context", usable=False,
-                               reason=i["polarity_kind"])
-            push_ref(r)
+            push_ref(_fact_citation(i, role="NEUTRAL_OBSERVATION", polarity="context", usable=False,
+                                    reason=i["polarity_kind"]))
 
-    # Include fact refs for negative/polarity-matched run_experiences linked by run_id.
     cited_run_ids = {r["run_id"] for r in refs if r.get("run_id")}
     rx_refs_count = 0
     for rx in sorted(run_exps_valid, key=lambda x: (x.get("recorded_at") or 0, x["experience_id"])):
         if eff_pid is not None and rx.get("project_id") != eff_pid:
             continue
-        if rx["run_id"] not in cited_run_ids:
+        if rx["run_id"] not in cited_run_ids or rx_refs_count >= 50:
             continue
-        if rx_refs_count >= 50:
-            break
         push_ref({
             "kind": "run_experience", "id": rx["experience_id"], "experience_id": rx["experience_id"],
-            "digest": rx["experience_digest"], "run_id": rx["run_id"],
+            "digest": rx["experience_digest"], "project_id": rx["project_id"], "run_id": rx["run_id"],
             "polarity": "context", "role": "RUN_TERMINAL_EXPERIENCE", "usable_for_support": False,
             "reason": f"RUN_{rx['outcome']}_FACTUAL_CORE",
         })
@@ -1557,68 +1826,66 @@ def advise_from_objective_facts(
     evaluation_counterexamples = []
     sc_ce_digests = set()
     for en in ev_in:
-        dec = en["decision"]
         pol = en["polarity"]
         for sc in en["scorecards"]:
             push_ref({
                 "kind": "scorecard", "id": sc["scorecard_digest"], "digest": sc["scorecard_digest"],
-                "scorecard_digest": sc["scorecard_digest"], "evaluation_id": en["evaluation_id"],
+                "scorecard_digest": sc["scorecard_digest"], "project_id": eff_pid,
+                "evaluation_id": en["evaluation_id"],
                 "decision_digest": en["decision_digest"], "outcome": en["outcome"],
-                "polarity": pol, "usable_for_support": False, "adoption": "NOT_DETERMINED",
+                "polarity": pol, "usable_for_support": False, "adoption": en["adoption"],
                 "role": "08A_SCORECARD_VERIFIED",
             })
         push_ref({
             "kind": "decision", "id": en["decision_digest"], "digest": en["decision_digest"],
-            "decision_digest": en["decision_digest"], "evaluation_id": en["evaluation_id"],
+            "decision_digest": en["decision_digest"], "project_id": eff_pid,
+            "evaluation_id": en["evaluation_id"],
             "outcome": en["outcome"], "decision": en["decision_action"],
-            "polarity": pol, "usable_for_support": False, "adoption": "NOT_DETERMINED",
+            "polarity": pol, "usable_for_support": False, "adoption": en["adoption"],
             "role": "08A_DECISION_VERIFIED",
         })
-        if pol == "negative":
-            ce = {
+        if pol == "negative" and en["decision_digest"] not in sc_ce_digests:
+            sc_ce_digests.add(en["decision_digest"])
+            evaluation_counterexamples.append({
                 "evidence_kind": "SCORECARD_DECISION", "kind": "SCORECARD_DECISION",
-                "evaluation_id": en["evaluation_id"], "decision_digest": en["decision_digest"],
+                "project_id": eff_pid, "evaluation_id": en["evaluation_id"],
+                "decision_digest": en["decision_digest"],
                 "outcome": en["outcome"], "decision": en["decision_action"],
                 "scorecard_digests": list(en["scorecard_digests"]),
-                "reasons": en["reasons"] or [en["outcome"]], "adoption": "NOT_DETERMINED",
+                "reasons": en["reasons"] or [en["outcome"]], "adoption": en["adoption"],
                 "context_match": "PROJECT_AND_MODEL_FILTER_MATCH",
-            }
-            if en["decision_digest"] not in sc_ce_digests:
-                sc_ce_digests.add(en["decision_digest"])
-                evaluation_counterexamples.append(ce)
+            })
 
     all_counterexamples = (
-        [_counterexample_item(i, context_note="MATCHED_FILTERS_NEGATIVE") for i in negative_items[:50]]
+        [_counterexample_item(i, context_note="MATCHED_SCOPE_AND_FILTERS_NEGATIVE") for i in negative_items[:50]]
         + evaluation_counterexamples
     )
     positive_examples = [
         {
             "fact_id": i["fact_id"], "fact_digest": i["fact_digest"], "run_id": i["run_id"],
-            "task_id": i["task_id"], "polarity": "positive", "quality_status": i["quality_status"],
-            "quality_outcome": i["quality_outcome"], "candidate_parameters": _jcopy(i["candidate_parameters"]),
-            "hardware_label": i["hardware_label"], "plan_digest": i["plan_digest"], "plan_id": i["plan_id"],
+            "project_id": i["project_id"], "task_id": i["task_id"], "polarity": "positive",
+            "quality_status": i["quality_status"], "quality_outcome": i["quality_outcome"],
+            "candidate_parameters": _jcopy(i["candidate_parameters"]),
+            "hardware_label": i["hardware_label"], "freshness_state": i["freshness"]["state"],
+            "plan_digest": i["plan_digest"], "plan_id": i["plan_id"],
         }
         for i in positive_fresh[:50]
     ]
 
-    # Verified ChatStore-compatible RevisionRefs (exact 5 keys, deduped, max 32).
-    rev_refs = []
-    seen_rref = set()
+    # Deterministic RevisionRef shape candidates (order-independent, sorted before [:32]).
+    rref_map = {}
 
     def try_rref(raw):
-        if not isinstance(raw, dict) or len(rev_refs) >= 32:
+        if not isinstance(raw, dict):
             return
         item = {k: raw.get(k) for k in ("project_id", "kind", "id", "revision", "digest")}
         if not is_valid_chat_ref(item, eff_pid if eff_pid is not None else item.get("project_id")):
             return
         key = (item["kind"], item["id"], item["revision"], item["digest"])
-        if key in seen_rref:
-            return
-        seen_rref.add(key)
-        rev_refs.append(item)
+        rref_map[key] = item
 
-    # Objective ref if provided in run_contexts.
-    for rc in (run_contexts or {}).values() if isinstance(run_contexts, dict) else []:
+    for rc_key in sorted((run_contexts or {}).keys()) if isinstance(run_contexts, dict) else []:
+        rc = run_contexts[rc_key]
         if isinstance(rc, dict) and isinstance(rc.get("revision_refs"), list):
             for rr in rc["revision_refs"]:
                 try_rref(rr)
@@ -1628,37 +1895,43 @@ def advise_from_objective_facts(
         if isinstance(tid, str) and isinstance(tdg, str) and type(trev) is int and trev >= 1 and eff_pid:
             try_rref({"project_id": eff_pid, "kind": "template", "id": tid,
                       "revision": trev, "digest": tdg})
+    rev_refs = [rref_map[k] for k in sorted(rref_map.keys())][:32]
 
     llm = dict(llm_descriptor) if isinstance(llm_descriptor, dict) else _default_llm_descriptor()
     llm.setdefault("real_llm", "NOT_RUN")
     llm.setdefault("mode", "DETERMINISTIC_OFFLINE")
 
     uncertainty_level = "LOW" if suggestions else "UNKNOWN"
-    if suggestions and (len(negative_items) > 0 or len(evaluation_counterexamples) > 0):
+    if suggestions and (negative_items or evaluation_counterexamples or domain_fallback):
         uncertainty_level = "MEDIUM"
-    if suggestions and contradictions:
+    if suggestions and any(s["uncertainty"].get("level") == "HIGH" for s in suggestions):
         uncertainty_level = "HIGH"
-    u_reasons = []
-    if not suggestions:
-        u_reasons = list(reason_codes)
-    elif negative_items or evaluation_counterexamples:
-        u_reasons.append("COUNTEREXAMPLES_PRESENT_REVIEW_REQUIRED")
+    u_reasons = (list(reason_codes) if not suggestions else
+                 _ordered_unique([r for s in suggestions for r in s["uncertainty"].get("reasons", [])]))
     u_reasons.append("HUMAN_CONFIRMATION_AND_FRESH_PREFLIGHT_REQUIRED")
 
     body = {
         "scope": R6_ADVICE_SCOPE, "advice_version": R6_ADVICE_VERSION,
         "project_id": eff_pid, "objective": _jcopy(norm_obj), "objective_digest": objective_digest,
         "filters": _jcopy(nf), "view_scope": scope, "plan_id": plan_id,
+        "objective_constraints": {**_jcopy(retr.get("objective_filters") or {}),
+                                  "domain_fallback_used": domain_fallback},
+        "domain_fallback_used": domain_fallback,
         "rejection_scope_digest": rejection_scope_digest,
         "evaluated_at": now if _is_finite_number(now) else None,
         "min_distinct_runs": min_distinct_runs, "require_semantic_complete": require_semantic_complete,
+        "include_evaluations": bool(include_evaluations),
+        "baseline_parameters_input": _jcopy(baseline_parameters) if baseline_parameters is not None else None,
+        "current_parameters_input": _jcopy(current_parameters) if current_parameters is not None else None,
+        "chat_session_id": chat_session_id, "chat_intent": chat_intent,
         "state": state, "status": state, "no_similar_experience": no_similar,
         "similar_count": retr["similar_count"], "keep_preset": keep_preset,
         "suggestions": _jcopy(suggestions), "hypotheses": _jcopy(hypotheses),
         "parameter_assessments": _jcopy(assessments_out),
         "unknown_parameters": sorted([k for k, a in assessments_out.items() if a["state"] == "UNKNOWN"]),
-        "baseline": {"parameters": _jcopy(baseline_out), "keep_preset": keep_preset},
-        "current_parameters": _jcopy(baseline_out),
+        "unchanged_parameters": sorted([k for k, a in assessments_out.items() if a["state"] == "UNCHANGED"]),
+        "baseline": {"parameters": _jcopy(baseline_params), "keep_preset": keep_preset},
+        "current_parameters": _jcopy(current_params),
         "positive_examples": _jcopy(positive_examples),
         "counterexamples": _jcopy(all_counterexamples),
         "positive_refs": _jcopy(positive_refs), "negative_refs": _jcopy(negative_refs),
@@ -1670,21 +1943,30 @@ def advise_from_objective_facts(
             "freshness": _jcopy(i["freshness"]), "reason": "STALE_HARDWARE_SNAPSHOT",
             "usable_for_support": False,
         } for i in stale_pos_items[:50]]),
+        "unknown_hardware": _jcopy([{
+            "fact_id": i["fact_id"], "run_id": i["run_id"], "task_id": i["task_id"],
+            "hardware_label": i["hardware_label"], "freshness": _jcopy(i["freshness"]),
+            "reason": "HARDWARE_FRESHNESS_UNKNOWN", "usable_for_support": False,
+        } for i in unknown_pos_items[:50]]),
         "rejected_suggestions": _jcopy(rejected_suggestions),
         "rejections_applied_count": len(rj_records),
         "pending_reviews": _jcopy(pending_reviews),
         "evaluations_considered": len(ev_in),
+        "run_contexts_considered_count": len({i["run_id"] for i in items}),
         "retrieval_summary": {
             "view_scope": scope, "plan_id": plan_id, "scanned_fact_count": retr["scanned_fact_count"],
             "in_scope_fact_count": retr["in_scope_fact_count"], "matched_count": retr["matched_count"],
             "excluded_count": retr["excluded_count"],
             "exclusion_reason_counts": _jcopy(retr["exclusion_reason_counts"]),
+            "objective_exclusion_reason_counts": _jcopy(retr.get("objective_exclusion_reason_counts") or {}),
             "stale_matched_count": retr["stale_matched_count"],
+            "domain_fallback_used": domain_fallback,
         },
         "filter_summary": {
             "input_fact_count": retr["scanned_fact_count"], "matched_count": retr["matched_count"],
             "positive_fresh_count": len(positive_fresh), "negative_count": len(negative_items),
             "stale_positive_excluded_count": len(stale_pos_items),
+            "unknown_hardware_positive_excluded_count": len(unknown_pos_items),
             "no_similar_experience": no_similar,
         },
         "llm": _jcopy(llm), "real_llm": "NOT_RUN",
@@ -1693,10 +1975,7 @@ def advise_from_objective_facts(
         "adoption_policy": "HUMAN_DECISION_ONLY",
         **_advice_safety(),
     }
-    body = _jcopy(body)
-    # L2 canonical digest rule: exclude wall evaluation timestamp `evaluated_at` and
-    # instantaneous `age_seconds` from content identity (same rule as 08A excluding wall
-    # timings from scorecard_digest). Semantic freshness verdicts ARE hashed.
+    body = _jcopy(_canon_numbers(body))
     return {**body, "advice_digest": _advice_digest_of(body)}
 
 
@@ -1710,7 +1989,7 @@ def _ordered_unique(items):
 
 
 def verify_advice_digest(advice):
-    """Verify canonical `advice_digest` (wall `evaluated_at`/`age_seconds` excluded per L2)."""
+    """Verify full-body canonical `advice_digest` (only `advice_digest` key excluded)."""
     try:
         if not isinstance(advice, dict) or advice.get("scope") != R6_ADVICE_SCOPE:
             return False
@@ -2048,8 +2327,20 @@ def build_template_draft_from_run(run, *, project_id=None, template_id=None, tit
             e["path"] = f"nodes.{bid}.parameters." + entry["path"]
             node_removed_entries.append(e)
         unbound_param_names.update(rp_res["unbound_fields"])
+        # Concrete model/protocol/digest bindings must not be hardcoded into template nodes;
+        # they are listed as unbound fields to bind at plan time.
+        _CONCRETE_BIND_KEYS = {"model_id", "base_model_id", "model_digest", "protocol_digest",
+                               "graph_digest", "plan_digest", "template_digest", "record_digest"}
+        for pk in sorted(list(clean_p.keys())):
+            pk_l = _norm_key_name(pk)
+            if pk in _CONCRETE_BIND_KEYS or pk_l.endswith("_digest"):
+                del clean_p[pk]
+                sub = f"nodes.{bid}.parameters.{pk}"
+                node_removed_entries.append({"path": sub, "key": pk, "category": "binding",
+                                             "reason": "CONCRETE_RESOURCE_OR_DIGEST_UNBOUND"})
+                unbound_param_names.add(pk)
         for pk, pv in clean_p.items():
-            if isinstance(pk, str) and _PARAM_NAME_RE.fullmatch(pk) and pk not in _CONTEXT_PARAM_KEYS:
+            if isinstance(pk, str) and _is_suggest_target_key(pk):
                 if type(pv) in (int, float, bool):
                     node_param_default_candidates.setdefault(pk, pv)
         node["parameters"] = clean_p
@@ -2069,6 +2360,8 @@ def build_template_draft_from_run(run, *, project_id=None, template_id=None, tit
         clean_nodes.append(node)
 
     slots = _clean_slots(g.get("slots"))
+    if not slots and isinstance(base_template, dict) and base_template.get("slots"):
+        slots = _clean_slots(base_template["slots"])
     slot_names = {s["name"] for s in slots}
     node_ids = {n["id"] for n in clean_nodes}
 
@@ -2115,11 +2408,11 @@ def build_template_draft_from_run(run, *, project_id=None, template_id=None, tit
             pair_covered.add((bsrc, btgt))
             edges.append({"source": bsrc, "target": btgt, "conditional": False})
 
-    # Top-level parameters schema: clean scalar knobs (never paths/secrets; seed optional).
+    # Top-level parameters schema: clean scalar knobs (never paths/secrets/digests; seed optional).
     plan_params_clean = redact_template_payload(pb.get("parameters") or g.get("parameters") or {})["clean"]
     top_params = {}
     for pk in sorted(set(list(plan_params_clean.keys()) if isinstance(plan_params_clean, dict) else [])):
-        if not isinstance(pk, str) or not _PARAM_NAME_RE.fullmatch(pk) or pk in _CONTEXT_PARAM_KEYS or pk == "seed":
+        if not isinstance(pk, str) or not _PARAM_NAME_RE.fullmatch(pk) or not _is_suggest_target_key(pk):
             continue
         v = plan_params_clean[pk] if isinstance(plan_params_clean, dict) else None
         if type(v) is bool:
@@ -2129,12 +2422,16 @@ def build_template_draft_from_run(run, *, project_id=None, template_id=None, tit
         elif type(v) is float and math.isfinite(v):
             top_params[pk] = {"type": "number", "default": v}
 
+    # Protocol is bound at plan time (never hardcode run's concrete protocol_digest).
     protocol = None
     pdg = g.get("protocol_digest")
     if not (_is_hex64(pdg)) and isinstance(pb.get("graph"), dict):
         pdg = pb["graph"].get("protocol_digest")
-    if _is_hex64(pdg):
-        protocol = {"protocol_digest": pdg}
+    if isinstance(pdg, str) and pdg:
+        unbound_param_names.add("protocol_digest")
+        node_removed_entries.append({"path": "protocol", "key": "protocol_digest",
+                                     "category": "binding",
+                                     "reason": "CONCRETE_PROTOCOL_UNBOUND"})
 
     metadata = {"extraction_scope": R6_RUN_DRAFT_SCOPE, "source_run_ids": [rid]}
     task_type = g.get("task_type") or pb.get("task_type")
@@ -2156,6 +2453,10 @@ def build_template_draft_from_run(run, *, project_id=None, template_id=None, tit
     ]
     for en in _redact_text_list(extra_notes, max_items=4):
         notes.append(en)
+    # Use base_template's declared notes when supplied (clean, sanitized; slots merged above).
+    if isinstance(base_template, dict):
+        for en in _redact_text_list(base_template.get("notes"), max_items=2):
+            notes.append("参考基础模板说明（已脱敏）：" + en)
     metadata["hygiene_removed_count"] = len(node_removed_entries)
 
     plan_params_raw = pb.get("parameters") if isinstance(pb.get("parameters"), dict) else None
@@ -2217,6 +2518,7 @@ def build_template_draft_from_run(run, *, project_id=None, template_id=None, tit
         "plan_id": run.get("plan_id") or pb.get("plan_id"),
         "template_id": g.get("template_id") or template.get("template_id"),
         "template_digest": g.get("template_digest"),
+        "protocol_digest": pdg if isinstance(pdg, str) and pdg else None,
         "graph_digest": g.get("graph_digest") or run.get("graph_digest"),
         "fact_count": len(evidence_refs),
     }

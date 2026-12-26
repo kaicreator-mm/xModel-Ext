@@ -32,6 +32,7 @@ export type AdviceRequestInput = {
   include_evaluations?: boolean;
   require_semantic_complete?: boolean;
   baseline_parameters?: Dict;
+  current_parameters?: Dict;
 };
 
 export type RejectRequestInput = {
@@ -42,6 +43,7 @@ export type RejectRequestInput = {
   reason: string;
   confirmed: boolean;
   request_key: string;
+  session_id?: string;
 };
 
 export type ExtractRequestInput = {
@@ -183,7 +185,7 @@ export function createExperienceAdvisorHttpClient(
 
     listDecisions(projectId, opts) {
       return request(`${projPath(projectId)}/experience-advisor/decisions?limit=50`, {method: "GET", signal: opts?.signal})
-        .then(b => parseDecisionList(b));
+        .then(b => parseDecisionList(b, projectId));
     },
 
     extractTemplate(projectId, runId, input = {}, opts) {

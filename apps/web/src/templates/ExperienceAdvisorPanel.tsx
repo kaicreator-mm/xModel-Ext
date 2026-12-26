@@ -21,7 +21,8 @@ import type {ExperienceAdvisorClient} from "./experienceAdvisorClient.ts";
 import {
   adviceStateColor, buildAdviceRequest, canSubmitReject, defaultFilterForm, deterministicRequestKey,
   formatParamBrief, formatValueBrief, objectiveFormFromRecord, polarityLabel, polarityTagColor,
-  shortHex, stateLabelZh, summarizeRejectDiff, type FilterFormState, type ObjectiveFormState,
+  projectScopedResetSnapshot, shortHex, stateLabelZh, summarizeRejectDiff,
+  type FilterFormState, type ObjectiveFormState,
 } from "./experienceAdvisorModel.ts";
 import type {
   Advice, ChatInfo, DecisionItem, Dict, ExtractResult, FactSearchItem, PlanLite, RejectResult, RunLite,
@@ -91,8 +92,11 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const epochRef = useRef(0);
+  const searchSeqRef = useRef(0);
+  const projectRef = useRef(project);
   const busyRef = useRef(false);
   const controllersRef = useRef<Set<AbortController>>(new Set());
+  projectRef.current = project;
 
   function trackController(): {signal: AbortSignal; done: () => void} {
     const c = new AbortController();
@@ -100,11 +104,16 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
     return {signal: c.signal, done: () => controllersRef.current.delete(c)};
   }
 
+  function abortAllTracked() {
+    for (const c of controllersRef.current) c.abort();
+    controllersRef.current.clear();
+  }
+
   useEffect(() => {
     return () => {
       epochRef.current += 1;
-      for (const c of controllersRef.current) c.abort();
-      controllersRef.current.clear();
+      searchSeqRef.current += 1;
+      abortAllTracked();
     };
   }, []);
 
@@ -112,10 +121,10 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
     setAdviceStale(true);
   }
 
-  async function refreshDecisions(pid: string) {
+  async function refreshDecisions(pid: string, signal?: AbortSignal) {
     try {
-      const dl = await client.listDecisions(pid);
-      setDecisions(dl.items);
+      const dl = await client.listDecisions(pid, signal ? {signal} : undefined);
+      if (!signal?.aborted && pid === projectRef.current) setDecisions(dl.items);
     } catch {
       // Audit history is supplementary; main flows report their own errors.
     }
@@ -125,57 +134,94 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
     if (!project) return;
     const scope = overrideScope ?? viewScope;
     const pidPlan = overridePlanId !== undefined ? overridePlanId : planId;
+    const ep = epochRef.current;
+    const seq = ++searchSeqRef.current;
     const t = trackController();
     setSearching(true);
     setError(null);
+    const alive = () => !t.signal.aborted && ep === epochRef.current && seq === searchSeqRef.current;
     try {
       const res = await client.search(project, {
         scope, planId: scope === "plan" ? pidPlan.trim() : undefined, filters, limit: 50,
       }, {signal: t.signal});
-      if (!t.signal.aborted) {
+      if (alive()) {
         setSearchResult(res);
-        setExtractRunId(old => old || (res.items[0]?.run_id ?? ""));
+        setExtractRunId(old => (old && res.items.some(it => it.run_id === old) ? old : (res.items[0]?.run_id ?? "")));
       }
     } catch (e) {
-      if (!t.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+      if (alive()) setError(e instanceof Error ? e.message : String(e));
     } finally {
       t.done();
-      setSearching(false);
+      if (alive()) setSearching(false);
     }
   }
 
-  async function runExclusive(key: string, fn: (signal: AbortSignal) => Promise<void>) {
+  async function runExclusive(key: string, fn: (signal: AbortSignal, pid: string) => Promise<void>) {
     if (!project || busyRef.current) return;
     busyRef.current = true;
     setBusyAction(key);
     setError(null);
     const ep = ++epochRef.current;
+    const pidAtStart = project;
     const t = trackController();
     try {
-      await fn(t.signal);
-      if (ep !== epochRef.current || t.signal.aborted) return;
+      await fn(t.signal, pidAtStart);
+      if (ep !== epochRef.current || t.signal.aborted || projectRef.current !== pidAtStart) return;
     } catch (e) {
-      if (!t.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+      if (!t.signal.aborted && ep === epochRef.current && projectRef.current === pidAtStart) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
     } finally {
       t.done();
-      busyRef.current = false;
-      setBusyAction(null);
+      if (ep === epochRef.current) {
+        busyRef.current = false;
+        setBusyAction(null);
+      }
     }
   }
 
-  // Initial project load (runs only client-side in useEffect; SSR has zero fetch).
+  // Initial project load & full project-switch reset (no stale ids/filters/drafts leak across projects).
   useEffect(() => {
-    if (!project) return;
+    projectRef.current = project;
     let cancelled = false;
-    const c = new AbortController();
     epochRef.current += 1;
-    setAdviceEnv(null);
-    setAdviceStale(false);
-    setRejectResult(null);
-    setExtractResult(null);
-    setSelectedReject(null);
-    setSearchResult(null);
-    setDesignerSession(null);
+    searchSeqRef.current += 1;
+    abortAllTracked();
+    busyRef.current = false;
+    const snap = projectScopedResetSnapshot({
+      initialPlanId: props.initialPlanId, initialRunId: props.initialRunId,
+      initialViewScope: initialScope, initialObjective: props.initialObjective,
+    });
+    setViewScope(snap.viewScope);
+    setPlanId(snap.planId);
+    setFilters(snap.filters);
+    setObjForm(snap.objForm);
+    setObjMeta(snap.objMeta);
+    setPlans(snap.plans);
+    setKnownRuns(snap.knownRuns);
+    setSearchResult(snap.searchResult);
+    setSearching(snap.searching);
+    setAdviceEnv(snap.adviceEnv);
+    setAdviceStale(snap.adviceStale);
+    setAdviceSessionId(props.defaultAdviceSessionId ?? "experience-advisor");
+    setSelectedReject(snap.selectedReject);
+    setRejectReason(snap.rejectReason);
+    setRejectConfirmed(snap.rejectConfirmed);
+    setRejectResult(snap.rejectResult);
+    setExtractRunId(snap.extractRunId);
+    setExtractTemplateId(snap.extractTemplateId);
+    setExtractSessionId(snap.extractSessionId);
+    setExtractChat(snap.extractChat);
+    setExtractSave(snap.extractSave);
+    setExtractResult(snap.extractResult);
+    setDesignerSession(snap.designerSession);
+    setDecisions(snap.decisions);
+    setNotice(snap.notice);
+    setError(snap.error);
+    setBusyAction(null);
+
+    if (!project) return;
+    const c = new AbortController();
 
     (async () => {
       try {
@@ -184,7 +230,7 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
           client.listPlans(project, {signal: c.signal}).catch(() => [] as PlanLite[]),
           client.listRuns(project, {signal: c.signal}).catch(() => [] as RunLite[]),
         ]);
-        if (cancelled || c.signal.aborted) return;
+        if (cancelled || c.signal.aborted || projectRef.current !== project) return;
         setObjForm(old => ({
           ...objectiveFormFromRecord(rec, old.domain || "translation"),
           ...(props.initialObjective ?? {}),
@@ -194,16 +240,19 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
         setKnownRuns(rns);
         // Initial global retrieval load so the panel opens on real ledger state.
         const initial = await client.search(project, {
-          scope: initialScope, planId: props.initialPlanId, limit: 50,
+          scope: snap.viewScope, planId: snap.planId || undefined, limit: 50,
         }, {signal: c.signal});
-        if (cancelled || c.signal.aborted) return;
+        if (cancelled || c.signal.aborted || projectRef.current !== project) return;
         setSearchResult(initial);
-        setExtractRunId(old => old || initial.items[0]?.run_id || "");
+        setExtractRunId(old => (old && initial.items.some(it => it.run_id === old)
+          ? old : (initial.items[0]?.run_id ?? snap.extractRunId)));
       } catch (e) {
-        if (!cancelled && !c.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+        if (!cancelled && !c.signal.aborted && projectRef.current === project) {
+          setError(e instanceof Error ? e.message : String(e));
+        }
       }
     })();
-    void refreshDecisions(project);
+    void refreshDecisions(project, c.signal);
     return () => {
       cancelled = true;
       c.abort();
@@ -239,20 +288,26 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
 
   async function handleReject() {
     if (!adviceEnv || !selectedReject) return;
-    await runExclusive("reject", async signal => {
+    await runExclusive("reject", async (signal, pid) => {
       const payload = {
         advice: adviceEnv.advice as unknown as Dict,
         ...(selectedReject.key ? {suggestion_key: selectedReject.key} : {}),
         ...(selectedReject.id ? {suggestion_id: selectedReject.id} : {}),
-        reason: rejectReason.trim(), confirmed: true,
+        reason: rejectReason.trim(), confirmed: true, session_id: adviceSessionId,
       };
       const request_key = deterministicRequestKey("09brej", payload);
-      const res = await client.reject(project, {...payload, request_key}, {signal});
+      const res = await client.reject(pid, {...payload, request_key}, {signal});
+      if (signal.aborted || projectRef.current !== pid) return;
       setRejectResult(res);
-      setAdviceEnv({advice: res.after, chat: adviceEnv.chat, text: adviceEnv.text});
+      // Rejection synchronizes server-side ChatStore; never mix post-reject `after` with pre-reject chat.
+      setAdviceEnv({advice: res.after, chat: res.chat ?? null, text: adviceEnv.text});
+      if (res.chat_session_id) setAdviceSessionId(res.chat_session_id);
       setAdviceStale(false);
       setRejectConfirmed(false);
-      await refreshDecisions(project);
+      if (res.chat) {
+        setNotice(`拒绝已同步 01D ChatStore：session=${res.chat.session_id}，DraftRevision r${res.chat.revision}（非执行）`);
+      }
+      await refreshDecisions(pid, signal);
     });
   }
 
@@ -405,6 +460,13 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
       data-testid="experience-advisor-panel"
       style={{width: "100%", maxWidth: "100%", overflowWrap: "anywhere"}}
     >
+      <style>{`
+        .experience-advisor-panel { max-width: 100%; overflow-x: hidden; }
+        .experience-advisor-panel .ant-tag { white-space: normal; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; height: auto; line-height: 1.5; padding-top: 2px; padding-bottom: 2px; }
+        .experience-advisor-panel .ant-alert-message, .experience-advisor-panel .ant-alert-description { word-break: break-word; overflow-wrap: anywhere; min-width: 0; }
+        .experience-advisor-panel .ant-alert-content { min-width: 0; flex: 1 1 auto; }
+        .experience-advisor-panel .ant-space { max-width: 100%; }
+      `}</style>
       <Space direction="vertical" size={12} style={{width: "100%"}}>
         <Alert
           type="info" showIcon
@@ -586,7 +648,7 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
                     {advice.no_similar_experience && <Tag data-testid="09b-advice-no-similar-tag">no_similar_experience=true</Tag>}
                     {advice.keep_preset && <Tag>keep_preset=true（保留基线/预设）</Tag>}
                     <Tag>real_llm={advice.real_llm}</Tag>
-                    <Tag>adoption=NOT_DETERMINED</Tag>
+                    <Tag data-testid="09b-advice-adoption-tag">adoption={advice.adoption}</Tag>
                     <Tag>min_distinct_runs={advice.min_distinct_runs}</Tag>
                     {adviceStale && <Tag color="orange">输入已修改，请重新生成建议</Tag>}
                   </Space>
@@ -882,18 +944,22 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
                   )}
                   {extractResult.chat && (
                     <Alert
-                      type="info" data-testid="09b-extract-chat-info"
+                      type="info" data-testid="09b-extract-chat-info" style={{width: "100%"}}
                       message={`模板草案已写入 01D ChatStore：session=${extractResult.chat.session_id}（intent=template，r${extractResult.chat.revision}）`}
-                      description="在下方点击「在 05B 模板设计器中打开此会话」可直接加载本共享草案；也可在模板设计器页「Chat 会话 ID」输入该会话后点「打开会话」。"
-                      action={(
-                        <Button size="small" type="primary" data-testid="09b-open-in-designer"
-                                onClick={() => {
-                                  const s = extractResult.chat;
-                                  const tid = String(extractResult.template.template_id ?? "");
-                                  if (!s) return;
-                                  setDesignerSession({sessionId: s.session_id, templateId: tid});
-                                  props.onOpenTemplateSession?.(s.session_id, tid);
-                                }}>在 05B 模板设计器中打开此会话</Button>
+                      description={(
+                        <Space direction="vertical" size={8} style={{width: "100%"}}>
+                          <div>在下方点击「在 05B 模板设计器中打开此会话」可直接加载本共享草案；也可在模板设计器页「Chat 会话 ID」输入该会话后点「打开会话」。</div>
+                          <div>
+                            <Button size="small" type="primary" data-testid="09b-open-in-designer"
+                                    onClick={() => {
+                                      const s = extractResult.chat;
+                                      const tid = String(extractResult.template.template_id ?? "");
+                                      if (!s) return;
+                                      setDesignerSession({sessionId: s.session_id, templateId: tid});
+                                      props.onOpenTemplateSession?.(s.session_id, tid);
+                                    }}>在 05B 模板设计器中打开此会话</Button>
+                          </div>
+                        </Space>
                       )}
                     />
                   )}
@@ -920,13 +986,15 @@ export function ExperienceAdvisorPanel(props: ExperienceAdvisorPanelProps) {
             {designerSession && (
               <div data-testid="09b-embedded-designer" style={{width: "100%", maxWidth: "100%"}}>
                 <Alert
-                  type="success" showIcon style={{marginBottom: 8}}
+                  type="success" showIcon style={{marginBottom: 8, width: "100%"}}
                   message={`05B 模板设计器接续打开：session=${designerSession.sessionId}`}
-                  description={`目标草案 template_id=${designerSession.templateId}（共享 01D DraftRevision；保存前仍须通过服务端模板校验，修改派生新版本）。`}
-                  action={(
-                    <Space wrap>
-                      <Button size="small" data-testid="09b-close-designer"
-                              onClick={() => setDesignerSession(null)}>收起设计器</Button>
+                  description={(
+                    <Space direction="vertical" size={8} style={{width: "100%"}}>
+                      <div>{`目标草案 template_id=${designerSession.templateId}（共享 01D DraftRevision；保存前仍须通过服务端模板校验，修改派生新版本）。`}</div>
+                      <div>
+                        <Button size="small" data-testid="09b-close-designer"
+                                onClick={() => setDesignerSession(null)}>收起设计器</Button>
+                      </div>
                     </Space>
                   )}
                 />

@@ -8,6 +8,7 @@ template validation/revision stores. CPU only; real external LLM and GPU NOT_RUN
 """
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 import tempfile
@@ -91,10 +92,9 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         (self.root / "approved").mkdir()
         self.svc = ApplicationService(self.root / "state", approved_roots=(self.root / "approved",))
+        # Use stock create_app(svc) WITHOUT manual include_router (verifies P1-10 built-in wiring).
         self.app = create_app(self.svc)
         self.advisor = get_experience_advisor_service(self.svc)
-        self.app.include_router(create_experience_advisor_router(
-            self.advisor, authorize_project=lambda pid: True))
         self.hc = TestClient(self.app, base_url="http://127.0.0.1")
         self.pid = _http_post(self.hc, "/api/v1/projects", {"name": "09B主项目", "domain": "translation"})["id"]
         self.other_pid = _http_post(self.hc, "/api/v1/projects", {"name": "09B隔离项目", "domain": "translation"})["id"]
@@ -123,7 +123,39 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
 
     # ---- real 05C/06A plan helpers ----
 
+    def _fresh_env_ref(self, pid, eid="env-fresh", sampled_at=None):
+        cache = self.__dict__.setdefault("_fresh_envs", {})
+        key = (pid, eid)
+        if key in cache:
+            return cache[key]
+        self.svc.environment_register(pid, {"project_id": pid, "id": eid, "name": f"fresh-{eid}", "transport": "local"})
+        env_ref = self.svc.environments.get_environment(pid, eid).ref.to_dict()
+        sa = float(time.time()) if sampled_at is None else float(sampled_at)
+        snap = CapabilitySnapshot.from_dict({
+            "project_id": pid, "environment_id": eid, "transport": "local",
+            "state": "READY", "status": "OBSERVED", "capability_level": "GPU_CUDA",
+            "cuda_available": True, "sampled_at": sa, "ttl_seconds": 3600.0, "stale": False,
+            "age_seconds": 0.0, "ref": env_ref,
+            "gpu": {"state": "OBSERVED", "cuda_available": True, "device_count": 1,
+                    "devices": [{"index": 0, "name": "NVIDIA V100", "uuid": f"GPU-{pid[:6]}-{eid}"}]},
+            "cpu": {"state": "OBSERVED"}, "storage": {"state": "UNKNOWN"}, "cache": {"state": "UNKNOWN"},
+            "driver": {"state": "UNKNOWN"}, "framework": {"state": "UNKNOWN"},
+        })
+        self.svc.environments.registry.save_snapshot(snap)
+        cache[key] = env_ref
+        return env_ref
+
+    def _assert_chat_refs_resolvable(self, project_id, draft):
+        rs = self.svc._revision_store()
+        self.assertLessEqual(len(draft["refs"]), 32)
+        for r in draft["refs"]:
+            self.assertEqual(r["project_id"], project_id)
+            self.assertIn(r["kind"], ("template", "method", "preset"))
+            rec = rs.get(r["kind"], project_id, r["id"], revision=r["revision"])
+            self.assertEqual(rec["digest"], r["digest"])
+
     def _make_plan(self, template_id, emit, default_lr=0.002, title="09B计划模板"):
+        env_ref = self._fresh_env_ref(self.pid)
         td = {
             "project_id": self.pid, "template_id": template_id, "revision": 1, "title": title,
             "slots": [{"name": "source", "port": {"type": "DatasetRevision"}, "required": False}],
@@ -132,11 +164,12 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
                 "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
                 "output_ports": {"out": {"type": "DatasetRevision"}},
                 "inputs": {},
-                "parameters": {"emit": emit, "learning_rate": "param.learning_rate", "seed": "param.seed"},
+                "parameters": {"emit": emit, "learning_rate": "param.learning_rate", "seed": "param.seed",
+                               "direction": "zh-my", "model_id": "hy-mt-1p8b"},
                 "depends_on": [],
             }],
             "parameters": {
-                "learning_rate": {"type": "number", "default": default_lr, "minimum": 0.0, "maximum": 1.0},
+                "learning_rate": {"type": "number", "default": 0.0005, "minimum": 0.0, "maximum": 1.0},
                 "seed": {"type": "integer", "default": 0, "minimum": 0, "maximum": 1000000},
             },
             "metadata": {"task_type": "data"},
@@ -144,13 +177,13 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
         trev = TemplateRevision(**{k: v for k, v in td.items() if k in TemplateRevision.__dataclass_fields__})
         td_clean = trev.to_dict()
         saved = self.svc.template_save(self.pid, td_clean)
-        prev = _http_post(self.hc, self.pb + "/plans/preview",
-                          {"bindings": {"template": td_clean}, "overrides": {}})
+        bindings = {"template": td_clean, "environment": env_ref}
+        ov = {"learning_rate": default_lr}
+        prev = _http_post(self.hc, self.pb + "/plans/preview", {"bindings": bindings, "overrides": ov})
         self.assertEqual(prev["preflight"]["state"], "READY", prev["preflight"].get("blockers"))
         pdg, pfdg = prev["plan_digest"], prev["preflight_digest"]
         plan_id = prev["plan"]["plan_id"]
-        _http_post(self.hc, self.pb + "/plans",
-                   {"bindings": {"template": td_clean}, "overrides": {}, "preview_digest": pdg})
+        _http_post(self.hc, self.pb + "/plans", {"bindings": bindings, "overrides": ov, "preview_digest": pdg})
         conf = _http_post(self.hc, f"{self.pb}/plans/{plan_id}/confirm",
                           {"plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
                            "request_key": "cf-" + template_id})
@@ -201,6 +234,9 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
         self.assertEqual(lr_sug["value"], 0.002)
         self.assertEqual(lr_sug["distinct_run_count"], 2)
         self.assertEqual(set(lr_sug["source_run_ids"]), {run1_id, run2_id})
+        self.assertTrue(all(src["freshness_state"] == "FRESH" for src in lr_sug["sources"]))
+        self.assertTrue(all(src["hardware_label"] == "NVIDIA V100" for src in lr_sug["sources"]))
+        self.assertTrue(lr_sug["changes_current"] or "current_value" in lr_sug)
         adv2_fact_ids = {x.get("fact_id") for x in adv2["refs"] if x.get("fact_id")}
         run1_fids = {f["fact_id"] for f in facts_r1}
         self.assertTrue(run1_fids.issubset(adv2_fact_ids))
@@ -234,6 +270,7 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
         self.assertEqual(cbody["draft"]["intent"], "diagnostic")
         self.assertEqual(cbody["draft"]["state"], "DRAFT")
         self.assertEqual(cbody["draft"]["source"], "DETERMINISTIC_ADVISOR")
+        self._assert_chat_refs_resolvable(self.pid, cbody["draft"])
         pos_fids_chat = {e["fact_id"] for e in cbody["draft"]["proposal"]["positive_examples"]}
         neg_fids_chat = {e["fact_id"] for e in cbody["draft"]["proposal"]["counterexamples"]}
         self.assertTrue(run1_fids & pos_fids_chat)
@@ -445,8 +482,23 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
         self.assertEqual(cv["draft"]["intent"], "template")
         self.assertEqual(cv["draft"]["proposal"]["template_id"], "tpl-from-dirty-run")
         self.assertIs(cv["execution_started"], False)
+        self._assert_chat_refs_resolvable(self.pid, cv["draft"])
+        self.assertIn(body["template_ref"], cv["draft"]["refs"])
+        self.assertTrue(all("model_id" not in n.get("parameters", {}) for n in body["template"]["nodes"]))
 
-        # Duplicate revision expected_revision=0 on existing template -> 409 conflict, nothing overwritten.
+        # Fixed chat_request_key repeated -> HTTP 200 idempotent replay, no revision bump, no 409.
+        fixed_body = {"template_id": "tpl-fixed-key-idem", "save_template": True, "persist_chat": True,
+                      "chat_request_key": "fixed-extract-key-http-1"}
+        f1r = self.hc.post(f"{self.eb}/runs/{rid}/extract-template", json=fixed_body)
+        f2r = self.hc.post(f"{self.eb}/runs/{rid}/extract-template", json=fixed_body)
+        self.assertEqual(f1r.status_code, 200, f1r.text)
+        self.assertEqual(f2r.status_code, 200, f2r.text)
+        self.assertTrue(f2r.json()["replayed"])
+        self.assertEqual(self.hc.get(self.pb + "/templates/tpl-fixed-key-idem").json()["revision"], 1)
+        self.assertEqual(f1r.json()["chat"]["revision"], f2r.json()["chat"]["revision"])
+        self._assert_chat_refs_resolvable(self.pid, f2r.json()["chat"]["draft"])
+
+        # Distinct logical request (different title) with stale expected_revision=0 on existing template -> 409, nothing overwritten.
         resp2 = self.hc.post(f"{self.eb}/runs/{rid}/extract-template", json={
             "template_id": "tpl-from-dirty-run", "save_template": True, "expected_revision": 0,
             "persist_chat": False,
@@ -623,6 +675,156 @@ class ExperienceAdvisorApiTests(unittest.TestCase):
         shutil.rmtree(self.root, ignore_errors=False)
         self.assertFalse(self.root.exists())
         self.tmp.cleanup()
+
+
+
+    def _run_raw_with_env(self, run_id_tag, env_ref, emit, params=None):
+        store = self.svc.store
+        p = dict(params or {})
+        node = {"id": "train", "kind": "capability", "capability": "engineering.cpu_scripted",
+                "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
+                "output_ports": {"out": {"type": "DatasetRevision"}}, "inputs": {},
+                "parameters": {**p, "emit": emit}}
+        graph = {"schema": DAG_SCHEMA, "template_id": f"t-{run_id_tag}", "revision": 1,
+                 "template_digest": digest({"t": run_id_tag}), "project_id": self.pid,
+                 "environment": env_ref, "nodes": [node], "edges": [],
+                 "dependencies": {"train": []}, "parameters": dict(p)}
+        prep = prepare_dag_graph(graph)
+        pdg = digest({"raw-plan": run_id_tag, "pid": self.pid})
+        spec = RunSpec.create(self.pid, "engineering_fixture", digest({"e": run_id_tag}),
+                              {"plan_digest": pdg}, {"dag.engine": "r6-06a-dag-engine-v1"},
+                              {"plan_digest": pdg, "graph_digest": prep["graph_digest"], "scope": "R6_06A_DAG"})
+        row = store.start_dag_run(spec, digest({"ik": run_id_tag}), {
+            "project_id": self.pid, "plan_digest": pdg, "plan_id": f"plan-{run_id_tag}",
+            "graph_digest": prep["graph_digest"], "graph": graph,
+            "public_request_key": "pub-" + run_id_tag, "request_digest": digest({"r": run_id_tag}),
+            "facts": {}, "options": {},
+        }, [{"task_id": "train", "kind": "capability", "human_gate": 0}], run_id=f"run-{run_id_tag}")
+        # These raw in-process runs are started before any new background plan dispatch in these tests.
+        gen = store.claim(row["id"], "raw-worker-" + run_id_tag, ttl=60)
+        out = run_dag_graph(graph, store=store, run_id=row["id"], owner="raw-worker-" + run_id_tag,
+                            generation=gen, run_dir=self.root / "raw-runs" / run_id_tag)
+        self.assertEqual(out["state"], "COMPLETE", out)
+        return row["id"]
+
+    def test_http_now_spoof_ignored_and_stale_default(self):
+        now_wall = time.time()
+        env_ref = self._fresh_env_ref(self.pid, "env-stale-http", sampled_at=now_wall - 7200)
+        # Patch stored snapshot TTL to 60s so it is genuinely expired on wall clock.
+        snap = CapabilitySnapshot.from_dict({
+            "project_id": self.pid, "environment_id": "env-stale-http", "transport": "local",
+            "state": "READY", "status": "OBSERVED", "capability_level": "GPU_CUDA",
+            "cuda_available": True, "sampled_at": now_wall - 7200.0, "ttl_seconds": 60.0, "stale": False,
+            "age_seconds": 0.0, "ref": env_ref,
+            "gpu": {"state": "OBSERVED", "cuda_available": True, "device_count": 1,
+                    "devices": [{"index": 0, "name": "NVIDIA V100", "uuid": "GPU-STALE-HTTP"}]},
+            "cpu": {"state": "OBSERVED"}, "storage": {"state": "UNKNOWN"}, "cache": {"state": "UNKNOWN"},
+            "driver": {"state": "UNKNOWN"}, "framework": {"state": "UNKNOWN"},
+        })
+        self.svc.environments.registry.save_snapshot(snap)
+        self._run_raw_with_env("stale-http-1", env_ref, {"improved": True, "outcome": "IMPROVED"},
+                               {"learning_rate": 0.002, "direction": "zh-my"})
+        self._run_raw_with_env("stale-http-2", env_ref, {"improved": True, "outcome": "IMPROVED"},
+                               {"learning_rate": 0.002, "direction": "zh-my"})
+
+        app2 = create_app(self.svc)
+        hc2 = TestClient(app2, base_url="http://127.0.0.1")
+        self.assertEqual(hc2.get(self.eb + "/capabilities").status_code, 200)
+        self.assertEqual(hc2.get(self.pb + "/experiences").status_code, 200)
+        obj = self.objective_record
+        d = hc2.post(self.eb + "/advice", json={"persist_chat": False, "objective": obj})
+        self.assertEqual(d.status_code, 200, d.text)
+        s = hc2.post(self.eb + "/advice", json={"persist_chat": False, "objective": obj, "now": now_wall - 7195})
+        self.assertEqual(s.status_code, 200, s.text)
+        db, sb = d.json(), s.json()
+        self.assertNotEqual(db["advice"]["state"], "SUGGESTED")
+        self.assertNotEqual(sb["advice"]["state"], "SUGGESTED")
+        self.assertTrue(sb.get("client_now_ignored"))
+        self.assertGreater(sb["advice"]["evaluated_at"], now_wall - 100)
+
+    def test_reject_unissued_rejected_scope_isolated_and_chat_synced(self):
+        from xmodel_ext.contracts.advisor_r6 import _advice_digest_of
+        # Unissued forged before rejected via HTTP and never enters ledger.
+        n_before = len(self.hc.get(self.eb + "/decisions").json()["items"])
+        r_un = self.hc.post(self.eb + "/reject", json={
+            "advice_digest": "0" * 64, "reason": "unissued", "confirmed": True, "request_key": "unissued-dg-1"})
+        self.assertEqual(r_un.status_code, 404)
+        self.assertEqual(r_un.json()["detail"]["code"], "ADVICE_NOT_ISSUED")
+
+        # Real two FRESH runs -> before with Chat, then forged body with recomputed digest -> 404.
+        pos_emit = {"improved": True, "outcome": "IMPROVED", "metrics": {"delta_corpus_chrfpp": 1.3}}
+        plan = self._make_plan("t-svc-forge-base", pos_emit, default_lr=0.002)
+        self._replay_plan(plan, "r1")
+        self._replay_plan(plan, "r2")
+        env_b = self.hc.post(self.eb + "/advice", json={
+            "objective": self.objective_record, "persist_chat": True, "session_id": "api-rej-sync-sess"})
+        self.assertEqual(env_b.status_code, 200, env_b.text)
+        before = env_b.json()["advice"]
+        self.assertTrue(before["suggestions"])
+        forged = json.loads(json.dumps(before))
+        forged["suggestions"][0]["value"] = 99.9
+        forged["advice_digest"] = _advice_digest_of(forged)
+        rf = self.hc.post(self.eb + "/reject", json={
+            "advice": forged, "reason": "forged", "confirmed": True, "request_key": "forged-http-rk"})
+        self.assertEqual(rf.status_code, 404)
+        self.assertEqual(rf.json()["detail"]["code"], "ADVICE_NOT_ISSUED")
+        self.assertEqual(len(self.hc.get(self.eb + "/decisions").json()["items"]), n_before)
+
+        # Valid rejection syncs ChatStore draft and diff keeps baseline/current.
+        lr_s = before["suggestions"][0]
+        rv = self.hc.post(self.eb + "/reject", json={
+            "advice": before, "suggestion_key": lr_s["suggestion_key"],
+            "reason": "拒绝并同步Chat", "confirmed": True, "request_key": "valid-rej-sync-1"})
+        self.assertEqual(rv.status_code, 200, rv.text)
+        vb = rv.json()
+        self.assertIsNotNone(vb["chat"])
+        self.assertTrue(vb["chat"]["rejection_synced"])
+        self.assertFalse(any(s["suggestion_key"] == lr_s["suggestion_key"]
+                             for s in vb["after"]["suggestions"]))
+        self.assertEqual(vb["chat"]["draft"]["proposal"]["suggestions"], vb["after"]["suggestions"])
+        self.assertGreater(vb["chat"]["revision"], env_b.json()["chat"]["revision"])
+        cur_d = self.svc._chat_store().current_draft(self.pid, "api-rej-sync-sess")
+        self.assertEqual(cur_d["digest"], vb["chat"]["draft"]["digest"])
+
+    def test_chat_crash_pending_recovers_after_full_app_restart(self):
+        # Seed real FRESH positive runs first so recovery must restore non-empty citations.
+        plan = self._make_plan("t-crash-seed", {"improved": True, "outcome": "IMPROVED",
+                                               "metrics": {"delta_corpus_chrfpp": 1.3}}, default_lr=0.002)
+        self._replay_plan(plan, "c1")
+        self._replay_plan(plan, "c2")
+        cs = self.advisor._chat()
+        orig_finish = cs._finish
+        crashed = [False]
+
+        def crash_once(*a, **kw):
+            if not crashed[0]:
+                crashed[0] = True
+                raise RuntimeError("injected crash after placeholder tx")
+            return orig_finish(*a, **kw)
+
+        cs._finish = crash_once
+        try:
+            with self.assertRaises(RuntimeError):
+                self.advisor.advice_with_chat(
+                    self.pid, objective=self.objective_record, persist_chat=True,
+                    session_id="api-crash-recover-sess", request_key="api-crash-rk")
+        finally:
+            cs._finish = orig_finish
+        # In-place service recovery on same ChatStore after process-level restart simulation:
+        cs2 = self.svc._chat_store()
+        cs2._finish = orig_finish
+        adv_restart = ExperienceAdvisorService(app_service=self.svc, clock=self.advisor._clock)
+        r1 = adv_restart.advice_with_chat(self.pid, objective=self.objective_record, persist_chat=True,
+                                          session_id="api-crash-recover-sess", request_key="api-crash-rk")
+        r3 = adv_restart.advice_with_chat(self.pid, objective=self.objective_record, persist_chat=True,
+                                          session_id="api-crash-recover-sess", request_key="api-crash-rk")
+        d1 = r1["chat"]["draft"]
+        self.assertEqual(d1["proposal"].get("proposal_kind"), "r6_09b_experience_advice")
+        self.assertEqual(d1["source"], "DETERMINISTIC_ADVISOR")
+        self.assertTrue(d1["proposal"]["positive_examples"])
+        self.assertEqual(r1["chat"]["revision"], r3["chat"]["revision"])
+        self._assert_chat_refs_resolvable(self.pid, d1)
+        adv_restart.close()
 
 
 if __name__ == "__main__":

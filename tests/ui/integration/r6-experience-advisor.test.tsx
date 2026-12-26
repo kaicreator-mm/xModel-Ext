@@ -43,8 +43,13 @@ import type {ExperienceAdvisorClient} from "../../../apps/web/src/templates/inde
 import {TemplateDesignerPanel} from "../../../apps/web/src/templates/TemplateDesigner.tsx";
 import {
   buildAdviceRequest, buildFiltersPayload, buildObjectivePayload, canSubmitReject,
-  defaultFilterForm, deterministicRequestKey, summarizeRejectDiff,
+  defaultFilterForm, deterministicRequestKey, planTemplateSessionBridge, projectScopedResetSnapshot,
+  summarizeRejectDiff,
 } from "../../../apps/web/src/templates/experienceAdvisorModel.ts";
+import {parseDecisionList} from "../../../apps/web/src/templates/experienceAdvisorTypes.ts";
+import {
+  createTemplatesController, templatesInitialState, templatesReducer,
+} from "../../../apps/web/src/templates/controller.ts";
 
 type Dict = Record<string, any>;
 
@@ -218,6 +223,148 @@ test("B2. IterationPanel unchanged, re-exports consistent, TemplateDesignerPanel
   assert.ok(tdHtml2.includes("r6-template-designer"));
 });
 
+test("A4. strict parsers fail closed on nested authority/adoption/project, missing pid, real_llm and decision cross-project", () => {
+  const pid = fx.project_id as string;
+
+  const missingPid = cloneJson(fx.advice_suggested) as Dict;
+  delete missingPid.project_id;
+  assert.throws(() => parseAdvice(missingPid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "MISSING_PROJECT_ID");
+
+  const missingSearchPid = cloneJson(fx.search_global) as Dict;
+  missingSearchPid.project_id = "";
+  assert.throws(() => parseSearchResult(missingSearchPid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "MISSING_PROJECT_ID");
+
+  const topAdopt = cloneJson(fx.advice_suggested) as Dict;
+  topAdopt.adoption = "ADOPTED";
+  assert.throws(() => parseAdvice(topAdopt, pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "ADOPTION_FLAG_REJECTED");
+
+  const topRealLlm = cloneJson(fx.advice_suggested) as Dict;
+  topRealLlm.real_llm = "LOCAL_LLM_EXECUTED";
+  assert.throws(() => parseAdvice(topRealLlm, pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "REAL_LLM_NOT_RUN_REQUIRED");
+
+  const nestedAuth = cloneJson(fx.advice_suggested) as Dict;
+  (nestedAuth.suggestions as Dict[])[0].auto_promote = true;
+  assert.throws(() => parseAdvice(nestedAuth, pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "AUTHORITY_FLAG_REJECTED");
+
+  const nestedAdopt = cloneJson(fx.advice_suggested) as Dict;
+  (nestedAdopt.hypotheses as Dict[])[0] = {...(nestedAdopt.hypotheses as Dict[])[0], adoption: "AUTO_ADOPT"};
+  assert.throws(() => parseAdvice(nestedAdopt, pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "ADOPTION_FLAG_REJECTED");
+
+  const nestedPid = cloneJson(fx.advice_suggested) as Dict;
+  ((nestedPid.suggestions as Dict[])[0].parameters as Dict) = {};
+  (nestedPid.suggestions as Dict[])[0].nested = {project_id: "proj-OTHER"};
+  assert.throws(() => parseAdvice(nestedPid, pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "CROSS_PROJECT_RESPONSE");
+
+  // before/after inside reject envelope must match top-level reject project_id even with no expected pid arg.
+  const rejCross = cloneJson(fx.reject_result) as Dict;
+  (rejCross.after as Dict).project_id = "proj-OTHER";
+  assert.throws(() => parseRejectResult(rejCross),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "CROSS_PROJECT_RESPONSE");
+
+  const envChatCross = cloneJson({advice: fx.advice_suggested, text: "t"}) as Dict;
+  (envChatCross as Dict).chat = {
+    execution_started: false, training_authorized: false,
+    draft: {project_id: "proj-OTHER", revision: 1, proposal: {}}, messages: [],
+  };
+  assert.throws(() => parseAdviceEnvelope(envChatCross, pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "CROSS_PROJECT_RESPONSE");
+
+  assert.throws(() => parseDecisionList({items: [{decision_id: "d1", project_id: "proj-OTHER"}]}, pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "CROSS_PROJECT_RESPONSE");
+  assert.throws(() => parseDecisionList({items: [{decision_id: "d1"}]}, pid),
+                (e: unknown) => e instanceof ExperienceAdvisorParseError && e.code === "MISSING_PROJECT_ID");
+});
+
+test("A5. project switch reset clears stale state and session bridge never force-overwrites dirty edits", () => {
+  const snap = projectScopedResetSnapshot({initialPlanId: "", initialRunId: ""});
+  assert.equal(snap.planId, "");
+  assert.equal(snap.viewScope, "global");
+  assert.equal(snap.extractRunId, "");
+  assert.deepEqual(snap.plans, []);
+  assert.deepEqual(snap.knownRuns, []);
+  assert.deepEqual(snap.decisions, []);
+  assert.equal(snap.searchResult, null);
+  assert.equal(snap.adviceEnv, null);
+  assert.equal(snap.rejectResult, null);
+  assert.equal(snap.extractResult, null);
+  assert.equal(snap.designerSession, null);
+  assert.deepEqual(snap.filters, defaultFilterForm());
+
+  // Mount / project switch: reset + force allowed only on fresh project init (not local dirty carryover).
+  const p0 = planTemplateSessionBridge(null, "proj-A", "sess_1", {localDirty: false, controllerChanged: true});
+  assert.equal(p0.kind, "project_init");
+  assert.equal(p0.force, true);
+  assert.equal(p0.dispatchReset, true);
+
+  const pSwitch = planTemplateSessionBridge({project: "proj-A", sessionId: "sess_1"}, "proj-B", "sess_2",
+                                            {localDirty: false, controllerChanged: true});
+  assert.equal(pSwitch.kind, "project_init");
+  assert.equal(pSwitch.sessionId, "sess_2");
+
+  // Same project non-mount initialSessionId change with dirty edits: force=false (never overwrite local edits).
+  const pDirty = planTemplateSessionBridge({project: "proj-A", sessionId: "sess_1"}, "proj-A", "sess_2",
+                                           {localDirty: true, controllerChanged: false});
+  assert.equal(pDirty.kind, "session_change");
+  assert.equal(pDirty.force, false);
+  assert.equal(pDirty.dispatchReset, false);
+
+  const pClean = planTemplateSessionBridge({project: "proj-A", sessionId: "sess_1"}, "proj-A", "sess_2",
+                                           {localDirty: false, controllerChanged: false});
+  assert.equal(pClean.kind, "session_change");
+  assert.equal(pClean.force, true);
+});
+
+test("B3. controller loadChat ignores out-of-order session response and preserves dirty edits on non-force load", async () => {
+  let state = templatesInitialState("proj-ctrl", "template");
+  const deferred = new Map<string, {resolve: (v: unknown) => void; reject: (e: unknown) => void}>();
+  const mkView = (sid: string, marker: string) => ({
+    session_id: sid,
+    draft: {revision: 1, state: "DRAFT", intent: "template", proposal: {template_id: marker, nodes: [{id: "n1"}]}},
+    messages: [{id: `${sid}-m`, role: "assistant", text: marker}],
+    warning: null,
+  });
+  const fakeClient = {
+    chatView: (pid: string, sid: string) => new Promise((resolve, reject) => {
+      deferred.set(sid, {resolve, reject});
+    }),
+  } as any;
+  const ctl = createTemplatesController({
+    project: "proj-ctrl", client: fakeClient,
+    getState: () => state,
+    dispatch: (a: any) => { state = templatesReducer(state, a); },
+    requestKeyFactory: () => "rk-test-1",
+  });
+
+  const p1 = ctl.setSessionId("template", "sess_old", {force: true});
+  const p2 = ctl.setSessionId("template", "sess_new", {force: true});
+  assert.equal(state.tabs.template.sessionId, "sess_new");
+  // Resolve newer first, then older (stale) — stale response must NOT overwrite current session view.
+  deferred.get("sess_new")!.resolve(mkView("sess_new", "tpl-from-new-session"));
+  await p2;
+  deferred.get("sess_old")!.resolve(mkView("sess_old", "tpl-from-OLD-session"));
+  await p1;
+  assert.equal(state.tabs.template.sessionId, "sess_new");
+  assert.equal(state.tabs.template.proposal.template_id, "tpl-from-new-session");
+
+  // Dirty local edit + non-force session change: proposal must not be force-overwritten.
+  ctl.setProposalField("template", "title", "local-dirty-title");
+  assert.equal(state.tabs.template.dirty, true);
+  const dirtyProposal = state.tabs.template.proposal;
+  const p3 = ctl.setSessionId("template", "sess_third", {force: false});
+  deferred.get("sess_third")!.resolve(mkView("sess_third", "tpl-from-third-session"));
+  await p3;
+  assert.equal(state.tabs.template.dirty, true);
+  assert.equal(state.tabs.template.proposal, dirtyProposal);
+  ctl.dispose();
+});
+
 // ---------------------------------------------------------------------------
 // C. Live FastAPI uvicorn TCP + real SQLite/09A/06A/05C/01D, native Node fetch
 // ---------------------------------------------------------------------------
@@ -230,9 +377,8 @@ import uvicorn
 from fastapi.testclient import TestClient
 from xmodel_ext.api import create_app
 from xmodel_ext.workflow.service import ApplicationService
-from xmodel_ext.workflow.experience_advisor import (
-    ExperienceAdvisorService, create_experience_advisor_router, get_experience_advisor_service,
-)
+from xmodel_ext.workflow.environments import CapabilitySnapshot
+from xmodel_ext.workflow.experience_advisor import get_experience_advisor_service
 from xmodel_ext.contracts import RunSpec, digest
 from xmodel_ext.contracts.template_graph import DAG_SCHEMA, TemplateRevision
 from xmodel_ext.workflow.engine import prepare_dag_graph, run_dag_graph
@@ -240,9 +386,9 @@ from xmodel_ext.workflow.engine import prepare_dag_graph, run_dag_graph
 root = Path(sys.argv[2])
 (root / "approved").mkdir(parents=True, exist_ok=True)
 svc = ApplicationService(root / "state", approved_roots=[str(root / "approved")])
+# Stock create_app must already expose the 09B advisor router (P1-10: no manual include_router).
 app = create_app(svc)
 adv = get_experience_advisor_service(svc)
-app.include_router(create_experience_advisor_router(adv))
 hc = TestClient(app, base_url="http://127.0.0.1")
 
 def post(path, body):
@@ -258,6 +404,25 @@ r = hc.put(f"/api/v1/projects/{pid}/objectives/default", json={
 })
 assert r.status_code == 200, r.text
 
+def fresh_env_ref(p):
+    eid = "env-ts-fresh"
+    svc.environment_register(p, {"project_id": p, "id": eid, "name": "fresh-gpu", "transport": "local"})
+    env_ref = svc.environments.get_environment(p, eid).ref.to_dict()
+    snap = CapabilitySnapshot.from_dict({
+        "project_id": p, "environment_id": eid, "transport": "local",
+        "state": "READY", "status": "OBSERVED", "capability_level": "GPU_CUDA",
+        "cuda_available": True, "sampled_at": time.time(), "ttl_seconds": 3600.0, "stale": False,
+        "age_seconds": 0.0, "ref": env_ref,
+        "gpu": {"state": "OBSERVED", "cuda_available": True, "device_count": 1,
+                "devices": [{"index": 0, "name": "NVIDIA V100", "uuid": f"GPU-{p[:6]}"}]},
+        "cpu": {"state": "OBSERVED"}, "storage": {"state": "UNKNOWN"}, "cache": {"state": "UNKNOWN"},
+        "driver": {"state": "UNKNOWN"}, "framework": {"state": "UNKNOWN"},
+    })
+    svc.environments.registry.save_snapshot(snap)
+    return env_ref
+
+env_ref = fresh_env_ref(pid)
+
 def make_plan(tid, emit, lr):
     td = {
         "project_id": pid, "template_id": tid, "revision": 1, "title": tid,
@@ -266,11 +431,12 @@ def make_plan(tid, emit, lr):
             "id": "train-node", "kind": "capability", "capability": "engineering.cpu_scripted",
             "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
             "output_ports": {"out": {"type": "DatasetRevision"}}, "inputs": {},
-            "parameters": {"emit": emit, "learning_rate": "param.learning_rate", "seed": "param.seed"},
+            "parameters": {"emit": emit, "learning_rate": "param.learning_rate", "seed": "param.seed",
+                           "direction": "zh-my", "model_id": "hy-mt-1p8b"},
             "depends_on": [],
         }],
         "parameters": {
-            "learning_rate": {"type": "number", "default": lr, "minimum": 0.0, "maximum": 1.0},
+            "learning_rate": {"type": "number", "default": 0.0005, "minimum": 0.0, "maximum": 1.0},
             "seed": {"type": "integer", "default": 0, "minimum": 0, "maximum": 100000},
         },
         "metadata": {"task_type": "data"},
@@ -279,10 +445,12 @@ def make_plan(tid, emit, lr):
     tdc = trev.to_dict()
     svc.template_save(pid, tdc)
     pb = f"/api/v1/projects/{pid}"
-    prev = post(pb + "/plans/preview", {"bindings": {"template": tdc}, "overrides": {}})
+    bindings = {"template": tdc, "environment": env_ref}
+    ov = {"learning_rate": lr}
+    prev = post(pb + "/plans/preview", {"bindings": bindings, "overrides": ov})
     assert prev["preflight"]["state"] == "READY", prev["preflight"]
     pdg, pfdg, plan_id = prev["plan_digest"], prev["preflight_digest"], prev["plan"]["plan_id"]
-    post(pb + "/plans", {"bindings": {"template": tdc}, "overrides": {}, "preview_digest": pdg})
+    post(pb + "/plans", {"bindings": bindings, "overrides": ov, "preview_digest": pdg})
     conf = post(f"{pb}/plans/{plan_id}/confirm", {
         "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True, "request_key": "cf-" + tid})
     return {"plan_id": plan_id, "plan_digest": pdg, "preflight_digest": pfdg, "confirmation_id": conf["confirmation_id"], "tid": tid}
@@ -312,8 +480,12 @@ def run_plan(plan, tag):
 pos_plan = make_plan("t-ts-pos", {"improved": True, "outcome": "IMPROVED", "metrics": {"delta_corpus_chrfpp": 1.3}}, 0.002)
 run1 = run_plan(pos_plan, "one")
 run2 = run_plan(pos_plan, "two")
+solo_plan = make_plan("t-ts-solo", {"improved": True, "outcome": "IMPROVED", "metrics": {"delta_corpus_chrfpp": 1.1}}, 0.007)
+solo_run = run_plan(solo_plan, "s1")
 neg_plan = make_plan("t-ts-neg", {"improved": False, "outcome": "NO_GAIN", "decision": "RETAIN_BASELINE", "metrics": {"delta_corpus_chrfpp": -1.0}}, 0.05)
 neg_run = run_plan(neg_plan, "n1")
+# Stop background run supervisor before manual single-threaded DAG seeding so it cannot auto-claim dirty_rid.
+svc.stop_run_supervisor(timeout=10.0)
 
 # Dirty runtime DAG run via real 06A engine (parameters carry host paths/keys; cpu_scripted only reads emit).
 secret_token = "sk-ts-live-DO-NOT-LEAK-987654321"
@@ -364,6 +536,7 @@ async def main():
         await asyncio.sleep(0.05)
     print("LIVE_READY " + json.dumps({
         "port": port, "pid": pid, "other_pid": other_pid, "plan_id": pos_plan["plan_id"],
+        "solo_plan_id": solo_plan["plan_id"], "solo_run": solo_run,
         "run1": run1, "run2": run2, "neg_run": neg_run, "dirty_run": dirty_rid,
         "secret_token": secret_token, "model_path": model_p,
     }), flush=True)
@@ -383,7 +556,8 @@ asyncio.run(main())
 `;
 
 type LiveInfo = {
-  port: number; pid: string; other_pid: string; plan_id: string; run1: string; run2: string;
+  port: number; pid: string; other_pid: string; plan_id: string;
+  solo_plan_id: string; solo_run: string; run1: string; run2: string;
   neg_run: string; dirty_run: string; secret_token: string; model_path: string;
 };
 
@@ -448,9 +622,13 @@ test("C1. live TCP HTTP client: filters, advice+Chat 正反例, rejection diff, 
   const client = createExperienceAdvisorHttpClient(fetch, base);
   const pid = live.info.pid;
 
+  const obj = {project_id: pid, languages: ["zh", "my"], domain: "translation", deployment: "android_offline_q4"};
+
   await t.test("5-dimension filters and plan vs global retrieval", async () => {
     const g = await client.search(pid, {scope: "global", filters: {language: "zh", domain: "translation"}});
     assert.ok(g.matched_total > 0);
+    const hwFresh = await client.search(pid, {scope: "global", filters: {hardware: "NVIDIA V100"}});
+    assert.ok(hwFresh.matched_total >= 2, "fresh V100 hardware filter should match fresh runs");
     const hwNone = await client.search(pid, {scope: "global", filters: {hardware: "NO_SUCH_GPU_999"}});
     assert.equal(hwNone.matched_total, 0);
     assert.equal(hwNone.no_similar_experience, true);
@@ -460,10 +638,21 @@ test("C1. live TCP HTTP client: filters, advice+Chat 正反例, rejection diff, 
     assert.deepEqual(Array.from(fRuns).sort(), [live.info.run1, live.info.run2].sort());
   });
 
-  await t.test("advice cites 正反例 in real 01D ChatStore, single/reverified and rejection diff", async () => {
+  await t.test("single FRESH run stays UNKNOWN (not promoted); UNKNOWN hardware dirty run never promotes", async () => {
+    const single = await client.advice(pid, {
+      objective: obj, scope: "plan", plan_id: live.info.solo_plan_id, persist_chat: false,
+    });
+    assert.equal(single.advice.state, "UNKNOWN");
+    assert.equal(single.advice.suggestions.length, 0);
+    assert.ok(single.advice.hypotheses.length > 0);
+    assert.ok(single.advice.hypotheses.every(h => h.promoted === false));
+    assert.ok(single.advice.positive_refs.length >= 1);
+  });
+
+  await t.test("advice cites 正反例 in real 01D ChatStore, single/reverified and rejection diff + Chat sync", async () => {
     const advEnv = await client.advice(pid, {
-      objective: {project_id: pid, languages: ["zh", "my"], domain: "translation", deployment: "android_offline_q4"},
-      persist_chat: true, session_id: "ts-live-adv-chat", chat_intent: "diagnostic",
+      objective: obj, persist_chat: true, session_id: "ts-live-adv-chat", chat_intent: "diagnostic",
+      baseline_parameters: {learning_rate: 0.0005},
     });
     assert.equal(advEnv.advice.state, "SUGGESTED");
     assert.equal(advEnv.chat !== null, true);
@@ -472,38 +661,66 @@ test("C1. live TCP HTTP client: filters, advice+Chat 正反例, rejection diff, 
     assert.ok(advEnv.advice.negative_refs.length > 0);
     const lr = advEnv.advice.suggestions.find(s => s.field === "learning_rate");
     assert.ok(lr, "expected learning_rate suggestion");
-    // lr=0.002 is also used by the pre-seeded dirty run (3 positive runs total); run1 and run2 must both be cited.
-    assert.ok(lr!.distinct_run_count >= 2, `expected >=2 distinct runs, got ${lr!.distinct_run_count}`);
-    assert.ok((lr!.source_run_ids ?? []).includes(live.info.run1));
-    assert.ok((lr!.source_run_ids ?? []).includes(live.info.run2));
+    // Only FRESH run1 & run2 (lr=0.002) promote; UNKNOWN-hardware dirty run also has lr=0.002 but must be excluded.
+    assert.equal(lr!.distinct_run_count, 2, `expected exactly 2 FRESH runs, got ${lr!.distinct_run_count}`);
+    assert.deepEqual([...(lr!.source_run_ids ?? [])].sort(), [live.info.run1, live.info.run2].sort());
+    assert.equal((lr!.source_run_ids ?? []).includes(live.info.dirty_run), false);
+    assert.ok(lr!.sources.every(s => s.freshness_state === "FRESH"));
 
     const cr = await fetch(`${base}/projects/${encodeURIComponent(pid)}/chats/ts-live-adv-chat/messages`);
     assert.equal(cr.status, 200);
     const cbody = (await cr.json()) as Dict;
     assert.equal(cbody.execution_started, false);
+    assert.deepEqual(cbody.draft.proposal.revision_refs, cbody.draft.refs);
+    assert.ok(cbody.draft.refs.length > 0);
+    for (const r of cbody.draft.refs as Dict[]) {
+      assert.equal(r.project_id, pid);
+      assert.ok(["template", "method", "preset"].includes(r.kind), `non RevisionStore ref kind ${r.kind}`);
+      const seg = r.kind === "template" ? "templates" : r.kind === "method" ? "methods" : "presets";
+      const tr = await fetch(`${base}/projects/${encodeURIComponent(pid)}/${seg}/${encodeURIComponent(r.id)}?revision=${r.revision}`);
+      assert.equal(tr.status, 200, `RevisionStore ref must resolve over HTTP: ${r.kind}/${r.id}`);
+      const tb = (await tr.json()) as Dict;
+      assert.equal(tb.digest, r.digest, "resolved RevisionStore digest must match chat ref digest");
+    }
     const posFids = (cbody.draft.proposal.positive_examples as Dict[]).map(e => String(e.fact_id));
     const negFids = (cbody.draft.proposal.counterexamples as Dict[]).map(e => String(e.fact_id));
     assert.ok(posFids.length >= 2 && negFids.length >= 1);
 
     const rej = await client.reject(pid, {
       advice: advEnv.advice as unknown as Dict, suggestion_key: lr!.suggestion_key,
-      reason: "TS live 拒绝：先核对样本分布", confirmed: true,
+      reason: "TS live 拒绝：先核对样本分布", confirmed: true, session_id: "ts-live-adv-chat",
       request_key: deterministicRequestKey("09brej-ts", {key: lr!.suggestion_key}),
     });
     assert.equal(rej.facts_unchanged, true);
     assert.equal(rej.before.state, "SUGGESTED");
     assert.ok(rej.after.suggestions.every(s => s.suggestion_key !== lr!.suggestion_key));
     assert.ok(rej.diff.changed_fields.includes("learning_rate"));
+    assert.ok(rej.chat, "reject must return post-rejection ChatStore info");
+    assert.equal(rej.chat!.session_id, "ts-live-adv-chat");
+    assert.ok(rej.chat!.revision > advEnv.chat!.revision);
+
+    // Server ChatStore is synchronized to post-rejection draft (not pre-reject old draft).
+    const cr2 = await fetch(`${base}/projects/${encodeURIComponent(pid)}/chats/ts-live-adv-chat/messages`);
+    const cbody2 = (await cr2.json()) as Dict;
+    assert.equal(cbody2.draft.revision, rej.chat!.revision);
+    assert.equal(cbody2.draft.proposal.last_rejection_decision_id, rej.decision.decision_id);
 
     const again = await client.advice(pid, {
-      objective: {project_id: pid, languages: ["zh", "my"], domain: "translation", deployment: "android_offline_q4"},
-      persist_chat: false,
+      objective: obj, persist_chat: false, baseline_parameters: {learning_rate: 0.0005},
     });
     assert.ok(again.advice.suggestions.every(s => s.suggestion_key !== lr!.suggestion_key));
 
     await assert.rejects(
       client.reject(pid, {advice: advEnv.advice as unknown as Dict, reason: "no confirm", confirmed: false, request_key: "no-confirm-ts"}),
       (e: unknown) => e instanceof ExperienceAdvisorHttpError && e.status === 400 && e.code === "EXPLICIT_CONFIRMATION_REQUIRED",
+    );
+    await assert.rejects(
+      client.reject(pid, {advice_digest: "a".repeat(64), reason: "unissued digest only", confirmed: true, request_key: "unissued-ts-1"}),
+      (e: unknown) => e instanceof ExperienceAdvisorHttpError && e.status === 404 && e.code === "ADVICE_NOT_ISSUED",
+    );
+    await assert.rejects(
+      client.reject(pid, {advice: {...(advEnv.advice as unknown as Dict), advice_digest: "0".repeat(64)}, reason: "tampered advice", confirmed: true, request_key: "forge-ts-1"}),
+      (e: unknown) => e instanceof ExperienceAdvisorHttpError && e.status === 400 && e.code === "ADVICE_DIGEST_MISMATCH",
     );
     await assert.rejects(
       client.extractTemplate(live.info.other_pid, live.info.run1, {}),

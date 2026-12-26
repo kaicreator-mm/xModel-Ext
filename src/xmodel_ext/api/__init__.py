@@ -1605,4 +1605,11 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         tel["job"]=j
         return _estimate_resource_eta(tel)
 
+    # R6 09B experience retrieval, advice and run->template extraction routes (built-in mount).
+    from ..workflow.experience_advisor import (
+        create_experience_advisor_router as _create_exp_adv_router,
+        get_experience_advisor_service as _get_exp_adv_service,
+    )
+    app.include_router(_create_exp_adv_router(_get_exp_adv_service(service)))
+
     return app

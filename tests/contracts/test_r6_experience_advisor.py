@@ -6,6 +6,7 @@ Uses real 09A Fact builders (`fact_from_attempt_event`) and real 08A Scorecards/
 """
 from __future__ import annotations
 
+import copy
 import json
 import sys
 import unittest
@@ -49,6 +50,7 @@ def make_fact(
     sampled_at=1000.0, ttl=3600.0, stale=False, seed=0, template_id="tpl-base", template_rev=1,
     seq_base=100, plan_digest=None, plan_id="plan-1", directions=("zh-my",), domain="medical-translation",
     deployment="android_offline_q4", model_id="hy-mt-1p8b", with_quality=True,
+    no_snapshot=False, protocol_digest=None,
 ):
     att_id = attempt_id or f"att-{run_id}-{task_id}-{attempt}"
     plan_dg = plan_digest or _hex(f"plan-{plan_id}")
@@ -116,6 +118,8 @@ def make_fact(
                    "inputs": {"model": {"kind": "model", "id": model_id, "revision": 2, "digest": _hex("m-" + model_id)}}}],
         "order": [task_id],
     }
+    if protocol_digest is not None:
+        graph["protocol_digest"] = protocol_digest
     dag_run = {
         "run_id": run_id, "project_id": project_id, "plan_digest": plan_dg, "plan_id": plan_id,
         "graph_digest": _hex("gd-" + run_id), "execution_mode": "cpu_engineering", "graph": graph,
@@ -135,8 +139,9 @@ def make_fact(
     f = fact_from_attempt_event(
         commit_ev, task_attempt=(None if is_skip else att), graph=graph, dag_run=dag_run, plan_spec=plan_spec,
         project_id=project_id, run_id=run_id, attempt_id=(None if is_skip else att_id),
-        attempt=(0 if is_skip else attempt), lease=(None if is_skip else lease), environment_ref=env_ref,
-        environment_snapshot={"digest": _hex("esnap"), "sampled_at": sampled_at, "snapshot": env_snap_obj},
+        attempt=(0 if is_skip else attempt), lease=(None if (is_skip or no_snapshot) else lease),
+        environment_ref=(None if no_snapshot else env_ref),
+        environment_snapshot=(None if no_snapshot else {"digest": _hex("esnap"), "sampled_at": sampled_at, "snapshot": env_snap_obj}),
         events=[commit_ev] if is_skip else [commit_ev, start_ev], max_sequence=None,
         subject_key=None,
     )
@@ -304,8 +309,12 @@ class SingleObservationAndRetrievalTests(unittest.TestCase):
         self.assertEqual(a1["advice_digest"], a2["advice_digest"])
         # Wall clock `now` is excluded from advice_digest when freshness outcome is unchanged (L2 rule).
         a_diff_clock = advise_from_objective_facts(obj, [f1, f2], project_id=PID, now=1120.0)
-        self.assertEqual(a1["advice_digest"], a_diff_clock["advice_digest"])
+        # Full-body digest covers evaluated_at (both are FRESH at their own now, digests differ).
+        self.assertEqual(a_diff_clock["state"], "SUGGESTED")
+        self.assertNotEqual(a1["advice_digest"], a_diff_clock["advice_digest"])
         self.assertTrue(verify_advice_digest(a_diff_clock))
+        tamper_eval_at = dict(a1, evaluated_at=1105.0)
+        self.assertFalse(verify_advice_digest(tamper_eval_at))
         tampered = dict(a1, state="UNKNOWN")
         self.assertFalse(verify_advice_digest(tampered))
         self.assertTrue(all(s["runnable"] is False and s["auto_apply"] is False for s in a1["suggestions"])
@@ -489,11 +498,40 @@ class RejectionAndDiffTests(unittest.TestCase):
                             for r in diff["suggestions"]["removed"]))
         self.assertIn("learning_rate", diff["parameters"])
         p_diff = diff["parameters"]["learning_rate"]
-        self.assertEqual(p_diff["before_value"], 0.002)
+        self.assertEqual(p_diff["before_suggested_value"], 0.002)
+        self.assertIsNone(p_diff["after_suggested_value"])
+        self.assertEqual(p_diff["before_value"], 0.0005)
         self.assertEqual(p_diff["after_value"], 0.0005)
+        self.assertEqual(p_diff["before_state"], "SUGGESTED")
+        self.assertEqual(p_diff["after_state"], "UNKNOWN")
         self.assertTrue(p_diff["changed"])
         self.assertTrue(diff["evidence_preserved"])
         self.assertIs(diff["execution_started"], False)
+
+    def test_rejection_disclosure_survives_later_contradiction_without_promoting(self):
+        f1 = make_fact(run_id="run-1", learning_rate=0.002, seq_base=100, improved=True)
+        f2 = make_fact(run_id="run-2", learning_rate=0.002, seq_base=200, improved=True)
+        obj = {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"}
+        before = advise_from_objective_facts(obj, [f1, f2], project_id=PID, now=1100.0,
+                                             baseline_parameters={"learning_rate": 0.0005})
+        target = next(s for s in before["suggestions"] if s["field"] == "learning_rate")
+        rej = make_rejection(before, suggestion_key=target["suggestion_key"],
+                             suggestion_id=target["suggestion_id"], reason="拒绝：覆盖不足")
+        neg = make_fact(run_id="run-neg", learning_rate=0.002, seq_base=300, improved=False,
+                        quality_outcome="REGRESSED", decision="RETAIN_BASELINE")
+        after = advise_from_objective_facts(obj, [f1, f2, neg], project_id=PID, now=1100.0,
+                                            baseline_parameters={"learning_rate": 0.0005},
+                                            rejections=[rej])
+        # Safety gates stay intact (contradicted value never promoted, preset kept, value stays baseline).
+        self.assertNotEqual(after["state"], "SUGGESTED")
+        self.assertEqual(after["suggestions"], [])
+        self.assertTrue(after["keep_preset"])
+        self.assertEqual(after["parameter_assessments"]["learning_rate"]["value"], 0.0005)
+        # Rejection remains explicitly disclosed instead of silently vanishing behind contradiction.
+        self.assertTrue(after["rejected_suggestions"])
+        self.assertTrue(any(rs["suggestion_key"] == target["suggestion_key"] and rs["rejected"] is True
+                            and rs["rejection_reason"] == "拒绝：覆盖不足"
+                            for rs in after["rejected_suggestions"]))
 
     def test_rejection_scoped_to_objective_and_specific_value(self):
         f1 = make_fact(run_id="run-1", learning_rate=0.002, seq_base=100, improved=True)
@@ -503,7 +541,8 @@ class RejectionAndDiffTests(unittest.TestCase):
         obj_a = {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"}
         obj_b = {"languages": ["zh", "my"], "domain": "legal-translation", "deployment": "android_offline_q4"}
         base_a = advise_from_objective_facts(obj_a, [f1, f2], project_id=PID, now=1100.0)
-        rej = make_rejection(base_a, suggestion_key="param:learning_rate=0.002")
+        key_lr = next(s["suggestion_key"] for s in base_a["suggestions"] if s["field"] == "learning_rate")
+        rej = make_rejection(base_a, suggestion_key=key_lr)
         # Same objective with value 0.002 facts only: 0.002 suppressed.
         a_sup = advise_from_objective_facts(obj_a, [f1, f2], project_id=PID, now=1100.0, rejections=[rej])
         self.assertEqual(a_sup["suggestions"], [])
@@ -594,6 +633,7 @@ class ScorecardDecisionTests(unittest.TestCase):
         e = run_08a_scenario("bidirectional_improve")
         import copy
         bad = copy.deepcopy(e)
+        bad["project_id"] = PID
         bad["scorecards"][0]["metrics"] = {"tampered": 1}
         with self.assertRaises((ContractError, ValueError, FieldError)):
             advise_from_objective_facts({"domain": "d", "deployment": "dep"}, [f1], project_id=PID,
@@ -721,6 +761,303 @@ class TemplateExtractionPureTests(unittest.TestCase):
         f_other = make_fact(run_id="run-other", project_id=OTHER_PID)
         with self.assertRaises((FieldError, ContractError)):
             build_template_draft_from_run(run_ok, project_id=PID, graph=graph, facts=[f_other])
+
+
+class ReviewP1PureHardeningTests(unittest.TestCase):
+    OBJ = {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"}
+
+    def test_redaction_camelcase_list_sample_rel_and_binding_unbound(self):
+        dirty = {
+            "clientSecret": "opaque-client-secret-XYZ123",
+            "accessToken": "opaque-access-token-XYZ123",
+            "hfToken": "opaque-hf-token-XYZ123",
+            "secretKey": "opaque-secret-key-XYZ123",
+            "privateKey": "opaque-private-key-XYZ123",
+            "credential_list": ["Bearer opaqueBearerToken123456"],
+            "items": ["api_key=sk-LIVESECRET1234567890", "hf_ABCDEFGHIJKLMN123456"],
+            "sample": {"text": "CONFIDENTIAL_SAMPLE_SENTENCE_9988"},
+            "mix": ["keep", "D:/secret/abs/file.bin"],
+            "rel": "./checkpoints/private/step-10.bin",
+            "note": "weights at ../private/weights.bin token=opaqueSecret123",
+            "outer": [{"nested": {"credentials": "inner-cred-secret-999"}}],
+            "model_id": "bound-model-x",
+            "protocol_digest": "a" * 64,
+            "learning_rate": 0.002, "seed": 0,
+        }
+        graph = TemplateExtractionPureTests()._dirty_graph()
+        graph["nodes"] = [copy.deepcopy(graph["nodes"][0])]
+        graph["nodes"][0]["parameters"] = dirty
+        graph["nodes"][0]["id"] = "n1"
+        graph["nodes"][0]["base_id"] = "n1"
+        graph["edges"] = []
+        graph["dependencies"] = {"n1": []}
+        graph["slots"] = {}
+        out = build_template_draft_from_run(
+            {"run_id": "dirty-r1", "project_id": PID}, project_id=PID,
+            graph=graph, plan_body={"project_id": PID, "parameters": dirty},
+            base_template={"slots": [{"name": "source", "port": {"type": "DatasetRevision"}, "required": False}],
+                           "notes": ["base note token=baseSecret999"]},
+        )
+        _chat_proposal(out["chat_proposal"])
+        self.assertTrue(out["valid"], out["validation"]["errors"])
+        tb = canonical(out["template"]).decode("utf-8")
+        cb = canonical(out["chat_proposal"]).decode("utf-8")
+        for leak in (
+            "opaque-client-secret-XYZ123", "opaque-access-token-XYZ123", "opaque-hf-token-XYZ123",
+            "opaque-secret-key-XYZ123", "opaque-private-key-XYZ123", "opaqueBearerToken123456",
+            "sk-LIVESECRET1234567890", "hf_ABCDEFGHIJKLMN123456", "CONFIDENTIAL_SAMPLE_SENTENCE_9988",
+            "./checkpoints/private/step-10.bin", "../private/weights.bin", "token=opaqueSecret123",
+            "inner-cred-secret-999", "bound-model-x", "baseSecret999",
+        ):
+            self.assertNotIn(leak, tb)
+            self.assertNotIn(leak, cb)
+        for k in ("mix", "model_id", "protocol_digest", "accessToken", "credential_list"):
+            self.assertIn(k, out["unbound_fields"], k)
+        n1p = out["template"]["nodes"][0]["parameters"]
+        self.assertIn("mix", n1p)
+        self.assertIn("keep", n1p["mix"])
+        self.assertNotIn("model_id", n1p)
+        self.assertIsNone(out["template"]["protocol"])
+        self.assertTrue(any(s.get("name") == "source" for s in out["template"]["slots"]))
+
+    def test_only_fresh_promotes_and_now_none_never_fresh(self):
+        ns1 = make_fact(run_id="ns-1", seq_base=10, no_snapshot=True)
+        ns2 = make_fact(run_id="ns-2", seq_base=20, no_snapshot=True)
+        fr_ns = hardware_freshness(ns1["environment"], now=1100.0)
+        self.assertEqual(fr_ns["state"], "UNKNOWN")
+        a_ns = advise_from_objective_facts(self.OBJ, [ns1, ns2], project_id=PID, now=1100.0)
+        self.assertNotEqual(a_ns["state"], "SUGGESTED")
+        self.assertEqual(a_ns["suggestions"], [])
+        self.assertEqual(a_ns["filter_summary"]["positive_fresh_count"], 0)
+        self.assertTrue(a_ns["unknown_hardware"])
+
+        old1 = make_fact(run_id="old-1", seq_base=30, sampled_at=100.0, ttl=60.0)
+        old2 = make_fact(run_id="old-2", seq_base=40, sampled_at=101.0, ttl=60.0)
+        self.assertNotEqual(hardware_freshness(old1["environment"], now=None)["state"], "FRESH")
+        self.assertNotEqual(advise_from_objective_facts(self.OBJ, [old1, old2], project_id=PID, now=None)["state"], "SUGGESTED")
+        env_bad_status = copy.deepcopy(old1["environment"])
+        env_bad_status["sampled_at"] = 1090.0
+        env_bad_status["snapshot"] = {"sampled_at": 1090.0, "ttl_seconds": 60.0, "stale": False,
+                                      "state": "READY", "status": "UNKNOWN"}
+        self.assertNotEqual(hardware_freshness(env_bad_status, now=1100.0)["state"], "FRESH")
+        env_no_status = copy.deepcopy(env_bad_status)
+        env_no_status["snapshot"].pop("status")
+        self.assertNotEqual(hardware_freshness(env_no_status, now=1100.0)["state"], "FRESH")
+
+        # Unknown-freshness positives do not dilute or fake support next to fresh ones.
+        f1 = make_fact(run_id="fr-1", learning_rate=0.002, seq_base=50)
+        f2 = make_fact(run_id="fr-2", learning_rate=0.002, seq_base=60)
+        u3 = make_fact(run_id="un-3", learning_rate=0.009, seq_base=70, no_snapshot=True)
+        u4 = make_fact(run_id="un-4", learning_rate=0.009, seq_base=80, no_snapshot=True)
+        a_mix = advise_from_objective_facts(self.OBJ, [f1, f2, u3, u4], project_id=PID, now=1100.0)
+        self.assertTrue(any(s["value"] == 0.002 for s in a_mix["suggestions"]))
+        self.assertFalse(any(s["value"] == 0.009 for s in a_mix["suggestions"]))
+
+    def test_objective_default_constraints_and_domain_disclosure(self):
+        base_f = [make_fact(run_id="o1", seq_base=10), make_fact(run_id="o2", seq_base=20)]
+        # Model mismatch hard-blocks similarity and yields explicit no-similar.
+        a_m = advise_from_objective_facts({**self.OBJ, "model": "model-A"}, base_f, project_id=PID, now=1100.0)
+        # make_fact default model is hy-mt-1p8b, objective model model-A -> mismatch.
+        self.assertEqual(a_m["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertTrue(a_m["no_similar_experience"])
+        # Language mismatch.
+        f_lang = [make_fact(run_id="l1", seq_base=30, directions=("de-fr",)),
+                  make_fact(run_id="l2", seq_base=40, directions=("de-fr",))]
+        a_l = advise_from_objective_facts(self.OBJ, f_lang, project_id=PID, now=1100.0)
+        self.assertTrue(a_l["no_similar_experience"])
+        # Deployment mismatch (even domain/language fallback cannot cross deployment).
+        f_dep = [make_fact(run_id="d1", seq_base=50, deployment="cloud_gpu"),
+                 make_fact(run_id="d2", seq_base=60, deployment="cloud_gpu")]
+        a_d = advise_from_objective_facts(self.OBJ, f_dep, project_id=PID, now=1100.0)
+        self.assertTrue(a_d["no_similar_experience"])
+        # Objective hardware mismatch.
+        a_h = advise_from_objective_facts({**self.OBJ, "hardware": "RTX 4090"}, base_f, project_id=PID, now=1100.0)
+        self.assertTrue(a_h["no_similar_experience"])
+        # Explicit filters.domain never relaxed.
+        a_fd = advise_from_objective_facts(self.OBJ, base_f, project_id=PID,
+                                           filters={"domain": "nonexistent-domain-xyz"}, now=1100.0)
+        self.assertTrue(a_fd["no_similar_experience"])
+        # Domain-only mismatch uses explicit disclosed fallback tier.
+        obj_dom = {**self.OBJ, "domain": "other-domain-only"}
+        a_dom = advise_from_objective_facts(obj_dom, base_f, project_id=PID, now=1100.0)
+        self.assertTrue(a_dom["domain_fallback_used"])
+        self.assertIn("OBJECTIVE_DOMAIN_FALLBACK", a_dom["reason_codes"])
+        self.assertIn("领域降级", a_dom["recommendation_notice"])
+
+    def test_08a_decision_digest_project_and_model_hay_and_refs(self):
+        f = [make_fact(run_id="e1", seq_base=10), make_fact(run_id="e2", seq_base=20)]
+        ev_ok = {**run_08a_scenario("bidirectional_improve"), "project_id": PID}
+        # Missing decision_digest.
+        ev_no_dd = copy.deepcopy(ev_ok)
+        ev_no_dd["decision"].pop("decision_digest", None)
+        with self.assertRaises(FieldError) as c1:
+            advise_from_objective_facts(self.OBJ, f, project_id=PID, evaluations=[ev_no_dd], now=1100.0)
+        self.assertEqual(c1.exception.code, "DECISION_DIGEST_MISSING")
+        # Missing evaluation project_id.
+        ev_no_pid = copy.deepcopy(ev_ok)
+        ev_no_pid.pop("project_id", None)
+        with self.assertRaises(FieldError) as c2:
+            advise_from_objective_facts(self.OBJ, f, project_id=PID, evaluations=[ev_no_pid], now=1100.0)
+        self.assertEqual(c2.exception.code, "EVALUATION_PROJECT_MISSING")
+        # Tampered outcome with original digest.
+        ev_t = copy.deepcopy(ev_ok)
+        ev_t["decision"]["outcome"] = "DEGRADED"
+        with self.assertRaises(FieldError) as c3:
+            advise_from_objective_facts(self.OBJ, f, project_id=PID, evaluations=[ev_t], now=1100.0)
+        self.assertEqual(c3.exception.code, "DECISION_DIGEST_MISMATCH")
+        # Scorecard/decision refs carry project_id.
+        a_ok = advise_from_objective_facts(self.OBJ, f, project_id=PID, evaluations=[ev_ok], now=1100.0)
+        sc_refs = [r for r in a_ok["refs"] if r["kind"] in ("scorecard", "decision")]
+        self.assertTrue(sc_refs and all(r.get("project_id") == PID for r in sc_refs))
+        # Empty model_hay must never fail open when model constraint present.
+        from unittest import mock
+        import xmodel_ext.contracts.advisor_r6 as ar
+        fake_norm = [{
+            "raw": {}, "project_id": PID, "evaluation_id": "ie-fake", "decision_digest": _hex("dd"),
+            "decision": {"outcome": "IMPROVED"}, "scorecards": [], "scorecard_digests": [],
+            "outcome": "IMPROVED", "decision_action": "RECOMMEND_CANDIDATE", "adoption": "NOT_DETERMINED",
+            "comparable": True, "polarity": "positive", "model_hay": [], "reasons": [],
+        }]
+        with mock.patch.object(ar, "_verify_and_normalize_evaluations", return_value=fake_norm):
+            a_empty_hay = advise_from_objective_facts(self.OBJ, f, project_id=PID, filters={"model": "hy-mt"},
+                                                      evaluations=[ev_ok], now=1100.0)
+        self.assertEqual(a_empty_hay["evaluations_considered"], 0)
+        self.assertFalse(any(r["kind"] == "scorecard" for r in a_empty_hay["refs"]))
+        # Rejection missing project_id fails closed.
+        with self.assertRaises(FieldError) as c4:
+            advise_from_objective_facts(self.OBJ, f, project_id=PID, now=1100.0,
+                                        rejections=[{"suggestion_key": "x", "reason": "no pid"}])
+        self.assertEqual(c4.exception.code, "REJECTION_PROJECT_MISSING")
+
+    def test_counterexample_scope_by_value_and_conditions(self):
+        # Other hardware negative does not block V100 positives; honest context labels.
+        fhw = [
+            make_fact(run_id="hv1", learning_rate=0.002, gpu_name="Tesla V100", seq_base=10, improved=True),
+            make_fact(run_id="hv2", learning_rate=0.002, gpu_name="Tesla V100", seq_base=20, improved=True),
+            make_fact(run_id="hn1", learning_rate=0.002, gpu_name="RTX 4090", seq_base=30, improved=False),
+        ]
+        ahw = advise_from_objective_facts(self.OBJ, fhw, project_id=PID, now=1100.0)
+        self.assertTrue(any(s.get("value") == 0.002 for s in ahw["suggestions"]))
+        self.assertEqual(ahw["contradictions"], [])
+        s_lr = next(s for s in ahw["suggestions"] if s["value"] == 0.002)
+        cross_ce = [c for c in s_lr["counterexamples"] if c.get("context_match") == "DIFFERENT_CONDITION_RISK_CONTEXT"]
+        self.assertTrue(cross_ce)
+        self.assertFalse(cross_ce[0]["blocks_same_value_support"])
+        self.assertIn("HARDWARE_MISMATCH", cross_ce[0]["mismatch_reasons"])
+
+        # Different protocol / budget negatives do not count as same-condition blockers.
+        fp = [
+            make_fact(run_id="p1", learning_rate=0.002, seq_base=10, protocol_digest=_hex("proto-A"), plan_params={"max_steps": 10}),
+            make_fact(run_id="p2", learning_rate=0.002, seq_base=20, protocol_digest=_hex("proto-A"), plan_params={"max_steps": 10}),
+            make_fact(run_id="n-pr", learning_rate=0.002, seq_base=30, improved=False, protocol_digest=_hex("proto-B"), plan_params={"max_steps": 10}),
+            make_fact(run_id="n-bg", learning_rate=0.002, seq_base=40, improved=False, protocol_digest=_hex("proto-A"), plan_params={"max_steps": 999}),
+        ]
+        ap = advise_from_objective_facts(self.OBJ, fp, project_id=PID, now=1100.0)
+        self.assertTrue(any(s["field"] == "learning_rate" and s["value"] == 0.002 for s in ap["suggestions"]))
+        self.assertFalse(any(c["parameter"] == "learning_rate" and c["value"] == 0.002 for c in ap["contradictions"]))
+
+        # Per-value conflict on 0.003 does not suppress clean 0.002; counterexample labels distinguish same vs different value.
+        fc = [
+            make_fact(run_id="pa1", learning_rate=0.002, seq_base=50, improved=True),
+            make_fact(run_id="pa2", learning_rate=0.002, seq_base=60, improved=True),
+            make_fact(run_id="pb1", learning_rate=0.003, seq_base=70, improved=True),
+            make_fact(run_id="nb1", learning_rate=0.003, seq_base=80, improved=False),
+            make_fact(run_id="nc1", learning_rate=0.05, seq_base=90, improved=False),
+        ]
+        ac = advise_from_objective_facts(self.OBJ, fc, project_id=PID, now=1100.0)
+        self.assertTrue(any(s["field"] == "learning_rate" and s["value"] == 0.002 for s in ac["suggestions"]))
+        self.assertFalse(any(s["value"] == 0.003 for s in ac["suggestions"]))
+        self.assertTrue(any(c["parameter"] == "learning_rate" and c["value"] == 0.003 for c in ac["contradictions"]))
+        s002 = next(s for s in ac["suggestions"] if s["field"] == "learning_rate" and s["value"] == 0.002)
+        ctxs = {c["context_match"] for c in s002["counterexamples"]}
+        self.assertIn("MATCHED_CONDITIONS_DIFFERENT_VALUE", ctxs)
+        self.assertNotIn("MATCHED_VALUE_AND_CONDITIONS", {c["context_match"] for c in s002["counterexamples"] if not c["blocks_same_value_support"] and c["context_match"] == "MATCHED_VALUE_AND_CONDITIONS"})
+
+    def test_internal_keys_task_grouping_seed_count_and_noop_unchanged(self):
+        pp = {"graph_digest": _hex("g"), "plan_digest": _hex("p"), "scope": "S"}
+        pf = [
+            make_fact(run_id="g1", learning_rate=0.002, plan_params=pp, seed=0, seq_base=10),
+            make_fact(run_id="g2", learning_rate=0.002, plan_params=pp, seed=1, seq_base=20),
+        ]
+        ag = advise_from_objective_facts(self.OBJ, pf, project_id=PID, now=1100.0)
+        sug_fields = {s["field"] for s in ag["suggestions"]}
+        self.assertTrue({"graph_digest", "plan_digest", "scope", "seed"}.isdisjoint(sug_fields))
+        self.assertFalse({"graph_digest", "plan_digest", "scope", "seed"} & set(ag["parameter_assessments"].keys()))
+        lr = next(s for s in ag["suggestions"] if s["field"] == "learning_rate")
+        self.assertEqual(lr["seed_count"], 2)
+        self.assertEqual(lr["seeds"], [0, 1])
+        self.assertNotIn("seed", {h.get("field") for h in ag["hypotheses"]})
+
+        # Same-name parameter on two tasks: grouped by task_id; sources never mix tasks.
+        xt = [make_fact(run_id="t1", task_id="prep", learning_rate=0.002, seq_base=10),
+              make_fact(run_id="t2", task_id="prep", learning_rate=0.002, seq_base=20),
+              make_fact(run_id="t3", task_id="train", learning_rate=0.002, seq_base=30),
+              make_fact(run_id="t4", task_id="train", learning_rate=0.002, seq_base=40)]
+        ax = advise_from_objective_facts(self.OBJ, xt, project_id=PID, now=1100.0)
+        self.assertEqual(len(ax["suggestions"]), 2)
+        for s in ax["suggestions"]:
+            self.assertTrue(s["task_id"] in s["task_overrides"])
+            self.assertTrue(all(src["task_id"] == s["task_id"] for src in s["sources"]))
+        self.assertEqual({s["task_id"] for s in ax["suggestions"]}, {"prep", "train"})
+
+        # Cross-task single runs each -> zero suggestions.
+        ax1 = advise_from_objective_facts(self.OBJ, [xt[0], xt[2]], project_id=PID, now=1100.0)
+        self.assertEqual(ax1["suggestions"], [])
+
+        # changes_current=False -> UNCHANGED assessment, never SUGGESTED, keep_preset True.
+        an = advise_from_objective_facts(self.OBJ, pf, project_id=PID, now=1100.0,
+                                         current_parameters={"learning_rate": 0.002})
+        self.assertFalse(any(s["field"] == "learning_rate" for s in an["suggestions"]))
+        self.assertEqual(an["parameter_assessments"]["learning_rate"]["state"], "UNCHANGED")
+        self.assertTrue(an["parameter_assessments"]["learning_rate"]["keep_preset"])
+        self.assertIn("VALUE_ALREADY_CURRENT", an["parameter_assessments"]["learning_rate"]["reason_codes"])
+        if an["suggestions"] == []:
+            self.assertTrue(an["keep_preset"])
+
+    def test_rejection_scope_model_and_hardware_isolation_and_counts(self):
+        fa = [make_fact(run_id="a1", model_id="model-A", gpu_name="Tesla V100", seq_base=10, learning_rate=0.002),
+              make_fact(run_id="a2", model_id="model-A", gpu_name="Tesla V100", seq_base=20, learning_rate=0.002)]
+        fb = [make_fact(run_id="b1", model_id="model-B", gpu_name="RTX 4090", seq_base=30, learning_rate=0.002),
+              make_fact(run_id="b2", model_id="model-B", gpu_name="RTX 4090", seq_base=40, learning_rate=0.002)]
+        a_a = advise_from_objective_facts(self.OBJ, fa + fb, project_id=PID, now=1100.0,
+                                          filters={"model": "model-A", "hardware": "V100"})
+        self.assertTrue(a_a["suggestions"])
+        rej = make_rejection(a_a, suggestion_key=a_a["suggestions"][0]["suggestion_key"],
+                             suggestion_id=a_a["suggestions"][0]["suggestion_id"])
+        b_same_scope = advise_from_objective_facts(self.OBJ, fa + fb, project_id=PID, now=1100.0,
+                                                  filters={"model": "model-A", "hardware": "V100"}, rejections=[rej])
+        b_diff_scope = advise_from_objective_facts(self.OBJ, fa + fb, project_id=PID, now=1100.0,
+                                                  filters={"model": "model-B", "hardware": "RTX 4090"}, rejections=[rej])
+        self.assertNotEqual(a_a["rejection_scope_digest"], b_diff_scope["rejection_scope_digest"])
+        self.assertEqual(b_same_scope["suggestions"], [])
+        self.assertTrue(b_diff_scope["suggestions"])
+
+        # retrieve_facts in_scope_fact_count matches plan inclusion rule exactly.
+        f_pa = make_fact(run_id="pa", plan_id="plan-p1", seq_base=100)
+        f_pb = make_fact(run_id="pb", plan_id="plan-p2", seq_base=200)
+        ret = retrieve_facts({}, [f_pa, f_pb], project_id=PID, scope="plan", plan_id="plan-p1",
+                             plan_digests=[f_pa["versions"]["plan_digest"]], now=1100.0)
+        self.assertEqual(ret["in_scope_fact_count"], 1)
+        self.assertEqual(ret["scanned_fact_count"], 2)
+        self.assertEqual(int(ret["in_scope_fact_count"]) + sum(1 for e in ret["excluded"] if "OUTSIDE_PLAN_SCOPE" in e["reasons"]), 2)
+
+    def test_run_contexts_insertion_order_invariance(self):
+        f1 = make_fact(run_id="run-1", learning_rate=0.002, seq_base=100, improved=True)
+        f2 = make_fact(run_id="run-2", learning_rate=0.002, seq_base=200, improved=True)
+        rc_a = {
+            "run-2": {"plan_id": "plan-b", "revision_refs": [
+                {"project_id": PID, "kind": "template", "id": "tpl-b", "revision": 1, "digest": "b" * 64}]},
+            "run-1": {"plan_id": "plan-a", "revision_refs": [
+                {"project_id": PID, "kind": "template", "id": "tpl-a", "revision": 1, "digest": "a" * 64}]},
+        }
+        rc_b = {k: rc_a[k] for k in reversed(list(rc_a.keys()))}
+        a1 = advise_from_objective_facts({}, [f1, f2], project_id=PID, now=1100.0, run_contexts=rc_a)
+        a2 = advise_from_objective_facts({}, [f1, f2], project_id=PID, now=1100.0, run_contexts=rc_b)
+        self.assertTrue(a1["refs"])
+        self.assertEqual(a1["advice_digest"], a2["advice_digest"])
+        r1_rev = [r for r in a1["refs"] if r.get("kind") == "template"]
+        r2_rev = [r for r in a2["refs"] if r.get("kind") == "template"]
+        self.assertEqual(r1_rev, r2_rev)
 
 
 if __name__ == "__main__":

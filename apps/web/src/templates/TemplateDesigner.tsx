@@ -31,6 +31,7 @@ import type {DesignerTab, Dict, EntityRef} from "./types.ts";
 import {
   EvaluationSidebar, MethodSidebar, PresetSidebar, TemplateSidebar,
 } from "./editors.tsx";
+import {planTemplateSessionBridge} from "./experienceAdvisorModel.ts";
 
 export function parseDesignerTab(value: unknown): DesignerTab | null {
   if (typeof value !== "string") return null;
@@ -525,21 +526,44 @@ export function TemplateDesignerPanel({
   );
 
   const initialTabRef = useRef(resolvedInitialTab);
-  const initialSessionRef = useRef(initialSessionId);
+  const bridgePrevRef = useRef<{project: string | null; sessionId?: string | null; controller: unknown} | null>(null);
+  const bridgeTokenRef = useRef(0);
+  const sessionQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  // Dispose controller only on unmount or controller identity change (never on session prop change).
   useEffect(() => {
-    dispatch({type: "reset/project", project: effectiveProject, epoch: stateRef.current.epoch + 1, initialTab: initialTabRef.current});
-    // Single sequential startup: when initialSessionId is provided, open that session with
-    // force=true first, then refresh lists (refresh's non-force loadChat sees dirty=false and
-    // re-loads the same session). Without initialSessionId behavior is identical to 05B.
-    void (async () => {
-      const sid = initialSessionRef.current;
-      if (sid && sid.trim() && effectiveProject) {
-        await controller.setSessionId("template", sid.trim(), {force: true});
-      }
-      await controller.refresh();
-    })();
     return () => controller.dispose();
-  }, [effectiveProject, controller, dispatch]);
+  }, [controller]);
+
+  // Single serialized session/project bridge (no concurrent setSessionId or stale session refs).
+  useEffect(() => {
+    const prev = bridgePrevRef.current;
+    const controllerChanged = prev === null || prev.controller !== controller;
+    const plan = planTemplateSessionBridge(
+      prev ? {project: prev.project, sessionId: prev.sessionId} : null,
+      effectiveProject, initialSessionId,
+      {localDirty: Boolean(stateRef.current.tabs.template.dirty), controllerChanged},
+    );
+    bridgePrevRef.current = {project: effectiveProject, sessionId: initialSessionId, controller};
+    if (plan.kind === "none") return;
+    const token = ++bridgeTokenRef.current;
+    if (plan.dispatchReset) {
+      dispatch({type: "reset/project", project: effectiveProject, epoch: stateRef.current.epoch + 1, initialTab: initialTabRef.current});
+    }
+    const run = async () => {
+      if (token !== bridgeTokenRef.current) return;
+      if (plan.kind === "project_init") {
+        if (plan.sessionId && effectiveProject) {
+          await controller.setSessionId("template", plan.sessionId, {force: true});
+        }
+        if (token !== bridgeTokenRef.current) return;
+        await controller.refresh();
+      } else if (plan.kind === "session_change" && plan.sessionId) {
+        await controller.setSessionId("template", plan.sessionId, {force: plan.force});
+      }
+    };
+    sessionQueueRef.current = sessionQueueRef.current.then(run, run);
+  }, [effectiveProject, controller, initialSessionId, dispatch]);
 
   const prevControlledTab = useRef<DesignerTab | undefined>(tab);
   useEffect(() => {
@@ -548,16 +572,6 @@ export function TemplateDesignerPanel({
     }
     prevControlledTab.current = tab;
   }, [tab, controller, state.activeTab]);
-
-  // R6 09B bridge (additive, optional): subsequent initialSessionId changes after mount.
-  const prevSessionPropRef = useRef(initialSessionId);
-  useEffect(() => {
-    if (prevSessionPropRef.current === initialSessionId) return;
-    prevSessionPropRef.current = initialSessionId;
-    if (initialSessionId && initialSessionId.trim() && effectiveProject) {
-      void controller.setSessionId("template", initialSessionId.trim(), {force: true});
-    }
-  }, [initialSessionId, effectiveProject, controller]);
 
   return (
     <TemplateDesignerView

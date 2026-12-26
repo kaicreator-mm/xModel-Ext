@@ -2,6 +2,10 @@
  * R6 09B pure UI helpers (filter/objective/request builders, labels, diff summaries).
  * No React, no fetch, no window access -> unit-testable and SSR-safe.
  */
+import type {
+  Advice, ChatInfo, DecisionItem, ExtractResult, PlanLite, RejectResult, RunLite, SearchResult,
+} from "./experienceAdvisorTypes.ts";
+
 export type FilterFormState = {
   model: string;
   language: string;
@@ -204,4 +208,73 @@ export function deterministicRequestKey(prefix: string, payload: unknown): strin
   const h = fnv1a(s) + fnv1a(s + ":b");
   const clean = prefix.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 40) || "req";
   return `${clean}-${h}`.slice(0, 120);
+}
+
+/** Full project-scoped UI reset snapshot (switching project must not leak prior project ids/filters/drafts). */
+export function projectScopedResetSnapshot(opts?: {
+  initialPlanId?: string;
+  initialRunId?: string;
+  initialViewScope?: "global" | "plan";
+  initialObjective?: Partial<ObjectiveFormState>;
+}) {
+  const initialPlanId = opts?.initialPlanId ?? "";
+  const initialViewScope = opts?.initialViewScope ?? "global";
+  const initialRunId = opts?.initialRunId ?? "";
+  return {
+    viewScope: initialViewScope as "global" | "plan",
+    planId: initialPlanId,
+    filters: defaultFilterForm(),
+    objForm: {
+      ...defaultObjectiveForm(opts?.initialObjective?.domain ?? "translation"),
+      ...(opts?.initialObjective ?? {}),
+    } as ObjectiveFormState,
+    objMeta: null as {revision?: number; digest?: string | null} | null,
+    plans: [] as PlanLite[],
+    knownRuns: [] as RunLite[],
+    searchResult: null as SearchResult | null,
+    searching: false,
+    adviceEnv: null as {advice: Advice; chat: ChatInfo | null; text?: string | null} | null,
+    adviceStale: false,
+    selectedReject: null as {key?: string; id?: string; label: string} | null,
+    rejectReason: "",
+    rejectConfirmed: false,
+    rejectResult: null as RejectResult | null,
+    extractRunId: initialRunId,
+    extractTemplateId: "",
+    extractSessionId: "",
+    extractChat: true,
+    extractSave: false,
+    extractResult: null as ExtractResult | null,
+    designerSession: null as {sessionId: string; templateId: string} | null,
+    decisions: [] as DecisionItem[],
+    notice: null,
+    error: null,
+  };
+}
+
+export type SessionBridgePlan = {
+  kind: "project_init" | "session_change" | "none";
+  dispatchReset: boolean;
+  sessionId: string | null;
+  force: boolean;
+};
+
+/** Pure session-bridge decision used by TemplateDesignerPanel for mount/project/prop changes. */
+export function planTemplateSessionBridge(
+  prev: {project: string | null; sessionId?: string | null} | null,
+  nextProject: string | null,
+  nextSessionId: string | undefined,
+  opts: {localDirty: boolean; controllerChanged: boolean},
+): SessionBridgePlan {
+  const projectOrControllerReset = prev === null || prev.project !== nextProject || opts.controllerChanged;
+  if (projectOrControllerReset) {
+    const clean = nextProject && nextSessionId && nextSessionId.trim() ? nextSessionId.trim() : null;
+    return {kind: "project_init", dispatchReset: true, sessionId: clean, force: true};
+  }
+  const sessionChanged = prev.sessionId !== nextSessionId;
+  if (sessionChanged && nextProject && nextSessionId && nextSessionId.trim()) {
+    // Non-mount prop changes never force-overwrite local dirty edits without confirmation.
+    return {kind: "session_change", dispatchReset: false, sessionId: nextSessionId.trim(), force: !opts.localDirty};
+  }
+  return {kind: "none", dispatchReset: false, sessionId: null, force: false};
 }

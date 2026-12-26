@@ -1287,14 +1287,15 @@ export function createTemplatesController(options: CreateTemplatesControllerOpti
     const p = getState().project;
     if (!p) return;
     const t = getState().tabs[tab];
+    const requestedSessionId = t.sessionId;
     const op = beginOp("loadChat:" + tab);
     dispatch({type: "tab/flag", tab, flags: {chatLoading: true}});
     try {
-      const view = await client.chatView(p, t.sessionId, {signal: op.signal});
-      if (!op.isLatest()) return;
+      const view = await client.chatView(p, requestedSessionId, {signal: op.signal});
+      if (!op.isLatest() || getState().tabs[tab].sessionId !== requestedSessionId) return;
       dispatch({type: "chat/loaded", tab, view, force: opts?.force, epoch: op.epoch});
     } catch (err) {
-      if (!op.isLatest()) return;
+      if (!op.isLatest() || getState().tabs[tab].sessionId !== requestedSessionId) return;
       dispatch({type: "tab/flag", tab, flags: {chatLoading: false, chatLoaded: true}});
       if (!op.isAborted()) dispatch({type: "proposal/meta", tab, error: "读取 Chat 会话失败：" + formatError(err, "读取失败") + "（本地草案未受影响）"});
     }
