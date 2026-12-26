@@ -20,6 +20,8 @@ export function MethodStudioPanel({project}:{project:string}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState<string|null>(null);
   const [chatRevision,setChatRevision]=useState<number|null>(null);
+  const [backend,setBackend]=useState("transformers_trl");
+  const [effective,setEffective]=useState<Dict|null>(null);
   const baseValues=useMemo(()=>schema?.all_values??{},[schema]);
   useEffect(()=>{if(schema)setValues({...schema.all_values,...schema.parameters})},[schema]);
   useEffect(()=>{
@@ -46,6 +48,16 @@ export function MethodStudioPanel({project}:{project:string}){
       const schemaResult=await call(project,"studio/methods/schema",{method_revision:result,overrides:{}});
       setSchema(schemaResult);
     }catch(e){setError(e instanceof Error?e.message:"来源草案创建失败")}
+    finally{setBusy(false)}
+  }
+  async function compileBackend(){
+    if(!draft||busy)return;
+    setBusy(true);setError(null);setEffective(null);
+    try{
+      const overrides=Object.fromEntries(Object.entries(values).filter(([key,value])=>key in baseValues&&JSON.stringify(baseValues[key])!==JSON.stringify(value)));
+      const result=await call(project,"studio/effective-config",{recipe:draft,device:{type:"cpu"},...(preset?{preset}:{}),backend,overrides,data_role:"FIT"});
+      setEffective(result);
+    }catch(e){setError(e instanceof Error?e.message:"后端配置编译失败")}
     finally{setBusy(false)}
   }
   async function persistChat(){
@@ -91,7 +103,14 @@ export function MethodStudioPanel({project}:{project:string}){
       {chatRevision&&<Alert type="success" message={`Chat 草案 revision ${chatRevision} 已持久化；确认不代表执行授权。`}/>} 
       {error&&<Alert type="error" showIcon message={error}/>} 
       {busy&&!schema?<Spin/>:null}
-      {schema&&<><Alert type={schema.config_valid?"info":"warning"} message={schema.run_block_reason}/><Tabs items={dimensionItems}/></>}
+      {schema&&<><Alert type={schema.config_valid?"info":"warning"} message={schema.run_block_reason}/>
+        <Card size="small" title="后端配置编译"><Space wrap>
+          <Select aria-label="后端实现" value={backend} onChange={setBackend} options={["transformers_trl","peft_bitsandbytes","hymt_hf","native_trl_peft","llama_factory"].map(value=>({value,label:value}))}/>
+          <Button disabled={!draft||busy} onClick={compileBackend}>编译 EffectiveConfig</Button>
+        </Space>
+        {effective&&<details open><summary>实际参数、trace 与资源范围 · {effective.identity}</summary><pre className="result-json">{JSON.stringify(effective,null,2)}</pre></details>}
+        </Card>
+        <Tabs items={dimensionItems}/></>}
     </Space>
   </Card>;
 }

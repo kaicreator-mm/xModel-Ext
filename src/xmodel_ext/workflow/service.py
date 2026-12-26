@@ -580,6 +580,15 @@ class ApplicationService:
         from ..contracts.methods import method_schema
         return method_schema(method_revision,preset,overrides=overrides,project_id=project_id,context=context)
 
+    def effective_config(self,project_id,recipe,device,**options):
+        self.store.project(project_id)
+        from ..adapters.training.config import compile_effective_config
+        return compile_effective_config(recipe,device,project_id=project_id,**options).to_dict()
+
+    def verify_consumption(self,effective_config,**options):
+        from .extension_sdk import verify_backend_consumption
+        return verify_backend_consumption(effective_config,**options).to_dict()
+
     def method_source_draft(self,project_id,source,**options):
         self.store.project(project_id)
         from ..contracts.methods import draft_method_from_source

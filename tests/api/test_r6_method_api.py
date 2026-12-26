@@ -39,6 +39,19 @@ class R6MethodApiTests(unittest.TestCase):
         rejected = self.client.post(f"/api/v1/projects/{other}/studio/methods/schema", json={"method_revision": draft.json(), "overrides": {}})
         self.assertEqual(rejected.status_code, 400)
         self.assertEqual(self.client.post(self.base + "/methods/schema", json={"method_revision": draft.json(), "overrides": {}, "execute": True}).status_code, 422)
+    def test_effective_config_seed_and_sm70_bf16(self):
+        draft = self.client.post(self.base + "/methods/source-draft", json={"source": "lora_sft"})
+        effective = self.client.post(self.base + "/effective-config", json={"recipe": draft.json(), "device": {"type": "cpu"}, "backend": "transformers_trl", "overrides": {"seed": 0}, "data_role": "FIT"})
+        self.assertEqual(effective.status_code, 200, effective.text)
+        self.assertEqual(effective.json()["parameters"]["seed"], 0)
+        self.assertFalse(effective.json()["consumption_verified"])
+        rejected = self.client.post(self.base + "/effective-config", json={"recipe": draft.json(), "device": {"type": "cuda", "compute_capability": [7, 0]}, "backend": "transformers_trl", "overrides": {"dtype": "bfloat16"}, "data_role": "FIT"})
+        self.assertIn(rejected.status_code, (200, 400))
+        if rejected.status_code == 200:
+            self.assertFalse(rejected.json()["config_valid"])
+            self.assertTrue(any("BF16" in item["code"] for item in rejected.json()["field_errors"]))
+        else:
+            self.assertIn("BF16", rejected.text)
 
 
 if __name__ == "__main__":

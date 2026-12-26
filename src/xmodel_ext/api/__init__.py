@@ -165,6 +165,19 @@ class MethodSourceInput(StrictBody):
     source_kind:str|None=None
 
 
+class EffectiveConfigInput(StrictBody):
+    recipe:Any
+    device:Any
+    preset:Any=None
+    overrides:dict[str,Any]|None=None
+    backend:str|None=None
+    environment:dict[str,Any]|None=None
+    model:dict[str,Any]|None=None
+    data_role:str|None=None
+    context:dict[str,Any]|None=None
+    backend_options:dict[str,Any]|None=None
+
+
 class LocalPath(StrictBody):
     path:str=Field(min_length=1,max_length=4096)
 
@@ -798,6 +811,10 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/studio/methods/schema")
     def method_schema(project_id:str,body:MethodSchemaInput):
         return service.method_schema(project_id,body.method_revision,body.preset,body.overrides,body.context)
+    @app.post("/api/v1/projects/{project_id}/studio/effective-config")
+    def effective_config(project_id:str,body:EffectiveConfigInput):
+        options=body.model_dump(exclude={"recipe","device"})
+        return service.effective_config(project_id,body.recipe,body.device,**options)
     @app.post("/api/v1/projects/{project_id}/studio/methods/source-draft")
     def method_source_draft(project_id:str,body:MethodSourceInput):
         return service.method_source_draft(project_id,body.source,**body.model_dump(exclude={"source"}))
