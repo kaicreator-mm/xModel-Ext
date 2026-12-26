@@ -1762,6 +1762,38 @@ export interface DagExecutionControllerOptions{
   makeKey?:()=>string;
 }
 
+export const RUN_WORKBENCH_EXTERNAL_QUERY_KEYS=["revision","plan_digest"] as const;
+
+/**
+ * Keep external exact-revision deep-link query values across workbench URL sync while
+ * `buildExecutionDeepLink` still owns project/route/planId/runId/taskId selection.
+ * Values are carried verbatim (never validated away or relaxed here): PlanRevisionDeepLinkCard
+ * still performs the strict revision + plan_digest verification.
+ */
+export function mergeRunWorkbenchExternalQuery(
+  targetUrl:string,
+  current:{hash?:string;search?:string},
+):string{
+  const hi=targetUrl.indexOf("#");
+  const beforeHash=hi>=0?targetUrl.slice(0,hi):targetUrl;
+  const targetHash=hi>=0?targetUrl.slice(hi):"";
+  const qi=beforeHash.indexOf("?");
+  const basePath=qi>=0?beforeHash.slice(0,qi):beforeHash;
+  const targetParams=new URLSearchParams(qi>=0?beforeHash.slice(qi+1):"");
+  const outerParams=new URLSearchParams((current.search??"").replace(/^\?/,""));
+  const curHash=current.hash??"";
+  const hqi=curHash.indexOf("?");
+  const hashParams=new URLSearchParams(hqi>=0?curHash.slice(hqi+1):"");
+  for(const key of RUN_WORKBENCH_EXTERNAL_QUERY_KEYS){
+    let value:string|null=null;
+    for(const v of outerParams.getAll(key)){if(v!==""){value=v;break;}}
+    if(value===null){for(const v of hashParams.getAll(key)){if(v!==""){value=v;break;}}}
+    if(value!==null)targetParams.set(key,value);
+  }
+  const qs=targetParams.toString();
+  return `${basePath}${qs?"?"+qs:""}${targetHash}`;
+}
+
 export function createDagExecutionController(opts:DagExecutionControllerOptions):DagExecutionController{
   const {project,client,getState,dispatch}=opts;
   const now=opts.now??(()=>Date.now());
@@ -1814,7 +1846,10 @@ export function createDagExecutionController(opts:DagExecutionControllerOptions)
   };
   const syncUrl=(replace:boolean)=>{
     persistSession();
-    const url=currentDeepLinkUrl();
+    const built=currentDeepLinkUrl();
+    const url=typeof window!=="undefined"
+      ?mergeRunWorkbenchExternalQuery(built,{hash:window.location.hash,search:window.location.search})
+      :built;
     if(opts.onNavigate){opts.onNavigate(url,replace);return;}
     if(typeof window!=="undefined"){
       try{

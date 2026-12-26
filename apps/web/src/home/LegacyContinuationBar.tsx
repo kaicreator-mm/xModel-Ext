@@ -11,6 +11,7 @@ import {useEffect, useState} from "react";
 import {Alert, Button, Card, Empty, Space, Spin, Tag, Typography} from "antd";
 import {createDagExecutionClient, type DagExecutionClient, type DagPlanDetail} from "../api.ts";
 import {classifyRunRecord} from "./objectiveSummary.ts";
+import {buildExperienceAdvisorHref} from "./experienceEntry.ts";
 import type {DeepLinkContext} from "./routeContinuation.ts";
 
 const sharedDagClient = createDagExecutionClient();
@@ -231,7 +232,10 @@ export function LegacyContinuationBar(props: LegacyContinuationBarProps) {
       {ctx.experienceIntent && (
         <Alert type="info" showIcon data-testid="legacy-experience-continuation-alert"
           message="旧经验链接已接续到当前可用入口（非 404）"
-          description="09B 经验检索/建议/模板提取未通过独立审查、修复中，其正式路由与组件暂不挂载。本页保留既有「经验库与扩展 SDK」（EXPERIENCE_LIBRARY 内置种子经验库，非本项目 09A 运行事实）与产物查询；种子库中的 SCOPED_SUCCESS 不代表本项目模型达标。"/>
+          description={<Space direction="vertical" size={6} style={{display: "flex"}}>
+            <span>本页展示既有「经验库与扩展 SDK」（EXPERIENCE_LIBRARY 内置种子经验库，非本项目 09A 运行事实；种子库 SCOPED_SUCCESS 不代表本项目模型达标）。09B 正式经验检索/建议/模板提取已挂载在训练模板页：</span>
+            {buildExperienceAdvisorHref(project) && <div><Button size="small" type="link" style={{padding: 0}} href={buildExperienceAdvisorHref(project)!} data-testid="legacy-open-formal-experience-advisor">前往正式经验检索与提取面板</Button></div>}
+          </Space>}/>
       )}
 
       {page === "runs" && ctx.planId && ctx.revision !== null && (

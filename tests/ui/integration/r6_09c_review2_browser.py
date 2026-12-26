@@ -113,6 +113,7 @@ async def run_journeys(args) -> dict:
         "state": "FAIL",
         "work_dir": str(work),
         "build": build_info,
+        "script_sha256": _sha256_file(Path(__file__).resolve()),
         "fault_injection_declared": [
             "A 目标 GET 在 fault_window 内返回 HTTP 500（保持目标错误态，验证三个重试按钮各自发出真实 App objective GET）",
             "A 目标 GET 在 route 内 sleep 2.5s 后 continue_（真实响应只延迟送达），用于验证加载中 Spin 且无警告/重试按钮",
@@ -120,8 +121,10 @@ async def run_journeys(args) -> dict:
         ],
         "source_sha256": {rel: _sha256_file(REPO_ROOT / rel) for rel in [
             "apps/web/src/App.tsx",
+            "apps/web/src/RunWorkbench.tsx",
             "apps/web/src/home/routeContinuation.ts",
             "apps/web/src/home/objectiveSummary.ts",
+            "apps/web/src/home/experienceEntry.ts",
             "apps/web/src/home/ObjectiveSummaryDashboard.tsx",
             "apps/web/src/home/LegacyContinuationBar.tsx",
             "tests/ui/integration/r6-home-summary-09c-review.test.tsx",
@@ -370,17 +373,66 @@ async def run_journeys(args) -> dict:
                                   sent_rev1 and pdg1 != pdg2, plan_req_urls[:3])
                             check("plan-revision-note-does-not-imply-lower-workbench-pinned",
                                   "下方通用计划工作台按 plan_id" in note_txt and "不表示下方通用工作台已钉住" in note_txt)
+                            # Workbench's own async start()/selectPlan replaceState must not strip revision/plan_digest.
+                            await page.wait_for_timeout(600)
+                            pos_url = page.url
+                            check("r1-deep-link-query-survives-run-workbench-sync",
+                                  "revision=1" in pos_url and pdg1 in pos_url and f"#/projects/{pb}/plans" in pos_url
+                                  and await page.get_by_test_id("plan-revision-deeplink-card").count() == 1
+                                  and await page.get_by_test_id("plan-revision-loaded-value").count() == 1,
+                                  {"url": pos_url})
+                            await page.get_by_test_id("plan-revision-deeplink-card").screenshot(
+                                path=str(ev / "screenshots" / f"09C-p2-plan-revision-r1-{width}.png"))
 
                             # Negative 1: wrong plan_digest -> mismatch error, no loaded version shown.
+                            # Real-browser stability stress (no assertion retry): exercises BOTH
+                            # same-document SPA hash change racing in-flight workbench start() AND
+                            # full cross-document reload; every trial must mount and KEEP the error card.
+                            mismatch_trials: list[dict] = []
                             fault_window["open"] = True
                             try:
-                                await page.goto(f"{base_url}/#/projects/{pb}/plans/{plan_id_b}?revision=1&plan_digest={'f' * 64}", wait_until="domcontentloaded")
-                                await page.get_by_test_id("plan-revision-error").wait_for(state="visible", timeout=20000)
-                                check("mismatch-planDigest-rejected-without-fallback",
-                                      "不一致" in await page.get_by_test_id("plan-revision-error").inner_text()
-                                      and await page.get_by_test_id("plan-revision-loaded-value").count() == 0)
+                                for mode, count in (("spa-hash-race", 6), ("full-reload", 4)):
+                                    for i in range(count):
+                                        bad_digest = ("f" if (i + len(mode)) % 2 else "e") * 64
+                                        clean_plans_url = f"{base_url}/#/projects/{pb}/plans/{plan_id_b}"
+                                        neg_url = f"{base_url}/#/projects/{pb}/plans/{plan_id_b}?revision=1&plan_digest={bad_digest}"
+                                        if mode == "spa-hash-race":
+                                            # Vary a non-preserved marker so each trial starts from a fresh document load.
+                                            await page.goto(f"{base_url}/?trial_seed={i}#/projects/{pb}/plans/{plan_id_b}",
+                                                            wait_until="domcontentloaded")
+                                            # Immediately change only hash query while start() requests are still in flight.
+                                            await page.evaluate(
+                                                "h => { window.location.hash = h; }",
+                                                f"#/projects/{pb}/plans/{plan_id_b}?revision=1&plan_digest={bad_digest}",
+                                            )
+                                        else:
+                                            await page.goto(
+                                                f"{base_url}/?reload_trial={i}&revision=1&plan_digest={bad_digest}#/projects/{pb}/plans/{plan_id_b}",
+                                                wait_until="domcontentloaded")
+                                        # Single expectation (no retry-to-pass loop); fail immediately if card never mounts.
+                                        await page.get_by_test_id("plan-revision-error").wait_for(state="visible", timeout=20000)
+                                        await page.wait_for_timeout(500)
+                                        err_loc = page.get_by_test_id("plan-revision-error")
+                                        card_loc = page.get_by_test_id("plan-revision-deeplink-card")
+                                        cur_url = page.url
+                                        ok = (
+                                            await err_loc.count() == 1
+                                            and await err_loc.is_visible()
+                                            and "不一致" in await err_loc.inner_text()
+                                            and await card_loc.count() == 1
+                                            and await page.get_by_test_id("plan-revision-loaded-value").count() == 0
+                                            and "revision=1" in cur_url
+                                            and bad_digest in cur_url
+                                            and f"#/projects/{pb}/plans/" in cur_url
+                                        )
+                                        rec = {"mode": mode, "iteration": i, "pass": ok, "url": cur_url}
+                                        mismatch_trials.append(rec)
+                                        if not ok:
+                                            raise AssertionError(f"negative-1 stability trial failed: {rec}")
                             finally:
                                 fault_window["open"] = False
+                            check("negative1-wrong-digest-10x-never-unmounts-never-loses-query",
+                                  len(mismatch_trials) == 10 and all(t["pass"] for t in mismatch_trials), mismatch_trials)
 
                             # Negative 2: revision=999 (real HTTP 404) -> error card, never latest r2.
                             allowed_http_errors.append(("GET", f"/api/v1/projects/{pb}/plans/{plan_id_b}", 404))
@@ -391,7 +443,8 @@ async def run_journeys(args) -> dict:
                                 await page.wait_for_timeout(300)
                                 check("unknown-revision-404-never-shows-latest-r2",
                                       await page.get_by_test_id("plan-revision-loaded-value").count() == 0
-                                      and "未用最新版本顶替" in await page.get_by_test_id("plan-revision-deeplink-card").inner_text())
+                                      and "未用最新版本顶替" in await page.get_by_test_id("plan-revision-deeplink-card").inner_text()
+                                      and "revision=999" in page.url)
                             finally:
                                 fault_window["open"] = False
 
@@ -403,6 +456,162 @@ async def run_journeys(args) -> dict:
                             check("zero-page-errors", len(wreport["page_errors"]) == 0, wreport["page_errors"][:3])
                             check("zero-unexpected-console-errors", len(wreport["console_errors_unexpected"]) == 0, wreport["console_errors_unexpected"][:5])
                             check("zero-unexpected-http-errors", len(wreport["http_errors_unexpected"]) == 0, wreport["http_errors_unexpected"][:5])
+
+                            # ============ 5. 10B 首页经验入口 -> 正式 ExperienceAdvisorPanel 路由（隔离 context）============
+                            # Separate context keeps templates/09B mount diagnostics isolated from core 09C arrays;
+                            # this context has its own strict zero-unexpected checks at the end.
+                            exp_w = {"checks": [], "page_errors": [], "console_errors_unexpected": [],
+                                     "http_errors_unexpected": [], "screenshots": []}
+                            exp_advisor_reqs: list[dict] = []
+                            exp_advisor_resps: list[dict] = []
+                            exp_ctx = await browser.new_context(viewport={"width": width, "height": height})
+                            exp_page = await exp_ctx.new_page()
+
+                            def echeck(name, cond, detail=None):
+                                exp_w["checks"].append({"name": name, "pass": bool(cond), "detail": detail})
+                                if not cond:
+                                    raise AssertionError(f"[{width}] experience check failed: {name}: {str(detail)[:700]}")
+
+                            exp_page.on("pageerror", lambda e: exp_w["page_errors"].append(str(e)))
+
+                            def on_exp_console(m):
+                                if m.type == "error":
+                                    exp_w["console_errors_unexpected"].append(m.text)
+
+                            def on_exp_response(resp):
+                                if "/api/v1/projects/" in resp.url and "/experience-advisor/" in resp.url:
+                                    exp_advisor_resps.append({"method": resp.request.method, "url": resp.url, "status": resp.status})
+                                if "/api/v1/" in resp.url and resp.status >= 400:
+                                    path = "/api/v1/" + resp.url.split("/api/v1/", 1)[1].split("?", 1)[0]
+                                    exp_w["http_errors_unexpected"].append(
+                                        {"method": resp.request.method, "path": path, "status": resp.status})
+
+                            def on_exp_request(req):
+                                if "/api/v1/projects/" in req.url and "/experience-advisor/" in req.url:
+                                    exp_advisor_reqs.append({"method": req.method, "url": req.url})
+
+                            exp_page.on("console", on_exp_console)
+                            exp_page.on("response", on_exp_response)
+                            exp_page.on("request", on_exp_request)
+
+                            async def select_exp_project(name):
+                                await exp_page.locator('[aria-label="当前项目"]').first.click()
+                                await exp_page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter(has_text=name).first.click()
+
+                            try:
+                                await exp_page.goto(f"{base_url}/#/projects/{pb}/home", wait_until="domcontentloaded")
+                                await exp_page.get_by_test_id("experience-advisor-status-tag").wait_for(state="visible", timeout=20000)
+                                await exp_page.locator('[data-testid="plan-experience-entry-btn"][data-plan-id="' + plan_id_b + '"]').first.wait_for(state="visible", timeout=20000)
+                                await exp_page.wait_for_timeout(800)
+                                card_txt = await exp_page.get_by_test_id("summary-experience-card").inner_text()
+                                entry_btn = exp_page.get_by_test_id("experience-advisor-entry-btn")
+                                entry_href = await entry_btn.get_attribute("href")
+                                plan_entry = exp_page.locator(f'[data-testid="plan-experience-entry-btn"][data-plan-id="{plan_id_b}"]').first
+                                plan_entry_href = await plan_entry.get_attribute("href")
+                                plan_entry_tag = await plan_entry.evaluate("el => el.tagName")
+                                echeck("home-experience-no-hardcoded-unavailable-entry-enabled-and-zero-api-calls",
+                                       len(exp_advisor_reqs) == 0
+                                       and "正式入口可用" in card_txt and "修复中" not in card_txt and "暂不可用" not in card_txt
+                                       and "未通过独立审查" not in card_txt
+                                       and await exp_page.get_by_test_id("experience-advisor-panel").count() == 0
+                                       and await entry_btn.evaluate("el => el.tagName") == "A"
+                                       and entry_href == f"#/projects/{pb}/templates"
+                                       and not await entry_btn.is_disabled()
+                                       and plan_entry_tag == "A" and plan_entry_href == f"#/projects/{pb}/templates"
+                                       and not await plan_entry.is_disabled(),
+                                       {"card": card_txt[:240], "entry_href": entry_href, "plan_href": plan_entry_href,
+                                        "advisor_reqs_on_home": exp_advisor_reqs})
+                                m_home = await exp_page.evaluate("() => ({doc: document.documentElement.scrollWidth, win: window.innerWidth})")
+                                echeck("home-experience-entry-layout-no-overflow", m_home["doc"] <= m_home["win"], m_home)
+                                await exp_page.get_by_test_id("summary-experience-card").screenshot(
+                                    path=str(ev / "screenshots" / f"09C-p2-home-experience-card-{width}.png"))
+                                exp_w["screenshots"].append(f"09C-p2-home-experience-card-{width}.png")
+
+                                # Main card entry -> real templates route + mounted formal panel + real 200 GET /experiences.
+                                async with exp_page.expect_response(
+                                    lambda r: r.request.method == "GET" and f"/api/v1/projects/{pb}/experience-advisor/experiences" in r.url,
+                                    timeout=25000,
+                                ) as first_search_info:
+                                    await entry_btn.click()
+                                first_search_resp = await first_search_info.value
+                                await exp_page.get_by_test_id("experience-advisor-panel").wait_for(state="visible", timeout=20000)
+                                await expect(exp_page.get_by_label("09B目标领域")).to_have_value(B_DOMAIN, timeout=20000)
+                                await exp_page.wait_for_timeout(600)
+                                echeck("formal-advisor-route-mounted-real-search-200-project-B",
+                                       f"#/projects/{pb}/templates" in exp_page.url
+                                       and await exp_page.locator(".project-select .ant-select-selection-item").first.inner_text() == B_NAME
+                                       and first_search_resp.status == 200
+                                       and await exp_page.get_by_test_id("09b-error-alert").count() == 0,
+                                       {"url": exp_page.url, "search_status": first_search_resp.status})
+
+                                # Plan row experience entry -> same formal route; panel's plan scope search works for real plan B.
+                                await exp_page.goto(f"{base_url}/#/projects/{pb}/home", wait_until="domcontentloaded")
+                                plan_btn = exp_page.locator(f'[data-testid="plan-experience-entry-btn"][data-plan-id="{plan_id_b}"]').first
+                                await plan_btn.wait_for(state="visible", timeout=20000)
+                                await plan_btn.click()
+                                await exp_page.get_by_test_id("experience-advisor-panel").wait_for(state="visible", timeout=20000)
+                                await exp_page.locator('label').filter(has_text="计划内查看").first.click()
+                                await exp_page.get_by_test_id("09b-plan-id-input").fill(plan_id_b)
+                                async with exp_page.expect_response(
+                                    lambda r: r.request.method == "GET" and "/experience-advisor/experiences" in r.url
+                                    and "scope=plan" in r.url and f"plan_id={plan_id_b}" in r.url,
+                                    timeout=25000,
+                                ) as plan_search_info:
+                                    await exp_page.get_by_test_id("09b-search-btn").click()
+                                plan_search_resp = await plan_search_info.value
+                                await exp_page.wait_for_timeout(500)
+                                echeck("plan-row-experience-entry-opens-panel-and-plan-search-200",
+                                       plan_search_resp.status == 200 and await exp_page.get_by_test_id("09b-error-alert").count() == 0,
+                                       {"status": plan_search_resp.status, "url": plan_search_resp.url})
+
+                                # Project switch B -> A while on formal panel: route project updates, state resets,
+                                # zero subsequent advisor calls go to project B.
+                                before_switch_req_idx = len(exp_advisor_reqs)
+                                await select_exp_project(A_NAME)
+                                await expect(exp_page.locator(".project-select .ant-select-selection-item").first).to_have_text(A_NAME, timeout=15000)
+                                await expect(exp_page.get_by_label("09B目标领域")).to_have_value(A_DOMAIN, timeout=20000)
+                                await expect(exp_page.get_by_label("09B全局检索")).to_be_checked(timeout=10000)
+                                # Switch radio to plan view temporarily to verify planId state was reset to empty (no B plan leak).
+                                await exp_page.locator('label').filter(has_text="计划内查看").first.click()
+                                await expect(exp_page.get_by_test_id("09b-plan-id-input")).to_have_value("", timeout=10000)
+                                await exp_page.locator('label').filter(has_text="全局检索").first.click()
+                                await expect(exp_page.get_by_label("09B全局检索")).to_be_checked(timeout=10000)
+                                await exp_page.wait_for_timeout(800)
+                                after_switch_reqs = exp_advisor_reqs[before_switch_req_idx:]
+                                a_urls = [r["url"] for r in after_switch_reqs]
+                                echeck("project-switch-on-advisor-route-uses-only-new-project-and-resets-scope",
+                                       f"#/projects/{pa}/templates" in exp_page.url
+                                       and len(a_urls) > 0
+                                       and all(f"/api/v1/projects/{pa}/experience-advisor/" in u for u in a_urls)
+                                       and not any(f"/projects/{pb}/" in u for u in a_urls)
+                                       and await exp_page.get_by_test_id("09b-error-alert").count() == 0,
+                                       {"url": exp_page.url, "advisor_reqs_after_switch": a_urls})
+
+                                echeck("experience-journey-zero-page-console-http-errors",
+                                       len(exp_w["page_errors"]) == 0
+                                       and len(exp_w["console_errors_unexpected"]) == 0
+                                       and len(exp_w["http_errors_unexpected"]) == 0
+                                       and all(r["status"] == 200 for r in exp_advisor_resps),
+                                       {"page_errors": exp_w["page_errors"][:3],
+                                        "console_errors": exp_w["console_errors_unexpected"][:5],
+                                        "http_errors": exp_w["http_errors_unexpected"][:5],
+                                        "advisor_bad_resps": [r for r in exp_advisor_resps if r["status"] != 200][:5]})
+                                await exp_page.get_by_test_id("experience-advisor-panel").scroll_into_view_if_needed()
+                                await exp_page.screenshot(path=str(ev / "screenshots" / f"09C-p2-experience-advisor-{width}.png"), full_page=False)
+                                exp_w["screenshots"].append(f"09C-p2-experience-advisor-{width}.png")
+                                exp_w["state"] = "PASS"
+                                wreport["experience_journey"] = exp_w
+                            except Exception as exc:
+                                exp_w["state"] = "FAIL"
+                                exp_w["error"] = str(exc)
+                                wreport["experience_journey"] = exp_w
+                                try:
+                                    await exp_page.screenshot(path=str(ev / "screenshots" / f"09C-p2-experience-FAILURE-{width}.png"), full_page=False)
+                                except Exception:
+                                    pass
+                                raise
+                            finally:
+                                await exp_ctx.close()
 
                             await page.goto(f"{base_url}/#/projects/{pb}/home", wait_until="domcontentloaded")
                             await page.get_by_test_id("objective-summary-dashboard").wait_for(state="visible", timeout=20000)
@@ -447,8 +656,12 @@ async def run_journeys(args) -> dict:
         if args.archive_evidence is not None and report["state"] == "PASS":
             arch = args.archive_evidence.resolve()
             arch.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(report_path, arch / "09C-review2-browser-report.json")
-            for rel in ("09C-review2-home-1280.png", "09C-review2-home-390.png"):
+            shutil.copy2(report_path, arch / "09C-p2-sync-and-10b-browser-report.json")
+            for rel in (
+                "09C-p2-plan-revision-r1-1280.png", "09C-p2-plan-revision-r1-390.png",
+                "09C-p2-home-experience-card-1280.png", "09C-p2-home-experience-card-390.png",
+                "09C-p2-experience-advisor-1280.png", "09C-p2-experience-advisor-390.png",
+            ):
                 p = ev / "screenshots" / rel
                 if p.is_file():
                     shutil.copy2(p, arch / rel)

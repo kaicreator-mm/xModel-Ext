@@ -21,7 +21,7 @@ const webRequire = createRequire(new URL("../../../apps/web/package.json", impor
 const React = webRequire("react") as typeof import("react");
 const {renderToStaticMarkup} = webRequire("react-dom/server") as typeof import("react-dom/server");
 
-import {buildObjectivePart, buildObjectiveSummary, classifyRunRecord, deriveNextActions} from "../../../apps/web/src/home/objectiveSummary.ts";
+import {buildObjectivePart, buildObjectiveSummary, buildExperienceEntrySummary, classifyRunRecord, deriveNextActions} from "../../../apps/web/src/home/objectiveSummary.ts";
 import {createSummaryHttpClient} from "../../../apps/web/src/home/summaryClient.ts";
 import {ObjectiveSummaryDashboard} from "../../../apps/web/src/home/ObjectiveSummaryDashboard.tsx";
 import {LegacyContinuationBar, PlanRevisionDeepLinkCard} from "../../../apps/web/src/home/LegacyContinuationBar.tsx";
@@ -30,6 +30,8 @@ import {
 } from "../../../apps/web/src/home/routeContinuation.ts";
 import type {DagPlanDetail, ObjectiveRecord} from "../../../apps/web/src/api.ts";
 import type {CandidateDetail, CandidateOverview} from "../../../apps/web/src/models/candidateTypes.ts";
+import {createDagExecutionController, dagWorkbenchInitialState, dagWorkbenchReducer, mergeRunWorkbenchExternalQuery} from "../../../apps/web/src/RunWorkbench.tsx";
+import {buildExperienceAdvisorHref} from "../../../apps/web/src/home/experienceEntry.ts";
 
 const PID_A = "09cReviewProjA";
 const PID_B = "09cReviewProjB";
@@ -496,4 +498,160 @@ test("R2 P2 PlanRevisionDeepLinkCard SSR 精确版本与摘要在卡内展示且
   assert.ok(errHtml.includes('data-testid="plan-revision-error"'));
   assert.ok(errHtml.includes("未用最新版本顶替"));
   assert.ok(!errHtml.includes('data-testid="plan-revision-digest"'));
+});
+
+// ---------------- P2 syncUrl external query retention & 10B formal experience entry ----------------
+
+test("P2 syncUrl 纯函数保留 revision/plan_digest 原值且不丢 project/route，不覆盖工作台选择参数", () => {
+  const dg = DG_CAND;
+  const badDg = "f".repeat(64);
+  // Hash-query deep link -> workbench target has bare plan path; query survives verbatim.
+  const merged1 = mergeRunWorkbenchExternalQuery(
+    `/#/projects/${PID_A}/plans/pl-1`,
+    {hash: `#/projects/${PID_A}/plans/pl-1?revision=1&plan_digest=${dg}`, search: ""},
+  );
+  const u1 = new URL(merged1, "http://local");
+  assert.equal(u1.searchParams.get("revision"), "1");
+  assert.equal(u1.searchParams.get("plan_digest"), dg);
+  assert.equal(u1.hash, `#/projects/${PID_A}/plans/pl-1`);
+  assert.deepEqual(parseStudioRouteWithLegacy(u1.hash, u1.search), {page: "plans", project: PID_A, legacyPage: "projects"});
+  const ctx1 = extractDeepLinkContext(u1.hash, u1.search);
+  assert.equal(ctx1.projectId, PID_A);
+  assert.equal(ctx1.planId, "pl-1");
+  assert.equal(ctx1.revision, 1);
+  assert.equal(ctx1.planDigest, dg);
+
+  // Mismatch / unknown-revision values are NOT rewritten or dropped (strict card validation still runs).
+  const mergedNeg = mergeRunWorkbenchExternalQuery(
+    `/app#/projects/${PID_A}/plans/pl-1`,
+    {hash: `#/projects/${PID_A}/plans/pl-1?revision=999&plan_digest=${badDg}`, search: ""},
+  );
+  const un = new URL(mergedNeg, "http://local");
+  assert.equal(un.searchParams.get("revision"), "999");
+  assert.equal(un.searchParams.get("plan_digest"), badDg);
+  assert.equal(parseStudioRouteWithLegacy(un.hash, un.search).project, PID_A);
+
+  // Outer search wins over hash query for the same key; route selectors in current query never hijack target route.
+  const mergedOuter = mergeRunWorkbenchExternalQuery(
+    `/?page=runs&project=${PID_B}&planId=pl-legacy#/legacy/runs/${PID_B}`,
+    {
+      search: `?revision=2&plan_digest=${badDg}&page=home`,
+      hash: `#/legacy/runs/${PID_B}?revision=7&plan_digest=${dg}`,
+    },
+  );
+  const ul = new URL(mergedOuter, "http://local");
+  assert.equal(ul.searchParams.get("revision"), "2");
+  assert.equal(ul.searchParams.get("plan_digest"), badDg);
+  assert.equal(ul.searchParams.get("page"), "runs");
+  assert.equal(ul.searchParams.get("project"), PID_B);
+  assert.deepEqual(parseStudioRouteWithLegacy(ul.hash, ul.search), {page: "legacy", project: PID_B, legacyPage: "runs"});
+
+  // No external query -> clean target unchanged.
+  assert.equal(mergeRunWorkbenchExternalQuery("/#/projects/p1/plans/pl-1", {hash: "#/projects/p1/plans/pl-1", search: ""}), "/#/projects/p1/plans/pl-1");
+});
+
+test("P2 DagExecutionController.start() 的 replaceState 同步保留 plan 深链 query 与 project/route", async () => {
+  const dg = DG_CAND;
+  const hash0 = `#/projects/${PID_A}/plans/pl-1?revision=1&plan_digest=${dg}`;
+  const loc = {pathname: "/app", hash: hash0, search: ""};
+  const replaced: string[] = [];
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  const fakeWindow = {
+    location: loc,
+    history: {
+      state: null,
+      replaceState: (_s: unknown, _t: string, url?: string) => {
+        const next = String(url);
+        replaced.push(next);
+        const u = new URL(next, "http://local");
+        loc.pathname = u.pathname; loc.search = u.search; loc.hash = u.hash;
+      },
+      pushState: () => undefined,
+    },
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  };
+  (globalThis as Record<string, unknown>).window = fakeWindow;
+  const detail = {
+    project_id: PID_A, plan_id: "pl-1", plan_digest: dg, revision: 2, state: "READY", task_type: "data",
+    plan: {plan_id: "pl-1", graph: {nodes: [], edges: []}}, preflight: {state: "READY"},
+    graph: {nodes: [], edges: [], levels: []}, environment: {environmentId: null, preflight: null},
+  };
+  const client = {
+    dagPlans: async () => ({items: [], next: null}),
+    dagPlan: async () => detail,
+    dagPlanRuns: async () => ({items: [], next: null}),
+    dagChatView: async () => ({project_id: PID_A, session_id: "s", messages: [], draft: null}),
+  };
+  let state = dagWorkbenchInitialState(PID_A);
+  const ctl = createDagExecutionController({
+    project: PID_A,
+    client: client as never,
+    getState: () => state,
+    dispatch: a => { state = dagWorkbenchReducer(state, a); },
+    storage: null,
+    autoPoll: false,
+  });
+  try {
+    await ctl.start();
+  } finally {
+    ctl.dispose();
+    if (prevWindow === undefined) delete (globalThis as Record<string, unknown>).window;
+    else (globalThis as Record<string, unknown>).window = prevWindow;
+  }
+  assert.ok(replaced.length >= 1, "syncUrl replaceState ran");
+  for (const u of replaced) {
+    const parsed = new URL(u, "http://local");
+    assert.equal(parsed.searchParams.get("revision"), "1", u);
+    assert.equal(parsed.searchParams.get("plan_digest"), dg, u);
+    assert.ok(parsed.hash.startsWith(`#/projects/${PID_A}/plans/pl-1`), u);
+    assert.equal(parseStudioRouteWithLegacy(parsed.hash, parsed.search).project, PID_A);
+  }
+});
+
+test("10B 首页经验入口纯函数直达正式 templates 路由、保留 project 且不可用才禁用", () => {
+  const globalHref = buildExperienceAdvisorHref(PID_B);
+  assert.equal(globalHref, `#/projects/${PID_B}/templates`);
+  const u = new URL(globalHref!, "http://local");
+  assert.deepEqual(parseStudioRouteWithLegacy(u.hash, u.search), {page: "templates", project: PID_B, legacyPage: "projects"});
+  assert.equal(parseStudioRouteWithLegacy(u.hash, "?page=experience").page, "templates");
+
+  // Invalid/missing project -> no route href (honest disable).
+  assert.equal(buildExperienceAdvisorHref(""), null);
+  assert.equal(buildExperienceAdvisorHref("bad id with spaces"), null);
+
+  const avail = buildExperienceEntrySummary(PID_B);
+  assert.equal(avail.advisorEnabled, true);
+  assert.equal(avail.advisorStatus, "AVAILABLE");
+  assert.equal(avail.advisorHref, `#/projects/${PID_B}/templates`);
+  const unavail = buildExperienceEntrySummary(PID_B, {advisorAvailable: false});
+  assert.equal(unavail.advisorEnabled, false);
+  assert.equal(unavail.advisorStatus, "UNAVAILABLE");
+  assert.equal(unavail.advisorHref, null);
+  assert.ok(!JSON.stringify(unavail).includes("修复中"));
+
+  const s = buildObjectiveSummary(minimalSources({
+    projectId: PID_B, projectName: "B",
+    plans: [{plan_id: "plan-b-1", plan_digest: DG_CAND, revision: 1, state: "READY", task_type: "data"}],
+  }));
+  assert.equal(s.experience.advisorEnabled, true);
+  assert.equal(s.recentPlans[0]!.experienceHref, `#/projects/${PID_B}/templates`);
+  const htmlOn = renderToStaticMarkup(React.createElement(ObjectiveSummaryDashboard, {
+    project: {id: PID_B, name: "B", domain: "d"}, objective: recFor(PID_B, "B域"),
+    workspaceResources: [], onNavigatePage: () => undefined, onFocusObjective: () => undefined,
+    initialSummary: s,
+  }));
+  assert.ok(htmlOn.includes('data-testid="plan-experience-entry-btn"'));
+  assert.ok(htmlOn.includes(`href="#/projects/${PID_B}/templates"`));
+  assert.ok(!htmlOn.includes("修复中 · 暂不可用"));
+
+  const htmlOff = renderToStaticMarkup(React.createElement(ObjectiveSummaryDashboard, {
+    project: {id: PID_B, name: "B", domain: "d"}, objective: recFor(PID_B, "B域"),
+    workspaceResources: [], onNavigatePage: () => undefined, onFocusObjective: () => undefined,
+    initialSummary: s, experienceAdvisorAvailable: false,
+  }));
+  const btnIdx = htmlOff.indexOf('data-testid="experience-advisor-entry-btn"');
+  const btnTag = htmlOff.slice(htmlOff.lastIndexOf("<button", btnIdx), htmlOff.indexOf("</button>", btnIdx));
+  assert.ok(btnTag.includes("disabled") && !btnTag.includes("href="), "unavailable button is disabled <button> without href");
+  assert.ok(!htmlOff.includes('data-testid="experience-advisor-panel"'), "home never mounts ExperienceAdvisorPanel itself");
 });

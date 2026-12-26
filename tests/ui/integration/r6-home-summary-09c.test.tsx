@@ -6,7 +6,7 @@
  *     manual-adoption-only best model (honest none / cross-project & integrity reject),
  *     keep-baseline on no qualifying candidate, separate execution/quality/adoption,
  *     legacy UNKNOWN never marked success, preflight != run result, GPU/blocker mapping,
- *     09B marked repairing/unavailable with zero links to /experience-advisor.
+ *     09B formal route entry enabled without mounting panel or calling advisor APIs on home.
  *  2. Legacy & modern deep-link parsing / continuation (`routeContinuation.ts`):
  *     hash-query links, `?page=` links, retired aliases, returnTo safety, plan/run deep links.
  *  3. Summary HTTP composition client contract with explicit mock fetcher:
@@ -352,11 +352,11 @@ test("09C GPU 未观测不推断可用；STALE/HOLD 快照不给 OBSERVED_CUDA�
   assert.ok(sBlock.nextActions[0]?.href?.includes(`runId`) || sBlock.nextActions[0]?.href?.includes("runs/run-wait-9"));
 });
 
-test("09C ObjectiveSummary→下一步操作契约：新项目全动作可执行且经验不链 404，09B 明确修复中禁用", () => {
+test("09C ObjectiveSummary→下一步操作契约：新项目全动作可执行且经验链正式 templates 路由不链 404", () => {
   const s = buildObjectiveSummary(baseSources());
-  assert.equal(s.objective.persisted, false);
-  assert.equal(s.experience.advisorStatus, "REPAIRING_UNAVAILABLE");
-  assert.equal(s.experience.advisorEnabled, false);
+  assert.equal(s.experience.advisorStatus, "AVAILABLE");
+  assert.equal(s.experience.advisorEnabled, true);
+  assert.ok(s.experience.advisorHref === `#/projects/${PID}/templates`);
   assert.ok(s.experience.legacyLibraryHref.endsWith(`/legacy/artifacts/${PID}`));
   const ids = s.nextActions.map(a => a.id);
   assert.equal(new Set(ids).size, ids.length, "action ids unique");
@@ -364,14 +364,15 @@ test("09C ObjectiveSummary→下一步操作契约：新项目全动作可执行
   assert.ok(ids.includes("act-import-first-model"));
   assert.ok(ids.includes("act-create-first-plan"));
   assert.ok(ids.includes("act-check-gpu"));
+  assert.ok(ids.includes("act-open-experience-advisor"));
   for (const a of s.nextActions) {
     if (a.kind === "navigate_hash") {
       assert.ok(a.href && (a.href.startsWith("#") || a.href.startsWith("?")), `hash action ${a.id} has internal href`);
       if (a.href) assert.ok(!/^https?:\/\//i.test(a.href) && !a.href.startsWith("//"), "internal only");
     }
     if (a.href) {
-      assert.ok(!a.href.includes("experience-advisor"), "no 09B advisor links");
-      assert.ok(!a.href.includes("/experience"), "no unmounted experience routes");
+      assert.ok(!a.href.includes("/experience-advisor"), "no 09B HTTP API links");
+      assert.ok(!a.href.includes("#/experience") && !a.href.includes("/experience/"), "no unmounted experience routes");
     }
   }
   // Pure derivation determinism
@@ -441,7 +442,7 @@ function jsonRes(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {status, headers: {"content-type": "application/json"}});
 }
 
-test("09C SummaryClient 只发起既有生产只读 GET，绝不访问 /experience-advisor，各分区故障隔离且跨项目拒绝", async () => {
+test("09C SummaryClient 只发起既有生产只读 GET，首页不预取 /experience-advisor，各分区故障隔离且跨项目拒绝", async () => {
   const called: string[] = [];
   const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -498,11 +499,13 @@ function ssrSummary(overrides: Partial<SummarySources> = {}): ObjectiveSummary {
   return buildObjectiveSummary(baseSources(overrides));
 }
 
-test("09C SSR：首页仪表盘渲染目标/最佳/对照/最近计划/GPU阻塞/下一步/经验禁用与互跳 testid，且不链 09B", () => {
-  const summary = ssrSummary();
+test("09C SSR：首页仪表盘渲染目标/最佳/对照/最近计划/GPU阻塞/下一步/经验正式入口与互跳 testid，且不链 09B API", () => {
+  const summary = ssrSummary({
+    plans: [{plan_id: "pl-exp-1", plan_digest: DIG_CAND, revision: 1, state: "READY", task_type: "data"}],
+  });
   const html = renderToStaticMarkup(React.createElement(ObjectiveSummaryDashboard, {
     project: {id: PID, name: "09C测试项目A", domain: "translation"},
-    objective: summary.objective ? null : null,
+    objective: null,
     workspaceResources: [],
     onNavigatePage: () => undefined,
     onFocusObjective: () => undefined,
@@ -511,22 +514,23 @@ test("09C SSR：首页仪表盘渲染目标/最佳/对照/最近计划/GPU阻塞
   for (const tid of [
     "summary-objective-card", "summary-adopted-card", "adopted-model-none", "summary-comparison-card",
     "keep-baseline-banner", "summary-gpu-card", "summary-blocker-list", "summary-plans-card",
-    "summary-experience-card", "experience-advisor-disabled-btn", "legacy-experience-library-btn",
+    "summary-experience-card", "experience-advisor-status-tag", "experience-advisor-entry-btn",
+    "plan-experience-entry-btn", "cross-link-experience-advisor", "legacy-experience-library-btn",
     "next-actions-list", "summary-cross-nav-card", "cross-link-models", "cross-link-datasets", "cross-link-legacy-experience",
   ]) {
     assert.ok(html.includes(`data-testid="${tid}"`), `SSR contains testid ${tid}`);
   }
   assert.ok(html.includes("无已采用模型"));
-  assert.ok(html.includes("修复中 · 暂不可用"));
-  assert.ok(!html.includes("/experience-advisor"), "never links to unmounted 09B HTTP route");
-  assert.ok(!html.includes("ExperienceAdvisorPanel"));
-  // Disabled 09B button is a <button disabled>, not an <a href>.
-  const btnIdx = html.indexOf('data-testid="experience-advisor-disabled-btn"');
-  const tagStart = html.lastIndexOf("<button", btnIdx);
-  const tagEnd = html.indexOf("</button>", btnIdx);
+  assert.ok(html.includes("正式入口可用"));
+  assert.ok(!html.includes("修复中 · 暂不可用"));
+  assert.ok(!html.includes("/experience-advisor"), "never links to 09B HTTP API route");
+  assert.ok(!html.includes('data-testid="experience-advisor-panel"'), "formal panel itself is NOT mounted on home");
+  const btnIdx = html.indexOf('data-testid="experience-advisor-entry-btn"');
+  const tagStart = html.lastIndexOf("<a", btnIdx);
+  const tagEnd = html.indexOf("</a>", btnIdx);
   const btnHtml = html.slice(tagStart, tagEnd);
-  assert.ok(btnHtml.includes("disabled"), "09B button is disabled");
-  assert.ok(!btnHtml.includes("href="), "disabled 09B button has no href");
+  assert.ok(!btnHtml.includes("ant-btn-disabled") && !btnHtml.includes('aria-disabled="true"'), "available experience button is not disabled");
+  assert.ok(btnHtml.includes(`href="#/projects/${PID}/templates"`), "href goes to formal panel route with project");
 });
 
 test("09C SSR：跨项目采纳内容不进入 HTML；保留基线标签在 HTML 可见", () => {

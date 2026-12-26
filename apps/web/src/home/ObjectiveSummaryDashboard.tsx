@@ -3,13 +3,13 @@
  *
  * Reads real existing APIs via `SummaryClient` in `useEffect` (zero fetch in SSR);
  * cross-project or failed sub-sources degrade per section with explicit notices.
- * Never mounts 09B ExperienceAdvisorPanel (under review repair per coordinator) and
- * never links to `/experience-advisor/*` URLs (no 404 links).
+ * Never mounts 09B ExperienceAdvisorPanel on home and never calls `/experience-advisor/*`
+ * APIs on home; links to the formal panel mounted on the templates route when enabled.
  */
 import {useEffect, useMemo, useState} from "react";
 import {Alert, Button, Card, Col, Divider, Empty, Row, Space, Spin, Tag, Typography} from "antd";
 import type {ObjectiveRecord, Project, Resource} from "../api.ts";
-import {buildObjectiveSummary, type ObjectiveSummary} from "./objectiveSummary.ts";
+import {buildExperienceEntrySummary, buildObjectiveSummary, type ObjectiveSummary} from "./objectiveSummary.ts";
 import {createSummaryHttpClient, type SummaryClient, type SummarySourcesData} from "./summaryClient.ts";
 
 export type ObjectiveSummaryDashboardProps = {
@@ -25,6 +25,7 @@ export type ObjectiveSummaryDashboardProps = {
   onRetryObjective?: () => void;
   initialSources?: SummarySourcesData | null;
   initialSummary?: ObjectiveSummary | null;
+  experienceAdvisorAvailable?: boolean;
 };
 
 const sharedSummaryClient = createSummaryHttpClient();
@@ -119,7 +120,7 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
         ) : summary ? (
           <Space direction="vertical" size={4} style={{display: "flex"}}>
             <Typography.Text type="secondary" style={{fontSize: 12}}>
-              项目：{summary.projectName} · 首页刷新/项目切换后自动重读；最佳已采用模型只认显式手工采纳，09B 经验检索当前修复中不可用。
+              项目：{summary.projectName} · 首页刷新/项目切换后自动重读；最佳已采用模型只认显式手工采纳；经验入口跳转正式面板（首页不预取经验数据）。
             </Typography.Text>
           </Space>
         ) : (
@@ -390,7 +391,11 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
                         <Space wrap size={4} style={{marginTop: 4}}>
                           <Button size="small" type="link" style={{padding: 0}} href={p.planHref}>查看计划版本 r{p.revision} 快照</Button>
                           {p.latestRun && <Button size="small" type="link" style={{padding: 0}} href={p.latestRun.href}>最近运行详情</Button>}
-                          <Button size="small" type="link" style={{padding: 0}} disabled title="09B 独立审查未通过，修复中，计划内经验入口暂不开放">计划内经验（修复中）</Button>
+                          {summary.experience.advisorEnabled && p.experienceHref ? (
+                            <Button size="small" type="link" style={{padding: 0}} href={p.experienceHref} data-testid="plan-experience-entry-btn" data-plan-id={p.planId}>计划内经验</Button>
+                          ) : (
+                            <Button size="small" type="link" style={{padding: 0}} disabled data-testid="plan-experience-entry-btn" data-plan-id={p.planId}>计划内经验（暂不可用）</Button>
+                          )}
                         </Space>
                       </div>
                     ))}
@@ -422,32 +427,43 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
           </Col>
         </Row>
 
-        {/* Row 4: Experience status (09B repairing) + cross-navigation */}
+        {/* Row 4: Experience status (formal panel route bridge) + cross-navigation */}
         <Row gutter={[16, 16]}>
           <Col xs={24} xl={12}>
-            <Card size="small" title="经验（09A/09B 状态如实标注，不链到 404）" data-testid="summary-experience-card" style={{height: "100%"}}>
-              <Space direction="vertical" size={8} style={{display: "flex"}}>
-                <Space wrap size={4}>
-                  <Tag color="warning" data-testid="experience-repairing-tag">{summary.experience.advisorBadge}</Tag>
-                  <Typography.Text strong>{summary.experience.advisorTitle}</Typography.Text>
-                </Space>
-                <Typography.Text type="secondary" style={{fontSize: 13}}>{summary.experience.advisorDetail}</Typography.Text>
-                <div>
-                  <Button disabled data-testid="experience-advisor-disabled-btn">经验检索与提取（09B 修复中，暂不可用）</Button>
-                </div>
-                <Typography.Text type="secondary" style={{fontSize: 12}}>{summary.experience.ledgerNote}</Typography.Text>
-                <Divider style={{margin: "4px 0"}}/>
-                <Space direction="vertical" size={6} style={{display: "flex"}}>
-                  <Button href={summary.experience.legacyLibraryHref} data-testid="legacy-experience-library-btn">{summary.experience.legacyLibraryLabel}</Button>
-                  <Typography.Text type="secondary" style={{fontSize: 12}}>{summary.experience.legacyLibraryBoundary}</Typography.Text>
-                </Space>
-              </Space>
-            </Card>
+            {(() => {
+              const exp = props.experienceAdvisorAvailable === false
+                ? buildExperienceEntrySummary(project.id, {advisorAvailable: false})
+                : summary.experience;
+              return (
+                <Card size="small" title="经验（09B 正式入口与旧版种子库分列）" data-testid="summary-experience-card" style={{height: "100%"}}>
+                  <Space direction="vertical" size={8} style={{display: "flex"}}>
+                    <Space wrap size={4}>
+                      <Tag color={exp.advisorEnabled ? "blue" : "warning"} data-testid="experience-advisor-status-tag">{exp.advisorBadge}</Tag>
+                      <Typography.Text strong>{exp.advisorTitle}</Typography.Text>
+                    </Space>
+                    <Typography.Text type="secondary" style={{fontSize: 13}}>{exp.advisorDetail}</Typography.Text>
+                    <div>
+                      {exp.advisorEnabled && exp.advisorHref ? (
+                        <Button type="primary" href={exp.advisorHref} data-testid="experience-advisor-entry-btn">打开经验检索与提取（正式面板）</Button>
+                      ) : (
+                        <Button disabled data-testid="experience-advisor-entry-btn">经验检索与提取（暂不可用）</Button>
+                      )}
+                    </div>
+                    <Typography.Text type="secondary" style={{fontSize: 12}}>{exp.ledgerNote}</Typography.Text>
+                    <Divider style={{margin: "4px 0"}}/>
+                    <Space direction="vertical" size={6} style={{display: "flex"}}>
+                      <Button href={exp.legacyLibraryHref} data-testid="legacy-experience-library-btn">{exp.legacyLibraryLabel}</Button>
+                      <Typography.Text type="secondary" style={{fontSize: 12}}>{exp.legacyLibraryBoundary}</Typography.Text>
+                    </Space>
+                  </Space>
+                </Card>
+              );
+            })()}
           </Col>
           <Col xs={24} xl={12}>
             <Card size="small" title="模型 / 数据 / 经验互跳与业务入口" data-testid="summary-cross-nav-card" style={{height: "100%"}}>
               <Space direction="vertical" size={10} style={{display: "flex"}}>
-                <Typography.Text type="secondary" style={{fontSize: 12}}>一级入口与经验入口互相可达；旧深链在目标页保留项目、对象、筛选与返回路径。经验正式检索修复中，可用入口已明确区分新旧范围。</Typography.Text>
+                <Typography.Text type="secondary" style={{fontSize: 12}}>一级入口与经验入口互相可达；旧深链在目标页保留项目、对象、筛选与返回路径。正式经验入口跳转当前项目训练模板页的 ExperienceAdvisorPanel，旧版种子库单独标注。</Typography.Text>
                 <Space wrap size={[8, 8]}>
                   <Button type="primary" href={`#/projects/${pidEnc}/models`} data-testid="cross-link-models">模型库</Button>
                   <Button type="primary" href={`#/projects/${pidEnc}/datasets`} data-testid="cross-link-datasets">数据集</Button>
@@ -459,7 +475,11 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
                 <Space wrap size={[8, 8]}>
                   <Button size="small" href={`?source=library&scenario=bidirectional_improve#/legacy/evaluation/${pidEnc}`}>08A 模型对照（旧入口）</Button>
                   <Button size="small" href={`#/legacy/data/${pidEnc}`}>旧版数据导入与筛选</Button>
-                  <Button size="small" disabled title="09B 修复中">全局经验检索（修复中）</Button>
+                  {summary.experience.advisorEnabled && summary.experience.advisorHref && props.experienceAdvisorAvailable !== false ? (
+                    <Button size="small" href={summary.experience.advisorHref} data-testid="cross-link-experience-advisor">全局经验检索（正式面板）</Button>
+                  ) : (
+                    <Button size="small" disabled data-testid="cross-link-experience-advisor">全局经验检索（暂不可用）</Button>
+                  )}
                 </Space>
               </Space>
             </Card>

@@ -11,10 +11,11 @@
  * - No qualifying candidate keeps baseline (`keepBaseline`); baseline is never auto-replaced.
  * - Legacy UNKNOWN / missing outcome / COMPLETE without explicit SUCCEEDED outcome is never
  *   marked as success.
- * - 09B experience advisor is under independent-review repair (per coordinator 09C directive):
- *   homepage marks it unavailable/repairing and never links to 09B routes.
+ * - Homepage links to the formal 09B ExperienceAdvisorPanel mounted on the templates route
+ *   (controlled route entry only; homepage itself never calls /experience-advisor APIs).
  */
 import type {ObjectiveRecord, Resource} from "../api.ts";
+import {buildExperienceAdvisorHref} from "./experienceEntry.ts";
 import {buildExecutionDeepLink} from "../api.ts";
 import type {EnvironmentRecord} from "../environments/types.ts";
 import type {DeviceResourceMonitorResult} from "../environments/resourceEta.ts";
@@ -157,6 +158,7 @@ export type RecentPlanSummary = {
   runCheckNote: string;
   preflightBlocked: boolean;
   planHref: string;
+  experienceHref: string | null;
 };
 
 export type PlanRunState =
@@ -231,16 +233,39 @@ export type NextAction = {
 };
 
 export type ExperienceEntrySummary = {
-  advisorStatus: "REPAIRING_UNAVAILABLE";
+  advisorStatus: "AVAILABLE" | "UNAVAILABLE";
   advisorBadge: string;
   advisorTitle: string;
   advisorDetail: string;
-  advisorEnabled: false;
+  advisorEnabled: boolean;
+  advisorHref: string | null;
   ledgerNote: string;
   legacyLibraryHref: string;
   legacyLibraryLabel: string;
   legacyLibraryBoundary: string;
 };
+
+export function buildExperienceEntrySummary(
+  projectId: string,
+  opts?: {advisorAvailable?: boolean},
+): ExperienceEntrySummary {
+  const href = opts?.advisorAvailable === false ? null : buildExperienceAdvisorHref(projectId);
+  const enabled = href !== null;
+  return {
+    advisorStatus: enabled ? "AVAILABLE" : "UNAVAILABLE",
+    advisorBadge: enabled ? "正式入口可用" : "暂不可用",
+    advisorTitle: "09B 经验检索、建议与模板提取",
+    advisorDetail: enabled
+      ? "已接入训练模板页的正式 ExperienceAdvisorPanel（支持全局检索与计划内查看）；点击后进入当前项目的训练模板路由，由用户在面板内显式检索、生成建议或提取模板（首页不预取、不自动执行）。"
+      : "当前宿主未开放正式经验面板入口或项目不可路由，按钮诚实禁用，不跳转到 404 或不可用地址。",
+    advisorEnabled: enabled,
+    advisorHref: href,
+    ledgerNote: "09A 事实与运行经验由正式面板按需读取；首页只提供项目内路由入口，不在首页发起经验检索请求。",
+    legacyLibraryHref: `#/legacy/artifacts/${encodeURIComponent(projectId)}`,
+    legacyLibraryLabel: "旧版内置经验库（种子库，非本项目运行事实）",
+    legacyLibraryBoundary: "旧入口「产物与经验」可打开既有 EXPERIENCE_LIBRARY 种子库与工程产物查询；其中 SCOPED_SUCCESS 为历史限定范围工程记录，不代表本项目模型达标。",
+  };
+}
 
 export type SummarySectionErrors = {
   objective?: string | null;
@@ -991,6 +1016,7 @@ export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
       runCheckNote,
       preflightBlocked,
       planHref: `#/projects/${encodeURIComponent(pid)}/plans/${encodeURIComponent(p.plan_id)}?revision=${encodeURIComponent(String(p.revision))}&plan_digest=${encodeURIComponent(p.plan_digest)}`,
+      experienceHref: buildExperienceAdvisorHref(pid),
     };
   });
 
@@ -1156,17 +1182,7 @@ export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
   }
 
   const blockingCount = blockers.filter(b => b.severity === "blocking").length;
-  const experience: ExperienceEntrySummary = {
-    advisorStatus: "REPAIRING_UNAVAILABLE",
-    advisorBadge: "修复中 · 暂不可用",
-    advisorTitle: "09B 经验检索、建议与模板提取",
-    advisorDetail: "09B 未通过独立审查（脱敏/硬件/相似性/Chat/原子性），正在修复复审；正式入口与路由暂不接入，本页不链接到不可用或 404 地址。",
-    advisorEnabled: false,
-    ledgerNote: "09A 运行事实账本随执行在服务端持久化，但当前统一服务未开放 09A 事实/经验的 HTTP 查询接口，首页不展示推测的经验条数或相似推荐。",
-    legacyLibraryHref: `#/legacy/artifacts/${encodeURIComponent(pid)}`,
-    legacyLibraryLabel: "旧版内置经验库（种子库，非本项目运行事实）",
-    legacyLibraryBoundary: "旧入口「产物与经验」可打开既有 EXPERIENCE_LIBRARY 种子库与工程产物查询；其中 SCOPED_SUCCESS 为历史限定范围工程记录，不代表本项目模型达标。",
-  };
+  const experience: ExperienceEntrySummary = buildExperienceEntrySummary(pid);
 
   const summaryCore = {
     projectId: pid,
@@ -1306,7 +1322,7 @@ export function deriveNextActions(s: Omit<ObjectiveSummary, "nextActions">): Nex
     });
   }
 
-  // Cross-entry navigation & experience state (experience advisor explicitly disabled, not linked).
+  // Cross-entry navigation & experience state (formal advisor linked only when enabled).
   push({
     id: "act-cross-datasets", priority: 80, kind: "navigate_page",
     title: "查看数据集与数据准入",
@@ -1320,11 +1336,20 @@ export function deriveNextActions(s: Omit<ObjectiveSummary, "nextActions">): Nex
     href: null, page: "models", primary: false,
   });
 
+  if (s.experience.advisorEnabled && s.experience.advisorHref) {
+    push({
+      id: "act-open-experience-advisor", priority: 84, kind: "navigate_hash",
+      title: "打开经验检索、建议与模板提取（正式面板）",
+      reason: "进入训练模板页正式 ExperienceAdvisorPanel，按当前项目检索经验与显式操作",
+      href: s.experience.advisorHref, page: "templates", primary: false,
+    });
+  }
+
   // Also direct legacy experience library jump (real working route, explicitly labelled as seed library).
   push({
     id: "act-legacy-experience-library", priority: 85, kind: "navigate_hash",
     title: "打开旧版内置经验库（非本项目运行事实）",
-    reason: s.experience.legacyLibraryBoundary + "（09B 检索与提取当前修复中、不可用）",
+    reason: s.experience.legacyLibraryBoundary,
     href: s.experience.legacyLibraryHref, page: null, primary: false,
   });
 
