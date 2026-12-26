@@ -13,3 +13,6 @@ R4.1/R4.2, D03 CPU tooling increment. Independent from selected student model, G
 - Job job_01M9Z17WBY00CGZAS2WRJQR10B: 6/6 builder tests PASS, service/API syntax PASS. Exercises actual SQLite and controlled DeepSeek transport, cross-direction quota allocation, existing-data reuse and exclusion, zero-gap, fixed window replay, prior v1 compatibility.
 - Job job_01M9Z19S0000F7DB5569S3F4PV: frontend actual offline production build +14/14 tests PASS; known bundle warning remains.
 - HTTP TestClient runtime not run: current jump host lacks FastAPI. No live billable API or model/GPU use. No new qualification or DAG closure.
+
+## Transferred lessons
+- [DF_MT_CORPUS_LOCAL_ADMISSION_LESSONS.md](DF_MT_CORPUS_LOCAL_ADMISSION_LESSONS.md): existing-corpus admission on Hy-MT3 (V1 → V1.1, 33,416 records) — intake re-verification, one-matrix reporting, consumer-loader contract with negative tests, row-level review records, template-cluster repair, delta ledger and hash-keyed merge contracts. Cross-project evidence; no Factory code was changed by it.
