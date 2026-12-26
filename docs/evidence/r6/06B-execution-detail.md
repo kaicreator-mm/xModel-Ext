@@ -22,7 +22,7 @@
 - 两种真实网络故障均验证：route connection reset 与浏览器 offline/online。断流期间写入真实账本事件，恢复后从原游标补拉，序列零重复并收敛至服务端 last_sequence。
 - 实测深链冷加载、ElementDag shadow 点击、Back、刷新、复制/新标签页、诊断 Chat 脱敏、日志分页、暂停→恢复产生新 attempt、取消、legacy/query-only 和无效任务深链。
 - 两个宽度均 0 pageerror、0 非预期 console error、0 非预期请求失败。
-- 可复跑脚本：`tests/ui/integration/r6_06b_browser.py`；临时截图和 JSON：`D:\xDev\_tmp\r6-06b-k3\evidence\`（临时目录会清理，不是永久发布物）。
+- 可复跑脚本：`tests/ui/integration/r6_06b_browser.py`；临时截图和 JSON：`D:\xDev\_tmp\xModel-Ext-i106-r6-k3\06b-evidence\evidence\`（临时目录会清理，不是永久发布物）。
 
 ## 边界
 
