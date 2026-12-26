@@ -16,7 +16,7 @@ class LocalDraftProvider:
         self.model_path = Path(model_path).expanduser().resolve(strict=True)
         require(self.model_path.is_dir(), "local draft model directory required")
         self.python_executable = str(python_executable or os.sys.executable)
-        self.worker_path = Path(worker_path or Path(__file__).resolve().parents[2] / "tools" / "llm_draft_worker.py").resolve(strict=True)
+        self.worker_path = Path(worker_path or Path(__file__).resolve().parents[3] / "tools" / "llm_draft_worker.py").resolve(strict=True)
         require(type(timeout_seconds) is int and 1 <= timeout_seconds <= 600, "invalid local LLM timeout")
         require(type(max_new_tokens) is int and 16 <= max_new_tokens <= 512, "invalid local LLM token budget")
         self.timeout_seconds = timeout_seconds
@@ -32,10 +32,13 @@ class LocalDraftProvider:
         env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1",
                     "TOKENIZERS_PARALLELISM": "false", "PYTHONHASHSEED": "0"})
         with tempfile.TemporaryDirectory(prefix="xmodel-llm-draft-") as isolated:
-            completed = self.runner(
-                [self.python_executable, "-I", str(self.worker_path), "--model", str(self.model_path)],
-                input=canonical(request) + b"\n", capture_output=True, timeout=self.timeout_seconds,
-                cwd=isolated, env=env, check=False)
+            try:
+                completed = self.runner(
+                    [self.python_executable, "-I", str(self.worker_path), "--model", str(self.model_path)],
+                    input=canonical(request) + b"\n", capture_output=True, timeout=self.timeout_seconds,
+                    cwd=isolated, env=env, check=False)
+            except subprocess.TimeoutExpired as exc:
+                raise TimeoutError("local LLM worker timeout") from exc
         if completed.returncode != 0:
             raise RuntimeError("local LLM worker failed")
         raw = completed.stdout

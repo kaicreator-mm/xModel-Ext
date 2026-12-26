@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -31,6 +32,15 @@ class R6LocalDraftProviderTests(unittest.TestCase):
         self.assertNotEqual(calls[0][1]["cwd"], str(self.model))
         request = json.loads(calls[0][1]["input"])
         self.assertEqual(request["schema"], "xmodel.r6.llm-draft-request.v1")
+
+    def test_default_worker_path_and_subprocess_timeout(self):
+        provider = LocalDraftProvider(self.model)
+        self.assertTrue(provider.worker_path.is_file())
+        self.assertEqual(provider.worker_path.name, "llm_draft_worker.py")
+        timed = LocalDraftProvider(self.model, worker_path=self.worker,
+                                   runner=lambda *a, **k: (_ for _ in ()).throw(subprocess.TimeoutExpired("worker", 1)))
+        with self.assertRaises(TimeoutError):
+            timed({"intent": "objective", "text": "x", "refs": []})
 
     def test_worker_failure_and_invalid_json_fail_closed(self):
         failed = LocalDraftProvider(self.model, worker_path=self.worker,

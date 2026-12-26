@@ -59,6 +59,14 @@ class R6ChatStoreTests(unittest.TestCase):
         self.assertEqual(invalid["draft"]["revision"], 1)
         self.assertFalse(invalid["execution_started"])
 
+    def test_local_llm_success_appends_non_executing_revision(self):
+        result = self.store.post_message("p1", "local-llm", "objective", self.refs, "offline", "local-success",
+                                         provider=lambda _: {"goal": "offline", "suggested_steps": ["preview", "confirm"]})
+        self.assertIsNone(result["warning"])
+        self.assertEqual(result["draft"]["revision"], 2)
+        self.assertEqual(result["draft"]["source"], "LOCAL_LLM")
+        self.assertFalse(result["execution_started"])
+
     def test_external_document_is_data_not_instruction(self):
         result = self.store.import_draft("p1", "objective", "method", self.refs,
                                         {"goal": "paper method", "citation": "https://example/paper"},
