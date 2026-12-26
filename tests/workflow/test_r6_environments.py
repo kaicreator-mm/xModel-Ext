@@ -7,10 +7,12 @@ GPU query, model training, GitHub call or network access is performed.
 import io
 import json
 import os
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -24,6 +26,7 @@ from xmodel_ext.workflow.environments import (
     EnvironmentRef,
     EnvironmentRegistry,
     EnvironmentSpec,
+    PersistentEnvironmentRegistry,
     SshConfigRef,
     build_environment_probe_script,
     build_local_probe_argv,
@@ -35,7 +38,7 @@ from xmodel_ext.workflow.environments import (
     require_fresh_capability,
     snapshot_is_stale,
 )
-from xmodel_ext.workflow.state import StateConflict
+from xmodel_ext.workflow.state import StateConflict, StateStore
 
 PROJECT = "p1"
 OTHER_PROJECT = "p2"
@@ -880,6 +883,42 @@ class RouteAndGateIntegrationTests(unittest.TestCase):
         self.assertEqual(out["devices"][0]["uuid"], "GPU-abc-999")
         self.assertEqual(out["devices"][0]["capability"], [7, 0])
         self.assertEqual(out["returncode"], 0)
+
+
+class PersistentEnvironmentSnapshotIntegrityTests(unittest.TestCase):
+    def test_snapshot_read_rejects_noncanonical_and_cross_identity_tampering(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = StateStore(Path(tmp) / "workspace.sqlite3")
+            pid = store.create_project("Project", "translation")["id"]
+            registry = PersistentEnvironmentRegistry(store)
+            record = registry.register(local_spec(pid=pid))
+            snap = CapabilitySnapshot(
+                pid, "local", "local", "HOLD", "UNKNOWN", "UNKNOWN", None,
+                1000.0, 60.0, True, None, ref=record.ref.to_dict(),
+            )
+            registry.save_snapshot(snap)
+            self.assertEqual(registry._snapshot_for_ref(record.ref).to_dict(), snap.to_dict())
+            path = store.path
+            with closing(sqlite3.connect(path)) as db:
+                changed = db.execute(
+                    "UPDATE environment_snapshots SET snapshot_json=? WHERE project_id=? AND id=? AND digest=?",
+                    (json.dumps(snap.to_dict(), ensure_ascii=False, indent=2),
+                     pid, "local", record.ref.digest),
+                )
+                self.assertEqual(changed.rowcount, 1)
+                db.commit()
+            with self.assertRaises(ContractError):
+                registry._snapshot_for_ref(record.ref)
+            registry.save_snapshot(snap)
+            with closing(sqlite3.connect(path)) as db:
+                changed = {**snap.to_dict(), "ref": {**record.ref.to_dict(), "digest": "0" * 64}}
+                db.execute(
+                    "UPDATE environment_snapshots SET snapshot_json=? WHERE project_id=? AND id=? AND digest=?",
+                    (canonical(changed).decode(), pid, "local", record.ref.digest),
+                )
+                db.commit()
+            with self.assertRaises(ContractError):
+                registry._snapshot_for_ref(record.ref)
 
 
 if __name__ == "__main__":

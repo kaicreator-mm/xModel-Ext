@@ -919,7 +919,7 @@ class StateStore:
                 isinstance(domain,str) and 0<len(domain.strip())<=120,"invalid project fields")
         result={"id":uuid.uuid4().hex,"name":name.strip(),"domain":domain.strip()}
         with self._tx() as db:
-            db.execute("INSERT INTO projects VALUES(:id,:name,:domain)",result)
+            db.execute("INSERT INTO projects(id,name,domain) VALUES(:id,:name,:domain)",result)
         return result
 
     def save_objective(self,project_id,objective_id,objective,*,expected_revision=None):

@@ -104,6 +104,17 @@ class R6StateRevisionTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as old_db:
             self.assertEqual(old_db.execute("SELECT id, name, domain FROM projects WHERE id='legacy'").fetchone(), ("legacy", "Legacy", "translation"))
 
+    def test_create_project_preserves_unknown_legacy_columns(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("ALTER TABLE projects ADD COLUMN future_metadata TEXT")
+            db.execute("UPDATE projects SET future_metadata='preserve-me' WHERE id='legacy'")
+            db.commit()
+        created = self.store.create_project("New project", "translation")
+        self.assertEqual(created["name"], "New project")
+        self.assertEqual(self.store.project("legacy")["domain"], "translation")
+        with closing(sqlite3.connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT future_metadata FROM projects WHERE id='legacy'").fetchone()[0], "preserve-me")
+
 
 if __name__ == "__main__":
     unittest.main()

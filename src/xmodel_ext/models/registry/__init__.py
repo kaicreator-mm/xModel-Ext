@@ -806,8 +806,9 @@ class ModelImportRegistry:
         if remote_files is not None:
             files = _json_copy(remote_files)
             weight_files = [f["path"] for f in files if f["role"] == "weights"]
-            missing_shards = sorted(f["path"] for f in files
-                                    if f["role"] == "weights" and "-of-" in f["path"])
+            # Remote metadata has not been scanned locally; do not mislabel every
+            # sharded weight as missing. Only a local scan can establish absence.
+            missing_shards = []
             lic = _clean_license_value(lic_arg)
             lic_info = {"value": lic, "source": lic_src_arg if lic else None, "files": []}
             warnings = sorted((set() if lic else {"LICENSE_UNDECLARED"})

@@ -1564,7 +1564,15 @@ class PersistentEnvironmentRegistry(EnvironmentRegistry):
         with self.store._db() as db:
             row = db.execute("SELECT snapshot_json FROM environment_snapshots WHERE project_id=? AND id=? AND digest=?",
                              (ref.project_id, ref.id, ref.digest)).fetchone()
-        return None if row is None else CapabilitySnapshot.from_dict(loads(row["snapshot_json"]))
+        if row is None:
+            return None
+        snap = CapabilitySnapshot.from_dict(loads(row["snapshot_json"]))
+        require(canonical(snap.to_dict()).decode() == row["snapshot_json"],
+                "stored environment snapshot JSON is not canonical")
+        require(snap.ref == {"project_id": ref.project_id, "kind": ref.kind, "id": ref.id,
+                             "revision": ref.revision, "digest": ref.digest},
+                "stored environment snapshot identity mismatch")
+        return snap
 
     def save_snapshot(self, snapshot):
         snap = CapabilitySnapshot.from_dict(snapshot)

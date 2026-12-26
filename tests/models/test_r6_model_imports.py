@@ -420,6 +420,7 @@ class R6ModelImportTests(unittest.TestCase):
         self.assertFalse(p["runnable"])
         self.assertFalse(p["download_authorized"])
         self.assertEqual(p["state"], "REMOTE_METADATA_ONLY")
+        self.assertEqual(p["missing_shards"], [])
         self.assertTrue(calls and all(len(c) == 3 for c in calls))
         with self.assertRaises(ValueError):
             self.store.commit(p, project_id="proj")
