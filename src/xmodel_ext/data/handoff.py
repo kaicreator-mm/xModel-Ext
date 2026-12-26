@@ -474,7 +474,7 @@ def _default_node_executable():
 
 def _bridge_env():
     keep = ("PATH", "SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "HOME", "USERPROFILE",
-            "LOCALAPPDATA", "LANG", "LC_ALL", "TZ", "COMSPEC")
+            "LOCALAPPDATA", "APPDATA", "RCLONE_CONFIG", "LANG", "LC_ALL", "TZ", "COMSPEC")
     env = {}
     for k in keep:
         if k in os.environ and isinstance(os.environ[k], str):
