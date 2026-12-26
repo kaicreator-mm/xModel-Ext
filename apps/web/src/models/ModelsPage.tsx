@@ -1,6 +1,8 @@
 import {useEffect,useMemo,useState} from "react";
 import {Alert,Button,Card,Empty,Input,Space,Spin,Tag,Typography} from "antd";
 import {createModelDetailHttpClient,ModelDetailPanel,ModelSummaryList,modelDetailHash,parseModelDetailRoute,type ModelSummary} from "./index.ts";
+import {CandidateModelsPanel} from "./CandidateModelsPanel.tsx";
+import {IndependentEvaluationPanel} from "../QualityPanel.tsx";
 
 async function post(project:string,route:string,body:unknown){
   const response=await fetch(`/api/v1/projects/${encodeURIComponent(project)}/${route}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -20,6 +22,7 @@ export function ModelsPage({project,hashRoute,onLegacy}:{project:string;hashRout
   const [preview,setPreview]=useState<Record<string,unknown>|null>(null);
   const [busy,setBusy]=useState(false);
   const [reload,setReload]=useState(0);
+  const [evalOpen,setEvalOpen]=useState(false);
   useEffect(()=>{
     if(detailRoute)return;
     const abort=new AbortController();setLoading(true);setError(null);
@@ -61,6 +64,23 @@ export function ModelsPage({project,hashRoute,onLegacy}:{project:string;hashRout
     {error&&<Alert type="error" showIcon message={error} action={<Button size="small" onClick={()=>setReload(n=>n+1)}>重试</Button>}/>}
     {loading?<Spin/>:items.length||preview?null:<Empty description="尚无模型版本；先导入或打开旧版模型工具"/>}
     <ModelSummaryList items={items} loading={loading} onOpen={ref=>{window.location.hash=modelDetailHash({projectId:project,id:ref.id,kind:ref.kind,revision:ref.revision,digest:ref.digest})}}/>
+    <div data-testid="models-candidate-mount" style={{minWidth:0,maxWidth:"100%"}}>
+      <CandidateModelsPanel
+        projectId={project}
+        onOpenModelRevision={ref=>{window.location.hash=modelDetailHash({projectId:ref.project_id,id:ref.id,kind:"model",revision:ref.revision,digest:ref.digest})}}
+      />
+    </div>
+    <Card title="独立评测与选优（08A · 模型库与计划节点共用评测服务）">
+      <Space direction="vertical" style={{width:"100%"}} size="small">
+        <Space wrap>
+          <Button type="primary" ghost data-testid="models-open-independent-eval" onClick={()=>setEvalOpen(v=>!v)}>
+            {evalOpen?"收起模型库独立评测":"进入模型库独立评测（08A）"}
+          </Button>
+          <Typography.Link href={"?source=library#/legacy/evaluation/"+encodeURIComponent(project)}>打开可刷新深链 →</Typography.Link>
+        </Space>
+        {evalOpen&&<div data-testid="models-independent-eval-panel"><IndependentEvaluationPanel key={"indep-lib-"+project} project={project} initialSearch="source=library"/></div>}
+      </Space>
+    </Card>
     <Typography.Text type="secondary">模型结构、血缘、试用、比较、量化与导出状态分别展示；未接通操作保持禁用并说明原因。</Typography.Text>
   </Space>;
 }

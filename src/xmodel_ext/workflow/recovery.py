@@ -632,7 +632,7 @@ def _interval_precedence(item):
     return (0, -item.get("start", 0.0), -item.get("_idx", 0))
 
 
-def _compute_accounts(intervals, samples, *, window_start, window_end, unit_hint):
+def _compute_accounts(intervals, samples, *, window_start, window_end, unit_hint, job=None, attempts=None):
     norm_ivs = []
     for idx, iv in enumerate(intervals or []):
         if not isinstance(iv, dict):
@@ -656,7 +656,15 @@ def _compute_accounts(intervals, samples, *, window_start, window_end, unit_hint
     by_reason = {}
     unclassified = 0.0
     wall = 0.0
-    run_generations = set()
+    gen_set = set()
+    attempt_set = set()
+    for iv in norm_ivs:
+        g0 = _eta_int(iv.get("lease_generation"))
+        if g0 is not None and g0 >= 1:
+            gen_set.add(g0)
+        a0 = _eta_int(iv.get("attempt"))
+        if a0 is not None and a0 >= 1:
+            attempt_set.add(a0)
 
     bounds = sorted({p for iv in norm_ivs for p in (iv["start"], iv["end"])})
     for bi in range(len(bounds) - 1):
@@ -673,16 +681,13 @@ def _compute_accounts(intervals, samples, *, window_start, window_end, unit_hint
         kind, slot, reason = _interval_bucket(winner)
         if kind == "cat":
             elapsed[slot] += dt
-            gen = _eta_int(winner.get("lease_generation"))
-            if gen is not None:
-                run_generations.add(gen)
-            else:
-                run_generations.add(("seg", round(b0, 6)))
         elif kind == "wait":
             wait_sub[slot] = wait_sub.get(slot, 0.0) + dt
             rcode = reason or "UNKNOWN"
             by_reason[rcode] = by_reason.get(rcode, 0.0) + dt
-        elif kind == "unclassified":
+        else:
+            # "unclassified" and bookkeeping "terminal" tails both stay in the
+            # conserved residual bucket so active + wait + unclassified == wall.
             unclassified += dt
 
     cat_accounts = {}
@@ -722,7 +727,17 @@ def _compute_accounts(intervals, samples, *, window_start, window_end, unit_hint
 
     wait_total = sum(wait_sub.values())
     active_total = elapsed["training"] + elapsed["generation"] + elapsed["scoring"]
-    n_gens = len(run_generations)
+    j_obj = job if isinstance(job, dict) else {}
+    for a in attempts if isinstance(attempts, (list, tuple)) else ():
+        if isinstance(a, dict):
+            av = _eta_int(a.get("attempt"))
+            if av is not None and av >= 1:
+                attempt_set.add(av)
+    ja = _eta_int(j_obj.get("attempt"))
+    attempt_count = max(len(gen_set), len(attempt_set), ja if ja is not None and ja > 0 else 0)
+    if attempt_count == 0 and active_total > 0:
+        attempt_count = 1
+    restart_count = max(0, attempt_count - 1)
     return {
         "training": cat_accounts["training"],
         "generation": cat_accounts["generation"],
@@ -739,8 +754,8 @@ def _compute_accounts(intervals, samples, *, window_start, window_end, unit_hint
         "unclassified_seconds": unclassified,
         "wall_seconds": wall,
         "active_seconds": active_total,
-        "attempt_count": n_gens if norm_ivs else 0,
-        "restart_count": max(0, n_gens - 1) if n_gens > 0 else 0,
+        "attempt_count": attempt_count,
+        "restart_count": restart_count,
     }
 
 
@@ -840,7 +855,7 @@ def _intervals_from_lease_events(events, job, *, default_activity, now_f):
     elif eff_state in ("PAUSED", "WAITING_EXTERNAL", "INTERRUPTED", "BLOCKED"):
         eff_reason = cur_reason or eff_reason or eff_state
 
-    if end_bound > cur_start:
+    if end_bound > cur_start and not (eff_state in ETA_TERMINAL_STATES and finished is None):
         intervals.append({
             "start": cur_start, "end": end_bound, "state": eff_state, "activity": cur_act,
             "reason_code": eff_reason, "lease_generation": cur_gen,
@@ -1307,15 +1322,17 @@ def estimate_resource_eta(telemetry, *, now=None):
                     non_run_start = wait_since
                 _push(non_run_start, win_end, job_state_cmp, None, eff_reason or job_state_cmp)
             else:
-                _push(win_start, win_end, job_state_cmp, None, eff_reason)
+                # Without a terminal record (finished_at), do not fabricate a
+                # terminal-state span running up to now.
+                if job_state_cmp not in ETA_TERMINAL_STATES or finished_at is not None:
+                    _push(win_start, win_end, job_state_cmp, None, eff_reason)
     # Guarantee activity on RUNNING intervals when caller left interval activity None.
     for iv in ivs:
         if (iv.get("state") or "").upper() == "RUNNING" and iv.get("activity") is None and default_act is not None:
             iv["activity"] = default_act
 
-    accounts = _compute_accounts(ivs, samples, window_start=win_start, window_end=win_end, unit_hint=unit)
-    if job_state_cmp in ETA_TERMINAL_STATES and accounts["wall_seconds"] == 0 and win_start is not None and win_end > win_start:
-        accounts["wall_seconds"] = win_end - win_start
+    accounts = _compute_accounts(ivs, samples, window_start=win_start, window_end=win_end, unit_hint=unit,
+                                 job=job, attempts=telemetry.get("attempts"))
 
     # Per-category samples (current job samples only) for observed metrics.
     obs_scope_samples = [s for s in samples if lease_gen is None or s["lease_generation"] is None or s["lease_generation"] == lease_gen]
@@ -1397,7 +1414,7 @@ def estimate_resource_eta(telemetry, *, now=None):
                 q_pos = qi + 1
                 break
 
-    is_term_idle = job_state_cmp in ETA_TERMINAL_STATES
+    is_term_idle = job_state_cmp in ETA_TERMINAL_STATES and finished_at is not None
     if is_term_idle:
         idle_code = None
     idle_block = {
@@ -1504,7 +1521,7 @@ def estimate_resource_eta(telemetry, *, now=None):
         "INTERRUPTED": "JOB_INTERRUPTED_RESUME_UNKNOWN",
     }
 
-    if job_state_cmp in ETA_TERMINAL_STATES:
+    if job_state_cmp in ETA_TERMINAL_STATES and finished_at is not None:
         eta_core = _fit_compute_eta(
             remaining_units=0.0, L_t=L_ctx if L_ctx is not None else 1.0,
             B_t=B_ctx if B_ctx is not None else 1.0,
@@ -1523,6 +1540,22 @@ def estimate_resource_eta(telemetry, *, now=None):
             "timezone": _eta_str(job.get("server_timezone")) or _eta_str(telemetry.get("server_timezone")),
         }
         eta_core["assumptions"] = ["TERMINAL_NO_REMAINING_WORK"]
+        eta_core["unit"] = "seconds"
+        eta_core["conditional_compute_eta"] = None
+    elif job_state_cmp in ETA_TERMINAL_STATES:
+        # State claims terminal but there is no terminal completion record
+        # (finished_at): never display a fabricated TERMINAL / 0s KNOWN claim.
+        tz_cur = _eta_str(job.get("server_timezone")) or _eta_str(telemetry.get("server_timezone"))
+        eta_core = _fit_compute_eta(
+            remaining_units=0.0, L_t=L_ctx if L_ctx is not None else 1.0,
+            B_t=B_ctx if B_ctx is not None else 1.0,
+            matched=matched, breakdown=breakdown, rejected=rejected,
+            min_samples=0, level=level, options=options, hard_reasons=["TERMINAL_RECORD_MISSING"],
+            base_warnings=context_warnings, context_info={**ctx_info, "basis": "TERMINAL_RECORD_MISSING"},
+            hw_key=hw_key, prec_key=prec_key)
+        eta_core["min_samples_required"] = min_samples
+        eta_core["expected_finish"] = {"low_at": None, "high_at": None, "timezone": tz_cur}
+        eta_core["assumptions"] = ["TERMINAL_STATE_WITHOUT_FINISHED_AT_RECORD"]
         eta_core["unit"] = "seconds"
         eta_core["conditional_compute_eta"] = None
     elif job_state_cmp == "RUNNING":

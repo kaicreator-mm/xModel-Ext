@@ -251,6 +251,7 @@ const IDLE_REASON_LABELS: Record<string, string> = {
 
 const ETA_REASON_LABELS: Record<string, string> = {
   INSUFFICIENT_SAMPLES: "匹配样本不足，无法给出可靠区间",
+  TERMINAL_RECORD_MISSING: "任务状态标为终态但缺少完成时间记录（finished_at），无法确认终态完成或零剩余",
   JOB_QUEUED_WAIT_UNKNOWN: "任务排队中，排队等待时长未知（完成 ETA 未知）",
   JOB_PAUSED_RESUME_TIME_UNKNOWN: "任务已暂停，恢复时间未知（完成 ETA 未知）",
   WAITING_EXTERNAL_DURATION_UNKNOWN: "等待外部回传/外部作业，持续时间未知",
@@ -776,7 +777,7 @@ function betterWinner(a: IntervalItem, b: IntervalItem): boolean {
   return pa[2] > pb[2];
 }
 
-function computeAccounts(intervals: IntervalItem[], samples: NormSample[], windowStart: number | null, windowEnd: number | null, unitHint: string | null): TimeAccounts {
+function computeAccounts(intervals: IntervalItem[], samples: NormSample[], windowStart: number | null, windowEnd: number | null, unitHint: string | null, job?: Dict, attempts?: unknown): TimeAccounts {
   const normIvs: IntervalItem[] = [];
   intervals.forEach((iv, idx) => {
     if (!isRecord(iv)) return;
@@ -795,7 +796,14 @@ function computeAccounts(intervals: IntervalItem[], samples: NormSample[], windo
   const byReason: Record<string, number> = {};
   let unclassified = 0;
   let wall = 0;
-  const runGenerations = new Set<string>();
+  const genSet = new Set<number>();
+  const attemptSet = new Set<number>();
+  for (const iv of normIvs) {
+    const g0 = intOf(iv.lease_generation);
+    if (g0 !== null && g0 >= 1) genSet.add(g0);
+    const a0 = intOf(iv.attempt);
+    if (a0 !== null && a0 >= 1) attemptSet.add(a0);
+  }
 
   const boundSet = new Set<number>();
   for (const iv of normIvs) { boundSet.add(iv.start); boundSet.add(iv.end); }
@@ -816,13 +824,13 @@ function computeAccounts(intervals: IntervalItem[], samples: NormSample[], windo
     const [kind, slot, reason] = intervalBucket(winner);
     if (kind === "cat") {
       elapsed[slot] += dt;
-      const gen = intOf(winner.lease_generation);
-      runGenerations.add(gen !== null ? `g:${gen}` : `seg:${b0.toFixed(6)}`);
     } else if (kind === "wait") {
       waitSub[slot] = (waitSub[slot] ?? 0) + dt;
       const rcode = reason || "UNKNOWN";
       byReason[rcode] = (byReason[rcode] ?? 0) + dt;
-    } else if (kind === "unclassified") {
+    } else {
+      // "unclassified" and bookkeeping "terminal" tails both stay in the
+      // conserved residual bucket so active + wait + unclassified == wall.
       unclassified += dt;
     }
   }
@@ -861,7 +869,19 @@ function computeAccounts(intervals: IntervalItem[], samples: NormSample[], windo
 
   const waitTotal = waitSub.queue + waitSub.pause + waitSub.external + waitSub.blocked + waitSub.other;
   const activeTotal = elapsed.training + elapsed.generation + elapsed.scoring;
-  const nGens = runGenerations.size;
+  const jObj: Dict = job ?? {};
+  if (Array.isArray(attempts)) {
+    for (const a of attempts) {
+      if (isRecord(a)) {
+        const av = intOf(a.attempt);
+        if (av !== null && av >= 1) attemptSet.add(av);
+      }
+    }
+  }
+  const ja = intOf(jObj.attempt);
+  let attemptCount = Math.max(genSet.size, attemptSet.size, ja !== null && ja > 0 ? ja : 0);
+  if (attemptCount === 0 && activeTotal > 0) attemptCount = 1;
+  const restartCount = Math.max(0, attemptCount - 1);
   return {
     training: catAccounts.training,
     generation: catAccounts.generation,
@@ -874,8 +894,8 @@ function computeAccounts(intervals: IntervalItem[], samples: NormSample[], windo
     unclassified_seconds: unclassified,
     wall_seconds: wall,
     active_seconds: activeTotal,
-    attempt_count: normIvs.length ? nGens : 0,
-    restart_count: nGens > 0 ? Math.max(0, nGens - 1) : 0,
+    attempt_count: attemptCount,
+    restart_count: restartCount,
   };
 }
 
@@ -969,7 +989,7 @@ function intervalsFromLeaseEvents(events: unknown[], job: Dict, defaultActivity:
     effReason = curReason || effReason || effState;
   }
 
-  if (endBound > curStart) {
+  if (endBound > curStart && !(ETA_TERMINAL_STATES.has(effState) && finished === null)) {
     intervals.push({
       start: curStart, end: endBound, state: effState, activity: curAct,
       reason_code: effReason, lease_generation: curGen,
@@ -1412,7 +1432,9 @@ export function estimateResourceEta(telemetry: unknown, nowSeconds?: number): Re
         }
         pushIv(nonRunStart, winEnd, jobStateCmp, null, effReason || jobStateCmp);
       } else {
-        pushIv(winStart, winEnd, jobStateCmp, null, effReason);
+        // Without a terminal record (finished_at), do not fabricate a
+        // terminal-state span running up to now.
+        if (!ETA_TERMINAL_STATES.has(jobStateCmp) || finishedAt !== null) pushIv(winStart, winEnd, jobStateCmp, null, effReason);
       }
     }
   }
@@ -1423,10 +1445,7 @@ export function estimateResourceEta(telemetry: unknown, nowSeconds?: number): Re
     }
   }
 
-  const accounts = computeAccounts(ivs, samples, winStart, winEnd, unit);
-  if (ETA_TERMINAL_STATES.has(jobStateCmp) && accounts.wall_seconds === 0 && winStart !== null && winEnd > winStart) {
-    accounts.wall_seconds = winEnd - winStart;
-  }
+  const accounts = computeAccounts(ivs, samples, winStart, winEnd, unit, job, telemetry.attempts);
 
   const obsScopeSamples = samples.filter(s => leaseGen === null || s.lease_generation === null || s.lease_generation === leaseGen);
   const obsActSamples = act !== null ? obsScopeSamples.filter(s => s.activity === act) : obsScopeSamples;
@@ -1510,7 +1529,7 @@ export function estimateResourceEta(telemetry: unknown, nowSeconds?: number): Re
     }
   }
 
-  const isTermIdle = ETA_TERMINAL_STATES.has(jobStateCmp);
+  const isTermIdle = ETA_TERMINAL_STATES.has(jobStateCmp) && finishedAt !== null;
   if (isTermIdle) idleCode = null;
   const idleBlock: IdleInfo = {
     device_idle: typeof device.idle === "boolean" ? device.idle : null,
@@ -1594,7 +1613,7 @@ export function estimateResourceEta(telemetry: unknown, nowSeconds?: number): Re
   };
 
   let etaCore: EtaCore;
-  if (ETA_TERMINAL_STATES.has(jobStateCmp)) {
+  if (ETA_TERMINAL_STATES.has(jobStateCmp) && finishedAt !== null) {
     etaCore = fitComputeEta({
       remaining_units: 0.0, L_t: LCtx !== null ? LCtx : 1.0, B_t: BCtx !== null ? BCtx : 1.0,
       matched, breakdown, rejected, min_samples: 1, level, options, hard_reasons: [],
@@ -1607,6 +1626,20 @@ export function estimateResourceEta(telemetry: unknown, nowSeconds?: number): Re
     etaCore.interval_log_half_width = 0.0;
     etaCore.expected_finish = {low_at: finishedAt, high_at: finishedAt, timezone: tzOut};
     etaCore.assumptions = ["TERMINAL_NO_REMAINING_WORK"];
+    etaCore.unit = "seconds";
+    etaCore.conditional_compute_eta = null;
+  } else if (ETA_TERMINAL_STATES.has(jobStateCmp)) {
+    // State claims terminal but there is no terminal completion record
+    // (finished_at): never display a fabricated TERMINAL / 0s KNOWN claim.
+    etaCore = fitComputeEta({
+      remaining_units: 0.0, L_t: LCtx !== null ? LCtx : 1.0, B_t: BCtx !== null ? BCtx : 1.0,
+      matched, breakdown, rejected, min_samples: 0, level, options, hard_reasons: ["TERMINAL_RECORD_MISSING"],
+      base_warnings: [...contextWarnings], context_info: {...ctxInfo, basis: "TERMINAL_RECORD_MISSING"},
+      hw_key: hwKey, prec_key: precKey,
+    });
+    etaCore.min_samples_required = minSamples;
+    etaCore.expected_finish = {low_at: null, high_at: null, timezone: tzOut};
+    etaCore.assumptions = ["TERMINAL_STATE_WITHOUT_FINISHED_AT_RECORD"];
     etaCore.unit = "seconds";
     etaCore.conditional_compute_eta = null;
   } else if (jobStateCmp === "RUNNING") {
@@ -2025,20 +2058,27 @@ export function buildTelemetryFromTaskDetail(taskDetail: unknown, opts: TaskDeta
   const devUuid = strOf(devStatusObj.device_uuid) || strOf(params.device_uuid);
   const gpuDev = gpuDevs.find(d => devUuid && d.uuid === devUuid) ?? (gpuDevs.length ? gpuDevs[0] : null);
 
-  let activity = inferActivity(params.activity, node.capability, node.id, td.task_id);
-  if (!activity) activity = "training";
+  // Never default unknown activity to "training": leave null so RUNNING time
+  // goes to unclassified_seconds and calibration does not borrow training samples.
+  const activity = inferActivity(params.activity, node.capability, node.id, td.task_id);
+  const unitVal = params.unit ?? (activity === "scoring" ? "samples" : (activity !== null ? "tokens" : undefined));
 
   const intervals: IntervalItem[] = opts.intervals ? opts.intervals.map(x => ({...x}) as unknown as IntervalItem) : [];
   if (!opts.intervals) {
     for (const a of attempts) {
       const s0 = fnum(a.started_at);
       if (s0 === null) continue;
-      const s1 = fnum(a.finished_at) ?? nowF;
+      const fin = fnum(a.finished_at);
       const ast = String(a.status || "RUNNING").toUpperCase();
+      // Attempt without terminal record (finished_at) and not currently RUNNING:
+      // do not fabricate an execution span from started_at up to now.
+      if (fin === null && ast !== "RUNNING") continue;
+      const s1 = fin !== null ? fin : nowF;
       intervals.push({
         start: s0, end: s1, state: ast === "SUCCEEDED" ? "RUNNING" : ast,
-        activity: ast === "SUCCEEDED" || ast === "RUNNING" ? activity : undefined,
-        lease_generation: intOf(a.lease_generation),
+        activity: ast === "SUCCEEDED" || ast === "RUNNING" ? activity : null,
+        attempt: intOf(a.attempt) ?? undefined,
+        lease_generation: intOf(a.lease_generation) ?? undefined,
       });
     }
     if (jobState === "QUEUED" && lastAtt.started_at === undefined) {
@@ -2063,7 +2103,7 @@ export function buildTelemetryFromTaskDetail(taskDetail: unknown, opts: TaskDeta
       started_at: fnum(lastAtt.started_at),
       finished_at: fnum(lastAtt.finished_at),
       effective_wait_reason: strOf(task.wait_reason) || (jobState === "QUEUED" ? "QUEUE_ORDER" : null),
-      metadata: {activity, ...params},
+      metadata: {...params, ...(activity !== null ? {activity} : {})},
     },
     hardware: opts.hardware ?? (gpuDev ? {name: gpuDev.name, uuid: gpuDev.uuid, device_uuid: gpuDev.uuid} : null),
     gpu: gpuDev,
@@ -2077,7 +2117,7 @@ export function buildTelemetryFromTaskDetail(taskDetail: unknown, opts: TaskDeta
       load_quantization: params.load_quantization,
       max_steps: params.max_steps,
       total_steps: params.max_steps,
-      unit: params.unit ?? (activity === "scoring" ? "samples" : "tokens"),
+      ...(unitVal !== undefined ? {unit: unitVal} : {}),
       ...(opts.context ?? {}),
     },
     samples: opts.samples ?? [],

@@ -36,8 +36,8 @@ export interface ResourceEtaClient {
 }
 
 export function isOfflineFetchError(e: unknown): boolean {
-  if (e instanceof ResourceEtaHttpError) return e.status === 0 || e.status >= 500 || e.status === 502 || e.status === 503 || e.status === 504;
-  return true; // TypeError network failure / fetch abort outside caller cancellation
+  if (e instanceof ResourceEtaHttpError) return e.status === 0 || e.status >= 500; // 4xx means server responded (online)
+  return true; // TypeError network failure / non-HTTP failure
 }
 
 export function createResourceEtaClient(fetcher: typeof fetch = fetch, basePath = "/api/v1"): ResourceEtaClient {
@@ -63,7 +63,9 @@ export function createResourceEtaClient(fetcher: typeof fetch = fetch, basePath 
     const body: unknown = await response.json();
     if (!response.ok) {
       const detail = isRecord(body) ? body.detail : undefined;
-      throw new ResourceEtaHttpError(`HTTP ${response.status}：${typeof detail === "string" ? detail : "请求未通过"}`, response.status);
+      const msg = typeof detail === "string" ? detail
+        : (isRecord(detail) && typeof detail.message === "string" ? detail.message : "请求未通过");
+      throw new ResourceEtaHttpError(`HTTP ${response.status}：${msg}`, response.status);
     }
     return body;
   }

@@ -6,6 +6,8 @@
  * snapshot and last-synced timestamp, never fabricate freshness).
  */
 
+import {isOfflineFetchError} from "./resourceClient.ts";
+
 export interface FetchViewState<T> {
   data: T | null;
   loading: boolean;
@@ -42,7 +44,9 @@ export function reduceFetchState<T>(state: FetchViewState<T>, action: FetchActio
         ...state,
         loading: false,
         error: action.message,
-        online: action.offline === false ? state.online : false,
+        // offline=true -> offline; offline=false (e.g. HTTP 4xx response received,
+        // proving server reachable) -> online=true (even recovering from prior offline).
+        online: action.offline === undefined ? state.online : !action.offline,
         // data and lastSyncedAt intentionally preserved.
       };
     default:
@@ -63,10 +67,16 @@ export function describeFetchFreshness<T>(state: FetchViewState<T>, nowSeconds: 
     return {hasData: false, stale: true, ageSeconds: null, label: "尚无已同步数据", color: "default"};
   }
   const age = nowSeconds - state.lastSyncedAt;
-  if (!state.online || state.error) {
+  if (!state.online) {
     return {
       hasData: true, stale: true, ageSeconds: age,
-      label: `离线 / 刷新失败：显示最后已同步数据（距今 ${Math.max(0, age).toFixed(0)} 秒）`, color: "orange",
+      label: `离线（连接中断）：显示最后已同步数据（距今 ${Math.max(0, age).toFixed(0)} 秒）`, color: "orange",
+    };
+  }
+  if (state.error) {
+    return {
+      hasData: true, stale: true, ageSeconds: age,
+      label: `请求未通过（HTTP 4xx / 服务拒绝，非离线）：显示最后已同步数据（距今 ${Math.max(0, age).toFixed(0)} 秒）`, color: "orange",
     };
   }
   if (age > staleAfterSeconds || age < -5) {
@@ -81,6 +91,7 @@ export interface PollerOptions<T> {
   intervalMs?: number;
   clock?: () => number; // epoch seconds
   formatError?: (e: unknown) => string;
+  isOffline?: (e: unknown) => boolean;
   autoStart?: boolean;
 }
 
@@ -130,7 +141,8 @@ export class ResourcePoller<T> {
       if (this.disposed || gen !== this.generation) return;
       if (ctl.signal.aborted) return;
       const msg = this.opts.formatError ? this.opts.formatError(e) : (e instanceof Error ? e.message : String(e));
-      this.dispatch({type: "fail", epoch: this.epoch, message: msg, offline: true});
+      const offline = this.opts.isOffline ? this.opts.isOffline(e) : isOfflineFetchError(e);
+      this.dispatch({type: "fail", epoch: this.epoch, message: msg, offline});
     }
   }
 

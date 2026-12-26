@@ -272,6 +272,14 @@ class ApplicationService:
 
     def handoff_accept(self,project_id,handoff_id,**options):
         self.store.project(project_id)
+        from .data_factory import enforce_stock_exchange_accept_gate
+        enforce_stock_exchange_accept_gate(
+            self,project_id,handoff_id,
+            manifest_digest=options.get("manifest_digest"),
+            mapping_revision=options.get("mapping_revision"),
+            confirmed=options.get("confirmed"),clock=options.get("clock"),
+            request_key=options.get("request_key"),license=options.get("license"),
+            name=options.get("name"))
         from ..data.handoff import accept_return
         return accept_return(project_id,handoff_id,state_root=self.root,
                              registry=self._dataset_registry(project_id),approved_roots=self.approved_roots,**options)

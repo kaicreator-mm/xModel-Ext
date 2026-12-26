@@ -1,6 +1,7 @@
 """Local same-origin API, with no network-exposed execution by default."""
+from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, Request
+from fastapi import Body, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from urllib.parse import urlsplit
@@ -1505,5 +1506,103 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         svc=_indep_eval_08a(project_id)
         if svc.project_validator is not None:svc.project_validator(project_id)
         return svc.get_run(project_id,evaluation_id)
+
+    # R6 08B candidate registration, merge, quantization, trial/adopt/export separation.
+    # Reuses the exact 02A/02B ModelImportRegistry (model-imports.sqlite3) and project store.
+    from ..models.registry.candidates import (
+        CandidateModelService as _CandidateModelService,
+        CandidateTransformError as _CandidateTransformError,
+        create_candidate_router as _create_candidate_router,
+    )
+
+    @app.exception_handler(_CandidateTransformError)
+    async def candidate_transform_failed(request,exc):
+        status=(409 if exc.code in ("DUPLICATE_MODEL_NAME","ENTITY_NAME_CONFLICT","REQUEST_KEY_CONFLICT",
+                                    "REVISION_CONFLICT","ADOPTION_CONFLICT","EXPORT_TARGET_CONFLICT",
+                                    "IMMUTABLE_TARGET_CONFLICT","EXPORT_BYTES_CHANGED","TRANSFORM_RUN_CONFLICT",
+                                    "PUBLISH_INTEGRITY_CONFLICT","REVOKE_TARGET_MISMATCH","META_INTEGRITY",
+                                    "ORPHAN_REVISION_MISSING_META")
+                else 504 if exc.code=="TRIAL_TIMEOUT"
+                else 404 if exc.code in ("MODEL_REVISION_NOT_FOUND","EXPORT_NOT_FOUND",
+                                         "EXPORT_FILE_NOT_ALLOWED","PROJECT_FORBIDDEN")
+                else 400)
+        return JSONResponse({"detail":{"code":exc.code,"message":str(exc),"reasons":exc.reasons,
+                                      "details":exc.details,"receipt":exc.receipt,"replayed":exc.replayed}},
+                            status_code=status)
+
+    def _candidate_project_ok(project_id:str)->bool:
+        try:
+            service.store.project(project_id)
+        except KeyError:
+            return False
+        return True
+
+    candidate_service=service.__dict__.get("_candidate_model_service_08b")
+    if candidate_service is None:
+        registry=service._model_import_registry()
+        approved=tuple(Path(p).resolve() for p in registry.approved_roots)+tuple(
+            Path(p).resolve() for p in registry.cache_roots)
+        default_output=(Path(service.root)/"candidate-assets").resolve()
+        if approved and not any(default_output.is_relative_to(root) for root in approved):
+            output_root=Path(approved[0])/"candidate-assets"
+        else:
+            output_root=default_output
+        candidate_service=_CandidateModelService(
+            registry,output_root,authorize_project=_candidate_project_ok)
+        service.__dict__["_candidate_model_service_08b"]=candidate_service
+    app.include_router(_create_candidate_router(
+        candidate_service,authorize_project=_candidate_project_ok))
+
+    # R6 06E authoritative error envelope (exact status_code, code, repair_prompt)
+    # for stock handoff accept gates and 06E bridge calls surfaced over HTTP.
+    from ..workflow.data_factory import GenerationReturnError as _GenerationReturnError
+
+    @app.exception_handler(_GenerationReturnError)
+    async def generation_return_failed(request,exc):
+        return JSONResponse(exc.body,status_code=exc.status_code)
+
+    # R6 07C read-only resource monitoring & ETA routes backed by recovery.py
+    # collectors over the real StateStore / DeviceLeaseManager telemetry.
+    # Cross-project or unknown project/job/device -> 404 (never leak other-project
+    # job existence); pure estimate route never touches queue or GPU.
+    from ..workflow.recovery import (
+        collect_job_resource_eta as _collect_job_resource_eta,
+        collect_device_resource_monitor as _collect_device_resource_monitor,
+        estimate_resource_eta as _estimate_resource_eta,
+    )
+    from ..contracts.recipe import FieldError as _EtaFieldError
+
+    def _07c_require_project(project_id:str)->None:
+        service.store.project(project_id)  # KeyError -> existing 404 handler
+
+    @app.get("/api/v1/projects/{project_id}/jobs/{job_id}/resource-eta")
+    def job_resource_eta_07c(project_id:str,job_id:str):
+        _07c_require_project(project_id)
+        try:
+            job=service.store.leases.get_job(job_id)
+        except KeyError:
+            raise KeyError("job not found in project")
+        if job.get("project_id")!=project_id:
+            raise KeyError("job not found in project")
+        return _collect_job_resource_eta(service.store,job_id,project_id=project_id)
+
+    @app.get("/api/v1/projects/{project_id}/resource-devices/{device_uuid}/monitor")
+    def resource_device_monitor_07c(project_id:str,device_uuid:str):
+        _07c_require_project(project_id)
+        return _collect_device_resource_monitor(service.store,device_uuid,project_id=project_id)
+
+    @app.post("/api/v1/projects/{project_id}/resource-eta/estimate")
+    def resource_eta_estimate_07c(project_id:str,body:dict[str,Any]=Body(...)):
+        _07c_require_project(project_id)
+        tel=dict(body)
+        j=dict(tel.get("job")) if isinstance(tel.get("job"),dict) else {}
+        for label, val in (("job.project_id", j.get("project_id")), ("project_id", tel.get("project_id"))):
+            if isinstance(val,str) and val.strip() and val!=project_id:
+                raise _EtaFieldError(label,"telemetry project_id differs from path project_id",
+                                     None,code="CROSS_PROJECT_DENIED")
+        if j.get("project_id") is None:
+            j["project_id"]=project_id
+        tel["job"]=j
+        return _estimate_resource_eta(tel)
 
     return app

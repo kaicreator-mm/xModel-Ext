@@ -9,9 +9,28 @@ import type {
 import {ElementChat,ElementDag,type DeMessage,type DeTask} from "./elements/index.tsx";
 import {PLAN_TASK_TYPES,RunPreflightPanel,createRunPreflightClient} from "./RunPreflight.tsx";
 import type {PlanTaskType,RunPreflightClient} from "./RunPreflight.tsx";
+import {GenerationReturnPanel} from "./exchange/GenerationReturnPanel.tsx";
+import {createGenerationReturnHttpClient} from "./exchange/generationClient.ts";
+import type {GenerationReturnClient} from "./exchange/generationClient.ts";
+import {ResourceEtaPanel} from "./environments/ResourceMonitorPanel.tsx";
+
+const defaultGenerationReturnClient=createGenerationReturnHttpClient();
+
+export function independentEvalNodeHref(project:string,runId:string,taskId:string):string{
+  return "?source=node&scenario=bidirectional_improve&run_id="+encodeURIComponent(runId)
+    +"&task_ids="+encodeURIComponent(taskId)+"#/legacy/evaluation/"+encodeURIComponent(project);
+}
 
 type RecordValue=Record<string,unknown>;
 const isObj=(v:unknown):v is RecordValue=>!!v&&typeof v==="object"&&!Array.isArray(v);
+
+export function isGeminiExchangeHandoff(h:unknown):boolean{
+  if(!isObj(h))return false;
+  if(h.channel==="gemini_exchange")return true;
+  const cur=isObj(h.cursor)?h.cursor:null;
+  const contract=cur&&isObj(cur.handoff_contract)?cur.handoff_contract:null;
+  return !!contract&&contract.channel==="gemini_exchange";
+}
 const text=(v:unknown)=>v==null||v===""?"—":typeof v==="string"?v:JSON.stringify(v);
 const hex64=(x:unknown):x is string=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
 const numText=(v:number|null,signed=false):string=>{
@@ -2570,8 +2589,9 @@ const DAG_06B_CSS=`
 .dag-06b-scope .ant-descriptions-item-content{overflow-wrap:anywhere;word-break:break-word;min-width:0}
 `;
 
-export function DagExecutionView({state,actions,disabled=false}:{
+export function DagExecutionView({state,actions,disabled=false,generationClient}:{
   state:DagWorkbenchState;actions:DagExecutionActions;disabled?:boolean;
+  generationClient?:GenerationReturnClient;
 }){
   const run=state.run;
   const model=buildDagModel({planGraph:state.planDetail?.graph??null,run});
@@ -2613,6 +2633,9 @@ export function DagExecutionView({state,actions,disabled=false}:{
   const curAttemptBrief=attempts.find(a=>a.attempt===(td?.attempt??selSummary?.attempt))??attempts[0]??null;
   const shownLogs=state.logs.slice(-300);
   const relatedHandoffs=td?td.handoffs:(state.selectedTaskId?state.run?.handoffs.filter(h=>h.task_id===state.selectedTaskId)??[]:[]);
+  const generationExchangeHandoffs:Record<string,unknown>[]=state.runId&&state.selectedTaskId&&(td||selSummary)
+    ?relatedHandoffs.map(h=>h as Record<string,unknown>).filter(h=>isGeminiExchangeHandoff(h)&&typeof h.handoff_id==="string"&&h.handoff_id.length>0)
+    :[];
 
   const jsonBlock=(testId:string,value:unknown)=>(
     <pre data-testid={testId} className="result-json" style={{maxHeight:240,fontSize:12,margin:"4px 0"}}>{dagPretty(value)}</pre>
@@ -2812,6 +2835,9 @@ export function DagExecutionView({state,actions,disabled=false}:{
           options={attemptOpts} disabled={!state.selectedTaskId} onChange={v=>void actions.setAttempt(v==="all"?null:Number(v))}/>
         {state.selectedTaskId&&<Button size="small" data-testid="dag-retry-task" disabled={locked}
           onClick={()=>void actions.retryTask(state.selectedTaskId!)}>重试选中任务</Button>}
+        {state.runId&&state.selectedTaskId&&(td||selSummary)&&
+          <Button size="small" href={independentEvalNodeHref(state.project,String(state.runId),String(state.selectedTaskId))}
+            data-testid="dag-node-open-independent-eval">在该节点打开独立评测（08A）</Button>}
         {td?.task.human_gate?<Tag color="orange">human_gate=true</Tag>:null}
       </Space>
 
@@ -2923,7 +2949,33 @@ export function DagExecutionView({state,actions,disabled=false}:{
           </li>)}
           {!relatedHandoffs.length&&<li style={{fontSize:12,color:"#666"}}>当前任务无外部交接 handoff（仅 external 类型或外部等待任务产生）。</li>}
         </ul>
+        {generationExchangeHandoffs.length>0&&state.runId&&state.selectedTaskId&&(
+          <div data-testid="dag-gemini-exchange-section" style={{marginTop:10,minWidth:0,width:"100%"}}>
+            {generationExchangeHandoffs.map(h=>{
+              const dhid=String(h.handoff_id);
+              return <div key={dhid} data-testid="dag-generation-return-mount" data-dag-handoff-id={dhid} style={{marginBottom:12,minWidth:0,width:"100%"}}>
+                <GenerationReturnPanel
+                  projectId={state.project}
+                  client={generationClient??defaultGenerationReturnClient}
+                  context={{runId:String(state.runId),taskId:String(state.selectedTaskId),dagHandoffId:dhid,planId:state.planId||null}}
+                />
+              </div>;
+            })}
+          </div>
+        )}
       </div>
+
+      {td&&state.runId&&td.project_id===state.project&&(
+        <div data-testid="dag-resource-eta-mount" style={{marginTop:12,minWidth:0,width:"100%"}}>
+          <ResourceEtaPanel
+            projectId={state.project}
+            taskDetail={td}
+            run={state.run}
+            environmentDetail={state.environmentDetail}
+            title="资源监控与预计剩余时间（07C）"
+          />
+        </div>
+      )}
     </Card>
 
     <Card title="指标曲线与真实执行进度曲线（来自任务输出与账本事件，未运行不补造）" data-testid="dag-curves-card">
@@ -3046,9 +3098,9 @@ function runCreatedAtLabel(r:DagRunView):string{
   return typeof r.created_at==="number"?formatDagAnyTime(r.created_at):"";
 }
 
-export function DagExecutionPanel({project,disabled=false,client,fetcher,hashRoute,search}:{
+export function DagExecutionPanel({project,disabled=false,client,fetcher,hashRoute,search,generationClient}:{
   project:string;disabled?:boolean;client?:DagExecutionClient;fetcher?:typeof fetch;
-  hashRoute?:string;search?:string;
+  hashRoute?:string;search?:string;generationClient?:GenerationReturnClient;
 }){
   const resolvedClient=useMemo(()=>client??createDagExecutionClient(fetcher),[client,fetcher]);
   const safeStorage=useMemo<Pick<Storage,"getItem"|"setItem">|null>(()=>{
@@ -3080,5 +3132,5 @@ export function DagExecutionPanel({project,disabled=false,client,fetcher,hashRou
     };
   },[controller,hashRoute,search]);
 
-  return <DagExecutionView state={state} actions={controller} disabled={disabled}/>;
+  return <DagExecutionView state={state} actions={controller} disabled={disabled} generationClient={generationClient}/>;
 }

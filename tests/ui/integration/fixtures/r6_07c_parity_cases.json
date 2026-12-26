@@ -1,0 +1,2511 @@
+[
+  {
+    "expected": {
+      "accounts": {
+        "active_seconds": 250.0,
+        "attempt_count": 2,
+        "generation": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "restart_count": 1,
+        "scoring": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "training": {
+          "elapsed_seconds": 250.0,
+          "peak_memory_bytes": 5000200000.0,
+          "peak_memory_source": "peak_memory_bytes",
+          "sample_count": 3,
+          "throughput": 242.54496300490501,
+          "unit": "tokens",
+          "units": 5376.0
+        },
+        "unclassified_seconds": 0.0,
+        "wait": {
+          "blocked_seconds": 0.0,
+          "by_reason": {
+            "QUEUE_ORDER": 50.0
+          },
+          "elapsed_seconds": 50.0,
+          "external_seconds": 0.0,
+          "other_seconds": 0.0,
+          "pause_seconds": 0.0,
+          "queue_seconds": 50.0
+        },
+        "wall_seconds": 300.0
+      },
+      "activity": "training",
+      "context": {
+        "activity": "training",
+        "batch_size": 2.0,
+        "completed_units": 80000.0,
+        "dtype": "float16",
+        "input_length": 160.0,
+        "load_quantization": null,
+        "precision_key": "float16",
+        "remaining_units": 120000.0,
+        "total_units": 200000.0,
+        "unit": "tokens"
+      },
+      "eta": {
+        "assumptions": [
+          "CONTINUES_RUNNING_WITHOUT_PAUSE_OR_RESTART"
+        ],
+        "basis": "LIVE_REMAINING",
+        "calibration": {
+          "batch_size": 2.0,
+          "duplicates_removed": 3,
+          "hardware_key": "Tesla V100S",
+          "input_length": 160.0,
+          "observed_batch_max": 4.0,
+          "observed_batch_min": 1.0,
+          "observed_length_max": 384.0,
+          "observed_length_min": 64.0,
+          "precision_key": "float16",
+          "residual_std_log": 0.24280084959961865,
+          "ridge_lambda": 0.05,
+          "slope_batch": 0.11826284024535842,
+          "slope_length": 0.15150870446029063,
+          "unit": "tokens"
+        },
+        "conditional_compute_eta": null,
+        "confidence_level": 0.9,
+        "confidence_method": "log_ridge_prediction_interval",
+        "expected_finish": {
+          "high_at": 50785.64287897571,
+          "low_at": 50310.99930754607,
+          "timezone": "Asia/Shanghai"
+        },
+        "high_seconds": 785.6428789757122,
+        "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+        "interval_log_half_width": 0.4633558255474291,
+        "low_seconds": 310.9993075460723,
+        "min_samples_required": 3,
+        "point_seconds": 494.3019232614306,
+        "reason_codes": [],
+        "rejected_samples": {
+          "category_mismatch": 0,
+          "hardware_mismatch": 0,
+          "invalid_rate": 0,
+          "lease_generation_ahead": 0,
+          "length_or_batch_missing": 0,
+          "precision_mismatch": 0,
+          "total": 0,
+          "unit_mismatch": 0
+        },
+        "sample_count": 12,
+        "sample_count_breakdown": {
+          "current_attempt": 12,
+          "other_runs": 0,
+          "prior_attempts": 0
+        },
+        "status": "KNOWN",
+        "throughput_range": {
+          "high": 385.85294914916443,
+          "low": 152.74115404247144,
+          "median": 242.766605495349,
+          "unit": "tokens/s"
+        },
+        "unit": "seconds",
+        "warnings": []
+      },
+      "freshness": {
+        "age_seconds": 2.0,
+        "last_observed_at": 49998.0,
+        "reason_codes": [],
+        "state": "FRESH",
+        "ttl_seconds": 60.0
+      },
+      "generated_at": 50000.0,
+      "gpu_allocated": false,
+      "hardware": {
+        "device_uuid": "GPU-1",
+        "hardware_key": "Tesla V100S",
+        "kind": "gpu",
+        "label": "Tesla V100S"
+      },
+      "idle": {
+        "blocking_job_id": null,
+        "device_idle": false,
+        "idle_reason_code": "GPU_LEASE_ACTIVE",
+        "idle_reason_label": "设备被有效 GPU 租约占用（非空闲）",
+        "job_wait_reason_code": null,
+        "job_wait_reason_label": null,
+        "queue_position_hint": null,
+        "waiting_seconds": null
+      },
+      "job": {
+        "attempt": 2,
+        "created_at": 49700.0,
+        "finished_at": null,
+        "job_id": "j1",
+        "lease_generation": 2,
+        "project_id": "p1",
+        "run_id": null,
+        "started_at": 49750.0,
+        "state": "RUNNING",
+        "task_id": null
+      },
+      "job_state": "RUNNING",
+      "observed": {
+        "gpu_free_memory_bytes": null,
+        "gpu_total_memory_bytes": null,
+        "gpu_utilization_percent": null,
+        "peak_memory_bytes": 5000200000.0,
+        "peak_memory_observed_at": 49998.0,
+        "peak_memory_source": "peak_memory_bytes",
+        "throughput": {
+          "basis": "OBSERVED_CURRENT_ATTEMPT_WINDOWS",
+          "freshness": "FRESH",
+          "high": 271.8996722653514,
+          "low": 126.93577050012695,
+          "observed_at": 49998.0,
+          "sample_count": 3,
+          "unit": "tokens/s",
+          "value": 242.54496300490501,
+          "window_seconds": 22.164962460553266
+        }
+      },
+      "queue_mutated": false,
+      "runnable": false,
+      "schema_version": 1,
+      "scope": "XMODEL_R6_07C_RESOURCE_ETA_V1",
+      "training_authorized": false
+    },
+    "input": {
+      "context": {
+        "activity": "training",
+        "batch_size": 2,
+        "completed_units": 80000,
+        "dtype": "float16",
+        "input_length": 160,
+        "progress_observed_at": 49998.0,
+        "total_units": 200000,
+        "unit": "tokens"
+      },
+      "device": {
+        "active_lease": {
+          "generation": 2
+        },
+        "device_uuid": "GPU-1",
+        "idle": false,
+        "idle_reason": "GPU_LEASE_ACTIVE",
+        "queue": []
+      },
+      "hardware": {
+        "name": "Tesla V100S",
+        "uuid": "GPU-1"
+      },
+      "history": [
+        {
+          "active_seconds": 2.016768,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49500.0,
+          "peak_memory_bytes": 5000000000,
+          "run_id": "hist-run",
+          "sample_id": "h0",
+          "unit": "tokens",
+          "units": 256
+        },
+        {
+          "active_seconds": 3.76609501390153,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49510.0,
+          "peak_memory_bytes": 5000100000,
+          "run_id": "hist-run",
+          "sample_id": "h1",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 16.382099446651736,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49520.0,
+          "peak_memory_bytes": 5000200000,
+          "run_id": "hist-run",
+          "sample_id": "h2",
+          "unit": "tokens",
+          "units": 4096
+        },
+        {
+          "active_seconds": 4.978757168211901,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49530.0,
+          "peak_memory_bytes": 5000300000,
+          "run_id": "hist-run",
+          "sample_id": "h3",
+          "unit": "tokens",
+          "units": 1536
+        },
+        {
+          "active_seconds": 2.432837496198604,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49540.0,
+          "peak_memory_bytes": 5000400000,
+          "run_id": "hist-run",
+          "sample_id": "h4",
+          "unit": "tokens",
+          "units": 512
+        },
+        {
+          "active_seconds": 6.812837396928138,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49550.0,
+          "peak_memory_bytes": 5000500000,
+          "run_id": "hist-run",
+          "sample_id": "h5",
+          "unit": "tokens",
+          "units": 2048
+        },
+        {
+          "active_seconds": 3.769936686736636,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49560.0,
+          "peak_memory_bytes": 5000600000,
+          "run_id": "hist-run",
+          "sample_id": "h6",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 11.031191728397785,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49570.0,
+          "peak_memory_bytes": 5000700000,
+          "run_id": "hist-run",
+          "sample_id": "h7",
+          "unit": "tokens",
+          "units": 3072
+        },
+        {
+          "active_seconds": 3.569385501273702,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49580.0,
+          "peak_memory_bytes": 5000800000,
+          "run_id": "hist-run",
+          "sample_id": "h8",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 2.4419444448290495,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49590.0,
+          "peak_memory_bytes": 5000900000,
+          "run_id": "hist-run",
+          "sample_id": "h9",
+          "unit": "tokens",
+          "units": 512
+        },
+        {
+          "active_seconds": 6.854477236130074,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49600.0,
+          "peak_memory_bytes": 5001000000,
+          "run_id": "hist-run",
+          "sample_id": "h10",
+          "unit": "tokens",
+          "units": 2048
+        },
+        {
+          "active_seconds": 30.569296682541882,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49610.0,
+          "peak_memory_bytes": 5001100000,
+          "run_id": "hist-run",
+          "sample_id": "h11",
+          "unit": "tokens",
+          "units": 6144
+        }
+      ],
+      "job": {
+        "attempt": 2,
+        "created_at": 49700.0,
+        "device_uuid": "GPU-1",
+        "expires_at": 50050.0,
+        "heartbeat_at": 49999.0,
+        "job_id": "j1",
+        "kind": "gpu",
+        "lease_generation": 2,
+        "project_id": "p1",
+        "server_timezone": "Asia/Shanghai",
+        "started_at": 49750.0,
+        "state": "RUNNING"
+      },
+      "now": 50000.0,
+      "samples": [
+        {
+          "active_seconds": 2.016768,
+          "activity": "training",
+          "batch_size": 1,
+          "completed_units": 79500,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "lease_generation": 2,
+          "observed_at": 49990.0,
+          "peak_memory_bytes": 5000000000,
+          "run_id": "hist-run",
+          "sample_id": "h0",
+          "unit": "tokens",
+          "units": 256
+        },
+        {
+          "active_seconds": 3.76609501390153,
+          "activity": "training",
+          "batch_size": 2,
+          "completed_units": 79750,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "lease_generation": 2,
+          "observed_at": 49994.0,
+          "peak_memory_bytes": 5000100000,
+          "run_id": "hist-run",
+          "sample_id": "h1",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 16.382099446651736,
+          "activity": "training",
+          "batch_size": 4,
+          "completed_units": 80000,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "lease_generation": 2,
+          "observed_at": 49998.0,
+          "peak_memory_bytes": 5000200000,
+          "run_id": "hist-run",
+          "sample_id": "h2",
+          "unit": "tokens",
+          "units": 4096
+        }
+      ]
+    }
+  },
+  {
+    "expected": {
+      "accounts": {
+        "active_seconds": 0.0,
+        "attempt_count": 0,
+        "generation": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "restart_count": 0,
+        "scoring": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "training": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "unclassified_seconds": 0.0,
+        "wait": {
+          "blocked_seconds": 0.0,
+          "by_reason": {
+            "GPU_LEASE_ACTIVE": 100.0,
+            "QUEUE_ORDER": 20.0
+          },
+          "elapsed_seconds": 120.0,
+          "external_seconds": 0.0,
+          "other_seconds": 0.0,
+          "pause_seconds": 0.0,
+          "queue_seconds": 120.0
+        },
+        "wall_seconds": 120.0
+      },
+      "activity": "training",
+      "context": {
+        "activity": "training",
+        "batch_size": 2.0,
+        "completed_units": 0.0,
+        "dtype": "float16",
+        "input_length": 192.0,
+        "load_quantization": null,
+        "precision_key": "float16",
+        "remaining_units": 50000.0,
+        "total_units": 50000.0,
+        "unit": "tokens"
+      },
+      "eta": {
+        "assumptions": [],
+        "basis": "COMPLETION",
+        "calibration": {
+          "batch_size": 2.0,
+          "duplicates_removed": 0,
+          "hardware_key": "Tesla V100S",
+          "input_length": 192.0,
+          "observed_batch_max": 4.0,
+          "observed_batch_min": 1.0,
+          "observed_length_max": 384.0,
+          "observed_length_min": 64.0,
+          "precision_key": "float16",
+          "residual_std_log": null,
+          "ridge_lambda": 0.05,
+          "slope_batch": null,
+          "slope_length": null,
+          "unit": "tokens"
+        },
+        "conditional_compute_eta": {
+          "basis": "IF_DISPATCHED_OR_RESUMED_NOW",
+          "calibration": {
+            "batch_size": 2.0,
+            "duplicates_removed": 0,
+            "hardware_key": "Tesla V100S",
+            "input_length": 192.0,
+            "observed_batch_max": 4.0,
+            "observed_batch_min": 1.0,
+            "observed_length_max": 384.0,
+            "observed_length_min": 64.0,
+            "precision_key": "float16",
+            "residual_std_log": 0.25819996160380354,
+            "ridge_lambda": 0.05,
+            "slope_batch": 0.19867072921603576,
+            "slope_length": 0.3016736696262565,
+            "unit": "tokens"
+          },
+          "confidence_level": 0.9,
+          "confidence_method": "log_ridge_prediction_interval",
+          "high_seconds": 374.8734305411557,
+          "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+          "interval_log_half_width": 0.6683293820147352,
+          "low_seconds": 98.48750490861788,
+          "min_samples_required": 3,
+          "point_seconds": 192.14668571310952,
+          "reason_codes": [],
+          "rejected_samples": {
+            "category_mismatch": 0,
+            "hardware_mismatch": 0,
+            "invalid_rate": 0,
+            "lease_generation_ahead": 0,
+            "length_or_batch_missing": 0,
+            "precision_mismatch": 0,
+            "total": 0,
+            "unit_mismatch": 0
+          },
+          "sample_count": 6,
+          "sample_count_breakdown": {
+            "current_attempt": 6,
+            "other_runs": 0,
+            "prior_attempts": 0
+          },
+          "status": "KNOWN",
+          "throughput_range": {
+            "high": 507.6786141185397,
+            "low": 133.3783510018876,
+            "median": 260.2178633185171,
+            "unit": "tokens/s"
+          },
+          "warnings": []
+        },
+        "confidence_level": 0.9,
+        "confidence_method": "log_ridge_prediction_interval",
+        "expected_finish": {
+          "high_at": null,
+          "low_at": null,
+          "timezone": null
+        },
+        "high_seconds": null,
+        "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+        "interval_log_half_width": null,
+        "low_seconds": null,
+        "min_samples_required": 3,
+        "point_seconds": null,
+        "reason_codes": [
+          "JOB_QUEUED_WAIT_UNKNOWN"
+        ],
+        "rejected_samples": {
+          "category_mismatch": 0,
+          "hardware_mismatch": 0,
+          "invalid_rate": 0,
+          "lease_generation_ahead": 0,
+          "length_or_batch_missing": 0,
+          "precision_mismatch": 0,
+          "total": 0,
+          "unit_mismatch": 0
+        },
+        "sample_count": 6,
+        "sample_count_breakdown": {
+          "current_attempt": 6,
+          "other_runs": 0,
+          "prior_attempts": 0
+        },
+        "status": "UNKNOWN",
+        "throughput_range": null,
+        "unit": "seconds",
+        "warnings": []
+      },
+      "freshness": {
+        "age_seconds": null,
+        "last_observed_at": null,
+        "reason_codes": [],
+        "state": "CALLER_SUPPLIED",
+        "ttl_seconds": 60.0
+      },
+      "generated_at": 50000.0,
+      "gpu_allocated": false,
+      "hardware": {
+        "device_uuid": "GPU-1",
+        "hardware_key": "Tesla V100S",
+        "kind": "gpu",
+        "label": "Tesla V100S"
+      },
+      "idle": {
+        "blocking_job_id": null,
+        "device_idle": null,
+        "idle_reason_code": "GPU_LEASE_ACTIVE",
+        "idle_reason_label": "设备被有效 GPU 租约占用（非空闲）",
+        "job_wait_reason_code": "GPU_LEASE_ACTIVE",
+        "job_wait_reason_label": "设备被有效 GPU 租约占用（非空闲）",
+        "queue_position_hint": null,
+        "waiting_seconds": 100.0
+      },
+      "job": {
+        "attempt": null,
+        "created_at": 49880.0,
+        "finished_at": null,
+        "job_id": "j2",
+        "lease_generation": null,
+        "project_id": "p1",
+        "run_id": null,
+        "started_at": null,
+        "state": "QUEUED",
+        "task_id": null
+      },
+      "job_state": "QUEUED",
+      "observed": {
+        "gpu_free_memory_bytes": null,
+        "gpu_total_memory_bytes": null,
+        "gpu_utilization_percent": null,
+        "peak_memory_bytes": null,
+        "peak_memory_observed_at": null,
+        "peak_memory_source": null,
+        "throughput": null
+      },
+      "queue_mutated": false,
+      "runnable": false,
+      "schema_version": 1,
+      "scope": "XMODEL_R6_07C_RESOURCE_ETA_V1",
+      "training_authorized": false
+    },
+    "input": {
+      "context": {
+        "activity": "training",
+        "batch_size": 2,
+        "dtype": "float16",
+        "input_length": 192,
+        "total_units": 50000,
+        "unit": "tokens"
+      },
+      "hardware": "Tesla V100S",
+      "history": [
+        {
+          "active_seconds": 2.016768,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49500.0,
+          "peak_memory_bytes": 5000000000,
+          "run_id": "hist-run",
+          "sample_id": "h0",
+          "unit": "tokens",
+          "units": 256
+        },
+        {
+          "active_seconds": 3.76609501390153,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49510.0,
+          "peak_memory_bytes": 5000100000,
+          "run_id": "hist-run",
+          "sample_id": "h1",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 16.382099446651736,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49520.0,
+          "peak_memory_bytes": 5000200000,
+          "run_id": "hist-run",
+          "sample_id": "h2",
+          "unit": "tokens",
+          "units": 4096
+        },
+        {
+          "active_seconds": 4.978757168211901,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49530.0,
+          "peak_memory_bytes": 5000300000,
+          "run_id": "hist-run",
+          "sample_id": "h3",
+          "unit": "tokens",
+          "units": 1536
+        },
+        {
+          "active_seconds": 2.432837496198604,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49540.0,
+          "peak_memory_bytes": 5000400000,
+          "run_id": "hist-run",
+          "sample_id": "h4",
+          "unit": "tokens",
+          "units": 512
+        },
+        {
+          "active_seconds": 6.812837396928138,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49550.0,
+          "peak_memory_bytes": 5000500000,
+          "run_id": "hist-run",
+          "sample_id": "h5",
+          "unit": "tokens",
+          "units": 2048
+        }
+      ],
+      "job": {
+        "created_at": 49880.0,
+        "device_uuid": "GPU-1",
+        "effective_wait_reason": "GPU_LEASE_ACTIVE",
+        "job_id": "j2",
+        "kind": "gpu",
+        "project_id": "p1",
+        "state": "QUEUED",
+        "wait_since": 49900.0
+      },
+      "now": 50000.0
+    }
+  },
+  {
+    "expected": {
+      "accounts": {
+        "active_seconds": 50.0,
+        "attempt_count": 1,
+        "generation": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "restart_count": 0,
+        "scoring": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "training": {
+          "elapsed_seconds": 50.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "unclassified_seconds": 0.0,
+        "wait": {
+          "blocked_seconds": 0.0,
+          "by_reason": {
+            "PAUSED": 500.0,
+            "QUEUE_ORDER": 50.0
+          },
+          "elapsed_seconds": 550.0,
+          "external_seconds": 0.0,
+          "other_seconds": 0.0,
+          "pause_seconds": 500.0,
+          "queue_seconds": 50.0
+        },
+        "wall_seconds": 600.0
+      },
+      "activity": "training",
+      "context": {
+        "activity": "training",
+        "batch_size": 2.0,
+        "completed_units": 25000.0,
+        "dtype": "float16",
+        "input_length": 256.0,
+        "load_quantization": null,
+        "precision_key": "float16",
+        "remaining_units": 100000.0,
+        "total_units": 100000.0,
+        "unit": "tokens"
+      },
+      "eta": {
+        "assumptions": [],
+        "basis": "COMPLETION",
+        "calibration": {
+          "batch_size": 2.0,
+          "duplicates_removed": 0,
+          "hardware_key": "Tesla V100S",
+          "input_length": 256.0,
+          "observed_batch_max": 4.0,
+          "observed_batch_min": 1.0,
+          "observed_length_max": 384.0,
+          "observed_length_min": 64.0,
+          "precision_key": "float16",
+          "residual_std_log": null,
+          "ridge_lambda": 0.05,
+          "slope_batch": null,
+          "slope_length": null,
+          "unit": "tokens"
+        },
+        "conditional_compute_eta": {
+          "basis": "IF_DISPATCHED_OR_RESUMED_NOW",
+          "calibration": {
+            "batch_size": 2.0,
+            "duplicates_removed": 0,
+            "hardware_key": "Tesla V100S",
+            "input_length": 256.0,
+            "observed_batch_max": 4.0,
+            "observed_batch_min": 1.0,
+            "observed_length_max": 384.0,
+            "observed_length_min": 64.0,
+            "precision_key": "float16",
+            "residual_std_log": 0.24280084959961865,
+            "ridge_lambda": 0.05,
+            "slope_batch": 0.11826284024535842,
+            "slope_length": 0.15150870446029058,
+            "unit": "tokens"
+          },
+          "confidence_level": 0.9,
+          "confidence_method": "log_ridge_prediction_interval",
+          "high_seconds": 613.6676613584564,
+          "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+          "interval_log_half_width": 0.4698382000312099,
+          "low_seconds": 239.79325471438636,
+          "min_samples_required": 3,
+          "point_seconds": 383.6057426969911,
+          "reason_codes": [],
+          "rejected_samples": {
+            "category_mismatch": 0,
+            "hardware_mismatch": 0,
+            "invalid_rate": 0,
+            "lease_generation_ahead": 0,
+            "length_or_batch_missing": 0,
+            "precision_mismatch": 0,
+            "total": 0,
+            "unit_mismatch": 0
+          },
+          "sample_count": 12,
+          "sample_count_breakdown": {
+            "current_attempt": 12,
+            "other_runs": 0,
+            "prior_attempts": 0
+          },
+          "status": "KNOWN",
+          "throughput_range": {
+            "high": 417.0259089193659,
+            "low": 162.95465167356744,
+            "median": 260.68431430910476,
+            "unit": "tokens/s"
+          },
+          "warnings": [
+            "RESTARTS_FROM_ZERO_RETRY_ONLY"
+          ]
+        },
+        "confidence_level": 0.9,
+        "confidence_method": "log_ridge_prediction_interval",
+        "expected_finish": {
+          "high_at": null,
+          "low_at": null,
+          "timezone": null
+        },
+        "high_seconds": null,
+        "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+        "interval_log_half_width": null,
+        "low_seconds": null,
+        "min_samples_required": 3,
+        "point_seconds": null,
+        "reason_codes": [
+          "JOB_PAUSED_RESUME_TIME_UNKNOWN"
+        ],
+        "rejected_samples": {
+          "category_mismatch": 0,
+          "hardware_mismatch": 0,
+          "invalid_rate": 0,
+          "lease_generation_ahead": 0,
+          "length_or_batch_missing": 0,
+          "precision_mismatch": 0,
+          "total": 0,
+          "unit_mismatch": 0
+        },
+        "sample_count": 12,
+        "sample_count_breakdown": {
+          "current_attempt": 12,
+          "other_runs": 0,
+          "prior_attempts": 0
+        },
+        "status": "UNKNOWN",
+        "throughput_range": null,
+        "unit": "seconds",
+        "warnings": [
+          "RESTARTS_FROM_ZERO_RETRY_ONLY"
+        ]
+      },
+      "freshness": {
+        "age_seconds": null,
+        "last_observed_at": null,
+        "reason_codes": [],
+        "state": "CALLER_SUPPLIED",
+        "ttl_seconds": 60.0
+      },
+      "generated_at": 50000.0,
+      "gpu_allocated": false,
+      "hardware": {
+        "device_uuid": null,
+        "hardware_key": "Tesla V100S",
+        "kind": null,
+        "label": "Tesla V100S"
+      },
+      "idle": {
+        "blocking_job_id": null,
+        "device_idle": null,
+        "idle_reason_code": "PAUSED",
+        "idle_reason_label": "已暂停（封存游标并释放租约，等待恢复）",
+        "job_wait_reason_code": null,
+        "job_wait_reason_label": null,
+        "queue_position_hint": null,
+        "waiting_seconds": null
+      },
+      "job": {
+        "attempt": null,
+        "created_at": 49400.0,
+        "finished_at": null,
+        "job_id": "j3",
+        "lease_generation": 1,
+        "project_id": "p1",
+        "run_id": null,
+        "started_at": 49450.0,
+        "state": "PAUSED",
+        "task_id": null
+      },
+      "job_state": "PAUSED",
+      "observed": {
+        "gpu_free_memory_bytes": null,
+        "gpu_total_memory_bytes": null,
+        "gpu_utilization_percent": null,
+        "peak_memory_bytes": null,
+        "peak_memory_observed_at": null,
+        "peak_memory_source": null,
+        "throughput": null
+      },
+      "queue_mutated": false,
+      "runnable": false,
+      "schema_version": 1,
+      "scope": "XMODEL_R6_07C_RESOURCE_ETA_V1",
+      "training_authorized": false
+    },
+    "input": {
+      "context": {
+        "activity": "training",
+        "batch_size": 2,
+        "completed_units": 25000,
+        "dtype": "float16",
+        "input_length": 256,
+        "total_units": 100000,
+        "unit": "tokens"
+      },
+      "hardware": "Tesla V100S",
+      "history": [
+        {
+          "active_seconds": 2.016768,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49500.0,
+          "peak_memory_bytes": 5000000000,
+          "run_id": "hist-run",
+          "sample_id": "h0",
+          "unit": "tokens",
+          "units": 256
+        },
+        {
+          "active_seconds": 3.76609501390153,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49510.0,
+          "peak_memory_bytes": 5000100000,
+          "run_id": "hist-run",
+          "sample_id": "h1",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 16.382099446651736,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49520.0,
+          "peak_memory_bytes": 5000200000,
+          "run_id": "hist-run",
+          "sample_id": "h2",
+          "unit": "tokens",
+          "units": 4096
+        },
+        {
+          "active_seconds": 4.978757168211901,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49530.0,
+          "peak_memory_bytes": 5000300000,
+          "run_id": "hist-run",
+          "sample_id": "h3",
+          "unit": "tokens",
+          "units": 1536
+        },
+        {
+          "active_seconds": 2.432837496198604,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49540.0,
+          "peak_memory_bytes": 5000400000,
+          "run_id": "hist-run",
+          "sample_id": "h4",
+          "unit": "tokens",
+          "units": 512
+        },
+        {
+          "active_seconds": 6.812837396928138,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49550.0,
+          "peak_memory_bytes": 5000500000,
+          "run_id": "hist-run",
+          "sample_id": "h5",
+          "unit": "tokens",
+          "units": 2048
+        },
+        {
+          "active_seconds": 3.769936686736636,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49560.0,
+          "peak_memory_bytes": 5000600000,
+          "run_id": "hist-run",
+          "sample_id": "h6",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 11.031191728397785,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49570.0,
+          "peak_memory_bytes": 5000700000,
+          "run_id": "hist-run",
+          "sample_id": "h7",
+          "unit": "tokens",
+          "units": 3072
+        },
+        {
+          "active_seconds": 3.569385501273702,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49580.0,
+          "peak_memory_bytes": 5000800000,
+          "run_id": "hist-run",
+          "sample_id": "h8",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 2.4419444448290495,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49590.0,
+          "peak_memory_bytes": 5000900000,
+          "run_id": "hist-run",
+          "sample_id": "h9",
+          "unit": "tokens",
+          "units": 512
+        },
+        {
+          "active_seconds": 6.854477236130074,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49600.0,
+          "peak_memory_bytes": 5001000000,
+          "run_id": "hist-run",
+          "sample_id": "h10",
+          "unit": "tokens",
+          "units": 2048
+        },
+        {
+          "active_seconds": 30.569296682541882,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49610.0,
+          "peak_memory_bytes": 5001100000,
+          "run_id": "hist-run",
+          "sample_id": "h11",
+          "unit": "tokens",
+          "units": 6144
+        }
+      ],
+      "job": {
+        "created_at": 49400.0,
+        "job_id": "j3",
+        "lease_generation": 1,
+        "project_id": "p1",
+        "started_at": 49450.0,
+        "state": "PAUSED",
+        "wait_since": 49500.0
+      },
+      "lease_events": [
+        {
+          "detail": {},
+          "kind": "QUEUE_ENQUEUED",
+          "sequence": 1,
+          "server_time": 49400.0
+        },
+        {
+          "detail": {},
+          "generation": 1,
+          "kind": "LEASE_GRANTED",
+          "sequence": 2,
+          "server_time": 49450.0
+        },
+        {
+          "detail": {
+            "next_state": "PAUSED",
+            "release_reason": "PAUSED"
+          },
+          "generation": 1,
+          "kind": "LEASE_RELEASED",
+          "sequence": 3,
+          "server_time": 49500.0
+        }
+      ],
+      "now": 50000.0
+    }
+  },
+  {
+    "expected": {
+      "accounts": {
+        "active_seconds": 250.0,
+        "attempt_count": 2,
+        "generation": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "restart_count": 1,
+        "scoring": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "training": {
+          "elapsed_seconds": 250.0,
+          "peak_memory_bytes": 5000200000.0,
+          "peak_memory_source": "peak_memory_bytes",
+          "sample_count": 3,
+          "throughput": 242.54496300490501,
+          "unit": "tokens",
+          "units": 5376.0
+        },
+        "unclassified_seconds": 0.0,
+        "wait": {
+          "blocked_seconds": 0.0,
+          "by_reason": {
+            "QUEUE_ORDER": 50.0
+          },
+          "elapsed_seconds": 50.0,
+          "external_seconds": 0.0,
+          "other_seconds": 0.0,
+          "pause_seconds": 0.0,
+          "queue_seconds": 50.0
+        },
+        "wall_seconds": 300.0
+      },
+      "activity": "training",
+      "context": {
+        "activity": "training",
+        "batch_size": 2.0,
+        "completed_units": 80000.0,
+        "dtype": "float16",
+        "input_length": 160.0,
+        "load_quantization": null,
+        "precision_key": "float16",
+        "remaining_units": 120000.0,
+        "total_units": 200000.0,
+        "unit": "tokens"
+      },
+      "eta": {
+        "assumptions": [
+          "CONTINUES_RUNNING_WITHOUT_PAUSE_OR_RESTART"
+        ],
+        "basis": "LIVE_REMAINING",
+        "calibration": {
+          "batch_size": 2.0,
+          "duplicates_removed": 3,
+          "hardware_key": "Tesla V100S",
+          "input_length": 160.0,
+          "observed_batch_max": 4.0,
+          "observed_batch_min": 1.0,
+          "observed_length_max": 384.0,
+          "observed_length_min": 64.0,
+          "precision_key": "float16",
+          "residual_std_log": null,
+          "ridge_lambda": 0.05,
+          "slope_batch": null,
+          "slope_length": null,
+          "unit": "tokens"
+        },
+        "conditional_compute_eta": null,
+        "confidence_level": 0.9,
+        "confidence_method": "log_ridge_prediction_interval",
+        "expected_finish": {
+          "high_at": null,
+          "low_at": null,
+          "timezone": "Asia/Shanghai"
+        },
+        "high_seconds": null,
+        "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+        "interval_log_half_width": null,
+        "low_seconds": null,
+        "min_samples_required": 3,
+        "point_seconds": null,
+        "reason_codes": [
+          "STALE_TELEMETRY"
+        ],
+        "rejected_samples": {
+          "category_mismatch": 0,
+          "hardware_mismatch": 0,
+          "invalid_rate": 0,
+          "lease_generation_ahead": 0,
+          "length_or_batch_missing": 0,
+          "precision_mismatch": 0,
+          "total": 0,
+          "unit_mismatch": 0
+        },
+        "sample_count": 12,
+        "sample_count_breakdown": {
+          "current_attempt": 12,
+          "other_runs": 0,
+          "prior_attempts": 0
+        },
+        "status": "UNKNOWN",
+        "throughput_range": null,
+        "unit": "seconds",
+        "warnings": [
+          "STALE_TELEMETRY"
+        ]
+      },
+      "freshness": {
+        "age_seconds": 2.0,
+        "last_observed_at": 49998.0,
+        "reason_codes": [
+          "STALE_TELEMETRY"
+        ],
+        "state": "STALE",
+        "ttl_seconds": 60.0
+      },
+      "generated_at": 50000.0,
+      "gpu_allocated": false,
+      "hardware": {
+        "device_uuid": "GPU-1",
+        "hardware_key": "Tesla V100S",
+        "kind": "gpu",
+        "label": "Tesla V100S"
+      },
+      "idle": {
+        "blocking_job_id": null,
+        "device_idle": false,
+        "idle_reason_code": "GPU_LEASE_ACTIVE",
+        "idle_reason_label": "设备被有效 GPU 租约占用（非空闲）",
+        "job_wait_reason_code": null,
+        "job_wait_reason_label": null,
+        "queue_position_hint": null,
+        "waiting_seconds": null
+      },
+      "job": {
+        "attempt": 2,
+        "created_at": 49700.0,
+        "finished_at": null,
+        "job_id": "j1",
+        "lease_generation": 2,
+        "project_id": "p1",
+        "run_id": null,
+        "started_at": 49750.0,
+        "state": "RUNNING",
+        "task_id": null
+      },
+      "job_state": "RUNNING",
+      "observed": {
+        "gpu_free_memory_bytes": null,
+        "gpu_total_memory_bytes": null,
+        "gpu_utilization_percent": null,
+        "peak_memory_bytes": 5000200000.0,
+        "peak_memory_observed_at": 49998.0,
+        "peak_memory_source": "peak_memory_bytes",
+        "throughput": {
+          "basis": "OBSERVED_CURRENT_ATTEMPT_WINDOWS",
+          "freshness": "FRESH",
+          "high": 271.8996722653514,
+          "low": 126.93577050012695,
+          "observed_at": 49998.0,
+          "sample_count": 3,
+          "unit": "tokens/s",
+          "value": 242.54496300490501,
+          "window_seconds": 22.164962460553266
+        }
+      },
+      "queue_mutated": false,
+      "runnable": false,
+      "schema_version": 1,
+      "scope": "XMODEL_R6_07C_RESOURCE_ETA_V1",
+      "training_authorized": false
+    },
+    "input": {
+      "context": {
+        "activity": "training",
+        "batch_size": 2,
+        "completed_units": 80000,
+        "dtype": "float16",
+        "input_length": 160,
+        "progress_observed_at": 49500.0,
+        "total_units": 200000,
+        "unit": "tokens"
+      },
+      "device": {
+        "active_lease": {
+          "generation": 2
+        },
+        "device_uuid": "GPU-1",
+        "idle": false,
+        "idle_reason": "GPU_LEASE_ACTIVE",
+        "queue": []
+      },
+      "hardware": {
+        "name": "Tesla V100S",
+        "uuid": "GPU-1"
+      },
+      "history": [
+        {
+          "active_seconds": 2.016768,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49500.0,
+          "peak_memory_bytes": 5000000000,
+          "run_id": "hist-run",
+          "sample_id": "h0",
+          "unit": "tokens",
+          "units": 256
+        },
+        {
+          "active_seconds": 3.76609501390153,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49510.0,
+          "peak_memory_bytes": 5000100000,
+          "run_id": "hist-run",
+          "sample_id": "h1",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 16.382099446651736,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49520.0,
+          "peak_memory_bytes": 5000200000,
+          "run_id": "hist-run",
+          "sample_id": "h2",
+          "unit": "tokens",
+          "units": 4096
+        },
+        {
+          "active_seconds": 4.978757168211901,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49530.0,
+          "peak_memory_bytes": 5000300000,
+          "run_id": "hist-run",
+          "sample_id": "h3",
+          "unit": "tokens",
+          "units": 1536
+        },
+        {
+          "active_seconds": 2.432837496198604,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49540.0,
+          "peak_memory_bytes": 5000400000,
+          "run_id": "hist-run",
+          "sample_id": "h4",
+          "unit": "tokens",
+          "units": 512
+        },
+        {
+          "active_seconds": 6.812837396928138,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49550.0,
+          "peak_memory_bytes": 5000500000,
+          "run_id": "hist-run",
+          "sample_id": "h5",
+          "unit": "tokens",
+          "units": 2048
+        },
+        {
+          "active_seconds": 3.769936686736636,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49560.0,
+          "peak_memory_bytes": 5000600000,
+          "run_id": "hist-run",
+          "sample_id": "h6",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 11.031191728397785,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49570.0,
+          "peak_memory_bytes": 5000700000,
+          "run_id": "hist-run",
+          "sample_id": "h7",
+          "unit": "tokens",
+          "units": 3072
+        },
+        {
+          "active_seconds": 3.569385501273702,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "observed_at": 49580.0,
+          "peak_memory_bytes": 5000800000,
+          "run_id": "hist-run",
+          "sample_id": "h8",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 2.4419444448290495,
+          "activity": "training",
+          "batch_size": 1,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "observed_at": 49590.0,
+          "peak_memory_bytes": 5000900000,
+          "run_id": "hist-run",
+          "sample_id": "h9",
+          "unit": "tokens",
+          "units": 512
+        },
+        {
+          "active_seconds": 6.854477236130074,
+          "activity": "training",
+          "batch_size": 2,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "observed_at": 49600.0,
+          "peak_memory_bytes": 5001000000,
+          "run_id": "hist-run",
+          "sample_id": "h10",
+          "unit": "tokens",
+          "units": 2048
+        },
+        {
+          "active_seconds": 30.569296682541882,
+          "activity": "training",
+          "batch_size": 4,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 384,
+          "observed_at": 49610.0,
+          "peak_memory_bytes": 5001100000,
+          "run_id": "hist-run",
+          "sample_id": "h11",
+          "unit": "tokens",
+          "units": 6144
+        }
+      ],
+      "job": {
+        "attempt": 2,
+        "created_at": 49700.0,
+        "device_uuid": "GPU-1",
+        "expires_at": 50050.0,
+        "heartbeat_at": 49500.0,
+        "job_id": "j1",
+        "kind": "gpu",
+        "lease_generation": 2,
+        "project_id": "p1",
+        "server_timezone": "Asia/Shanghai",
+        "started_at": 49750.0,
+        "state": "RUNNING"
+      },
+      "now": 50000.0,
+      "samples": [
+        {
+          "active_seconds": 2.016768,
+          "activity": "training",
+          "batch_size": 1,
+          "completed_units": 79500,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 64,
+          "lease_generation": 2,
+          "observed_at": 49990.0,
+          "peak_memory_bytes": 5000000000,
+          "run_id": "hist-run",
+          "sample_id": "h0",
+          "unit": "tokens",
+          "units": 256
+        },
+        {
+          "active_seconds": 3.76609501390153,
+          "activity": "training",
+          "batch_size": 2,
+          "completed_units": 79750,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 128,
+          "lease_generation": 2,
+          "observed_at": 49994.0,
+          "peak_memory_bytes": 5000100000,
+          "run_id": "hist-run",
+          "sample_id": "h1",
+          "unit": "tokens",
+          "units": 1024
+        },
+        {
+          "active_seconds": 16.382099446651736,
+          "activity": "training",
+          "batch_size": 4,
+          "completed_units": 80000,
+          "dtype": "float16",
+          "hardware": "Tesla V100S",
+          "input_length": 256,
+          "lease_generation": 2,
+          "observed_at": 49998.0,
+          "peak_memory_bytes": 5000200000,
+          "run_id": "hist-run",
+          "sample_id": "h2",
+          "unit": "tokens",
+          "units": 4096
+        }
+      ]
+    }
+  },
+  {
+    "expected": {
+      "accounts": {
+        "active_seconds": 0.0,
+        "attempt_count": 1,
+        "generation": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "restart_count": 0,
+        "scoring": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "training": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "unclassified_seconds": 50.0,
+        "wait": {
+          "blocked_seconds": 0.0,
+          "by_reason": {},
+          "elapsed_seconds": 0.0,
+          "external_seconds": 0.0,
+          "other_seconds": 0.0,
+          "pause_seconds": 0.0,
+          "queue_seconds": 0.0
+        },
+        "wall_seconds": 50.0
+      },
+      "activity": "training",
+      "context": {
+        "activity": "training",
+        "batch_size": 2.0,
+        "completed_units": null,
+        "dtype": "float16",
+        "input_length": 128.0,
+        "load_quantization": null,
+        "precision_key": "float16",
+        "remaining_units": null,
+        "total_units": 1000.0,
+        "unit": "tokens"
+      },
+      "eta": {
+        "assumptions": [
+          "TERMINAL_NO_REMAINING_WORK"
+        ],
+        "basis": "TERMINAL",
+        "calibration": {
+          "batch_size": 2.0,
+          "duplicates_removed": 0,
+          "hardware_key": "Tesla V100S",
+          "input_length": 128.0,
+          "observed_batch_max": null,
+          "observed_batch_min": null,
+          "observed_length_max": null,
+          "observed_length_min": null,
+          "precision_key": "float16",
+          "residual_std_log": null,
+          "ridge_lambda": 0.05,
+          "slope_batch": null,
+          "slope_length": null,
+          "unit": "tokens"
+        },
+        "conditional_compute_eta": null,
+        "confidence_level": 0.9,
+        "confidence_method": "log_ridge_prediction_interval",
+        "expected_finish": {
+          "high_at": 4950.0,
+          "low_at": 4950.0,
+          "timezone": null
+        },
+        "high_seconds": 0.0,
+        "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+        "interval_log_half_width": 0.0,
+        "low_seconds": 0.0,
+        "min_samples_required": 3,
+        "point_seconds": 0.0,
+        "reason_codes": [],
+        "rejected_samples": {
+          "category_mismatch": 0,
+          "hardware_mismatch": 0,
+          "invalid_rate": 0,
+          "lease_generation_ahead": 0,
+          "length_or_batch_missing": 0,
+          "precision_mismatch": 0,
+          "total": 0,
+          "unit_mismatch": 0
+        },
+        "sample_count": 0,
+        "sample_count_breakdown": {
+          "current_attempt": 0,
+          "other_runs": 0,
+          "prior_attempts": 0
+        },
+        "status": "KNOWN",
+        "throughput_range": null,
+        "unit": "seconds",
+        "warnings": []
+      },
+      "freshness": {
+        "age_seconds": null,
+        "last_observed_at": null,
+        "reason_codes": [
+          "PROGRESS_UNKNOWN"
+        ],
+        "state": "UNKNOWN",
+        "ttl_seconds": 60.0
+      },
+      "generated_at": 5000.0,
+      "gpu_allocated": false,
+      "hardware": {
+        "device_uuid": null,
+        "hardware_key": "Tesla V100S",
+        "kind": null,
+        "label": "Tesla V100S"
+      },
+      "idle": {
+        "blocking_job_id": null,
+        "device_idle": null,
+        "idle_reason_code": null,
+        "idle_reason_label": "任务已结束（终态，无任务级空闲/排队原因）",
+        "job_wait_reason_code": null,
+        "job_wait_reason_label": null,
+        "queue_position_hint": null,
+        "waiting_seconds": null
+      },
+      "job": {
+        "attempt": 1,
+        "created_at": 4900.0,
+        "finished_at": 4950.0,
+        "job_id": "term-ok",
+        "lease_generation": 1,
+        "project_id": "p1",
+        "run_id": null,
+        "started_at": 4910.0,
+        "state": "SUCCEEDED",
+        "task_id": null
+      },
+      "job_state": "SUCCEEDED",
+      "observed": {
+        "gpu_free_memory_bytes": null,
+        "gpu_total_memory_bytes": null,
+        "gpu_utilization_percent": null,
+        "peak_memory_bytes": null,
+        "peak_memory_observed_at": null,
+        "peak_memory_source": null,
+        "throughput": null
+      },
+      "queue_mutated": false,
+      "runnable": false,
+      "schema_version": 1,
+      "scope": "XMODEL_R6_07C_RESOURCE_ETA_V1",
+      "training_authorized": false
+    },
+    "input": {
+      "context": {
+        "activity": "training",
+        "batch_size": 2,
+        "dtype": "float16",
+        "input_length": 128,
+        "total_units": 1000,
+        "unit": "tokens"
+      },
+      "hardware": "Tesla V100S",
+      "job": {
+        "attempt": 1,
+        "created_at": 4900.0,
+        "finished_at": 4950.0,
+        "job_id": "term-ok",
+        "lease_generation": 1,
+        "project_id": "p1",
+        "started_at": 4910.0,
+        "state": "SUCCEEDED"
+      },
+      "now": 5000.0
+    }
+  },
+  {
+    "expected": {
+      "accounts": {
+        "active_seconds": 0.0,
+        "attempt_count": 1,
+        "generation": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "restart_count": 0,
+        "scoring": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "training": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "unclassified_seconds": 0.0,
+        "wait": {
+          "blocked_seconds": 0.0,
+          "by_reason": {
+            "QUEUE_ORDER": 10.0
+          },
+          "elapsed_seconds": 10.0,
+          "external_seconds": 0.0,
+          "other_seconds": 0.0,
+          "pause_seconds": 0.0,
+          "queue_seconds": 10.0
+        },
+        "wall_seconds": 10.0
+      },
+      "activity": "training",
+      "context": {
+        "activity": "training",
+        "batch_size": 2.0,
+        "completed_units": null,
+        "dtype": "float16",
+        "input_length": 128.0,
+        "load_quantization": null,
+        "precision_key": "float16",
+        "remaining_units": null,
+        "total_units": 1000.0,
+        "unit": "tokens"
+      },
+      "eta": {
+        "assumptions": [
+          "TERMINAL_STATE_WITHOUT_FINISHED_AT_RECORD"
+        ],
+        "basis": "TERMINAL_RECORD_MISSING",
+        "calibration": {
+          "batch_size": 2.0,
+          "duplicates_removed": 0,
+          "hardware_key": "Tesla V100S",
+          "input_length": 128.0,
+          "observed_batch_max": null,
+          "observed_batch_min": null,
+          "observed_length_max": null,
+          "observed_length_min": null,
+          "precision_key": "float16",
+          "residual_std_log": null,
+          "ridge_lambda": 0.05,
+          "slope_batch": null,
+          "slope_length": null,
+          "unit": "tokens"
+        },
+        "conditional_compute_eta": null,
+        "confidence_level": 0.9,
+        "confidence_method": "log_ridge_prediction_interval",
+        "expected_finish": {
+          "high_at": null,
+          "low_at": null,
+          "timezone": null
+        },
+        "high_seconds": null,
+        "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+        "interval_log_half_width": null,
+        "low_seconds": null,
+        "min_samples_required": 3,
+        "point_seconds": null,
+        "reason_codes": [
+          "TERMINAL_RECORD_MISSING"
+        ],
+        "rejected_samples": {
+          "category_mismatch": 0,
+          "hardware_mismatch": 0,
+          "invalid_rate": 0,
+          "lease_generation_ahead": 0,
+          "length_or_batch_missing": 0,
+          "precision_mismatch": 0,
+          "total": 0,
+          "unit_mismatch": 0
+        },
+        "sample_count": 0,
+        "sample_count_breakdown": {
+          "current_attempt": 0,
+          "other_runs": 0,
+          "prior_attempts": 0
+        },
+        "status": "UNKNOWN",
+        "throughput_range": null,
+        "unit": "seconds",
+        "warnings": []
+      },
+      "freshness": {
+        "age_seconds": null,
+        "last_observed_at": null,
+        "reason_codes": [
+          "PROGRESS_UNKNOWN"
+        ],
+        "state": "UNKNOWN",
+        "ttl_seconds": 60.0
+      },
+      "generated_at": 5000.0,
+      "gpu_allocated": false,
+      "hardware": {
+        "device_uuid": null,
+        "hardware_key": "Tesla V100S",
+        "kind": null,
+        "label": "Tesla V100S"
+      },
+      "idle": {
+        "blocking_job_id": null,
+        "device_idle": null,
+        "idle_reason_code": null,
+        "idle_reason_label": "未知（未提供设备/队列状态）",
+        "job_wait_reason_code": null,
+        "job_wait_reason_label": null,
+        "queue_position_hint": null,
+        "waiting_seconds": null
+      },
+      "job": {
+        "attempt": 1,
+        "created_at": 4900.0,
+        "finished_at": null,
+        "job_id": "term-missing",
+        "lease_generation": 1,
+        "project_id": "p1",
+        "run_id": null,
+        "started_at": 4910.0,
+        "state": "SUCCEEDED",
+        "task_id": null
+      },
+      "job_state": "SUCCEEDED",
+      "observed": {
+        "gpu_free_memory_bytes": null,
+        "gpu_total_memory_bytes": null,
+        "gpu_utilization_percent": null,
+        "peak_memory_bytes": null,
+        "peak_memory_observed_at": null,
+        "peak_memory_source": null,
+        "throughput": null
+      },
+      "queue_mutated": false,
+      "runnable": false,
+      "schema_version": 1,
+      "scope": "XMODEL_R6_07C_RESOURCE_ETA_V1",
+      "training_authorized": false
+    },
+    "input": {
+      "context": {
+        "activity": "training",
+        "batch_size": 2,
+        "dtype": "float16",
+        "input_length": 128,
+        "total_units": 1000,
+        "unit": "tokens"
+      },
+      "hardware": "Tesla V100S",
+      "job": {
+        "attempt": 1,
+        "created_at": 4900.0,
+        "job_id": "term-missing",
+        "lease_generation": 1,
+        "project_id": "p1",
+        "started_at": 4910.0,
+        "state": "SUCCEEDED"
+      },
+      "lease_events": [
+        {
+          "detail": {},
+          "generation": null,
+          "kind": "QUEUE_ENQUEUED",
+          "sequence": 1,
+          "server_time": 4900.0
+        },
+        {
+          "detail": {
+            "generation": 1
+          },
+          "generation": 1,
+          "kind": "LEASE_GRANTED",
+          "sequence": 2,
+          "server_time": 4910.0
+        }
+      ],
+      "now": 5000.0
+    }
+  },
+  {
+    "expected": {
+      "accounts": {
+        "active_seconds": 80.0,
+        "attempt_count": 1,
+        "generation": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "restart_count": 0,
+        "scoring": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "training": {
+          "elapsed_seconds": 80.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "unclassified_seconds": 0.0,
+        "wait": {
+          "blocked_seconds": 0.0,
+          "by_reason": {
+            "PAUSED": 20.0
+          },
+          "elapsed_seconds": 20.0,
+          "external_seconds": 0.0,
+          "other_seconds": 0.0,
+          "pause_seconds": 20.0,
+          "queue_seconds": 0.0
+        },
+        "wall_seconds": 100.0
+      },
+      "activity": "training",
+      "context": {
+        "activity": "training",
+        "batch_size": null,
+        "completed_units": null,
+        "dtype": null,
+        "input_length": null,
+        "load_quantization": null,
+        "precision_key": null,
+        "remaining_units": null,
+        "total_units": null,
+        "unit": "tokens"
+      },
+      "eta": {
+        "assumptions": [
+          "CONTINUES_RUNNING_WITHOUT_PAUSE_OR_RESTART"
+        ],
+        "basis": "LIVE_REMAINING",
+        "calibration": {
+          "batch_size": null,
+          "duplicates_removed": 0,
+          "hardware_key": null,
+          "input_length": null,
+          "observed_batch_max": null,
+          "observed_batch_min": null,
+          "observed_length_max": null,
+          "observed_length_min": null,
+          "precision_key": null,
+          "residual_std_log": null,
+          "ridge_lambda": 0.05,
+          "slope_batch": null,
+          "slope_length": null,
+          "unit": "tokens"
+        },
+        "conditional_compute_eta": null,
+        "confidence_level": 0.9,
+        "confidence_method": "log_ridge_prediction_interval",
+        "expected_finish": {
+          "high_at": null,
+          "low_at": null,
+          "timezone": null
+        },
+        "high_seconds": null,
+        "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+        "interval_log_half_width": null,
+        "low_seconds": null,
+        "min_samples_required": 3,
+        "point_seconds": null,
+        "reason_codes": [
+          "HARDWARE_UNKNOWN",
+          "PRECISION_UNKNOWN",
+          "INPUT_LENGTH_UNKNOWN",
+          "BATCH_SIZE_UNKNOWN",
+          "TOTAL_OR_PROGRESS_UNKNOWN",
+          "PROGRESS_UNKNOWN",
+          "INSUFFICIENT_SAMPLES"
+        ],
+        "rejected_samples": {
+          "category_mismatch": 0,
+          "hardware_mismatch": 0,
+          "invalid_rate": 0,
+          "lease_generation_ahead": 0,
+          "length_or_batch_missing": 0,
+          "precision_mismatch": 0,
+          "total": 0,
+          "unit_mismatch": 0
+        },
+        "sample_count": 0,
+        "sample_count_breakdown": {
+          "current_attempt": 0,
+          "other_runs": 0,
+          "prior_attempts": 0
+        },
+        "status": "UNKNOWN",
+        "throughput_range": null,
+        "unit": "seconds",
+        "warnings": [
+          "PROGRESS_UNKNOWN"
+        ]
+      },
+      "freshness": {
+        "age_seconds": null,
+        "last_observed_at": null,
+        "reason_codes": [
+          "PROGRESS_UNKNOWN"
+        ],
+        "state": "UNKNOWN",
+        "ttl_seconds": 60.0
+      },
+      "generated_at": 1000.0,
+      "gpu_allocated": false,
+      "hardware": {
+        "device_uuid": null,
+        "hardware_key": null,
+        "kind": null,
+        "label": null
+      },
+      "idle": {
+        "blocking_job_id": null,
+        "device_idle": null,
+        "idle_reason_code": "RUNNING_ACTIVE",
+        "idle_reason_label": "任务运行中（占用租约）",
+        "job_wait_reason_code": null,
+        "job_wait_reason_label": null,
+        "queue_position_hint": null,
+        "waiting_seconds": null
+      },
+      "job": {
+        "attempt": null,
+        "created_at": 900.0,
+        "finished_at": null,
+        "job_id": "seg-no-gen",
+        "lease_generation": null,
+        "project_id": "p1",
+        "run_id": null,
+        "started_at": 900.0,
+        "state": "RUNNING",
+        "task_id": null
+      },
+      "job_state": "RUNNING",
+      "observed": {
+        "gpu_free_memory_bytes": null,
+        "gpu_total_memory_bytes": null,
+        "gpu_utilization_percent": null,
+        "peak_memory_bytes": null,
+        "peak_memory_observed_at": null,
+        "peak_memory_source": null,
+        "throughput": null
+      },
+      "queue_mutated": false,
+      "runnable": false,
+      "schema_version": 1,
+      "scope": "XMODEL_R6_07C_RESOURCE_ETA_V1",
+      "training_authorized": false
+    },
+    "input": {
+      "context": {
+        "activity": "training"
+      },
+      "intervals": [
+        {
+          "activity": "training",
+          "end": 940.0,
+          "start": 900.0,
+          "state": "RUNNING"
+        },
+        {
+          "end": 960.0,
+          "start": 940.0,
+          "state": "PAUSED"
+        },
+        {
+          "activity": "training",
+          "end": 1000.0,
+          "start": 960.0,
+          "state": "RUNNING"
+        }
+      ],
+      "job": {
+        "created_at": 900.0,
+        "job_id": "seg-no-gen",
+        "project_id": "p1",
+        "started_at": 900.0,
+        "state": "RUNNING"
+      },
+      "now": 1000.0,
+      "samples": []
+    }
+  },
+  {
+    "expected": {
+      "accounts": {
+        "active_seconds": 80.0,
+        "attempt_count": 3,
+        "generation": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "restart_count": 2,
+        "scoring": {
+          "elapsed_seconds": 0.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "training": {
+          "elapsed_seconds": 80.0,
+          "peak_memory_bytes": null,
+          "peak_memory_source": null,
+          "sample_count": 0,
+          "throughput": null,
+          "unit": null,
+          "units": null
+        },
+        "unclassified_seconds": 0.0,
+        "wait": {
+          "blocked_seconds": 0.0,
+          "by_reason": {
+            "PAUSED": 20.0
+          },
+          "elapsed_seconds": 20.0,
+          "external_seconds": 0.0,
+          "other_seconds": 0.0,
+          "pause_seconds": 20.0,
+          "queue_seconds": 0.0
+        },
+        "wall_seconds": 100.0
+      },
+      "activity": "training",
+      "context": {
+        "activity": "training",
+        "batch_size": null,
+        "completed_units": null,
+        "dtype": null,
+        "input_length": null,
+        "load_quantization": null,
+        "precision_key": null,
+        "remaining_units": null,
+        "total_units": null,
+        "unit": "tokens"
+      },
+      "eta": {
+        "assumptions": [
+          "CONTINUES_RUNNING_WITHOUT_PAUSE_OR_RESTART"
+        ],
+        "basis": "LIVE_REMAINING",
+        "calibration": {
+          "batch_size": null,
+          "duplicates_removed": 0,
+          "hardware_key": null,
+          "input_length": null,
+          "observed_batch_max": null,
+          "observed_batch_min": null,
+          "observed_length_max": null,
+          "observed_length_min": null,
+          "precision_key": null,
+          "residual_std_log": null,
+          "ridge_lambda": 0.05,
+          "slope_batch": null,
+          "slope_length": null,
+          "unit": "tokens"
+        },
+        "conditional_compute_eta": null,
+        "confidence_level": 0.9,
+        "confidence_method": "log_ridge_prediction_interval",
+        "expected_finish": {
+          "high_at": null,
+          "low_at": null,
+          "timezone": null
+        },
+        "high_seconds": null,
+        "interval_basis": "MODEL_RESIDUAL_NOT_GUARANTEE",
+        "interval_log_half_width": null,
+        "low_seconds": null,
+        "min_samples_required": 3,
+        "point_seconds": null,
+        "reason_codes": [
+          "HARDWARE_UNKNOWN",
+          "PRECISION_UNKNOWN",
+          "INPUT_LENGTH_UNKNOWN",
+          "BATCH_SIZE_UNKNOWN",
+          "TOTAL_OR_PROGRESS_UNKNOWN",
+          "PROGRESS_UNKNOWN",
+          "INSUFFICIENT_SAMPLES"
+        ],
+        "rejected_samples": {
+          "category_mismatch": 0,
+          "hardware_mismatch": 0,
+          "invalid_rate": 0,
+          "lease_generation_ahead": 0,
+          "length_or_batch_missing": 0,
+          "precision_mismatch": 0,
+          "total": 0,
+          "unit_mismatch": 0
+        },
+        "sample_count": 0,
+        "sample_count_breakdown": {
+          "current_attempt": 0,
+          "other_runs": 0,
+          "prior_attempts": 0
+        },
+        "status": "UNKNOWN",
+        "throughput_range": null,
+        "unit": "seconds",
+        "warnings": [
+          "PROGRESS_UNKNOWN"
+        ]
+      },
+      "freshness": {
+        "age_seconds": null,
+        "last_observed_at": null,
+        "reason_codes": [
+          "PROGRESS_UNKNOWN"
+        ],
+        "state": "UNKNOWN",
+        "ttl_seconds": 60.0
+      },
+      "generated_at": 1000.0,
+      "gpu_allocated": false,
+      "hardware": {
+        "device_uuid": null,
+        "hardware_key": null,
+        "kind": null,
+        "label": null
+      },
+      "idle": {
+        "blocking_job_id": null,
+        "device_idle": null,
+        "idle_reason_code": "RUNNING_ACTIVE",
+        "idle_reason_label": "任务运行中（占用租约）",
+        "job_wait_reason_code": null,
+        "job_wait_reason_label": null,
+        "queue_position_hint": null,
+        "waiting_seconds": null
+      },
+      "job": {
+        "attempt": 3,
+        "created_at": 900.0,
+        "finished_at": null,
+        "job_id": "gen-diff",
+        "lease_generation": null,
+        "project_id": "p1",
+        "run_id": null,
+        "started_at": null,
+        "state": "RUNNING",
+        "task_id": null
+      },
+      "job_state": "RUNNING",
+      "observed": {
+        "gpu_free_memory_bytes": null,
+        "gpu_total_memory_bytes": null,
+        "gpu_utilization_percent": null,
+        "peak_memory_bytes": null,
+        "peak_memory_observed_at": null,
+        "peak_memory_source": null,
+        "throughput": null
+      },
+      "queue_mutated": false,
+      "runnable": false,
+      "schema_version": 1,
+      "scope": "XMODEL_R6_07C_RESOURCE_ETA_V1",
+      "training_authorized": false
+    },
+    "input": {
+      "context": {
+        "activity": "training"
+      },
+      "intervals": [
+        {
+          "activity": "training",
+          "end": 940.0,
+          "lease_generation": 12,
+          "start": 900.0,
+          "state": "RUNNING"
+        },
+        {
+          "end": 960.0,
+          "start": 940.0,
+          "state": "PAUSED"
+        },
+        {
+          "activity": "training",
+          "end": 1000.0,
+          "lease_generation": 15,
+          "start": 960.0,
+          "state": "RUNNING"
+        }
+      ],
+      "job": {
+        "attempt": 3,
+        "created_at": 900.0,
+        "job_id": "gen-diff",
+        "project_id": "p1",
+        "state": "RUNNING"
+      },
+      "now": 1000.0,
+      "samples": []
+    }
+  }
+]

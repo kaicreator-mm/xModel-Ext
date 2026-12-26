@@ -1870,6 +1870,206 @@ def verify_exchange_binding_for_dag_handoff(*,project_id,dag_handoff,exchange_de
             "exchange_handoff_id":exchange_detail.get("handoff_id"),"dag_handoff_id":dhid}
 
 
+def _sidecar_links_for_exchange(service, handoff_id):
+    """Read-only sidecar generation_links lookup by exchange_handoff_id (no DB creation)."""
+    bridge_db=_Path(service.root)/"generation-exchange"/"bridge.sqlite3"
+    if not bridge_db.is_file():
+        return []
+    db=_sqlite3.connect(str(bridge_db),timeout=10)
+    try:
+        db.row_factory=_sqlite3.Row
+        db.execute("PRAGMA query_only=ON")
+        try:
+            rows=db.execute("SELECT * FROM generation_links WHERE exchange_handoff_id=?",
+                            (handoff_id,)).fetchall()
+        except _sqlite3.OperationalError:
+            return []
+        return [dict(r) for r in rows]
+    finally:
+        db.close()
+
+
+def _sidecar_task_link(service, project_id, run_id, task_id):
+    bridge_db=_Path(service.root)/"generation-exchange"/"bridge.sqlite3"
+    if not bridge_db.is_file():
+        return None
+    db=_sqlite3.connect(str(bridge_db),timeout=10)
+    try:
+        db.row_factory=_sqlite3.Row
+        db.execute("PRAGMA query_only=ON")
+        try:
+            row=db.execute(
+                "SELECT * FROM generation_links WHERE project_id=? AND run_id=? AND task_id=?",
+                (project_id,run_id,task_id)).fetchone()
+        except _sqlite3.OperationalError:
+            return None
+        return dict(row) if row is not None else None
+    finally:
+        db.close()
+
+
+def _run_stock_draft_gate(detail, project_id, handoff_id, *, draft_ttl_seconds,
+                          mapping_revision, manifest_digest, clock, target_schema=None):
+    now_epoch=float(clock() if callable(clock) else _time.time())
+    ttl=int(draft_ttl_seconds)
+    gate=evaluate_draft_acceptance_gate(
+        detail.get("active_draft"),detail,project_id=project_id,handoff_id=handoff_id,
+        now_epoch=now_epoch,draft_ttl_seconds=ttl,mapping_revision=mapping_revision,
+        manifest_digest=manifest_digest,target_schema=target_schema)
+    if not gate["ok"]:
+        raise GenerationReturnError(
+            gate["message"],code=gate["code"],status_code=gate["status_code"],
+            repair_prompt=gate["repair_prompt"],
+            details={"current_mapping_revision":gate["current_mapping_revision"],
+                     "draft_ttl_seconds":ttl,"expires_at_epoch":gate.get("expires_at_epoch")})
+
+
+def _stock_prior_acceptance_matches(service, project_id, request_key, *,
+                                    manifest_digest, mapping_revision, license, name):
+    """True when (project_id, request_key) already committed with identical payload (03B replay)."""
+    if not isinstance(request_key,str) or not request_key:
+        return False
+    ledger=_Path(service.root)/"handoff-ledger.sqlite3"
+    if not ledger.is_file():
+        return False
+    expected=digest({"manifest_digest":manifest_digest,"mapping_revision":mapping_revision,
+                     "license":license,"name":name})
+    db=_sqlite3.connect(str(ledger),timeout=10)
+    try:
+        db.row_factory=_sqlite3.Row
+        db.execute("PRAGMA query_only=ON")
+        try:
+            row=db.execute("SELECT payload_digest FROM acceptances WHERE project_id=? AND request_key=? LIMIT 1",
+                           (project_id,request_key)).fetchone()
+        except _sqlite3.OperationalError:
+            return False
+        return row is not None and row["payload_digest"]==expected
+    finally:
+        db.close()
+
+
+def enforce_stock_exchange_accept_gate(service, project_id, handoff_id, *,
+                                       manifest_digest, mapping_revision,
+                                       confirmed, clock=None, request_key=None,
+                                       license=None, name=None):
+    """Server-authoritative 06E TTL, `06E:` label-binding and project gate on stock 03B accept.
+
+    Pure 03B handoffs (neither `06E:`-tagged nor recorded in sidecar generation_links)
+    are untouched -> 03B behavior is fully preserved. Tagged or sidecar-bound 06E
+    exchange handoffs cannot bypass TTL/binding/project checks by calling stock
+    `/handoffs/accept` directly (or by binding via custom label and later renaming).
+    Basic input-shape validation is delegated to accept_return so 03B validation
+    ordering/envelopes for malformed requests stay unchanged.
+    """
+    if confirmed is not True or type(mapping_revision) is not int or mapping_revision<1:
+        return
+    if not isinstance(manifest_digest,str) or not _is_sha256_hex(manifest_digest):
+        return
+
+    # Raises HandoffError exactly like before when handoff is missing / cross-project
+    # under path project_id (preserves existing 03B cross-project HTTP envelope).
+    detail=service.handoff_get(project_id,handoff_id)
+    ex=detail.get("export") if isinstance(detail.get("export"),dict) else {}
+    ex_name=ex.get("name") if isinstance(ex.get("name"),str) else ""
+    is_tagged=ex_name.startswith(GENERATION_BINDING_TAG_PREFIX)
+    links=_sidecar_links_for_exchange(service,handoff_id)
+    if not is_tagged and not links:
+        return
+    replay_of_committed=_stock_prior_acceptance_matches(
+        service,project_id,request_key,manifest_digest=manifest_digest,
+        mapping_revision=mapping_revision,license=license,name=name)
+
+    if is_tagged:
+        dhid=ex_name[len(GENERATION_BINDING_TAG_PREFIX):]
+        dag_h=service.store.dag_handoff(dhid) if dhid else None
+        if dag_h is None:
+            raise GenerationReturnError(
+                "06E 绑定标签对应的 06A 外部交接不存在，拒绝接收",
+                code="EXCHANGE_HANDOFF_TASK_MISMATCH",status_code=409,
+                details={"observed_name":ex_name})
+        if dag_h.get("project_id")!=project_id:
+            raise GenerationReturnError(
+                "06E 绑定标签对应的任务属于其他项目，拒绝跨项目接收",
+                code="CROSS_PROJECT_DENIED",status_code=404,
+                details={"expected_project_id":project_id})
+        check=verify_exchange_binding_for_dag_handoff(
+            project_id=project_id,dag_handoff=dag_h,exchange_detail=detail)
+        if not check["ok"]:
+            code=check.get("code") or "EXCHANGE_HANDOFF_TASK_MISMATCH"
+            raise GenerationReturnError(
+                check.get("message") or "06E 交接绑定校验未通过",code=code,
+                status_code=404 if code=="CROSS_PROJECT_DENIED" else 409,
+                details={"dag_handoff_id":dhid,"exchange_handoff_id":handoff_id})
+        for lk in links:
+            if lk.get("project_id")!=project_id:
+                raise GenerationReturnError(
+                    "该 exchange 交接的侧车绑定属于其他项目",code="CROSS_PROJECT_DENIED",
+                    status_code=404,details={"dag_handoff_id":dhid})
+            if lk.get("dag_handoff_id") not in (None,dhid):
+                raise GenerationReturnError(
+                    "该 exchange 交接已绑定另一 06A 任务，拒绝跨任务复用",
+                    code="EXCHANGE_HANDOFF_ALREADY_BOUND",status_code=409)
+        task_link=_sidecar_task_link(service,project_id,dag_h.get("run_id"),dag_h.get("task_id"))
+        if task_link is not None:
+            if task_link.get("exchange_handoff_id") is not None and task_link["exchange_handoff_id"]!=handoff_id:
+                raise GenerationReturnError(
+                    "该任务已绑定另一 exchange_handoff_id，拒绝换绑（错交接 ID）",
+                    code="HANDOFF_ID_MISMATCH",status_code=409)
+            if task_link.get("dag_handoff_id") is not None and task_link["dag_handoff_id"]!=dhid:
+                raise GenerationReturnError(
+                    "侧车绑定 dag_handoff_id 与交接标签不一致",code="DAG_HANDOFF_ID_MISMATCH",status_code=409)
+        contract=check["contract"]
+        ttl_raw=contract.get("draft_ttl_seconds") or (task_link.get("draft_ttl_seconds") if task_link else None) or DEFAULT_DRAFT_TTL_SECONDS
+        target_schema=None
+        if task_link is not None:
+            try: target_schema=loads(task_link["target_schema_json"])
+            except Exception: target_schema=None
+        if not replay_of_committed:
+            _run_stock_draft_gate(
+                detail,project_id,handoff_id,draft_ttl_seconds=int(ttl_raw),
+                mapping_revision=mapping_revision,manifest_digest=manifest_digest,clock=clock,
+                target_schema=target_schema if isinstance(target_schema,dict) else None)
+        return
+
+    # Custom-named handoff explicitly bound via sidecar bind_exchange_handoff:
+    # non-06E: names are allowed there, but prompt/schema/direction/project/TTL are not.
+    lk=links[0]
+    if lk.get("project_id")!=project_id:
+        raise GenerationReturnError("该 exchange 交接绑定属于其他项目，拒绝跨项目接收",
+            code="CROSS_PROJECT_DENIED",status_code=404)
+    dag_h=None
+    if lk.get("dag_handoff_id"):
+        dag_h=service.store.dag_handoff(lk["dag_handoff_id"])
+    if dag_h is None and lk.get("run_id"):
+        candidates=service.store.dag_handoffs(lk["run_id"],task_id=lk["task_id"])
+        dag_h=next((h for h in candidates if h.get("project_id")==project_id),None)
+    if dag_h is None or dag_h.get("project_id")!=project_id:
+        raise GenerationReturnError("exchange 交接关联的 06A 外部任务不存在或不属于当前项目",
+            code="HANDOFF_ID_MISMATCH",status_code=409)
+    if detail.get("prompt_digest")!=lk.get("prompt_digest"):
+        raise GenerationReturnError("03B 交接的 prompt_digest 与该 GenerationPlan 提示词不一致",
+            code="EXCHANGE_HANDOFF_PROMPT_MISMATCH",status_code=409)
+    ts=None
+    try: ts=loads(lk["target_schema_json"])
+    except Exception: ts=None
+    if (isinstance(ts,dict) and detail.get("schema_type")!=ts.get("name")) or \
+            detail.get("direction")!=lk.get("direction"):
+        raise GenerationReturnError("03B 交接 schema/direction 与 GenerationPlan 不一致",
+            code="EXCHANGE_HANDOFF_SCHEMA_MISMATCH",status_code=409)
+    cursor=dag_h.get("cursor") if isinstance(dag_h.get("cursor"),dict) else {}
+    contract=cursor.get("handoff_contract") if isinstance(cursor.get("handoff_contract"),dict) else {}
+    ttl_raw=contract.get("draft_ttl_seconds") or lk.get("draft_ttl_seconds") or DEFAULT_DRAFT_TTL_SECONDS
+    if not replay_of_committed:
+        _run_stock_draft_gate(
+            detail,project_id,handoff_id,draft_ttl_seconds=int(ttl_raw),
+            mapping_revision=mapping_revision,manifest_digest=manifest_digest,clock=clock,
+            target_schema=ts if isinstance(ts,dict) else None)
+
+
+def _is_sha256_hex(value):
+    return isinstance(value,str) and len(value)==64 and all(c in "0123456789abcdef" for c in value)
+
+
 def release_generation_gpu_for_external_wait(lease_manager,job_id,owner,generation,*,cursor):
     """Seal cursor FIRST then release a 07B GPU/CPU lease into WAITING_EXTERNAL.
 

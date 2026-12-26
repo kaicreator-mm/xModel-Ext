@@ -766,5 +766,95 @@ class LeaseStoreIntegrationTests(TempStoreBase):
         self.assertEqual(self.mgr.get_job("active-p1")["lease_generation"], g_act.lease_generation)
 
 
+class R6ResourceEtaReviewP2Tests(unittest.TestCase):
+    """07C review P2 regressions: terminal record, attempt/restart counts, frozen parity."""
+
+    def _sum_components(self, a):
+        return (a["active_seconds"] + a["wait"]["elapsed_seconds"] + a["unclassified_seconds"])
+
+    def test_terminal_state_without_finished_at_record_not_presented_as_terminal(self):
+        now = 5000.0
+        missing = estimate_resource_eta({
+            "now": now,
+            "job": {"job_id": "tm", "project_id": "p1", "state": "SUCCEEDED",
+                    "created_at": 4900.0, "started_at": 4910.0, "attempt": 1},
+            "context": {"activity": "training", "dtype": "float16", "input_length": 128, "batch_size": 2},
+        })
+        self.assertEqual(missing["eta"]["status"], "UNKNOWN")
+        self.assertEqual(missing["eta"]["basis"], "TERMINAL_RECORD_MISSING")
+        self.assertIsNone(missing["eta"]["low_seconds"])
+        self.assertIsNone(missing["eta"]["high_seconds"])
+        self.assertIsNone(missing["eta"]["point_seconds"])
+        self.assertIn("TERMINAL_RECORD_MISSING", missing["eta"]["reason_codes"])
+        self.assertIsNone(missing["eta"]["expected_finish"]["low_at"])
+        self.assertFalse(missing["idle"]["idle_reason_label"].startswith("任务已结束"))
+        self.assertAlmostEqual(self._sum_components(missing["accounts"]), missing["accounts"]["wall_seconds"])
+        # No lease_events and no finished_at -> never fabricate a SUCCEEDED span up to now.
+        self.assertEqual(missing["accounts"]["wall_seconds"], 0.0)
+
+        with_rec = estimate_resource_eta({
+            "now": now,
+            "job": {"job_id": "tm-ok", "project_id": "p1", "state": "SUCCEEDED",
+                    "created_at": 4900.0, "started_at": 4910.0, "finished_at": 4950.0, "attempt": 1},
+            "context": {"activity": "training"},
+        })
+        self.assertEqual(with_rec["eta"]["status"], "KNOWN")
+        self.assertEqual(with_rec["eta"]["basis"], "TERMINAL")
+        self.assertEqual(with_rec["eta"]["low_seconds"], 0.0)
+        self.assertEqual(with_rec["eta"]["expected_finish"]["low_at"], 4950.0)
+        self.assertAlmostEqual(self._sum_components(with_rec["accounts"]), with_rec["accounts"]["wall_seconds"])
+
+    def test_terminal_interval_and_overlap_preserve_wall_conservation(self):
+        out = estimate_resource_eta({
+            "now": 1000.0,
+            "job": {"state": "SUCCEEDED", "created_at": 0.0, "finished_at": 120.0},
+            "intervals": [
+                {"start": 0, "end": 100, "state": "RUNNING", "activity": "training"},
+                {"start": 80, "end": 120, "state": "FAILED"},
+            ],
+        })
+        a = out["accounts"]
+        self.assertAlmostEqual(self._sum_components(a), a["wall_seconds"])
+        self.assertAlmostEqual(a["wall_seconds"], 120.0)
+
+    def test_attempt_restart_counts_not_inflated_by_segments_without_lease_gen(self):
+        out = estimate_resource_eta({
+            "now": 1000.0,
+            "job": {"state": "RUNNING", "created_at": 900.0, "started_at": 900.0},
+            "context": {"activity": "training"},
+            "intervals": [
+                {"start": 900.0, "end": 940.0, "state": "RUNNING", "activity": "training"},
+                {"start": 940.0, "end": 960.0, "state": "PAUSED"},
+                {"start": 960.0, "end": 1000.0, "state": "RUNNING", "activity": "training"},
+            ],
+        })
+        self.assertEqual(out["accounts"]["attempt_count"], 1)
+        self.assertEqual(out["accounts"]["restart_count"], 0)
+        # Real multi-attempt job (attempt=3, two lease gens observed) -> 3 attempts, 2 restarts.
+        out3 = estimate_resource_eta({
+            "now": 1000.0,
+            "job": {"state": "RUNNING", "created_at": 900.0, "attempt": 3},
+            "context": {"activity": "training"},
+            "intervals": [
+                {"start": 900.0, "end": 940.0, "state": "RUNNING", "activity": "training", "lease_generation": 12},
+                {"start": 940.0, "end": 960.0, "state": "PAUSED"},
+                {"start": 960.0, "end": 1000.0, "state": "RUNNING", "activity": "training", "lease_generation": 15},
+            ],
+        })
+        self.assertEqual(out3["accounts"]["attempt_count"], 3)
+        self.assertEqual(out3["accounts"]["restart_count"], 2)
+
+    def test_frozen_parity_fixture_regenerates_byte_identically_from_python(self):
+        import importlib.util
+        repo = Path(__file__).resolve().parents[2]
+        script = repo / "tests" / "ui" / "integration" / "export_r6_07c_parity.py"
+        spec = importlib.util.spec_from_file_location("export_r6_07c_parity", script)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        fresh = json.dumps(mod.build_cases(), ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False) + chr(10)
+        committed = (repo / "tests" / "ui" / "integration" / "fixtures" / "r6_07c_parity_cases.json").read_text(encoding="utf-8")
+        self.assertEqual(committed, fresh, "frozen parity fixture stale; run export_r6_07c_parity.py")
+
+
 if __name__ == "__main__":
     unittest.main()

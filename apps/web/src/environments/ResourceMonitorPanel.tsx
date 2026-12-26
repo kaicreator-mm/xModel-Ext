@@ -37,7 +37,7 @@
  *
  *      <ResourceEtaPanel projectId={projectId} telemetry={telemetryDict} nowSeconds={now} />
  *
- * Endpoints for option 2 / 3 (client methods already implemented in resourceClient.ts):
+ * Endpoints for option 2 / 3 (wired in formal `create_app`):
  *   GET  /api/v1/projects/{pid}/jobs/{job_id}/resource-eta
  *   GET  /api/v1/projects/{pid}/resource-devices/{device_uuid}/monitor
  *   POST /api/v1/projects/{pid}/resource-eta/estimate   (body = telemetry dict)
@@ -102,27 +102,37 @@ function ConfidenceNote({core}: {core: EtaCore}) {
   );
 }
 
+function hasTerminalRecord(core: EtaCore): boolean {
+  return core.basis === "TERMINAL" && !!core.expected_finish
+    && core.expected_finish.low_at !== null && core.expected_finish.high_at !== null;
+}
+
 function CoreRangeBlock({core, testPrefix}: {core: EtaCore; testPrefix: string}) {
-  if (core.status === "UNKNOWN") {
+  if (core.status === "UNKNOWN" || (core.basis === "TERMINAL" && !hasTerminalRecord(core))) {
+    const reasons = core.reason_codes.length ? core.reason_codes : ["TERMINAL_RECORD_MISSING"];
     return (
       <div data-testid={`${testPrefix}-unknown`}>
         <Space wrap size={4} style={{marginBottom: 4}}>
           <Tag color="orange">ETA UNKNOWN</Tag>
-          <Typography.Text strong>匹配样本 {core.sample_count} / 最少 {core.min_samples_required}</Typography.Text>
+          {core.basis === "TERMINAL_RECORD_MISSING" || (core.basis === "TERMINAL" && !hasTerminalRecord(core)) ? (
+            <Typography.Text strong>缺少终态完成时间记录</Typography.Text>
+          ) : (
+            <Typography.Text strong>匹配样本 {core.sample_count} / 最少 {core.min_samples_required}</Typography.Text>
+          )}
         </Space>
         <ul style={{margin: "4px 0 0", paddingLeft: 18, fontSize: 13}}>
-          {core.reason_codes.map(code => <li key={code} data-testid={`${testPrefix}-reason`}>{etaReasonLabel(code)}</li>)}
+          {reasons.map(code => <li key={code} data-testid={`${testPrefix}-reason`}>{etaReasonLabel(code)}</li>)}
         </ul>
-        <ConfidenceNote core={core}/>
+        {core.basis === "TERMINAL_RECORD_MISSING" || core.basis === "TERMINAL" ? null : <ConfidenceNote core={core}/>}
       </div>
     );
   }
   return (
     <div data-testid={`${testPrefix}-known`}>
       <div style={{fontSize: 18, fontWeight: 600, wordBreak: "break-word"}} data-testid={`${testPrefix}-range`}>
-        {core.basis === "TERMINAL" ? "已结束（剩余 0 秒）" : formatEtaRangeText(core)}
+        {hasTerminalRecord(core) ? "已结束（剩余 0 秒）" : formatEtaRangeText(core)}
       </div>
-      {core.basis !== "TERMINAL" ? (
+      {!hasTerminalRecord(core) ? (
         <div style={{fontSize: 12, color: "#444"}}>
           点估计：{formatDurationSeconds(core.point_seconds)}
           {core.throughput_range ? ` · 校准吞吐区间：${core.throughput_range.low.toFixed(1)}–${core.throughput_range.high.toFixed(1)} ${core.throughput_range.unit}` : ""}
@@ -168,13 +178,15 @@ export interface ResourceEtaViewProps {
   onRefresh?: () => void;
   refreshing?: boolean;
   refreshError?: string | null;
+  offline?: boolean;
+  disabled?: boolean;
   compact?: boolean;
   testId?: string;
 }
 
 export function ResourceEtaView({
   result, title = "资源监控与估时（07C）", nowSeconds, sourceLabel, fetchFreshness, onRefresh, refreshing, refreshError,
-  compact = false, testId = "r07c-eta-panel",
+  offline, disabled = false, compact = false, testId = "r07c-eta-panel",
 }: ResourceEtaViewProps) {
   const nowF = typeof nowSeconds === "number" && Number.isFinite(nowSeconds) ? nowSeconds : result.generated_at;
   const ttl = result.freshness.ttl_seconds;
@@ -205,15 +217,22 @@ export function ResourceEtaView({
       size="small"
       title={title}
       data-testid={testId}
-      extra={onRefresh ? <Button size="small" data-testid={`${testId}-refresh`} onClick={onRefresh} loading={!!refreshing}>刷新</Button> : undefined}
+      extra={onRefresh ? <Button size="small" data-testid={`${testId}-refresh`} onClick={() => { if (!disabled) onRefresh(); }} loading={!disabled && !!refreshing} disabled={disabled}>刷新</Button> : undefined}
     >
       <Space direction="vertical" size="small" style={{width: "100%"}}>
         <div data-testid="r07c-header-tags" style={{width: "100%"}}><Space wrap size={4}>{headerTags}</Space></div>
         {fetchFreshness && fetchFreshness.hasData ? <FreshnessTag label={fetchFreshness.label} color={fetchFreshness.color}/> : null}
-        {refreshError ? (
+        {refreshError && offline !== false ? (
           <Alert
             type="warning" showIcon data-testid="r07c-offline-alert"
-            message="离线 / 读取失败：显示最后已同步数据，未伪造在线或新鲜 ETA"
+            message="离线 / 连接中断：显示最后已同步数据，未伪造在线或新鲜 ETA"
+            description={`${refreshError}（最后同步：${fetchFreshness?.ageSeconds !== null && fetchFreshness?.ageSeconds !== undefined ? formatIsoUtc(nowF - fetchFreshness.ageSeconds) : "未知"}）`}
+          />
+        ) : null}
+        {refreshError && offline === false ? (
+          <Alert
+            type="error" showIcon data-testid="r07c-http-error-alert"
+            message="请求未通过（HTTP 4xx / 服务拒绝，服务在线非离线）：保留最后已同步数据但不冒充刷新成功"
             description={`${refreshError}（最后同步：${fetchFreshness?.ageSeconds !== null && fetchFreshness?.ageSeconds !== undefined ? formatIsoUtc(nowF - fetchFreshness.ageSeconds) : "未知"}）`}
           />
         ) : null}
@@ -222,7 +241,9 @@ export function ResourceEtaView({
           type={eta.status === "KNOWN" ? "info" : "warning"}
           showIcon
           data-testid="r07c-eta-banner"
-          message={eta.basis === "TERMINAL" ? "任务已进入终态" : (eta.status === "KNOWN" ? "预计剩余执行时间区间（基于匹配遥测校准）" : "完成 ETA 未知（不给出虚构秒数）")}
+          message={hasTerminalRecord(eta) ? "任务已进入终态"
+            : (eta.basis === "TERMINAL" || eta.basis === "TERMINAL_RECORD_MISSING" ? "缺少终态完成记录（finished_at），无法确认终态完成或剩余时间结论"
+            : (eta.status === "KNOWN" ? "预计剩余执行时间区间（基于匹配遥测校准）" : "完成 ETA 未知（不给出虚构秒数）"))}
           description={<CoreRangeBlock core={eta} testPrefix="r07c-eta"/>}
         />
 
@@ -350,10 +371,11 @@ export function ResourceEtaPanel(props: ResourceEtaPanelProps) {
   const pollerRef = useRef<ResourcePoller<ResourceEtaResult> | null>(null);
 
   useEffect(() => {
-    if (!useFetch || !client || !projectId || !jobId || disabled) {
+    if (!useFetch || !client || !projectId || !jobId) {
       setFetchState(null);
       return;
     }
+    if (disabled) return; // cleanup of previous effect disposes poller; keep last fetchState for static display
     const poller = new ResourcePoller<ResourceEtaResult>({
       fetcher: signal => client.jobEta(projectId, jobId, {signal}),
       onState: s => setFetchState(s),
@@ -413,20 +435,28 @@ export function ResourceEtaPanel(props: ResourceEtaPanelProps) {
       if (projectId && st.data.job.project_id && st.data.job.project_id !== projectId) {
         return <Alert type="error" showIcon message="拒绝展示跨项目资源 ETA 响应"/>;
       }
-      const fresh = describeFetchFreshness(st, nowSeconds ?? Date.now() / 1000, (pollIntervalMs * 4) / 1000);
+      const fresh = disabled ? {
+        hasData: true, stale: true,
+        ageSeconds: st.lastSyncedAt !== null ? Math.max(0, (nowSeconds ?? Date.now() / 1000) - st.lastSyncedAt) : null,
+        label: "监控已禁用（未在轮询）：显示最后已同步数据", color: "default",
+      } : describeFetchFreshness(st, nowSeconds ?? Date.now() / 1000, (pollIntervalMs * 4) / 1000);
       return (
         <ResourceEtaView
           result={st.data} title={title} compact={compact} testId={testId}
-          sourceLabel="服务端 07B/06A 遥测" nowSeconds={nowSeconds}
-          fetchFreshness={fresh} refreshError={st.error} refreshing={st.loading}
-          onRefresh={() => { void pollerRef.current?.refreshNow(); }}
+          sourceLabel={disabled ? "服务端 07B/06A 遥测（已停用轮询）" : "服务端 07B/06A 遥测"} nowSeconds={nowSeconds}
+          fetchFreshness={fresh} refreshError={disabled ? null : st.error} offline={st.online !== false}
+          refreshing={!disabled && st.loading} disabled={disabled}
+          onRefresh={disabled ? undefined : () => { if (!disabled) void pollerRef.current?.refreshNow(); }}
         />
       );
     }
     return (
       <Card size="small" title={title} data-testid={testId}>
-        {st?.error ? (
-          <Alert type="error" showIcon data-testid="r07c-fetch-error" message="资源遥测读取失败（无已同步缓存）" description={st.error}/>
+        {disabled ? (
+          <Empty data-testid="r07c-disabled-empty" description="资源监控已禁用（未发起轮询，不显示加载中）"/>
+        ) : st?.error ? (
+          <Alert type={st.online === false ? "warning" : "error"} showIcon data-testid="r07c-fetch-error"
+            message={st.online === false ? "资源遥测离线（无已同步缓存）" : "资源遥测请求未通过（HTTP 4xx / 非离线错误，无已同步缓存）"} description={st.error}/>
         ) : <div role="status"><Spin size="small"/> 正在读取资源遥测与 ETA</div>}
       </Card>
     );
@@ -441,7 +471,7 @@ export function ResourceEtaPanel(props: ResourceEtaPanelProps) {
       return <Alert type="error" showIcon data-testid="r07c-project-mismatch" message="拒绝展示跨项目资源 ETA 结果"/>;
     }
     const src = result ? "服务端 ETA 结果" : (taskDetail && !telemetry ? "06B 任务详情计算" : "本地 telemetry→ETA");
-    return <ResourceEtaView result={r} title={title} nowSeconds={nowSeconds} compact={compact} sourceLabel={src} testId={testId}/>;
+    return <ResourceEtaView result={r} title={title} nowSeconds={nowSeconds} compact={compact} sourceLabel={src} testId={testId} disabled={disabled}/>;
   }
   return (
     <Card size="small" title={title} data-testid={testId}>
@@ -464,13 +494,15 @@ export interface ResourceMonitorViewProps {
   fetchFreshness?: FetchFreshnessView | null;
   refreshError?: string | null;
   refreshing?: boolean;
+  offline?: boolean;
+  disabled?: boolean;
   onRefresh?: () => void;
   testId?: string;
 }
 
 export function ResourceMonitorView({
-  monitor, title = "训练环境资源监控与队列估时（07C）", nowSeconds, fetchFreshness, refreshError, refreshing, onRefresh,
-  testId = "r07c-monitor-panel",
+  monitor, title = "训练环境资源监控与队列估时（07C）", nowSeconds, fetchFreshness, refreshError, refreshing,
+  offline, disabled = false, onRefresh, testId = "r07c-monitor-panel",
 }: ResourceMonitorViewProps) {
   const idle = monitor.idle;
   const qs = monitor.queue_summary;
@@ -478,7 +510,7 @@ export function ResourceMonitorView({
   return (
     <Card
       size="small" title={title} data-testid={testId}
-      extra={onRefresh ? <Button size="small" data-testid={`${testId}-refresh`} onClick={onRefresh} loading={!!refreshing}>刷新设备监控</Button> : null}
+      extra={onRefresh ? <Button size="small" data-testid={`${testId}-refresh`} onClick={() => { if (!disabled) onRefresh(); }} loading={!disabled && !!refreshing} disabled={disabled}>刷新设备监控</Button> : null}
     >
       <Space direction="vertical" size="small" style={{width: "100%"}}>
         <Space wrap size={4}>
@@ -490,8 +522,11 @@ export function ResourceMonitorView({
           <Tag style={{fontFamily: "monospace", whiteSpace: "normal", height: "auto"}}>{devUuid}</Tag>
         </Space>
         {fetchFreshness && fetchFreshness.hasData ? <FreshnessTag label={fetchFreshness.label} color={fetchFreshness.color}/> : null}
-        {refreshError ? (
-          <Alert type="warning" showIcon data-testid="r07c-monitor-offline-alert" message="离线 / 刷新失败：显示最后已同步设备监控数据" description={refreshError}/>
+        {refreshError && offline !== false ? (
+          <Alert type="warning" showIcon data-testid="r07c-monitor-offline-alert" message="离线 / 连接中断：显示最后已同步设备监控数据" description={refreshError}/>
+        ) : null}
+        {refreshError && offline === false ? (
+          <Alert type="error" showIcon data-testid="r07c-monitor-http-error-alert" message="请求未通过（HTTP 4xx / 服务拒绝，服务在线非离线）：保留最后已同步设备监控数据" description={refreshError}/>
         ) : null}
 
         <div data-testid="r07c-queue-summary">
@@ -532,7 +567,7 @@ export function ResourceMonitorView({
               <tbody>
                 {inFlightJobs.map(j => {
                   const e = j.eta;
-                  const etaText = e.basis === "TERMINAL" ? "已结束" : (e.status === "KNOWN" ? formatEtaRangeText(e) : "未知");
+                  const etaText = e.basis === "TERMINAL" && e.expected_finish?.low_at != null ? "已结束" : (e.status === "KNOWN" ? formatEtaRangeText(e) : "未知");
                   return (
                     <tr key={j.job.job_id ?? `${j.job.project_id}-${j.job.run_id}`} data-testid="r07c-job-row">
                       <td style={tdStyle}>
@@ -594,10 +629,11 @@ export function ResourceMonitorPanel(props: ResourceMonitorPanelProps) {
   const pollerRef = useRef<ResourcePoller<DeviceResourceMonitorResult> | null>(null);
 
   useEffect(() => {
-    if (!useFetch || !client || !projectId || !deviceUuid || disabled) {
+    if (!useFetch || !client || !projectId || !deviceUuid) {
       setFetchState(null);
       return;
     }
+    if (disabled) return; // cleanup of previous effect disposes poller; keep last fetchState for static display
     const poller = new ResourcePoller<DeviceResourceMonitorResult>({
       fetcher: signal => client.deviceMonitor(projectId, deviceUuid, {signal}),
       onState: s => setFetchState(s),
@@ -614,24 +650,31 @@ export function ResourceMonitorPanel(props: ResourceMonitorPanelProps) {
   if (useFetch) {
     const st = fetchState;
     if (st && st.data) {
-      const fresh = describeFetchFreshness(st, nowSeconds ?? Date.now() / 1000, (pollIntervalMs * 4) / 1000);
+      const fresh: FetchFreshnessView = disabled ? {
+        hasData: true, stale: true,
+        ageSeconds: st.lastSyncedAt !== null ? Math.max(0, (nowSeconds ?? Date.now() / 1000) - st.lastSyncedAt) : null,
+        label: "监控已禁用（未在轮询）：显示最后已同步数据", color: "default",
+      } : describeFetchFreshness(st, nowSeconds ?? Date.now() / 1000, (pollIntervalMs * 4) / 1000);
       return (
         <ResourceMonitorView
           monitor={st.data} title={title} nowSeconds={nowSeconds} testId={testId}
-          fetchFreshness={fresh} refreshError={st.error} refreshing={st.loading}
-          onRefresh={() => { void pollerRef.current?.refreshNow(); }}
+          fetchFreshness={fresh} refreshError={disabled ? null : st.error} offline={st.online !== false}
+          refreshing={!disabled && st.loading} disabled={disabled}
+          onRefresh={disabled ? undefined : () => { if (!disabled) void pollerRef.current?.refreshNow(); }}
         />
       );
     }
     return (
       <Card size="small" title={title ?? "训练环境资源监控与队列估时（07C）"} data-testid={testId}>
-        {st?.error ? <Alert type="error" showIcon message="设备资源监控读取失败（无已同步缓存）" description={st.error}/>
+        {disabled ? <Empty data-testid="r07c-monitor-disabled-empty" description="设备资源监控已禁用（未发起轮询，不显示加载中）"/>
+          : st?.error ? <Alert type={st.online === false ? "warning" : "error"} showIcon
+              message={st.online === false ? "设备资源监控离线（无已同步缓存）" : "设备资源监控请求未通过（HTTP 4xx / 非离线错误，无已同步缓存）"} description={st.error}/>
           : <div role="status"><Spin size="small"/> 正在读取设备监控</div>}
       </Card>
     );
   }
   if (monitor) {
-    return <ResourceMonitorView monitor={monitor} title={title} nowSeconds={nowSeconds} testId={testId}/>;
+    return <ResourceMonitorView monitor={monitor} title={title} nowSeconds={nowSeconds} testId={testId} disabled={disabled}/>;
   }
   return (
     <Card size="small" title={title ?? "训练环境资源监控与队列估时（07C）"} data-testid={testId}>
