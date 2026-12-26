@@ -783,3 +783,43 @@ def verify_backend_consumption(effective_config, witness=None, *, native_config=
 verify_effective_config_consumption = verify_backend_consumption
 check_backend_consumption = verify_backend_consumption
 verify_consumption = verify_backend_consumption
+
+
+# ---------------------------------------------------------------------------
+# R6 06F isolated LLaMA-Factory backend SDK (EffectiveConfig -> argv+YAML -> Receipt).
+#
+# These bindings only re-export the isolated adapter in
+# ``adapters.training.llama_factory``. Importing them never starts training, never
+# probes GPUs/CLIs and never registers handlers into the 06A CPU engineering map.
+# compile is pure; preflight runs read-only offline probes and never trains; execute
+# requires literal ``allow_launch=True`` and controlled child process execution.
+# ---------------------------------------------------------------------------
+
+from ..adapters.training.llama_factory import (  # noqa: E402
+    IsolatedBackendError,
+    IsolatedBackendReceipt,
+    IsolatedCommandPlan,
+    IsolatedLLaMAFactoryAdapter,
+    IsolatedRuntime,
+    LLaMAFactoryBindings,
+    LLAMA_FACTORY_ADAPTER_VERSION,
+    compile_isolated_plan,
+    execute_isolated_backend,
+    execute_isolated_plan,
+    execute_isolated_worker_request,
+    hy_mt_native_reference,
+    isolated_backend_support_catalog,
+    isolated_failure_mapping,
+    load_isolated_receipt,
+    preflight_isolated_backend,
+    preflight_isolated_plan,
+    read_isolated_logs,
+)
+
+# Explicit SDK naming aliases (same single implementation, no second code path).
+compile_isolated_backend_plan = compile_isolated_plan
+compile_llama_factory_plan = compile_isolated_plan
+preflight_isolated_backend_plan = preflight_isolated_plan
+execute_isolated_backend_plan = execute_isolated_plan
+load_isolated_backend_receipt = load_isolated_receipt
+read_isolated_backend_logs = read_isolated_logs
