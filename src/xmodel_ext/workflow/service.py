@@ -638,6 +638,21 @@ class ApplicationService:
         self.store.project(project_id)
         return self._evaluation_store().list_protocols(project_id,cursor=cursor,limit=limit)
 
+    def template_validate(self,project_id,template,strict=True):
+        self.store.project(project_id)
+        from ..contracts.template_graph import validate_template
+        return validate_template(template,strict=strict)
+
+    def r41_template_preview(self,project_id):
+        self.store.project(project_id)
+        import json
+        from ..contracts.template_graph import template_from_r41,compile_template
+        path=Path(__file__).resolve().parents[3]/"docs"/"implementation"/"0.1.0"/"R6"/"r41.json"
+        fixture=json.loads(path.read_text(encoding="utf-8"))
+        template=template_from_r41(fixture)
+        return {"template":template.to_dict(),"compiled":compile_template(template).to_dict(),
+                "autostart":False,"training_admitted":False,"scope":"PLANNING_FIXTURE_ONLY"}
+
     def method_source_draft(self,project_id,source,**options):
         self.store.project(project_id)
         from ..contracts.methods import draft_method_from_source

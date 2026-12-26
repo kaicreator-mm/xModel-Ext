@@ -191,6 +191,11 @@ class EffectiveConfigInput(StrictBody):
     backend_options:dict[str,Any]|None=None
 
 
+class TemplateValidateInput(StrictBody):
+    template:Any
+    strict:bool=True
+
+
 class EvalSchemaInput(StrictBody):
     eval_method:Any
     selection_policy:Any=None
@@ -870,6 +875,10 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def effective_config(project_id:str,body:EffectiveConfigInput):
         options=body.model_dump(exclude={"recipe","device"})
         return service.effective_config(project_id,body.recipe,body.device,**options)
+    @app.post("/api/v1/projects/{project_id}/templates/validate")
+    def template_validate(project_id:str,body:TemplateValidateInput):return service.template_validate(project_id,body.template,body.strict)
+    @app.get("/api/v1/projects/{project_id}/templates/r41-preview")
+    def r41_template_preview(project_id:str):return service.r41_template_preview(project_id)
     @app.get("/api/v1/projects/{project_id}/studio/eval-form-contract")
     def eval_form_contract(project_id:str):return service.eval_form_contract(project_id)
     @app.post("/api/v1/projects/{project_id}/studio/eval/schema")
