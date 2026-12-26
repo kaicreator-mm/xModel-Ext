@@ -1,5 +1,7 @@
 # R6 09B 检索与提取模板 — 实现与验证证据
 
+> **独立审查状态：FAIL（P0=0、P1=10、P2=10，审查对象 `11a085d` / 后继 `6bfd3f1`）。** 原 Python/TS/Chromium 通过数不能覆盖脱敏、硬件新鲜度、objective 相似性、Chat 可恢复性、原子幂等和正式入口不变量。修复与新一轮复审完成前，本文件只记录 Builder 实现和独立负例，不构成 Gate PASS。
+
 ## 1. 范围、任务卡与落点
 
 - 任务卡：`docs/implementation/0.1.0/R6/L3.md` §09B（`09B 检索与提取模板`），`dag.json` 节点 `09B`（`depends_on: ["09A","05B","08A","01D"]`，资源标签 `LLM`，`review: required`）。
