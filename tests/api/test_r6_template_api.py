@@ -26,6 +26,9 @@ class R6TemplateApiTests(unittest.TestCase):
         for node in early["nodes"]:
             if node["id"] == "C_select":
                 node["depends_on"] = [dep for dep in node["depends_on"] if (dep if isinstance(dep, str) else dep["node"]) != "C50"]
+                cand = node["inputs"]["candidate"]
+                if isinstance(cand, list):
+                    node["inputs"]["candidate"] = [x for x in cand if "C50" not in (x if isinstance(x, str) else x.get("ref", ""))]
         invalid = self.client.post(self.base + "/validate", json={"template": early, "strict": True})
         self.assertEqual(invalid.status_code, 200, invalid.text)
         self.assertFalse(invalid.json()["valid"])

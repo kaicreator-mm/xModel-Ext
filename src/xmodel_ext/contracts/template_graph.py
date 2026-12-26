@@ -3338,7 +3338,8 @@ def dag_to_template(dag, *, revision=None, template_id=None, title=None):
                     items.append({"ref": ref_s, "conditional": cond} if cond != req_default else ref_s)
                 else:
                     sel = f"{c['source_node']}.{c['source_port']}"
-                    items.append({"ref": sel, "conditional": cond} if cond else sel)
+                    req_default = not n["input_ports"][pn].get("required", True)
+                    items.append({"ref": sel, "conditional": cond} if cond != req_default else sel)
             if not items:
                 continue
             if n["input_ports"][pn].get("multiple"):
@@ -3396,9 +3397,13 @@ def dag_to_template(dag, *, revision=None, template_id=None, title=None):
 def template_from_r41(r41, *, project_id="default", title=None, method_ref=None, protocol=None, parent=None):
     """Map the frozen ``r41.json`` twelve-node fixture into a TemplateRevision.
 
-    Preserves ``depends_on`` and ``join`` verbatim, makes the C50->C_select and
-    D2->E1 policy-skip conditional edges explicit (required parents stay required),
-    and keeps status ``PLANNING_FIXTURE_ONLY`` with autostart/runnable False.
+    Preserves ``depends_on`` and ``join`` verbatim (comparison/barrier order), makes
+    the C50->C_select and D2->E1 policy-skip conditional edges explicit (required
+    parents stay required), and keeps status ``PLANNING_FIXTURE_ONLY`` with
+    autostart/runnable False. Per L2 R41.1, C0/C25/C50 read J weights (``input.base``)
+    independently rather than chaining C_smoke/C0/C25 weights, C_select wires both
+    C25 and conditional C50 reports into its candidate port, and D1/D2 L2 budget
+    bounds are bound to template parameters.
     """
     require(type(r41) is dict, "r41 dict required")
     raw_tid = str(r41.get("id") or "R41")
@@ -3413,6 +3418,10 @@ def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
         "rank": {"type": "integer", "default": settings.get("rank", 32), "minimum": 1, "maximum": 64},
         "learning_rate": {"type": "number", "default": settings.get("peak_lr", 1e-5), "exclusiveMinimum": 0},
         "max_steps": {"type": "integer", "default": settings.get("steps", 800), "minimum": 1},
+        "d1_max_fit_per_direction": {"type": "integer", "default": 1000, "minimum": 1, "maximum": 1000},
+        "d1_target_pairs_per_direction": {"type": "integer", "default": 256, "minimum": 1},
+        "d2_effective_batch_size": {"type": "integer", "default": 8, "minimum": 1},
+        "d2_preference_steps": {"type": "integer", "default": 64, "minimum": 1},
     }
     conditions = {
         "B1_and_C_smoke": {"fact": "capacity.min_mobile_rows_per_direction", "op": "gte", "value": 800},
@@ -3439,11 +3448,14 @@ def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
                {"model": "input.base", "data": "input.dev", "protocol": "input.protocol"}, None),
         "B1": ("data.admit_fit", "capability", {"data": "input.fit"}, None),
         "C_smoke": ("model.reload_smoke", "capability", {"model": "input.base", "fit": "B1.fit"}, None),
-        "C0": ("training.j_continue", "capability", {"model": "C_smoke.model", "fit": "input.fit"}, "B1_and_C_smoke"),
-        "C25": ("training.j_continue", "capability", {"model": "C0.model", "fit": "input.fit"}, "B1_and_C_smoke"),
-        "C50": ("training.j_continue", "capability", {"model": "C25.model", "fit": "input.fit"}, "C25_safe_and_capacity_sufficient"),
+        "C0": ("training.j_continue", "capability", {"model": "input.base", "fit": "input.fit"}, "B1_and_C_smoke"),
+        "C25": ("training.j_continue", "capability", {"model": "input.base", "fit": "input.fit"}, "B1_and_C_smoke"),
+        "C50": ("training.j_continue", "capability", {"model": "input.base", "fit": "input.fit"}, "C25_safe_and_capacity_sufficient"),
         "C_select": ("selection.winner", "selection",
-                     {"reference": "A1.report", "candidate": "C25.report", "protocol": "input.protocol"}, None),
+                     {"reference": "A1.report",
+                      "candidate": [{"ref": "C25.report", "conditional": False},
+                                    {"ref": "C50.report", "conditional": True}],
+                      "protocol": "input.protocol"}, None),
         "D1": ("data.mine_fit_errors", "capability",
                {"selection": "C_select.decision", "fit": "input.fit"}, "D_branch_triggered"),
         "D2": ("training.preference_pair", "capability",
@@ -3454,6 +3466,12 @@ def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
     }
     skippable_deps = {"C_select": {"C50"}, "E1": {"D2"}}
     candidates_map = {"C_select": ["C25", "C50"], "E1": ["D2"]}
+    budget_params = {
+        "D1": {"max_fit_per_direction": "param.d1_max_fit_per_direction",
+               "target_pairs_per_direction": "param.d1_target_pairs_per_direction"},
+        "D2": {"effective_batch_size": "param.d2_effective_batch_size",
+               "preference_steps": "param.d2_preference_steps"},
+    }
 
     nodes_out = []
     for rn in r41.get("nodes", []):
@@ -3473,7 +3491,12 @@ def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
             "join": rn.get("join", ALL_SUCCESS),
         }
         if kind == "capability":
-            nd["parameters"] = dict(j_params) if cap_id == "training.j_continue" else {}
+            nd["parameters"] = dict(j_params) if cap_id == "training.j_continue" else dict(budget_params.get(rid, {}))
+        if rid == "C_select":
+            nd["input_ports"] = {
+                "candidate": {"type": ["EvaluationReport", "SelectionDecision", "ComparisonReport"],
+                              "required": False, "multiple": True}
+            }
         if rid == "E1":
             nd["input_ports"] = {
                 "candidate": {"type": ["EvaluationReport", "SelectionDecision", "ComparisonReport"], "required": False}

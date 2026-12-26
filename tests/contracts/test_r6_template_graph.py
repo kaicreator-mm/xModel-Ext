@@ -1000,13 +1000,26 @@ class R41AndCrossVersionTests(unittest.TestCase):
         r = validate_template(mut)
         self.assertTrue(any(d["code"] in {"PREMATURE_SELECTION", "JOIN_MODE_MISMATCH"} for d in err_diags(r)))
 
-        # C_select drops C50 dependency -> premature selection before C50 resolved
+        # C_select drops C50 dependency and candidate input -> premature selection before C50 resolved
         mut2 = copy.deepcopy(base)
         for n in mut2["nodes"]:
             if n["id"] == "C_select":
                 n["depends_on"] = ["C25", "A1"]
+                n["inputs"]["candidate"] = [{"ref": "C25.report", "conditional": False}]
         r2 = validate_template(mut2)
         self.assertIn("PREMATURE_SELECTION", codes(r2))
+
+        # Dropping only depends_on while keeping the C50 candidate input still keeps C50 as a
+        # conditional data dependency (cannot silently bypass C50 by editing depends_on alone).
+        mut2_dep_only = copy.deepcopy(base)
+        for n in mut2_dep_only["nodes"]:
+            if n["id"] == "C_select":
+                n["depends_on"] = ["C25", "A1"]
+        c_dep_only = compile_template(mut2_dep_only)
+        self.assertTrue(c_dep_only.valid, c_dep_only.diagnostics)
+        self.assertIn("C50", c_dep_only.dag["dependencies"]["C_select"])
+        by_id_dep = {n["id"]: n for n in c_dep_only.dag["nodes"]}
+        self.assertEqual(by_id_dep["C_select"]["conditional_parents"], ["C50"])
 
         # E1 drops D2 dependency and binding -> premature winner confirmation without D2 barrier
         mut3 = copy.deepcopy(base)
