@@ -21,6 +21,8 @@ export type ObjectiveSummaryDashboardProps = {
   summaryClient?: SummaryClient;
   refreshNonce?: number;
   objectiveError?: string | null;
+  objectiveLoading?: boolean;
+  onRetryObjective?: () => void;
   initialSources?: SummarySourcesData | null;
   initialSummary?: ObjectiveSummary | null;
 };
@@ -86,10 +88,17 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
       environments: sources.environments,
       deviceMonitors: sources.deviceMonitors,
       errors: props.objectiveError ? {...sources.errors, objective: props.objectiveError} : sources.errors,
+      objectiveLoading: props.objectiveLoading,
     });
-  }, [props.initialSummary, sources, lastLoadedProject, project.id, project.name, project.domain, workspaceResources, objective, props.objectiveError]);
+  }, [props.initialSummary, sources, lastLoadedProject, project.id, project.name, project.domain, workspaceResources, objective, props.objectiveError, props.objectiveLoading]);
 
   const reload = () => setReloadNonce(n => n + 1);
+  const handleRetryObjective = () => {
+    // App's onRetryObjective increments App revision, which re-fetches client.objective AND
+    // passes new refreshNonce down here (also refreshing local sources). Fallback if absent.
+    if (props.onRetryObjective) props.onRetryObjective();
+    else reload();
+  };
   const pidEnc = encodeURIComponent(project.id);
 
   return (
@@ -122,26 +131,34 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
         {/* Row 1: Objective + Next actions */}
         <Row gutter={[16, 16]}>
           <Col xs={24} xl={12}>
-            <Card size="small" title="目标（Objective）" extra={<Tag color={summary.objective.persisted ? "blue" : "default"} data-testid="objective-state-tag">{summary.objective.stateLabel}</Tag>} data-testid="summary-objective-card" style={{height: "100%"}}>
+            <Card size="small" title="目标（Objective）" extra={<Tag color={summary.objective.persisted ? "blue" : "default"} data-testid="objective-state-tag">{(summary.objective.loading || props.objectiveLoading) ? "目标读取中" : summary.objective.stateLabel}</Tag>} data-testid="summary-objective-card" style={{height: "100%"}}>
               <Space direction="vertical" size={8} style={{display: "flex"}}>
-                {summary.objective.verified ? null : (
-                  <Alert type="warning" showIcon message={summary.objective.stateLabel} description={summary.objective.errorNote ?? undefined} data-testid="summary-objective-error" style={{fontSize: 12}}/>
+                {(summary.objective.loading || props.objectiveLoading) ? (
+                  <div role="status" data-testid="objective-summary-loading" style={{padding: "10px 0"}}>
+                    <Spin size="small"/> <Typography.Text type="secondary"> 正在读取当前项目目标（加载完成后自动展示；加载中不显示错误与重试）…</Typography.Text>
+                  </div>
+                ) : (
+                  <>
+                    {summary.objective.verified ? null : (
+                      <Alert type="warning" showIcon message={summary.objective.stateLabel} description={summary.objective.errorNote ?? undefined} data-testid="summary-objective-error" style={{fontSize: 12}}/>
+                    )}
+                    <Typography.Text strong data-testid="objective-summary-text">{summary.objective.summaryText}</Typography.Text>
+                    <InlineRow label="语言方向">{summary.objective.languages.join(", ") || (summary.objective.verified ? "未指定" : "未知")}</InlineRow>
+                    <InlineRow label="领域">{summary.objective.domain}</InlineRow>
+                    <InlineRow label="部署目标">{summary.objective.deployment}</InlineRow>
+                    <InlineRow label="质量优先级">{summary.objective.qualityPriorities.join(", ") || (summary.objective.verified ? "未指定" : "未知")}</InlineRow>
+                    <InlineRow label="目标版本">{summary.objective.verified ? `版本 r${summary.objective.revision} · 状态 ${summary.objective.state} · ${summary.objective.digest ? `digest ${shortId(summary.objective.digest, 12)}` : "尚未持久化摘要"}` : "摘要未知（不展示旧值或其他项目版本）"}</InlineRow>
+                    <Space wrap>
+                      {summary.objective.verified ? (
+                        <Button size="small" type="primary" onClick={props.onFocusObjective} data-testid="summary-edit-objective-btn">
+                          {summary.objective.persisted ? "编辑目标版本" : "去完善目标表单"}
+                        </Button>
+                      ) : (
+                        <Button size="small" data-testid="summary-retry-objective-btn" onClick={handleRetryObjective}>重新读取目标</Button>
+                      )}
+                    </Space>
+                  </>
                 )}
-                <Typography.Text strong data-testid="objective-summary-text">{summary.objective.summaryText}</Typography.Text>
-                <InlineRow label="语言方向">{summary.objective.languages.join(", ") || (summary.objective.verified ? "未指定" : "未知")}</InlineRow>
-                <InlineRow label="领域">{summary.objective.domain}</InlineRow>
-                <InlineRow label="部署目标">{summary.objective.deployment}</InlineRow>
-                <InlineRow label="质量优先级">{summary.objective.qualityPriorities.join(", ") || (summary.objective.verified ? "未指定" : "未知")}</InlineRow>
-                <InlineRow label="目标版本">{summary.objective.verified ? `版本 r${summary.objective.revision} · 状态 ${summary.objective.state} · ${summary.objective.digest ? `digest ${shortId(summary.objective.digest, 12)}` : "尚未持久化摘要"}` : "摘要未知（不展示旧值或其他项目版本）"}</InlineRow>
-                <Space wrap>
-                  {summary.objective.verified ? (
-                    <Button size="small" type="primary" onClick={props.onFocusObjective} data-testid="summary-edit-objective-btn">
-                      {summary.objective.persisted ? "编辑目标版本" : "去完善目标表单"}
-                    </Button>
-                  ) : (
-                    <Button size="small" data-testid="summary-retry-objective-btn" onClick={reload}>重新读取目标</Button>
-                  )}
-                </Space>
               </Space>
             </Card>
           </Col>
@@ -159,7 +176,7 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
                           {a.title}
                         </Button>
                       ) : a.kind === "retry_objective" ? (
-                        <Button type={idx === 0 ? "primary" : "default"} size="small" onClick={reload}>{a.title}</Button>
+                        <Button type={idx === 0 ? "primary" : "default"} size="small" onClick={handleRetryObjective}>{a.title}</Button>
                       ) : (
                         <Button type={idx === 0 ? "primary" : "default"} size="small" onClick={props.onFocusObjective}>{a.title}</Button>
                       )}
@@ -338,7 +355,7 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
                           ) : b.id === "objective-draft" ? (
                             <Button size="small" type="link" style={{padding: 0}} onClick={props.onFocusObjective}>去完善目标</Button>
                           ) : b.id === "objective-unknown" ? (
-                            <Button size="small" type="link" style={{padding: 0}} onClick={reload}>重新读取目标与摘要</Button>
+                            <Button size="small" type="link" style={{padding: 0}} onClick={handleRetryObjective}>重新读取目标与摘要</Button>
                           ) : null}
                         </div>
                       </div>
@@ -371,7 +388,7 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
                           {p.latestRun ? <>最近运行：<Tag color={p.latestRun.statusColor}>{p.latestRun.statusLabel}</Tag></> : p.hasRuns === false ? "尚未派发运行（已核验该计划运行列表为空）" : (p.runCheckNote || "运行状态未确认（不断言未派发）")}
                         </div>
                         <Space wrap size={4} style={{marginTop: 4}}>
-                          <Button size="small" type="link" style={{padding: 0}} href={p.planHref}>打开计划图</Button>
+                          <Button size="small" type="link" style={{padding: 0}} href={p.planHref}>查看计划版本 r{p.revision} 快照</Button>
                           {p.latestRun && <Button size="small" type="link" style={{padding: 0}} href={p.latestRun.href}>最近运行详情</Button>}
                           <Button size="small" type="link" style={{padding: 0}} disabled title="09B 独立审查未通过，修复中，计划内经验入口暂不开放">计划内经验（修复中）</Button>
                         </Space>

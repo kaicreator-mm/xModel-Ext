@@ -35,6 +35,7 @@ export type ObjectiveSummaryPart = {
   projectName: string;
   domainFallback: string;
   verified: boolean;
+  loading: boolean;
   errorNote: string | null;
   crossProjectRejected: boolean;
   revision: number;
@@ -273,6 +274,7 @@ export type SummarySources = {
   domainFallback: string;
   workspaceResources: Resource[];
   objective: ObjectiveRecord | null;
+  objectiveLoading?: boolean;
   candidateOverview: CandidateOverview | null;
   adoptedDetail: CandidateDetail | null;
   modelSummaries: ModelSummary[] | null;
@@ -359,12 +361,13 @@ export function buildObjectivePart(
   domainFallback: string,
   rec: ObjectiveRecord | null,
   readError: string | null = null,
+  loading = false,
 ): ObjectiveSummaryPart {
   // Cross-project record is NEVER displayed under this project's summary.
   if (rec && rec.project_id !== projectId) {
     return {
       projectId, projectName, domainFallback,
-      verified: false, crossProjectRejected: true,
+      verified: false, loading: false, crossProjectRejected: true,
       errorNote: `目标记录 project_id=${rec.project_id} 与当前项目 ${projectId} 不一致（跨项目拒绝展示，已禁止保存）`,
       revision: 0, digest: null, persisted: false, state: "UNKNOWN",
       stateLabel: "目标跨项目拒绝（未知）",
@@ -373,13 +376,25 @@ export function buildObjectivePart(
       summaryText: "目标归属不一致（未知，不展示任何项目目标值）",
     };
   }
+  if (loading) {
+    return {
+      projectId, projectName, domainFallback,
+      verified: false, loading: true, crossProjectRejected: false,
+      errorNote: null,
+      revision: 0, digest: null, persisted: false, state: "LOADING",
+      stateLabel: "目标读取中",
+      languages: [], domain: "加载中", deployment: "加载中", qualityPriorities: [],
+      comparator: null, comparatorNote: "目标读取中，comparator 尚未读取", comparatorCrossProject: false,
+      summaryText: "正在读取当前项目目标…",
+    };
+  }
   if (readError || !rec) {
     const note = readError
       ? `目标读取失败（已清空旧值并禁止保存）：${readError}`
       : "目标尚未读取成功（未知），已禁止保存直到读取完成";
     return {
       projectId, projectName, domainFallback,
-      verified: false, crossProjectRejected: false,
+      verified: false, loading: false, crossProjectRejected: false,
       errorNote: note,
       revision: 0, digest: null, persisted: false, state: "UNKNOWN",
       stateLabel: readError ? "目标读取失败（未知）" : "目标未读取（未知）",
@@ -408,6 +423,7 @@ export function buildObjectivePart(
     projectName,
     domainFallback,
     verified: true,
+    loading: false,
     errorNote: null,
     crossProjectRejected: false,
     revision,
@@ -760,7 +776,7 @@ function parseEnvGpuItem(rec: EnvironmentRecord): EnvGpuSummaryItem {
 export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
   const pid = src.projectId;
   const homeHref = `#/projects/${encodeURIComponent(pid)}/home`;
-  const objective = buildObjectivePart(pid, src.projectName, src.domainFallback, src.objective, src.errors.objective ?? null);
+  const objective = buildObjectivePart(pid, src.projectName, src.domainFallback, src.objective, src.errors.objective ?? null, Boolean(src.objectiveLoading));
 
   // Label lookup: ModelSummary (02A) + candidate overview items (08B). Never invent names.
   const labelsByDigest: Record<string, string> = {};
@@ -1040,13 +1056,13 @@ export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
 
   // -- Blockers (explicit, actionable, never silently hidden) --
   const blockers: BlockerItem[] = [];
-  if (!objective.verified) {
+  if (!objective.verified && !objective.loading) {
     blockers.push({
       id: "objective-unknown", category: "objective", severity: "warning", severityLabel: "目标未知",
       title: objective.crossProjectRejected ? "目标跨项目引用已拒绝（未知）" : "目标读取失败/未读取（未知，已禁保存）",
       detail: objective.errorNote ?? objective.comparatorNote, href: null, hrefLabel: null,
     });
-  } else if (objective.revision === 0) {
+  } else if (objective.verified && objective.revision === 0) {
     blockers.push({
       id: "objective-draft", category: "objective", severity: "info", severityLabel: "提示",
       title: "目标尚未保存为持久版本",
@@ -1131,7 +1147,7 @@ export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
   for (const p of plans) {
     if (p.preflightBlocked) {
       blockers.push({
-        id: `plan-preflight-${p.planId}`, category: "plan", severity: "warning", severityLabel: "计划预检未过",
+        id: `plan-preflight-${p.planDigest}`, category: "plan", severity: "warning", severityLabel: "计划预检未过",
         title: `最近计划 ${shortDigest(p.planId)} 预检状态 ${p.preflightState}`,
         detail: "预检未 READY 的计划不能派发执行；请打开计划查看预检阻塞原因。",
         href: p.planHref, hrefLabel: "打开计划",
@@ -1211,14 +1227,14 @@ export function deriveNextActions(s: Omit<ObjectiveSummary, "nextActions">): Nex
   }
 
   // 2. Objective draft -> persist objective (never suggest save when objective is unknown/unverified).
-  if (!s.objective.verified) {
+  if (!s.objective.verified && !s.objective.loading) {
     push({
       id: "act-retry-objective", priority: 20, kind: "retry_objective",
       title: "重新读取目标（当前目标未知，已禁保存）",
       reason: (s.objective.errorNote ?? "目标读取状态未知") + "；重新读取成功前不会用旧值或他项目目标覆盖。",
       href: null, page: null, primary: false,
     });
-  } else if (!s.objective.persisted) {
+  } else if (s.objective.verified && !s.objective.persisted) {
     push({
       id: "act-save-objective", priority: 20, kind: "focus_objective",
       title: "完善并保存目标版本",
@@ -1284,8 +1300,8 @@ export function deriveNextActions(s: Omit<ObjectiveSummary, "nextActions">): Nex
       : " · " + (first.runCheckNote || "运行状态未确认（不断言未派发）");
     push({
       id: "act-continue-recent-plan", priority: 61, kind: "navigate_hash",
-      title: "继续最近计划（" + first.planId.slice(0, 14) + " · r" + first.revision + "）",
-      reason: first.preflightLabel + planRunText,
+      title: "查看最近计划版本 r" + first.revision + " 详情（" + first.planId.slice(0, 12) + "）",
+      reason: first.preflightLabel + planRunText + `；链接携带 revision=${first.revision} 与 plan_digest，目标页版本卡按该 revision 精确加载并核对摘要（通用工作台版本以其自身选择为准）。`,
       href: first.planHref, page: null, primary: false,
     });
   }

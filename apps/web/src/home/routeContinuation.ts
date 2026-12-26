@@ -213,6 +213,8 @@ export type DeepLinkContext = {
   pathParts: string[];
   projectId: string | null;
   planId: string | null;
+  planDigest: string | null;
+  revision: number | null;
   runId: string | null;
   taskId: string | null;
   attempt: number | null;
@@ -264,6 +266,14 @@ export function extractDeepLinkContext(hash: string, search = ""): DeepLinkConte
   const role = cleanToken(params.get("role"), 40);
   const evalId = cleanToken(params.get("eval_id"), 160);
 
+  let revision: number | null = null;
+  const rawRevision = params.get("revision");
+  if (rawRevision && /^[1-9]\d*$/.test(rawRevision)) {
+    const n = Number(rawRevision);
+    if (Number.isSafeInteger(n)) revision = n;
+  }
+  const planDigest = cleanToken(params.get("plan_digest"), 64);
+
   return {
     hash: path,
     search: typeof search === "string" ? search : "",
@@ -272,6 +282,8 @@ export function extractDeepLinkContext(hash: string, search = ""): DeepLinkConte
     pathParts,
     projectId: projectFromPath ?? route.project ?? queryProjectFrom(params),
     planId,
+    planDigest,
+    revision,
     runId,
     taskId,
     attempt,
@@ -287,9 +299,31 @@ export function extractDeepLinkContext(hash: string, search = ""): DeepLinkConte
 }
 
 /**
+ * True only when hash path itself explicitly carries project segment equal to `pid`
+ * (e.g. `#/legacy/runs/{pid}`, `#/projects/{pid}/home`, `#runs/{pid}`).
+ * Query `?project=` alone does NOT make this true.
+ */
+export function hashPathHasProject(hashOrPath: string, pid: string | null | undefined): boolean {
+  if (!pid) return false;
+  const parts = hashPathParts(splitHashRoute(hashOrPath).path);
+  if (parts.length === 0) return false;
+  if (parts[0] === "projects") return cleanId(parts[1]) === pid;
+  if (parts[0] === "legacy") return parts.length >= 3 && parts[1] !== "experience" && cleanId(parts[2]) === pid;
+  if (parts[0] === "experience") return parts.length >= 2 && cleanId(parts[1]) === pid;
+  if (legacyPagesSet.has(parts[0]!) || Object.prototype.hasOwnProperty.call(legacyAliasTargets, parts[0]!)) {
+    return parts.length >= 2 && cleanId(parts[1]) === pid;
+  }
+  return false;
+}
+
+/**
  * Compute canonical relative URL (`search + hash`, ready to append to `pathname`) for
  * one-shot landing normalization via `history.replaceState`.
  * Returns `null` when URL is already canonical (no history mutation, no loop).
+ * Project rule: query `project` is removed ONLY when canonical hash path already carries
+ * the same project segment; when hash lacks a pid segment (`#/legacy/runs`, `#runs`,
+ * `#/legacy/evaluation`), canonical hash is written back via `studioHash(route)` so an
+ * explicit project never gets dropped on SPA jump or subsequent reload.
  */
 export function canonicalizeRouteUrl(hash: string, search: string): string | null {
   const originalHash = typeof hash === "string" ? hash : "";
@@ -314,8 +348,15 @@ export function canonicalizeRouteUrl(hash: string, search: string): string | nul
   } else if (parts[0] === "legacy" && parts[1] === "runs" && parts.length === 4 && parts[3] !== "runs") {
     baseHash = `#/legacy/runs/${encodeURIComponent(parts[2]!)}/runs/${encodeURIComponent(parts[3]!)}`;
     replaceHash = true;
-  } else if (parts[0] === "runs" && parts.length === 3 && parts[2] !== "runs") {
+  } else if (parts[0] === "runs" && parts.length === 3 && parts[2] !== "runs" && cleanId(parts[1])) {
     baseHash = `#/runs/${encodeURIComponent(parts[1]!)}/runs/${encodeURIComponent(parts[2]!)}`;
+    replaceHash = true;
+  }
+
+  const routeProject = route.project ?? null;
+  if (routeProject && !hashPathHasProject(baseHash, routeProject)) {
+    // Hash lacks a matching pid segment: write canonical hash embedding route.project.
+    baseHash = studioHash(route);
     replaceHash = true;
   } else if (hadPageSelector && !hasExplicitHashPath(originalHash)) {
     baseHash = studioHash(route);
@@ -325,10 +366,13 @@ export function canonicalizeRouteUrl(hash: string, search: string): string | nul
   const staleViewMarker = params.get("view") === "experience" && !(route.page === "legacy" && route.legacyPage === "artifacts");
   if (!hadPageSelector && !replaceHash && !staleViewMarker) return null;
 
+  const basePathHasSameProject = Boolean(routeProject && hashPathHasProject(baseHash, routeProject));
   const out = new URLSearchParams();
-  // Preserve all meaningful filter/object params (drop only competing route selectors).
+  // Preserve all meaningful filter/object params; drop `project` from query ONLY when the
+  // canonical hash path already carries the same project id.
   mergedRouteParams(originalHash, originalSearch).forEach((value, key) => {
-    if (key === "page" || key === "project") return;
+    if (key === "page") return;
+    if (key === "project" && basePathHasSameProject) return;
     if (key === "view" && value === "experience" && !keepExperienceMarker) return;
     out.set(key, value);
   });

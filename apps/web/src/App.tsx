@@ -96,7 +96,7 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
   useEffect(()=>{currentIdRef.current=current?.id??null;},[current?.id]);
   const objective:ObjectiveRecord|null=(current&&objState.projectId===current.id&&objState.record&&objState.record.project_id===current.id&&!objState.error)?objState.record:null;
   const objectiveError=current&&objState.projectId===current.id?objState.error:null;
-  const objectiveLoading=Boolean(current&&objState.projectId===current.id&&objState.loading);
+  const objectiveLoading=Boolean(current&&(objState.projectId!==current.id||objState.loading));
   useEffect(()=>{
     const epoch=++objectiveEpoch.current;
     const abort=new AbortController();
@@ -247,7 +247,7 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
           {missingRouteProject&&<Alert type="warning" showIcon data-testid="missing-route-project-alert" message={`链接指向的项目不存在或不可见：${missingRouteProject}`}
             description={`当前目标页面：${pageLabels[route.page]}${route.page==="legacy"?`（旧入口 ${route.legacyPage}）`:""}。已保留原链接项目标识，未静默切换为其他项目冒充；请通过顶部「当前项目」选择已有项目，或点击「返回工作台」创建新项目。`}/>}
           {route.page==="home"&&<div style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:16,width:"100%",minWidth:0}}>
-            {current?<ObjectiveSummaryDashboard project={current} objective={objective} objectiveError={objectiveError} workspaceResources={workspace?.resources??[]}
+            {current?<ObjectiveSummaryDashboard project={current} objective={objective} objectiveError={objectiveError} objectiveLoading={objectiveLoading} onRetryObjective={()=>reload(n=>n+1)} workspaceResources={workspace?.resources??[]}
               onNavigatePage={p=>navigate(p)} onFocusObjective={focusObjectiveEditor} refreshNonce={revision}/>:null}
             <Card title="项目与目标（编辑并持久化目标版本）" extra={<Tag>{objective?.state??(objectiveError?"UNKNOWN":objectiveLoading?"LOADING":"未读取")}</Tag>}>
               <div id="home-objective-editor">

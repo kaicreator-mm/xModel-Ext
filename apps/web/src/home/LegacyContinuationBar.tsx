@@ -9,8 +9,87 @@
  */
 import {useEffect, useState} from "react";
 import {Alert, Button, Card, Empty, Space, Spin, Tag, Typography} from "antd";
+import {createDagExecutionClient, type DagExecutionClient, type DagPlanDetail} from "../api.ts";
 import {classifyRunRecord} from "./objectiveSummary.ts";
 import type {DeepLinkContext} from "./routeContinuation.ts";
+
+const sharedDagClient = createDagExecutionClient();
+
+export type PlanRevisionDeepLinkCardProps = {
+  project: string;
+  planId: string | null;
+  planDigest?: string | null;
+  revision: number | null;
+  client?: Pick<DagExecutionClient, "dagPlan">;
+  initialDetail?: DagPlanDetail | null;
+  initialError?: string | null;
+};
+
+/**
+ * Loads the exact pinned plan revision via dagPlan(project, planId, {revision}) and verifies
+ * revision + plan_digest (and project_id). Never substitutes the latest revision on failure.
+ */
+export function PlanRevisionDeepLinkCard(props: PlanRevisionDeepLinkCardProps) {
+  const {project, planId, planDigest, revision} = props;
+  const client = props.client ?? sharedDagClient;
+  const [detail, setDetail] = useState<DagPlanDetail | null>(props.initialDetail ?? null);
+  const [error, setError] = useState<string | null>(props.initialError ?? null);
+  const [loading, setLoading] = useState(!props.initialDetail && !props.initialError);
+
+  useEffect(() => {
+    if (props.initialDetail !== undefined || props.initialError !== undefined) return;
+    if (!planId || revision === null) { setDetail(null); setError(null); setLoading(false); return; }
+    const abort = new AbortController();
+    setDetail(null);
+    setError(null);
+    setLoading(true);
+    client.dagPlan(project, planId, {revision, signal: abort.signal}).then(d => {
+      if (abort.signal.aborted) return;
+      if (d.project_id !== project || d.revision !== revision) {
+        setError(`返回归属或 revision 与请求不一致（返回 r${d.revision}，请求 r${revision}，未用其他版本顶替）`);
+      } else if (planDigest && d.plan_digest.toLowerCase() !== planDigest.toLowerCase()) {
+        setError(`返回 plan_digest 与深链 plan_digest 不一致（摘要校验失败，未展示可疑版本）`);
+      } else {
+        setDetail(d);
+      }
+    }).catch((e: unknown) => {
+      if (!abort.signal.aborted) setError(e instanceof Error ? e.message : String(e ?? "读取失败"));
+    }).finally(() => {
+      if (!abort.signal.aborted) setLoading(false);
+    });
+    return () => abort.abort();
+  }, [client, project, planId, planDigest, revision, props.initialDetail, props.initialError]);
+
+  if (!planId || revision === null) return null;
+  const nodeCount = detail?.graph && Array.isArray(detail.graph.nodes) ? detail.graph.nodes.length : null;
+
+  return (
+    <Card size="small" title="深链指定计划版本（精确 revision 加载 · plan_digest 核对）" data-testid="plan-revision-deeplink-card">
+      {loading && (
+        <div role="status" data-testid="plan-revision-loading" style={{padding: "4px 0"}}>
+          <Spin size="small"/> <Typography.Text type="secondary"> 正在按 revision={revision} 精确读取计划版本…</Typography.Text>
+        </div>
+      )}
+      {!loading && error && (
+        <Alert type="warning" showIcon message="深链指定计划版本未加载（未用最新版本顶替）" description={error} data-testid="plan-revision-error"/>
+      )}
+      {!loading && !error && detail && (
+        <Space direction="vertical" size={6} style={{display: "flex"}}>
+          <Space wrap size={4}>
+            <Tag color="blue" data-testid="plan-revision-loaded-value">已加载精确版本 r{detail.revision}</Tag>
+            <Tag>状态 {detail.state}</Tag>
+            {nodeCount !== null && <Tag>节点 {nodeCount}</Tag>}
+          </Space>
+          <div style={{fontSize: 12, overflowWrap: "anywhere"}}>plan_id：<code>{detail.plan_id}</code>（r{detail.revision}）</div>
+          <div style={{fontSize: 12, overflowWrap: "anywhere"}}>plan_digest：<code data-testid="plan-revision-digest">{detail.plan_digest}</code></div>
+          <Typography.Text type="secondary" style={{fontSize: 12}} data-testid="plan-revision-note">
+            本卡通过 dagPlan 按 revision={detail.revision} 精确请求并核对 plan_digest 一致。下方通用计划工作台按 plan_id 加载与选择版本，其当前版本以面板内显示为准；本卡不表示下方通用工作台已钉住 r{detail.revision}。
+          </Typography.Text>
+        </Space>
+      )}
+    </Card>
+  );
+}
 
 export type LegacyContinuationBarProps = {
   project: string;
@@ -153,6 +232,10 @@ export function LegacyContinuationBar(props: LegacyContinuationBarProps) {
         <Alert type="info" showIcon data-testid="legacy-experience-continuation-alert"
           message="旧经验链接已接续到当前可用入口（非 404）"
           description="09B 经验检索/建议/模板提取未通过独立审查、修复中，其正式路由与组件暂不挂载。本页保留既有「经验库与扩展 SDK」（EXPERIENCE_LIBRARY 内置种子经验库，非本项目 09A 运行事实）与产物查询；种子库中的 SCOPED_SUCCESS 不代表本项目模型达标。"/>
+      )}
+
+      {page === "runs" && ctx.planId && ctx.revision !== null && (
+        <PlanRevisionDeepLinkCard project={project} planId={ctx.planId} planDigest={ctx.planDigest} revision={ctx.revision}/>
       )}
 
       {wantRun && (

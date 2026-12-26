@@ -2,9 +2,9 @@
 
 - **节点**：`R6_NODE_ID=09C`（Issue #140，review policy: `recommended`，review 类型 `concern`）
 - **基线 HEAD**：`6bfd3f1`（`feat(r6): integrate unified model and execution workbench`，共享工位 `D:\xDev\xModel-Ext\xModel-Ext-i106-r6-k3`）。工作期间协调者另行将分支 HEAD 推进至 `59e0f6b`（中间 `a9493b7`；两者均为协调者记录 09B 审查/回归的提交，非 09C 提交）。**09C 全部源码、测试与证据文件均未提交，保留在工作树。**
-- **状态**：独立审查 P1/P2 修复与本地回归已完成，**修复部分未执行 `git commit` / `git push`**（初版 09C 由协调者提交于 `a9e1547`；审查后修复保留在工作树，当前基线 HEAD 为 `30f1e1d`，其中 09B 的 `templates` `ExperienceAdvisorPanel` 正式挂载已由协调者提交于 `799072b` 并由 09C 原样保留、未回退）。
+- **状态**：终轮复审 P1×1 / P2×3 小修与本地回归已完成，**09C 最新修复部分保留在工作树未提交**（初版 `a9e1547`、首轮修复 `a190d0e` 均由协调者提交；本轮修复时分支 HEAD 已被协调者推进至 `2575e1a`；09B 的 `templates` `ExperienceAdvisorPanel` 挂载仍在 HEAD 中并由 09C 原样保留，`git diff apps/web/src/App.tsx` 不含该行）。
 - **独立审查历史记录：FAIL（P0=0、P1=2、P2=5，审查对象 `a9e1547`）**。跨项目 objective 残留可覆盖新项目目标，`?page=experience` 可劫持后续显式 hash 路由；另发现计划 key、文案、深链和刷新边界问题。首轮修复 `a190d0e` 复审又发现 **P1=1、P2=3**：无项目段 hash 规范化会丢失显式 `project` 并静默落到当前他项目，目标重读按钮未真正重读 objective，旧 revision 与加载态展示仍有边界问题。修复并重新复审前，本文件不构成 Gate PASS。
-- **审查修复后自测结论**：全部 P1/P2 项已逐项修复并补齐 tsx 与真实 Chromium 回归（见 §5A/§5）；本地验证全绿（`tsc`、非 09B 测试 287/287、全量 `npm test` 300/300、Python21、01C27、09C88、审查复现 Chromium 68/68），**独立复审仍待审查者执行，本 Builder 不自审宣称审查 PASS**。
+- **审查修复后自测结论**：首轮复审遗留的 P1×1 / P2×3 已逐项小修并补齐 tsx 与真实 Chromium 回归（见 §5B/§5）；本轮本地验证全绿（`tsc`/build、09C 两组 tsx 34/34（含原 29 项全部通过）、非 09B 测试 292/292、全量 `npm test` 305/305、Python21、01C27、09C88、首轮审查复现 68/68、终轮审查复现 56/56），**独立复审仍待审查者执行，本 Builder 不自审宣称审查 PASS**。
 - **独立 Review / 远端验收**：未执行（Builder 不自审宣称 PASS；09C 结果以协调者串行集成与独立验收为准）。
 
 ---
@@ -85,22 +85,33 @@
 | P2-4 路径 runId 未提取；不存在项目非首页无提示 | `extractDeepLinkContext` 只查 query `runId`；`missingRouteProject` Alert 只放在 home 分支 | `routeContinuation.ts`：`extractRunIdFromPath` 覆盖 `#/legacy/runs/{pid}/{runId}`、`#/runs/{pid}/{runId}`、`#/projects/{pid}/plans/{planId}/runs/{runId}`、`#/projects/{pid}/plans/runs/{runId}`、`#/projects/{pid}/runs/{runId}`，并提取路径 `planId`/`taskId`；`parseStudioRouteWithLegacy` 与 `canonicalizeRouteUrl` 规范化 `/projects/{pid}/runs/{id}` 为 plans run 路径。`App.tsx`：将 `missing-route-project-alert` 提升到所有页面分支之前，描述带目标页面与旧入口名；`current` 为 null 不挂载任何项目级组件。 | tsx：6 种路径 runId + 规范化往返解析。Chromium（两宽度）：旧路径 `#/legacy/runs/{pid}/{runId}` 深链卡真实加载目标运行且 URL 保留 runId（如实说明：legacy `runs` 页上既有 06B `DagExecutionPanel.syncUrl` 会将 URL 改写为其自身 `?page=runs...#/legacy/runs/{pid}` 形式，`replaceState` 不发事件，09C 深链卡与运行输入预填保持原目标）；现代 `#/projects/{pid}/runs/{dagRunId}` 自动规范化进 `plans` 并加载目标 DAG 运行（`dag-run-state=COMPLETE`）；不存在项目 URL 在 `datasets` 与 `legacy/runs` 非首页均显示显式警告且不渲染他项目工具组件。 |
 | P2-5 legacy mobile 标签、全局刷新不刷 chat 草稿、`navigate` 丢 search | `mobile-nav` options 无 `legacy`，390 旧页显示裸值 `legacy`；`chatView` effect 不依赖 `revision`；`navigate` 用 `replaceState` 清空 `window.location.search` | `App.tsx`：`mobile-nav` 增加 `value:"legacy"` 选项（标签 `旧版工具 · {legacyPage}` 或 `旧版工具`）；已采纳卡增加中文 `手机实机可用`/`质量资格` 标签。`chatView` effect 依赖加入 `revision` 并加 `chatEpoch` 竞态保护与 `value.project_id===targetId` 校验，全局「刷新」触发重新读取消息与草案。`navigate` 去掉 `replaceState` 清 search 逻辑，直接 `window.location.hash = targetHash` 保留 search 并原生 push 历史。 | tsx：既有 shell/SSR 回归通过。Chromium（两宽度）：1280/390 `mobile-nav` 选中标签含 `旧版工具` 非裸 `legacy`（390 额外截图）；后端经 HTTP `POST /drafts/objective/edit` 外部推进草案 revision 后，不刷新页面只点全局「刷新」，浏览器 `草案 JSON` 自动变为新 marker 内容；带 `?keep_param=persistMe` 经菜单 `navigate` 两次后 search 保留，浏览器 `go_back()` 恢复上一次 models URL 与页面。 |
 
+## 5B. 首轮修复（`a190d0e`）复审遗留 P1×1 / P2×3 最终小修对照（供复审）
+
+首轮修复后复审结论为 P1×1 / P2×3。本轮仅做以下小修，未触碰 09B 挂载、后端或其他 agent 文件：
+
+| 复审项 | 修复内容（文件） | 回归验证 |
+|---|---|---|
+| **P1×1** 无 pid 段 hash 规范化丢显式 `project`（如 `#/legacy/runs?project=A`、`#runs?project=A`、`#/legacy/evaluation?project=A` 或外层 `?project=A`），从 B SPA 跳 A 后 URL 无 pid，reload 后落到当前/他项目 | `routeContinuation.ts` 新增导出纯函数 `hashPathHasProject(hashOrPath, pid)`（仅检查路径段是否确实含同一 pid）。`canonicalizeRouteUrl`：先按路由计算 `baseHash`；若 `route.project` 非空而 `baseHash` 路径不含该 pid，则写回 `studioHash(route)`（把 project 嵌入规范 hash 路径，如 `#/legacy/runs/{pidA}`）并令 `replaceHash=true`；`out` 参数中**仅当 `hashPathHasProject(baseHash, route.project)` 为真才删除 query 的 `project`**，否则保留；非路由筛选参数继续保留。规范化幂等（第二次返回 `null` 不循环）。 | tsx 新增 R2 测试覆盖 7 种 hash query / 外层 query 无 pid 组合（含 `#/legacy/runs`、`#runs`、`#/legacy/evaluation`），均断言 `hashPathHasProject` 为真、用结果重新 `parseStudioRouteWithLegacy`（模拟 reload）得到同一 `pidA` 与原 `legacyPage`、二次规范化返回 `null`，以及路径已有同 pid 才删 query。Chromium 新脚本 `r6_09c_review2_browser.py`（两宽度各 6 变体 × 2 检查 = 12 检查/宽度）：从 B 首页用 SPA 跳转（`location.hash` 或 `pushState`+`popstate`，设置 `window.__spaKeepMarker` 证明未整页刷新）到 6 种无 pid 段 URL，断言未刷新即选中 A 且 URL hash 含 A 的 pid，再 `page.reload()` 后仍选中 A 且仍是目标 `runs`/`evaluation` 旧入口。 |
+| **P2-a** 三个「重新读取目标」只 reload sources 不发 objective GET；加载中显示警告/retry | `App.tsx`：`objectiveLoading` 改为 `current && (objState.projectId!==current.id || objState.loading)`（切项目当帧即为 loading 无闪烁），传 `objectiveLoading={objectiveLoading}` 与 `onRetryObjective={()=>reload(n=>n+1)}`（递增 App `revision` 同时触发 App `client.objective` GET 与仪表盘 `refreshNonce` 重读 sources）。`ObjectiveSummaryDashboard.tsx` 新增 `objectiveLoading` / `onRetryObjective` props 与 `handleRetryObjective`（优先调 `onRetryObjective`，缺省回退本地 `reload`），统一接到三个入口（卡片 `summary-retry-objective-btn`、下一步 `act-retry-objective`、阻塞项「重新读取目标与摘要」）。模型 `buildObjectivePart` 增加可选第 6 参 `loading`（`ObjectiveSummaryPart.loading`），`loading` 态 `stateLabel="目标读取中"`、不产生 `objective-unknown` 阻塞与 `retry_objective` 下一步；仪表盘加载中只渲染 `role="status"` 的 `objective-summary-loading`（内含 Spin），不渲染 `summary-objective-error` 警告、任何 retry 按钮或编辑按钮。 | tsx R2 测试：`objectiveLoading=true` 且带陈旧 `errors.objective` 时模型与 SSR 均只有 Spin、无警告/三类 retry/编辑按钮；错误态 SSR 三个重试入口齐全。Chromium `r6_09c_review2_browser.py`（两宽度）：fault window 500 保持目标错误态，逐一用 `page.expect_request` 点击卡片、下一步、阻塞项三个重试按钮，全部捕获到对当前项目 `/objectives/default` 的真实 GET 且计数递增；去掉故障后卡片重试成功恢复真实目标值；注入 2.5s 延迟目标 GET 切换项目，加载中 `objective-summary-loading` 含 `.ant-spin` 可见且 `summary-objective-error`、卡片/下一步 retry 均不存在、保存禁用，延迟结束后 Spin 消失目标显示。 |
+| **P2-b** 计划预检 blocker `id` 用 `planId` 易与同 `plan_id` 多 revision 冲突 | `objectiveSummary.ts` 计划 blocker `id` 改为 `plan-preflight-${p.planDigest}`（计划本已按 `plan_digest` 去重）。 | tsx R2：同一 `plan_id` 不同 `plan_digest` 的两个 HOLD 计划产生两个互不相同的 `plan-preflight-{digest}` id。 |
+| **P2-c** 旧 revision 链接只是 URL 带 `revision`，通用工作台仍按 `plan_id` 取最新版且文案可能暗示钉住 r1 | 新增导出组件 `PlanRevisionDeepLinkCard`（在 `LegacyContinuationBar.tsx` 内，随 `LegacyContinuationBar` 在 `page==="runs"` 且深链含 `planId` 与 `revision` 时自动挂载，覆盖现代 `plans` 与旧 `runs` 页）：调用 **`dagClient.dagPlan(project, planId, {revision})`**（`api.ts` 既有方法，真实请求 `GET /plans/{plan_id}?revision={revision}`），严格核对返回 `project_id`、`d.revision === revision` 与 `d.plan_digest === planDigest`；任何不一致、404 或异常均显示 `plan-revision-error`（「未用最新版本顶替」），绝不回退展示最新版。`routeContinuation.ts` 的 `extractDeepLinkContext` 新增 `planDigest`、`revision` 字段。文案与链接：计划行链接改「查看计划版本 r{revision} 快照」，`plan-revision-note` 明确说明「本卡按 revision 精确请求并核对 plan_digest；下方通用计划工作台按 plan_id 加载与选择版本，其当前版本以面板内显示为准，本卡不表示下方通用工作台已钉住 r…」；`deriveNextActions` 计划下一步标题改为「查看最近计划版本 r… 详情」并注明通用工作台版本口径。 | tsx SSR：精确版本卡显示 `r1` 与完整 `plan_digest` 及「下方通用工作台按 plan_id / 不表示已钉住」说明；错误卡只显示「未用最新版本顶替」不显示版本 digest。Chromium（两宽度，真实同 `plan_id` 的 **r1 与 r2 两个 pinned revision、两个不同 plan_digest**）：首页两行 `data-plan-digest` 同时包含 r1/r2 且互不重复；点击 r1 行「查看计划版本 r1 快照」后 `plan-revision-loaded-value` 显示 `已加载精确版本 r1`、`plan-revision-digest` 等于 r1 的 digest（非最新 r2），且捕获到真实 HTTP 请求 URL 带 `revision=1`；伪造不匹配 `plan_digest` 链接显示摘要不一致错误且不显示版本；`revision=999`（真实后端 404）显示错误卡不显示最新 r2。 |
+
 ## 5. 实测命令与结果（本轮修复后本机执行，非引用历史结果）
 
-当前基线 HEAD：`30f1e1d`（含协调者提交的 `799072b` 09B 修复与挂载）；09C 修复文件保留在工作树未提交。
+当前基线 HEAD：`2575e1a`（协调者持续推进后的工作树 HEAD；09C 本轮小修未提交，工作区另有并行 agent 未提交的 `native_hf.py`/`df13_cuda.py` 等训练文件，09C 未触碰）。下表全部为本轮源码定稿后重新实测结果：
 
 | 验证项 | 命令 | 本轮实测结果 |
 |---|---|---|
-| 类型检查 | `cd apps/web && ./node_modules/.bin/tsc --noEmit` | **PASS**（exit 0，最终复跑确认） |
-| 官方生产构建 | `npm --prefix apps/web run build`（`tsc --noEmit && vite build`） | **PASS**（exit 0，`built in 16.76s`）；`apps/web/dist/index.html` SHA-256 与 `09C88` 浏览器报告构建产物 **一致**。 |
-| 09C 两组 tsx 测试 | `tsx --test tests/ui/integration/r6-home-summary-09c.test.tsx tests/ui/integration/r6-home-summary-09c-review.test.tsx` | **29/29 PASS**（原 17 项按三态/新 href 更新断言 + 新增 12 项审查回归） |
-| 非 09B 前端测试 | `tsx --test tests/ui/shell/*.test.tsx`（`tests/ui/integration/*.test.tsx` 排除 `r6-experience-advisor.test.tsx`） | **287/287 PASS**（0 fail，日志 `_tmp/.../09c-non09b-tests-review.log`） |
-| 全量 `npm test`（顺带实测，09B 修复后已合入工作树） | `npm --prefix apps/web test` | **300/300 PASS，0 fail**（含 09B 修复后测试，日志 `_tmp/.../09c-review-full-npm-test.log`） |
-| Python 21 相邻 API 回归 | `.venv/Scripts/python.exe -m unittest tests/api/test_r6_unified_web_integration_api.py tests/api/test_r6_objective_api.py tests/api/test_workspace.py` | **21/21 PASS**（27.33s） |
-| 01C 27 浏览器回归（真空库 + 官方 `apps/web/dist`） | 清空 `_tmp/.../09c-shell-check/state` 后启动空库真实 `create_app` 跑 `r6_shell_browser.py` | **27/27 PASS**（`state: PASS`） |
-| 09C88（原 88 检查套件） | `.venv/Scripts/python.exe tests/ui/integration/r6_09c_browser.py --work D:/xDev/_tmp/xModel-Ext-i106-r6-k3/09c-browser-review1 --archive-evidence docs/evidence/r6` | **PASS**：1280 **44/44**、390 **44/44**（共 **88/88**），0 page error、0 非预期 HTTP 4xx/5xx、0 `/experience-advisor` 请求；报告 `09C-browser-report.json` 源 SHA-256 与最终源码逐项 `MATCH`。 |
-| 审查 P1/P2 复现 Chromium（新） | `.venv/Scripts/python.exe tests/ui/integration/r6_09c_review_browser.py --work D:/xDev/_tmp/xModel-Ext-i106-r6-k3/09c-review-browser-r5 --archive-evidence docs/evidence/r6` | **PASS**：1280 **34/34**、390 **34/34**（共 **68/68**），0 page error、0 非预期 console error。报告 `09C-review-browser-report.json` 明确声明仅有的 2 类定向故障/时序注入（A 目标 GET 延迟 2s 后 `continue_` 真实响应；B 目标 GET fault window 500），源文件 SHA-256 与最终源码逐项 `MATCH`；归档截图 `09C-review-home-1280/390.png` 与 `09C-review-legacy-mobile-nav-390.png`。 |
-| diff 空白检查 | `git diff --check -- apps/web/src/App.tsx apps/web/src/home tests/ui/integration/r6-home-summary-09c.test.tsx` | **PASS** |
+| 类型检查与官方构建 | `./node_modules/.bin/tsc --noEmit`；`npm --prefix apps/web run build` | 均 **PASS**（build exit 0，`built in 16.90s`；`apps/web/dist/index.html` SHA-256 与本轮 `09C88` 包一致） |
+| 09C 两组 tsx（原 29 项 + 新增 5 项 R2 回归） | `tsx --test r6-home-summary-09c.test.tsx r6-home-summary-09c-review.test.tsx`（在全量 `npm test` 中亦通过） | **34/34 PASS**（其中原 29 项全部 PASS） |
+| 非 09B 前端测试 | `tsx --test tests/ui/shell/*.test.tsx`（`integration` 排除 `r6-experience-advisor.test.tsx`） | **292/292 PASS** |
+| 全量 `npm test` | `npm --prefix apps/web test` | **305/305 PASS，0 fail** |
+| Python 21 相邻 API `unittest` | `test_r6_unified_web_integration_api.py` + `test_r6_objective_api.py` + `test_workspace.py` | **21/21 PASS**（27.96s） |
+| 01C 27（真空库 + 最终官方 `apps/web/dist`） | 清空 `_tmp` state 后 `r6_shell_browser.py` | **27/27 PASS** |
+| `09C88` | `r6_09c_browser.py --work .../09c-browser-final-r1 --archive-evidence docs/evidence/r6` | **88/88 PASS**（1280 44/44、390 44/44） |
+| 首轮审查复现 `68` | `r6_09c_review_browser.py --work .../09c-review-final-r1 --archive-evidence docs/evidence/r6` | **68/68 PASS**（1280 34/34、390 34/34） |
+| 终轮审查复现 `r6_09c_review2_browser.py`（新） | `r6_09c_review2_browser.py --work .../09c-review2-r1 --archive-evidence docs/evidence/r6` | **56/56 PASS**（1280 28/28、390 28/28；报告 `09C-review2-browser-report.json` 与截图 `09C-review2-home-1280/390.png` 已归档） |
+| diff 空白与报告哈希核对 | `git diff --check`；三份报告 `source_sha256` 对磁盘文件复核 | PASS；三份 JSON 报告均为 LF，`source_sha256` mismatches 均为 `[]` |
 
 ## 6. 恢复/复跑方式与未证明边界
 
@@ -111,9 +122,14 @@
   --work D:/xDev/_tmp/xModel-Ext-i106-r6-k3/09c-browser-rerun \
   --archive-evidence docs/evidence/r6
 
-# 审查 P1/P2 复现 68 检查（声明的 2 类目标 GET 时序/500 故障注入）
+# 首轮审查 P1/P2 复现 68 检查
 .venv/Scripts/python.exe tests/ui/integration/r6_09c_review_browser.py \
   --work D:/xDev/_tmp/xModel-Ext-i106-r6-k3/09c-review-browser-rerun \
+  --archive-evidence docs/evidence/r6
+
+# 终轮 P1x1/P2x3 复现 56 检查
+.venv/Scripts/python.exe tests/ui/integration/r6_09c_review2_browser.py \
+  --work D:/xDev/_tmp/xModel-Ext-i106-r6-k3/09c-review2-rerun \
   --archive-evidence docs/evidence/r6
 ```
 - 所有临时产物（Vite 构建、SQLite 库、运行目录、原始截图与日志）均写入 `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\09c-*`，不在仓库内遗留临时数据库或构建目录；`apps/web/dist` 为 `.gitignore` 忽略的官方构建输出。

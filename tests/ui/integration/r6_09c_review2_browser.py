@@ -1,0 +1,478 @@
+"""R6 09C final review P1x1 / P2x3 Chromium verification (1280 / 390).
+
+Real official Vite build of `App.tsx` into `--work/dist` (never touches `apps/web/dist`),
+real `ApplicationService` + `create_app` over uvicorn loopback TCP. Targeted Playwright
+route fault injection used ONLY for:
+- A objective GET HTTP 500 inside declared fault window (to hold objective in error state
+  so all three retry buttons can each be tested for issuing a real App objective GET).
+- A objective GET delayed 2.5s before `route.continue_()` (real response body/status) to
+  observe loading Spin state without warning/retry buttons.
+Everything else is unmodified real backend responses.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "src"))
+
+import uvicorn  # noqa: E402
+from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from playwright.async_api import async_playwright, expect  # noqa: E402
+
+from xmodel_ext.api import create_app  # noqa: E402
+from xmodel_ext.contracts.template_graph import TemplateRevision  # noqa: E402
+from xmodel_ext.workflow.service import ApplicationService  # noqa: E402
+
+TMP_PARENT = Path(r"D:\xDev\_tmp\xModel-Ext-i106-r6-k3") if os.name == "nt" else Path(tempfile.gettempdir())
+A_NAME = "复审终验A项目"
+B_NAME = "复审终验B项目"
+A_DOMAIN = "A-终验目标领域"
+B_DOMAIN = "B-终验目标领域"
+
+
+def _sha256_file(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _find_chromium(explicit=None):
+    candidates = []
+    if explicit:
+        candidates.append(Path(explicit))
+    if os.environ.get("CHROME_PATH"):
+        candidates.append(Path(os.environ["CHROME_PATH"]))
+    base = Path.home() / "AppData" / "Local" / "ms-playwright"
+    if base.is_dir():
+        for folder in sorted(base.glob("chromium-*"), reverse=True):
+            candidates += [folder / "chrome-win64" / "chrome.exe", folder / "chrome-win" / "chrome.exe"]
+    candidates.append(Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"))
+    for c in candidates:
+        if c and c.is_file():
+            return str(c)
+    raise SystemExit("No Chromium binary found")
+
+
+def _build_web_dist(out_dir: Path):
+    node = shutil.which("node")
+    web_dir = REPO_ROOT / "apps" / "web"
+    vite_js = web_dir / "node_modules" / "vite" / "bin" / "vite.js"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    log_path = out_dir.parent / "09c-review2-vite.log"
+    with open(log_path, "w", encoding="utf-8") as lf:
+        proc = subprocess.run([node, str(vite_js), "build", "--outDir", str(out_dir), "--emptyOutDir"],
+                              cwd=str(web_dir), stdout=lf, stderr=subprocess.STDOUT, timeout=300)
+    if proc.returncode != 0 or not (out_dir / "index.html").is_file():
+        raise SystemExit(f"vite build failed; see {log_path}\n{log_path.read_text(encoding='utf-8')[-3000:]}")
+    return {"dist": str(out_dir), "index_sha256": _sha256_file(out_dir / "index.html")}
+
+
+async def run_journeys(args) -> dict:
+    TMP_PARENT.mkdir(parents=True, exist_ok=True)
+    if args.work is not None:
+        work = args.work.resolve()
+        if not work.name.startswith("09c-"):
+            raise SystemExit("--work dir name must start with '09c-'")
+    else:
+        work = Path(tempfile.mkdtemp(prefix="09c-review2-", dir=str(TMP_PARENT))).resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    ev = work / "evidence"
+    (ev / "screenshots").mkdir(parents=True, exist_ok=True)
+    dist_dir = work / "dist"
+    build_info = _build_web_dist(dist_dir)
+
+    approved_root = work / "approved"
+    approved_root.mkdir(parents=True, exist_ok=True)
+    svc = ApplicationService(str(work / "state"), approved_roots=[str(approved_root)])
+    app = create_app(svc, allowed_hosts=("127.0.0.1", "localhost", "[::1]"))
+    if (dist_dir / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=str(dist_dir / "assets")), name="09c-review2-assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa_static(full_path: str):
+        if full_path.startswith("api/"):
+            return JSONResponse({"detail": "not found"}, status_code=404)
+        candidate = (dist_dir / full_path).resolve()
+        if full_path and candidate.is_file() and candidate.is_relative_to(dist_dir.resolve()):
+            return FileResponse(str(candidate))
+        return FileResponse(str(dist_dir / "index.html"))
+
+    report = {
+        "schema": "xmodel.r6.09c-final-review-fix-verification-browser.v1",
+        "state": "FAIL",
+        "work_dir": str(work),
+        "build": build_info,
+        "fault_injection_declared": [
+            "A 目标 GET 在 fault_window 内返回 HTTP 500（保持目标错误态，验证三个重试按钮各自发出真实 App objective GET）",
+            "A 目标 GET 在 route 内 sleep 2.5s 后 continue_（真实响应只延迟送达），用于验证加载中 Spin 且无警告/重试按钮",
+            "主动访问 revision=999（真实后端 404）与不匹配 plan_digest（真实 r1 响应被前端摘要核对拒绝）作负例，均在白名单窗口内",
+        ],
+        "source_sha256": {rel: _sha256_file(REPO_ROOT / rel) for rel in [
+            "apps/web/src/App.tsx",
+            "apps/web/src/home/routeContinuation.ts",
+            "apps/web/src/home/objectiveSummary.ts",
+            "apps/web/src/home/ObjectiveSummaryDashboard.tsx",
+            "apps/web/src/home/LegacyContinuationBar.tsx",
+            "tests/ui/integration/r6-home-summary-09c-review.test.tsx",
+        ]},
+        "widths": {},
+        "seed": {},
+    }
+
+    try:
+        tc = TestClient(app, base_url="http://127.0.0.1")
+
+        def post(path, body, want=(200, 201, 202)):
+            r = tc.post(path, json=body)
+            assert r.status_code in want, f"POST {path} -> {r.status_code}: {r.text[:400]}"
+            return r.json()
+
+        pa = post("/api/v1/projects", {"name": A_NAME, "domain": "translation"})["id"]
+        pb = post("/api/v1/projects", {"name": B_NAME, "domain": "translation"})["id"]
+        for pid, dom in ((pa, A_DOMAIN), (pb, B_DOMAIN)):
+            r = tc.put(f"/api/v1/projects/{pid}/objectives/default", json={
+                "languages": ["zh", "my"], "domain": dom, "deployment": "offline-mobile", "quality_priorities": ["quality"],
+            })
+            assert r.status_code == 200, r.text
+
+        # Real 05C pinned plan with TWO revisions sharing plan_id (r1 and r2, distinct plan_digest).
+        td_clean_raw = {
+            "project_id": pb, "template_id": "tplRev2Final", "revision": 1, "title": "终验计划模板",
+            "slots": [{"name": "source", "port": {"type": "DatasetRevision"}, "required": False}],
+            "nodes": [{
+                "id": "n1", "kind": "capability", "capability": "engineering.cpu_scripted",
+                "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
+                "output_ports": {"out": {"type": "DatasetRevision"}},
+                "inputs": {}, "parameters": {"emit": {"x": 1}}, "depends_on": [],
+            }],
+            "parameters": {"steps": {"type": "integer", "default": 1, "minimum": 1, "maximum": 10}},
+            "metadata": {"task_type": "data"},
+        }
+        trev = TemplateRevision(**td_clean_raw)
+        t = trev.to_dict()
+        svc.template_save(pb, t)
+        pv1 = post(f"/api/v1/projects/{pb}/plans/preview", {"bindings": {"template": t}, "overrides": {}})
+        assert pv1["preflight"]["state"] == "READY", pv1["preflight"]
+        pdg1, plan_id_b = pv1["plan_digest"], pv1["plan"]["plan_id"]
+        post(f"/api/v1/projects/{pb}/plans", {"bindings": {"template": t}, "overrides": {}, "preview_digest": pdg1})
+
+        pv2 = post(f"/api/v1/projects/{pb}/plans/preview",
+                   {"bindings": {"template": t}, "overrides": {"steps": 2}, "prior_plan_digest": pdg1})
+        assert pv2["preflight"]["state"] == "READY", pv2["preflight"]
+        pdg2 = pv2["plan_digest"]
+        assert pdg2 != pdg1
+        post(f"/api/v1/projects/{pb}/plans",
+             {"bindings": {"template": t}, "overrides": {"steps": 2}, "preview_digest": pdg2, "prior_plan_digest": pdg1})
+
+        # Confirm exact dagPlan revision endpoint returns respective digests.
+        g1 = tc.get(f"/api/v1/projects/{pb}/plans/{plan_id_b}", params={"revision": 1})
+        assert g1.status_code == 200 and g1.json()["plan_digest"] == pdg1, g1.text[:300]
+        report["seed"] = {"pid_a": pa, "pid_b": pb, "plan_id_b": plan_id_b, "pdg1": pdg1, "pdg2": pdg2,
+                          "plan_revision_r2": pv2["plan"].get("revision")}
+
+        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error",
+                                               access_log=False, loop="asyncio"))
+        serve_task = asyncio.create_task(server.serve())
+        for _ in range(600):
+            if server.started and getattr(server, "servers", None):
+                break
+            await asyncio.sleep(0.05)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        base_url = f"http://127.0.0.1:{port}"
+
+        chrome = _find_chromium(args.chromium)
+        widths = [int(w.strip()) for w in args.widths.split(",") if w.strip()]
+
+        try:
+            async with async_playwright() as pw:
+                browser = await pw.chromium.launch(executable_path=chrome, headless=True, args=["--disable-gpu"])
+                try:
+                    for width in widths:
+                        height = 900 if width >= 1000 else 844
+                        wreport = {"checks": [], "page_errors": [], "console_errors_unexpected": [],
+                                   "http_errors_unexpected": [], "screenshots": []}
+                        checks = wreport["checks"]
+                        fault_window = {"open": False}
+                        obj_get = {"n": 0}
+                        allowed_http_errors: list = []  # dict matcher entries
+
+                        def check(name, cond, detail=None):
+                            checks.append({"name": name, "pass": bool(cond), "detail": detail})
+                            if not cond:
+                                raise AssertionError(f"[{width}] check failed: {name}: {str(detail)[:600]}")
+
+                        ctx = await browser.new_context(viewport={"width": width, "height": height})
+                        page = await ctx.new_page()
+                        page.on("pageerror", lambda e: wreport["page_errors"].append(str(e)))
+
+                        def on_console(m):
+                            if m.type != "error":
+                                return
+                            if fault_window["open"] and ("500" in m.text or "404" in m.text or "Failed to load resource" in m.text):
+                                wreport.setdefault("console_expected_fault", []).append(m.text)
+                            else:
+                                wreport["console_errors_unexpected"].append(m.text)
+
+                        def on_response(resp):
+                            if "/api/v1/" in resp.url and resp.status >= 400:
+                                path = "/api/v1/" + resp.url.split("/api/v1/", 1)[1].split("?", 1)[0]
+                                if any(resp.request.method == m and path.startswith(pfx) and resp.status == st
+                                       for (m, pfx, st) in allowed_http_errors):
+                                    wreport.setdefault("http_expected_negative", []).append(
+                                        {"method": resp.request.method, "path": path, "status": resp.status})
+                                else:
+                                    wreport["http_errors_unexpected"].append(
+                                        {"method": resp.request.method, "path": path, "status": resp.status})
+
+                        def on_request(req):
+                            if req.method == "GET" and f"/api/v1/projects/{pa}/objectives/default" in req.url:
+                                obj_get["n"] += 1
+
+                        page.on("console", on_console)
+                        page.on("response", on_response)
+                        page.on("request", on_request)
+
+                        async def click_global_refresh():
+                            await page.locator(".topbar button").filter(has_text=re.compile(r"刷\s*新")).first.click()
+
+                        async def select_project(name):
+                            await page.locator('[aria-label="当前项目"]').first.click()
+                            await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter(has_text=name).first.click()
+
+                        try:
+                            # ============ 1. P1 无 pid 段 hash project 保留（B SPA 跳 A + reload）============
+                            variants = [
+                                ("#/legacy/runs?project=" + pa, "runs", "hash_query"),
+                                ("#runs?project=" + pa, "runs", "hash_query"),
+                                ("#/legacy/evaluation?project=" + pa, "evaluation", "hash_query"),
+                                (f"?project={pa}#/legacy/runs", "runs", "outer_query"),
+                                (f"?project={pa}#runs", "runs", "outer_query"),
+                                (f"?project={pa}#/legacy/evaluation", "evaluation", "outer_query"),
+                            ]
+                            for idx, (target, legacy_page, kind) in enumerate(variants):
+                                await page.goto(f"{base_url}/#/projects/{pb}/home", wait_until="domcontentloaded")
+                                await expect(page.get_by_label("目标领域")).to_have_value(B_DOMAIN, timeout=20000)
+                                await page.evaluate("() => { window.__spaKeepMarker = 'alive'; }")
+                                if kind == "hash_query":
+                                    await page.evaluate("h => { window.location.hash = h; }", target)
+                                else:
+                                    await page.evaluate("u => { history.pushState(null, '', u); window.dispatchEvent(new PopStateEvent('popstate')); }", target)
+                                await expect(page.get_by_text(f"旧版入口：{legacy_page}", exact=False).first).to_be_visible(timeout=15000)
+                                await expect(page.locator(".project-select .ant-select-selection-item").first).to_have_text(A_NAME, timeout=15000)
+                                marker_before = await page.evaluate("() => window.__spaKeepMarker || null")
+                                hash_after = await page.evaluate("() => location.hash")
+                                check(f"spa-jump-{idx}-B-to-A-no-reload-project-preserved",
+                                      marker_before == "alive" and pa in hash_after, {"url": page.url, "marker": marker_before})
+
+                                await page.reload(wait_until="domcontentloaded")
+                                await expect(page.get_by_text(f"旧版入口：{legacy_page}", exact=False).first).to_be_visible(timeout=20000)
+                                await expect(page.locator(".project-select .ant-select-selection-item").first).to_have_text(A_NAME, timeout=20000)
+                                marker_after = await page.evaluate("() => window.__spaKeepMarker || null")
+                                check(f"reload-after-jump-{idx}-still-project-A", marker_after is None, page.url)
+
+                            # ============ 2. P2 三个重新读取按钮发 objective GET ============
+                            await page.goto(f"{base_url}/#/projects/{pa}/home", wait_until="domcontentloaded")
+                            await expect(page.get_by_label("目标领域")).to_have_value(A_DOMAIN, timeout=20000)
+
+                            fault_re = re.compile(rf"/api/v1/projects/{re.escape(pa)}/objectives/default")
+
+                            async def fail_a_obj(route):
+                                await route.fulfill(status=500, content_type="application/json",
+                                                    body=json.dumps({"detail": "final review fault 500"}))
+
+                            await page.route(fault_re, fail_a_obj)
+                            fault_window["open"] = True
+                            allowed_http_errors.append(("GET", f"/api/v1/projects/{pa}/objectives/default", 500))
+                            try:
+                                async with page.expect_request(lambda r: r.method == "GET" and f"/api/v1/projects/{pa}/objectives/default" in r.url, timeout=10000):
+                                    await click_global_refresh()
+                                await page.get_by_test_id("objective-editor-error").wait_for(state="visible", timeout=15000)
+                                await page.get_by_test_id("summary-objective-error").wait_for(state="visible", timeout=10000)
+
+                                b1 = page.get_by_test_id("summary-retry-objective-btn")
+                                b2 = page.get_by_test_id("next-action-act-retry-objective").locator("button").first
+                                b3 = page.locator("button").filter(has_text="重新读取目标与摘要").first
+                                for label, btn in (("card", b1), ("next-action", b2), ("blocker", b3)):
+                                    await expect(btn).to_be_visible(timeout=5000)
+                                    before = obj_get["n"]
+                                    async with page.expect_request(lambda r: r.method == "GET" and f"/api/v1/projects/{pa}/objectives/default" in r.url, timeout=10000):
+                                        await btn.click()
+                                    check(f"retry-btn-{label}-issued-objective-get", obj_get["n"] > before, {"before": before, "after": obj_get["n"]})
+                            finally:
+                                fault_window["open"] = False
+                                await page.unroute(fault_re, fail_a_obj)
+
+                            # After removing fault, card retry recovers real objective.
+                            async with page.expect_request(lambda r: r.method == "GET" and f"/api/v1/projects/{pa}/objectives/default" in r.url, timeout=10000):
+                                await page.get_by_test_id("summary-retry-objective-btn").click()
+                            await expect(page.get_by_label("目标领域")).to_have_value(A_DOMAIN, timeout=15000)
+                            check("retry-recovers-real-objective-once-server-healthy", True)
+
+                            # ============ 3. P2 加载中 Spin 且无警告/retry ============
+                            delay_re = re.compile(rf"/api/v1/projects/{re.escape(pa)}/objectives/default")
+
+                            async def slow_a(route):
+                                await asyncio.sleep(2.5)
+                                await route.continue_()
+
+                            await page.route(delay_re, slow_a)
+                            try:
+                                await select_project(B_NAME)
+                                await expect(page.get_by_label("目标领域")).to_have_value(B_DOMAIN, timeout=15000)
+                                await select_project(A_NAME)
+                                await page.get_by_test_id("objective-summary-loading").wait_for(state="visible", timeout=3000)
+                                spin_count = await page.get_by_test_id("objective-summary-loading").locator(".ant-spin").count()
+                                check("loading-renders-Spin-and-no-warning-or-retry",
+                                      spin_count >= 1
+                                      and await page.get_by_test_id("summary-objective-error").count() == 0
+                                      and await page.get_by_test_id("summary-retry-objective-btn").count() == 0
+                                      and await page.get_by_test_id("next-action-act-retry-objective").count() == 0
+                                      and await page.get_by_test_id("objective-save-btn").is_disabled())
+                                await expect(page.get_by_label("目标领域")).to_have_value(A_DOMAIN, timeout=10000)
+                                await expect(page.get_by_test_id("objective-summary-loading")).to_be_hidden(timeout=5000)
+                                check("loading-spin-clears-when-objective-loaded", True)
+                            finally:
+                                await page.unroute(delay_re, slow_a)
+
+                            # ============ 4. P2 blocker id / 旧 revision 精确加载与不顶替 ============
+                            await page.goto(f"{base_url}/#/projects/{pb}/home", wait_until="domcontentloaded")
+                            await page.get_by_test_id("summary-plan-row").first.wait_for(state="visible", timeout=20000)
+                            digests_in_rows = await page.get_by_test_id("summary-plan-row").evaluate_all("els => els.map(e => e.getAttribute('data-plan-digest'))")
+                            check("plan-rows-dedup-by-planDigest-keep-both-r1-r2-digests",
+                                  pdg1 in digests_in_rows and pdg2 in digests_in_rows and len(digests_in_rows) == len(set(digests_in_rows)), digests_in_rows)
+
+                            row_r1 = page.locator(f'[data-testid="summary-plan-row"][data-plan-digest="{pdg1}"]')
+                            link_href = await row_r1.locator("a").first.get_attribute("href") or ""
+                            link_txt = await row_r1.locator("a").first.inner_text()
+                            check("r1-row-link-carries-revision-and-plan_digest",
+                                  "revision=1" in link_href and pdg1 in link_href and "r1" in link_txt, {"href": link_href, "text": link_txt})
+
+                            plan_req_urls: list[str] = []
+                            page.on("request", lambda r: plan_req_urls.append(r.url) if f"/plans/{plan_id_b}?" in r.url else None)
+                            await row_r1.locator("a").first.click()
+                            await page.get_by_test_id("plan-revision-deeplink-card").wait_for(state="visible", timeout=20000)
+                            await expect(page.get_by_test_id("plan-revision-loaded-value")).to_contain_text("已加载精确版本 r1", timeout=20000)
+                            await expect(page.get_by_test_id("plan-revision-digest")).to_have_text(pdg1, timeout=10000)
+                            sent_rev1 = any("revision=1" in u for u in plan_req_urls)
+                            note_txt = await page.get_by_test_id("plan-revision-note").inner_text()
+                            check("r1-revision-link-dagPlan-loads-exact-r1-and-digest-match",
+                                  sent_rev1 and pdg1 != pdg2, plan_req_urls[:3])
+                            check("plan-revision-note-does-not-imply-lower-workbench-pinned",
+                                  "下方通用计划工作台按 plan_id" in note_txt and "不表示下方通用工作台已钉住" in note_txt)
+
+                            # Negative 1: wrong plan_digest -> mismatch error, no loaded version shown.
+                            fault_window["open"] = True
+                            try:
+                                await page.goto(f"{base_url}/#/projects/{pb}/plans/{plan_id_b}?revision=1&plan_digest={'f' * 64}", wait_until="domcontentloaded")
+                                await page.get_by_test_id("plan-revision-error").wait_for(state="visible", timeout=20000)
+                                check("mismatch-planDigest-rejected-without-fallback",
+                                      "不一致" in await page.get_by_test_id("plan-revision-error").inner_text()
+                                      and await page.get_by_test_id("plan-revision-loaded-value").count() == 0)
+                            finally:
+                                fault_window["open"] = False
+
+                            # Negative 2: revision=999 (real HTTP 404) -> error card, never latest r2.
+                            allowed_http_errors.append(("GET", f"/api/v1/projects/{pb}/plans/{plan_id_b}", 404))
+                            fault_window["open"] = True
+                            try:
+                                await page.goto(f"{base_url}/#/projects/{pb}/plans/{plan_id_b}?revision=999&plan_digest={pdg1}", wait_until="domcontentloaded")
+                                await page.get_by_test_id("plan-revision-error").wait_for(state="visible", timeout=20000)
+                                await page.wait_for_timeout(300)
+                                check("unknown-revision-404-never-shows-latest-r2",
+                                      await page.get_by_test_id("plan-revision-loaded-value").count() == 0
+                                      and "未用最新版本顶替" in await page.get_by_test_id("plan-revision-deeplink-card").inner_text())
+                            finally:
+                                fault_window["open"] = False
+
+                            # Plan preflight HOLD blocker id planDigest check via real blocked plan? Covered in tsx; verify
+                            # homepage plan link layout has no 390 horizontal overflow.
+                            m = await page.evaluate("() => ({doc: document.documentElement.scrollWidth, win: window.innerWidth})")
+                            check("final-plans-page-no-horizontal-overflow", m["doc"] <= m["win"], m)
+
+                            check("zero-page-errors", len(wreport["page_errors"]) == 0, wreport["page_errors"][:3])
+                            check("zero-unexpected-console-errors", len(wreport["console_errors_unexpected"]) == 0, wreport["console_errors_unexpected"][:5])
+                            check("zero-unexpected-http-errors", len(wreport["http_errors_unexpected"]) == 0, wreport["http_errors_unexpected"][:5])
+
+                            await page.goto(f"{base_url}/#/projects/{pb}/home", wait_until="domcontentloaded")
+                            await page.get_by_test_id("objective-summary-dashboard").wait_for(state="visible", timeout=20000)
+                            await page.screenshot(path=str(ev / "screenshots" / f"09C-review2-home-{width}.png"), full_page=True)
+                            wreport["screenshots"].append(f"09C-review2-home-{width}.png")
+
+                            wreport["state"] = "PASS"
+                            wreport["passed_count"] = sum(1 for c in checks if c["pass"])
+                            wreport["total_count"] = len(checks)
+                            report["widths"][str(width)] = wreport
+                        except Exception as exc:
+                            wreport["state"] = "FAIL"
+                            wreport["error"] = str(exc)
+                            wreport["passed_count"] = sum(1 for c in checks if c["pass"])
+                            wreport["total_count"] = len(checks)
+                            report["widths"][str(width)] = wreport
+                            try:
+                                await page.screenshot(path=str(ev / "screenshots" / f"09C-review2-FAILURE-{width}.png"), full_page=True)
+                            except Exception:
+                                pass
+                            raise
+                        finally:
+                            await ctx.close()
+                finally:
+                    await browser.close()
+        finally:
+            server.should_exit = True
+            try:
+                await asyncio.wait_for(serve_task, timeout=10)
+            except Exception:
+                pass
+
+        report["state"] = "PASS" if report["widths"] and all(v["state"] == "PASS" for v in report["widths"].values()) else "FAIL"
+    except Exception as exc:
+        report["state"] = "FAIL"
+        report["error"] = str(exc)
+        raise
+    finally:
+        report_path = ev / "09C-review2-browser-report.json"
+        with open(report_path, "w", encoding="utf-8", newline="\n") as rf:
+            rf.write(json.dumps(report, ensure_ascii=False, indent=2))
+        if args.archive_evidence is not None and report["state"] == "PASS":
+            arch = args.archive_evidence.resolve()
+            arch.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(report_path, arch / "09C-review2-browser-report.json")
+            for rel in ("09C-review2-home-1280.png", "09C-review2-home-390.png"):
+                p = ev / "screenshots" / rel
+                if p.is_file():
+                    shutil.copy2(p, arch / rel)
+        try:
+            svc.close()
+        except Exception:
+            pass
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--work", type=Path, default=None)
+    parser.add_argument("--chromium", default=None)
+    parser.add_argument("--widths", default="1280,390")
+    parser.add_argument("--archive-evidence", type=Path, default=None)
+    args = parser.parse_args()
+    report = asyncio.run(run_journeys(args))
+    print(json.dumps({"state": report["state"], "widths": {
+        k: {"state": v["state"], "passed": v["passed_count"], "total": v["total_count"]}
+        for k, v in report["widths"].items()
+    }}, ensure_ascii=False, indent=2))
+    return 0 if report["state"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

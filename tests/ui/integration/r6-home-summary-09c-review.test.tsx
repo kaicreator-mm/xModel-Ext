@@ -24,11 +24,11 @@ const {renderToStaticMarkup} = webRequire("react-dom/server") as typeof import("
 import {buildObjectivePart, buildObjectiveSummary, classifyRunRecord, deriveNextActions} from "../../../apps/web/src/home/objectiveSummary.ts";
 import {createSummaryHttpClient} from "../../../apps/web/src/home/summaryClient.ts";
 import {ObjectiveSummaryDashboard} from "../../../apps/web/src/home/ObjectiveSummaryDashboard.tsx";
-import {LegacyContinuationBar} from "../../../apps/web/src/home/LegacyContinuationBar.tsx";
+import {LegacyContinuationBar, PlanRevisionDeepLinkCard} from "../../../apps/web/src/home/LegacyContinuationBar.tsx";
 import {
-  canonicalizeRouteUrl, extractDeepLinkContext, isExperienceRouteIntent, parseStudioRouteWithLegacy,
+  canonicalizeRouteUrl, extractDeepLinkContext, hashPathHasProject, isExperienceRouteIntent, parseStudioRouteWithLegacy,
 } from "../../../apps/web/src/home/routeContinuation.ts";
-import type {ObjectiveRecord} from "../../../apps/web/src/api.ts";
+import type {DagPlanDetail, ObjectiveRecord} from "../../../apps/web/src/api.ts";
 import type {CandidateDetail, CandidateOverview} from "../../../apps/web/src/models/candidateTypes.ts";
 
 const PID_A = "09cReviewProjA";
@@ -383,4 +383,117 @@ test("R1 P2 deriveNextActions 对目标未知只给重读，对正常草稿仍�
   const sDraft = buildObjectiveSummary(minimalSources({objective: draftRec}));
   assert.ok(sDraft.nextActions.some(a => a.kind === "focus_objective"));
   assert.ok(deriveNextActions(sDraft).length === sDraft.nextActions.length);
+});
+
+// ---------------- Final review P1x1 / P2x3 ----------------
+
+test("R2 P1 canonicalizeRouteUrl 在无 pid 段 hash 不丢显式 project，规范化幂等且 reload 恢复同项目", () => {
+  const pidA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const cases: Array<[string, string, string]> = [
+    ["#/legacy/runs?project=" + pidA, "", "runs"],
+    ["#runs?project=" + pidA, "", "runs"],
+    ["#/legacy/evaluation?project=" + pidA, "", "evaluation"],
+    ["#/legacy/runs", "?project=" + pidA, "runs"],
+    ["#runs", "?project=" + pidA, "runs"],
+    ["#/legacy/evaluation", "?project=" + pidA, "evaluation"],
+    ["#/legacy/runs?project=" + pidA, "?project=" + pidA, "runs"],
+  ];
+  for (const [h, s, expectedLegacyPage] of cases) {
+    const out = canonicalizeRouteUrl(h, s);
+    assert.ok(out !== null, `expected normalization for ${h} ${s}`);
+    const hi = out!.indexOf("#");
+    const outSearch = hi >= 0 ? out!.slice(0, hi) : out!;
+    const outHash = hi >= 0 ? out!.slice(hi) : "";
+    assert.ok(hashPathHasProject(outHash, pidA), `canonical hash path embeds project ${pidA}: ${outHash}`);
+    const routeAfter = parseStudioRouteWithLegacy(outHash, outSearch);
+    assert.equal(routeAfter.project, pidA, `reload restores project for ${out}`);
+    assert.equal(routeAfter.legacyPage, expectedLegacyPage, `legacyPage preserved for ${out}`);
+    assert.equal(routeAfter.page, "legacy");
+    // Idempotent: running canonicalize again returns null (no loop, no further loss).
+    assert.equal(canonicalizeRouteUrl(outHash, outSearch), null, "second pass is a no-op");
+  }
+
+  // Path already has the SAME project -> query project is removed as redundant.
+  const sameOut = canonicalizeRouteUrl(`#/legacy/runs/${pidA}`, `?project=${pidA}`);
+  assert.equal(sameOut, `#/legacy/runs/${pidA}`);
+  assert.equal(parseStudioRouteWithLegacy(sameOut!, "").project, pidA);
+
+  // Path has DIFFERENT pid than query -> path project wins and conflicting query project dropped.
+  const conflictOut = canonicalizeRouteUrl(`#/legacy/runs/${pidA}`, "?project=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+  assert.ok(conflictOut === null || !conflictOut.includes("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"));
+});
+
+test("R2 P2 加载中 objectiveLoading 只显示 Spin，不显示警告/重试下一步或保存，且屏蔽过期 error", () => {
+  const s = buildObjectiveSummary(minimalSources({
+    objective: null, objectiveLoading: true, errors: {objective: "HTTP 500 stale previous error"},
+  }));
+  assert.equal(s.objective.loading, true);
+  assert.equal(s.objective.verified, false);
+  assert.equal(s.objective.stateLabel, "目标读取中");
+  assert.equal(s.blockers.some(b => b.id === "objective-unknown"), false);
+  assert.equal(s.nextActions.some(a => a.kind === "retry_objective" || a.kind === "focus_objective"), false);
+
+  const html = renderToStaticMarkup(React.createElement(ObjectiveSummaryDashboard, {
+    project: {id: PID_A, name: "A", domain: "d"}, objective: null, objectiveError: null, objectiveLoading: true,
+    onRetryObjective: () => undefined, workspaceResources: [], onNavigatePage: () => undefined, onFocusObjective: () => undefined,
+    initialSources: {candidateOverview: null, adoptedDetail: null, modelSummaries: null, evaluationRuns: null,
+      plans: null, runs: null, environments: null, deviceMonitors: [], errors: {objective: "HTTP 500 stale"}},
+  }));
+  assert.ok(html.includes('data-testid="objective-summary-loading"'));
+  assert.ok(html.includes('role="status"'));
+  assert.ok(!html.includes('data-testid="summary-objective-error"'), "no warning Alert during loading");
+  assert.ok(!html.includes('data-testid="summary-retry-objective-btn"'), "no retry button during loading");
+  assert.ok(!html.includes('data-testid="next-action-act-retry-objective"'), "no retry next-action during loading");
+  assert.ok(!html.includes('data-testid="summary-edit-objective-btn"'), "no edit button during loading");
+});
+
+test("R2 P2 错误态摘要三个重试入口均渲染且阻断重复旧 warning（由浏览器逐一验证发 objective GET）", () => {
+  const html = renderToStaticMarkup(React.createElement(ObjectiveSummaryDashboard, {
+    project: {id: PID_A, name: "A", domain: "d"}, objective: null, objectiveError: "HTTP 500 injected", objectiveLoading: false,
+    onRetryObjective: () => undefined, workspaceResources: [], onNavigatePage: () => undefined, onFocusObjective: () => undefined,
+    initialSources: {candidateOverview: null, adoptedDetail: null, modelSummaries: null, evaluationRuns: null,
+      plans: null, runs: null, environments: null, deviceMonitors: [], errors: {}},
+  }));
+  assert.ok(html.includes('data-testid="summary-retry-objective-btn"'));
+  assert.ok(html.includes('data-testid="next-action-act-retry-objective"'));
+  assert.ok(html.includes("重新读取目标与摘要"), "blocker retry button rendered");
+  assert.ok(!html.includes('data-testid="objective-summary-loading"'));
+});
+
+test("R2 P2 计划预检 blocker id 使用 planDigest（同 plan_id 不同 revision/digest 的 id 不冲突）", () => {
+  const s = buildObjectiveSummary(minimalSources({
+    plans: [
+      {plan_id: "pl-same", plan_digest: DG_CAND, revision: 1, state: "HOLD", task_type: "data"},
+      {plan_id: "pl-same", plan_digest: DG_BASE, revision: 2, state: "HOLD", task_type: "data"},
+    ],
+  }));
+  const planBlockers = s.blockers.filter(b => b.category === "plan");
+  assert.equal(planBlockers.length, 2);
+  const ids = planBlockers.map(b => b.id).sort();
+  assert.deepEqual(ids, [`plan-preflight-${DG_BASE}`, `plan-preflight-${DG_CAND}`].sort());
+  assert.equal(new Set(ids).size, 2);
+});
+
+test("R2 P2 PlanRevisionDeepLinkCard SSR 精确版本与摘要在卡内展示且不暗示通用工作台钉住 r1", () => {
+  const dg = DG_CAND;
+  const detail = {
+    project_id: PID_A, plan_id: "pl-1", plan_digest: dg, revision: 1, state: "READY", task_type: "data",
+    plan: {plan_id: "pl-1", graph: {nodes: [{id: "n1"}], dependencies: {}, edges: []}},
+    preflight: {state: "READY"}, graph: null,
+  } as unknown as DagPlanDetail;
+  const okHtml = renderToStaticMarkup(React.createElement(PlanRevisionDeepLinkCard, {
+    project: PID_A, planId: "pl-1", planDigest: dg, revision: 1, initialDetail: detail,
+  }));
+  assert.ok(okHtml.includes('data-testid="plan-revision-loaded-value"'));
+  assert.ok(okHtml.includes("已加载精确版本 r1"));
+  assert.ok(okHtml.includes(dg));
+  assert.ok(okHtml.includes('data-testid="plan-revision-note"'));
+  assert.ok(okHtml.includes("下方通用计划工作台按 plan_id") && okHtml.includes("不表示下方通用工作台已钉住"));
+
+  const errHtml = renderToStaticMarkup(React.createElement(PlanRevisionDeepLinkCard, {
+    project: PID_A, planId: "pl-1", planDigest: dg, revision: 1, initialError: "HTTP 404 plan not found",
+  }));
+  assert.ok(errHtml.includes('data-testid="plan-revision-error"'));
+  assert.ok(errHtml.includes("未用最新版本顶替"));
+  assert.ok(!errHtml.includes('data-testid="plan-revision-digest"'));
 });
