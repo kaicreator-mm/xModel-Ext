@@ -248,6 +248,26 @@ class ProtocolSaveInput(StrictBody):
     title:str|None=Field(default=None,max_length=200)
 
 
+class IndependentEvalCompareInput(StrictBody):
+    modelRefs:list[Any]|None=None
+    model_refs:list[Any]|None=None
+    protocol:Any=None
+    selection_policy:Any=None
+    baseline:Any=None
+    dataset:Any=None
+    dataset_path:str|None=None
+    scenario:str|None=None
+    benchmark:bool|None=None
+    batch_sizes:list[int]|None=None
+    prefer_throughput:bool=False
+    fixture_comet:bool|None=None
+    severe_labels:dict|None=None
+    fit_lineage:Any=None
+    family_resamples:int=Field(default=0,ge=0,le=1000,strict=True)
+    request_key:str|None=Field(default=None,min_length=1,max_length=128)
+    persist:bool=True
+
+
 class LocalPath(StrictBody):
     path:str=Field(min_length=1,max_length=4096)
 
@@ -690,10 +710,13 @@ class SixDirectionCompareInput(StrictBody):
 
 
 # R6 05C plan compiler L2 request models (strict extra=forbid; no client plan/preflight/actor authority).
+# Optional `credential` is a request-memory-only external signed FIT credential (single dict or
+# {view_digest|direction|view_id: credential} map); never stored, never logged, never a server key.
 class PlanPreviewInput(StrictBody):
     bindings:dict[str,Any]=Field(default_factory=dict)
     overrides:dict[str,Any]=Field(default_factory=dict)
     prior_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    credential:dict[str,Any]|None=None
 
 
 class PlanSaveInput(StrictBody):
@@ -701,6 +724,7 @@ class PlanSaveInput(StrictBody):
     overrides:dict[str,Any]=Field(default_factory=dict)
     preview_digest:str=Field(min_length=64,max_length=64)
     prior_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    credential:dict[str,Any]|None=None
 
 
 class PlanConfirmInput(StrictBody):
@@ -709,6 +733,7 @@ class PlanConfirmInput(StrictBody):
     confirmed:bool=Field(default=False,strict=True)
     overrides:dict[str,Any]|None=None
     request_key:str|None=Field(default=None,min_length=1,max_length=128)
+    credential:dict[str,Any]|None=None
 
 
 class PlanRunSubmitInput(StrictBody):
@@ -717,6 +742,7 @@ class PlanRunSubmitInput(StrictBody):
     confirmed:bool=Field(default=False,strict=True)
     request_key:str=Field(min_length=1,max_length=128)
     confirmation_id:str=Field(min_length=1,max_length=128)
+    credential:dict[str,Any]|None=None
 
 
 # R6 06A durable execution engine request models (strict; no authority overrides).
@@ -730,6 +756,7 @@ class PlanDagDispatchInput(StrictBody):
     background:bool=Field(default=False,strict=True)
     facts:dict[str,Any]|None=None
     handler_bindings:dict[str,str]|None=None
+    credential:dict[str,Any]|None=None
 
 
 class PlanDagDirectDispatchInput(StrictBody):
@@ -742,6 +769,7 @@ class PlanDagDirectDispatchInput(StrictBody):
     background:bool=Field(default=False,strict=True)
     facts:dict[str,Any]|None=None
     handler_bindings:dict[str,str]|None=None
+    credential:dict[str,Any]|None=None
 
 
 class RunDagActionInput(StrictBody):
@@ -1309,13 +1337,15 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/plans/preview")
     def plan_compiler_preview(project_id:str,body:PlanPreviewInput):
         return service.plan_compiler_preview(project_id,body.bindings,body.overrides,
-                                             prior_plan_digest=body.prior_plan_digest)
+                                             prior_plan_digest=body.prior_plan_digest,
+                                             credential=body.credential)
 
     @app.post("/api/v1/projects/{project_id}/plans")
     def plan_compiler_save(project_id:str,body:PlanSaveInput):
         return service.plan_compiler_save(project_id,body.bindings,body.overrides,
                                           preview_digest=body.preview_digest,
-                                          prior_plan_digest=body.prior_plan_digest)
+                                          prior_plan_digest=body.prior_plan_digest,
+                                          credential=body.credential)
 
     @app.get("/api/v1/projects/{project_id}/plans")
     def plan_compiler_list(project_id:str,limit:int=50,cursor:str|None=None):
@@ -1329,13 +1359,14 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def plan_compiler_confirm(project_id:str,plan_id:str,body:PlanConfirmInput):
         return service.plan_compiler_confirm(project_id,plan_id,plan_digest=body.plan_digest,
             preflight_digest=body.preflight_digest,confirmed=body.confirmed,
-            overrides=body.overrides,request_key=body.request_key)
+            overrides=body.overrides,request_key=body.request_key,credential=body.credential)
 
     @app.post("/api/v1/projects/{project_id}/plans/{plan_id}/runs",status_code=202)
     def plan_compiler_run_submit(project_id:str,plan_id:str,body:PlanRunSubmitInput):
         return service.plan_compiler_run_submit(project_id,plan_id,plan_digest=body.plan_digest,
             preflight_digest=body.preflight_digest,confirmed=body.confirmed,
-            request_key=body.request_key,confirmation_id=body.confirmation_id)
+            request_key=body.request_key,confirmation_id=body.confirmation_id,
+            credential=body.credential)
 
     # R6 06A durable execution engine routes (explicit dispatch of 05C HOLD intents or
     # direct plan+request_key; CPU engineering only, never auto training/GPU).
@@ -1346,7 +1377,7 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
             preflight_digest=body.preflight_digest,confirmation_id=body.confirmation_id,
             confirmed=body.confirmed,request_key=body.request_key,run_id=run_id,
             execution_mode=body.execution_mode,background=body.background,
-            facts=body.facts,handler_bindings=body.handler_bindings)
+            facts=body.facts,handler_bindings=body.handler_bindings,credential=body.credential)
 
     @app.post("/api/v1/projects/{project_id}/plans/{plan_id}/dispatch",status_code=202)
     def plan_dag_direct_dispatch(project_id:str,plan_id:str,body:PlanDagDirectDispatchInput):
@@ -1354,7 +1385,7 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
             preflight_digest=body.preflight_digest,confirmation_id=body.confirmation_id,
             confirmed=body.confirmed,request_key=body.request_key,
             execution_mode=body.execution_mode,background=body.background,
-            facts=body.facts,handler_bindings=body.handler_bindings)
+            facts=body.facts,handler_bindings=body.handler_bindings,credential=body.credential)
 
     @app.get("/api/v1/projects/{project_id}/plans/{plan_id}/runs")
     def plan_dag_list_runs(project_id:str,plan_id:str,limit:int=50,cursor:str|None=None):
@@ -1400,5 +1431,79 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.get("/api/v1/projects/{project_id}/dag-handoffs/{handoff_id}")
     def dag_handoff_detail(project_id:str,handoff_id:str):
         return service.dag_handoff_detail(project_id,handoff_id)
+
+    # R6 08A independent evaluation & selection (shared by model library and nodes).
+    # Append-only routes; both paths below delegate to the exact same shared service instance.
+    from ..evaluation.independent import (
+        get_independent_evaluation_service as _get_08a_service,
+        capabilities_payload as _cap_08a, scenario_catalog as _scen_08a,
+    )
+    from ..contracts.recipe import FieldError as _FieldError08A
+
+    def _indep_eval_08a(project_id:str):
+        return _get_08a_service(service)
+
+    @app.get("/api/v1/projects/{project_id}/evaluation/capabilities")
+    def independent_eval_capabilities(project_id:str):
+        return _cap_08a(_indep_eval_08a(project_id),project_id)
+
+    @app.post("/api/v1/projects/{project_id}/evaluation/compare")
+    @app.post("/api/v1/projects/{project_id}/models/compare-evaluation")
+    def independent_eval_compare(project_id:str,body:IndependentEvalCompareInput):
+        svc=_indep_eval_08a(project_id)
+        mrefs=body.modelRefs
+        if mrefs is not None and body.model_refs is not None and mrefs!=body.model_refs:
+            raise _FieldError08A("modelRefs","supply only one of modelRefs or model_refs")
+        if mrefs is None:
+            mrefs=body.model_refs
+        protocol=body.protocol
+        dataset=body.dataset
+        benchmark=body.benchmark
+        fixture_comet=body.fixture_comet
+        if body.scenario is not None:
+            catalog={s["id"]:s for s in _scen_08a(project_id)}
+            scen=catalog.get(body.scenario)
+            if scen is None:
+                raise _FieldError08A("scenario","unknown 08A scenario",None,
+                                     code="UNKNOWN_SCENARIO",allowed=sorted(catalog))
+            if mrefs is None:mrefs=scen["model_refs"]
+            if protocol is None:protocol=scen["protocol"]
+            if dataset is None and body.dataset_path is None:dataset=scen["dataset"]
+            if benchmark is None:benchmark=bool(scen["benchmark"])
+            if fixture_comet is None and scen.get("fixture_comet") is not None:
+                fixture_comet=scen["fixture_comet"]
+        if mrefs is None:
+            raise _FieldError08A("modelRefs","modelRefs is required",None,code="MISSING_MODEL_REFS")
+        if protocol is None:
+            raise _FieldError08A("protocol","protocol is required",None,code="MISSING_PROTOCOL")
+        is_fixture_ds=isinstance(dataset,dict) and bool(
+            dataset.get("fixture") or dataset.get("fixture_id")
+            or dataset.get("namespace")=="engineering_fixture")
+        if body.severe_labels is not None and not is_fixture_ds:
+            raise _FieldError08A("severe_labels",
+                "client-supplied semantic labels are only accepted on engineering_fixture datasets; "
+                "application semantic review requires server-side adjudication provenance",
+                None,code="CLIENT_SEMANTIC_LABELS_FORBIDDEN")
+        options={"family_resamples":body.family_resamples,"prefer_throughput":body.prefer_throughput,
+                 "benchmark":bool(benchmark) if benchmark is not None else False}
+        for k,v in (("selection_policy",body.selection_policy),("baseline",body.baseline),
+                    ("dataset",dataset),("dataset_path",body.dataset_path),
+                    ("batch_sizes",body.batch_sizes),("fixture_comet",fixture_comet),
+                    ("severe_labels",body.severe_labels),("fit_lineage",body.fit_lineage)):
+            if v is not None:options[k]=v
+        return svc.evaluate(project_id,model_refs=mrefs,protocol=protocol,
+                            request_key=body.request_key,persist=body.persist,**options)
+
+    @app.get("/api/v1/projects/{project_id}/evaluation/runs")
+    def independent_eval_runs(project_id:str,cursor:str|None=None,limit:int=50):
+        svc=_indep_eval_08a(project_id)
+        if svc.project_validator is not None:svc.project_validator(project_id)
+        return svc.list_runs(project_id,cursor=cursor,limit=limit)
+
+    @app.get("/api/v1/projects/{project_id}/evaluation/runs/{evaluation_id}")
+    def independent_eval_run_detail(project_id:str,evaluation_id:str):
+        svc=_indep_eval_08a(project_id)
+        if svc.project_validator is not None:svc.project_validator(project_id)
+        return svc.get_run(project_id,evaluation_id)
 
     return app

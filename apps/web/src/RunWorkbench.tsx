@@ -1130,7 +1130,7 @@ export function RunPlanPreflightSection({project,disabled=false,client,fetcher}:
     <Card title="05C 正式计划实例化与预检 · compiler_for_service（plans 页正式入口）" size="small">
       <Alert type="info" showIcon
         message="bindings + overrides → PlanRevision + Preflight（CPU 预检，不探测/不驻留 CUDA，不授予训练权限）"
-        description="流程：1) 运行计划预检（纯预览，未写入可信存储，未固定不可确认/运行）→ 2) 点击“固定当前计划版本”（POST /plans 校验 preview_digest 后固定）→ 3) 勾选显式确认（调用 /confirm 由服务端独立签发 confirmation_id 回执）→ 4) 提交计划运行（携带 confirmation_id，服务端复核有效确认与 live FIT/环境）。可从下方读取本项目真实模板/模型/环境引用填入草稿（只读列表，不触发探针），或直接编辑 bindings JSON（acceptance 推荐传 {protocol_digest, role} 引用服务端已存评价协议，避免完整 specification 经浏览器浮点序列化后摘要漂移）。切换项目会自动清空草稿与确认状态；05C 提交仅登记 HOLD 运行意向，不启动 GPU、不自动训练（runnable=false、training_authorized=false、autostart=false）。"/>
+        description="流程：1) 运行计划预检（纯预览，未写入可信存储，未固定不可确认/运行）→ 2) 点击“固定当前计划版本”（POST /plans 校验 preview_digest 后固定）→ 3) 勾选显式确认（调用 /confirm 由服务端独立签发 confirmation_id 回执）→ 4) 提交计划运行（登记 202 HOLD 运行意向，不自动执行）→ 5) 点击“显式派发 06A 运行（CPU 工程）”进入显式 dispatch（仅 allowlisted CPU 工程 handler）。训练类计划若服务端已配置 FIT HMAC 准入，请在子面板“FIT 外部准入凭证”输入已签名凭证（或按 zh-my/my-zh 或 ViewRef digest 索引的凭证映射）：凭证仅在页面内存中用于各阶段实时复核，不写入计划/预检/确认/运行意向/日志/浏览器存储，刷新、中止、销毁或切换项目后自动清除并须重新提供；服务端密钥永不下发。切换项目会自动清空草稿、内存凭证与确认状态；training_authorized=false、autostart=false。"/>
       <div style={{marginTop:8}}>
         <Space wrap style={{marginBottom:8}}>
           <Button size="small" loading={assetLoading} disabled={disabled} onClick={()=>void loadAssets()}

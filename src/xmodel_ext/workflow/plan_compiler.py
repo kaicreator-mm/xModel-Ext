@@ -396,6 +396,34 @@ def _call_fit_verifier(verifier, project_id, view_dict, credential):
     return verifier(project_id, view_dict)
 
 
+def _resolve_view_fit_credential(view_ref, credential):
+    """Resolve a request-scoped FIT credential for one view (memory-only).
+
+    Accepts a single signed HMAC credential dict or a selector map keyed by exact
+    ViewRef digest (strongest), direction (e.g. ``"zh-my"``) or view id. Never
+    returns another view's entry as a fallback: a missing/ambiguous entry returns
+    None (registry then fails closed with FIT_CREDENTIAL_MISSING), and a wrong or
+    cross-view/cross-project credential is rejected by registry expected bindings.
+    Never embeds credential values in exceptions or logs.
+    """
+    if credential is None or not isinstance(credential, Mapping):
+        return None
+    if "signature" in credential or ("version_id" in credential and "key_id" in credential):
+        return dict(credential)
+    if not isinstance(view_ref, Mapping):
+        return None
+    selectors = []
+    for field in ("digest", "direction", "id"):
+        key = view_ref.get(field)
+        if isinstance(key, str) and key and key not in selectors:
+            selectors.append(key)
+    for key in selectors:
+        if key in credential:
+            found = credential[key]
+            return dict(found) if isinstance(found, Mapping) else None
+    return None
+
+
 class PlanRevisionConflict(ContractError):
     """Raised when a plan identity/revision is appended with different content."""
 
@@ -4730,7 +4758,8 @@ def _live_revalidate(project_id, plan, pf, *, now, loaders=None, fit_admission_v
         else:
             for v in fit_views:
                 try:
-                    adm = _coerce_admission(_call_fit_verifier(fit_admission_verifier, project_id, v.to_dict(), credential_for_fit))
+                    eff_cred = credential if credential_for_fit is None else credential_for_fit
+                    adm = _coerce_admission(_call_fit_verifier(fit_admission_verifier, project_id, v.to_dict(), eff_cred))
                     if not (adm.admitted and adm.data_admission == "ADMITTED" and v.digest in adm.view_digests):
                         reasons.append("FIT_ADMISSION_REJECTED")
                 except Exception:
@@ -5400,7 +5429,10 @@ def compiler_for_service(service, *, store=None, credential=None, clock=None) ->
         return pd.to_dict()
 
     def verify_fit(project_id, view_ref, credential=None):
-        opts = {"credential": credential} if credential is not None else {}
+        # Request-scoped credential (single signed dict or per-view selector map);
+        # resolved in memory for this exact view and never stored on service/store.
+        resolved = _resolve_view_fit_credential(view_ref, credential)
+        opts = {"credential": resolved} if resolved is not None else {}
         return service.multilingual_admission(project_id, view_ref, **opts)
 
     ldrs = {

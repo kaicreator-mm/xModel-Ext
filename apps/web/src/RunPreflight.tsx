@@ -6,10 +6,19 @@
  *   never contacts a model runtime or GPU from the browser, and never treats a
  *   preview/preflight as training authorization (`training_authorized=false`,
  *   `runnable=false`, `autostart=false` are enforced by parsers).
+ * - FIT credential handling is strictly memory-only: an externally signed credential
+ *   (or per-view selector map) lives ONLY in `RunPreflightState.fitCredential` in the
+ *   current page memory and is sent per request as top-level `credential`. It is NEVER
+ *   written to plan/bindings/overrides/preflight/confirmation/run-intent payloads, logs,
+ *   details, copy text, localStorage/sessionStorage or URLs; server HMAC keys never enter
+ *   the browser. Explicit clear, Abort (external signal or `abort()`), `dispose()` and
+ *   project switch wipe it; page refresh naturally requires re-entry.
  * - Follows L2 routes:
- *     POST /api/v1/projects/{pid}/plans/preview   body: {bindings, overrides}
- *     POST /api/v1/projects/{pid}/plans           body: {bindings, overrides, preview_digest?}
- *     POST /api/v1/projects/{pid}/plans/{id}/runs body: {plan_digest, preflight_digest, confirmed, request_key}
+ *     POST /api/v1/projects/{pid}/plans/preview   body: {bindings, overrides, credential?}
+ *     POST /api/v1/projects/{pid}/plans           body: {bindings, overrides, preview_digest?, credential?}
+ *     POST /api/v1/projects/{pid}/plans/{id}/confirm body: {plan_digest, preflight_digest, confirmed, credential?}
+ *     POST /api/v1/projects/{pid}/plans/{id}/runs body: {plan_digest, preflight_digest, confirmed, request_key, confirmation_id, credential?}
+ *     POST /api/v1/projects/{pid}/plans/{id}/runs/{rid}/dispatch body: {confirmed, credential?} (explicit CPU engineering)
  * - Any edit to taskType / bindings / overrides after preflight immediately invalidates
  *   local `confirmed` and `requestKey` and marks preflight stale via signature mismatch
  *   (including `seed` edits where `seed=0` is preserved). Server rejection with stale /
@@ -85,6 +94,9 @@ export const BLOCKER_LABELS: Record<string, string> = {
   ENVIRONMENT_REQUIRED: "训练类计划必须绑定训练环境",
   FIT_ADMISSION_REQUIRED: "训练视图缺少 FIT 准入回执（Admission）",
   FIT_ADMISSION_REJECTED: "FIT 准入复核未通过",
+  FIT_CREDENTIAL_MISSING: "缺少外部已签名 FIT 准入凭证（请提供内存凭证后重新预检）",
+  FIT_ADMISSION_UNVERIFIED: "FIT 准入未经过服务端在线复核",
+  FIT_ADMISSION_CHECK_FAILED: "FIT 准入在线复核失败（fail-closed）",
   FIT_VIEW_REQUIRED: "训练计划至少需要绑定 FIT 角色视图",
   FIT_ROLE_REQUIRED: "训练输入必须使用 FIT 角色视图，受保护视图禁止训练",
   VIEW_REQUIRED: "按计划类型须绑定数据视图",
@@ -111,6 +123,7 @@ export const RUN_PREFLIGHT_BUTTONS = {
   preview: "运行计划预检",
   save: "固定当前计划版本",
   submit: "提交计划运行（显式确认）",
+  dispatch: "显式派发 06A 运行（CPU 工程）",
 } as const;
 
 const PLAN_STATES = new Set(["DRAFT", "BLOCKED", "READY", "FIXED"]);
@@ -177,6 +190,131 @@ export function formatValue(v: unknown): string {
 
 export function shortDigest(d: unknown): string {
   return typeof d === "string" && d.length >= 12 ? d.slice(0, 12) + "…" : (typeof d === "string" && d ? d : "—");
+}
+
+// ---------------------------------------------------------------------------
+// Memory-only FIT credential helpers (never persist, never echo secret material)
+// ---------------------------------------------------------------------------
+
+export interface FitCredentialSummary {
+  mode: "single" | "map";
+  count: number;
+  /** Non-secret selector labels only (short digest prefixes / directions). Never values or signatures. */
+  labels: string[];
+}
+
+export function isSingleFitCredential(v: unknown): v is Dict {
+  return isObj(v) && ("signature" in v || ("version_id" in v && "key_id" in v));
+}
+
+/** Non-secret status projection for badges only. Never returns signature or credential body. */
+export function summarizeFitCredential(credential: Dict | null | undefined): FitCredentialSummary | null {
+  if (!isObj(credential)) return null;
+  if (isSingleFitCredential(credential)) {
+    return {mode: "single", count: 1, labels: ["单个凭证对象"]};
+  }
+  const keys = Object.keys(credential).sort();
+  return {
+    mode: "map",
+    count: keys.length,
+    labels: keys.map(k => (isHex64(k) ? shortDigest(k) : k)).slice(0, 8),
+  };
+}
+
+export type FitCredentialParseResult =
+  | {ok: true; credential: Dict; summary: FitCredentialSummary}
+  | {ok: false; error: string};
+
+/**
+ * Parse user-supplied FIT credential JSON. Error strings are 100% static — they NEVER
+ * embed JSON.parse exception messages (engines include input snippets) or field values.
+ */
+export function parseFitCredentialInput(text: string): FitCredentialParseResult {
+  const trimmed = typeof text === "string" ? text.trim() : "";
+  if (!trimmed) {
+    return {ok: false, error: "FIT 凭证 JSON 不能为空（如需移除已提供凭证请点击清除按钮）"};
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return {ok: false, error: "FIT 凭证 JSON 语法错误：请输入合法 JSON 对象（输入内容不回显）"};
+  }
+  if (!isObj(parsed)) {
+    return {ok: false, error: "FIT 凭证必须是 JSON 对象（单个已签名凭证或 {视图摘要/方向/id: 凭证} 映射）"};
+  }
+  if (containsNonFinite(parsed)) {
+    return {ok: false, error: "FIT 凭证包含非有限数值，已拒绝"};
+  }
+  const summary = summarizeFitCredential(parsed);
+  if (!summary) return {ok: false, error: "FIT 凭证格式无效"};
+  if (summary.mode === "map") {
+    if (summary.count < 1) return {ok: false, error: "FIT 凭证映射不能为空对象"};
+    for (const v of Object.values(parsed)) {
+      if (!isObj(v)) {
+        return {ok: false, error: "FIT 凭证映射的每个值都必须是已签名的凭证 JSON 对象（输入内容不回显）"};
+      }
+    }
+  }
+  return {ok: true, credential: parsed, summary};
+}
+
+/** Defense-in-depth scrubber for error text (signature JSON pairs / key=value tokens). */
+export function redactCredentialSecrets(text: string): string {
+  return text
+    .replace(/"?signature"?\s*:\s*"[^"]*"/gi, '"signature":"***REDACTED***"')
+    .replace(/\b(signature|hmac_key)\s*[=:]\s*["']?[^\s,;}"']+["']?/gi, "$1=***REDACTED***");
+}
+
+export const CPU_ENGINEERING_HANDLER_ALLOWLIST = [
+  "engineering.pass", "engineering.merge", "engineering.cpu_scripted",
+] as const;
+
+export type DispatchOptionsInput =
+  {facts?: Dict; handler_bindings?: Record<string, string>};
+
+export type ParseDispatchOptionsResult =
+  | ({ok: true} & DispatchOptionsInput)
+  | {ok: false; error: string};
+
+/** Parse optional explicit-dispatch CPU options JSON (memory-only; static errors never echo input). */
+export function parseDispatchOptionsJson(text: string): ParseDispatchOptionsResult {
+  const trimmed = (text ?? "").trim();
+  if (!trimmed) return {ok: true};
+  let raw: unknown;
+  try {
+    raw = JSON.parse(trimmed);
+  } catch {
+    return {ok: false, error: "派发选项 JSON 语法错误（输入内容不回显）"};
+  }
+  if (!isObj(raw)) return {ok: false, error: "派发选项必须是 JSON 对象（仅允许 facts 与 handler_bindings）"};
+  for (const k of Object.keys(raw)) {
+    if (k !== "facts" && k !== "handler_bindings") {
+      return {ok: false, error: "派发选项仅允许 facts 与 handler_bindings 两个字段（拒绝未知字段）"};
+    }
+  }
+  const out: DispatchOptionsInput = {};
+  if (raw["facts"] !== undefined) {
+    if (!isObj(raw["facts"]) || containsNonFinite(raw["facts"])) {
+      return {ok: false, error: "facts 必须是有限数值 JSON 对象"};
+    }
+    out.facts = raw["facts"] as Dict;
+  }
+  if (raw["handler_bindings"] !== undefined) {
+    if (!isObj(raw["handler_bindings"])) {
+      return {ok: false, error: "handler_bindings 必须是 {task_id或capability: CPU工程handler} 映射"};
+    }
+    const allowed = new Set<string>(CPU_ENGINEERING_HANDLER_ALLOWLIST);
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw["handler_bindings"] as Dict)) {
+      if (!k.trim() || typeof v !== "string" || !allowed.has(v)) {
+        return {ok: false, error: `handler_bindings 值仅允许 CPU 工程白名单 handler（${CPU_ENGINEERING_HANDLER_ALLOWLIST.join(", ")}）`};
+      }
+      clean[k] = v;
+    }
+    out.handler_bindings = clean;
+  }
+  return {ok: true, ...out};
 }
 
 // ---------------------------------------------------------------------------
@@ -567,24 +705,28 @@ export interface RunPreflightState {
   preflightSignature: string | null;
   confirmed: boolean;
   requestKey: string | null;
-  busy: "preview" | "save" | "confirm" | "submit" | null;
+  busy: "preview" | "save" | "confirm" | "submit" | "dispatch" | null;
   error: string | null;
   fieldErrors: PreflightFieldError[];
   notice: string | null;
   lastRunId: string | null;
+  lastDispatch: {runId: string; state: string; replayed: boolean} | null;
+  /** Memory-only externally signed FIT credential (single dict or selector map). Never persisted/rendered. */
+  fitCredential: Dict | null;
   epoch: number;
 }
 
 export function runPreflightInitialState(
   projectId: string,
-  init?: {taskType?: PlanTaskType; bindings?: Dict; overrides?: Dict},
+  init?: {taskType?: PlanTaskType; bindings?: Dict; overrides?: Dict; credential?: Dict | null},
 ): RunPreflightState {
   return {
     projectId, taskType: init?.taskType ?? "fine_tuning",
     bindings: {...(init?.bindings ?? {})}, overrides: {...(init?.overrides ?? {})},
     plan: null, preflight: null, confirmation: null, preflightSignature: null,
     confirmed: false, requestKey: null, busy: null, error: null, fieldErrors: [],
-    notice: null, lastRunId: null, epoch: 0,
+    notice: null, lastRunId: null, lastDispatch: null,
+    fitCredential: init?.credential ? {...init.credential} : null, epoch: 0,
   };
 }
 
@@ -631,6 +773,13 @@ export function runSubmitGate(state: RunPreflightState): GateResult {
     return {ok: false, reason: "缺少绑定当前预检的 request_key，请重新预检"};
   }
   return {ok: true, reason: null};
+}
+
+/** Explicit 06A dispatch gate: requires prior HOLD submit (`lastRunId`) and valid confirmation. */
+export function dispatchGate(state: RunPreflightState): GateResult {
+  if (state.busy !== null) return {ok: false, reason: "请求进行中，请稍候"};
+  if (!state.lastRunId) return {ok: false, reason: "尚无 HOLD 运行意向 run_id：请先提交计划运行（HOLD）后再显式派发"};
+  return runSubmitGate(state);
 }
 
 export function blockerLabel(code: string): string {
@@ -903,6 +1052,11 @@ export type RunPreflightAction =
   | {type: "submit/start"}
   | {type: "submit/success"; runId: string | null; epoch: number}
   | {type: "submit/failure"; message: string; reasons: string[]; invalidateConfirmation: boolean; epoch: number}
+  | {type: "dispatch/start"}
+  | {type: "dispatch/success"; dispatch: {runId: string; state: string; replayed: boolean}; epoch: number}
+  | {type: "dispatch/failure"; message: string; invalidateConfirmation: boolean; epoch: number}
+  | {type: "credential/set"; credential: Dict; notice?: string}
+  | {type: "credential/clear"; message?: string}
   | {type: "notice/set"; message: string | null}
   | {type: "reset/project"; projectId: string};
 
@@ -1006,6 +1160,42 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
           notice: PREFLIGHT_INVALIDATED_NOTICE,
         } : {}),
       };
+    case "dispatch/start":
+      return {...state, busy: "dispatch", error: null};
+    case "dispatch/success":
+      if (action.epoch !== state.epoch) return state;
+      return {
+        ...state, busy: null, lastDispatch: action.dispatch, error: null,
+        notice: `已显式派发 06A 运行（CPU 工程）：run_id=${action.dispatch.runId}，state=${action.dispatch.state}，replayed=${String(action.dispatch.replayed)}。training_authorized=false。`,
+      };
+    case "dispatch/failure":
+      if (action.epoch !== state.epoch) return state;
+      return {
+        ...state, busy: null, error: action.message,
+        ...(action.invalidateConfirmation ? {
+          confirmed: false, confirmation: null, requestKey: null,
+          notice: PREFLIGHT_INVALIDATED_NOTICE,
+        } : {notice: "显式派发未通过服务端实时准入复核（未启动训练/GPU，凭证不落盘）。"}),
+      };
+    case "credential/set":
+      // Setting/changing credential never persists it; invalidates prior confirmation
+      // because live preflight/confirmation re-checks must bind the new credential.
+      return {
+        ...state,
+        fitCredential: {...action.credential},
+        confirmed: false, confirmation: null,
+        busy: null, error: null, fieldErrors: [],
+        epoch: state.epoch + 1,
+        notice: action.notice ?? "FIT 凭证已存入当前页面内存（不写入计划/存储/日志）：请重新显式确认后提交；刷新、中止或切换项目即失效。",
+      };
+    case "credential/clear":
+      return {
+        ...state,
+        fitCredential: null, confirmed: false, confirmation: null,
+        busy: null, error: null, fieldErrors: [],
+        epoch: state.epoch + 1,
+        notice: action.message ?? "已清除内存中的 FIT 凭证；后续需要 FIT 准入的阶段须重新提供凭证。",
+      };
     case "notice/set":
       return {...state, notice: action.message};
     case "reset/project":
@@ -1021,17 +1211,21 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
 
 export type RunPreflightClient = {
   previewPlan(
-    projectId: string, input: {bindings: Dict; overrides: Dict},
+    projectId: string, input: {bindings: Dict; overrides: Dict; credential?: Dict},
     opts?: {signal?: AbortSignal},
   ): Promise<PlanPreviewPayload>;
   savePlan?(
-    projectId: string, input: {bindings: Dict; overrides: Dict; preview_digest?: string},
+    projectId: string, input: {
+      bindings: Dict; overrides: Dict; preview_digest?: string;
+      prior_plan_digest?: string | null; credential?: Dict;
+    },
     opts?: {signal?: AbortSignal},
   ): Promise<Dict>;
   confirmPlan?(
     projectId: string, planId: string,
     input: {
       plan_digest: string; preflight_digest: string; confirmed: boolean; request_key?: string;
+      credential?: Dict;
     },
     opts?: {signal?: AbortSignal},
   ): Promise<PlanConfirmationData>;
@@ -1039,10 +1233,18 @@ export type RunPreflightClient = {
     projectId: string, planId: string,
     input: {
       plan_digest: string; preflight_digest: string; confirmed: boolean; request_key: string;
-      confirmation_id?: string;
+      confirmation_id?: string; credential?: Dict;
     },
     opts?: {signal?: AbortSignal},
   ): Promise<{runId: string | null; raw: Dict}>;
+  dispatchRun?(
+    projectId: string, planId: string, runId: string,
+    input: {
+      confirmed: boolean; credential?: Dict; background?: boolean;
+      facts?: Dict; handler_bindings?: Record<string, string>;
+    },
+    opts?: {signal?: AbortSignal},
+  ): Promise<{runId: string | null; state: string | null; replayed: boolean; raw: Dict}>;
 };
 
 export class RunPreflightHttpError extends Error {
@@ -1101,10 +1303,10 @@ export function createRunPreflightClient(
       const detailObj = isObj(root["detail"]) ? root["detail"] as Dict : null;
       const fieldErrors = fieldErrorsFromUnknown(root["field_errors"] ?? detailObj?.["field_errors"] ?? root["detail"]);
       const reasons = extractServerReasons(detailObj ?? root);
-      const detailText = typeof root["detail"] === "string" ? root["detail"]
+      const detailText = redactCredentialSecrets(typeof root["detail"] === "string" ? root["detail"]
         : fieldErrors.length ? fieldErrors.map(f => `${f.field}: ${f.reason}`).join("；")
         : reasons.length ? reasons.join("、")
-        : `HTTP ${response.status}`;
+        : `HTTP ${response.status}`);
       throw new RunPreflightHttpError(`HTTP ${response.status}：${detailText}`, response.status, {
         fieldErrors, reasons, body,
       });
@@ -1118,7 +1320,10 @@ export function createRunPreflightClient(
     async previewPlan(projectId, input, opts) {
       const body = await request(`/projects/${enc(projectId)}/plans/preview`, {
         method: "POST",
-        body: JSON.stringify({bindings: input.bindings, overrides: input.overrides}),
+        body: JSON.stringify({
+          bindings: input.bindings, overrides: input.overrides,
+          ...(input.credential ? {credential: input.credential} : {}),
+        }),
         signal: opts?.signal,
       });
       try {
@@ -1133,7 +1338,15 @@ export function createRunPreflightClient(
 
     async savePlan(projectId, input, opts) {
       const body = await request(`/projects/${enc(projectId)}/plans`, {
-        method: "POST", body: JSON.stringify(input), signal: opts?.signal,
+        method: "POST",
+        body: JSON.stringify({
+          bindings: input.bindings, overrides: input.overrides,
+          ...(input.preview_digest !== undefined ? {preview_digest: input.preview_digest} : {}),
+          ...(input.prior_plan_digest !== undefined && input.prior_plan_digest !== null
+            ? {prior_plan_digest: input.prior_plan_digest} : {}),
+          ...(input.credential ? {credential: input.credential} : {}),
+        }),
+        signal: opts?.signal,
       });
       if (!isObj(body)) throw new RunPreflightParseError("POST plans 响应必须为对象");
       return body;
@@ -1146,6 +1359,7 @@ export function createRunPreflightClient(
           plan_digest: input.plan_digest, preflight_digest: input.preflight_digest,
           confirmed: input.confirmed,
           ...(input.request_key ? {request_key: input.request_key} : {}),
+          ...(input.credential ? {credential: input.credential} : {}),
         }),
         signal: opts?.signal,
       });
@@ -1175,7 +1389,14 @@ export function createRunPreflightClient(
 
     async submitRun(projectId, planId, input, opts) {
       const body = await request(`/projects/${enc(projectId)}/plans/${enc(planId)}/runs`, {
-        method: "POST", body: JSON.stringify(input), signal: opts?.signal,
+        method: "POST",
+        body: JSON.stringify({
+          plan_digest: input.plan_digest, preflight_digest: input.preflight_digest,
+          confirmed: input.confirmed, request_key: input.request_key,
+          ...(input.confirmation_id ? {confirmation_id: input.confirmation_id} : {}),
+          ...(input.credential ? {credential: input.credential} : {}),
+        }),
+        signal: opts?.signal,
       });
       const raw = isObj(body) ? body : {};
       const runObj = isObj(raw["run"]) ? raw["run"] as Dict : null;
@@ -1183,6 +1404,32 @@ export function createRunPreflightClient(
         : typeof raw["id"] === "string" ? raw["id"]
         : runObj && typeof runObj["id"] === "string" ? runObj["id"] as string : null;
       return {runId, raw};
+    },
+
+    async dispatchRun(projectId, planId, runId, input, opts) {
+      const body = await request(
+        `/projects/${enc(projectId)}/plans/${enc(planId)}/runs/${enc(runId)}/dispatch`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            confirmed: input.confirmed === true,
+            ...(input.background !== undefined ? {background: input.background === true} : {}),
+            ...(input.facts !== undefined && input.facts !== null ? {facts: input.facts} : {}),
+            ...(input.handler_bindings ? {handler_bindings: input.handler_bindings} : {}),
+            ...(input.credential ? {credential: input.credential} : {}),
+          }),
+          signal: opts?.signal,
+        },
+      );
+      const raw = isObj(body) ? body : {};
+      const outRunId = typeof raw["run_id"] === "string" ? raw["run_id"]
+        : typeof raw["id"] === "string" ? raw["id"] : null;
+      return {
+        runId: outRunId,
+        state: typeof raw["state"] === "string" ? raw["state"] : null,
+        replayed: raw["replayed"] === true,
+        raw,
+      };
     },
   };
 }
@@ -1200,6 +1447,14 @@ export interface RunPreflightActions {
   editTaskType(taskType: PlanTaskType): void;
   applyOverridesJson(text: string): boolean;
   submit(opts?: {signal?: AbortSignal}): Promise<boolean>;
+  /** Explicit 06A dispatch of the submitted HOLD intent (CPU engineering, with memory credential). */
+  dispatch?(opts?: {signal?: AbortSignal; facts?: Dict; handler_bindings?: Record<string, string>}): Promise<boolean>;
+  /** Memory-only credential actions (implemented by createRunPreflightController). */
+  setCredentialJson?(text: string): boolean;
+  setCredential?(credential: Dict): boolean;
+  clearCredential?(message?: string): void;
+  /** Abort all in-flight requests AND wipe the in-memory credential. */
+  abort?(): void;
   dispose(): void;
 }
 
@@ -1218,27 +1473,51 @@ export function createRunPreflightController(options: CreateRunPreflightControll
   let acPreview: AbortController | null = null;
   let acSubmit: AbortController | null = null;
   let acConfirm: AbortController | null = null;
+  let acDispatch: AbortController | null = null;
   let confirmSeq = 0;
 
   const makeKey = (): string => requestKeyFactory ? requestKeyFactory() : defaultRequestKey();
 
+  function abortAllInFlight(): void {
+    seq += 1;
+    confirmSeq += 1;
+    acPreview?.abort();
+    acSubmit?.abort();
+    acConfirm?.abort();
+    acDispatch?.abort();
+    acPreview = null;
+    acSubmit = null;
+    acConfirm = null;
+    acDispatch = null;
+  }
+
+  function clearMemoryCredential(message?: string): void {
+    abortAllInFlight();
+    dispatch({type: "credential/clear", ...(message ? {message} : {})});
+  }
+
   function linkExternalSignal(ac: AbortController, external?: AbortSignal): () => void {
     if (!external) return () => {};
-    const onAbort = () => ac.abort();
-    if (external.aborted) ac.abort();
+    const onAbort = () => {
+      ac.abort();
+      // External AbortSignal cancellation also wipes memory credential (never kept for reuse).
+      clearMemoryCredential("外部中止信号触发（Abort）：已中止请求并清除内存中的 FIT 凭证，请重新提供");
+    };
+    if (external.aborted) onAbort();
     else external.addEventListener("abort", onAbort, {once: true});
     return () => external.removeEventListener("abort", onAbort);
   }
 
   function errInfo(err: unknown): {message: string; fieldErrors: PreflightFieldError[]; reasons: string[]} {
     if (err instanceof RunPreflightHttpError) {
-      return {message: err.message, fieldErrors: err.fieldErrors, reasons: err.reasons};
+      return {message: redactCredentialSecrets(err.message), fieldErrors: err.fieldErrors, reasons: err.reasons};
     }
     if (err instanceof Error) {
       const code = (err as Error & {code?: string}).code;
-      return {message: code ? `${code}: ${err.message}` : err.message, fieldErrors: [], reasons: code ? [code] : []};
+      const safeMsg = redactCredentialSecrets(err.message);
+      return {message: code ? `${code}: ${safeMsg}` : safeMsg, fieldErrors: [], reasons: code ? [code] : []};
     }
-    return {message: String(err ?? "未知错误"), fieldErrors: [], reasons: []};
+    return {message: "请求失败（详情已隐藏以防泄露敏感输入）", fieldErrors: [], reasons: []};
   }
 
   async function runConfirm(opts?: {signal?: AbortSignal}): Promise<boolean> {
@@ -1272,6 +1551,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
         preflight_digest: state.preflight.preflight_digest,
         confirmed: true,
         request_key: makeKey(),
+        ...(getState().fitCredential ? {credential: getState().fitCredential!} : {}),
       }, {signal: ac.signal});
       if (disposed || ac.signal.aborted || myConfirmSeq !== confirmSeq || getState().epoch !== epoch) return false;
       if (!confirmationMatches(state.plan, state.preflight, conf)) {
@@ -1324,7 +1604,9 @@ export function createRunPreflightController(options: CreateRunPreflightControll
       const uiSignature = planInputSignature(projectId, state.taskType, state.bindings, state.overrides);
       dispatch({type: "preview/start"});
       try {
-        const payload = await client.previewPlan(projectId, built.input, {signal: ac.signal});
+        const currentCred = getState().fitCredential;
+        const previewInput = {...built.input, ...(currentCred ? {credential: currentCred} : {})};
+        const payload = await client.previewPlan(projectId, previewInput, {signal: ac.signal});
         if (disposed || ac.signal.aborted || mySeq !== seq || getState().epoch !== epoch) return false;
         dispatch({
           type: "preview/success", payload,
@@ -1356,9 +1638,11 @@ export function createRunPreflightController(options: CreateRunPreflightControll
       }
       try {
         const pid = options.project ?? state.projectId;
+        const currentCred = getState().fitCredential;
         const res = await client.savePlan(pid, {
           ...built.input,
           ...(state.plan?.plan_digest ? {preview_digest: state.plan.plan_digest} : {}),
+          ...(currentCred ? {credential: currentCred} : {}),
         }, {signal: opts?.signal});
         if (disposed) return false;
         const savedPlanRaw = res["plan"] ?? res["plan_revision"] ?? res;
@@ -1465,6 +1749,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
           confirmed: true,
           request_key: state.requestKey,
           ...(state.confirmation?.confirmation_id ? {confirmation_id: state.confirmation.confirmation_id} : {}),
+          ...(getState().fitCredential ? {credential: getState().fitCredential!} : {}),
         };
         const res = await client.submitRun(projectId, state.plan.plan_id, input, {signal: ac.signal});
         if (disposed || ac.signal.aborted || getState().epoch !== epoch) return false;
@@ -1484,16 +1769,102 @@ export function createRunPreflightController(options: CreateRunPreflightControll
       }
     },
 
+    async dispatch(opts) {
+      const state = getState();
+      const gate = dispatchGate(state);
+      const hasClient = typeof client.dispatchRun === "function";
+      if (disposed) return false;
+      if (!hasClient || !gate.ok || !state.plan || !state.lastRunId) {
+        dispatch({
+          type: "dispatch/failure",
+          message: !hasClient ? "未配置 dispatchRun client 方法" : (gate.reason ?? "派发门禁未通过"),
+          invalidateConfirmation: false, epoch: state.epoch,
+        });
+        return false;
+      }
+      const projectId = options.project ?? state.projectId;
+      const planId = state.plan.plan_id;
+      const holdRunId = state.lastRunId;
+      const epoch = state.epoch;
+      acDispatch?.abort();
+      const ac = new AbortController();
+      acDispatch = ac;
+      const unlink = linkExternalSignal(ac, opts?.signal);
+      dispatch({type: "dispatch/start"});
+      try {
+        const res = await client.dispatchRun!(projectId, planId, holdRunId, {
+          confirmed: true, background: true,
+          ...(opts?.facts !== undefined ? {facts: opts.facts} : {}),
+          ...(opts?.handler_bindings !== undefined ? {handler_bindings: opts.handler_bindings} : {}),
+          ...(getState().fitCredential ? {credential: getState().fitCredential!} : {}),
+        }, {signal: ac.signal});
+        if (disposed || ac.signal.aborted || getState().epoch !== epoch) return false;
+        dispatch({
+          type: "dispatch/success", epoch,
+          dispatch: {runId: res.runId ?? holdRunId, state: res.state ?? "QUEUED", replayed: res.replayed},
+        });
+        return true;
+      } catch (err) {
+        if (disposed || ac.signal.aborted || getState().epoch !== epoch) return false;
+        const info = errInfo(err);
+        dispatch({
+          type: "dispatch/failure", message: info.message,
+          invalidateConfirmation: reasonsRequireRecompute(info.reasons), epoch,
+        });
+        return false;
+      } finally {
+        unlink();
+        if (acDispatch === ac) acDispatch = null;
+      }
+    },
+
+    setCredentialJson(text: string): boolean {
+      if (disposed) return false;
+      const parsed = parseFitCredentialInput(text);
+      if (!parsed.ok) {
+        dispatch({type: "notice/set", message: parsed.error});
+        return false;
+      }
+      abortAllInFlight();
+      dispatch({type: "credential/set", credential: parsed.credential});
+      return true;
+    },
+
+    setCredential(credential: Dict): boolean {
+      if (disposed || !isObj(credential)) return false;
+      let text: string;
+      try {
+        text = JSON.stringify(credential);
+      } catch {
+        dispatch({type: "notice/set", message: "FIT 凭证无法序列化为 JSON（未应用）"});
+        return false;
+      }
+      const parsed = parseFitCredentialInput(text);
+      if (!parsed.ok) {
+        dispatch({type: "notice/set", message: parsed.error});
+        return false;
+      }
+      abortAllInFlight();
+      dispatch({type: "credential/set", credential: parsed.credential});
+      return true;
+    },
+
+    clearCredential(message?: string): void {
+      if (disposed) return;
+      clearMemoryCredential(message);
+    },
+
+    abort(): void {
+      if (disposed) return;
+      clearMemoryCredential("已中止（Abort）全部进行中请求并清除内存中的 FIT 凭证；后续操作须重新提供凭证");
+    },
+
     dispose() {
       if (disposed) return;
       disposed = true;
-      confirmSeq += 1;
-      acPreview?.abort();
-      acSubmit?.abort();
-      acConfirm?.abort();
-      acPreview = null;
-      acSubmit = null;
-      acConfirm = null;
+      abortAllInFlight();
+      // Wipe controller/reducer-held credential on dispose even though disposed=true.
+      dispatch({type: "credential/clear", message: "控制器已销毁：内存中的 FIT 凭证已清除"});
     },
   };
 }
@@ -1515,14 +1886,32 @@ function BoolTag({ok, yes, no}: {ok: boolean; yes: string; no: string}) {
 export function RunPreflightView({state, actions, disabled = false}: RunPreflightViewProps): ReactNode {
   const [jsonText, setJsonText] = useState(() => JSON.stringify(state.overrides, null, 2));
   const [jsonError, setJsonError] = useState<string | null>(null);
+  const [credText, setCredText] = useState("");
+  const [credInputError, setCredInputError] = useState<string | null>(null);
+  const [dispatchOptText, setDispatchOptText] = useState("");
+  const [dispatchOptError, setDispatchOptError] = useState<string | null>(null);
+  const [appliedDispatchOpts, setAppliedDispatchOpts] = useState<DispatchOptionsInput | null>(null);
+  // Synchronous project-switch wipe of the DOM-bound draft state (credential never survives project switch).
+  const [credDraftProject, setCredDraftProject] = useState(state.projectId);
+  if (credDraftProject !== state.projectId) {
+    setCredDraftProject(state.projectId);
+    setCredText("");
+    setCredInputError(null);
+    setDispatchOptText("");
+    setDispatchOptError(null);
+    setAppliedDispatchOpts(null);
+  }
 
   const busy = state.busy !== null;
   const locked = disabled || busy;
   const current = isPreflightCurrent(state);
   const confirmGate = preflightConfirmGate(state);
   const submitGate = runSubmitGate(state);
+  const dispatchGateResult = dispatchGate(state);
   const pf = state.preflight;
   const plan = state.plan;
+  // Non-secret summary ONLY; state.fitCredential itself is never rendered or stringified.
+  const credSummary = summarizeFitCredential(state.fitCredential ?? null);
 
   const bRows = bindingReportRows(pf);
   const pRows = parameterPreviewRows(pf);
@@ -1710,18 +2099,102 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
         </Descriptions>
       </Card>
 
+      <Card size="small" title="FIT 外部准入凭证（仅内存 · 不落盘 · 不入日志/详情/复制内容）" data-testid="fit-credential-card">
+        <Space direction="vertical" size={8} style={{width: "100%"}}>
+          <Space wrap size={8}>
+            {credSummary ? (
+              <Tag color="green" data-testid="fit-credential-status">已提供 FIT 凭证（仅当前页面内存）</Tag>
+            ) : (
+              <Tag color="orange" data-testid="fit-credential-status">未提供 FIT 凭证（内存为空）</Tag>
+            )}
+            <Tag data-testid="fit-credential-lifecycle-hint">刷新 / 中止 Abort / 销毁 dispose / 切换项目后须重新提供</Tag>
+          </Space>
+          <Alert
+            type="info" showIcon
+            message="外部已签名 FIT 凭证安全边界"
+            description="凭证仅在当前页面内存中用于 preview → save → confirm → HOLD 提交 → 显式 dispatch 的实时准入复核；绝不写入 Plan/Preflight/Confirmation/运行意向、事件、日志、摘要或浏览器 localStorage/sessionStorage。服务端 HMAC 密钥永不交给浏览器。单视图可粘贴单个凭证对象；多视图计划粘贴按 ViewRef digest 或 direction（如 zh-my）索引的凭证映射。"
+            data-testid="fit-credential-policy"
+          />
+          <Input.TextArea
+            aria-label="FIT 准入凭证 JSON（仅内存）"
+            data-testid="fit-credential-input"
+            rows={4}
+            value={credText}
+            disabled={locked}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder='粘贴凭证 JSON：单凭证对象或 {"zh-my": {...}, "my-zh": {...}} 映射。点击“设置内存凭证”后输入框立即清空，凭证不留在 DOM value 之外的任何详情/日志/复制内容中。'
+            onChange={e => {setCredText(e.target.value); setCredInputError(null);}}
+          />
+          {credInputError && (
+            <Alert type="warning" showIcon message={credInputError} data-testid="fit-credential-input-error"/>
+          )}
+          <Space wrap size={8}>
+            <Button
+              type="primary" size="small"
+              disabled={locked || !credText.trim() || typeof actions.setCredentialJson !== "function"}
+              onClick={() => {
+                const ok = actions.setCredentialJson?.(credText) ?? false;
+                if (ok) {
+                  setCredText("");
+                  setCredInputError(null);
+                } else {
+                  setCredInputError("FIT 凭证未应用：须为合法 JSON 凭证对象或视图映射（输入内容不回显）");
+                }
+              }}
+              data-testid="fit-credential-apply-btn"
+            >
+              设置内存凭证
+            </Button>
+            <Button
+              size="small"
+              disabled={disabled || typeof actions.clearCredential !== "function"}
+              onClick={() => {
+                actions.clearCredential?.();
+                setCredText("");
+                setCredInputError(null);
+              }}
+              data-testid="fit-credential-clear-btn"
+            >
+              清除内存凭证
+            </Button>
+            <Button
+              size="small" danger
+              disabled={disabled || typeof actions.abort !== "function"}
+              onClick={() => {
+                actions.abort?.();
+                setCredText("");
+                setCredInputError(null);
+              }}
+              data-testid="fit-credential-abort-btn"
+            >
+              中止请求并清除凭证
+            </Button>
+          </Space>
+          {credSummary && (
+            <Typography.Text type="secondary" style={{fontSize: 12}} data-testid="fit-credential-summary">
+              {credSummary.mode === "single"
+                ? "已载入：单个凭证对象（具体绑定与签名由服务端注册表实时核验）"
+                : `已载入：按视图凭证映射（${credSummary.count} 项${credSummary.labels.length ? `，选择器 ${credSummary.labels.join(", ")}` : ""}）`}
+              。凭证内容不显示；请运行预检确认准入。
+            </Typography.Text>
+          )}
+        </Space>
+      </Card>
+
       <Card size="small" title="2. 服务端预检结论与摘要">
         {pf ? (
-          <Space direction="vertical" style={{width: "100%"}} size={8}>
+          <div style={{display: "flex", flexDirection: "column", gap: 8, width: "100%", minWidth: 0}}>
+            <div style={{width: "100%", maxWidth: "100%", minWidth: 0, overflowX: "auto"}} data-testid="preflight-descriptions-scroll">
             <Descriptions size="small" column={1} bordered>
               <Descriptions.Item label="计划版本 / 状态">
                 <code>{pf.plan_id}</code> · revision {pf.plan_revision} · <Tag>{plan?.state ?? pf.state}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label="plan_digest">
-                <code data-testid="plan-digest-text">{pf.plan_digest}</code>
+                <code data-testid="plan-digest-text" style={{overflowWrap: "anywhere", wordBreak: "break-all"}}>{pf.plan_digest}</code>
               </Descriptions.Item>
               <Descriptions.Item label="preflight_digest">
-                <code data-testid="preflight-digest-text">{pf.preflight_digest}</code>
+                <code data-testid="preflight-digest-text" style={{overflowWrap: "anywhere", wordBreak: "break-all"}}>{pf.preflight_digest}</code>
               </Descriptions.Item>
               <Descriptions.Item label="环境快照新鲜度">
                 {pf.environment["snapshot_present"] === false
@@ -1731,6 +2204,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
                     : <Tag color="green">当前采样未过期（执行前仍复核）</Tag>}
               </Descriptions.Item>
             </Descriptions>
+            </div>
             {pf.blockers.length > 0 && (
               <Alert
                 type="error" showIcon
@@ -1748,7 +2222,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
                 data-testid="run-preflight-blocker-alert"
               />
             )}
-          </Space>
+          </div>
         ) : <Empty description="暂无预检报告"/>}
       </Card>
 
@@ -1819,6 +2293,39 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
           >
             我已核对当前实际参数与实例化图，显式确认当前预检（仅表达执行意愿，不授予训练权限）
           </Checkbox>
+          <div style={{padding: "4px 0"}} data-testid="dispatch-options-section">
+            <Typography.Text type="secondary" style={{fontSize: 12}}>
+              显式派发 CPU 工程选项 JSON（可选，仅内存；handler_bindings 仅限 engineering.pass / merge / cpu_scripted）
+            </Typography.Text>
+            <Input.TextArea
+              aria-label="显式派发 CPU 工程选项 JSON（可选）"
+              data-testid="dispatch-options-input"
+              rows={2} value={dispatchOptText} disabled={locked}
+              style={{marginTop: 4}}
+              placeholder='例如 {"handler_bindings":{"training.j_continue":"engineering.pass"},"facts":{"capacity":{"min_mobile_rows_per_direction":1600}}}'
+              onChange={e => {setDispatchOptText(e.target.value); setDispatchOptError(null);}}
+            />
+            <Space wrap style={{marginTop: 4}}>
+              <Button size="small" disabled={locked} data-testid="dispatch-options-apply-btn" onClick={() => {
+                const r = parseDispatchOptionsJson(dispatchOptText);
+                if (r.ok) {
+                  setAppliedDispatchOpts({...(r.facts !== undefined ? {facts: r.facts} : {}), ...(r.handler_bindings !== undefined ? {handler_bindings: r.handler_bindings} : {})});
+                  setDispatchOptError(null);
+                } else {
+                  setDispatchOptError(r.error);
+                }
+              }}>应用派发选项</Button>
+              <Button size="small" disabled={locked} onClick={() => {
+                setDispatchOptText(""); setAppliedDispatchOpts(null); setDispatchOptError(null);
+              }}>清空派发选项</Button>
+              {appliedDispatchOpts && (
+                <Tag color="blue" data-testid="dispatch-options-applied-tag" style={{whiteSpace: "normal", height: "auto", overflowWrap: "anywhere", maxWidth: "100%"}}>
+                  已应用派发选项（facts={appliedDispatchOpts.facts ? "有" : "无"} · handler_bindings={appliedDispatchOpts.handler_bindings ? Object.keys(appliedDispatchOpts.handler_bindings).length : 0} 项，仅内存）
+                </Tag>
+              )}
+            </Space>
+            {dispatchOptError && <Alert style={{marginTop: 4}} type="warning" message={dispatchOptError} data-testid="dispatch-options-error"/>}
+          </div>
           {state.busy === "confirm" && (
             <Typography.Text type="secondary" data-testid="server-confirm-loading">正在向服务端请求独立确认回执…</Typography.Text>
           )}
@@ -1832,10 +2339,30 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
             >
               {RUN_PREFLIGHT_BUTTONS.submit}
             </Button>
-            {state.lastRunId && <Tag color="blue">run_id: {state.lastRunId}</Tag>}
+            <Button
+              disabled={locked || !dispatchGateResult.ok || typeof actions.dispatch !== "function"}
+              loading={state.busy === "dispatch"}
+              onClick={() => void actions.dispatch?.({...(appliedDispatchOpts ?? {})})}
+              data-testid="run-preflight-dispatch-btn"
+            >
+              {RUN_PREFLIGHT_BUTTONS.dispatch}
+            </Button>
+            {state.lastRunId && (
+              <Tag color="blue" data-testid="preflight-last-run-id" style={{whiteSpace: "normal", height: "auto", overflowWrap: "anywhere", maxWidth: "100%"}}>
+                HOLD run_id: {state.lastRunId}
+              </Tag>
+            )}
           </Space>
+          {state.lastDispatch && (
+            <div data-testid="last-dispatch-info" style={{display: "block", fontSize: 12, color: "#08979c", whiteSpace: "normal", wordBreak: "break-all", overflowWrap: "anywhere", maxWidth: "100%"}}>
+              06A dispatch: {state.lastDispatch.state} · run_id: {state.lastDispatch.runId} · replayed={String(state.lastDispatch.replayed)}
+            </div>
+          )}
           {!submitGate.ok && submitGate.reason && (
             <Typography.Text type="secondary" data-testid="submit-gate-reason">{submitGate.reason}</Typography.Text>
+          )}
+          {!dispatchGateResult.ok && dispatchGateResult.reason && (
+            <Typography.Text type="secondary" data-testid="dispatch-gate-reason">{dispatchGateResult.reason}</Typography.Text>
           )}
           {state.confirmation && confirmationMatches(state.plan, state.preflight, state.confirmation) && (
             <Tag color="blue" data-testid="server-confirmation-tag" style={{whiteSpace:"normal",height:"auto",overflowWrap:"anywhere"}}>

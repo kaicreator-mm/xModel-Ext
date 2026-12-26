@@ -1858,10 +1858,21 @@ export interface DagRunActionInput{
   action:DagRunAction;expected_generation?:number|null;background?:boolean;
   task_id?:string|null;facts?:Record<string,unknown>|null;decision?:unknown;
 }
+export interface DagDispatchResult{runId:string;state:string;replayed:boolean;raw:Record<string,unknown>}
+/** Request-memory-only explicit 06A dispatch input; optional `credential` is sent only in this POST body. */
+export interface DagHoldDispatchInput{
+  confirmed:boolean;credential?:Record<string,unknown>;background?:boolean;
+  facts?:Record<string,unknown>|null;handler_bindings?:Record<string,string>|null;
+}
+export interface DagDirectDispatchInput extends DagHoldDispatchInput{
+  plan_digest:string;preflight_digest:string;confirmation_id:string;request_key:string;
+}
 export interface DagExecutionClient{
   dagPlans(project:string,opts?:{limit?:number;cursor?:string|null;signal?:AbortSignal}):Promise<DagPlanList>;
   dagPlan(project:string,planId:string,opts?:{revision?:number;signal?:AbortSignal}):Promise<DagPlanDetail>;
   dagPlanRuns(project:string,planId:string,opts?:{limit?:number;cursor?:string|null;signal?:AbortSignal}):Promise<DagRunList>;
+  dagDispatchHold(project:string,planId:string,runId:string,input:DagHoldDispatchInput,opts?:{signal?:AbortSignal}):Promise<DagDispatchResult>;
+  dagDispatchPlan(project:string,planId:string,input:DagDirectDispatchInput,opts?:{signal?:AbortSignal}):Promise<DagDispatchResult>;
   dagRun(project:string,runId:string,opts?:{signal?:AbortSignal}):Promise<DagRunView>;
   dagTaskDetail(project:string,runId:string,taskId:string,opts?:{attempt?:number|null;after?:number;limit?:number;signal?:AbortSignal}):Promise<DagTaskDetail>;
   dagRunLogs(project:string,runId:string,opts?:{after?:number;limit?:number;taskId?:string|null;attempt?:number|null;signal?:AbortSignal}):Promise<DagLogPage>;
@@ -2323,6 +2334,34 @@ export function createDagExecutionClient(fetcher?:typeof fetch):DagExecutionClie
       if(!Array.isArray(raw.items))throw Error("计划运行列表缺少 items");
       const items=sortPlanRunsDesc(raw.items.map(v=>parseDagRunView(v,{projectId:project})));
       return {items,next:strOrNull(raw.next),project_id:project,plan_id:typeof raw.plan_id==="string"?raw.plan_id:planId};
+    },
+    dagDispatchHold:async(project,planId,runId,input,opts)=>{
+      if(!str(project)||!str(planId)||!str(runId))throw Error("dispatch project/planId/runId 不能为空");
+      const body:Record<string,unknown>={confirmed:input.confirmed===true};
+      if(input.background!==undefined)body.background=input.background===true;
+      if(input.facts!==undefined&&input.facts!==null)body.facts=input.facts;
+      if(input.handler_bindings)body.handler_bindings=input.handler_bindings;
+      if(input.credential)body.credential=input.credential;
+      const r=record(redactSecrets(await request(pb(project)+"/plans/"+enc(planId)+"/runs/"+enc(runId)+"/dispatch",{method:"POST",body,signal:opts?.signal})));
+      const runIdOut=typeof r.run_id==="string"?r.run_id:(typeof r.id==="string"?r.id:"");
+      if(!runIdOut)throw Error("显式 dispatch 响应缺少 run_id");
+      return {runId:runIdOut,state:strOrNull(r.state)??"QUEUED",replayed:r.replayed===true,raw:r};
+    },
+    dagDispatchPlan:async(project,planId,input,opts)=>{
+      if(!str(project)||!str(planId))throw Error("direct dispatch project/planId 不能为空");
+      if(!str(input.plan_digest)||!str(input.preflight_digest)||!str(input.confirmation_id)||!str(input.request_key))
+        throw Error("直接派发缺少必填摘要或 request_key/confirmation_id");
+      const body:Record<string,unknown>={
+        plan_digest:input.plan_digest,preflight_digest:input.preflight_digest,
+        confirmation_id:input.confirmation_id,request_key:input.request_key,confirmed:input.confirmed===true};
+      if(input.background!==undefined)body.background=input.background===true;
+      if(input.facts!==undefined&&input.facts!==null)body.facts=input.facts;
+      if(input.handler_bindings)body.handler_bindings=input.handler_bindings;
+      if(input.credential)body.credential=input.credential;
+      const r=record(redactSecrets(await request(pb(project)+"/plans/"+enc(planId)+"/dispatch",{method:"POST",body,signal:opts?.signal})));
+      const runIdOut=typeof r.run_id==="string"?r.run_id:(typeof r.id==="string"?r.id:"");
+      if(!runIdOut)throw Error("直接 dispatch 响应缺少 run_id");
+      return {runId:runIdOut,state:strOrNull(r.state)??"QUEUED",replayed:r.replayed===true,raw:r};
     },
     dagRun:async(project,runId,opts)=>{
       if(!str(runId))throw Error("runId 不能为空");

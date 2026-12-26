@@ -510,10 +510,17 @@ class ApplicationService:
         self.store.project(project_id)
         instances = self.__dict__.setdefault("_r6_generation_studios", {})
         if project_id not in instances:
-            from ..data.generation.studio import GenerationStudio
-            instances[project_id] = GenerationStudio(
-                self.root / "generation-studio.sqlite3", project_id=project_id,
-                registry=self._dataset_registry(project_id), namespace="application")
+            # GenerationStudio runs idempotent DDL in its constructor. Serialize the
+            # check/construct/publish section so concurrent first requests cannot
+            # migrate the same SQLite file twice or expose different instances.
+            import threading
+            lock = self.__dict__.setdefault("_r6_generation_studio_init_lock", threading.RLock())
+            with lock:
+                if project_id not in instances:
+                    from ..data.generation.studio import GenerationStudio
+                    instances[project_id] = GenerationStudio(
+                        self.root / "generation-studio.sqlite3", project_id=project_id,
+                        registry=self._dataset_registry(project_id), namespace="application")
         return instances[project_id]
 
     @staticmethod
@@ -1302,7 +1309,7 @@ class ApplicationService:
         from ..contracts.experience import query_experiences
         from ..contracts.extension_sdk import extension_catalog
         return {"experience":query_experiences(method=method,outcome=outcome),"sdk":extension_catalog(),
-                "runnable":False}
+                "runnable":False,"training_authorized":False}
 
     def studio_experience(self,project_id,domain,goals,*,model_path=None,**constraints):
         from ..contracts.experience import experiences_for_proposal
@@ -1893,26 +1900,27 @@ class ApplicationService:
     # wrappers (CPU-only, observation & intent only; never executes GPU).
     # ------------------------------------------------------------------
 
-    def plan_compiler_preview(self,project_id,bindings=None,overrides=None,*,prior_plan_digest=None):
+    def plan_compiler_preview(self,project_id,bindings=None,overrides=None,*,prior_plan_digest=None,
+                              credential=None):
         return _05c_plan_preview(self,project_id,bindings,overrides,
-                                 prior_plan_digest=prior_plan_digest)
+                                 prior_plan_digest=prior_plan_digest,credential=credential)
 
     def plan_compiler_save(self,project_id,bindings=None,overrides=None,*,preview_digest=None,
-                           prior_plan_digest=None):
+                           prior_plan_digest=None,credential=None):
         return _05c_plan_save(self,project_id,bindings,overrides,preview_digest=preview_digest,
-                              prior_plan_digest=prior_plan_digest)
+                              prior_plan_digest=prior_plan_digest,credential=credential)
 
     def plan_compiler_confirm(self,project_id,plan_id,*,plan_digest,preflight_digest,
-                              confirmed=False,overrides=None,request_key=None):
+                              confirmed=False,overrides=None,request_key=None,credential=None):
         return _05c_plan_confirm(self,project_id,plan_id,plan_digest=plan_digest,
             preflight_digest=preflight_digest,confirmed=confirmed,
-            overrides=overrides,request_key=request_key)
+            overrides=overrides,request_key=request_key,credential=credential)
 
     def plan_compiler_run_submit(self,project_id,plan_id,*,plan_digest,preflight_digest,
-                                 confirmed=False,request_key,confirmation_id):
+                                 confirmed=False,request_key,confirmation_id,credential=None):
         return _05c_plan_run_submit(self,project_id,plan_id,plan_digest=plan_digest,
             preflight_digest=preflight_digest,confirmed=confirmed,request_key=request_key,
-            confirmation_id=confirmation_id)
+            confirmation_id=confirmation_id,credential=credential)
 
     def plan_compiler_list(self,project_id,*,limit=50,cursor=None):
         return _05c_plan_list(self,project_id,limit=limit,cursor=cursor)
@@ -1924,12 +1932,12 @@ class ApplicationService:
     def plan_compiler_dispatch(self,project_id,plan_id,*,plan_digest=None,preflight_digest=None,
                                confirmation_id=None,confirmed=False,request_key=None,run_id=None,
                                execution_mode="cpu_engineering",background=False,facts=None,
-                               handler_bindings=None):
+                               handler_bindings=None,credential=None):
         return _06a_plan_dispatch(self,project_id,plan_id,plan_digest=plan_digest,
             preflight_digest=preflight_digest,confirmation_id=confirmation_id,
             confirmed=confirmed,request_key=request_key,run_id=run_id,
             execution_mode=execution_mode,background=background,facts=facts,
-            handler_bindings=handler_bindings)
+            handler_bindings=handler_bindings,credential=credential)
 
     def plan_dag_list(self,project_id,*,plan_id=None,plan_digest=None,limit=50,cursor=None):
         return _06a_plan_dag_list(self,project_id,plan_id=plan_id,plan_digest=plan_digest,
@@ -2032,10 +2040,33 @@ def _05c_authority_store(service):
     return store
 
 
-def _05c_compiler(service):
+def _05c_compiler(service,*,credential=None):
     from .plan_compiler import compiler_for_service
+    # `credential` lives only on this short-lived per-request PlanCompiler instance
+    # and is passed to live registry verification; never written to store/plan.
     return compiler_for_service(service,store=_05c_authority_store(service),
+                                credential=credential,
                                 clock=lambda:_05c_clock_now(service))
+
+
+def _05c_validate_credential_input(credential):
+    """Validate outer JSON shape of request-scoped FIT credential without logging it.
+
+    Cryptographic signature / authority / project / view binding checks are ALWAYS
+    performed by the server DatasetRegistry TrainingAdmissionVerifier downstream.
+    """
+    if credential is None:
+        return
+    from collections.abc import Mapping
+    from ..contracts import canonical
+    if not isinstance(credential,Mapping):
+        raise ValueError("credential must be a JSON object")
+    try:
+        raw=canonical(dict(credential))
+    except Exception:
+        raise ValueError("credential must be a canonical JSON object") from None
+    if len(raw)>262144:
+        raise ValueError("credential JSON payload too large")
 
 
 def _05c_ensure_run_intents(service):
@@ -2119,14 +2150,15 @@ def _05c_prior_plan(service,store,project_id,bindings,prior_plan_digest=None):
     return None
 
 
-def _05c_pure_compile(service,project_id,bindings,overrides,*,prior_plan_digest=None):
+def _05c_pure_compile(service,project_id,bindings,overrides,*,prior_plan_digest=None,credential=None):
     """Stateless compile_plan preview: NEVER writes plan_records/preflight_records."""
     from .plan_compiler import compile_plan
     _05c_check_mapping(bindings,"bindings")
     _05c_check_mapping(overrides,"overrides")
+    _05c_validate_credential_input(credential)
     store=_05c_authority_store(service)
     prior_plan=_05c_prior_plan(service,store,project_id,bindings or {},prior_plan_digest)
-    pc=_05c_compiler(service)
+    pc=_05c_compiler(service,credential=credential)
     return compile_plan(
         project_id,dict(bindings or {}),dict(overrides or {}),
         now=_05c_clock_now(service),prior_plan=prior_plan,
@@ -2134,21 +2166,22 @@ def _05c_pure_compile(service,project_id,bindings,overrides,*,prior_plan_digest=
         fit_admission_verifier=pc.fit_admission_verifier,credential=pc.credential)
 
 
-def _05c_plan_preview(service,project_id,bindings,overrides,*,prior_plan_digest=None):
+def _05c_plan_preview(service,project_id,bindings,overrides,*,prior_plan_digest=None,credential=None):
     service.store.project(project_id)
     comp=_05c_pure_compile(service,project_id,bindings,overrides,
-                           prior_plan_digest=prior_plan_digest)
+                           prior_plan_digest=prior_plan_digest,credential=credential)
     return comp.to_dict()
 
 
-def _05c_plan_save(service,project_id,bindings,overrides,*,preview_digest=None,prior_plan_digest=None):
+def _05c_plan_save(service,project_id,bindings,overrides,*,preview_digest=None,prior_plan_digest=None,
+                   credential=None):
     from ..contracts.recipe import FieldError
     from .state import StateConflict
     service.store.project(project_id)
     if not _is_hex64(preview_digest):
         raise FieldError("preview_digest","preview_digest must be 64-hex",None,code="INVALID_PLAN_DIGEST")
     comp=_05c_pure_compile(service,project_id,bindings,overrides,
-                           prior_plan_digest=prior_plan_digest)
+                           prior_plan_digest=prior_plan_digest,credential=credential)
     if preview_digest!=comp.plan.digest:
         raise PlanCompilerGateError(
             409,"preview_digest 与当前 bindings/overrides 重算的 plan_digest 不一致（改种子/绑定/快照后须重新预检）",
@@ -2182,7 +2215,8 @@ def _05c_is_state_gate_code(code):
         "PREFLIGHT_PLAN_MISMATCH_OR_STORE_INTEGRITY","PREFLIGHT_INVALID_OR_DIGEST_MISMATCH",
         "PLAN_INVALID_OR_DIGEST_MISMATCH","PLAN_STORE_INTEGRITY_OR_MISMATCH",
         "FIT_ADMISSION_REJECTED","FIT_ADMISSION_MISMATCH","FIT_ADMISSION_CHECK_FAILED",
-        "FIT_ADMISSION_REQUIRED","FIT_ADMISSION_UNVERIFIED","MODEL_REQUIRED","MODEL_NOT_FOUND",
+        "FIT_ADMISSION_REQUIRED","FIT_ADMISSION_UNVERIFIED","FIT_CREDENTIAL_MISSING",
+        "MODEL_REQUIRED","MODEL_NOT_FOUND",
         "BASE_MODEL_MISSING","BASE_MODEL_REQUIRED","WRONG_START_J","PREFLIGHT_REQUIRED",
     }
 
@@ -2223,10 +2257,11 @@ def _05c_load_stored_plan_preflight(store,project_id,plan_id,plan_digest,preflig
 
 
 def _05c_plan_confirm(service,project_id,plan_id,*,plan_digest,preflight_digest,
-                      confirmed=False,overrides=None,request_key=None):
+                      confirmed=False,overrides=None,request_key=None,credential=None):
     from ..contracts.recipe import FieldError
     from .state import StateConflict
     service.store.project(project_id)
+    _05c_validate_credential_input(credential)
     if not _is_hex64(plan_digest) or not _is_hex64(preflight_digest):
         raise FieldError("plan_digest","plan_digest and preflight_digest must be 64-hex",
                          None,code="INVALID_PLAN_DIGEST")
@@ -2239,7 +2274,7 @@ def _05c_plan_confirm(service,project_id,plan_id,*,plan_digest,preflight_digest,
                                     or len(request_key)>128 or request_key!=request_key.strip()):
         raise ValueError("invalid request_key")
     _05c_check_mapping(overrides,"overrides")
-    compiler=_05c_compiler(service)
+    compiler=_05c_compiler(service,credential=credential)
     try:
         receipt=compiler.confirm(project_id=project_id,plan_digest=plan_digest,
             preflight_digest=preflight_digest,confirmed=True,actor=_PLAN_CONFIRM_SERVER_ACTOR,
@@ -2314,12 +2349,39 @@ def _05c_current_valid_confirmation(store,service,project_id,plan_digest,preflig
     return conf_row
 
 
+def _05c_recheck_run_submission(service,project_id,plan_digest,preflight_digest,
+                                confirmation_id,credential,*,detail):
+    """Live server run-submission verification with request-scoped FIT credential."""
+    compiler=_05c_compiler(service,credential=credential)
+    vs=compiler.verify_run_submission(
+        project_id=project_id,plan_digest=plan_digest,preflight_digest=preflight_digest,
+        confirmed=True,confirmation_id=confirmation_id,credential=credential)
+    if not vs.get("ok") or not vs.get("accepted_for_dispatch") \
+            or (vs.get("confirmation") or {}).get("confirmation_id")!=confirmation_id:
+        reasons=[r for r in (vs.get("reasons") or []) if isinstance(r,str) and r]
+        if not reasons:
+            reasons=["PREFLIGHT_NOT_READY"]
+        raise PlanCompilerGateError(409,detail,reasons)
+    return vs
+
+
+def _05c_preflight_has_fit_admission(store,project_id,plan_digest,preflight_digest):
+    try:
+        pf=store.get_preflight(project_id,preflight_digest,expected_plan_digest=plan_digest)
+    except Exception:
+        return True
+    fa=pf.get("fit_admission") if isinstance(pf,dict) else None
+    return bool(isinstance(fa,dict) and any(
+        isinstance(v,dict) and v.get("role")=="FIT" for v in fa.values()))
+
+
 def _05c_plan_run_submit(service,project_id,plan_id,*,plan_digest,preflight_digest,
-                         confirmed=False,request_key,confirmation_id):
+                         confirmed=False,request_key,confirmation_id,credential=None):
     import sqlite3
     from .state import StateConflict
     from ..contracts import canonical,digest
     service.store.project(project_id)
+    _05c_validate_credential_input(credential)
     if not isinstance(request_key,str) or not request_key.strip() or request_key!=request_key.strip() \
             or len(request_key)>128 or "\x00" in request_key:
         raise ValueError("invalid request_key")
@@ -2333,13 +2395,15 @@ def _05c_plan_run_submit(service,project_id,plan_id,*,plan_digest,preflight_dige
     if confirmed is not True:
         raise PlanCompilerGateError(409,"计划运行提交必须显式 confirmed=True（确认仅表达意愿，不授予训练权限）",
                                     ["CONFIRMATION_REQUIRED"])
+    # request_digest binds non-secret plan/preflight/confirmation identity only; the
+    # presented FIT credential is never hashed into or persisted with the intent.
     request_digest=digest({"scope":"r6-05c-plan-run-intent","project_id":project_id,
         "plan_id":plan_id,"plan_digest":plan_digest,"preflight_digest":preflight_digest,
         "confirmed":confirmed,"confirmation_id":confirmation_id})
     store=_05c_authority_store(service)
 
-    # Idempotent replay returns existing HOLD intent ONLY while its confirmation is still
-    # currently valid; revoked/expired confirmation refuses replay (fail-closed like /confirm).
+    # Idempotent replay requires BOTH still-valid confirmation AND fresh live FIT/run
+    # admission using THIS request's credential (wrong/missing credential fails closed).
     with _05c_run_intent_db(service) as db:
         prior=db.execute("SELECT * FROM plan_run_intents WHERE project_id=? AND request_key=?",
                          (project_id,request_key)).fetchone()
@@ -2348,21 +2412,17 @@ def _05c_plan_run_submit(service,project_id,plan_id,*,plan_digest,preflight_dige
             raise PlanCompilerGateError(409,"request_key 已绑定到另一计划运行请求（异内容冲突）",
                                         ["IDEMPOTENCY_KEY_CONFLICT"])
         _05c_current_valid_confirmation(store,service,project_id,plan_digest,preflight_digest,confirmation_id)
+        _05c_recheck_run_submission(
+            service,project_id,plan_digest,preflight_digest,confirmation_id,credential,
+            detail="运行意向幂等重放的实时准入复核未通过（须重新提供有效 FIT credential）")
         return _05c_run_intent_view(prior,replayed=True)
 
     _05c_load_stored_plan_preflight(store,project_id,plan_id,plan_digest,preflight_digest)
     _05c_current_valid_confirmation(store,service,project_id,plan_digest,preflight_digest,confirmation_id)
 
-    compiler=_05c_compiler(service)
-    vs=compiler.verify_run_submission(project_id=project_id,plan_digest=plan_digest,
-        preflight_digest=preflight_digest,confirmed=True,confirmation_id=confirmation_id)
-    if not vs.get("ok") or not vs.get("accepted_for_dispatch") \
-            or (vs.get("confirmation") or {}).get("confirmation_id")!=confirmation_id:
-        reasons=list(vs.get("reasons") or ["PREFLIGHT_NOT_READY"])
-        if not reasons:
-            reasons=["CONFIRMATION_REQUIRED"]
-        raise PlanCompilerGateError(409,"计划运行服务端准入复核未通过（须重新预检并显式确认）",
-                                    reasons)
+    _05c_recheck_run_submission(
+        service,project_id,plan_digest,preflight_digest,confirmation_id,credential,
+        detail="计划运行服务端准入复核未通过（须重新预检并显式确认）")
 
     now=_05c_clock_now(service)
     run_id=digest({"r6-05c-plan-run-intent-id":True,"project_id":project_id,
@@ -2389,6 +2449,7 @@ def _05c_plan_run_submit(service,project_id,plan_id,*,plan_digest,preflight_dige
                                             ["IDEMPOTENCY_KEY_CONFLICT"])
             _05c_current_valid_confirmation(store,service,project_id,plan_digest,
                                             preflight_digest,confirmation_id)
+            # Live credential/admission already re-verified above in this request.
             return _05c_run_intent_view(concurrent,replayed=True)
         try:
             db.execute("INSERT INTO plan_run_intents(project_id,request_key,request_digest,run_id,"
@@ -2550,20 +2611,28 @@ def _06a_load_intent(service,project_id,plan_id,run_id):
     return dict(row)
 
 
-def _06a_live_admission(service,intent,*,full_recheck):
-    """Live confirmation + optional full live FIT/environment/input re-validation."""
+def _06a_live_admission(service,intent,*,full_recheck,credential=None):
+    """Live confirmation + optional full live FIT/environment/input re-validation.
+
+    Replay (full_recheck=False) still re-verifies live admission whenever a request
+    credential is presented or the preflight involves FIT admission, so replay with a
+    missing/wrong/cross-view credential can never bypass admission.
+    """
     from ..contracts.studio import PlanRevision
     store=_05c_authority_store(service)
     _05c_current_valid_confirmation(store,service,intent["project_id"],intent["plan_digest"],
                                     intent["preflight_digest"],intent["confirmation_id"])
-    if full_recheck:
-        compiler=_05c_compiler(service)
+    need_recheck=bool(full_recheck or credential is not None or _05c_preflight_has_fit_admission(
+        store,intent["project_id"],intent["plan_digest"],intent["preflight_digest"]))
+    if need_recheck:
+        compiler=_05c_compiler(service,credential=credential)
         vs=compiler.verify_run_submission(
             project_id=intent["project_id"],plan_digest=intent["plan_digest"],
             preflight_digest=intent["preflight_digest"],confirmed=True,
-            confirmation_id=intent["confirmation_id"])
+            confirmation_id=intent["confirmation_id"],credential=credential)
         if not vs.get("ok") or not vs.get("accepted_for_dispatch"):
-            reasons=list(vs.get("reasons") or ["PREFLIGHT_NOT_READY"]) or ["PREFLIGHT_NOT_READY"]
+            reasons=[r for r in (vs.get("reasons") or []) if isinstance(r,str) and r]
+            reasons=reasons or ["PREFLIGHT_NOT_READY"]
             raise PlanCompilerGateError(409,"06A 派发前实时准入复核未通过（live FIT/环境/确认复核）",reasons)
     try:
         body=store.get_plan(intent["project_id"],intent["plan_digest"])
@@ -2581,8 +2650,9 @@ def _06a_live_admission(service,intent,*,full_recheck):
 def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_digest=None,
                        confirmation_id=None,confirmed=False,request_key=None,run_id=None,
                        execution_mode="cpu_engineering",background=False,facts=None,
-                       handler_bindings=None):
+                       handler_bindings=None,credential=None):
     service.store.project(project_id)
+    _05c_validate_credential_input(credential)
     if execution_mode not in _DAG_EXECUTION_MODES:
         raise PlanCompilerGateError(409,
             "06A 当前仅开放显式 CPU 工程派发（execution_mode=cpu_engineering）；不自动训练或分配 GPU",
@@ -2608,10 +2678,10 @@ def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_d
             raise PlanCompilerGateError(409,"confirmation_id 与运行意向不一致",["CONFIRMATION_MISMATCH"])
         if request_key is not None and request_key!=intent["request_key"]:
             raise PlanCompilerGateError(409,"request_key 与运行意向不一致",["IDEMPOTENCY_KEY_CONFLICT"])
-        # Full live admission runs on first dispatch and on replay of an intent whose
-        # live confirmation must still be valid (checked inside _06a_live_admission).
+        # Full live admission runs on first dispatch; replay also re-verifies live
+        # FIT admission with this request's credential (see _06a_live_admission).
         existing=service.store.dag_run(intent["run_id"],required=False)
-        pobj=_06a_live_admission(service,intent,full_recheck=existing is None)
+        pobj=_06a_live_admission(service,intent,full_recheck=existing is None,credential=credential)
     else:
         missing_reasons={"plan_digest":"PLAN_DIGEST_REQUIRED",
                          "preflight_digest":"PREFLIGHT_DIGEST_REQUIRED",
@@ -2626,10 +2696,10 @@ def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_d
                                         plan_digest,preflight_digest)
         submit=_05c_plan_run_submit(service,project_id,plan_id,plan_digest=plan_digest,
             preflight_digest=preflight_digest,confirmed=True,request_key=request_key,
-            confirmation_id=confirmation_id)
+            confirmation_id=confirmation_id,credential=credential)
         intent=_06a_load_intent(service,project_id,plan_id,submit["run_id"])
         existing=service.store.dag_run(intent["run_id"],required=False)
-        pobj=_06a_live_admission(service,intent,full_recheck=existing is None)
+        pobj=_06a_live_admission(service,intent,full_recheck=existing is None,credential=credential)
 
     return _06a_materialize_dag_run(service,intent,pobj,execution_mode=execution_mode,
         background=background,facts=facts_clean,handler_bindings=hb_clean)
