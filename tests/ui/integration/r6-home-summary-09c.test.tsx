@@ -298,14 +298,16 @@ test("09C 最近计划预检状态与运行结果分离，预检 READY 无运行
     runs: [{id: "run-dag-1", plan_id: "pl-ready-1", plan_digest: DIG_BASE, kind: "plan_dag", state: "SUCCEEDED", quality_status: "UNEVALUATED"}],
   }));
   const holdPlan = s.recentPlans.find(p => p.planId === "pl-hold-2")!;
-  assert.equal(holdPlan.hasRuns, false);
+  assert.equal(holdPlan.hasRuns, null, "unconfirmed sample match must be null, never asserted unexecuted");
+  assert.ok(holdPlan.runCheckNote.includes("未确认"));
   assert.equal(holdPlan.preflightBlocked, true);
   assert.ok(holdPlan.preflightLabel.includes("非运行结果"));
   const readyPlan = s.recentPlans.find(p => p.planId === "pl-ready-1")!;
   assert.equal(readyPlan.hasRuns, true);
   assert.ok(readyPlan.latestRun?.explicitSuccess);
   assert.equal(readyPlan.latestRun?.qualityStatus, "UNEVALUATED");
-  assert.equal(s.recentPlans[0]?.planHref, `#/projects/${PID}/plans/${s.recentPlans[0]?.planId}`);
+  assert.ok(s.recentPlans[0]?.planHref.startsWith(`#/projects/${PID}/plans/${s.recentPlans[0]?.planId}?`));
+  assert.ok(s.recentPlans[0]?.planHref.includes("revision=") && s.recentPlans[0]?.planHref.includes("plan_digest="));
   assert.ok(s.blockers.some(b => b.category === "plan" && b.title.includes("HOLD")));
 });
 

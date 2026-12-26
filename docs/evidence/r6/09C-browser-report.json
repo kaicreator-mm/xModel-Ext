@@ -2,28 +2,28 @@
   "schema": "xmodel.r6.09c-home-legacy-continuation-browser.v1",
   "state": "PASS",
   "base_url_host": "127.0.0.1",
-  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-browser-r5",
+  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-browser-review1",
   "build": {
     "command": [
-      "C:\\Users\\cc\\AppData\\Local\\fnm_multishells\\29012_1798302991167\\node.EXE",
+      "C:\\Users\\cc\\AppData\\Local\\fnm_multishells\\31340_1798306169398\\node.EXE",
       "D:\\xDev\\xModel-Ext\\xModel-Ext-i106-r6-k3\\apps\\web\\node_modules\\vite\\bin\\vite.js",
       "build",
       "--outDir",
-      "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-browser-r5\\dist",
+      "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-browser-review1\\dist",
       "--emptyOutDir"
     ],
-    "dist": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-browser-r5\\dist",
-    "index_sha256": "54da7b0ecbe1eae25985442de5b681b1d048028344ebc0e5031233aa78fa8dd7"
+    "dist": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-browser-review1\\dist",
+    "index_sha256": "2e53349adc535ff17c86ecde365402ed67de78d8f7b0775f88fc7c0e7698a0a3"
   },
   "source_sha256": {
-    "apps/web/src/App.tsx": "dd9d9472fdfcbef293f1127a1ef38be21f3470347381164914e170127f96d2f9",
+    "apps/web/src/App.tsx": "21a88708cadf0fc664e73a30f9afa7030a0454ca4d962e7118c77f3ede1b84a8",
     "apps/web/src/ToolWorkspace.tsx": "81c27e54e47b2118b493879ade7dc1300b8c77bd7fe384c3b6dec0e8ba47b33a",
     "apps/web/src/route.ts": "4d3f6fc6dca018ab6d69f26d4dce2793b5665ada4a195ff93d087b95940c628a",
-    "apps/web/src/home/routeContinuation.ts": "9e14f4e2a90d1a605da170dc8ba14913caa09071d0d561b1dae68f49ec7ddf88",
-    "apps/web/src/home/objectiveSummary.ts": "27e81a42b896ab3f56710700b2eff7cd46d420dfde0a56047793d91ed6b57791",
-    "apps/web/src/home/summaryClient.ts": "c20c7b2dcdbb2e7df0912413caf10f6e05c96305e707667ca1955cc4ba04cd53",
-    "apps/web/src/home/ObjectiveSummaryDashboard.tsx": "1044fb1fb308930e082fb59c17fbc226a2fabe58ecdb9d111cf34ee25a8b0572",
-    "apps/web/src/home/LegacyContinuationBar.tsx": "9f9b2c953767a48acfc8717071f0639581e3bb78cda83ed0c022e7334e013d3a"
+    "apps/web/src/home/routeContinuation.ts": "3ac9688eb7873fcf83fd9c00c7c5992a7553a855f397260b28207f270418cbdb",
+    "apps/web/src/home/objectiveSummary.ts": "d81c9336017d057ca57fa5b658bc423196b48b496d9e9c77180792a76677f162",
+    "apps/web/src/home/summaryClient.ts": "f006b9f985226eaebc35e666146be496e0afdd2cbd7afa49ca0b6c67da0ca64f",
+    "apps/web/src/home/ObjectiveSummaryDashboard.tsx": "2ca19cdf79d6c0f4804fab3b757864e526f1ffbadfcc9ff4081fd40086d8ab2a",
+    "apps/web/src/home/LegacyContinuationBar.tsx": "18055a852de7b1314b347c33ecadb295544685116d8b7ea823fb0d937a8f71e1"
   },
   "widths": {
     "1280": {
@@ -41,7 +41,7 @@
         {
           "name": "ui-created-project-id-valid",
           "pass": true,
-          "detail": "4d5b68620a044d42a7a1a8b78a71ce72"
+          "detail": "150a6316d9da4b6d983c3c7c19aa9e51"
         },
         {
           "name": "new-project-honest-no-adopted-model",
@@ -86,7 +86,7 @@
         {
           "name": "cross-jump-models-data-home-roundtrip",
           "pass": true,
-          "detail": "http://127.0.0.1:50382/#/projects/4d5b68620a044d42a7a1a8b78a71ce72/home"
+          "detail": "http://127.0.0.1:64871/#/projects/150a6316d9da4b6d983c3c7c19aa9e51/home"
         },
         {
           "name": "legacy-seed-experience-library-real-200",
@@ -106,7 +106,7 @@
         {
           "name": "return-from-legacy-experience-to-home",
           "pass": true,
-          "detail": "http://127.0.0.1:50382/#/projects/4d5b68620a044d42a7a1a8b78a71ce72/home"
+          "detail": "http://127.0.0.1:64871/#/projects/150a6316d9da4b6d983c3c7c19aa9e51/home"
         },
         {
           "name": "existing-project-adopted-model-present-not-none",
@@ -121,17 +121,17 @@
         {
           "name": "legacy-complete-and-unknown-not-marked-success",
           "pass": true,
-          "detail": "工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-run-complete-09c · 训练执行记录 COMPLETE · 旧工程运行记录\n打开该运行\n旧/未确认状态 UNKNOWN（不标成功）\n质量未评\n未决定采纳\nlegacy-run-unknown-09c · 训练执行记录 UNKNOWN · 旧工程运行记录\n打开该运行\n等待外部回传 WAITING_EXTERNAL\n质量未评\n未决定采纳\n412586ec10b8948913b6c497… · 非实训（CPU 工程验证）\n打开该运行"
+          "detail": "工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-run-complete-09c · 旧记录 training_status=COMPLETE（不推断实训） · 旧工程运行记录\n打开该运行\n旧/未确认状态 UNKNOWN（不标成功）\n质量未评\n未决定采纳\nlegacy-run-unknown-09c · 旧记录 training_status=UNKNOWN（不推断实训） · 旧工程运行记录\n打开该运行\n等待外部回传 WAITING_EXTERNAL\n质量未评\n未决定采纳\n686ae8d6f07f6edce30fcc5b… · 非实训（CPU 工程验证）\n打开该运行"
         },
         {
           "name": "plan-preflight-ready-separated-from-waiting-run",
           "pass": true,
-          "detail": "plan-30459b79478a6cf9a55…\nr1\n预检 READY\n任务类型 data · 最近运行：等待外部回传 WAITING_EXTERNAL\n打开计划图\n最近运行详情\n计划内经验（修复中）"
+          "detail": "plan-af0a779c55cda5b…\nr1\n预检 READY\nplan_digest 84364bda87f90956bb6c…\n任务类型 data · 最近运行：等待外部回传 WAITING_EXTERNAL\n打开计划图\n最近运行详情\n计划内经验（修复中）"
         },
         {
           "name": "blockers-external-handoff-and-stale-gpu-shown",
           "pass": true,
-          "detail": "提示\n目标尚未保存为持久版本\n当前目标为 DRAFT（revision=0）。可先浏览/建草案，正式计划绑定目标前建议保存目标版本。\n去完善目标\n注意\n环境「V100环境09C」GPU 快照已过期\nSTALE · 采样能力 UNKNOWN；需重新探测后再用于 GPU 计划。\n去环境页处理\n未知状态\n运行 legacy-run… 状态未知/未确认（UNKNOWN）\n旧记录或缺少终态字段的运行不按成功处理，请打开运行详情核对原始回执。\n核对原始记录\n阻塞\n运行 412586ec10… 等待外部交接回传\n待处理交接 1 个 · 外部等待期间已封存游标；请进入运行处理 06E 交接或恢复动作。\n打开运"
+          "detail": "提示\n目标尚未保存为持久版本\n当前目标为 DRAFT（revision=0）。可先浏览/建草案，正式计划绑定目标前建议保存目标版本。\n去完善目标\n注意\n环境「V100环境09C」GPU 快照已过期\nSTALE · 采样能力 UNKNOWN；需重新探测后再用于 GPU 计划。\n去环境页处理\n未知状态\n运行 legacy-run… 状态未知/未确认（UNKNOWN）\n旧记录或缺少终态字段的运行不按成功处理，请打开运行详情核对原始回执。\n核对原始记录\n阻塞\n运行 686ae8d6f0… 等待外部交接回传\n待处理交接 1 个 · 外部等待期间已封存游标；请进入运行处理 06E 交接或恢复动作。\n打开运"
         },
         {
           "name": "workspace-gpu-unknown-shown-verbatim",
@@ -146,7 +146,7 @@
         {
           "name": "adopted-detail-href-has-returnto",
           "pass": true,
-          "detail": "#/projects/6f0bf6156c8f4831a72c401c9d1535d1/models/m-cand-6f0bf6-ce00ea7df524?revision=1&digest=7168f38be06cded6d212631232d8e55f930c9761593b0f9c1ab44bf2d4ff9a05&returnTo=%23%2Fprojects%2F6f0bf6156c8f4831a72c401c9d1535d1%2Fhome"
+          "detail": "#/projects/99fb40cac28b44c68a66f88cf88d0c1f/models/m-cand-99fb40-f81959bcdd4a?revision=1&digest=5f3cf03d6a69e47c27ff64895142d2e03300cd8c75610d64a067033eeec674c1&returnTo=%23%2Fprojects%2F99fb40cac28b44c68a66f88cf88d0c1f%2Fhome"
         },
         {
           "name": "comparison-link-opens-real-08a-persisted-decision",
@@ -186,7 +186,7 @@
         {
           "name": "legacy-returnTo-navigates-back-home",
           "pass": true,
-          "detail": "http://127.0.0.1:50382/?page=runs&project=6f0bf6156c8f4831a72c401c9d1535d1&runId=legacy-run-unknown-09c#/projects/6f0bf6156c8f4831a72c401c9d1535d1/home"
+          "detail": "http://127.0.0.1:64871/?runId=legacy-run-unknown-09c#/projects/99fb40cac28b44c68a66f88cf88d0c1f/home"
         },
         {
           "name": "data-role-filter-preserved-in-select",
@@ -226,7 +226,7 @@
         {
           "name": "project-selector-recovers-from-missing-project-link",
           "pass": true,
-          "detail": "http://127.0.0.1:50382/#/projects/6f0bf6156c8f4831a72c401c9d1535d1/home"
+          "detail": "http://127.0.0.1:64871/#/projects/99fb40cac28b44c68a66f88cf88d0c1f/home"
         },
         {
           "name": "zero-09b-advisor-network-requests",
@@ -313,11 +313,11 @@
           }
         }
       ],
-      "project_a_id": "4d5b68620a044d42a7a1a8b78a71ce72",
+      "project_a_id": "150a6316d9da4b6d983c3c7c19aa9e51",
       "expected_negative_http": [
         {
           "method": "GET",
-          "path": "/api/v1/projects/0746081005fc44ddb2393912898eefca/runs/412586ec10b8948913b6c4970db46a44",
+          "path": "/api/v1/projects/77d7d8c2f3c24592af96669b6d89a7dc/runs/686ae8d6f07f6edce30fcc5bd38718c8",
           "status": 404
         }
       ],
@@ -343,7 +343,7 @@
         {
           "name": "ui-created-project-id-valid",
           "pass": true,
-          "detail": "39467a55dc664df597d577d3ac930ac9"
+          "detail": "dac8ff5170814fd7a0cc5f550da331de"
         },
         {
           "name": "new-project-honest-no-adopted-model",
@@ -388,7 +388,7 @@
         {
           "name": "cross-jump-models-data-home-roundtrip",
           "pass": true,
-          "detail": "http://127.0.0.1:50382/#/projects/39467a55dc664df597d577d3ac930ac9/home"
+          "detail": "http://127.0.0.1:64871/#/projects/dac8ff5170814fd7a0cc5f550da331de/home"
         },
         {
           "name": "legacy-seed-experience-library-real-200",
@@ -408,7 +408,7 @@
         {
           "name": "return-from-legacy-experience-to-home",
           "pass": true,
-          "detail": "http://127.0.0.1:50382/#/projects/39467a55dc664df597d577d3ac930ac9/home"
+          "detail": "http://127.0.0.1:64871/#/projects/dac8ff5170814fd7a0cc5f550da331de/home"
         },
         {
           "name": "existing-project-adopted-model-present-not-none",
@@ -423,17 +423,17 @@
         {
           "name": "legacy-complete-and-unknown-not-marked-success",
           "pass": true,
-          "detail": "工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-run-complete-09c · 训练执行记录 COMPLETE · 旧工程运行记录\n打开该运行\n旧/未确认状态 UNKNOWN（不标成功）\n质量未评\n未决定采纳\nlegacy-run-unknown-09c · 训练执行记录 UNKNOWN · 旧工程运行记录\n打开该运行\n等待外部回传 WAITING_EXTERNAL\n质量未评\n未决定采纳\n412586ec10b8948913b6c497… · 非实训（CPU 工程验证）\n打开该运行"
+          "detail": "工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-run-complete-09c · 旧记录 training_status=COMPLETE（不推断实训） · 旧工程运行记录\n打开该运行\n旧/未确认状态 UNKNOWN（不标成功）\n质量未评\n未决定采纳\nlegacy-run-unknown-09c · 旧记录 training_status=UNKNOWN（不推断实训） · 旧工程运行记录\n打开该运行\n等待外部回传 WAITING_EXTERNAL\n质量未评\n未决定采纳\n686ae8d6f07f6edce30fcc5b… · 非实训（CPU 工程验证）\n打开该运行"
         },
         {
           "name": "plan-preflight-ready-separated-from-waiting-run",
           "pass": true,
-          "detail": "plan-30459b79478a6cf9a55…\nr1\n预检 READY\n任务类型 data · 最近运行：等待外部回传 WAITING_EXTERNAL\n打开计划图\n最近运行详情\n计划内经验（修复中）"
+          "detail": "plan-af0a779c55cda5b…\nr1\n预检 READY\nplan_digest 84364bda87f90956bb6c…\n任务类型 data · 最近运行：等待外部回传 WAITING_EXTERNAL\n打开计划图\n最近运行详情\n计划内经验（修复中）"
         },
         {
           "name": "blockers-external-handoff-and-stale-gpu-shown",
           "pass": true,
-          "detail": "提示\n目标尚未保存为持久版本\n当前目标为 DRAFT（revision=0）。可先浏览/建草案，正式计划绑定目标前建议保存目标版本。\n去完善目标\n注意\n环境「V100环境09C」GPU 快照已过期\nSTALE · 采样能力 UNKNOWN；需重新探测后再用于 GPU 计划。\n去环境页处理\n未知状态\n运行 legacy-run… 状态未知/未确认（UNKNOWN）\n旧记录或缺少终态字段的运行不按成功处理，请打开运行详情核对原始回执。\n核对原始记录\n阻塞\n运行 412586ec10… 等待外部交接回传\n待处理交接 1 个 · 外部等待期间已封存游标；请进入运行处理 06E 交接或恢复动作。\n打开运"
+          "detail": "提示\n目标尚未保存为持久版本\n当前目标为 DRAFT（revision=0）。可先浏览/建草案，正式计划绑定目标前建议保存目标版本。\n去完善目标\n注意\n环境「V100环境09C」GPU 快照已过期\nSTALE · 采样能力 UNKNOWN；需重新探测后再用于 GPU 计划。\n去环境页处理\n未知状态\n运行 legacy-run… 状态未知/未确认（UNKNOWN）\n旧记录或缺少终态字段的运行不按成功处理，请打开运行详情核对原始回执。\n核对原始记录\n阻塞\n运行 686ae8d6f0… 等待外部交接回传\n待处理交接 1 个 · 外部等待期间已封存游标；请进入运行处理 06E 交接或恢复动作。\n打开运"
         },
         {
           "name": "workspace-gpu-unknown-shown-verbatim",
@@ -448,7 +448,7 @@
         {
           "name": "adopted-detail-href-has-returnto",
           "pass": true,
-          "detail": "#/projects/6f0bf6156c8f4831a72c401c9d1535d1/models/m-cand-6f0bf6-ce00ea7df524?revision=1&digest=7168f38be06cded6d212631232d8e55f930c9761593b0f9c1ab44bf2d4ff9a05&returnTo=%23%2Fprojects%2F6f0bf6156c8f4831a72c401c9d1535d1%2Fhome"
+          "detail": "#/projects/99fb40cac28b44c68a66f88cf88d0c1f/models/m-cand-99fb40-f81959bcdd4a?revision=1&digest=5f3cf03d6a69e47c27ff64895142d2e03300cd8c75610d64a067033eeec674c1&returnTo=%23%2Fprojects%2F99fb40cac28b44c68a66f88cf88d0c1f%2Fhome"
         },
         {
           "name": "comparison-link-opens-real-08a-persisted-decision",
@@ -488,7 +488,7 @@
         {
           "name": "legacy-returnTo-navigates-back-home",
           "pass": true,
-          "detail": "http://127.0.0.1:50382/?page=runs&project=6f0bf6156c8f4831a72c401c9d1535d1&runId=legacy-run-unknown-09c#/projects/6f0bf6156c8f4831a72c401c9d1535d1/home"
+          "detail": "http://127.0.0.1:64871/?runId=legacy-run-unknown-09c#/projects/99fb40cac28b44c68a66f88cf88d0c1f/home"
         },
         {
           "name": "data-role-filter-preserved-in-select",
@@ -528,7 +528,7 @@
         {
           "name": "project-selector-recovers-from-missing-project-link",
           "pass": true,
-          "detail": "http://127.0.0.1:50382/#/projects/6f0bf6156c8f4831a72c401c9d1535d1/home"
+          "detail": "http://127.0.0.1:64871/#/projects/99fb40cac28b44c68a66f88cf88d0c1f/home"
         },
         {
           "name": "zero-09b-advisor-network-requests",
@@ -615,11 +615,11 @@
           }
         }
       ],
-      "project_a_id": "39467a55dc664df597d577d3ac930ac9",
+      "project_a_id": "dac8ff5170814fd7a0cc5f550da331de",
       "expected_negative_http": [
         {
           "method": "GET",
-          "path": "/api/v1/projects/0746081005fc44ddb2393912898eefca/runs/412586ec10b8948913b6c4970db46a44",
+          "path": "/api/v1/projects/77d7d8c2f3c24592af96669b6d89a7dc/runs/686ae8d6f07f6edce30fcc5bd38718c8",
           "status": 404
         }
       ],
@@ -632,18 +632,18 @@
     }
   },
   "seed": {
-    "project_b": "6f0bf6156c8f4831a72c401c9d1535d1",
-    "project_c": "0746081005fc44ddb2393912898eefca",
-    "adopted_model_id": "m-cand-6f0bf6-ce00ea7df524",
-    "adopted_model_model_id": "m-cand-6f0bf6",
-    "base_model_id": "mt-base-6f0bf6-5f4412762565",
-    "c_model_id": "c-model-074608-6e2bbfecf330",
-    "evaluation_id": "ie-ec2abdf445a445f992d1665e",
+    "project_b": "99fb40cac28b44c68a66f88cf88d0c1f",
+    "project_c": "77d7d8c2f3c24592af96669b6d89a7dc",
+    "adopted_model_id": "m-cand-99fb40-f81959bcdd4a",
+    "adopted_model_model_id": "m-cand-99fb40",
+    "base_model_id": "mt-base-99fb40-7e23ac1593fc",
+    "c_model_id": "c-model-77d7d8-c8607046540c",
+    "evaluation_id": "ie-ede6a6f94b714e95b94e6caf",
     "evaluation_decision": "RETAIN_BASELINE",
-    "dag_plan_id": "plan-30459b79478a6cf9a554",
-    "dag_run_id": "412586ec10b8948913b6c4970db46a44",
+    "dag_plan_id": "plan-af0a779c55cda5bf0cdf",
+    "dag_run_id": "686ae8d6f07f6edce30fcc5bd38718c8",
     "dag_run_state": "WAITING_EXTERNAL",
-    "fit_version_id": "adfa04356b0958cdf181af1c7a1ad0b8ce273bd70fd82687bd21959b1caeff0e",
+    "fit_version_id": "0edcda4cdf1d0d8c0adf91b5ae1254b9052035f95753fd819573d01617dfafaf",
     "legacy_unknown_run_id": "legacy-run-unknown-09c",
     "legacy_complete_run_id": "legacy-run-complete-09c",
     "legacy_unknown_rows_inserted_via_sqlite": true
@@ -655,5 +655,5 @@
     "手工采纳为 08B 记录的人工决定（mobile_usable=false、quality_qualified=false、base_replaced=false），不代表模型质量或手机部署达标。",
     "旧 /legacy/artifacts 页内既有 StudioPanels ExperienceTable/ArtifactPanel 在 390px 可能存在横向溢出（10D 已记录的既有缺陷）；09C 验证自身接续条/卡片不撑宽并记录实测值。"
   ],
-  "started_at": "2026-12-26T16:36:49Z"
+  "started_at": "2026-12-26T17:29:50Z"
 }

@@ -25,7 +25,7 @@ import {createCandidateModelsHttpClient} from "../models/candidateClient.ts";
 import {createModelDetailHttpClient} from "../models/client.ts";
 import type {CandidateDetail, CandidateOverview} from "../models/candidateTypes.ts";
 import type {ModelSummary} from "../models/types.ts";
-import type {EvalRunListItem, SummarySectionErrors} from "./objectiveSummary.ts";
+import type {EvalRunListItem, PlanRunState, SummarySectionErrors} from "./objectiveSummary.ts";
 
 export type SummarySourcesData = {
   candidateOverview: CandidateOverview | null;
@@ -34,6 +34,7 @@ export type SummarySourcesData = {
   evaluationRuns: EvalRunListItem[] | null;
   plans: Array<{plan_id: string; plan_digest: string; revision: number; state: string; task_type: string | null}> | null;
   runs: Array<Record<string, unknown>> | null;
+  planRunStates?: Record<string, PlanRunState>;
   environments: EnvironmentRecord[] | null;
   deviceMonitors: Array<{deviceUuid: string; result: DeviceResourceMonitorResult | null; error?: string | null}>;
   errors: SummarySectionErrors;
@@ -147,7 +148,9 @@ export function createSummaryHttpClient(fetcher?: typeof fetch, baseUrl = ""): S
             }
             if (typeof (raw.id ?? raw.run_id) === "string") out.push(raw);
           }
-          return out.slice(0, 50);
+          // Keep full server-bounded list (up to 200) for matching/blockers; never truncate to 50
+          // and then claim plans beyond that slice were "never dispatched".
+          return out;
         }),
         settled(async () => (await envClient.list(projectId, {limit: 20, signal})).items),
       ]);
@@ -184,6 +187,29 @@ export function createSummaryHttpClient(fetcher?: typeof fetch, baseUrl = ""): S
         }
       }
 
+      // Authoritative per-plan dispatch check (limit=1) for shown plans so we never infer
+      // "never dispatched" from a bounded global run sample or cross-page truncation.
+      const planRunStates: Record<string, PlanRunState> = {};
+      if (plansR.value) {
+        const seenDigest = new Set<string>();
+        const topPlans = plansR.value.filter(p => {
+          if (!p.plan_digest || seenDigest.has(p.plan_digest)) return false;
+          seenDigest.add(p.plan_digest);
+          return true;
+        }).slice(0, 6);
+        await Promise.all(topPlans.map(async p => {
+          const pr = await settled(() => dagClient.dagPlanRuns(projectId, p.plan_id, {limit: 1, signal}));
+          if (pr.value) {
+            const firstRun = pr.value.items[0];
+            planRunStates[p.plan_digest] = firstRun && typeof firstRun === "object"
+              ? {status: "has_run", run: firstRun as unknown as Record<string, unknown>}
+              : {status: "none"};
+          } else {
+            planRunStates[p.plan_digest] = {status: "unknown", error: pr.error ?? "查询失败"};
+          }
+        }));
+      }
+
       const errors: SummarySectionErrors = {};
       if (ovR.error) errors.adoption = ovR.error;
       if (adoptedDetailError) errors.adoptedDetail = adoptedDetailError;
@@ -200,6 +226,7 @@ export function createSummaryHttpClient(fetcher?: typeof fetch, baseUrl = ""): S
         evaluationRuns: evalR.value,
         plans: plansR.value,
         runs: runsR.value,
+        planRunStates,
         environments: envR.value,
         deviceMonitors: monitorsInput,
         errors,

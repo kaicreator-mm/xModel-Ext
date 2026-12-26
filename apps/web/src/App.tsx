@@ -3,7 +3,7 @@ import {Alert,Button,Card,Col,ConfigProvider,Empty,Form,Input,Layout,Menu,Row,Se
 import {httpClient,factoryClient,toolClient,type ChatView,type ObjectiveRecord,type ProjectInput,type Workspace,type WorkspaceClient,type FactoryClient,type ToolClient} from "./api.ts";
 import {ElementChat,ElementDag,ElementList,type DeMessage,type DeTask} from "./elements/index.tsx";
 import {studioHash,studioPages,type StudioRoute} from "./route.ts";
-import {parseStudioRouteWithLegacy} from "./home/routeContinuation.ts";
+import {parseStudioRouteWithLegacy,canonicalizeRouteUrl} from "./home/routeContinuation.ts";
 import {ObjectiveSummaryDashboard} from "./home/ObjectiveSummaryDashboard.tsx";
 import {ToolWorkspace} from "./ToolWorkspace.tsx";
 import {EnvironmentPanel} from "./environments/index.ts";
@@ -29,6 +29,7 @@ const defaultTools=toolClient();
 const defaultFactory=factoryClient();
 const defaultExchange=createExchangeHttpClient();
 const initialRoute=()=>typeof window==="undefined"?{page:"home",project:null,legacyPage:"projects"} as StudioRoute:parseStudioRouteWithLegacy(window.location.hash,window.location.search);
+type ObjectiveLoadState={projectId:string|null;record:ObjectiveRecord|null;error:string|null;loading:boolean};
 
 export function App({client=defaultClient,tools=defaultTools,factory=defaultFactory}:{client?:WorkspaceClient;tools?:ToolClient;factory?:FactoryClient}){
   const [route,setRoute]=useState<StudioRoute>(initialRoute);
@@ -38,30 +39,37 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
   const [error,setError]=useState<string|null>(null);
   const [creating,setCreating]=useState(false);
   const [saving,setSaving]=useState(false);
-  const [objective,setObjective]=useState<ObjectiveRecord|null>(null);
+  const [objState,setObjState]=useState<ObjectiveLoadState>({projectId:null,record:null,error:null,loading:false});
   const [messages,setMessages]=useState<DeMessage[]>([]);
   const [draft,setDraft]=useState<ChatView["draft"]>(null);
   const [proposalText,setProposalText]=useState("{}");
   const [form]=Form.useForm<ProjectInput>();
   const latest=useRef(0);
+  const objectiveEpoch=useRef(0);
+  const chatEpoch=useRef(0);
+  const currentIdRef=useRef<string|null>(null);
   const [revision,reload]=useState(0);
 
+  function applyWindowLocation(){
+    if(typeof window==="undefined")return;
+    const norm=canonicalizeRouteUrl(window.location.hash,window.location.search);
+    if(norm!==null)window.history.replaceState(null,"",window.location.pathname+norm);
+    const next=parseStudioRouteWithLegacy(window.location.hash,window.location.search);
+    setRoute(next);setSelected(prev=>next.project??prev);
+  }
   function navigate(page:StudioRoute["page"],project=selected,legacyPage=route.legacyPage){
     const next={page,project,legacyPage};
     setRoute(next);
     if(typeof window!=="undefined"){
       const targetHash=studioHash(next);
-      // Strip stale legacy search params (e.g. ?page=runs&runId=old) so they never hijack
-      // the new destination, then let native location.hash push history and fire hashchange.
-      if(window.location.search)window.history.replaceState(null,"",window.location.pathname+window.location.hash);
+      // Preserve window.location.search (history/search retention); explicit hash route wins
+      // over legacy ?page= via parseStudioRouteWithLegacy hash-first precedence.
       if(window.location.hash!==targetHash)window.location.hash=targetHash;
     }
   }
   useEffect(()=>{
-    const listener=()=>{
-      const next=parseStudioRouteWithLegacy(window.location.hash,window.location.search);
-      setRoute(next);setSelected(prev=>next.project??prev);
-    };
+    applyWindowLocation();
+    const listener=()=>applyWindowLocation();
     window.addEventListener("hashchange",listener);
     window.addEventListener("popstate",listener);
     return()=>{window.removeEventListener("hashchange",listener);window.removeEventListener("popstate",listener)};
@@ -85,24 +93,45 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
   },[client,revision]);
   const missingRouteProject=route.project&&workspace&&!workspace.projects.some(p=>p.id===route.project)?route.project:null;
   const current=missingRouteProject?null:(workspace?.projects.find(p=>p.id===selected)??null);
+  useEffect(()=>{currentIdRef.current=current?.id??null;},[current?.id]);
+  const objective:ObjectiveRecord|null=(current&&objState.projectId===current.id&&objState.record&&objState.record.project_id===current.id&&!objState.error)?objState.record:null;
+  const objectiveError=current&&objState.projectId===current.id?objState.error:null;
+  const objectiveLoading=Boolean(current&&objState.projectId===current.id&&objState.loading);
   useEffect(()=>{
-    if(!current||!client.objective){setObjective(null);return}
+    const epoch=++objectiveEpoch.current;
     const abort=new AbortController();
-    client.objective(current.id,"default",abort.signal).then(value=>{
-      if(!abort.signal.aborted)setObjective(value);
-    }).catch((e:unknown)=>{if(!abort.signal.aborted)setError(e instanceof Error?e.message:"目标读取失败")});
+    const targetId=current?.id??null;
+    // Switch/clear immediately so A's objective can never render or be PUT to B.
+    setObjState({projectId:targetId,record:null,error:null,loading:Boolean(targetId)});
+    if(!targetId||!client.objective){
+      setObjState({projectId:targetId,record:null,error:null,loading:false});
+      return()=>abort.abort();
+    }
+    client.objective(targetId,"default",abort.signal).then(value=>{
+      if(epoch!==objectiveEpoch.current||abort.signal.aborted)return;
+      if(!value||value.project_id!==targetId){
+        setObjState({projectId:targetId,record:null,error:"目标响应 project_id 与请求项目不一致（跨项目拒绝展示）",loading:false});
+        return;
+      }
+      setObjState({projectId:targetId,record:value,error:null,loading:false});
+    }).catch((e:unknown)=>{
+      if(epoch!==objectiveEpoch.current||abort.signal.aborted)return;
+      setObjState({projectId:targetId,record:null,error:e instanceof Error?e.message:"目标读取失败",loading:false});
+    });
     return()=>abort.abort();
   },[current?.id,client,revision]);
   useEffect(()=>{
-    if(!current||!client.chatView){setMessages([]);setDraft(null);return}
+    const epoch=++chatEpoch.current;
     const abort=new AbortController();
+    const targetId=current?.id??null;
     setMessages([]);setDraft(null);
-    client.chatView(current.id,"objective",abort.signal).then(value=>{
-      if(abort.signal.aborted)return;
+    if(!targetId||!client.chatView)return()=>abort.abort();
+    client.chatView(targetId,"objective",abort.signal).then(value=>{
+      if(epoch!==chatEpoch.current||abort.signal.aborted||value.project_id!==targetId)return;
       setMessages(value.messages);setDraft(value.draft);setProposalText(JSON.stringify(value.draft?.proposal??{},null,2));
-    }).catch(()=>{if(!abort.signal.aborted){setMessages([]);setDraft(null)}});
+    }).catch(()=>{if(epoch===chatEpoch.current&&!abort.signal.aborted){setMessages([]);setDraft(null)}});
     return()=>abort.abort();
-  },[current?.id,client]);
+  },[current?.id,client,revision]);
 
   async function create(values:ProjectInput){
     if(!workspace||loading||creating)return;
@@ -115,28 +144,45 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
     finally{setCreating(false)}
   }
   async function saveObjective(){
-    if(!current||!objective||!client.saveObjective||saving)return;
+    const pid=current?.id??null;
+    if(!pid||!objective||objective.project_id!==pid||objState.projectId!==pid||objState.loading||objState.error||!client.saveObjective||saving)return;
+    const epochAtSave=objectiveEpoch.current;
     setSaving(true);setError(null);
     try{
-      const saved=await client.saveObjective(current.id,"default",{...objective.objective,
+      const saved=await client.saveObjective(pid,"default",{...objective.objective,
         ...(objective.revision>0?{expected_revision:objective.revision}:{})});
-      setObjective(saved);
-    }catch(e){setError(e instanceof Error?e.message:"目标保存失败")}
+      // Late save response after project switch must not write into another project's state.
+      if(objectiveEpoch.current!==epochAtSave||currentIdRef.current!==pid)return;
+      if(!saved||saved.project_id!==pid){
+        setObjState({projectId:pid,record:null,error:"保存响应 project_id 与当前项目不一致（未采纳）",loading:false});
+        return;
+      }
+      setObjState({projectId:pid,record:saved,error:null,loading:false});
+    }catch(e){
+      if(currentIdRef.current===pid)setError(e instanceof Error?e.message:"目标保存失败");
+    }
     finally{setSaving(false)}
   }
   function editObjective(patch:Partial<ObjectiveRecord["objective"]>){
-    setObjective(old=>old?{...old,objective:{...old.objective,...patch}}:old);
+    const pid=current?.id??null;
+    if(!pid)return;
+    setObjState(old=>(old.projectId===pid&&old.record&&old.record.project_id===pid&&!old.error)
+      ?{...old,record:{...old.record,objective:{...old.record.objective,...patch}}}
+      :old);
   }
   function applyChat(value:ChatView){
+    if(!value||value.project_id!==currentIdRef.current)return;
     setMessages(value.messages);setDraft(value.draft);setProposalText(JSON.stringify(value.draft?.proposal??{},null,2));
   }
   async function sendDraft(text:string,{signal}:{signal:AbortSignal}):Promise<DeMessage[]>{
     if(!current||!client.sendChat||signal.aborted)throw Error("请先选择项目");
-    const refs=objective&&objective.revision>0&&objective.digest?[{project_id:current.id,kind:"objective",id:objective.id,revision:objective.revision,digest:objective.digest}]:[];
+    const pid=current.id;
+    const boundObj=objective&&objective.project_id===pid&&objState.projectId===pid&&!objState.error?objective:null;
+    const refs=boundObj&&boundObj.revision>0&&boundObj.digest?[{project_id:pid,kind:"objective",id:boundObj.id,revision:boundObj.revision,digest:boundObj.digest}]:[];
     const before=new Set(messages.map(message=>message.id));
     const requestKey=crypto.randomUUID();
-    if(client.cancelChat)signal.addEventListener("abort",()=>{void client.cancelChat!(current.id,"objective",requestKey).catch(()=>undefined)},{once:true});
-    const value=await client.sendChat(current.id,"objective",{intent:"objective",refs,text,request_key:requestKey},signal);
+    if(client.cancelChat)signal.addEventListener("abort",()=>{void client.cancelChat!(pid,"objective",requestKey).catch(()=>undefined)},{once:true});
+    const value=await client.sendChat(pid,"objective",{intent:"objective",refs,text,request_key:requestKey},signal);
     applyChat(value);
     return value.messages.filter(message=>!before.has(message.id));
   }
@@ -191,29 +237,33 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
           </Space>
           <Space wrap><Tag color={loading?"default":workspace?"success":"warning"}>{loading?"连接中":workspace?"服务已连接":"服务未连接"}</Tag>
             <Button onClick={()=>reload(n=>n+1)} disabled={loading||creating}>刷新</Button></Space>
-          <Select aria-label="页面导航" className="mobile-nav" value={route.page} options={[...studioPages.map(key=>({value:key,label:pageLabels[key]})),{value:"settings",label:"设置"}]} onChange={value=>navigate(value)}/>
+          <Select aria-label="页面导航" className="mobile-nav" value={route.page} options={[...studioPages.map(key=>({value:key,label:pageLabels[key]})),{value:"legacy",label:route.page==="legacy"&&route.legacyPage?`旧版工具 · ${route.legacyPage}`:pageLabels.legacy},{value:"settings",label:"设置"}]} onChange={value=>navigate(value)}/>
         </Layout.Header>
         <Layout.Content className="content">
           <div className="page-heading"><Typography.Title level={2}>{pageLabels[route.page]}</Typography.Title>
             <Typography.Paragraph type="secondary">{pageDescriptions[route.page]}</Typography.Paragraph></div>
           {error&&<Alert type="error" showIcon message={error} description="核对本地服务和当前输入后重试；未完成的操作不会被视为成功。" action={<Button size="small" onClick={()=>reload(n=>n+1)}>重试</Button>}/>}
           {loading&&<div role="status" className="loading"><Spin/> 正在读取实际服务状态</div>}
+          {missingRouteProject&&<Alert type="warning" showIcon data-testid="missing-route-project-alert" message={`链接指向的项目不存在或不可见：${missingRouteProject}`}
+            description={`当前目标页面：${pageLabels[route.page]}${route.page==="legacy"?`（旧入口 ${route.legacyPage}）`:""}。已保留原链接项目标识，未静默切换为其他项目冒充；请通过顶部「当前项目」选择已有项目，或点击「返回工作台」创建新项目。`}/>}
           {route.page==="home"&&<div style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:16,width:"100%",minWidth:0}}>
-            {missingRouteProject&&<Alert type="warning" showIcon message={`链接指向的项目不存在或不可见：${missingRouteProject}`}
-              description="已保留原链接中的项目标识，未静默切换为其他项目冒充。请在顶部选择已有项目，或在下方创建新项目。"/>}
-            {current?<ObjectiveSummaryDashboard project={current} objective={objective} workspaceResources={workspace?.resources??[]}
+            {current?<ObjectiveSummaryDashboard project={current} objective={objective} objectiveError={objectiveError} workspaceResources={workspace?.resources??[]}
               onNavigatePage={p=>navigate(p)} onFocusObjective={focusObjectiveEditor} refreshNonce={revision}/>:null}
-            <Card title="项目与目标（编辑并持久化目标版本）" extra={<Tag>{objective?.state??"未读取"}</Tag>}>
+            <Card title="项目与目标（编辑并持久化目标版本）" extra={<Tag>{objective?.state??(objectiveError?"UNKNOWN":objectiveLoading?"LOADING":"未读取")}</Tag>}>
               <div id="home-objective-editor">
                 {current?<Space direction="vertical" className="page-stack" style={{maxWidth:720}}>
                   <Typography.Text strong>{current.name}</Typography.Text>
-                  {objective?<><div><Typography.Text type="secondary">语言（逗号分隔）</Typography.Text><Input aria-label="目标语言" value={objective.objective.languages.join(",")} onChange={e=>editObjective({languages:e.target.value.split(",").map(x=>x.trim()).filter(Boolean)})}/></div>
+                  {objectiveError&&<Alert type="warning" showIcon message="目标读取失败（未知），已禁止保存" description={objectiveError} data-testid="objective-editor-error"/>}
+                  {!objectiveError&&objective?<>
+                    <div><Typography.Text type="secondary">语言（逗号分隔）</Typography.Text><Input aria-label="目标语言" value={objective.objective.languages.join(",")} onChange={e=>editObjective({languages:e.target.value.split(",").map(x=>x.trim()).filter(Boolean)})}/></div>
                     <div><Typography.Text type="secondary">领域</Typography.Text><Input aria-label="目标领域" value={objective.objective.domain} onChange={e=>editObjective({domain:e.target.value})}/></div>
                     <div><Typography.Text type="secondary">部署目标</Typography.Text><Input aria-label="部署目标" value={objective.objective.deployment} onChange={e=>editObjective({deployment:e.target.value})}/></div>
                     <div><Typography.Text type="secondary">质量优先级（逗号分隔）</Typography.Text><Input aria-label="质量优先级" value={objective.objective.quality_priorities.join(",")} onChange={e=>editObjective({quality_priorities:e.target.value.split(",").map(x=>x.trim()).filter(Boolean)})}/></div>
-                    <Space wrap><Button type="primary" loading={saving} disabled={!client.saveObjective} onClick={saveObjective}>保存新目标版本</Button>
-                      <Typography.Text type="secondary">revision {objective.revision} · {objective.digest??"尚未持久化"}</Typography.Text></Space>
-                  </>:<Empty description="目标尚未读取；可刷新重试"/>}
+                  </>:<Empty description={objectiveError?"目标状态未知（不展示旧值或其他项目目标）":"目标读取中或尚未读取（保存已禁用）"}/>}
+                  <Space wrap>
+                    <Button type="primary" loading={saving} disabled={!client.saveObjective||!objective||Boolean(objectiveError)||objectiveLoading} onClick={saveObjective} data-testid="objective-save-btn">保存新目标版本</Button>
+                    {objective&&<Typography.Text type="secondary">revision {objective.revision} · {objective.digest??"尚未持久化"}</Typography.Text>}
+                  </Space>
                 </Space>:<Empty description="请先创建或选择项目；首启无模型也能浏览与创建草案"/>}
               </div>
             </Card>

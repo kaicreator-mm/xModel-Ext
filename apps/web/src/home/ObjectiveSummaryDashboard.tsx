@@ -20,6 +20,7 @@ export type ObjectiveSummaryDashboardProps = {
   onFocusObjective: () => void;
   summaryClient?: SummaryClient;
   refreshNonce?: number;
+  objectiveError?: string | null;
   initialSources?: SummarySourcesData | null;
   initialSummary?: ObjectiveSummary | null;
 };
@@ -81,11 +82,12 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
       evaluationRuns: sources.evaluationRuns,
       plans: sources.plans,
       runs: sources.runs,
+      planRunStates: sources.planRunStates ?? null,
       environments: sources.environments,
       deviceMonitors: sources.deviceMonitors,
-      errors: sources.errors,
+      errors: props.objectiveError ? {...sources.errors, objective: props.objectiveError} : sources.errors,
     });
-  }, [props.initialSummary, sources, lastLoadedProject, project.id, project.name, project.domain, workspaceResources, objective]);
+  }, [props.initialSummary, sources, lastLoadedProject, project.id, project.name, project.domain, workspaceResources, objective, props.objectiveError]);
 
   const reload = () => setReloadNonce(n => n + 1);
   const pidEnc = encodeURIComponent(project.id);
@@ -122,16 +124,23 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
           <Col xs={24} xl={12}>
             <Card size="small" title="目标（Objective）" extra={<Tag color={summary.objective.persisted ? "blue" : "default"} data-testid="objective-state-tag">{summary.objective.stateLabel}</Tag>} data-testid="summary-objective-card" style={{height: "100%"}}>
               <Space direction="vertical" size={8} style={{display: "flex"}}>
+                {summary.objective.verified ? null : (
+                  <Alert type="warning" showIcon message={summary.objective.stateLabel} description={summary.objective.errorNote ?? undefined} data-testid="summary-objective-error" style={{fontSize: 12}}/>
+                )}
                 <Typography.Text strong data-testid="objective-summary-text">{summary.objective.summaryText}</Typography.Text>
-                <InlineRow label="语言方向">{summary.objective.languages.join(", ") || "未指定"}</InlineRow>
+                <InlineRow label="语言方向">{summary.objective.languages.join(", ") || (summary.objective.verified ? "未指定" : "未知")}</InlineRow>
                 <InlineRow label="领域">{summary.objective.domain}</InlineRow>
                 <InlineRow label="部署目标">{summary.objective.deployment}</InlineRow>
-                <InlineRow label="质量优先级">{summary.objective.qualityPriorities.join(", ") || "未指定"}</InlineRow>
-                <InlineRow label="目标版本">版本 r{summary.objective.revision} · 状态 {summary.objective.state} · {summary.objective.digest ? `digest ${shortId(summary.objective.digest, 12)}` : "尚未持久化摘要"}</InlineRow>
+                <InlineRow label="质量优先级">{summary.objective.qualityPriorities.join(", ") || (summary.objective.verified ? "未指定" : "未知")}</InlineRow>
+                <InlineRow label="目标版本">{summary.objective.verified ? `版本 r${summary.objective.revision} · 状态 ${summary.objective.state} · ${summary.objective.digest ? `digest ${shortId(summary.objective.digest, 12)}` : "尚未持久化摘要"}` : "摘要未知（不展示旧值或其他项目版本）"}</InlineRow>
                 <Space wrap>
-                  <Button size="small" type="primary" onClick={props.onFocusObjective} data-testid="summary-edit-objective-btn">
-                    {summary.objective.persisted ? "编辑目标版本" : "去完善目标表单"}
-                  </Button>
+                  {summary.objective.verified ? (
+                    <Button size="small" type="primary" onClick={props.onFocusObjective} data-testid="summary-edit-objective-btn">
+                      {summary.objective.persisted ? "编辑目标版本" : "去完善目标表单"}
+                    </Button>
+                  ) : (
+                    <Button size="small" data-testid="summary-retry-objective-btn" onClick={reload}>重新读取目标</Button>
+                  )}
                 </Space>
               </Space>
             </Card>
@@ -149,6 +158,8 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
                           onClick={() => props.onNavigatePage(a.page as "models" | "datasets" | "templates" | "plans" | "environments")}>
                           {a.title}
                         </Button>
+                      ) : a.kind === "retry_objective" ? (
+                        <Button type={idx === 0 ? "primary" : "default"} size="small" onClick={reload}>{a.title}</Button>
                       ) : (
                         <Button type={idx === 0 ? "primary" : "default"} size="small" onClick={props.onFocusObjective}>{a.title}</Button>
                       )}
@@ -190,6 +201,10 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
                       </Space>
                     )}
                     {summary.adoptedModel.baseLabel && <InlineRow label="派生基座">{summary.adoptedModel.baseLabel}</InlineRow>}
+                    <Space wrap size={4}>
+                      <Tag color="default">手机实机可用：{summary.adoptedModel.mobileUsable ? "已声明" : `未验证（mobile_usable=${String(summary.adoptedModel.mobileUsable)}）`}</Tag>
+                      <Tag color="default">质量资格：{summary.adoptedModel.qualityQualified ? "已声明" : "未确认（quality_qualified=false）"}</Tag>
+                    </Space>
                     <div style={{fontSize: 12, color: "#555", overflowWrap: "anywhere"}}>
                       {summary.adoptedModel.metrics.length
                         ? summary.adoptedModel.metrics.map(m => `${m.key}=${m.value}`).join(" · ")
@@ -322,6 +337,8 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
                             <Button size="small" type="link" style={{padding: 0}} href={b.href}>{b.hrefLabel ?? "去处理"}</Button>
                           ) : b.id === "objective-draft" ? (
                             <Button size="small" type="link" style={{padding: 0}} onClick={props.onFocusObjective}>去完善目标</Button>
+                          ) : b.id === "objective-unknown" ? (
+                            <Button size="small" type="link" style={{padding: 0}} onClick={reload}>重新读取目标与摘要</Button>
                           ) : null}
                         </div>
                       </div>
@@ -342,15 +359,16 @@ export function ObjectiveSummaryDashboard(props: ObjectiveSummaryDashboardProps)
                 ) : (
                   <div data-testid="recent-plans-list" style={{display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 8}}>
                     {summary.recentPlans.map(p => (
-                      <div key={p.planId} data-testid="summary-plan-row" style={{padding: "8px 10px", border: "1px solid #eef2f2", borderRadius: 8, minWidth: 0}}>
+                      <div key={p.planDigest} data-testid="summary-plan-row" data-plan-digest={p.planDigest} style={{padding: "8px 10px", border: "1px solid #eef2f2", borderRadius: 8, minWidth: 0}}>
                         <Space wrap size={4}>
-                          <code style={{fontSize: 12, wordBreak: "break-all"}}>{shortId(p.planId, 24)}</code>
+                          <code style={{fontSize: 12, wordBreak: "break-all"}}>{shortId(p.planId, 20)}</code>
                           <Tag>r{p.revision}</Tag>
                           <Tag color={p.preflightState === "READY" ? "blue" : p.preflightBlocked ? "orange" : "default"}>预检 {p.preflightState}</Tag>
                         </Space>
+                        <div style={{fontSize: 11, color: "#888", marginTop: 2, overflowWrap: "anywhere"}}>plan_digest {shortId(p.planDigest, 20)}</div>
                         <div style={{fontSize: 12, color: "#666", marginTop: 4}}>
                           {p.taskType ? `任务类型 ${p.taskType} · ` : ""}
-                          {p.latestRun ? <>最近运行：<Tag color={p.latestRun.statusColor}>{p.latestRun.statusLabel}</Tag></> : "尚未派发运行（既非失败也非成功）"}
+                          {p.latestRun ? <>最近运行：<Tag color={p.latestRun.statusColor}>{p.latestRun.statusLabel}</Tag></> : p.hasRuns === false ? "尚未派发运行（已核验该计划运行列表为空）" : (p.runCheckNote || "运行状态未确认（不断言未派发）")}
                         </div>
                         <Space wrap size={4} style={{marginTop: 4}}>
                           <Button size="small" type="link" style={{padding: 0}} href={p.planHref}>打开计划图</Button>

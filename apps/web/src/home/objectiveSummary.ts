@@ -34,6 +34,9 @@ export type ObjectiveSummaryPart = {
   projectId: string;
   projectName: string;
   domainFallback: string;
+  verified: boolean;
+  errorNote: string | null;
+  crossProjectRejected: boolean;
   revision: number;
   digest: string | null;
   persisted: boolean;
@@ -95,6 +98,7 @@ export type ComparisonSummary = {
   retainedDigest: string | null;
   retainedLabel: string | null;
   metricRecommended: boolean;
+  recommendedCurrentlyAdopted: boolean;
   keepBaseline: boolean;
   keepBaselineBanner: string;
   keepBaselineReason: string;
@@ -148,10 +152,16 @@ export type RecentPlanSummary = {
   preflightLabel: string;
   taskType: string | null;
   latestRun: RecentRunSummary | null;
-  hasRuns: boolean;
+  hasRuns: boolean | null;
+  runCheckNote: string;
   preflightBlocked: boolean;
   planHref: string;
 };
+
+export type PlanRunState =
+  | {status: "has_run"; run: Record<string, unknown>}
+  | {status: "none"}
+  | {status: "unknown"; error?: string};
 
 export type EnvGpuSummaryItem = {
   id: string;
@@ -206,7 +216,7 @@ export type BlockerItem = {
 };
 
 export type NextActionKind =
-  | "focus_objective" | "save_objective" | "navigate_hash" | "navigate_page";
+  | "focus_objective" | "save_objective" | "retry_objective" | "navigate_hash" | "navigate_page";
 
 export type NextAction = {
   id: string;
@@ -269,6 +279,7 @@ export type SummarySources = {
   evaluationRuns: EvalRunListItem[] | null;
   plans: Array<{plan_id: string; plan_digest: string; revision: number; state: string; task_type: string | null}> | null;
   runs: Array<Record<string, unknown>> | null;
+  planRunStates?: Record<string, PlanRunState> | null;
   environments: EnvironmentRecord[] | null;
   deviceMonitors: Array<{deviceUuid: string; result: DeviceResourceMonitorResult | null; error?: string | null}>;
   errors: SummarySectionErrors;
@@ -342,8 +353,42 @@ function toSummaryRef(raw: unknown, expectedProjectId: string): {ref: SummaryRef
   };
 }
 
-export function buildObjectivePart(projectId: string, projectName: string, domainFallback: string, rec: ObjectiveRecord | null): ObjectiveSummaryPart {
-  const o = rec?.objective;
+export function buildObjectivePart(
+  projectId: string,
+  projectName: string,
+  domainFallback: string,
+  rec: ObjectiveRecord | null,
+  readError: string | null = null,
+): ObjectiveSummaryPart {
+  // Cross-project record is NEVER displayed under this project's summary.
+  if (rec && rec.project_id !== projectId) {
+    return {
+      projectId, projectName, domainFallback,
+      verified: false, crossProjectRejected: true,
+      errorNote: `目标记录 project_id=${rec.project_id} 与当前项目 ${projectId} 不一致（跨项目拒绝展示，已禁止保存）`,
+      revision: 0, digest: null, persisted: false, state: "UNKNOWN",
+      stateLabel: "目标跨项目拒绝（未知）",
+      languages: [], domain: "未知（跨项目目标已拒绝）", deployment: "未知", qualityPriorities: [],
+      comparator: null, comparatorNote: "跨项目目标已拒绝，comparator 不使用", comparatorCrossProject: true,
+      summaryText: "目标归属不一致（未知，不展示任何项目目标值）",
+    };
+  }
+  if (readError || !rec) {
+    const note = readError
+      ? `目标读取失败（已清空旧值并禁止保存）：${readError}`
+      : "目标尚未读取成功（未知），已禁止保存直到读取完成";
+    return {
+      projectId, projectName, domainFallback,
+      verified: false, crossProjectRejected: false,
+      errorNote: note,
+      revision: 0, digest: null, persisted: false, state: "UNKNOWN",
+      stateLabel: readError ? "目标读取失败（未知）" : "目标未读取（未知）",
+      languages: [], domain: "未知", deployment: "未知", qualityPriorities: [],
+      comparator: null, comparatorNote: "目标未知，comparator 不作推断", comparatorCrossProject: false,
+      summaryText: "目标状态未知（未展示目标值，保存已禁用）",
+    };
+  }
+  const o = rec.objective;
   const revision = typeof rec?.revision === "number" ? rec.revision : 0;
   const persisted = Boolean(rec && revision > 0 && rec.digest);
   const comp = toSummaryRef(o?.comparator ?? null, projectId);
@@ -362,6 +407,9 @@ export function buildObjectivePart(projectId: string, projectName: string, domai
     projectId,
     projectName,
     domainFallback,
+    verified: true,
+    errorNote: null,
+    crossProjectRejected: false,
     revision,
     digest: rec?.digest ?? null,
     persisted,
@@ -462,7 +510,8 @@ export function classifyRunRecord(raw: Record<string, unknown>, projectId: strin
   const trainingStatus = strOrNull(raw.training_status);
   let trainingLabel: string | null = null;
   if (trainingStatus === "NOT_TRAINING_CPU_ENGINEERING") trainingLabel = "非实训（CPU 工程验证）";
-  else if (trainingStatus) trainingLabel = "训练执行记录 " + trainingStatus;
+  else if (trainingStatus && !isDag) trainingLabel = `旧记录 training_status=${trainingStatus}（不推断实训）`;
+  else if (trainingStatus) trainingLabel = `training_status=${trainingStatus}（不推断实训资格）`;
 
   const tasks = Array.isArray(raw.tasks) ? raw.tasks.filter(t => t && typeof t === "object") as Array<Record<string, unknown>> : [];
   const blockReasons: string[] = [];
@@ -538,6 +587,7 @@ export function buildComparisonSummary(
   runs: EvalRunListItem[] | null,
   labelForDigest: (d: string | null) => string | null,
   unavailableReason: string | null,
+  currentAdopted?: {present: boolean; verified: boolean; digest: string | null},
 ): ComparisonSummary {
   const list = (runs ?? []).filter(r => r && typeof r.evaluation_id === "string");
   const first = list[0] ?? null;
@@ -563,6 +613,7 @@ export function buildComparisonSummary(
       retainedDigest: null,
       retainedLabel: null,
       metricRecommended: false,
+      recommendedCurrentlyAdopted: false,
       keepBaseline: true,
       keepBaselineBanner: "无达标候选对照记录，保留基线/现状",
       keepBaselineReason: unavailableReason
@@ -582,20 +633,33 @@ export function buildComparisonSummary(
   const decision = strOrNull(first.decision) ?? "UNKNOWN";
   const comparable = typeof first.comparable === "boolean" ? first.comparable : null;
   const adoption = strOrNull(first.adoption) ?? "NOT_DETERMINED";
-  const metricRecommended = decision === "RECOMMEND_CANDIDATE" && outcome === "IMPROVED" && comparable !== false;
-  const keepBaseline = !metricRecommended;
-
   const baselineDigest = strOrNull(first.baseline_model_digest);
   const recommendedDigest = strOrNull(first.recommended_model_digest);
   const retainedDigest = strOrNull(first.retained_model_digest) ?? baselineDigest;
+  const metricRecommended = decision === "RECOMMEND_CANDIDATE" && outcome === "IMPROVED" && comparable !== false && recommendedDigest !== null;
+  const keepBaseline = !metricRecommended;
+  const recommendedCurrentlyAdopted = Boolean(
+    recommendedDigest && currentAdopted?.present && currentAdopted.verified &&
+    currentAdopted.digest && currentAdopted.digest.toLowerCase() === recommendedDigest.toLowerCase(),
+  );
+
+  let keepBaselineBanner: string;
   let keepBaselineReason: string;
   if (keepBaseline) {
+    keepBaselineBanner = "无达标候选保留基线";
     if (decision === "RETAIN_BASELINE") keepBaselineReason = `08A 决策 RETAIN_BASELINE（outcome=${outcome}）：无达标候选，保留基线，基座未替换。`;
     else if (decision === "HOLD") keepBaselineReason = `08A 决策 HOLD（outcome=${outcome}）：证据不足/待审，保留基线，基座未替换。`;
     else if (comparable === false) keepBaselineReason = `对照协议不可比（comparable=false，decision=${decision}）：不作晋级，保留基线。`;
     else keepBaselineReason = `无达标候选（decision=${decision}，outcome=${outcome}）：不晋级、不替换基线，保留基线。`;
+  } else if (recommendedCurrentlyAdopted) {
+    keepBaselineBanner = "指标推荐模型已手工采纳（当前采纳指针生效）";
+    keepBaselineReason = `该 08A 推荐模型已被当前手工采纳指针采纳（当前采纳指针生效）。08A 记录内 adoption=${adoption} 仅为评估时点快照；采纳记录不自动改写为基座替换（base_replaced=false）。`;
+  } else if (!currentAdopted?.present) {
+    keepBaselineBanner = "指标推荐候选（未手工采纳，基线未替换）";
+    keepBaselineReason = `指标层推荐候选（IMPROVED / RECOMMEND_CANDIDATE），当前槽位尚无生效手工采纳（评估时点 adoption 快照=${adoption}）：未替换基线，可在模型库人工采纳。`;
   } else {
-    keepBaselineReason = `指标层推荐候选（IMPROVED / RECOMMEND_CANDIDATE），但 adoption=${adoption}：尚未人工采纳、未替换基线，仍需手工采纳确认。`;
+    keepBaselineBanner = "指标推荐候选（未替换当前已采纳模型）";
+    keepBaselineReason = `该对照在评估时点给出指标推荐，但当前槽位已另有手工采纳模型（见最佳已采用模型卡）；08A 内 adoption=${adoption} 为评估时点快照，不代表当前采纳状态，亦不自动替换基座（base_replaced=false）。`;
   }
 
   const fixture = typeof first.evidence_class_summary === "boolean" ? first.evidence_class_summary : null;
@@ -623,8 +687,9 @@ export function buildComparisonSummary(
     retainedDigest: keepBaseline ? retainedDigest : null,
     retainedLabel: keepBaseline ? labelForDigest(retainedDigest) : null,
     metricRecommended,
+    recommendedCurrentlyAdopted,
     keepBaseline,
-    keepBaselineBanner: keepBaseline ? "无达标候选保留基线" : "指标推荐候选（未采纳，基线未替换）",
+    keepBaselineBanner,
     keepBaselineReason,
     baselineReplaced: false,
     containsFixtureEvidence: fixture,
@@ -695,7 +760,7 @@ function parseEnvGpuItem(rec: EnvironmentRecord): EnvGpuSummaryItem {
 export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
   const pid = src.projectId;
   const homeHref = `#/projects/${encodeURIComponent(pid)}/home`;
-  const objective = buildObjectivePart(pid, src.projectName, src.domainFallback, src.objective);
+  const objective = buildObjectivePart(pid, src.projectName, src.domainFallback, src.objective, src.errors.objective ?? null);
 
   // Label lookup: ModelSummary (02A) + candidate overview items (08B). Never invent names.
   const labelsByDigest: Record<string, string> = {};
@@ -851,6 +916,7 @@ export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
     src.errors.comparison ? null : src.evaluationRuns,
     labelForDigest,
     src.errors.comparison ?? null,
+    {present: adoptedModel.present, verified: adoptedModel.verified, digest: adoptedModel.ref?.digest ?? null},
   );
 
   // -- Recent runs & plans --
@@ -860,12 +926,41 @@ export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
     .filter((r): r is RecentRunSummary => r !== null);
   const recentRuns = runs.slice(0, 6);
 
-  const plans: RecentPlanSummary[] = (src.plans ?? []).map(p => {
+  // Dedupe pinned plan rows by plan_digest (never collapse distinct digests sharing plan_id).
+  const seenPlanDigests = new Set<string>();
+  const dedupedPlans = (src.plans ?? []).filter(p => {
+    if (!p || typeof p.plan_digest !== "string" || !p.plan_digest || seenPlanDigests.has(p.plan_digest)) return false;
+    seenPlanDigests.add(p.plan_digest);
+    return true;
+  });
+  const plans: RecentPlanSummary[] = dedupedPlans.slice(0, 5).map(p => {
     const related = runs.find(r => {
       const raw = (src.runs ?? []).find(x => String(x.id ?? x.run_id) === r.id) ?? {};
       return raw.plan_digest === p.plan_digest || raw.plan_revision_id === p.plan_id ||
         raw.expected_plan_digest === p.plan_digest || raw.run_spec_digest === p.plan_digest || (r.planId !== "" && r.planId === p.plan_id);
     }) ?? null;
+    const prs = src.planRunStates?.[p.plan_digest];
+    let hasRuns: boolean | null = related !== null ? true : null;
+    let latestRun = related;
+    let runCheckNote = "";
+    if (related === null && prs) {
+      if (prs.status === "has_run") {
+        latestRun = classifyRunRecord(prs.run, pid);
+        hasRuns = latestRun ? true : null;
+      } else if (prs.status === "none") {
+        latestRun = null;
+        hasRuns = false;
+        runCheckNote = "尚未派发运行（已查询该计划运行列表确认为空）";
+      } else {
+        latestRun = null;
+        hasRuns = null;
+        runCheckNote = `运行状态读取失败/未确认（不断言未派发）${prs.error ? "：" + prs.error : ""}`;
+      }
+    } else if (related === null) {
+      // Never assert "unexecuted" from a bounded/truncated global run list.
+      hasRuns = null;
+      runCheckNote = "未在本次加载运行样本中匹配到（未确认是否从未派发，不作未派发断言）";
+    }
     const preflightState = strOrNull(p.state) ?? "UNKNOWN";
     const preflightBlocked = preflightState === "BLOCKED" || preflightState === "HOLD" || preflightState === "FAILED";
     return {
@@ -875,12 +970,13 @@ export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
       preflightState,
       preflightLabel: `预检状态 ${preflightState}（非运行结果）`,
       taskType: strOrNull(p.task_type),
-      latestRun: related,
-      hasRuns: related !== null,
+      latestRun,
+      hasRuns,
+      runCheckNote,
       preflightBlocked,
-      planHref: `#/projects/${encodeURIComponent(pid)}/plans/${encodeURIComponent(p.plan_id)}`,
+      planHref: `#/projects/${encodeURIComponent(pid)}/plans/${encodeURIComponent(p.plan_id)}?revision=${encodeURIComponent(String(p.revision))}&plan_digest=${encodeURIComponent(p.plan_digest)}`,
     };
-  }).slice(0, 5);
+  });
 
   // -- GPU & environments --
   const envItems = src.environments ? src.environments.map(parseEnvGpuItem) : [];
@@ -944,7 +1040,13 @@ export function buildObjectiveSummary(src: SummarySources): ObjectiveSummary {
 
   // -- Blockers (explicit, actionable, never silently hidden) --
   const blockers: BlockerItem[] = [];
-  if (objective.revision === 0) {
+  if (!objective.verified) {
+    blockers.push({
+      id: "objective-unknown", category: "objective", severity: "warning", severityLabel: "目标未知",
+      title: objective.crossProjectRejected ? "目标跨项目引用已拒绝（未知）" : "目标读取失败/未读取（未知，已禁保存）",
+      detail: objective.errorNote ?? objective.comparatorNote, href: null, hrefLabel: null,
+    });
+  } else if (objective.revision === 0) {
     blockers.push({
       id: "objective-draft", category: "objective", severity: "info", severityLabel: "提示",
       title: "目标尚未保存为持久版本",
@@ -1108,8 +1210,15 @@ export function deriveNextActions(s: Omit<ObjectiveSummary, "nextActions">): Nex
     });
   }
 
-  // 2. Objective draft -> persist objective.
-  if (!s.objective.persisted) {
+  // 2. Objective draft -> persist objective (never suggest save when objective is unknown/unverified).
+  if (!s.objective.verified) {
+    push({
+      id: "act-retry-objective", priority: 20, kind: "retry_objective",
+      title: "重新读取目标（当前目标未知，已禁保存）",
+      reason: (s.objective.errorNote ?? "目标读取状态未知") + "；重新读取成功前不会用旧值或他项目目标覆盖。",
+      href: null, page: null, primary: false,
+    });
+  } else if (!s.objective.persisted) {
     push({
       id: "act-save-objective", priority: 20, kind: "focus_objective",
       title: "完善并保存目标版本",
@@ -1148,8 +1257,14 @@ export function deriveNextActions(s: Omit<ObjectiveSummary, "nextActions">): Nex
   // 5. Comparison / keep baseline action.
   push({
     id: "act-review-comparison", priority: 50,
-    kind: s.comparison.detailHref ? "navigate_hash" : "navigate_page",
-    title: s.comparison.keepBaseline ? "查看基线保留理由与发起对照" : "查看推荐候选对照并决定是否手工采纳",
+    kind: "navigate_hash",
+    title: s.comparison.recommendedCurrentlyAdopted
+      ? "查看已采纳模型的 08A 对照详情"
+      : s.comparison.keepBaseline
+        ? "查看基线保留理由与发起对照"
+        : s.adoptedModel.present
+          ? "查看指标推荐与当前已采纳模型对照"
+          : "查看推荐候选对照并决定是否手工采纳",
     reason: s.comparison.keepBaselineBanner + "：" + s.comparison.keepBaselineReason,
     href: s.comparison.detailHref, page: "models", primary: false,
   });
@@ -1164,10 +1279,13 @@ export function deriveNextActions(s: Omit<ObjectiveSummary, "nextActions">): Nex
     });
   } else {
     const first = s.recentPlans[0]!;
+    const planRunText = first.latestRun
+      ? " · 最近运行 " + first.latestRun.statusLabel
+      : " · " + (first.runCheckNote || "运行状态未确认（不断言未派发）");
     push({
       id: "act-continue-recent-plan", priority: 61, kind: "navigate_hash",
-      title: "继续最近计划（" + first.planId.slice(0, 14) + "）",
-      reason: first.preflightLabel + (first.latestRun ? " · 最近运行 " + first.latestRun.statusLabel : " · 尚未派发运行"),
+      title: "继续最近计划（" + first.planId.slice(0, 14) + " · r" + first.revision + "）",
+      reason: first.preflightLabel + planRunText,
       href: first.planHref, page: null, primary: false,
     });
   }
@@ -1176,7 +1294,7 @@ export function deriveNextActions(s: Omit<ObjectiveSummary, "nextActions">): Nex
   push({
     id: "act-cross-datasets", priority: 80, kind: "navigate_page",
     title: "查看数据集与数据准入",
-    reason: "数据质量与准入独立于模型采纳；当前数据准入范围保持 UNKNOWN，需显式检查。",
+    reason: "数据质量与准入独立于模型采纳；准入须以显式准入核验回执为准，首页未单独查询准入结果，不作固定值断言。",
     href: null, page: "datasets", primary: false,
   });
   push({

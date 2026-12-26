@@ -705,7 +705,8 @@ def main() -> int:
         raise
     finally:
         report_path = ev / "09C-browser-report.json"
-        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        with open(report_path, "w", encoding="utf-8", newline="\n") as rf:
+            rf.write(json.dumps(report, ensure_ascii=False, indent=2))
         if args.archive_evidence is not None and report["state"] == "PASS":
             arch = args.archive_evidence.resolve()
             arch.mkdir(parents=True, exist_ok=True)

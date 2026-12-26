@@ -191,7 +191,7 @@ export function LegacyContinuationBar(props: LegacyContinuationBarProps) {
             const dsId = String(dataset.id ?? dataset.version_id ?? rec?.id ?? ctx.datasetId ?? "");
             const name = String(dataset.name ?? dataset.title ?? dsId);
             const schema = String(dataset.schema_type ?? dataset.schema ?? "未声明");
-            const adm = String(dataset.data_admission ?? (isObj(dataset.summary) ? "UNKNOWN" : "UNKNOWN"));
+            const admRaw = typeof dataset.data_admission === "string" && dataset.data_admission.trim() ? dataset.data_admission : null;
             const summaryObj = isObj(dataset.summary) ? dataset.summary : null;
             const rows = summaryObj && typeof summaryObj.rows === "number" ? summaryObj.rows
               : typeof dataset.row_count === "number" ? dataset.row_count
@@ -201,14 +201,16 @@ export function LegacyContinuationBar(props: LegacyContinuationBarProps) {
                 <Space wrap size={4}>
                   <Typography.Text strong>{name}</Typography.Text>
                   <Tag>{schema}</Tag>
-                  <Tag color="default" data-testid="deeplink-dataset-admission">数据准入 {adm}</Tag>
+                  <Tag color="default" data-testid="deeplink-dataset-admission">{admRaw ? `数据准入 ${admRaw}` : "数据准入：未查询/未返回"}</Tag>
                 </Space>
                 <div style={{fontSize: 12, overflowWrap: "anywhere"}}>
                   对象 ID：<code>{dsId}</code>{dataset.version_id && dsId !== dataset.version_id ? ` · 版本 ${String(dataset.version_id)}` : ""}
                   {rows !== null ? ` · 条数 ${rows}` : ""}
                 </div>
                 <Typography.Text type="secondary" style={{fontSize: 12}}>
-                  已保留深链对象与筛选；数据准入仍按真实 {adm} 记录，不因深链打开而自动准入或授权训练。
+                  {admRaw
+                    ? `已保留深链对象与筛选；data_admission=${admRaw} 来自后端返回原值，不因深链打开而自动准入或授权训练。`
+                    : "深链详情响应未包含 data_admission 字段，且本卡未单独查询准入接口，因此如实标为未查询（不补写 UNKNOWN）。"}
                 </Typography.Text>
                 <Space wrap>
                   <Button size="small" href={`#/projects/${encP}/models`}>前往模型库</Button>
