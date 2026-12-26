@@ -1,7 +1,7 @@
 # R6 统一正式 Web 集成（06E / 07C / 08B / 08A 入口接线与审查 P2 闭环）
 
-> 状态：实现与本地验证完成，**未执行 `git commit` / `git push`**（按协调者指令保留在工作树供主会话统一审查/提交）。
-> 基线工作区：`D:\xDev\xModel-Ext\xModel-Ext-i106-r6-k3`（共享工位，并行 builder 改动各自独立；本任务未改 `candidates.py`、`CandidateModelsPanel.tsx` 等候选内部实现，未改 `IterationPanel.tsx` / `templates` / `advisor.py` / `state.py` / experience 账本，未改 FIT credential 语义）。
+> 状态：统一正式 Web 集成已提交为 `6bfd3f1`；本文保留 Builder 阶段的实测记录。最终候选仍以 10C 的精确 SHA/TREE 和安静树复跑结果为准。
+> 基线工作区：`D:\xDev\xModel-Ext\xModel-Ext-i106-r6-k3`（共享工位；本文不修改候选内部实现、经验账本或 FIT credential 语义）。
 
 ## 1. 生产代码最小改动清单
 

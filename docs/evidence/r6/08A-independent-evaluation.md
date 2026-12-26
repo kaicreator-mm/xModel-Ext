@@ -127,8 +127,8 @@ HTTP（前缀 `/api/v1/projects/{project_id}`，全部同源 + origin guard + JS
 3. **真实预训练模型权重加载/生成：NOT_RUN（受控样例范围内）**。`profile` 预测属于 `CONTROLLED_LOCAL_FIXTURE` / `engineering_fixture`，`contains_controlled_fixture_evidence=true`、`real_application_quality_proven=false`；未选择受控样例的模型库引用返回 `NOT_RUN`，从未给出模拟分数。真实本地模型的独立推理执行器绑定与原生运行资格不在本任务内伪造。
 4. **真实人工盲审/独立语义认证：NOT_RUN**。`severe_labels` 为声明标注，`authenticity="DECLARED_NOT_AUTHENTICATED"`，`independent_human_certification` 在底层报告为 `False`；fixture 的 `REVIEWED` 只证明状态机与门禁逻辑，不是中缅双语人工质量结论。所有 Decision 均 `adoption="NOT_DETERMINED"`，未做人工采纳回执、未替换任何模型、未部署、未训练。
 5. **数据与外部系统边界**：未读取 holdout/Test，未将 FIT 用作评分分母，未下载模型/数据集，未调用付费 API，未向外部主机发送数据（仅 loopback HTTP）。`namespace=engineering_fixture` 的样例比较在协议层拒绝与 `application` 命名空间混比。
-6. **UI 集成边界（按文件权限有意保留）**：`RunWorkbench.tsx`、`App.tsx`、`ModelsPage.tsx` 未改。因此现代模型库页（`ModelsPage`）自身的 compare 按钮未直接改线到 08A 面板；08A 面板在正式 shell 的 `#/legacy/evaluation/<pid>` 提供完整模型库选择比较与节点引用比较，并由 legacy 模型页链接进入。若协调者后续允许开放 `ModelsPage`/`RunWorkbench` 挂点，可直接复用已导出的 `<IndependentEvaluationPanel project={...}/>` 与同一共享后端服务，无需改合同。
-7. **治理 Gate**：本任务 DAG 声明 `review: required`。本报告是 Builder 证据，不是 Independent Review PASS。独立代码审查 **NOT_RUN**（须由独立上下文对精确基线/diff 执行）；远端 checkpoint/commit/push 按本次「不要提交」要求 **NOT_RUN**（未提交、未推送）。
+6. **UI 集成边界**：08A Builder 阶段未改 `RunWorkbench.tsx`、`App.tsx`、`ModelsPage.tsx`；后续统一集成 `6bfd3f1` 已将同一 `<IndependentEvaluationPanel>` 接入现代模型库和执行节点入口。统一正式 Web 的 Chromium 1280/390 共 42/42 检查通过，见 `R6-unified-web-integration.md`。这不改变真实 COMET/GPU/语义认证 NOT_RUN 的边界。
+7. **治理 Gate**：最终独立复审已对精确提交 `0bc8f2ff9055fef50974d126d34e6613ca028bad` 给出 **PASS（P0=0、P1=0）**，复审记录见提交 `fd180b7`。本节的 Builder 阶段 NOT_RUN 记录已被上述终审结论取代；最终候选 SHA 的全量回归与设备验收仍分别由 10C/10B 核对，不由该代码复审替代。
 
 ## 复跑命令
 

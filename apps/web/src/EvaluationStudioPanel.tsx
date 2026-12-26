@@ -58,9 +58,9 @@ export function EvaluationStudioPanel({project}:{project:string}){
         <Button type="primary" loading={busy} onClick={createDraft}>定义评测方式</Button>
         <Button disabled={!draft||busy} onClick={persistChat}>保存到 Chat</Button>
         <Button disabled={!draft||busy} onClick={saveProtocol}>保存独立协议版本</Button></Space.Compact>
-      {error&&<Alert type="error" showIcon message={error}/>} 
-      {chatRevision&&<Alert type="info" message={`评测草案 revision ${chatRevision} 已保存；未启动执行。`}/>} 
-      {saved&&<Alert type="success" message={`协议 revision ${saved.revision} 已保存，digest ${saved.digest}；未替换任何模型。`}/>} 
+      {error&&<Alert type="error" showIcon message={error}/>}
+      {chatRevision&&<Alert type="info" message={`评测草案 revision ${chatRevision} 已保存；未启动执行。`}/>}
+      {saved&&<Alert type="success" message={`协议 revision ${saved.revision} 已保存，digest ${saved.digest}；未替换任何模型。`}/>}
       {schema&&<><Table size="small" rowKey={(row:Dict,index?:number)=>String(index)} pagination={false} dataSource={metrics} columns={[{title:"指标",dataIndex:"name"},{title:"方向",dataIndex:"direction"},{title:"配置",render:(_:unknown,row:Dict)=><pre>{JSON.stringify(row)}</pre>}]}/>
         <Typography.Text>必需方向：{directions.join("、")||"未声明"}</Typography.Text>
         <details open><summary>硬约束、排序、回退与协议摘要</summary><pre className="result-json">{JSON.stringify({constraints,ranking:schema?.values?.ranking,fallback:schema?.values?.fallback,protocolDigest},null,2)}</pre></details>

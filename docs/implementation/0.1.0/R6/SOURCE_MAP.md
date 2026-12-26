@@ -1,7 +1,7 @@
 # R6 01A · 基线整合清单
 
-Status: VERIFIED SOURCE INVENTORY  
-Audit base: `b6284cb2f256845c89157672deaf5297f89455cb` (`version/v0.1.0`)  
+Status: VERIFIED SOURCE INVENTORY
+Audit base: `b6284cb2f256845c89157672deaf5297f89455cb` (`version/v0.1.0`)
 Freeze: `46e3c040a4cc7f81b97c37694d9a69503312c708`
 
 ## 判定规则

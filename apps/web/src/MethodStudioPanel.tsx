@@ -100,8 +100,8 @@ export function MethodStudioPanel({project}:{project:string}){
       <Space.Compact block><Input aria-label="方法来源" value={source} onChange={e=>setSource(e.target.value)} placeholder="lora_sft、论文/DOI 或 GitHub 仓库"/>
         <Button type="primary" loading={busy} disabled={!source.trim()} onClick={createDraft}>生成有来源草案</Button>
         <Button disabled={!draft||busy} onClick={persistChat}>保存到 Chat</Button></Space.Compact>
-      {chatRevision&&<Alert type="success" message={`Chat 草案 revision ${chatRevision} 已持久化；确认不代表执行授权。`}/>} 
-      {error&&<Alert type="error" showIcon message={error}/>} 
+      {chatRevision&&<Alert type="success" message={`Chat 草案 revision ${chatRevision} 已持久化；确认不代表执行授权。`}/>}
+      {error&&<Alert type="error" showIcon message={error}/>}
       {busy&&!schema?<Spin/>:null}
       {schema&&<><Alert type={schema.config_valid?"info":"warning"} message={schema.run_block_reason}/>
         <Card size="small" title="后端配置编译"><Space wrap>

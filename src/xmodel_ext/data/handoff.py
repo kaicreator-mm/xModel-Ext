@@ -2960,4 +2960,3 @@ def list_handoffs(project_id, *, state_root, limit=50):
         return [_public_handoff_summary(_row_handoff(r)) for r in rows]
     finally:
         db.close()
-

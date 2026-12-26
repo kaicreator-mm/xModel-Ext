@@ -1,8 +1,8 @@
 # R6 Product / Architecture / Task DAG Freeze
 
-Status: **FROZEN FOR IMPLEMENTATION**  
-Frozen at: 2026-12-25T22:18:56Z  
-Parent: #106  
+Status: **FROZEN FOR IMPLEMENTATION**
+Frozen at: 2026-12-25T22:18:56Z
+Parent: #106
 Planning PR: #107
 
 ## Exact subject
