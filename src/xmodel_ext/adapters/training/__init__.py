@@ -250,3 +250,14 @@ from .native import (RECOVERY_POLICY, NATIVE_TERMINAL_FILENAME, NATIVE_FAILURE_F
                      NativeAttemptError, execute_native_attempt, run_bounded_native,
                      make_native_terminal_verifier, record_native_worker_exit,
                      label_mask_regression, verify_native_reload, inspect_df13_recovery)
+
+# R6 06C Native HF LoRA/QLoRA + J warm-start and exact-resume engine (torch-free at import).
+from .native_hf import (
+    Adapter, TrainReceipt, NativeHFResult, NativeHFRunRejected, NativeHFContractError,
+    StartRefVerificationError, SnapshotCorruptionError, DirectionalSampler,
+    train_native_hf, execute_native_hf_attempt, resolve_hymt_params,
+    sentence_loss, lr_at, encode_translation, load_native_hf_base,
+    load_training_checkpoint, save_training_checkpoint,
+    load_and_verify_native_hf_terminal, make_native_hf_terminal_verifier,
+)
+verify_native_hf_terminal = load_and_verify_native_hf_terminal

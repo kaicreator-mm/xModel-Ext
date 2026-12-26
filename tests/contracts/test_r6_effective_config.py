@@ -669,13 +669,136 @@ class ResourceEstimateAndSpecialBackendTests(unittest.TestCase):
         with self.assertRaises(ContractError):
             compile_effective_config({"max_steps": 4, "profile": "1.8b",
                                       "gradient_accumulation_steps": 3}, "V100", backend="hymt_hf")
-        # PR97 hymt.options() bounds seed to 1..2**31: reject seed=0 explicitly, never rewrite to 1/42.
+        # R6 06C Native HF loop preserves seed=0 (R41 fixed seed=0); negative seed still rejected.
+        s0 = compile_effective_config({"max_steps": 4, "profile": "1.8b", "seed": 0}, "V100",
+                                      backend="hymt_hf")
+        self.assertEqual(s0.parameters["seed"], 0)
+        self.assertEqual(s0.config["seed"], 0)
         with self.assertRaises(ContractError) as sctx:
-            compile_effective_config({"max_steps": 4, "profile": "1.8b", "seed": 0}, "V100",
+            compile_effective_config({"max_steps": 4, "profile": "1.8b", "seed": -1}, "V100",
                                      backend="hymt_hf")
         self.assertIn("PARAMETER_OUT_OF_RANGE", [e["code"] for e in sctx.exception.field_errors])
         with self.assertRaises(ContractError):
             compile_effective_config({"max_steps": 4}, "V100", backend="hymt_hf")  # missing profile
+
+    def test_hymt_r6_j_warm_start_extended_parameters_and_7b_nf4(self):
+        from xmodel_ext.workflow.extension_sdk import verify_backend_consumption
+        from xmodel_ext.workflow.hymt import parse_r41_hymt_settings
+        import json
+        from pathlib import Path
+
+        r41 = json.loads(Path("docs/implementation/0.1.0/R6/r41.json").read_text(encoding="utf-8"))
+        parsed = parse_r41_hymt_settings(r41["settings"], profile="1.8b", device="V100",
+                                         project_id=PID)
+        eff = parsed["effective_config"]
+        self.assertEqual(eff.parameters["rank"], 32)
+        self.assertEqual(eff.parameters["alpha"], 64)
+        self.assertEqual(eff.parameters["seed"], 0)
+        self.assertEqual(eff.parameters["targets"], "all")
+        self.assertEqual(eff.parameters["per_direction_per_step"], 8)
+        self.assertEqual(eff.parameters["gradient_accumulation_steps"], 16)
+        self.assertEqual(eff.parameters["loss_weights"], {"zh-my": 0.75, "my-zh": 0.25})
+        self.assertEqual(eff.parameters["warmup_steps"], 40)
+        self.assertEqual(eff.parameters["end_lr"], 1e-6)
+        self.assertEqual(eff.parameters["lr_scheduler_type"], "cosine")
+        self.assertEqual(eff.parameters["max_grad_norm"], 1)
+        self.assertEqual(eff.parameters["dropout"], 0.0)
+        self.assertEqual(eff.parameters["weight_decay"], 0.0)
+        self.assertEqual(parsed["adapter_mode"], "continue_J_weights_reset_optimizer")
+        self.assertEqual(parsed["snapshot_steps"], [400, 800])
+        self.assertFalse(eff.runnable)
+        self.assertFalse(eff.training_authorized)
+        assert_trace_targets_resolve(self, eff)
+        rcpt = verify_backend_consumption(eff, native_config=eff.config)
+        self.assertTrue(rcpt.consumption_verified)
+
+        seven = compile_effective_config(
+            {"rank": 32, "alpha": 64, "max_steps": 4, "profile": "1.8b"}, "V100",
+            backend="hymt_hf", overrides={"target_modules": list(eff.config.get("target_modules") or
+                                                                        ["q_proj", "k_proj", "v_proj", "o_proj",
+                                                                         "gate_proj", "up_proj", "down_proj"])})
+        self.assertEqual(len(seven.parameters["target_modules"]), 7)
+        self.assertNotIn("targets", seven.parameters)
+        assert_trace_targets_resolve(self, seven)
+
+        p7 = compile_effective_config({"profile": "7b", "max_steps": 2}, "V100", backend="hymt_hf")
+        self.assertEqual(p7.route, "nf4-double-fp16-qlora")
+        self.assertEqual(p7.parameters["load_quantization"], "nf4")
+        self.assertEqual(p7.config["model_loading"]["load_quantization"], "nf4")
+        self.assertFalse(p7.runnable)
+        with self.assertRaises(ContractError):
+            compile_effective_config({"profile": "7b", "max_steps": 2, "load_quantization": "none"},
+                                     "V100", backend="hymt_hf")
+
+        for bad in (
+            {"max_steps": 4, "profile": "1.8b", "warmup_steps": 4},
+            {"max_steps": 4, "profile": "1.8b", "loss_weights": {"zh-my": 1.5, "my-zh": -0.5}},
+            {"max_steps": 4, "profile": "1.8b", "loss_weights": {"zh-my": 1.0}},
+            {"max_steps": 4, "profile": "1.8b", "lr_scheduler_type": "constant", "end_lr": 1e-6},
+            {"max_steps": 4, "profile": "1.8b", "per_direction_per_step": 4,
+             "gradient_accumulation_steps": 6},
+        ):
+            with self.assertRaises(ContractError):
+                compile_effective_config(bad, "V100", backend="hymt_hf")
+
+    def test_hymt_aliases_and_extras_scoped_only_to_hymt_hf(self):
+        scoped = {
+            "peak_lr": 2e-5, "clip": 1, "decay": "cosine", "weight_decay": 0.01,
+            "end_lr": 1e-6, "loss_weights": {"zh-my": 0.75, "my-zh": 0.25},
+            "loss_weighting": "mean_of_sentence_means", "per_direction_per_step": 4,
+            "micro_batch_size": 2, "max_supervised_tokens_per_microbatch": 128,
+        }
+        for key, val in scoped.items():
+            for mode in ("plain", "overrides", "method"):
+                with self.subTest(key=key, mode=mode):
+                    if mode == "plain":
+                        call = lambda: compile_effective_config(
+                            {"max_steps": 4, key: val}, "cpu", backend="transformers_trl")
+                    elif mode == "overrides":
+                        call = lambda: compile_effective_config(
+                            {"max_steps": 4}, "cpu", backend="transformers_trl",
+                            overrides={key: val})
+                    else:
+                        call = lambda: compile_effective_config(
+                            "lora_sft", "cpu", backend="transformers_trl", overrides={key: val})
+                    with self.assertRaises(ContractError) as ctx:
+                        call()
+                    self.assertIn("UNKNOWN_PARAMETER",
+                                  [e["code"] for e in ctx.exception.field_errors])
+            # llama_factory must also remain UNKNOWN_PARAMETER (not silently consumed/mapped).
+            with self.assertRaises(ContractError) as lctx:
+                compile_effective_config({"max_steps": 4}, "cpu", backend="llama_factory",
+                                         overrides={key: val})
+            self.assertIn("UNKNOWN_PARAMETER", [e["code"] for e in lctx.exception.field_errors])
+
+        # hymt_hf consumes the scoped aliases/extras in plain, method and envelope forms.
+        eff = compile_effective_config(
+            {"profile": "1.8b", "max_steps": 4, "peak_lr": 2e-5, "clip": 1, "decay": "cosine",
+             "weight_decay": 0, "end_lr": 1e-6}, "V100", backend="hymt_hf")
+        self.assertEqual(eff.parameters["learning_rate"], 2e-5)
+        self.assertEqual(eff.parameters["max_grad_norm"], 1)
+        self.assertEqual(eff.parameters["lr_scheduler_type"], "cosine")
+        self.assertEqual(eff.parameters["weight_decay"], 0)
+
+        eff_m = compile_effective_config(
+            "lora_sft", "V100", backend="hymt_hf",
+            overrides={"profile": "1.8b", "max_steps": 4, "peak_lr": 2e-5,
+                       "weight_decay": 0, "warmup_steps": 1})
+        self.assertEqual(eff_m.parameters["learning_rate"], 2e-5)
+        self.assertEqual(eff_m.parameters["weight_decay"], 0)
+        self.assertEqual(eff_m.parameters["warmup_steps"], 1)
+
+        eff_e = compile_effective_config(
+            {"recipe": {"profile": "1.8b", "max_steps": 4},
+             "overrides": {"peak_lr": 3e-5, "clip": 2}}, "V100", backend="hymt_hf")
+        self.assertEqual(eff_e.parameters["learning_rate"], 3e-5)
+        self.assertEqual(eff_e.parameters["max_grad_norm"], 2)
+
+        with self.assertRaises(ContractError) as cc:
+            compile_effective_config(
+                {"profile": "1.8b", "max_steps": 4, "learning_rate": 1e-4, "peak_lr": 2e-5},
+                "V100", backend="hymt_hf")
+        self.assertIn("AMBIGUOUS_PARAMETER", [e["code"] for e in cc.exception.field_errors])
 
     def test_llama_factory_yaml_projection_and_consumption(self):
         eff = compile_effective_config(

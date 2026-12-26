@@ -65,6 +65,17 @@ BACKEND_HANDLED_PARAMS = frozenset({"alpha", "dropout", "target_modules"})
 # Extra backend-specific inputs not in 04A FIELD_SPECS.
 BACKEND_EXTRA_PARAMS = frozenset({"profile", "targets"})
 
+# Scoped strictly to hymt_hf: never widen accepted parameters or aliases of other backends.
+HYMT_PARAMETER_ALIASES = {
+    "peak_lr": "learning_rate",
+    "clip": "max_grad_norm",
+    "decay": "lr_scheduler_type",
+}
+HYMT_EXTRA_PARAMS = frozenset({
+    "weight_decay", "end_lr", "loss_weights", "loss_weighting",
+    "per_direction_per_step", "micro_batch_size", "max_supervised_tokens_per_microbatch",
+})
+
 FORBIDDEN_AUTHORITY_KEYS = frozenset({
     "execute", "autostart", "training_authorized", "runnable", "run_id", "command", "shell",
     "training_authorized", "execution_authorized", "auto_execute",
@@ -234,9 +245,9 @@ TRAINING_BACKENDS = {
         "quantization_options": ["none", "nf4"],
         "supported_optimizers": ["adamw_torch"],
         "packages": ["torch", "transformers", "peft"],
-        "source": "PR97 workflow/hymt.py DEFAULTS/options/base_model/fit_adapter (62a2f60)",
-        "note": "字段为 lr/steps/accumulation/alpha/rank；alpha 可独立指定；accumulation 须偶数；"
-                "hymt.options 原生要求 seed>=1（seed=0 明确拒绝，不改写）。",
+        "source": "PR97 workflow/hymt.py DEFAULTS/options/base_model/fit_adapter (62a2f60) + R6 06C native_hf",
+        "note": "字段为 lr/steps/accumulation/alpha/rank；alpha 可独立指定；accumulation 须偶数（双向等分）；"
+                "R6 06C 原生循环支持 seed=0（R41 固定 seed=0）与按句归一/方向权重/预热余弦显式参数。",
     },
     "llama_factory": {
         "label": "LLaMA-Factory 隔离 CLI/YAML 候选后端",
@@ -315,15 +326,30 @@ _BACKEND_POLICY = {
     "hymt_hf": {
         "fixed": {},
         "overridable": ["rank", "learning_rate", "max_steps", "gradient_accumulation_steps",
-                        "max_length", "seed", "targets", "dtype", "load_quantization"],
+                        "max_length", "seed", "targets", "dtype", "load_quantization",
+                        "alpha", "dropout", "target_modules", "max_grad_norm",
+                        "lr_scheduler_type", "warmup_steps", "weight_decay", "end_lr",
+                        "loss_weights", "loss_weighting", "per_direction_per_step",
+                        "micro_batch_size", "max_supervised_tokens_per_microbatch"],
         "ranges": {
             "rank": _int_range(1, 128),
             "learning_rate": _num_range(0, 0.01, exclusive_lo=True),
             "gradient_accumulation_steps": _int_range(2, 256),
-            "seed": _int_range(1, 2 ** 31 - 1),
+            "seed": _int_range(0, 2 ** 31 - 1),
             "load_quantization": {"type": "string", "options": ["none", "nf4"]},
             "targets": {"type": "string", "options": ["attention", "mlp", "all"]},
             "dtype": {"type": "string", "options": ["float32", "float16", "bfloat16"]},
+            "max_grad_norm": {"type": "number", "exclusiveMinimum": 0.0, "maximum": 1000.0},
+            "dropout": {"type": "number", "minimum": 0.0, "maximum": 0.9},
+            "lr_scheduler_type": {"type": "string", "options": ["cosine", "linear", "constant"]},
+            "warmup_steps": _int_range(0, 1000000),
+            "weight_decay": {"type": "number", "minimum": 0.0, "maximum": 10.0},
+            "end_lr": _num_range(0, 0.01, exclusive_lo=True),
+            "loss_weights": {"type": "object"},
+            "loss_weighting": {"type": "string", "options": ["mean_of_sentence_means"]},
+            "per_direction_per_step": _int_range(1, 128),
+            "micro_batch_size": _int_range(1, 256),
+            "max_supervised_tokens_per_microbatch": _int_range(1, 1000000),
         },
         "alpha_mode": "independent",
         "defaults": {
@@ -719,22 +745,41 @@ def _normalize_device_and_env(device, environment, *, now=None, project_id=None)
 # ---------------------------------------------------------------------------
 
 
-def _normalize_aliases(mapping, label):
+def _normalize_aliases(mapping, label, *, extra_aliases=None):
     if mapping is None:
         return {}
     if not isinstance(mapping, dict):
         raise FieldError(label, label + " must be a dict", None, code="INVALID_OVERRIDES")
     _assert_no_authority(mapping, label)
     out = {}
+    table = ({**PARAMETER_ALIASES, **extra_aliases} if extra_aliases else PARAMETER_ALIASES)
     for k, v in mapping.items():
         if not isinstance(k, str):
             raise FieldError(label, "parameter names must be strings", None, code="INVALID_OVERRIDES")
-        canon_k = PARAMETER_ALIASES.get(k, k)
+        canon_k = table.get(k, k)
         if canon_k in out and not _num_eq(out[canon_k], v):
             raise FieldError(canon_k, f"conflicting values for {canon_k} and alias {k}", None,
                              code="AMBIGUOUS_PARAMETER")
         out[canon_k] = _json_copy(v, label + "." + canon_k)
     return out
+
+
+def _extra_params_for_backend(backend_key):
+    """Backend-specific extra parameter space (hymt extras never leak to other backends)."""
+    if backend_key == "hymt_hf":
+        return BACKEND_EXTRA_PARAMS | HYMT_EXTRA_PARAMS
+    return BACKEND_EXTRA_PARAMS
+
+
+def _apply_backend_aliases(selected_backend, overrides_in, preset_map, method_map):
+    """Apply hymt-only aliases after selected_backend is known; other backends untouched."""
+    if selected_backend != "hymt_hf":
+        return overrides_in, preset_map, method_map
+    return (
+        _normalize_aliases(overrides_in, "overrides", extra_aliases=HYMT_PARAMETER_ALIASES),
+        _normalize_aliases(preset_map, "preset", extra_aliases=HYMT_PARAMETER_ALIASES),
+        _normalize_aliases(method_map, "recipe", extra_aliases=HYMT_PARAMETER_ALIASES),
+    )
 
 
 def _coerce_method_revision(recipe, project_id):
@@ -1079,6 +1124,37 @@ def _project_backend(backend, v, dev_norm, route_extras):
             "learning_rate": ["lr"], "max_steps": ["steps"],
             "gradient_accumulation_steps": ["accumulation"],
         }
+        # Extended R6 06C loop parameters are projected only when explicitly supplied,
+        # keeping the legacy default parameter set unchanged while never dropping
+        # an explicit override into non_applied_defaults.
+        explicit = set(route_extras.get("explicit_params") or ())
+        optional_hymt = (
+            ("max_grad_norm", "max_grad_norm", ["max_grad_norm", "clip"]),
+            ("dropout", "dropout", ["dropout"]),
+            ("weight_decay", "weight_decay", ["weight_decay"]),
+            ("warmup_steps", "warmup_steps", ["warmup_steps"]),
+            ("lr_scheduler_type", "lr_scheduler_type", ["lr_scheduler_type", "decay"]),
+            ("end_lr", "end_lr", ["end_lr"]),
+            ("loss_weights", "loss_weights", ["loss_weights"]),
+            ("loss_weighting", "loss_weighting", ["loss_weighting"]),
+            ("per_direction_per_step", "per_direction_per_step", ["per_direction_per_step"]),
+            ("micro_batch_size", "micro_batch_size", ["micro_batch_size"]),
+            ("max_supervised_tokens_per_microbatch", "max_supervised_tokens_per_microbatch",
+             ["max_supervised_tokens_per_microbatch"]),
+        )
+        for pname, ckey, aliases in optional_hymt:
+            if pname in explicit and pname in v:
+                config[ckey] = v[pname]
+                tvals[pname] = {ckey: v[pname]}
+                pkeys[pname] = aliases
+        if route_extras.get("target_modules_explicit"):
+            tm_sorted = sorted(v["target_modules"]) if isinstance(v["target_modules"], (list, tuple)) \
+                else v["target_modules"]
+            config.pop("targets", None)
+            tvals.pop("targets", None)
+            config["target_modules"] = tm_sorted
+            tvals["target_modules"] = {"target_modules": tm_sorted}
+            pkeys["target_modules"] = ["target_modules"]
         return {"config": config, "parameters": sorted(tvals), "target_values": tvals,
                 "fixed_targets": {}, "parameter_keys": pkeys, "route": route}
 
@@ -1559,9 +1635,12 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
         if requested_backend_raw is None:
             requested_backend_raw = default_backend_method
         selected_backend = _normalize_backend_key(requested_backend_raw, "native_trl_peft")
+        extra_param_keys = _extra_params_for_backend(selected_backend)
+        overrides_in, preset_map, method_map = _apply_backend_aliases(
+            selected_backend, overrides_in, preset_map, method_map)
 
         # Remove handled/extra/alias keys from schema overrides/preset so 04B validates them per backend.
-        strip_keys = set(BACKEND_HANDLED_PARAMS) | set(BACKEND_EXTRA_PARAMS) | {"backend", "device"}
+        strip_keys = set(BACKEND_HANDLED_PARAMS) | extra_param_keys | {"backend", "device"}
         schema_overrides = {k: v for k, v in overrides_in.items() if k not in strip_keys}
         # Aliases already normalized into canonical names in overrides_in; handled keys removed here.
         schema_overrides["device"] = dev_norm["device_type"]
@@ -1617,7 +1696,7 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
                 continue
             layer_values[k] = _json_copy(values_all[k])
         # Inject explicit values for handled/extra fields from layers (falling back to defaults).
-        for k in sorted(set(BACKEND_HANDLED_PARAMS) | set(BACKEND_EXTRA_PARAMS)):
+        for k in sorted(set(BACKEND_HANDLED_PARAMS) | extra_param_keys):
             layer_values[k] = _json_copy(base_defaults.get(k))
             if k in method_map:
                 layer_values[k] = _json_copy(method_map[k])
@@ -1628,7 +1707,7 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
             if k == "target_modules" and isinstance(layer_values.get(k), str) and layer_values[k] in LORA_TARGET_GROUPS:
                 layer_values[k] = list(LORA_TARGET_GROUPS[layer_values[k]])
         values_all.update(layer_values)
-        for k in sorted(set(BACKEND_HANDLED_PARAMS) | set(BACKEND_EXTRA_PARAMS)):
+        for k in sorted(set(BACKEND_HANDLED_PARAMS) | extra_param_keys):
             if k not in values_all and k in base_defaults:
                 values_all[k] = _json_copy(base_defaults[k])
         # Apply native backend defaults for values not explicitly set in any method/preset/override layer.
@@ -1645,7 +1724,7 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
 
         spec_meta = {f["name"]: f for d in schema["dimensions"] for f in d["fields"]}
         visible_names = {k for k, f in spec_meta.items() if f.get("visible")}
-        candidate_names = sorted(visible_names | (set(layer_values) & (set(BACKEND_HANDLED_PARAMS) | set(BACKEND_EXTRA_PARAMS))))
+        candidate_names = sorted(visible_names | (set(layer_values) & (set(BACKEND_HANDLED_PARAMS) | extra_param_keys)))
 
         # Filter method_schema field_errors that 04B authoritatively re-evaluates for selected backend.
         allowed_field_errors = []
@@ -1654,7 +1733,7 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
             code = e.get("code")
             if fname in BACKEND_HANDLED_PARAMS:
                 continue
-            if fname in BACKEND_EXTRA_PARAMS:
+            if fname in extra_param_keys:
                 continue  # 04B rejects/handles extra params per backend below
             if fname == "backend" and code == "INVALID_PARAMETER_VALUE":
                 continue  # selected_backend already validated as a 04B training backend
@@ -1712,15 +1791,18 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
         if requested_backend_raw is None and "backend" in preset_map:
             requested_backend_raw = preset_map["backend"]
         selected_backend = _normalize_backend_key(requested_backend_raw or "transformers_trl", "transformers_trl")
+        extra_param_keys = _extra_params_for_backend(selected_backend)
+        overrides_in, preset_map, method_map = _apply_backend_aliases(
+            selected_backend, overrides_in, preset_map, method_map)
         base_defaults = _default_dict_for_backend(selected_backend, dev_norm["device_type"])
         if base_defaults_profile is not None and "profile" not in base_defaults:
             base_defaults["profile"] = base_defaults_profile
 
-        # Unknown non-recipe keys in layers must be known FIELD_SPECS or BACKEND_EXTRA_PARAMS.
+        # Unknown non-recipe keys in layers must be known FIELD_SPECS or extra_param_keys.
         all_layer_keys = set(method_map) | set(preset_map) | set(overrides_in)
         unknown_keys = sorted(k for k in all_layer_keys
                               if k not in r_param_specs and k not in FIELD_SPECS
-                              and k not in BACKEND_EXTRA_PARAMS and k != "backend")
+                              and k not in extra_param_keys and k != "backend")
 
         recipe_input = {}
         for k in r_param_specs:
@@ -1738,10 +1820,10 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
                            allowed=e.get("allowed")) for e in exc.field_errors]) from exc
 
         values_all = {}
-        for k in set(FIELD_SPECS) | set(BACKEND_EXTRA_PARAMS):
+        for k in set(FIELD_SPECS) | extra_param_keys:
             values_all[k] = _json_copy(base_defaults.get(k))
         for k in set(method_map) | set(preset_map) | set(overrides_in):
-            if k in FIELD_SPECS or k in BACKEND_EXTRA_PARAMS:
+            if k in FIELD_SPECS or k in extra_param_keys:
                 src_map = overrides_in if k in overrides_in else (preset_map if k in preset_map else method_map)
                 values_all[k] = _json_copy(src_map[k])
         for pname, val in resolved_recipe_params.items():
@@ -1764,11 +1846,11 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
                         nontraining_targets[pname].append(f"stage.{stage['id']}.parameters.{native_p}")
 
         candidate_names = sorted(
-            (set(values_all) & set(FIELD_SPECS)) | set(BACKEND_EXTRA_PARAMS) | set(overrides_in)
+            (set(values_all) & set(FIELD_SPECS)) | extra_param_keys | set(overrides_in)
         )
         # Candidate names restricted below; recipe non-training names handled via stage bindings.
-        candidate_names = sorted((set(values_all) & (set(FIELD_SPECS) | set(BACKEND_EXTRA_PARAMS)))
-                                 | {k for k in all_layer_keys if k in FIELD_SPECS or k in BACKEND_EXTRA_PARAMS})
+        candidate_names = sorted((set(values_all) & (set(FIELD_SPECS) | extra_param_keys))
+                                 | {k for k in all_layer_keys if k in FIELD_SPECS or k in extra_param_keys})
 
         method_ref = None
         recipe_ref = None
@@ -1797,9 +1879,6 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
     else:  # plain parameter dict recipe
         method_map = _normalize_aliases(recipe, "recipe")
         method_label = "recipe_dict"
-        for k in method_map:
-            if k not in FIELD_SPECS and k not in BACKEND_EXTRA_PARAMS and k != "backend":
-                pass  # collected as UNKNOWN_PARAMETER below
         requested_backend_raw = backend
         if requested_backend_raw is None and "backend" in overrides_in:
             requested_backend_raw = overrides_in["backend"]
@@ -1808,11 +1887,14 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
         if requested_backend_raw is None and "backend" in method_map:
             requested_backend_raw = method_map["backend"]
         selected_backend = _normalize_backend_key(requested_backend_raw or "transformers_trl", "transformers_trl")
+        extra_param_keys = _extra_params_for_backend(selected_backend)
+        overrides_in, preset_map, method_map = _apply_backend_aliases(
+            selected_backend, overrides_in, preset_map, method_map)
         base_defaults = _default_dict_for_backend(selected_backend, dev_norm["device_type"])
-        values_all = {k: _json_copy(base_defaults.get(k)) for k in set(FIELD_SPECS) | set(BACKEND_EXTRA_PARAMS)}
+        values_all = {k: _json_copy(base_defaults.get(k)) for k in set(FIELD_SPECS) | extra_param_keys}
         for src_map in (method_map, preset_map, overrides_in):
             for k, v in src_map.items():
-                if k in FIELD_SPECS or k in BACKEND_EXTRA_PARAMS:
+                if k in FIELD_SPECS or k in extra_param_keys:
                     values_all[k] = _json_copy(v)
         values_all["dtype"] = values_all.get("dtype")
         # Apply backend dynamic dtype default unless dtype explicitly supplied in any layer.
@@ -1822,7 +1904,7 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
 
         all_layer_keys = set(method_map) | set(preset_map) | set(overrides_in)
         unknown_keys = sorted(k for k in all_layer_keys
-                              if k not in FIELD_SPECS and k not in BACKEND_EXTRA_PARAMS and k != "backend")
+                              if k not in FIELD_SPECS and k not in extra_param_keys and k != "backend")
         candidate_names = sorted(set(values_all.keys()))
         r_param_specs = {}
         resolved_recipe_params = {}
@@ -1877,13 +1959,13 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
             val = next(m[k] for m in (overrides_in, preset_map, method_map) if k in m)
             errors.append(FieldError(k, "unknown parameter not in 04B parameter space", None,
                                      code="UNKNOWN_PARAMETER",
-                                     allowed=sorted(set(FIELD_SPECS) | set(BACKEND_EXTRA_PARAMS))))
+                                     allowed=sorted(set(FIELD_SPECS) | extra_param_keys)))
             unconsumed[k] = {"value": _json_copy(val), "code": "UNKNOWN_PARAMETER"}
 
     if kind == "method":
         filtered_unconsumed = {
             k: v for k, v in schema["unconsumed_parameters"].items()
-            if k not in BACKEND_HANDLED_PARAMS and k not in BACKEND_EXTRA_PARAMS
+            if k not in BACKEND_HANDLED_PARAMS and k not in extra_param_keys
         }
         for k, v in filtered_unconsumed.items():
             unconsumed[k] = _json_copy(v)
@@ -1922,6 +2004,31 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
     if selected_backend in ("native_hf", "native_transformers") and adapt_val is None:
         adapt_val = "full"
 
+    # R6 06C hymt_hf explicit-parameter projection preparation (before route_extras / projection).
+    explicit_params = sorted(set(method_map) | set(preset_map) | set(overrides_in))
+    if selected_backend == "hymt_hf":
+        hymt_prof = values_all.get("profile") or backend_options.get("profile")
+        if "profile" in overrides_in and overrides_in["profile"] is not None:
+            hymt_prof = overrides_in["profile"]
+        if hymt_prof == "7b":
+            # NF4 QLoRA is the native 7b profile default when not explicitly overridden;
+            # an explicit load_quantization="none" is kept and rejected by the profile mismatch gate.
+            if not is_explicit("load_quantization"):
+                values_all["load_quantization"] = "nf4"
+            if not is_explicit("adaptation_method"):
+                adapt_val = "qlora"
+                values_all["adaptation_method"] = "qlora"
+        if is_explicit("target_modules") and "target_modules" in values_all:
+            tm_in = values_all["target_modules"]
+            if isinstance(tm_in, str) and tm_in in LORA_TARGET_GROUPS:
+                tm_in = list(LORA_TARGET_GROUPS[tm_in])
+            if isinstance(tm_in, list):
+                values_all["target_modules"] = sorted(set(tm_in))
+        if is_explicit("per_direction_per_step") and not is_explicit("gradient_accumulation_steps"):
+            pdir = values_all.get("per_direction_per_step")
+            if type(pdir) is int:
+                values_all["gradient_accumulation_steps"] = 2 * pdir
+
     # Compute alpha resolved candidate (derived 2*rank unless independent backend alpha).
     rank_candidate = values_all.get("rank")
     alpha_explicit = is_explicit("alpha") and selected_backend not in ("native_hf", "native_transformers", "trl_distillation")
@@ -1938,7 +2045,9 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
         proj_values["target_modules"] = list(LORA_TARGET_GROUPS[tm]) if tm in LORA_TARGET_GROUPS else [tm]
 
     route_extras = {"adaptation_method": adapt_val,
-                    "profile": values_all.get("profile") or backend_options.get("profile")}
+                    "profile": values_all.get("profile") or backend_options.get("profile"),
+                    "explicit_params": explicit_params,
+                    "target_modules_explicit": selected_backend == "hymt_hf" and is_explicit("target_modules")}
     if selected_backend == "hymt_hf" and "profile" not in preset_map and "profile" in overrides_in:
         route_extras["profile"] = overrides_in["profile"]
     proj = _project_backend(selected_backend, proj_values, dev_norm, route_extras)
@@ -2004,13 +2113,13 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
     # Candidate trace names:
     trace_candidate_names = set(mapped_param_names) | set(ROUTE_CONTROL_FIELDS)
     if kind == "method":
-        trace_candidate_names |= {k for k in candidate_names if k in FIELD_SPECS or k in BACKEND_EXTRA_PARAMS}
+        trace_candidate_names |= {k for k in candidate_names if k in FIELD_SPECS or k in extra_param_keys}
     elif kind in ("recipe", "template"):
-        trace_candidate_names |= {k for k in values_all if k in FIELD_SPECS or k in BACKEND_EXTRA_PARAMS}
+        trace_candidate_names |= {k for k in values_all if k in FIELD_SPECS or k in extra_param_keys}
         trace_candidate_names |= set(resolved_recipe_params.keys())
     else:
         trace_candidate_names |= {k for k in (set(method_map) | set(preset_map) | set(overrides_in))
-                                  if k in FIELD_SPECS or k in BACKEND_EXTRA_PARAMS}
+                                  if k in FIELD_SPECS or k in extra_param_keys}
 
     # Profile is a route control except on hymt where it also appears in config (trace target "profile").
     if selected_backend != "hymt_hf" and is_explicit("profile"):
@@ -2189,6 +2298,45 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
             errors.append(FieldError("gradient_accumulation_steps",
                                      "hymt.options 要求双向等分 accumulation 为偶数", None,
                                      code="PARAMETER_OUT_OF_RANGE"))
+        tm_val = resolved_parameters.get("target_modules")
+        if "target_modules" in mapped_param_names:
+            if not isinstance(tm_val, list) or not tm_val or len(set(tm_val)) != len(tm_val) or \
+                    any(x not in LORA_SUFFIXES for x in tm_val):
+                errors.append(FieldError(
+                    "target_modules", "hymt_hf target_modules must be unique known projection suffixes",
+                    None, code="INVALID_PARAMETER_VALUE", allowed=list(LORA_SUFFIXES)))
+            elif is_explicit("targets") and isinstance(values_all.get("targets"), str) and \
+                    values_all["targets"] in LORA_TARGET_GROUPS and \
+                    sorted(tm_val) != sorted(LORA_TARGET_GROUPS[values_all["targets"]]):
+                errors.append(FieldError("target_modules", "target_modules 与显式 targets 分组不一致",
+                                         None, code="AMBIGUOUS_PARAMETER"))
+        ws_h = resolved_parameters.get("warmup_steps")
+        ms_h = resolved_parameters.get("max_steps")
+        if type(ws_h) is int and type(ms_h) is int and ws_h >= ms_h:
+            errors.append(FieldError("warmup_steps", "warmup_steps 必须小于 max_steps",
+                                     None, code="PARAMETER_OUT_OF_RANGE"))
+        end_h = resolved_parameters.get("end_lr")
+        lr_h = resolved_parameters.get("learning_rate")
+        sched_h = resolved_parameters.get("lr_scheduler_type")
+        if numeric(end_h, "number") and numeric(lr_h, "number") and end_h > lr_h:
+            errors.append(FieldError("end_lr", "余弦衰减 end_lr 不能高于峰值 learning_rate",
+                                     None, code="PARAMETER_OUT_OF_RANGE"))
+        if numeric(end_h, "number") and sched_h == "constant":
+            errors.append(FieldError("end_lr", "constant 调度不消费 end_lr（拒绝静默丢弃）",
+                                     None, code="UNCONSUMED_PARAMETER"))
+        lw_h = resolved_parameters.get("loss_weights")
+        if lw_h is not None:
+            lw_ok = (isinstance(lw_h, dict) and set(lw_h) == {"zh-my", "my-zh"}
+                     and all(numeric(v, "number") and v >= 0 for v in lw_h.values()))
+            if not lw_ok or sum(lw_h.values()) <= 0:
+                errors.append(FieldError(
+                    "loss_weights", "loss_weights 须含且仅含 zh-my/my-zh 非负有限权重且总和大于 0",
+                    None, code="INVALID_PARAMETER_VALUE"))
+        pdir_h = resolved_parameters.get("per_direction_per_step")
+        if type(pdir_h) is int and type(g_val) is int and 2 * pdir_h != g_val:
+            errors.append(FieldError("per_direction_per_step",
+                                     "per_direction_per_step 须满足 2*per_direction = accumulation",
+                                     None, code="AMBIGUOUS_PARAMETER"))
 
     # Recompute final projection from final resolved parameters so config exactly reflects parameters.
     final_proj_values = dict(resolved_parameters)

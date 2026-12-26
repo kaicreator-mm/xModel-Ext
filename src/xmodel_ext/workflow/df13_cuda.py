@@ -7,13 +7,16 @@ supervised-token totals exact. Nothing here allocates or touches a device at
 import; the caller owns admission and explicit approval.
 """
 from pathlib import Path
+import csv
 import importlib.metadata as importlib_metadata
 import importlib.util
 import json
 from math import isfinite
+import os
 import platform
 import re
 import shutil
+import subprocess
 import time
 
 from ..contracts import ExportReceipt, TrainingReceipt, canonical, digest, require, record_identity
@@ -25,18 +28,46 @@ CAPABILITY = {"float32": (7, 0), "float16": (7, 0), "bfloat16": (8, 0)}
 
 
 def peek_cuda():
-    """Observe the actual device; observation is not admission."""
+    """Observe through a short-lived driver probe, without a caller CUDA context.
+
+    Integrates #97 (#95): nvidia-smi supplies index/uuid/name/compute_cap/memory so
+    preflight in the API process never initializes a CUDA context via
+    torch.cuda.get_device_properties / mem_get_info. Respects CUDA_VISIBLE_DEVICES
+    and cross-checks visible count with torch.cuda.device_count() (driver query only).
+    """
     import torch
     require(torch.cuda.is_available(), "CUDA required")
-    props = torch.cuda.get_device_properties(0)
-    free_memory = None
-    try:
-        free_memory = int(torch.cuda.mem_get_info(0)[0])
-    except Exception:
-        free_memory = None
-    return {"name": props.name, "capability": [props.major, props.minor],
-            "total_memory_bytes": int(props.total_memory), "free_memory_bytes": free_memory,
-            "device_count": torch.cuda.device_count(),
+    proc = subprocess.run(
+        ["nvidia-smi", "--query-gpu=index,uuid,name,compute_cap,memory.total,memory.free",
+         "--format=csv,noheader,nounits"],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        timeout=10, check=True, shell=False)
+    devices = []
+    for row in csv.reader(proc.stdout.splitlines()):
+        if not row:
+            continue
+        require(len(row) == 6, "invalid nvidia-smi device row")
+        index, uuid, name, capability, total, free = (part.strip() for part in row)
+        major, minor = capability.split(".", 1)
+        devices.append({"index": int(index), "uuid": uuid, "name": name,
+                        "capability": [int(major), int(minor)],
+                        "total_memory_bytes": int(total) * 1024**2,
+                        "free_memory_bytes": int(free) * 1024**2})
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    if visible and visible != "-1":
+        selectors = [part.strip() for part in visible.split(",") if part.strip()]
+        if all(part.isdigit() for part in selectors):
+            indexes = {int(part) for part in selectors}
+            devices = [device for device in devices if device["index"] in indexes]
+        else:
+            uuids = set(selectors)
+            devices = [device for device in devices if device["uuid"] in uuids]
+    require(devices and len(devices) == torch.cuda.device_count(), "CUDA device observation mismatch")
+    first = devices[0]
+    return {"name": first["name"], "capability": first["capability"], "uuid": first["uuid"],
+            "total_memory_bytes": first["total_memory_bytes"],
+            "free_memory_bytes": first["free_memory_bytes"],
+            "device_count": len(devices),
             "torch_version": torch.__version__, "cuda_version": torch.version.cuda}
 
 
@@ -831,12 +862,55 @@ def require_live_gpu_admission(dtype):
             not env_block.get("run_confirmation_allowed") or cross.get("package_mismatches"):
         raise ValueError("LIVE_OBSERVED GPU environment required; caller snapshots cannot confirm a run: " +
                          "|".join(env_block.get("confirmation_blockers") or ["SNAPSHOT_REJECTED"]))
-    check = cuda_preflight(peek_cuda(), dtype=dtype)
+    from .gpu_slot import pressure
+    live = peek_cuda()
+    pressure(live, 2 * 1024**3)
+    check = cuda_preflight(live, dtype=dtype)
     require(check["state"] == "READY_FOR_EXPLICIT_GPU_RUN",
             "cuda preflight blocked: " + "|".join(check["reasons"]))
     return {"environment": env_block, "measured": measured, "cuda_preflight": check,
             "source": "LIVE_OBSERVED", "run_confirmation_allowed": True,
             "training_authorized": False, "requires_explicit_approval": True}
+
+
+def native_hf_gpu_admission(dtype, *, minimum_free_bytes=None, nf4=False, queue_idle_probe=None,
+                            live_admission_fn=None):
+    """LIVE_OBSERVED admission + profile VRAM floor + NF4 dependency + read-only queue idle.
+
+    Never modifies the existing V100 research queue, never kills external jobs and
+    never grants training_authorized by itself (explicit approve_gpu and the 07B
+    physical device lease are still required by the caller). ``queue_idle_probe``
+    is a read-only callable returning a mapping with ``idle: bool``.
+    """
+    admit = live_admission_fn if live_admission_fn is not None else require_live_gpu_admission
+    adm = admit(dtype)
+    if adm.get("source") != "LIVE_OBSERVED" or adm.get("run_confirmation_allowed") is not True:
+        raise ValueError("LIVE_OBSERVED admission required for Native HF CUDA run")
+    live = (adm.get("cuda_preflight") or {}).get("device") or peek_cuda()
+    if minimum_free_bytes is not None:
+        from .gpu_slot import pressure
+        pressure(live, minimum_free_bytes)
+    if nf4:
+        require(tuple(live.get("capability") or (0, 0)) >= (6, 0), "NF4_HARDWARE_BASELINE_NOT_MET")
+        require(importlib.util.find_spec("bitsandbytes") is not None,
+                "BITSANDBYTES_NOT_INSTALLED: NF4 QLoRA requires bitsandbytes")
+    queue_info = None
+    if queue_idle_probe is not None:
+        require(callable(queue_idle_probe), "queue_idle_probe must be a read-only callable")
+        raw_q = queue_idle_probe()
+        queue_info = dict(raw_q) if isinstance(raw_q, dict) else {"raw_type": type(raw_q).__name__}
+        if not isinstance(raw_q, dict) or raw_q.get("idle") is not True:
+            raise ValueError("GPU_QUEUE_NOT_IDLE: external V100 queue is busy or unverified")
+    return {**adm, "profile_minimum_free_bytes": minimum_free_bytes,
+            "nf4": bool(nf4), "queue_idle": queue_info,
+            "queue_observation_read_only": True,
+            "training_authorized": False}
+
+
+def load_native_hf_base(student_dir, dtype="float16", load_quantization="none"):
+    """Lazy delegate to the shared Native HF FP16 LoRA / NF4 QLoRA base loader."""
+    from ..adapters.training.native_hf import load_native_hf_base as _load
+    return _load(student_dir, dtype=dtype, load_quantization=load_quantization)
 
 
 def train_cuda_bounded(spec, model, tokenizer, output_root, *, student_dir, run_id, plan_id,
