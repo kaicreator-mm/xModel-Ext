@@ -76,3 +76,58 @@ export {
   StructureComparisonView,
 } from "./sections.tsx";
 export type {LinkFieldProps} from "./sections.tsx";
+export {
+  CANDIDATE_LINEAGE_SCHEMA,
+  CANDIDATE_DETAIL_SCHEMA,
+  CANDIDATE_OVERVIEW_SCHEMA,
+} from "./candidateTypes.ts";
+export type {
+  CandidateTransformKind,
+  CandidatePrecision,
+  CandidateEdge,
+  CandidateLineage,
+  CandidateAdoptionDecision,
+  CandidateAdoptionState,
+  CandidateExportItem,
+  CandidateOverviewItem,
+  CandidateRunItem,
+  CandidateOverview,
+  CandidateDerivationInfo,
+  CandidateDetail,
+  CandidateTransformRequest,
+  CandidateTransformResponse,
+  CandidateActionOptions,
+  CandidateDetailQuery,
+  CandidateModelsClient,
+  CandidateFailureView,
+} from "./candidateTypes.ts";
+export {
+  CandidateParseError,
+  metricNum,
+  formatMetric,
+  shortHex,
+  formatBytesSafe,
+  precisionLabel,
+  parseCandidateOverview,
+  parseCandidateDetail,
+  parseCandidateTransformResponse,
+  parseAdoptionState,
+  parseRunItem,
+  canRunTrial,
+  canManualAdopt,
+  canExportCandidate,
+  failureViewFromReceipt,
+} from "./candidateModel.ts";
+export {CandidateApiError, createCandidateModelsHttpClient} from "./candidateClient.ts";
+export {
+  CandidateModelsPanel,
+  CandidateDetailSections,
+  CandidateFailureAlert,
+  buildCandidateTransformRequest,
+  makeCandidateRequestKey,
+} from "./CandidateModelsPanel.tsx";
+export type {
+  CandidateModelsPanelProps,
+  CandidateFormSeed,
+  CandidateDetailSectionsProps,
+} from "./CandidateModelsPanel.tsx";

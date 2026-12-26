@@ -2,12 +2,12 @@
 
 Format is XModel-specific safetensors int8 payload plus explicit scales,
 not a generic Transformers/GGUF quantized checkpoint. No pickle or custom
-kernel. Supports plain Qwen3 dense FP32 only on observed x86 backend.
+kernel. Supports plain Qwen3 dense FP32 on native x86 or oneDNN CPU backends.
 """
 from pathlib import Path
 from ...contracts import canonical,digest,loads,require
 from ..training import _files,_parameter_digest
-from .engine import require_x86_quant_engine
+from .engine import is_x86_quant_engine,require_x86_quant_engine
 
 FORMAT="xmodel-qwen3-dynamic-int8-v1"
 def _linear_paths(model):
@@ -22,7 +22,7 @@ def export_int8_cpu(model,tokenizer,path,*,quantized_modules=None):
     require(not path.exists(),"existing export")
     require(model.config.model_type=="qwen3" and not getattr(model.config,"quantization_config",None)
             and not getattr(model,"peft_config",None),"unsupported model")
-    require_x86_quant_engine(torch)
+    engine=require_x86_quant_engine(torch)
     require(all(p.device.type=="cpu" and p.dtype==torch.float32 for p in model.parameters()),"CPU FP32 required")
     require(all(torch.isfinite(p).all().item() for p in model.parameters()),"nonfinite base")
     available=_linear_paths(model)
@@ -53,11 +53,12 @@ def export_int8_cpu(model,tokenizer,path,*,quantized_modules=None):
     model.config.save_pretrained(path)
     tokenizer.save_pretrained(path)
     save_file(tensors,str(path/"packed.safetensors"))
-    meta={"format":FORMAT,"engine":torch.backends.quantized.engine,"modules":entries,"float_tensor_names":sorted(set(old)-skip),
+    meta={"format":FORMAT,"engine":engine,"engine_family":"x86","method":"dynamic_int8_ptq",
+          "modules":entries,"float_tensor_names":sorted(set(old)-skip),
           "model_type":"qwen3","bit_width":8}
     (path/"quantization.json").write_bytes(canonical(meta))
     files=_files(path);art=digest(files)
-    return {"scope":"NATIVE_MODEL_PTQ_EXPORT","format":FORMAT,"artifact_digest":art,
+    return {"scope":"NATIVE_MODEL_PTQ_EXPORT","format":FORMAT,"artifact_digest":art,"engine":engine,
             "file_bytes":sum(x["bytes"] for x in files),"quantized_modules":len(targets),
             "int8_payload_bytes":sum(tensors[n+".int8"].numel() for n in targets),
             "base_unchanged":True,"selected_model_qualified":False}
@@ -71,7 +72,8 @@ def reload_int8_cpu(path,expected_digest):
     path=Path(path)
     require(digest(_files(path))==expected_digest,"quantized artifact changed")
     meta=loads((path/"quantization.json").read_text())
-    require(meta["format"]==FORMAT and meta["engine"]==require_x86_quant_engine(torch) and meta["bit_width"]==8,"backend or format mismatch")
+    require(meta["format"]==FORMAT and is_x86_quant_engine(meta.get("engine"))
+            and require_x86_quant_engine(torch) and meta["bit_width"]==8,"backend or format mismatch")
     cfg=Qwen3Config.from_pretrained(path,local_files_only=True)
     require(cfg.model_type=="qwen3" and not getattr(cfg,"quantization_config",None),"unsupported config")
     with torch.random.fork_rng(devices=[]):base=Qwen3ForCausalLM(cfg).cpu().eval()

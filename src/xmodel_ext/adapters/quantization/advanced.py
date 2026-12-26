@@ -60,7 +60,7 @@ def probe_qat_cpu():
             output=packed(x)
         w=packed[1].weight()
         require(w.dtype==torch.qint8 and torch.isfinite(output).all().item(),"native INT8 conversion failed")
-        return {"scope":"NATIVE_LINEAR_QAT_CPU","actual_steps":2,"losses":losses,
+        return {"scope":"NATIVE_LINEAR_QAT_CPU","engine":engine,"actual_steps":2,"losses":losses,
                 "observed_weight_scales":scale.numel(),"float_weight_payload_bytes":p.numel()*4,
                 "int8_weight_payload_bytes":w.numel(),"mean_abs_error_to_fake_quant":float((simulated-output).abs().mean()),
                 "output_shape":list(output.shape),"native_model_qat_qualified":False}

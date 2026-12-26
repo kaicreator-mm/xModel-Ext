@@ -53,3 +53,32 @@ def evaluate_fixture_candidates(service,project_id,max_new_tokens=4):
     report["assessment_digest"]=digest(report)
     service.store.save_selection_assessment(project_id,report)
     return report
+
+
+# ---------------------------------------------------------------------------
+# R6 08B candidate registration, merge and quantization entry points.
+#
+# Kept separate from evaluate_fixture_candidates above: these functions never
+# auto-adopt or replace a base model and never read protected/holdout data.
+# ---------------------------------------------------------------------------
+
+def get_candidate_service(registry, output_root, *, authorize_project=None):
+    """Construct a CandidateModelService bound to an existing ModelImportRegistry."""
+    from ..models.registry.candidates import CandidateModelService
+    return CandidateModelService(registry, output_root, authorize_project=authorize_project)
+
+
+def run_candidate_transform(candidate, transform, *, registry, output_root, project_id=None,
+                            expected_revision=None, request_key=None, authorize_project=None):
+    """candidate+transform -> ModelRevision+Lineage (via CandidateTransformResult).
+
+    The returned CandidateTransformResult exposes ``.revision`` (primary
+    ModelRevision), ``.lineage`` (08B Lineage dict embedding 02B ModelLineage),
+    ``.revisions`` (ordered bundle revisions) and ``.receipt`` (sealed receipt),
+    and also unpacks directly as ``revision, lineage = result``.
+    Trial, manual adoption and export remain separate service calls.
+    """
+    from ..models.registry.candidates import CandidateModelService
+    svc = CandidateModelService(registry, output_root, authorize_project=authorize_project)
+    return svc.execute(candidate, transform, project_id=project_id,
+                       expected_revision=expected_revision, request_key=request_key)
