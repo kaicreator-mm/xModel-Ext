@@ -96,6 +96,54 @@ class ImportCommitInput(StrictBody):
     mapping:dict[str,Any]|None=None
 
 
+class HandoffPromptInput(StrictBody):
+    mode:str
+    schema:Any
+    direction:str|None=None
+    task_description:str=Field(default="",max_length=8192)
+    constraints:list[str]=Field(default_factory=list,max_length=32)
+    prompt_template:str|None=Field(default=None,max_length=65536)
+    prompt_text:str|None=Field(default=None,max_length=65536)
+
+
+class HandoffExportInput(StrictBody):
+    prompt_spec:dict[str,Any]
+    confirmed:bool
+    request_key:str|None=Field(default=None,max_length=200)
+    remote_key:str|None=Field(default=None,max_length=64)
+    name:str|None=Field(default=None,max_length=120)
+    direction:str|None=None
+
+
+class HandoffPreviewInput(StrictBody):
+    handoff_id:str=Field(min_length=1,max_length=64)
+    return_dir:str|None=Field(default=None,max_length=4096)
+    source:dict[str,Any]|None=None
+    selection:dict[str,Any]|None=None
+    note_text:str|None=Field(default=None,max_length=16384)
+    readme_path:str|None=Field(default=None,max_length=1024)
+    allow_bad_rows:bool=False
+
+
+class MappingReviseInput(StrictBody):
+    mapping:dict[str,str]
+    expected_revision:int=Field(ge=1,strict=True)
+    selection:dict[str,Any]|None=None
+    allow_bad_rows:bool|None=None
+    request_key:str|None=Field(default=None,max_length=200)
+
+
+class HandoffAcceptInput(StrictBody):
+    handoff_id:str=Field(min_length=1,max_length=64)
+    manifest_digest:str=Field(min_length=64,max_length=64)
+    mapping_revision:int=Field(ge=1,strict=True)
+    confirmed:bool
+    request_key:str=Field(min_length=1,max_length=200)
+    license:str|None=Field(default=None,max_length=128)
+    name:str|None=Field(default=None,max_length=120)
+    dataset_id:str|None=Field(default=None,max_length=64)
+
+
 class LocalPath(StrictBody):
     path:str=Field(min_length=1,max_length=4096)
 
@@ -550,6 +598,13 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.exception_handler(StateConflict)
     async def conflict(request,exc):
         return JSONResponse({"detail":str(exc)},status_code=409)
+    from ..data.handoff import HandoffConflict, HandoffDriftError
+    @app.exception_handler(HandoffConflict)
+    @app.exception_handler(HandoffDriftError)
+    async def handoff_conflict(request,exc):
+        body={"detail":str(exc),"code":getattr(exc,"code",None),"details":getattr(exc,"details",None),
+              "repair_prompt":getattr(exc,"repair_prompt",None)}
+        return JSONResponse(body,status_code=409)
 
     @app.get("/api/v1/workspace")
     def workspace(): return service.workspace()
@@ -581,6 +636,29 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         else:
             if data.get("dataset_id") is None:data.pop("dataset_id",None)
         return service.import_commit(project_id,body.kind,body.preview_digest,**data)
+    @app.post("/api/v1/projects/{project_id}/handoffs/prompts")
+    def handoff_prompt(project_id:str,body:HandoffPromptInput):
+        options=body.model_dump(exclude={"mode","schema"})
+        if body.mode=="configure":options.pop("prompt_text",None)
+        return service.handoff_prompt(project_id,body.mode,body.schema,**options)
+    @app.post("/api/v1/projects/{project_id}/handoffs/export")
+    def handoff_export(project_id:str,body:HandoffExportInput):
+        return service.handoff_export(project_id,body.prompt_spec,**body.model_dump(exclude={"prompt_spec"}))
+    @app.post("/api/v1/projects/{project_id}/handoffs/preview")
+    def handoff_preview(project_id:str,body:HandoffPreviewInput):
+        return service.handoff_preview(project_id,body.handoff_id,body.return_dir,**body.model_dump(exclude={"handoff_id","return_dir"}))
+    @app.post("/api/v1/projects/{project_id}/handoffs/{handoff_id}/mapping-drafts")
+    def handoff_revise(project_id:str,handoff_id:str,body:MappingReviseInput):
+        options=body.model_dump()
+        options.pop("request_key",None)
+        return service.handoff_revise(project_id,handoff_id,**options)
+    @app.post("/api/v1/projects/{project_id}/handoffs/accept")
+    def handoff_accept(project_id:str,body:HandoffAcceptInput):
+        return service.handoff_accept(project_id,body.handoff_id,**body.model_dump(exclude={"handoff_id"}))
+    @app.get("/api/v1/projects/{project_id}/handoffs/{handoff_id}")
+    def handoff_get(project_id:str,handoff_id:str):return service.handoff_get(project_id,handoff_id)
+    @app.get("/api/v1/projects/{project_id}/handoffs")
+    def handoff_list(project_id:str,limit:int=50):return service.handoff_list(project_id,limit)
     @app.get("/api/v1/projects/{project_id}/chats/{session_id}/messages")
     def chat_messages(project_id:str,session_id:str):return service.chat_view(project_id,session_id)
     @app.post("/api/v1/projects/{project_id}/chats/{session_id}/messages")

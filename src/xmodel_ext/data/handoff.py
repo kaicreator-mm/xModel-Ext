@@ -2738,27 +2738,7 @@ def accept_return(project_id, handoff_id, *, manifest_digest, mapping_revision, 
             "handoff_id": handoff_id, "manifest_digest": manifest_digest,
             "mapping": draft["mapping"], "role": "FIT",
         })
-        prior_content = db.execute(
-            "SELECT result_json FROM acceptances WHERE project_id=? AND handoff_id=?"
-            " AND content_digest=? ORDER BY created_at ASC LIMIT 1",
-            (project_id, handoff_id, content_digest)).fetchone()
-        if prior_content is not None:
-            base_res = loads(prior_content["result_json"])
-            store_row = dict(base_res)
-            store_row["idempotent_replay"] = False
-            db.execute(
-                "INSERT INTO acceptances(project_id,handoff_id,request_key,idempotency_key,"
-                "content_digest,payload_digest,mapping_revision,dataset_id,dataset_revision,"
-                "result_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                (project_id, handoff_id, request_key, content_digest, content_digest,
-                 payload_digest, mapping_revision, base_res["dataset_id"],
-                 base_res["dataset_revision"], canonical(store_row).decode(), now))
-            out = dict(base_res)
-            out["idempotent_replay"] = True
-            db.execute("COMMIT")
-            return out
-
-        # Live re-verification of directory bytes and identity at accept time.
+        # Live re-verification always precedes any successful idempotent replay.
         drift_issues = []
         return_dir_live = Path(ctx["return_dir"])
         live_manifest_digest = None
@@ -2841,6 +2821,27 @@ def accept_return(project_id, handoff_id, *, manifest_digest, mapping_revision, 
                 code="DIRECTORY_DRIFT_QUARANTINED",
                 details={"quarantine": quarantine, "drift": drift_info},
                 repair_prompt=repair_prompt)
+
+        # Only after the live check may an identical prior acceptance be replayed.
+        prior_content = db.execute(
+            "SELECT result_json FROM acceptances WHERE project_id=? AND handoff_id=?"
+            " AND content_digest=? ORDER BY created_at ASC LIMIT 1",
+            (project_id, handoff_id, content_digest)).fetchone()
+        if prior_content is not None:
+            base_res = loads(prior_content["result_json"])
+            store_row = dict(base_res)
+            store_row["idempotent_replay"] = False
+            db.execute(
+                "INSERT INTO acceptances(project_id,handoff_id,request_key,idempotency_key,"
+                "content_digest,payload_digest,mapping_revision,dataset_id,dataset_revision,"
+                "result_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (project_id, handoff_id, request_key, content_digest, content_digest,
+                 payload_digest, mapping_revision, base_res["dataset_id"],
+                 base_res["dataset_revision"], canonical(store_row).decode(), now))
+            out = dict(base_res)
+            out["idempotent_replay"] = True
+            db.execute("COMMIT")
+            return out
 
         # Commit into 03A DatasetImportRegistry (candidate, role=FIT, never training admission).
         if registry_root is None and registry is None:

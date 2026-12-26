@@ -183,6 +183,46 @@ class ApplicationService:
         self.store.project(project_id)
         return self._dataset_registry(project_id).preview_file(project_id,dataset_id,file_id,revision=revision,offset=offset,limit=limit)
 
+    def handoff_prompt(self,project_id,mode,schema,**options):
+        self.store.project(project_id)
+        from ..data.handoff import configure_prompt,import_prompt
+        if mode=="configure":return configure_prompt(schema,**options)
+        if mode=="import":
+            text=options.pop("prompt_text")
+            return import_prompt(text,schema=schema,**options)
+        raise ValueError("unsupported handoff prompt mode")
+
+    def handoff_export(self,project_id,prompt_spec,**options):
+        self.store.project(project_id)
+        from ..data.handoff import export_handoff
+        return export_handoff(project_id,prompt_spec,state_root=self.root,**options)
+
+    def handoff_preview(self,project_id,handoff_id,return_dir=None,**options):
+        self.store.project(project_id)
+        from ..data.handoff import preview_return
+        return preview_return(project_id,handoff_id,return_dir,state_root=self.root,**options)
+
+    def handoff_revise(self,project_id,handoff_id,**options):
+        self.store.project(project_id)
+        from ..data.handoff import revise_mapping_draft
+        return revise_mapping_draft(project_id,handoff_id,state_root=self.root,**options)
+
+    def handoff_accept(self,project_id,handoff_id,**options):
+        self.store.project(project_id)
+        from ..data.handoff import accept_return
+        return accept_return(project_id,handoff_id,state_root=self.root,
+                             registry=self._dataset_registry(project_id),approved_roots=self.approved_roots,**options)
+
+    def handoff_get(self,project_id,handoff_id):
+        self.store.project(project_id)
+        from ..data.handoff import get_handoff
+        return get_handoff(project_id,handoff_id,state_root=self.root)
+
+    def handoff_list(self,project_id,limit=50):
+        self.store.project(project_id)
+        from ..data.handoff import list_handoffs
+        return list_handoffs(project_id,state_root=self.root,limit=limit)
+
     def data_factory_methods(self,project_id):
         self.store.project(project_id)
         from ..data.generation.typed_methods import catalog
