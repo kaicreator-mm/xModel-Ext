@@ -4,7 +4,7 @@ No execution, downloads or qualification claims. Templates are versioned presets
 and metadata over RecipeDefinition; parameter resolution delegates to
 RecipeDefinition.resolve_parameters and plans delegate to build_plan.
 """
-from dataclasses import asdict, dataclass, is_dataclass
+from dataclasses import asdict, dataclass, field as dc_field, is_dataclass
 from types import MappingProxyType
 import re
 from .legacy import ContractError, require, digest, loads, canonical
@@ -652,3 +652,244 @@ def validate_template(template_id="teacher-assisted-lora", overrides=None, **opt
             "parameters": resolved.parameters, "diff": resolved.diff,
             "recipe_digest": resolved.recipe.identity, "runnable": False,
             "training_authorized": False}
+
+
+# ---------------------------------------------------------------------------
+# R6 04B EffectiveConfig: compiled recipe+device parameter/backend projection.
+# Pure contract data; never execution authority or runtime consumption proof.
+# ---------------------------------------------------------------------------
+
+EFFECTIVE_CONFIG_SCHEMA = "xmodel.r6.effective-config.v1"
+EFFECTIVE_CONFIG_VERSION = "effective-config-v1"
+EFFECTIVE_CONFIG_SCOPE = "EFFECTIVE_CONFIG"
+_EFFECTIVE_HEX64 = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def _eff_json(value):
+    """Canonical JSON round-trip copy; rejects NaN/Infinity and non-string keys."""
+    try:
+        return loads(canonical(value).decode("utf-8"))
+    except (TypeError, ValueError) as exc:
+        raise ContractError("effective config values must be finite canonical JSON") from exc
+
+
+@dataclass(frozen=True, slots=True)
+class EffectiveConfig:
+    """Immutable compiled backend configuration plus source trace and estimate.
+
+    - ``parameters`` are the backend-consumed training parameters (``seed=0`` kept).
+    - ``non_training_parameters`` / ``recipe_parameters`` keep recipe-stage values
+      (e.g. decode ``max_new_tokens``) explicitly accounted for, never dropped.
+    - ``trace`` distinguishes defaults, method layer, preset, override and actual
+      values, native target paths and derived values. Compile-time mapping is
+      never runtime consumption proof (``consumption_verified`` is always False).
+    - ``identity`` / ``digest`` bind project, method/recipe identity, data role,
+      backend, route, static device capability, parameters (incl. seed) and native
+      config. They exclude trace source labels, display names, timestamps and
+      transient free memory/disk observations (L2 digest rules).
+    """
+
+    backend: str = ""
+    route: str = ""
+    device: dict = dc_field(default_factory=dict)
+    config: dict = dc_field(default_factory=dict)
+    parameters: dict = dc_field(default_factory=dict)
+    trace: dict = dc_field(default_factory=dict)
+    defaults: dict = dc_field(default_factory=dict)
+    preset_values: dict = dc_field(default_factory=dict)
+    method_values: dict = dc_field(default_factory=dict)
+    overrides: dict = dc_field(default_factory=dict)
+    non_training_parameters: dict = dc_field(default_factory=dict)
+    recipe_parameters: dict = dc_field(default_factory=dict)
+    non_applied_defaults: dict = dc_field(default_factory=dict)
+    resource_estimate: dict = dc_field(default_factory=dict)
+    recipe_identity: str | None = None
+    project_id: str | None = None
+    data_role: str | None = None
+    method_ref: dict | None = None
+    preset_ref: dict | None = None
+    recipe_ref: dict | None = None
+    environment: dict | None = None
+    model: dict | None = None
+    route_details: dict = dc_field(default_factory=dict)
+    consumption_contract: dict = dc_field(default_factory=dict)
+    support: dict = dc_field(default_factory=dict)
+    blockers: tuple = ()
+    warnings: tuple = ()
+    adaptation_requirements: list = dc_field(default_factory=list)
+    config_valid: bool = True
+    scope: str = EFFECTIVE_CONFIG_SCOPE
+    schema: str = EFFECTIVE_CONFIG_SCHEMA
+    version: str = EFFECTIVE_CONFIG_VERSION
+    runnable: bool = False
+    training_authorized: bool = False
+    consumption_verified: bool = False
+
+    def __post_init__(self):
+        require(self.scope == EFFECTIVE_CONFIG_SCOPE, "invalid EffectiveConfig scope")
+        require(self.schema == EFFECTIVE_CONFIG_SCHEMA and self.version == EFFECTIVE_CONFIG_VERSION,
+                "unsupported EffectiveConfig schema/version")
+        require(type(self.config_valid) is bool and self.config_valid is True,
+                "invalid EffectiveConfig cannot be constructed (use validate_effective_config)")
+        require(type(self.runnable) is bool and self.runnable is False,
+                "EffectiveConfig never grants runnable=True")
+        require(type(self.training_authorized) is bool and self.training_authorized is False,
+                "EffectiveConfig never grants training_authorized=True")
+        require(type(self.consumption_verified) is bool and self.consumption_verified is False,
+                "compiled EffectiveConfig is never runtime-consumption verified")
+
+        for name in ("device", "config", "parameters", "trace", "defaults", "preset_values",
+                     "method_values", "overrides", "non_training_parameters", "recipe_parameters",
+                     "non_applied_defaults", "resource_estimate", "route_details",
+                     "consumption_contract", "support"):
+            val = _eff_json(getattr(self, name))
+            require(type(val) is dict, name + " must be a JSON object")
+            object.__setattr__(self, name, val)
+        for name in ("method_ref", "preset_ref", "recipe_ref", "environment", "model"):
+            val = getattr(self, name)
+            if val is not None:
+                val = _eff_json(val)
+                require(type(val) is dict, name + " must be a JSON object or None")
+                object.__setattr__(self, name, val)
+
+        object.__setattr__(self, "blockers", tuple(x for x in _eff_json(list(self.blockers)) if isinstance(x, str)))
+        object.__setattr__(self, "warnings", tuple(x for x in _eff_json(list(self.warnings)) if isinstance(x, str)))
+        adaptation = _eff_json(list(self.adaptation_requirements))
+        require(all(type(x) is dict for x in adaptation), "adaptation_requirements entries must be objects")
+        object.__setattr__(self, "adaptation_requirements", adaptation)
+
+        require(isinstance(self.backend, str) and 0 < len(self.backend) <= 128, "EffectiveConfig backend required")
+        require(isinstance(self.route, str) and 0 < len(self.route) <= 200, "EffectiveConfig route required")
+        require(self.project_id is None or (isinstance(self.project_id, str) and 0 < len(self.project_id) <= 128),
+                "invalid EffectiveConfig project_id")
+        require(self.data_role is None or self.data_role == "FIT",
+                "training EffectiveConfig only accepts data_role='FIT'")
+        require(self.recipe_identity is None or (isinstance(self.recipe_identity, str)
+                and _EFFECTIVE_HEX64.fullmatch(self.recipe_identity) is not None),
+                "invalid recipe_identity digest")
+
+        require(self.device.get("device_type") in ("cpu", "cuda"), "device.device_type must be cpu or cuda")
+        cc = self.device.get("compute_capability")
+        require(cc is None or (type(cc) is list and len(cc) == 2
+                               and all(type(x) is int and x >= 0 for x in cc)),
+                "device.compute_capability must be [major, minor] or null")
+
+        for name, value in self.parameters.items():
+            require(isinstance(name, str) and name in self.trace, "parameter missing from trace: " + str(name))
+            row = self.trace[name]
+            require(type(row.get("targets")) is list and len(row["targets"]) >= 1,
+                    "backend parameter has no native target path: " + name)
+            require(row.get("actual") == value or canonical(row.get("actual")) == canonical(value),
+                    "trace actual value disagrees with parameter: " + name)
+
+    @property
+    def parameter_trace(self):
+        return self.trace
+
+    @property
+    def estimate(self):
+        return self.resource_estimate
+
+    @property
+    def identity(self):
+        return digest(self._identity_body())
+
+    @property
+    def digest(self):
+        return self.identity
+
+    def _identity_body(self):
+        dev = self.device
+        env_digest = (self.environment or {}).get("capability_digest")
+        model_identity = None
+        if self.model:
+            model_identity = (self.model.get("content_digest") or self.model.get("digest")
+                              or self.model.get("revision_digest"))
+        return {
+            "schema": self.schema, "version": self.version,
+            "project_id": self.project_id, "data_role": self.data_role,
+            "recipe_identity": self.recipe_identity,
+            "backend": self.backend, "route": self.route,
+            "device": {"device_type": dev.get("device_type"), "index": dev.get("index"),
+                       "compute_capability": dev.get("compute_capability")},
+            "environment_capability_digest": env_digest if isinstance(env_digest, str) else None,
+            "model_identity": model_identity if isinstance(model_identity, str) else None,
+            "parameters": self.parameters,
+            "non_training_parameters": self.non_training_parameters,
+            "recipe_parameters": self.recipe_parameters,
+            "config": self.config,
+        }
+
+    def to_dict(self):
+        body = asdict(self)
+        body["blockers"] = list(self.blockers)
+        body["warnings"] = list(self.warnings)
+        body["adaptation_requirements"] = _eff_json(self.adaptation_requirements)
+        mapped = {}
+        for name, row in self.trace.items():
+            mapped[name] = {
+                "source": row.get("source"), "value": _eff_json(row.get("actual")),
+                "actual": _eff_json(row.get("actual")), "default": _eff_json(row.get("default")),
+                "preset": _eff_json(row.get("preset")), "override": _eff_json(row.get("override")),
+                "targets": list(row.get("targets") or []),
+                "target_values": _eff_json(row.get("target_values") or {}),
+                "stage_targets": list(row.get("stage_targets") or []),
+                "disposition": row.get("disposition"),
+                "mapping_verified": True, "runtime_consumed": False,
+            }
+        body.update({
+            "identity": self.identity, "digest": self.identity,
+            "mapped_parameters": mapped, "estimate": _eff_json(self.resource_estimate),
+        })
+        return _eff_json(body)
+
+    def __getitem__(self, key):
+        if key == "parameter_trace":
+            return self.trace
+        return self.to_dict()[key]
+
+    def get(self, key, default=None):
+        try:
+            return self[key]
+        except KeyError:
+            return default
+
+    @classmethod
+    def from_dict(cls, value):
+        if isinstance(value, EffectiveConfig):
+            return value
+        require(type(value) is dict, "EffectiveConfig dict required")
+        allowed = set(cls.__dataclass_fields__) | {
+            "identity", "digest", "estimate", "mapped_parameters", "parameter_trace", "preset_parameters",
+        }
+        unknown = sorted(set(value) - allowed)
+        require(not unknown, "unsupported EffectiveConfig fields: " + ", ".join(unknown))
+        kwargs = {k: value[k] for k in cls.__dataclass_fields__ if k in value}
+        if "trace" not in kwargs and "parameter_trace" in value:
+            kwargs["trace"] = value["parameter_trace"]
+        if "preset_values" not in kwargs and "preset_parameters" in value:
+            kwargs["preset_values"] = value["preset_parameters"]
+        if "resource_estimate" not in kwargs and "estimate" in value:
+            kwargs["resource_estimate"] = value["estimate"]
+        obj = cls(**kwargs)
+        for key in ("identity", "digest"):
+            claimed = value.get(key)
+            if claimed is not None and claimed != obj.identity:
+                raise FieldError(key, "EffectiveConfig digest mismatch (tampered or stale config)",
+                                 None, code="DIGEST_MISMATCH")
+        return obj
+
+
+def compile_effective_config(recipe, device, **kwargs):
+    """Compile recipe + device -> EffectiveConfig (lazy import avoids module cycle)."""
+    from ..adapters.training.config import compile_effective_config as _compile
+    return _compile(recipe, device, **kwargs)
+
+
+compile_training_config = compile_effective_config
+
+
+def validate_effective_config(recipe, device, **kwargs):
+    """Non-raising EffectiveConfig compile check (never grants run authority)."""
+    from ..adapters.training.config import validate_effective_config as _validate
+    return _validate(recipe, device, **kwargs)

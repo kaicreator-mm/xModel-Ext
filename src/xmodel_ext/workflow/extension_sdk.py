@@ -4,13 +4,17 @@ This function constructs the fixed handler map; it does not start a run,
 authenticate arbitrary application assets or grant execution authority.
 """
 from contextlib import closing, contextmanager
+from dataclasses import asdict, dataclass, field as dc_field
 from datetime import datetime, timezone
+from math import isfinite
 import re
 import sqlite3
 import threading
 import uuid
+from typing import Protocol, runtime_checkable
 from ..contracts import canonical, digest, loads, require
-from ..contracts.studio import RevisionRef
+from ..contracts.recipe import FieldError
+from ..contracts.studio import EffectiveConfig, RevisionRef
 from .state import StateConflict
 from ..contracts.extension_sdk import recovery_extension
 from .recovery import CAP,VERSION,recovery_handler
@@ -273,6 +277,7 @@ class ChatStore:
             row = db.execute("SELECT response_json FROM chat_requests WHERE project_id=? AND session_id=? AND request_key=?",
                              (project_id, session_id, request_key)).fetchone()
         # The response may be completed between the first read and cancellation; _finish arbitrates it.
+        if row is None: raise KeyError("chat request not found")
         current = self.current_draft(project_id, session_id)
         if row is not None and row["response_json"] is not None:
             raise StateConflict("chat request already completed")
@@ -310,3 +315,471 @@ class ChatStore:
             db.execute("INSERT INTO chat_messages(project_id,session_id,role,text,created_at) VALUES(?,?,?,?,?)",
                        (project_id, session_id, "system", f"草案 revision {draft['revision']} 已确认；确认不代表执行授权。", _chat_time()))
             return self._response(db, project_id, session_id)
+
+
+# ---------------------------------------------------------------------------
+# R6 04B backend consumption verification SDK (EffectiveConfig -> witness).
+#
+# Compile-time projection (EffectiveConfig.config / trace.target_values) proves
+# where parameters were placed, never that a backend actually consumed them.
+# verify_backend_consumption checks worker/backend readback evidence against the
+# exact EffectiveConfig identity and emits consumed_overrides ONLY for overrides
+# proven consumed. Failures raise ConsumptionVerificationError (a FieldError /
+# ContractError) with .consumption_report attached and never grant run authority.
+# ---------------------------------------------------------------------------
+
+BACKEND_CONSUMPTION_SCHEMA = "xmodel.r6.backend-consumption.v1"
+_HEX64_RE = re.compile(r"[0-9a-f]{64}\Z")
+
+
+class ConsumptionVerificationError(FieldError):
+    """FieldError raised when backend consumption proof fails; carries report."""
+
+
+@dataclass(frozen=True, slots=True)
+class BackendConsumptionSpec:
+    """Declarative witness-key mapping for a backend route (not runtime proof)."""
+    backend: str
+    parameter_keys: dict = dc_field(default_factory=dict)
+    description: str = ""
+
+    def __post_init__(self):
+        require(isinstance(self.backend, str) and bool(self.backend.strip()),
+                "BackendConsumptionSpec backend required")
+        require(type(self.parameter_keys) is dict, "parameter_keys must be a dict")
+        norm = {}
+        for name, keys in self.parameter_keys.items():
+            require(isinstance(name, str) and name, "parameter_keys names must be strings")
+            if isinstance(keys, str):
+                keys = [keys]
+            require(type(keys) in (list, tuple) and len(keys) >= 1
+                    and all(isinstance(k, str) and k for k in keys),
+                    "parameter_keys values must be non-empty string lists")
+            norm[name] = list(dict.fromkeys(keys))
+        object.__setattr__(self, "parameter_keys", loads(canonical(norm).decode("utf-8")))
+
+    def to_dict(self):
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, value):
+        require(type(value) is dict and set(value) <= {"backend", "parameter_keys", "description"},
+                "invalid BackendConsumptionSpec dict")
+        return cls(**value)
+
+
+@runtime_checkable
+class EffectiveConfigConsumer(Protocol):
+    """Worker-side backend hook reporting actual consumed parameter values.
+
+    Implementations run inside the isolated worker/backend adapter (which owns
+    native Trainer/Spec construction or CLI config readback) and return either a
+    flat witness mapping or an envelope with ``consumed_parameters`` and optional
+    ``native_config``, ``config_digest`` and ``adapter_version``.
+    """
+
+    def inspect_consumption(self, effective_config: EffectiveConfig) -> dict:
+        ...
+
+
+def _consumption_values_equal(expected, observed):
+    """Type-strict value equality (bool is never int, NaN/inf never pass)."""
+    try:
+        canonical(observed)
+    except (TypeError, ValueError):
+        return False
+    if type(expected) is bool or type(observed) is bool:
+        return type(expected) is type(observed) and expected == observed
+    if type(expected) is int:
+        return type(observed) is int and observed == expected
+    if type(expected) is float:
+        if type(observed) not in (int, float) or not isfinite(observed):
+            return False
+        return float(observed) == expected
+    try:
+        return canonical(expected) == canonical(observed)
+    except (TypeError, ValueError):
+        return False
+
+
+def _lookup_native_path(mapping, dotted):
+    """Find dotted path in native config dict (supports literal dotted keys first)."""
+    if not isinstance(mapping, dict):
+        return False, None
+    if dotted in mapping:
+        return True, mapping[dotted]
+    cur = mapping
+    for part in dotted.split("."):
+        if not isinstance(cur, dict) or part not in cur:
+            return False, None
+        cur = cur[part]
+    return True, cur
+
+
+@dataclass(frozen=True, slots=True)
+class BackendConsumptionReceipt:
+    """Verified backend consumption witness bound to one EffectiveConfig identity.
+
+    Always observation/consumption evidence only: runnable and training_authorized
+    remain False (leases, data admission, preflight and explicit user run still
+    required). ``consumed_overrides`` contains only overrides verified consumed.
+    """
+    backend: str
+    config_digest: str
+    consumed_parameters: dict
+    consumed_overrides: dict
+    all_consumed: bool = True
+    consumption_verified: bool = True
+    adapter_version: str | None = None
+    evidence_digest: str | None = None
+    consumed_non_training_parameters: dict = dc_field(default_factory=dict)
+    mismatches: list = dc_field(default_factory=list)
+    schema: str = BACKEND_CONSUMPTION_SCHEMA
+    runnable: bool = False
+    training_authorized: bool = False
+
+    def __post_init__(self):
+        require(self.schema == BACKEND_CONSUMPTION_SCHEMA, "invalid consumption receipt schema")
+        require(self.all_consumed is True and self.consumption_verified is True,
+                "BackendConsumptionReceipt only represents verified consumption")
+        require(self.runnable is False and self.training_authorized is False,
+                "consumption receipt never grants run authority")
+        require(type(self.mismatches) is list and self.mismatches == [],
+                "verified consumption receipt cannot carry mismatches")
+        require(isinstance(self.backend, str) and bool(self.backend), "receipt backend required")
+        require(isinstance(self.config_digest, str) and _HEX64_RE.fullmatch(self.config_digest) is not None,
+                "invalid receipt config_digest")
+        require(self.adapter_version is None or (isinstance(self.adapter_version, str)
+                and bool(self.adapter_version.strip())), "invalid adapter_version")
+        for attr in ("consumed_parameters", "consumed_overrides", "consumed_non_training_parameters"):
+            val = loads(canonical(getattr(self, attr)).decode("utf-8"))
+            require(type(val) is dict, attr + " must be an object")
+            object.__setattr__(self, attr, val)
+        if self.evidence_digest is None:
+            body = {"config_digest": self.config_digest, "backend": self.backend,
+                    "consumed_parameters": self.consumed_parameters,
+                    "consumed_non_training_parameters": self.consumed_non_training_parameters,
+                    "adapter_version": self.adapter_version}
+            object.__setattr__(self, "evidence_digest", digest(body))
+        else:
+            require(isinstance(self.evidence_digest, str)
+                    and _HEX64_RE.fullmatch(self.evidence_digest) is not None,
+                    "invalid evidence_digest")
+
+    @property
+    def receipt_digest(self):
+        body = asdict(self)
+        body["evidence_digest"] = self.evidence_digest
+        return digest(body)
+
+    @property
+    def identity(self):
+        return self.receipt_digest
+
+    def to_dict(self):
+        d = asdict(self)
+        d["receipt_digest"] = self.receipt_digest
+        return loads(canonical(d).decode("utf-8"))
+
+    def __getitem__(self, key):
+        if key == "receipt_digest":
+            return self.receipt_digest
+        return self.to_dict()[key]
+
+    @classmethod
+    def from_dict(cls, value):
+        require(type(value) is dict, "BackendConsumptionReceipt dict required")
+        allowed = set(cls.__dataclass_fields__) | {"receipt_digest"}
+        require(set(value) <= allowed, "unsupported consumption receipt fields")
+        kwargs = {k: value[k] for k in cls.__dataclass_fields__ if k in value}
+        obj = cls(**kwargs)
+        if value.get("receipt_digest") is not None and value["receipt_digest"] != obj.receipt_digest:
+            raise ConsumptionVerificationError("receipt_digest", "consumption receipt digest mismatch",
+                                               None, code="DIGEST_MISMATCH")
+        return obj
+
+
+def _raise_consumption(code, message, *, field_name="config", report=None):
+    err = ConsumptionVerificationError(field_name, message, None, code=code)
+    exc_report = report or {
+        "config_digest": None, "consumed_parameters": {}, "consumed_overrides": {},
+        "unconsumed": {}, "all_consumed": False, "consumption_verified": False,
+        "runnable": False, "training_authorized": False,
+    }
+    exc_report.setdefault("code", code)
+    err.consumption_report = exc_report
+    raise err
+
+
+def _call_consumer(consumer, eff):
+    if hasattr(consumer, "inspect_consumption") and callable(consumer.inspect_consumption):
+        raw = consumer.inspect_consumption(eff)
+    elif hasattr(consumer, "verify_consumption") and callable(consumer.verify_consumption):
+        raw = consumer.verify_consumption(eff)
+    elif callable(consumer):
+        raw = consumer(eff)
+    else:
+        raise TypeError("consumer must be callable or implement inspect_consumption")
+    if isinstance(raw, BackendConsumptionReceipt):
+        return {
+            "consumed_parameters": raw.consumed_parameters,
+            "config_digest": raw.config_digest,
+            "adapter_version": raw.adapter_version,
+            "evidence_digest": raw.evidence_digest,
+        }
+    if not isinstance(raw, dict):
+        raise TypeError("consumer consumption hook must return a mapping or BackendConsumptionReceipt")
+    return raw
+
+
+def verify_backend_consumption(effective_config, witness=None, *, native_config=None,
+                               consumer=None, config_digest=None, adapter_version=None,
+                               evidence_digest=None, strict=True):
+    """Verify that a backend actually consumed every EffectiveConfig parameter.
+
+    Evidence channels (at least one required; combined evidence is cross-checked):
+    - ``native_config``: backend native config readback (e.g. SFTConfig/LoraConfig
+      readback, constructed native dict, parsed LLaMA-Factory YAML). Every trace
+      target path in ``target_values`` and every ``fixed_targets`` entry must be
+      present and type-strictly equal. Unrelated extra native defaults are allowed.
+    - ``witness`` (or ``consumer`` hook result): explicit consumption report keyed
+      by parameter name and/or declared ``parameter_keys`` aliases. Missing params
+      raise ``PARAMETER_NOT_CONSUMED``; wrong values ``PARAMETER_CONSUMPTION_MISMATCH``;
+      unknown claimed params ``UNKNOWN_PARAMETER`` (when ``strict``).
+    - ``config_digest`` / envelope digest: anti-replay binding to ``eff.identity``.
+
+    Returns ``BackendConsumptionReceipt`` (runnable=False) on full verification.
+    """
+    eff = EffectiveConfig.from_dict(effective_config)
+    raw_witness = witness
+
+    if consumer is not None:
+        try:
+            c_out = _call_consumer(consumer, eff)
+        except ConsumptionVerificationError:
+            raise
+        except Exception as exc:
+            raise ConsumptionVerificationError(
+                "consumer", "consumer hook failed: " + type(exc).__name__, None,
+                code="CONSUMER_HOOK_FAILED") from exc
+        if raw_witness is None:
+            raw_witness = c_out
+        elif isinstance(c_out, dict):
+            if isinstance(raw_witness, dict) and ("consumed_parameters" in c_out or "consumed" in c_out):
+                merged = dict(raw_witness)
+                for k, v in c_out.items():
+                    if k in merged and canonical(merged[k]) != canonical(v):
+                        _raise_consumption("AMBIGUOUS_WITNESS", "consumer and witness conflict on " + k,
+                                           field_name=k)
+                    merged[k] = v
+                raw_witness = merged
+            else:
+                _raise_consumption("AMBIGUOUS_WITNESS",
+                                   "pass either witness or consumer hook, or matching envelopes")
+
+    explicit_map = None
+    envelope_ncfgs = []
+    reported_consumed_overrides = None
+    envelope_evidence_digest = None
+
+    if raw_witness is not None:
+        if isinstance(raw_witness, BackendConsumptionReceipt):
+            raw_witness = raw_witness.to_dict()
+        if not isinstance(raw_witness, dict):
+            _raise_consumption("INVALID_CONSUMPTION_EVIDENCE", "witness must be a mapping")
+        envelope_keys = {"consumed_parameters", "consumed", "native_config", "config_digest",
+                         "identity", "adapter_version", "evidence_digest", "consumed_overrides"}
+        is_envelope = bool(set(raw_witness) & {"consumed_parameters", "consumed", "native_config"})
+        if is_envelope:
+            if strict and (set(raw_witness) - envelope_keys):
+                extra = sorted(set(raw_witness) - envelope_keys)
+                _raise_consumption("UNKNOWN_PARAMETER", "unknown witness envelope keys: " + ", ".join(extra))
+            if "consumed_parameters" in raw_witness and "consumed" in raw_witness:
+                if canonical(raw_witness["consumed_parameters"]) != canonical(raw_witness["consumed"]):
+                    _raise_consumption("AMBIGUOUS_WITNESS", "conflicting consumed and consumed_parameters")
+            explicit_map = raw_witness.get("consumed_parameters", raw_witness.get("consumed"))
+            if explicit_map is not None and not isinstance(explicit_map, dict):
+                _raise_consumption("INVALID_CONSUMPTION_EVIDENCE", "consumed_parameters must be an object")
+            if isinstance(raw_witness.get("native_config"), dict):
+                envelope_ncfgs.append(raw_witness["native_config"])
+            elif raw_witness.get("native_config") is not None:
+                _raise_consumption("INVALID_CONSUMPTION_EVIDENCE", "native_config must be an object")
+            env_digest = raw_witness.get("config_digest") or raw_witness.get("identity")
+            if env_digest is not None:
+                if config_digest is not None and config_digest != env_digest:
+                    _raise_consumption("CONSUMPTION_IDENTITY_MISMATCH", "conflicting witness digests")
+                config_digest = env_digest
+            if adapter_version is None and isinstance(raw_witness.get("adapter_version"), str):
+                adapter_version = raw_witness["adapter_version"]
+            if isinstance(raw_witness.get("evidence_digest"), str):
+                envelope_evidence_digest = raw_witness["evidence_digest"]
+            if raw_witness.get("consumed_overrides") is not None:
+                reported_consumed_overrides = raw_witness["consumed_overrides"]
+                if not isinstance(reported_consumed_overrides, dict):
+                    _raise_consumption("INVALID_CONSUMPTION_EVIDENCE", "consumed_overrides must be an object")
+        else:
+            explicit_map = raw_witness
+
+    native_targets = []
+    if native_config is not None:
+        if not isinstance(native_config, dict):
+            _raise_consumption("INVALID_CONSUMPTION_EVIDENCE", "native_config must be an object")
+        native_targets.append(native_config)
+    native_targets.extend(envelope_ncfgs)
+
+    if explicit_map is None and not native_targets:
+        _raise_consumption("CONSUMPTION_EVIDENCE_REQUIRED",
+                           "at least one consumption witness or native_config readback is required")
+    if config_digest is not None and config_digest != eff.identity:
+        _raise_consumption("CONSUMPTION_IDENTITY_MISMATCH",
+                           "consumption witness belongs to a different EffectiveConfig digest",
+                           report={"config_digest": config_digest, "expected_config_digest": eff.identity,
+                                   "consumed_parameters": {}, "consumed_overrides": {},
+                                   "unconsumed": dict(eff.parameters), "all_consumed": False,
+                                   "consumption_verified": False})
+
+    contract = eff.consumption_contract or {}
+    parameter_keys = contract.get("parameter_keys") or {}
+    errors = []
+    unconsumed = {}
+    mismatches = []
+    explicit_ok = set()
+    verified_non_training = {}
+    native_ok = {name: True for name in eff.parameters}
+
+    if explicit_map is not None:
+        allowed_keys = set(eff.parameters) | set(eff.non_training_parameters)
+        for name in eff.parameters:
+            keys = parameter_keys.get(name, [])
+            if isinstance(keys, str):
+                keys = [keys]
+            allowed_keys.update(keys)
+        if strict:
+            for k in sorted(set(explicit_map) - allowed_keys):
+                errors.append(FieldError(k, "consumption report claims unknown parameter",
+                                         None, code="UNKNOWN_PARAMETER",
+                                         allowed=sorted(eff.parameters)))
+
+        for name in sorted(eff.parameters):
+            expected = eff.parameters[name]
+            keys = parameter_keys.get(name, [])
+            if isinstance(keys, str):
+                keys = [keys]
+            candidates = [name] + [k for k in keys if k != name]
+            found = [(k, explicit_map[k]) for k in candidates if k in explicit_map]
+            if not found:
+                errors.append(FieldError(name, "parameter missing from backend consumption report",
+                                         None, code="PARAMETER_NOT_CONSUMED"))
+                unconsumed[name] = {"expected": expected, "reason": "missing_from_witness"}
+                continue
+            bad = [(k, obs) for k, obs in found if not _consumption_values_equal(expected, obs)]
+            if bad:
+                k0, obs0 = bad[0]
+                errors.append(FieldError(
+                    name, f"backend consumed {obs0!r} under {k0!r}, expected {expected!r}",
+                    None, code="PARAMETER_CONSUMPTION_MISMATCH"))
+                mismatches.append({"parameter": name, "expected": expected, "observed": obs0, "key": k0})
+                unconsumed[name] = {"expected": expected, "observed": obs0, "reason": "value_mismatch"}
+            else:
+                explicit_ok.add(name)
+
+        for name in sorted(eff.non_training_parameters):
+            if name not in explicit_map:
+                continue
+            expected = eff.non_training_parameters[name]
+            obs = explicit_map[name]
+            if _consumption_values_equal(expected, obs):
+                verified_non_training[name] = expected
+            else:
+                errors.append(FieldError(name, "non-training parameter consumption mismatch",
+                                         None, code="PARAMETER_CONSUMPTION_MISMATCH"))
+
+    for ncfg in native_targets:
+        native_ok_this = {}
+        for name in sorted(eff.parameters):
+            expected_map = eff.trace[name].get("target_values") or {}
+            ok_all = True
+            if not expected_map:
+                errors.append(FieldError(name, "parameter has no declared native target paths",
+                                         None, code="PARAMETER_NOT_CONSUMED"))
+                unconsumed.setdefault(name, {"reason": "no_target_paths"})
+                ok_all = False
+            for path, exp_val in expected_map.items():
+                found, obs = _lookup_native_path(ncfg, path)
+                if not found:
+                    errors.append(FieldError(
+                        name, f"native config missing target {path} for parameter (dropped)",
+                        None, code="PARAMETER_NOT_CONSUMED"))
+                    unconsumed.setdefault(name, {"expected": exp_val, "path": path,
+                                                 "reason": "missing_native_target"})
+                    ok_all = False
+                elif not _consumption_values_equal(exp_val, obs):
+                    errors.append(FieldError(
+                        name, f"native target {path} has {obs!r}, expected {exp_val!r}",
+                        None, code="PARAMETER_CONSUMPTION_MISMATCH"))
+                    mismatches.append({"parameter": name, "path": path, "expected": exp_val, "observed": obs})
+                    unconsumed.setdefault(name, {"expected": exp_val, "observed": obs,
+                                                 "path": path, "reason": "native_target_mismatch"})
+                    ok_all = False
+            native_ok_this[name] = native_ok_this.get(name, True) and ok_all
+        for path, exp_val in (contract.get("fixed_targets") or {}).items():
+            found, obs = _lookup_native_path(ncfg, path)
+            if not found:
+                errors.append(FieldError(path, f"native config missing fixed target {path}",
+                                         None, code="PARAMETER_NOT_CONSUMED"))
+            elif not _consumption_values_equal(exp_val, obs):
+                errors.append(FieldError(path, f"native fixed target {path} has {obs!r}, expected {exp_val!r}",
+                                         None, code="PARAMETER_CONSUMPTION_MISMATCH"))
+
+        for name in eff.parameters:
+            native_ok[name] = native_ok.get(name, True) and native_ok_this.get(name, False)
+
+    verified_names = []
+    for name in sorted(eff.parameters):
+        ok_explicit = (name in explicit_ok) if explicit_map is not None else True
+        ok_native = native_ok.get(name, True) if native_targets else True
+        if ok_explicit and ok_native:
+            verified_names.append(name)
+
+    consumed_parameters = {name: eff.parameters[name] for name in verified_names}
+    consumed_overrides = {k: consumed_parameters[k] for k in sorted(eff.overrides)
+                          if k in consumed_parameters}
+    for k in sorted(eff.overrides):
+        if k in verified_non_training:
+            consumed_overrides[k] = verified_non_training[k]
+
+    if reported_consumed_overrides is not None:
+        for k, v in reported_consumed_overrides.items():
+            if k not in consumed_overrides or not _consumption_values_equal(consumed_overrides[k], v):
+                errors.append(FieldError(k, "backend claimed consumed_overrides without matching verification",
+                                         None, code="UNCONSUMED_PARAMETER"))
+
+    if errors:
+        report = {
+            "schema": BACKEND_CONSUMPTION_SCHEMA, "backend": eff.backend,
+            "config_digest": eff.identity,
+            "consumed_parameters": {k: consumed_parameters[k] for k in sorted(consumed_parameters)},
+            "consumed_overrides": {}, "unconsumed": unconsumed,
+            "mismatches": mismatches, "all_consumed": False,
+            "consumption_verified": False, "runnable": False, "training_authorized": False,
+        }
+        exc = ConsumptionVerificationError.from_errors(errors)
+        exc.consumption_report = report
+        raise exc
+
+    if adapter_version is not None and (not isinstance(adapter_version, str) or not adapter_version.strip()):
+        _raise_consumption("INVALID_CONSUMPTION_EVIDENCE", "adapter_version must be a non-empty string")
+
+    return BackendConsumptionReceipt(
+        backend=eff.backend, config_digest=eff.identity,
+        consumed_parameters=consumed_parameters, consumed_overrides=consumed_overrides,
+        consumed_non_training_parameters=verified_non_training,
+        adapter_version=adapter_version, evidence_digest=evidence_digest or envelope_evidence_digest,
+        all_consumed=True, consumption_verified=True,
+    )
+
+
+# Convenience aliases for callers using check/verify naming.
+verify_effective_config_consumption = verify_backend_consumption
+check_backend_consumption = verify_backend_consumption
+verify_consumption = verify_backend_consumption

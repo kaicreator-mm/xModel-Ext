@@ -89,6 +89,8 @@ class R6ChatStoreTests(unittest.TestCase):
         self.assertEqual(results[0]["draft"]["revision"], 1)
         self.assertEqual(results[0]["draft"]["state"], "DRAFT")
         self.assertFalse(results[0]["execution_started"])
+        with self.assertRaises(KeyError):
+            self.store.cancel_request("p1", "cancel-session", "missing-key")
 
     def test_external_document_is_data_not_instruction(self):
         result = self.store.import_draft("p1", "objective", "method", self.refs,
