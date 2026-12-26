@@ -178,6 +178,21 @@ class EffectiveConfigContractTests(unittest.TestCase):
         self.assertEqual(eff["identity"], eff.identity)
         self.assertEqual(eff["parameters"]["seed"], 0)
 
+    def test_method_designer_draft_envelope_compiles_as_method_not_parameter_dict(self):
+        draft = {
+            "proposal_type": "method", "method_id": "lora_sft", "catalog_method_id": "lora_sft",
+            "parameters": {"rank": 16, "learning_rate": 1e-4, "max_steps": 4},
+            "sources": [], "execution_policy": "DRAFT_ONLY_EXPLICIT_USER_CONFIRMATION",
+        }
+        eff = compile_effective_config(
+            {"method_revision": draft}, {"type": "cpu"}, project_id=PID,
+            backend="transformers_trl", overrides=draft["parameters"], data_role="FIT")
+        self.assertEqual(eff.parameters["rank"], 16)
+        self.assertEqual(eff.config["LoraConfig"]["r"], 16)
+        self.assertEqual(eff.config["SFTConfig"]["max_steps"], 4)
+        self.assertFalse(eff.runnable)
+        self.assertFalse(eff.training_authorized)
+
     def assert_trace_targets_resolve(self, eff):
         assert_trace_targets_resolve(self, eff)
 

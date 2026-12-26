@@ -861,9 +861,8 @@ export function TemplateSidebar({t, state, actions}: {t: TabDraftState; state: T
   );
 }
 
-// ---------------------------------------------------------------------------
-// Method sidebar
-// ---------------------------------------------------------------------------
+import {BackendConfigCard} from "./BackendConfigCard.tsx";
+
 
 function MethodFieldsWrapper({proposal, schema, variant, onChangeParam, schemaLoading}: {
   proposal: Dict;
@@ -920,6 +919,12 @@ export function MethodSidebar({t, state, actions}: {t: TabDraftState; state: Tem
           onChangeParam={(name, value) => actions.patchProposal("method", setParam(t.proposal, name, value))}
         />
       </Card>
+      <BackendConfigCard
+        draft={t.proposal}
+        projectId={state.project ?? ""}
+        presetId={typeof t.proposal.preset_id === "string" ? t.proposal.preset_id : isObj(t.proposal.preset) && typeof t.proposal.preset.preset_id === "string" ? t.proposal.preset.preset_id : undefined}
+        parameters={t.proposal.parameters ?? {}}
+      />
       {t.methodSchema && (
         <Card size="small" title="冲突、适配需求与来源" className="method-evidence-card">
           <Space direction="vertical" size={6} style={{width: "100%"}}>

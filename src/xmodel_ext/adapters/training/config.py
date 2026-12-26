@@ -1489,6 +1489,7 @@ def compile_effective_config(recipe, device, *, preset=None, overrides=None, bac
         recipe_def = RecipeDefinition.from_json(canonical(recipe).decode("utf-8"))
     elif isinstance(recipe, MethodRevision) or (
             isinstance(recipe, dict) and "dimensions" in recipe and ("method_id" in recipe or "id" in recipe)) or (
+            isinstance(recipe, dict) and recipe.get("proposal_type") == "method" and "method_id" in recipe) or (
             isinstance(recipe, dict) and ("proposal" in recipe or "draft" in recipe)) or (
             isinstance(recipe, str) and not recipe.lstrip().startswith("{")):
         kind = "method"

@@ -809,7 +809,7 @@ export function StudioConfigView({state,actions,disabled=false}:{state:StudioCon
       </Space>}
     <Typography.Title level={5} style={{marginTop:16}}>只读专家参数与来源</Typography.Title>
     {!expertRows.length?<Typography.Text type="secondary">解析模板后展示 alpha、dropout、目标模块、序列上限等只读专家参数及其默认值/范围来源。</Typography.Text>:
-      <Table size="small" rowKey="field" pagination={{pageSize:10}} dataSource={expertRows} columns={[
+      <Table size="small" rowKey="field" pagination={{pageSize:10}} dataSource={expertRows} scroll={{x:960}} columns={[
         {title:"专家参数",dataIndex:"field"},{title:"当前解析值（只读）",render:(_,r)=>text(r.value)},
         {title:"范围",dataIndex:"range"},{title:"来源（默认值 / 范围 / 模式）",dataIndex:"source"},
         {title:"只读原因",dataIndex:"reason"}]}/>}
