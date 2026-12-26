@@ -34,6 +34,10 @@ class ApplicationService:
                                 "evaluation":"PENDING","artifacts":"PENDING",
                                 "pruning":"UNSUPPORTED","quantization":"UNSUPPORTED"}}
 
+    def close(self):
+        store=self.__dict__.get("_r6_eval_store")
+        if store is not None:store.close()
+
     def create_project(self,name,domain):
         return self.store.create_project(name,domain)
 
@@ -588,6 +592,35 @@ class ApplicationService:
     def verify_consumption(self,effective_config,**options):
         from .extension_sdk import verify_backend_consumption
         return verify_backend_consumption(effective_config,**options).to_dict()
+
+    def _evaluation_store(self):
+        if self.__dict__.get("_r6_eval_store") is None:
+            from ..evaluation.protocol import EvaluationProtocolStore
+            self.__dict__["_r6_eval_store"]=EvaluationProtocolStore(self.root/"evaluation-protocols.sqlite3")
+        return self.__dict__["_r6_eval_store"]
+
+    def eval_form_contract(self,project_id):
+        self.store.project(project_id)
+        from ..evaluation.protocol import eval_form_contract
+        return eval_form_contract()
+
+    def eval_schema(self,project_id,eval_method,selection_policy=None):
+        self.store.project(project_id)
+        from ..evaluation.protocol import eval_method_schema
+        return eval_method_schema(eval_method,selection_policy,project_id=project_id)
+
+    def eval_source_draft(self,project_id,source,**options):
+        self.store.project(project_id)
+        from ..evaluation.protocol import draft_eval_method_from_source
+        return draft_eval_method_from_source(source,project_id=project_id,**options)
+
+    def eval_save_protocol(self,project_id,eval_method,selection_policy=None,**options):
+        self.store.project(project_id)
+        return self._evaluation_store().save_protocol(eval_method,selection_policy,**options)
+
+    def eval_protocols(self,project_id,cursor=None,limit=50):
+        self.store.project(project_id)
+        return self._evaluation_store().list_protocols(project_id,cursor=cursor,limit=limit)
 
     def method_source_draft(self,project_id,source,**options):
         self.store.project(project_id)

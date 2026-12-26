@@ -178,6 +178,42 @@ class EffectiveConfigInput(StrictBody):
     backend_options:dict[str,Any]|None=None
 
 
+class EvalSchemaInput(StrictBody):
+    eval_method:Any
+    selection_policy:Any=None
+
+
+class EvalSourceInput(StrictBody):
+    source:Any=None
+    session_id:str="eval-draft"
+    method_id:str|None=None
+    policy_id:str|None=None
+    title:str|None=Field(default=None,max_length=200)
+    role:str="DEV_SELECTION"
+    metrics:list[Any]|None=None
+    references:dict[str,Any]|None=None
+    decoding:dict[str,Any]|None=None
+    domains:list[str]|None=None
+    directions:list[str]|None=None
+    hard_constraints:dict[str,Any]|None=None
+    ranking:dict[str,Any]|None=None
+    fallback:dict[str,Any]|None=None
+    direction_contract:dict[str,Any]|None=None
+    parameters:dict[str,Any]|None=None
+    refs:list[dict[str,Any]]=Field(default_factory=list,max_length=32)
+    request_key:str|None=Field(default=None,max_length=128)
+    text:str|None=Field(default=None,max_length=20000)
+
+
+class ProtocolSaveInput(StrictBody):
+    eval_method:Any
+    selection_policy:Any=None
+    protocol_id:str|None=None
+    revision:int|None=Field(default=None,ge=1,strict=True)
+    expected_revision:int|None=Field(default=None,ge=0,strict=True)
+    title:str|None=Field(default=None,max_length=200)
+
+
 class LocalPath(StrictBody):
     path:str=Field(min_length=1,max_length=4096)
 
@@ -815,6 +851,19 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def effective_config(project_id:str,body:EffectiveConfigInput):
         options=body.model_dump(exclude={"recipe","device"})
         return service.effective_config(project_id,body.recipe,body.device,**options)
+    @app.get("/api/v1/projects/{project_id}/studio/eval-form-contract")
+    def eval_form_contract(project_id:str):return service.eval_form_contract(project_id)
+    @app.post("/api/v1/projects/{project_id}/studio/eval/schema")
+    def eval_schema(project_id:str,body:EvalSchemaInput):return service.eval_schema(project_id,body.eval_method,body.selection_policy)
+    @app.post("/api/v1/projects/{project_id}/studio/eval/source-draft")
+    def eval_source_draft(project_id:str,body:EvalSourceInput):
+        return service.eval_source_draft(project_id,body.source,**body.model_dump(exclude={"source"}))
+    @app.post("/api/v1/projects/{project_id}/studio/eval/protocols")
+    def eval_save_protocol(project_id:str,body:ProtocolSaveInput):
+        options=body.model_dump(exclude={"eval_method","selection_policy"})
+        return service.eval_save_protocol(project_id,body.eval_method,body.selection_policy,**options)
+    @app.get("/api/v1/projects/{project_id}/studio/eval/protocols")
+    def eval_protocols(project_id:str,cursor:str|None=None,limit:int=50):return service.eval_protocols(project_id,cursor,limit)
     @app.post("/api/v1/projects/{project_id}/studio/methods/source-draft")
     def method_source_draft(project_id:str,body:MethodSourceInput):
         return service.method_source_draft(project_id,body.source,**body.model_dump(exclude={"source"}))
