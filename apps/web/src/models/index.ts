@@ -100,6 +100,7 @@ export type {
   CandidateDetailQuery,
   CandidateModelsClient,
   CandidateFailureView,
+  CandidatePreflightReport,
 } from "./candidateTypes.ts";
 export {
   CandidateParseError,
@@ -111,6 +112,8 @@ export {
   parseCandidateOverview,
   parseCandidateDetail,
   parseCandidateTransformResponse,
+  parseCandidatePreflightReport,
+  unsupportedPrecisionsSummary,
   parseAdoptionState,
   parseRunItem,
   canRunTrial,

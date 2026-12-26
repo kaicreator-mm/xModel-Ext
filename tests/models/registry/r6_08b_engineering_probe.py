@@ -169,6 +169,11 @@ def main() -> int:
 
     registry = ModelImportRegistry(work / "model-import", approved_roots=[work])
     pid = "r6-08b-engineering"
+    _auth = lambda proj: proj == pid
+
+    def rtc(candidate_arg, transform_arg, **kwargs):
+        kwargs.setdefault("authorize_project", _auth)
+        return run_candidate_transform(candidate_arg, transform_arg, **kwargs)
     pv = registry.preview(source=str(base_dir), project_id=pid, artifact_kind="BASE_WEIGHTS", license="apache-2.0")
     base_rev = registry.commit(pv, project_id=pid, model_id="tiny-qwen3-engineering-base", id="tinyQwen3Base", request_key="imp-base")
 
@@ -176,13 +181,13 @@ def main() -> int:
                  "parent_ref": _ref(base_rev)}
 
     # 1. Adapter registration (standalone).
-    adp_res = run_candidate_transform(candidate, {"kind": "REGISTER_ADAPTER"},
+    adp_res = rtc(candidate, {"kind": "REGISTER_ADAPTER"},
                                       registry=registry, output_root=work / "derived", request_key="probe-reg-adapter")
 
     # 2. Full merge -> FP16 + Q8 + Q4 from the registered adapter ref (adapter reused).
     merge_cand = {"project_id": pid, "name": "cand-eng-merged", "adapter_ref": _ref(adp_res.revision),
                   "parent_ref": _ref(base_rev)}
-    merge_res = run_candidate_transform(
+    merge_res = rtc(
         merge_cand,
         {"kind": "MERGE", "precisions": ["FP16", "Q8", "Q4"], "eval_prompts": EVAL_PROMPTS},
         registry=registry, output_root=work / "derived", request_key="probe-merge-all")
@@ -190,7 +195,7 @@ def main() -> int:
     fp16_rev, q8_rev, q4_rev = by_prec["FP16"], by_prec["Q8"], by_prec["Q4"]
 
     # 3. Standalone QUANTIZE from registered merged FP16.
-    q4_from_fp16_res = run_candidate_transform(
+    q4_from_fp16_res = rtc(
         {"project_id": pid, "name": "cand-eng-q4-from-fp16", "source_ref": _ref(fp16_rev)},
         {"kind": "QUANTIZE", "precision": "Q4", "eval_prompts": EVAL_PROMPTS},
         registry=registry, output_root=work / "derived", request_key="probe-quantize-q4")
@@ -219,38 +224,38 @@ def main() -> int:
             raise AssertionError("expected failure did not occur: " + label)
 
     capture_case("missing_parent_explicit",
-                 lambda: run_candidate_transform(
+                 lambda: rtc(
                      {"project_id": pid, "name": "neg-missing-parent", "adapter_ref": _ref(adp_res.revision),
                       "parent_ref": {"project_id": pid, "kind": "model", "id": "missingBaseEntity", "revision": 1}},
                      {"kind": "MERGE"}, registry=registry, output_root=work / "derived", request_key="neg-miss-parent"))
     capture_case("merge_not_equivalent_scale_1_5",
-                 lambda: run_candidate_transform(
+                 lambda: rtc(
                      {"project_id": pid, "name": "neg-bad-merge", "adapter_path": str(src / "lora-adapter"),
                       "parent_ref": _ref(base_rev)},
                      {"kind": "MERGE", "merge_scale_multiplier": 1.5, "eval_prompts": EVAL_PROMPTS},
                      registry=registry, output_root=work / "derived", request_key="neg-merge-scale"))
     capture_case("q4_quantization_degradation_zero_mae_bound",
-                 lambda: run_candidate_transform(
+                 lambda: rtc(
                      {"project_id": pid, "name": "neg-q4-degrade", "adapter_ref": _ref(adp_res.revision),
                       "parent_ref": _ref(base_rev)},
                      {"kind": "MERGE", "precisions": ["FP16", "Q4"], "eval_prompts": EVAL_PROMPTS,
                       "thresholds": {"Q4": {"mean_abs_error": 0.0}}},
                      registry=registry, output_root=work / "derived", request_key="neg-q4-degrade"))
     capture_case("duplicate_name_collision",
-                 lambda: run_candidate_transform(
+                 lambda: rtc(
                      {"project_id": pid, "name": "cand-eng-merged", "adapter_path": str(src / "lora-adapter"),
                       "parent_ref": _ref(base_rev)},
                      {"kind": "REGISTER_ADAPTER"}, registry=registry, output_root=work / "derived",
                      request_key="neg-dup-name"))
     capture_case("holdout_prompt_role_rejected",
-                 lambda: run_candidate_transform(
+                 lambda: rtc(
                      {"project_id": pid, "name": "neg-holdout", "adapter_path": str(src / "lora-adapter"),
                       "parent_ref": _ref(base_rev)},
                      {"kind": "MERGE", "eval_prompts": [{"prompt": "hello", "role": "HOLDOUT"}]},
                      registry=registry, output_root=work / "derived", request_key="neg-holdout"))
 
     # 5. Separated lifecycle: trial -> manual adopt -> export.
-    svc = CandidateModelService(registry, work / "derived")
+    svc = CandidateModelService(registry, work / "derived", authorize_project=_auth)
     trial_q4_np = svc.trial(pid, q4_rev["id"], revision=q4_rev["revision"], expected_digest=q4_rev.digest,
                             prompt="model merge q4", mode="new_process")
     trial_q8_np = svc.trial(pid, q8_rev["id"], revision=q8_rev["revision"], expected_digest=q8_rev.digest,

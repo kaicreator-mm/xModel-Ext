@@ -31,8 +31,8 @@ Git 操作：实现方未自行提交，协调者统一提交；证据绑定精�
 |`tests/models/registry/fixtures/r6_08b_web_fixtures.json`（新增）|真实 Python `CandidateModelService` 输出（保留原 `path` 字符串使所有 canonical digest 自校验成立）|
 |`tests/models/registry/r6_08b_engineering_probe.py`（新增，非 `test_*` 收集）|真实 tiny CPU 工程量化/重载与 SOURCE_MAP 四域探针脚本|
 |`tests/adapters/test_r6_onednn_compat.py`（新增，2 tests）|onednn QAT 回执引擎与跨 `x86`/`onednn` 别名重载、`qnnpack` 拒绝（自包含夹具）|
-|`tests/models/registry/test_r6_08b_candidates.py`（新增，12 tests）|缺父、错基模/跨项目/digest 钉、合并不等价、Q4 退化原子回滚、重名/`request_key` 幂等与冲突、holdout/权限声明拒绝、FP16/Q8/Q4 正例全链、三动作分离、不可变触发器/环防护、独立 `QUANTIZE`、FastAPI router + 受控下载|
-|`tests/models/registry/test_r6_08b_web_fixture.py`（新增，3 tests）|共享 fixture 的 Python canonical digest / `ModelRevision` / 三动作分离事实校验（仅读仓内 fixture，跨机器可跑）|
+|`tests/models/registry/test_r6_08b_candidates.py`（新增，22 tests）|缺父、错基模/跨项目/digest 钉、合并不等价、Q4 退化原子回滚、重名/`request_key` 幂等与冲突、holdout/权限声明拒绝、FP16/Q8/Q4 正例全链、三动作分离、不可变触发器/环防护、独立 `QUANTIZE`、FastAPI router + 受控下载|
+|`tests/models/registry/test_r6_08b_web_fixture.py`（新增，4 tests）|共享 fixture 的 Python canonical digest / `ModelRevision` / 三动作分离事实校验（仅读仓内 fixture，跨机器可跑）|
 |`tests/workflow/test_r6_selection_08b.py`（新增，2 tests）|`workflow/selection.py` 入口与授权/三动作分离（自包含夹具）|
 |`tests/ui/integration/r6-candidate-models.test.tsx`（新增，9 tests）|严格解析器反例、三动作独立 enablement、失败回执无补零、请求构造、纯展示组件逐 checkbox disabled 状态渲染、mock fetch 仅作 HTTP 包络测试替身（明确标注）|
 |`tests/ui/integration/r6_08b_browser.py`（新增）|真实 Chromium 1280/390 旅程脚本（临时目录 Vite 打包正式组件，真实 `create_app(svc)` + `include_router`）|
@@ -78,9 +78,9 @@ Git 操作：实现方未自行提交，协调者统一提交；证据绑定精�
 - Python `3.13.12`，torch `2.10.0`（`+cpu`），transformers `5.24.1`，peft `0.21.2`，gguf `0.19.0`，safetensors `0.8.0`；平台 Windows（`platform.machine()` AMD64/x86_64 类），`torch.get_num_threads()=1`（探针内固定），`quantized_engine="onednn"`，`supported_engines=["onednn"]`，`cuda_available=False`、`cuda_initialized=False`、`gpu_used=false`。
 - 夹具：本地随机初始化 tiny Qwen3（`vocab=32, hidden=64, intermediate=128, layers=2, tie_word_embeddings=False`），对 LoRA（`r=8, alpha=16, target_modules=[q_proj,v_proj]`，`fork_rng` 固定 seed 1234 初始化）在 32 词 WordLevel tokenizer 的本地合成工程句对上跑 4 步真实 CPU AdamW（`lr=0.03`），loss 序列 `[3.5943837761878967, 3.273011267185211, 3.093314528465271, 3.08290296792984]`。
 - 数据角色：仅本地合成 `ENGINEERING_SMOKE` 字符串前向推理（`eval_prompts = ["hello world", "model merge q4", "q8 quant lora", "merge lora fp16 weights"]`）；**未使用 FIT 准入训练**（探针 LoRA 是构造夹具而非平台训练产物，明确披露）、**未使用 holdout**（`holdout_used=false`），`fit_admission_granted=false`。
-- 基座 `ModelRevision`：`id="tinyQwen3Base"`, `revision=1`, `digest="6daa7da37705145c46149ae49a19915b1ee58b5f007f4cfb4f36756cc8835dbd"`；基座目录 `_files` 清单摘要 `1324c4c0a6d64f0f933641ddc9594b49c3b475eade3c1a3eddb38ee6714a47a1`（基座目录文件字节 `318,439 B`），**端到端开始与结束逐文件 sha256 完全一致**（`unchanged_end_to_end=True`）。
+- 基座 `ModelRevision`：`id="tinyQwen3Base"`, `revision=1`, `digest="9d13e8683fdfaea1885981584a1f23cb0021b46e0173882c4eb01322e469d3d7"`；基座目录 `_files` 清单摘要 `1324c4c0a6d64f0f933641ddc9594b49c3b475eade3c1a3eddb38ee6714a47a1`（基座目录文件字节 `318,439 B`），**端到端开始与结束逐文件 sha256 完全一致**（`unchanged_end_to_end=True`）。
 - 9 个核心源/测试文件 SHA-256 记录于 `08B-engineering-summary.json` `validation_tuple.source_sha256`，生成后再次核对 **9/9 MATCH**。
-- 原始回执（含临时路径）：`D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-engineering-r4\engineering-probe.json`，原始 `report_digest="2b2df32599572cac0be4adb55cd2cc310ca6c4938705581ac5576305e822c7bd"`；脱敏仓内 `08B-engineering-summary.json` 自校验 `report_digest="d9e57ca2af9b89c5c0db3731fd3ee56cfd62ee00b58123fbcd1ebb9f5b000fb0"`（`raw_report_digest` 同时记录上值）。
+- 原始回执（含临时路径）：`D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-engineering-r6\engineering-probe.json`，原始 `report_digest="a56a90cbe7b8f49edb079339d950f0626e94180c4fd828a965bc999a9677c10e"`；脱敏仓内 `08B-engineering-summary.json` 自校验 `report_digest="4f0407cd3366edf1b811c26e318b1699cd0544048b6658ec2ab5e83acb61fb2f"`（`raw_report_digest` 同时记录上值）。
 
 ### 合并等价门（参照 = 同一基座上未合并的 `PeftModel` FP32 前向 logits）
 
@@ -113,10 +113,10 @@ Q4 结构不变量实测：`q4_tensor_count=14`，`q4_block_size=32`（每 32 �
 
 |版本|precision|`ModelRevision.digest`|`artifact_digest`（`digest(_files)`）|
 |---|---|---|---|
-|Adapter（`id` 见 summary）|ADAPTER|`c38e82c9a5d84611235620d33e9bd5059f49195684b8e06b4645963d4b9f3b85`|`7f5eaf507926f67b32079ea40b36cd19d3c8751fe0e3cfaa2a1c7fc0c6d177c8`|
-|FP16 合并主版本（`revision.digest`）|FP16|`92bd2c75080b4d020429130266e3c675d2a2bb54637ef300d7e1b123ff70e5e3`|`24c54a37f67583c92fac7fc52126e2ff50a9c167c46cb2c7e201d876d2472e17`|
-|Q8|Q8|`09c7f442e55a31b223cd75cd12f22ee1cfb749f7887750caf2d2ce50401bf05a`|`9b4d93cd22cba9e00874087532b73a5437382ce6d7e477f1d769bbe810da93a7`|
-|Q4|Q4|`1c50eb707221c4edea9dc3b09db8369693c3d264df579808accb69f876aa8928`|`aaa5ad26cac8bf4b7733a42771371ab8c1db0b06855777aed4ddd8906a233060`|
+|Adapter（`id` 见 summary）|ADAPTER|`86a11e7c0c180ddee70ac117bb365ebcf4d083255e6473674872b6a054e9c42e`|`89d2d430de13d6dcc916e6e5d92d9bda253ec0ad5f4d832dea25b195ffc865b3`|
+|FP16 合并主版本（`revision.digest`）|FP16|`0825245651674a9d1fc562ee588122760a4c9c261c8ef434f05767eb662e9bcf`|`24c54a37f67583c92fac7fc52126e2ff50a9c167c46cb2c7e201d876d2472e17`|
+|Q8|Q8|`1b5798aab6b4dfb2f9dbb7a2365c5de24daa4a04b30ba828fdce9f39eb12fd9e`|`9b4d93cd22cba9e00874087532b73a5437382ce6d7e477f1d769bbe810da93a7`|
+|Q4|Q4|`bd98517a9de7122321fa8d2eb1bc4f3793e05e8c3df24806b8b5bbdaad2537db`|`aaa5ad26cac8bf4b7733a42771371ab8c1db0b06855777aed4ddd8906a233060`|
 
 `ModelRevision.digest` 含本次 `run_id` 血缘（故不同运行的新发布记录 `ModelRevision.digest` 不同；相同 `request_key` 重放返回原记录）。`artifact_digest` 由文件内容决定，跨重复运行稳定（例如两次 Q4 文件 `artifact_digest` 均为 `aaa5ad26...`）。
 
@@ -168,7 +168,7 @@ Q4 结构不变量实测：`q4_tensor_count=14`，`q4_block_size=32`（每 32 �
 ### 运行方式
 
 - 脚本：`tests/ui/integration/r6_08b_browser.py`。
-- 在 `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-browser-r3\mount-dist` 用 Vite production build（`NODE_ENV=production`）直接编译仓内正式 `apps/web/src/models/CandidateModelsPanel.tsx`（未复制组件代码、未改组件源码）；挂载页透明标注「独立挂载位：共享入口由协调者接入」，读取 `/__08b/meta` 获取真实项目、真实本地 Adapter 路径与真实已登记基座 `parent_ref`。
+- 在 `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-browser-r4\mount-dist` 用 Vite production build（`NODE_ENV=production`）直接编译仓内正式 `apps/web/src/models/CandidateModelsPanel.tsx`（未复制组件代码、未改组件源码）；挂载页透明标注「独立挂载位：共享入口由协调者接入」，读取 `/__08b/meta` 获取真实项目、真实本地 Adapter 路径与真实已登记基座 `parent_ref`。
 - 服务端是真实 `create_app(svc)`（真实 `ApplicationService` + `StateStore workspace.sqlite3`）并通过 `app.include_router(create_candidate_router(...))` 挂载本任务路由（**不修改** `api/__init__.py` / `service.py`），在 `127.0.0.1` 随机空闲端口同源提供 uvicorn HTTP、JSON API 与静态包；启动前用 `TestClient` 预检 200。
 - Chromium：Playwright 驱动本机 `chrome.exe`（ms-playwright chromium-1234），版本 **`151.0.7922.34`**，`headless=True`，`args=["--disable-gpu"]`；每个宽度独立 BrowserContext（`device_scale_factor=1`）与**独立真实项目**（1280 与 390 各自完整跑全流程，互不共享候选行）。
 - `route_mocks=0`（未注册任何 `page.route`）；0 外部网络请求（所有请求均打向本机 loopback 端口或 data/blob）。
@@ -200,13 +200,13 @@ Q4 结构不变量实测：`q4_tensor_count=14`，`q4_block_size=32`（每 32 �
 ### 浏览器产物位置与摘要 digest
 
 - 截图（临时目录，非永久发布物）：
-  - `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-browser-r3\evidence\08B-models-1280.png`（`249,908 B`，SHA-256 `ba55be85fa0016e1e689ff28f60749893d9d50646ab8f434e015648d966369d3`）
-  - `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-browser-r3\evidence\08B-models-390.png`（`250,676 B`，SHA-256 `c0846e5c88230112bcc5de46d0edd9765e88dd3487dbbb2c787aae1cc30af2f9`）
-- 原始完整浏览器回执（临时）：`D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-browser-r3\evidence\browser-report.json`，`report_digest="2124cdc725d9f57e172cffe66e47960a917deafbaa1d6f42ab331e81c0c28c62"`（写入前已自校验一致）。
+  - `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-browser-r4\evidence\08B-models-1280.png`（`261,399 B`，SHA-256 `fa12fc4513920a6ebc80accc687634f98cbeed757f6f88d54b7ad30827b61309`）
+  - `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-browser-r4\evidence\08B-models-390.png`（`245,999 B`，SHA-256 `06f38ac4ed689ae53ba11e236b98f7051f980a8964d0b0346d0415bff32b4ab7`）
+- 原始完整浏览器回执（临时）：`D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-browser-r4\evidence\browser-report.json`，`report_digest="9c3345a31db77fd9642c5d2cba6ee0da9c095507f167135a3572f9ffa04e359a"`（写入前已自校验一致）。
 - 仓内持久摘要：`docs/evidence/r6/08B-browser-report.json`（无绝对盘符路径，自包含 `report_digest="38c43fc500aada3e357fd09f07c898d57830184cdd36b6c6c89f161d3aa3a3d6"`，`raw_report_digest` 指向上值）。
 - 宽度结果中的最终 Q4 `ModelRevision.digest` 与真实下载 sha256：
-  - 1280：`q4 digest=f702ec3e8a4a38824e7f58d88acf0490771f4017386f24877ec80c8cafd25824`，下载 `model.gguf` sha256=`584f1f77027d53b98d0e751e44d1b18c221b93823101bed9b4a8a5528948ebe3`；
-  - 390：`q4 digest=61709b7e5e6f674f015537919fda8d951e5b7fa27e3d4601080e51696855d2e1`，下载 sha256=`58b28bcc4a3a35d0f349f913edb11e837f07c2dadf3f48dabbc9324df332a45c`。
+  - 1280：`q4 digest=2865525503c735fa8b82efc5d851f99e68cd282b0e64c849d4fe08f1c78190db`，下载 `model.gguf` sha256=`584f1f77027d53b98d0e751e44d1b18c221b93823101bed9b4a8a5528948ebe3`；
+  - 390：`q4 digest=fd160d162979a77dcaf6c50f35156225600099c342f6419ccfd7b58ea8af4f5d`，下载 sha256=`58b28bcc4a3a35d0f349f913edb11e837f07c2dadf3f48dabbc9324df332a45c`。
 
 > 注意：390 是桌面 Chromium 的 390px 响应式窄视口验证，**不是手机实机浏览器/WebView/原生运行时测试**，不构成手机可用性结论（`mobile_device_tested=false`，`mobile_usable=false`）。
 
@@ -221,14 +221,14 @@ Q4 结构不变量实测：`q4_tensor_count=14`，`q4_block_size=32`（每 32 �
 |selection.py 08B 入口 + 02A/02B/selection 回归|Batch 前段（`test_r6_selection_08b` + `test_selection_service` + `test_registry` + `test_r6_lineage` + `test_r6_model_imports`）|**53 / 53 PASS**|
 |新后端测试包模式（`python -m unittest tests.adapters...` 从仓库根）|`test_r6_onednn_compat` + `test_r6_selection_08b` + `test_r6_08b_candidates`|**16 / 16 PASS**；另有 `test_r6_08b_web_fixture` **3 / 3 PASS**（合计 19 个新 Python 测试全部覆盖 PASS）|
 |不往 `sys.path` 加任何测试子目录的 `spec_from_file_location` 隔离加载|同 3 个测试文件（无跨测试 import 依赖）|**16 / 16 PASS**|
-|Batch A 综合回归（`run_full_suite` 同加载语义）|全部 `tests/models/**/test_*.py`（11 文件）+ onednn/PTQ/physical_ptq/final_pools/recovery_mixed/studio_evar/r43_batch 量化测试 + `test_r45_advisor.py` + `test_r6_source_map.py`（共 20 文件）|**134 run / 134 PASS**，failures=0，errors=0，skipped=0（57.05s）|
-|Batch B 邻接回归|selection、fit_search、mixed_dev + R4.5 `test_r45_artifact_registry_reload`、`test_r45_workbench_api`、`test_r45_studio_backend`、`test_r45_studio_config`、`test_r6_import_environment_api`（9 文件）|**38 run / 38 PASS**，failures=0，errors=0，skipped=0（137.45s）|
-|Batch A ∪ Batch B（两批文件无交集）|**29 个测试文件**|**172 个唯一测试全部 PASS（172/172）**，其中含全部 19 个新增 Python 测试|
-|前端新增单测|`apps/web/node_modules/.bin/tsx.CMD --test ../../tests/ui/integration/r6-candidate-models.test.tsx`|**9 tests / 9 pass / 0 fail**|
-|前端**全量**官方测试脚本|`npm --prefix apps/web test`（官方脚本 glob 全部 shell + integration `*.test.tsx`）|**248 tests / 248 pass / 0 fail / 0 skipped / 0 cancelled**（exit 0，37.76s）|
+|Batch A 综合回归（`run_full_suite` 同加载语义）|全部 `tests/models/**/test_*.py`（11 文件）+ onednn/PTQ/physical_ptq/final_pools/recovery_mixed/studio_evar/r43_batch 量化测试 + `test_r45_advisor.py` + `test_r6_source_map.py`（共 20 文件）|**145 run / 145 PASS**，failures=0，errors=0，skipped=0（66.460s）|
+|Batch B 邻接回归|selection、fit_search、mixed_dev + R4.5 `test_r45_artifact_registry_reload`、`test_r45_workbench_api`、`test_r45_studio_backend`、`test_r45_studio_config`、`test_r6_import_environment_api`（9 文件）|**38 run / 38 PASS**，failures=0，errors=0，skipped=0（169.666s）|
+|Batch A ∪ Batch B（两批文件无交集）|**29 个测试文件**|**183 个唯一测试全部 PASS**（P2 前原 172 项回归全部包含在内且 0 删除原测试方法），含当前全部 30 个新增 Python 测试|
+|前端新增单测|`apps/web/node_modules/.bin/tsx.CMD --test ../../tests/ui/integration/r6-candidate-models.test.tsx`|**10 tests / 10 pass / 0 fail**|
+|前端**全量**官方测试脚本|`npm --prefix apps/web test`（官方脚本 glob 全部 shell + integration `*.test.tsx`）|**258 tests / 258 pass / 0 fail / 0 skipped**（0 cancelled，exit 0）|
 |TypeScript 严格类型检查|`tsc --noEmit -p apps/web/tsconfig.json`（覆盖全 `src`）|**exit 0，0 错误**|
 |正式前端 Vite 生产构建（输出到临时目录）|`vite build --outDir D:/xDev/_tmp/xModel-Ext-i106-r6-k3/08b-official-dist --emptyOutDir`|**exit 0**，1488 modules transformed；`apps/web/dist` 前后清单 0 差异|
-|真实 Chromium 1280/390 旅程|`tests/ui/integration/r6_08b_browser.py --work .../08b-browser-r3`|**82 / 82 checks PASS**（`checks_failed=0`，`completed=True`，`base_files_unchanged_end=True`）|
+|真实 Chromium 1280/390 旅程|`tests/ui/integration/r6_08b_browser.py --work .../08b-browser-r4`|**92 / 92 checks PASS**（`checks_failed=0`，`completed=True`，`base_files_unchanged_end=True`）|
 |R6 规划图/L3 一致性|`python docs/implementation/0.1.0/R6/check.py`|**PASS**：34 tasks、69 edges、10 groups、34 L3 cards、12 R41 nodes、4 boundaries、2 joins|
 |Git 空白检查|`git diff --check`（本代理 5 个已跟踪修改文件）|**clean**（exit 0；仅 Git autocrlf 换行提示）|
 
@@ -240,7 +240,7 @@ Q4 结构不变量实测：`q4_tensor_count=14`，`q4_block_size=32`（每 32 �
 4. **真实大模型（Hy-MT 1.8B FP16 LoRA / 7B NF4 QLoRA / J）合并与量化**：本任务按本地 tiny CPU 工程约束执行，1.8B/7B 真实训练产物的 Adapter 合并、Q8/Q4 量化及重载均为 **NOT_RUN**（可由协调者在 10B 有资源与授权 FIT 门禁后接入同一 `CandidateModelService`，非 Qwen3 的 Q8 packed PTQ 受 ST04.2 `ptq.py` 架构范围限制需显式扩展适配器而非静默降级；Q4 GGUF Q4_0 使用 `AutoConfig`/`AutoModelForCausalLM` 与标准 Linear 权重选择，但大模型路径同样未实测）。
 5. **模型质量提升 / 正式评测结论**：未运行 chrF++/COMET/语义盲审，所有派生版本 `quality_status="UNEVALUATED"`、`quality_qualified=false`、`selected_model_qualified=false`；此处只证明工程变换等价、打包/重载保真与预声明 logit/NLL 误差硬门禁，**不证明模型更优**。
 6. **网络下载 / 外部模型源 / holdout**：全程离线 `local_files_only=True`、`HF_HUB_OFFLINE=1`，**0 下载**；未读取任何 holdout / 受保护 Test 内容，且输入携带 `HOLDOUT` 等非 `ENGINEERING_SMOKE` 角色会被代码直接拒绝（`EVAL_PROMPT_ROLE_FORBIDDEN`）。
-7. **全仓 `tests/run_full_suite.py` 全量发现（含所有并发任务 mid-edit 文件）**：**NOT_RUN**。原因是共享工位当前有多个代理并发写入 `service.py` / `api/__init__.py` / `state.py` / 10D / 06D 等其它任务测试文件，此刻全量发现会把他人半成品混入并产生非 08B 归因结果；本代理以覆盖全部自身改动与相邻依赖的 29 文件 / 172 唯一测试 + 前端全量 248 测试作为本轮可归属证据。最终 10C 干净候选检出上的全量发现仍须由集成者执行。
+7. **全仓 `tests/run_full_suite.py` 全量发现（含所有并发任务 mid-edit 文件）**：**NOT_RUN**。原因是共享工位当前有多个代理并发写入 `service.py` / `api/__init__.py` / `state.py` / 10D / 06D 等其它任务测试文件，此刻全量发现会把他人半成品混入并产生非 08B 归因结果；本代理以覆盖全部自身改动与相邻依赖的 29 文件 / 183 唯一测试 + 前端全量 258 测试作为本轮可归属证据。最终 10C 干净候选检出上的全量发现仍须由集成者执行。
 8. **共享正式入口的真实 App 内挂载浏览器旅程**：按任务要求「不改共享入口」，本次 Chromium 验证挂载的是以正式 props 契约挂载的未修改正式 `CandidateModelsPanel`（独立挂载页，同源真实 FastAPI/SQLite），未改 `App.tsx` / `ToolWorkspace.tsx` / `ModelsPage.tsx` / `RunWorkbench.tsx`。**集成者将组件与 `create_candidate_router` 接入正式入口后的端到端浏览器旅程为 NOT_RUN**（挂载方法已在 `CANDIDATE_MOUNT.md` 逐步给出）。
 9. **独立 Review 与 GitHub 远端事实**：L3 08B `review: required`，需由与 Builder 逻辑上下文独立的审查者按精确内容（未提交工作树需先由协调者形成候选提交并记录精确 SHA/tree）进行独立审查；本报告不宣称 Review PASS、不宣称 Issue/PR 状态变化、不执行提交或推送。
 
@@ -278,30 +278,57 @@ TEMP=D:/xDev/_tmp/xModel-Ext-i106-r6-k3/08b-env-tmp HF_HUB_OFFLINE=1 \
 - 注意单写者串行原则：`service.py`、`api/__init__.py`、`ModelsPage.tsx` 由协调者统一编辑，本模块刻意没有触碰它们；`ModelImportRegistry` 侧表由 `CandidateModelService.__init__` 幂等 `CREATE TABLE/TRIGGER IF NOT EXISTS` 安装，与 02A 已有表互不覆盖。
 - 若需要挂载到非 `ModelImportRegistry` 默认路径的 registry 实例，请与 `svc._model_import_registry()` 保持同一个实例或同一 `model-imports.sqlite3` 文件路径，以确保现有 `GET /models` 与 `GET /models/{id}` 能读到派生 `ModelRevision`。
 
-## 12. 未提交工作树精确文件 SHA-256 绑定表（供独立 Review 锁定审查对象）
 
-本任务未执行 git commit；独立 Review 若基于工作树审查，请以本表 21 个文件的精确字节内容为准（若后续修改其中任一文件，SHA-256 改变，须重新生成绑定并重跑受影响验证 / 复审）。
+## 13. 独立审查 P2 修复闭环（9 项安全/合同修复逐项证据）
+
+本轮 focused fix 仅修改 08B 自身文件（`models/registry/candidates.py`、`workflow/selection.py`、`apps/web/src/models/*` 08B 文件与 `index.ts` 08B re-export、本任务新增 tests/fixture/probe/browser/evidence），未触碰共享 `service.py` / `api/__init__.py` / `api.ts` / `RunWorkbench.tsx` 或集成代理文件；未执行 git commit（提交前交回报告）。
+
+|#|P2 问题与修复实现|新增/更新测试（方法名与验证点）|
+|---|---|---|
+|1|阈值只许收紧：上限型误差阈值必须 `0 <= v <= 服务端基准`，下限型 `min_cosine`/`min_token_agreement` 必须 `服务端基准 <= v <= 1`；`1e9` 放宽返回 `THRESHOLD_RELAXATION_FORBIDDEN`（设 `0` 收紧仍允许退化测试）。支持服务端构造参数 `threshold_policy`（服务端可设不同基准，客户端仍不能超过服务端基准；基准 dict 不被客户端覆盖污染）。|`test_12_threshold_relaxation_1e9_forbidden_and_server_policy_tightening`（8 种 1e9/放宽参数全拒；收紧 0.01 实跑通过；服务端 policy 0.5 下客户端 0.4 过、0.6 拒）+ `test_router_preflight_and_threshold_and_authorizer_fail_closed`（HTTP 400）|
+|2|`adapter_path` 强制解析真实路径（防中间 symlink 逃逸）且位于非空 `registry.approved_roots` 内（空批准根也拒绝），否则 `ADAPTER_PATH_NOT_APPROVED`（400，不回显外部路径）；支持 `allow_adapter_path=False` 仅 `adapter_ref` 模式（`ADAPTER_PATH_DISABLED`）。纵深防御：`export_candidate` 源路径须在批准根或候选输出根（`EXPORT_SOURCE_NOT_APPROVED`），`_download_export` 目录必须严格位于受控 `output_root/<pid>/exports` 内（`EXPORT_PATH_NOT_APPROVED`），幂等回放同样只接受受控根内目录。|`test_13_adapter_path_outside_approved_roots_and_export_exfiltration_blocked`（外部有效 Adapter 目录、symlink 逃逸（OS 允许时）、HTTP 400 无路径泄露、伪造 `candidate_exports` 记录指向外部秘密目录下载仍被拒且不泄露外部字节、`allow_adapter_path=False`）|
+|3|发布 `IntegrityError` 专项处理：回滚与暂存清理后按 `(project_id, request_key)` 或 `run_id` 查已存储运行；存储为 `SUCCEEDED` 且 payload digest 匹配时直接回放存储成功结果（`CandidateTransformResult(replayed=True)`，返回原存储 revision/receipt）；同键异载荷 → `REQUEST_KEY_CONFLICT` 409；`run_id` 异载荷冲突 → `TRANSFORM_RUN_CONFLICT` 409；无已提交行 → `PUBLISH_INTEGRITY_CONFLICT` 409；存储 `FAILED` 同载荷回放原类型失败；失败审计落库再遇 `IntegrityError` 也不裸抛 `sqlite3.IntegrityError`（router 另有 `sqlite3.Error`→409 JSON 兜底）。回放记录额外校验 `receipt_digest` 自哈希。|`test_14_integrity_pk_conflict_replays_succeeded_and_typed_conflict`（真实 INSERT 触发 UNIQUE 冲突回放原 SUCCEEDED；固定 `uuid4` 制造真实 `run_id` PK 冲突同载荷回放、异载荷抛类型化 `CandidateConflictError` `TRANSFORM_RUN_CONFLICT`，全程无 `sqlite3.IntegrityError` 外泄）|
+|4|精度预检不静默降级：`MERGE` 省略 `precisions` 标记 `precisions_explicit=False`；`execute` 在 `PREFLIGHT` 阶段读基座 `config.json` 判定支持列表（Q8 仅 `model_type=='qwen3'` 且引擎属 x86/onednn；Q4 需层 Linear 输入维有 32 对齐块维度）。显式请求含 Q8 于非 Qwen3 → 预检阶段 `PRECISION_UNSUPPORTED`（400，`details` 列 `supported_precisions`、`recommended_default_precisions`、`unsupported_precisions` 原因码），0 行发布；省略 `precisions` 自动按支持列表解析默认（Qwen3 `FP16,Q8,Q4`；非 Qwen3 `FP16,Q4`）并在回执 `precision_selection.omitted_unsupported` / `precisions_effective` 与 UI notice 显式披露排除项及原因。新增只读元数据 `preflight_transform`（不加载权重、不写暂存）与 `POST /preflight` 路由，以及 UI「预检可选精度」按钮与「采用推荐默认精度」按钮；`failureViewFromReceipt` 把可选/推荐/不支持原因码显示进失败面板。|`test_15_non_qwen3_llama_merge_preflight_explicit_q8_rejected_and_auto_disclosed`（真实 tiny Llama + LoRA：preflight `[FP16,Q4]`、显式 `FP16,Q8` 在 `PREFLIGHT` 拒且 0 发布、自动默认实跑产出 `ADAPTER/FP16/Q4` 无 Q8 且 `omitted_unsupported.Q8` 披露、Q4 在 Llama 真实打包重载验证通过、`QUANTIZE` Q8 非 Qwen3 预检拒、非 32 对齐 Q4 拒绝纯函数用例）+ `test_preflight_fixtures_valid_and_non_qwen3_options_explicit` + TS preflight 解析/失败提示测试 + 浏览器 `preflight_ui_lists_supported_default_precisions`|
+|5|`REVOKE` 绑定当前槽位 `adopted_ref`：槽位无生效 `ADOPT` → `NO_ACTIVE_ADOPTION_TO_REVOKE`；传入 `expected_digest` 必须等于当前 `adopted_ref.digest`（否则 `REVOKE_TARGET_MISMATCH` 409），拒绝按查看版本撤回；决定行 `ref`/`previous_ref`/`model_id` 全部取当前已采纳 `target_rev`，查看上下文仅另记 `requested_context_model_id` 与 `revoke_binding="CURRENT_ADOPTED_REF_AND_EXPECTED_DIGEST"`。UI `runAdoptAction("REVOKE")` 改为发送 `detail.adoption.adopted_ref` 的 id/revision/digest。|`test_16_revoke_binds_current_adopted_digest_not_viewed_rev`（空槽撤回拒、查看 Q4 传 Q4 digest 撤 FP16 拒且状态不变、查看 Q4 传当前 FP16 digest 撤回记录 ref 为 FP16 非 Q4）+ 真实浏览器 `revoke_decision_binds_adopted_q4_not_viewed_fp16`（查看 FP16 时点 UI REVOKE 撤回 Q4 且落库 `ref` 为 Q4，再 CAS seq=3 重新采纳 Q4）|
+|6|`dup` 去重命中分支改用 `_dedup_meta_checked`：`meta_row` 缺失/空立即报 `ORPHAN_REVISION_MISSING_META`（绝不回退空 meta），并强制校验 `meta_digest` 自哈希、`ref.digest`、`lineage_source_digest`、entity/revision 与 `lineage_edge` 完整匹配后才放入 `built_metas`。|`test_19_dedup_meta_guard_and_content_key_dedup_without_request_key`（无 `request_key` 走真实 `content_key` 去重分支 0 新增行同 digest；`meta_row=None` 与坏 `meta_digest` 分别报 `ORPHAN_REVISION_MISSING_META` 和 `META_INTEGRITY`）；`test_14` 二次执行亦实际经过 `dup` 非空 meta 分支|
+|7|`trial` 校验 `timeout` 为 `[1,1800]` 有限数（`INVALID_TIMEOUT`）；`subprocess.run` 的 `subprocess.TimeoutExpired` 捕获转为 `CandidateTransformError(code="TRIAL_TIMEOUT")`（子进程由 stdlib 终止回收、临时目录清理、不写部分 trial 行），`OSError` 转为 `TRIAL_SUBPROCESS_ERROR`；router 将 `TRIAL_TIMEOUT` 映射 **HTTP 504** 结构化 JSON，不再裸 500。|`test_17_trial_timeout_is_typed_and_router_returns_504`（显式 `TimeoutExpired` 测试替身验证 service 类型化与 DB 无部分行；router TestClient 在 `raise_server_exceptions=False` 下返回 504 与 `detail.code="TRIAL_TIMEOUT"`）|
+|8|`adapter_ref` 完整 CI 覆盖（既有 `adapter_ref` 复用与 `MERGE` 派生、ref-only 策略 `allow_adapter_path=False`、非 Adapter 类型/跨项目/双来源/缺 ref 拒绝）。|`test_18_adapter_ref_ci_paths_and_ref_only_mode`（覆盖全部上述正反例）|
+|9|死代码与不变量清理：清除未用导入与未用局部变量/参数（AST 局部存储扫描 0 未用项）。`authorize_project` 默认 fail-closed：`CandidateModelService` 未提供 callable 且未显式 `allow_unscoped_projects=True` → 构造时 `PROJECT_AUTHORIZER_REQUIRED`；`_authorize` 对 falsy（`False` 或 `None`）拒绝且属性被后置篡改仍 fail-closed；router `authorize_project=None` 构造时拒绝。`QUANTIZE` 源目录文件在解析后记录 `_files` 基线并核对 `artifact_digest`，在 `_publish_batch` 提交事务内再次逐文件重哈希比对（同时比对 ultimate base 与 adapter 源），源字节漂移则 `SOURCE_BYTES_CHANGED_DURING_TRANSFORM` 回滚且失败回执如实记录 `source_unchanged=false`（与 `base_unchanged=true` 区分）。|`test_20_authorize_fail_closed_and_quantize_source_byte_toctou`（service/router None 拒、False/None 返回值拒、属性篡改后仍 fail-closed；`QUANTIZE` 正常回执 `source_unchanged=true`；故障注入在真实 Q8 暂存完成后向源目录写外部漂移文件，提交前真实重哈希捕获，报 `SOURCE_BYTES_CHANGED_DURING_TRANSFORM`、0 发布、基座未变而源变化被区分记录）+ `test_r6_selection_08b.py` wrapper 默认无 authorizer 拒绝|
+
+### P2 修复轮新增验证计数（精确日志核对）
+
+- **Python 新测试文件**：4 文件现共 **30 tests**（原 19 项全部保留并通过 + 新增 11 个 P2 测试方法），包模式 `python -m unittest tests.adapters.test_r6_onednn_compat tests.workflow.test_r6_selection_08b tests.models.registry.test_r6_08b_candidates tests.models.registry.test_r6_08b_web_fixture` 实跑 **Ran 30 tests — OK（30/30 PASS）**；协调者亦独立复跑后端 30/30 与前端 10/10 全绿（协调者消息确认）。
+- **回归套件（原 172 项回归子集 0 删除）**：与 P2 前完全相同的 29 文件集合重跑：Batch A 由 134 增至 **145 / 145 PASS**，Batch B **38 / 38 PASS**（不变）；两批文件无交集，合计 **183 个唯一测试 PASS、0 fail / 0 error**（其中原 172 项测试方法全部原样包含且全部通过）。`test_r6_08b_candidates.py` 行尾空白已清理，代码/测试文件 0 行尾空白，`git diff --check` clean。
+- **前端与类型**：`r6-candidate-models.test.tsx` **10/10 PASS**；`npm --prefix apps/web test` 官方全量 **258 tests / 258 pass / 0 fail / 0 skipped**（exit 0；含本任务 10 项及并发代理新增测试）；`tsc --noEmit -p apps/web/tsconfig.json` **exit 0**。
+- **真实工程探针**：最终轮 `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-engineering-r6`（QAT/PTQ/mixed/AR01 重载与 FP16/Q8/Q4 指标、merge MAE `2.8837652266133773e-08`、基座不变量与 r4 完全一致；`source_sha256` 9 文件与当前磁盘逐一核对 **9/9 MATCH**，摘要自哈希校验通过）：
+  - 原始 r6 `report_digest` = `a56a90cbe7b8f49edb079339d950f0626e94180c4fd828a965bc999a9677c10e`
+  - 仓内 `08B-engineering-summary.json` 自校验 `report_digest` = `4f0407cd3366edf1b811c26e318b1699cd0544048b6658ec2ab5e83acb61fb2f`
+- **真实 Chromium 1280/390（r4）**：版本 `151.0.7922.34`，checks **92 / 92 PASS**（0 fail，`completed=True`），新增覆盖真实 UI 精度预检按钮流程与「查看 FP16 时撤回当前采纳 Q4」落库 ref 绑定检查；原始报告 `report_digest` = `9c3345a31db77fd9642c5d2cba6ee0da9c095507f167135a3572f9ffa04e359a`（路径 `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08b-browser-r4\evidence\browser-report.json`）；仓内 `08B-browser-report.json` 自校验 `report_digest` = `ef5206068d16c114d5765661daf048780b26df90fdbf0a401e0678cf0da49580`。
+
+## 12. 未提交工作树精确文件 SHA-256 绑定表（供独立 Review 锁定审查对象，P2 轮最新）
+
+本任务未执行 git commit；集成/审查请以本表 21 个文件的精确字节内容为准（`08B-candidate-quantization.md` 为本表所在文档自身，不列自身哈希；若后续修改任一列出文件，SHA-256 改变须复审与重跑受影响验证）。
 
 |文件（相对仓库根）|SHA-256|
 |---|---|
-| `src/xmodel_ext/models/registry/candidates.py` | `e4469acf8bae73209bb6219d677f3895332f1c3d1984f01e6d382f1566a16732` |
-| `src/xmodel_ext/workflow/selection.py` | `68aa76ad3a24ef75ed74bc5130b1bbc8d5ba856a97d9e146d060c9b3b643c2a4` |
+| `src/xmodel_ext/models/registry/candidates.py` | `c67c88824b057baecab03eb391772329fbe96df32162418f9b27cb93f6356b7e` |
+| `src/xmodel_ext/workflow/selection.py` | `5d72679cfdca6bf97604fad296942504869e90aa06548f8bafbc4e003e8cad68` |
 | `src/xmodel_ext/adapters/quantization/engine.py` | `1545b81f89f1e9fed06f3f744ab8b3b84dd9ac855be411fbc116b75a80a23bbb` |
 | `src/xmodel_ext/adapters/quantization/ptq.py` | `b9009e4bc62570c0db39c465055ff991456322a7ce8e1c74283405a209aaf75a` |
 | `src/xmodel_ext/adapters/quantization/advanced.py` | `dc719f4e32003ccff0b5c0d1b015411bf59bc5cd711d2ae7e0020cedbc4a5ed2` |
-| `apps/web/src/models/index.ts` | `9da2ebb030621d25168f723a8d3cebefb0be6ee70d8e91b00ce374f14adba867` |
-| `apps/web/src/models/candidateTypes.ts` | `588b35ef8a353aeb64a539976a9f9796690760544a912f2e3fa5edada940ced7` |
-| `apps/web/src/models/candidateModel.ts` | `c0fe6f933d39a5f70f15730b88fee23c27232247129fd63e8126ef73eabb184d` |
-| `apps/web/src/models/candidateClient.ts` | `6d1ab83babc75a0b8eb3ad440a9cbbc180a60933739b29ebcdd7aced9a7c481b` |
-| `apps/web/src/models/CandidateModelsPanel.tsx` | `55038f00bad64d54865aebc9c3da16057d2a203f89b2571880f44dedf6e05318` |
-| `apps/web/src/models/CANDIDATE_MOUNT.md` | `7b5d26675576357ffd695d969723f84141cfbfa733390ffc4ed5045fa0632364` |
+| `apps/web/src/models/index.ts` | `641d810b5e834c602ff7d68c07213d0fa86aca63375b138e8fadcf4a0ccf675b` |
+| `apps/web/src/models/candidateTypes.ts` | `e3269309e8e8d3e39a4ba2f63e279307185715b977cd6a65426bd0de42471b10` |
+| `apps/web/src/models/candidateModel.ts` | `7a7cf52607afd68cd7aa319f3ed7c9572322ea56eea0511fa4ccd034f210a0ef` |
+| `apps/web/src/models/candidateClient.ts` | `875e70f8df49d83f91571a555f2c19bc0e0cd978561cbffa2df166f324f41441` |
+| `apps/web/src/models/CandidateModelsPanel.tsx` | `bf49e56abeb3e5a8605f6b667707df0c9330f3d633c80fbee6a0b624453597da` |
+| `apps/web/src/models/CANDIDATE_MOUNT.md` | `1bb039dcb5783e0968118dc251357f87f6cc2d37fd8ce46efbcc4e51153ddfc8` |
 | `tests/adapters/test_r6_onednn_compat.py` | `d2de4cf4e184c149b04937f44ceec8462c7facc3359eb5efc519e39f05c09668` |
-| `tests/models/registry/test_r6_08b_candidates.py` | `61119d5a5ee7c369a8619b28894ce1a0f29384691ce9fdf70ab9934a295323ef` |
-| `tests/models/registry/test_r6_08b_web_fixture.py` | `efa8ed96a07024e738946435ad759be2ac2a9cf121a80d28707090d2dd927d49` |
-| `tests/models/registry/fixtures/r6_08b_web_fixtures.json` | `87209308176e67e5d2e381b0e2e3059d9d5b4fc92d317fe5751f4dbbc42db655` |
-| `tests/models/registry/r6_08b_engineering_probe.py` | `48697c496d40885eba00b815dfe000f0bd24f0bc5a9d191491308e8613d61438` |
-| `tests/workflow/test_r6_selection_08b.py` | `f6dff0ebefc4a3fa1fbf8b03dfbfd8dadb48fa1edbccdf480967fe1f8fefafa5` |
-| `tests/ui/integration/r6-candidate-models.test.tsx` | `8322813b2efc03806fb3d04fe9640a4a354b11b0de3e00d7049a259558cd143b` |
-| `tests/ui/integration/r6_08b_browser.py` | `aa776b53608deb4f2337127ae5bdfd58ee54d0f812640d61c3e5160b3d1777bb` |
-| `docs/evidence/r6/08B-engineering-summary.json` | `c0aff01e7fcd4f33ce6d1424f1b78a1bf7efa930bae76911454cdfc94a47e21e` |
-| `docs/evidence/r6/08B-browser-report.json` | `41bc7d18833a6d80970b0c5d806026396b6746429ef4b7f84d82b92d26f6cbf1` |
+| `tests/models/registry/test_r6_08b_candidates.py` | `6b5e06f5ea73704c4775acbe44d70b57efa7f358d53071e91880fbe73214b732` |
+| `tests/models/registry/test_r6_08b_web_fixture.py` | `6966e29b189889af0181d5f7be2b37cccb501979dbcb4cb96827cdc5a1229b9c` |
+| `tests/models/registry/fixtures/r6_08b_web_fixtures.json` | `0696a437851f6c6dbdeb4c95eabecaa62ac439edebf9ba584cc85b69c4e49a6f` |
+| `tests/models/registry/r6_08b_engineering_probe.py` | `26d98cd0927d7b68cd67135b3fb5cc186df35a9422158a6a680a50f9ca434af2` |
+| `tests/workflow/test_r6_selection_08b.py` | `ad7da0ad0c6c17c7d60d15a2c7f8d143808482f43d70c4b9b4115afb9d7ec7c3` |
+| `tests/ui/integration/r6-candidate-models.test.tsx` | `484aefa40a60c92e6763ebb51d03172e8f657fc7a6f9fdea13f4a5ab73b4784f` |
+| `tests/ui/integration/r6_08b_browser.py` | `532f0dd47d031bafd3d65dc46810f696c0427c401b6c48e4dc22fc7027050d7b` |
+| `docs/evidence/r6/08B-engineering-summary.json` | `3dd7ca92e4d9525ee0c47c661b9470cc9fbc4de4271dddb262a96592875de8ca` |
+| `docs/evidence/r6/08B-browser-report.json` | `0391741a605e9c7aef601b7f17cac819532c7eb0a3ba38c2ce6aa7db0fc94f2e` |

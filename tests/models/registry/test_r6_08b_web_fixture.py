@@ -78,6 +78,24 @@ class WebFixtureIntegrityTests(unittest.TestCase):
         self.assertFalse(life["mobile_usable"])
         self.assertFalse(life["quality_qualified"])
 
+    def test_preflight_fixtures_valid_and_non_qwen3_options_explicit(self):
+        fx = self.fx
+        pq = fx["preflightQwen3"]
+        pl = fx["preflightNonQwen3"]
+        ple = fx["preflightNonQwen3ExplicitQ8"]
+        for pf in (pq, pl, ple):
+            self.assertTrue(_seal_ok(pf, "preflight_digest"))
+            self.assertFalse(pf["weights_loaded"])
+            self.assertFalse(pf["staging_written"])
+        self.assertEqual(pq["supported_precisions"], ["FP16", "Q8", "Q4"])
+        self.assertTrue(pl["ok"])
+        self.assertEqual(pl["supported_precisions"], ["FP16", "Q4"])
+        self.assertEqual(pl["recommended_default_precisions"], ["FP16", "Q4"])
+        self.assertEqual(pl["unsupported_precisions"]["Q8"]["code"], "Q8_ARCH_UNSUPPORTED")
+        self.assertFalse(ple["ok"])
+        self.assertEqual(ple["error_code"], "PRECISION_UNSUPPORTED")
+        self.assertEqual(ple["supported_precisions"], ["FP16", "Q4"])
+
 
 if __name__ == "__main__":
     unittest.main()

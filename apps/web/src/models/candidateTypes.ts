@@ -166,6 +166,28 @@ export interface CandidateTransformResponse {
   replayed: boolean;
 }
 
+export interface CandidatePreflightReport {
+  schema: string;
+  project_id: string;
+  kind: string;
+  ok: boolean;
+  error_code: string | null;
+  blockers: string[];
+  message: string;
+  supported_precisions: string[];
+  recommended_default_precisions: string[];
+  unsupported_precisions: Record<string, unknown>;
+  effective_precisions_preview: string[];
+  threshold_policy: Record<string, Record<string, number>>;
+  allow_adapter_path: boolean;
+  weights_loaded: false;
+  staging_written: false;
+  preflight_digest: string;
+  precision_plan?: Record<string, unknown> | null;
+  precision_selection?: Record<string, unknown> | null;
+  details?: Record<string, unknown>;
+}
+
 export interface CandidateActionOptions {
   signal?: AbortSignal;
 }
@@ -181,6 +203,7 @@ export interface CandidateModelsClient {
   overview(projectId: string, reqOpts?: CandidateActionOptions): Promise<CandidateOverview>;
   detail(projectId: string, query: CandidateDetailQuery, reqOpts?: CandidateActionOptions): Promise<CandidateDetail>;
   transform(projectId: string, body: CandidateTransformRequest, reqOpts?: CandidateActionOptions): Promise<CandidateTransformResponse>;
+  preflight(projectId: string, body: {candidate: Record<string, unknown>; transform: Record<string, unknown>}, reqOpts?: CandidateActionOptions): Promise<CandidatePreflightReport>;
   transformRuns(projectId: string, limit?: number, reqOpts?: CandidateActionOptions): Promise<CandidateRunItem[]>;
   trial(projectId: string, modelId: string, body: Record<string, unknown>, reqOpts?: CandidateActionOptions): Promise<Record<string, unknown>>;
   adopt(projectId: string, modelId: string, body: Record<string, unknown>, reqOpts?: CandidateActionOptions): Promise<Record<string, unknown>>;

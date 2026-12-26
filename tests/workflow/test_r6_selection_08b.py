@@ -99,9 +99,13 @@ class Selection08BTests(unittest.TestCase):
     def test_run_candidate_transform_returns_model_revision_and_lineage(self):
         cand = {"project_id": self.pid, "name": "sel-cand-1", "adapter_path": str(self.adp_dir),
                 "parent_ref": _ref(self.base_rev)}
+        with self.assertRaises(CandidateTransformError) as no_auth:
+            run_candidate_transform(cand, {"kind": "REGISTER_ADAPTER"}, registry=self.registry, output_root=self.work / "out")
+        self.assertEqual(no_auth.exception.code, "PROJECT_AUTHORIZER_REQUIRED")
+
         res = run_candidate_transform(cand, {"kind": "MERGE", "precisions": ["FP16", "Q8", "Q4"]},
                                       registry=self.registry, output_root=self.work / "out",
-                                      request_key="sel-rk-1")
+                                      request_key="sel-rk-1", authorize_project=lambda p: p == self.pid)
         rev, lin = res
         self.assertIsInstance(rev, ModelRevision)
         self.assertIsInstance(lin, dict)
@@ -118,7 +122,8 @@ class Selection08BTests(unittest.TestCase):
         with self.assertRaises(CandidateConflictError) as ctx:
             run_candidate_transform({**cand, "entity_id": "SelOtherEntity1"},
                                     {"kind": "REGISTER_ADAPTER"},
-                                    registry=self.registry, output_root=self.work / "out")
+                                    registry=self.registry, output_root=self.work / "out",
+                                    authorize_project=lambda p: p == self.pid)
         # REGISTER_ADAPTER names model_id directly from candidate.name -> collides with existing FP16 name? FP16 name is sel-cand-1,
         # adapter in MERGE was named sel-cand-1-adapter, so REGISTER_ADAPTER with name sel-cand-1 collides with FP16 primary name!
         self.assertEqual(ctx.exception.code, "DUPLICATE_MODEL_NAME")

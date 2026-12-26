@@ -24,6 +24,7 @@ import {
   type CandidateLineage,
   type CandidateOverview,
   type CandidateOverviewItem,
+  type CandidatePreflightReport,
   type CandidateRunItem,
   type CandidateTransformResponse,
 } from "./candidateTypes.ts";
@@ -333,6 +334,33 @@ export function parseCandidateTransformResponse(x: unknown, expectedProjectId?: 
   };
 }
 
+export function parseCandidatePreflightReport(x: unknown, expectedProjectId?: string): CandidatePreflightReport {
+  const o = obj(x, "preflight");
+  if (o.schema !== "xmodel-ext-candidate-preflight-v1") fail("unsupported preflight schema");
+  const pid = str(o.project_id, "preflight.project_id");
+  if (expectedProjectId !== undefined && pid !== expectedProjectId) fail("preflight project_id mismatch");
+  const ok = bool(o.ok, "preflight.ok");
+  mustBeFalse(o.weights_loaded, "preflight.weights_loaded");
+  mustBeFalse(o.staging_written, "preflight.staging_written");
+  if (!Array.isArray(o.supported_precisions) || !o.supported_precisions.every(v => typeof v === "string")) {
+    fail("preflight.supported_precisions must be string array");
+  }
+  if (!Array.isArray(o.recommended_default_precisions) || !o.recommended_default_precisions.every(v => typeof v === "string")) {
+    fail("preflight.recommended_default_precisions must be string array");
+  }
+  return o as unknown as CandidatePreflightReport;
+}
+
+export function unsupportedPrecisionsSummary(map: Record<string, unknown> | null | undefined): string {
+  if (!map || typeof map !== "object") return "无";
+  const entries = Object.entries(map);
+  if (!entries.length) return "无";
+  return entries.map(([k, v]) => {
+    const code = v && typeof v === "object" && typeof (v as {code?: unknown}).code === "string" ? (v as {code: string}).code : "UNSUPPORTED";
+    return `${k}(${code})`;
+  }).join(", ");
+}
+
 // ---------------------------------------------------------------------------
 // Action enablement and failure summary helpers (pure, unit-testable).
 // ---------------------------------------------------------------------------
@@ -384,6 +412,21 @@ export function failureViewFromReceipt(receipt: unknown, codeHint?: string | nul
   }
   if (metrics && Array.isArray(details.violations) && details.violations.length) {
     metricLines.push("违约指标: " + (details.violations as unknown[]).map(String).join(", "));
+  }
+  if (Array.isArray(details.supported_precisions)) {
+    const sup = (details.supported_precisions as unknown[]).map(String).join(", ");
+    const rec = Array.isArray(details.recommended_default_precisions)
+      ? (details.recommended_default_precisions as unknown[]).map(String).join(", ") : "";
+    metricLines.push(`预检可选精度: ${sup || "—"}${rec ? `；推荐默认: ${rec}` : ""}（不静默降级）`);
+  }
+  if (details.unsupported_precisions && typeof details.unsupported_precisions === "object") {
+    const entries = Object.entries(details.unsupported_precisions as Record<string, unknown>);
+    if (entries.length) {
+      metricLines.push("不支持精度原因: " + entries.map(([k, v]) => {
+        const code = v && typeof v === "object" && typeof (v as {code?: unknown}).code === "string" ? (v as {code: string}).code : "";
+        return k + (code ? `(${code})` : "");
+      }).join(", "));
+    }
   }
   const baseUnchanged = typeof o.base_unchanged === "boolean" ? o.base_unchanged : null;
   const publishedCount = typeof o.model_revisions_published === "number" ? o.model_revisions_published : null;

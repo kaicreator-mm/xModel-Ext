@@ -46,12 +46,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable
+from typing import Callable
 
 from ...contracts import ContractError, canonical, digest, loads
 from ...contracts.studio import RevisionRef
 from ...adapters.training import _files
-from ...adapters.quantization.engine import X86_CPU_ENGINES, require_x86_quant_engine
+from ...adapters.quantization.engine import X86_CPU_ENGINES
 from ...adapters.quantization.ptq import export_int8_cpu, reload_int8_cpu
 from ..inspector import inspect_model_import
 from ..lineage import build_model_detail, build_model_lineage
@@ -208,7 +208,8 @@ def _exc_for_code(code, message, *, receipt=None, reasons=None, details=None, re
     elif code == "QUANTIZATION_DEGRADATION":
         cls = QuantizationDegradationError
     elif code in ("DUPLICATE_MODEL_NAME", "ENTITY_NAME_CONFLICT", "REQUEST_KEY_CONFLICT",
-                  "REVISION_CONFLICT", "ADOPTION_CONFLICT", "EXPORT_TARGET_CONFLICT"):
+                  "REVISION_CONFLICT", "ADOPTION_CONFLICT", "EXPORT_TARGET_CONFLICT",
+                  "TRANSFORM_RUN_CONFLICT", "PUBLISH_INTEGRITY_CONFLICT", "REVOKE_TARGET_MISMATCH"):
         cls = CandidateConflictError
     elif code in ("PARENT_NOT_FOUND", "PARENT_REVISION_MISMATCH", "PARENT_DIGEST_MISMATCH",
                   "MISSING_PARENT", "PARENT_BYTES_CHANGED", "CROSS_PROJECT_PARENT",
@@ -471,16 +472,55 @@ def _normalize_candidate(candidate) -> dict:
     return out
 
 
-def _merge_thresholds(override) -> dict:
+UPPER_BOUND_THRESHOLD_KEYS = frozenset({
+    "max_abs_error", "mean_abs_error", "vs_fp32_max_abs_error", "vs_fp32_mean_abs_error",
+    "reload_max_abs_error", "max_nll_increase",
+})
+LOWER_BOUND_THRESHOLD_KEYS = frozenset({"min_cosine", "min_token_agreement"})
+
+
+def _validate_threshold_policy(policy, label: str) -> dict:
+    """Validate a complete threshold policy shape/ranges (no missing keys)."""
+    if not isinstance(policy, dict) or set(policy) != set(DEFAULT_THRESHOLDS):
+        raise CandidateTransformError(label + " must contain exactly merge, FP16, Q8, Q4 sections",
+                                      code="INVALID_THRESHOLD_POLICY")
+    out = copy.deepcopy(policy)
+    for section, vals in out.items():
+        if not isinstance(vals, dict) or set(vals) != set(DEFAULT_THRESHOLDS[section]):
+            raise CandidateTransformError(label + " section keys mismatch: " + section, code="INVALID_THRESHOLD_POLICY")
+        for k, v in vals.items():
+            if isinstance(v, bool) or type(v) not in (int, float) or not math.isfinite(v):
+                raise CandidateTransformError(f"{label}.{section}.{k} must be finite number", code="INVALID_THRESHOLD_POLICY")
+            v = float(v)
+            if k == "min_cosine":
+                if not (-1.0 <= v <= 1.0):
+                    raise CandidateTransformError(f"{label}.{section}.{k} must be in [-1,1]", code="INVALID_THRESHOLD_POLICY")
+            elif k == "min_token_agreement":
+                if not (0.0 <= v <= 1.0):
+                    raise CandidateTransformError(f"{label}.{section}.{k} must be in [0,1]", code="INVALID_THRESHOLD_POLICY")
+            elif v < 0.0:
+                raise CandidateTransformError(f"{label}.{section}.{k} must be >= 0", code="INVALID_THRESHOLD_POLICY")
+            vals[k] = v
+    return out
+
+
+def _merge_thresholds(override, base_policy=None) -> dict:
+    """Apply client threshold overrides on top of server policy (tightening only).
+
+    Upper-bound error tolerances may only decrease (>= 0 and <= server ceiling);
+    lower-bound floors (min_cosine / min_token_agreement) may only increase (>= server floor).
+    Relaxing to e.g. 1e9 is rejected with THRESHOLD_RELAXATION_FORBIDDEN.
+    """
+    base = _validate_threshold_policy(base_policy, "base_policy") if base_policy is not None else copy.deepcopy(DEFAULT_THRESHOLDS)
     if override is None:
         override = {}
     if not isinstance(override, dict):
         raise CandidateTransformError("thresholds must be a dict", code="INVALID_THRESHOLDS")
-    allowed_sections = set(DEFAULT_THRESHOLDS)
+    allowed_sections = set(base)
     extra = set(override) - allowed_sections
     if extra:
         raise CandidateTransformError("unknown threshold sections: " + ", ".join(sorted(extra)), code="INVALID_THRESHOLDS")
-    merged = copy.deepcopy(DEFAULT_THRESHOLDS)
+    merged = copy.deepcopy(base)
     for section, vals in override.items():
         if not isinstance(vals, dict):
             raise CandidateTransformError("threshold section must be dict: " + section, code="INVALID_THRESHOLDS")
@@ -491,16 +531,87 @@ def _merge_thresholds(override) -> dict:
             if isinstance(v, bool) or type(v) not in (int, float) or not math.isfinite(v):
                 raise CandidateTransformError(f"threshold {section}.{k} must be finite number", code="INVALID_THRESHOLDS")
             v = float(v)
-            if k in ("min_cosine", "min_token_agreement"):
-                if not (0.0 <= v <= 1.0 if k == "min_token_agreement" else -1.0 <= v <= 1.0):
-                    raise CandidateTransformError(f"threshold {section}.{k} out of [-1,1]/[0,1] range", code="INVALID_THRESHOLDS")
-            elif v < 0.0:
-                raise CandidateTransformError(f"threshold {section}.{k} must be >= 0", code="INVALID_THRESHOLDS")
+            bound = float(base[section][k])
+            if k in UPPER_BOUND_THRESHOLD_KEYS:
+                if not (0.0 <= v <= bound):
+                    raise CandidateTransformError(
+                        f"threshold {section}.{k}={v} 放宽了服务端上限 {bound}；阈值只允许收紧（0..{bound}）",
+                        code="THRESHOLD_RELAXATION_FORBIDDEN", reasons=[f"{section}.{k}"],
+                        details={"section": section, "field": k, "requested": v, "server_bound": bound, "allowed_range": [0.0, bound]})
+            elif k in LOWER_BOUND_THRESHOLD_KEYS:
+                if not (bound <= v <= 1.0):
+                    raise CandidateTransformError(
+                        f"threshold {section}.{k}={v} 放宽了服务端下限 {bound}；阈值只允许收紧（{bound}..1）",
+                        code="THRESHOLD_RELAXATION_FORBIDDEN", reasons=[f"{section}.{k}"],
+                        details={"section": section, "field": k, "requested": v, "server_bound": bound, "allowed_range": [bound, 1.0]})
             defaults[k] = v
     return merged
 
 
-def _normalize_transform(transform) -> dict:
+def _precision_capability_plan(config_dict: dict, kind: str) -> dict:
+    """Architecture/precision capability plan for preflight (metadata-only, no weight load)."""
+    import torch
+    cfg = config_dict if isinstance(config_dict, dict) else {}
+    tc = cfg.get("text_config") if isinstance(cfg.get("text_config"), dict) else cfg
+    model_type = cfg.get("model_type") if isinstance(cfg.get("model_type"), str) else None
+    hidden = tc.get("hidden_size")
+    inter = tc.get("intermediate_size")
+    engine = torch.backends.quantized.engine
+    support: dict[str, dict] = {}
+    support["FP16"] = {
+        "supported": True, "code": None,
+        "reason": "CPU FP16 safetensors 存储（重载后 FP32 前向比对）",
+    }
+    if model_type != "qwen3":
+        support["Q8"] = {
+            "supported": False, "code": "Q8_ARCH_UNSUPPORTED",
+            "reason": f"Q8 动态 INT8 PTQ 当前仅支持 model_type='qwen3'（当前 {model_type!r}）；可选 FP16 / Q4，不静默降级",
+        }
+    elif engine not in X86_CPU_ENGINES:
+        support["Q8"] = {
+            "supported": False, "code": "Q8_BACKEND_UNSUPPORTED",
+            "reason": f"当前量化引擎 {engine!r} 非原生 x86/oneDNN 族；Q8 不可用，可选 FP16 / Q4",
+        }
+    else:
+        support["Q8"] = {
+            "supported": True, "code": None,
+            "reason": "Qwen3 dense 原生动态 INT8 Linear（onednn/x86 族）",
+        }
+    aligned_dims = [d for d in (hidden, inter) if type(d) is int and d > 0 and d % 32 == 0]
+    if aligned_dims:
+        support["Q4"] = {
+            "supported": True, "code": None,
+            "reason": "GGUF Q4_0（32 权重/块）可作用于对齐维度的 model.layers Linear 权重；容器重载+反量化 CPU 前向（llama.cpp 内核 NOT_RUN）",
+        }
+    else:
+        support["Q4"] = {
+            "supported": False, "code": "Q4_BLOCK_ALIGNMENT_UNSUPPORTED",
+            "reason": f"hidden_size={hidden!r}/intermediate_size={inter!r} 均不满足 32 块对齐，无法产生非空 Q4_0 权重张量；可选 FP16（Qwen3 下还可选 Q8）",
+        }
+
+    if kind == "MERGE":
+        supported = [p for p in ("FP16", "Q8", "Q4") if support[p]["supported"]]
+        recommended = list(supported) or ["FP16"]
+        unsupported = {p: {"code": support[p]["code"], "reason": support[p]["reason"]}
+                       for p in ("FP16", "Q8", "Q4") if not support[p]["supported"]}
+    else:  # QUANTIZE
+        supported = [p for p in ("Q8", "Q4") if support[p]["supported"]]
+        recommended = ["Q8"] if support["Q8"]["supported"] else (["Q4"] if support["Q4"]["supported"] else [])
+        unsupported = {p: {"code": support[p]["code"], "reason": support[p]["reason"]}
+                       for p in ("Q8", "Q4") if not support[p]["supported"]}
+
+    return {
+        "model_type": model_type, "kind": kind,
+        "supported_precisions": supported,
+        "recommended_default_precisions": recommended,
+        "unsupported_precisions": unsupported,
+        "all_precision_support": support,
+        "q8_arch_scope": "QWEN3_DENSE_NATIVE_INT8_ONLY",
+        "q4_container_scope": "GGUF_Q4_0_BLOCK32_PACK_RELOAD_DEQUANT_CPU_FORWARD",
+    }
+
+
+def _normalize_transform(transform, *, threshold_policy=None) -> dict:
     if not isinstance(transform, dict):
         raise CandidateTransformError("transform must be a dict", code="INVALID_TRANSFORM")
     _reject_forbidden_and_unknown(transform, _TRANSFORM_KEYS, "TRANSFORM")
@@ -510,17 +621,21 @@ def _normalize_transform(transform) -> dict:
                                       code="UNSUPPORTED_TRANSFORM_KIND")
     kind = kind.strip().upper()
 
-    precisions: list[str] = []
+    precisions = None
+    precisions_explicit = False
     precision = None
     if kind == "REGISTER_ADAPTER":
         if transform.get("precisions") is not None or transform.get("precision") is not None:
             raise CandidateTransformError("REGISTER_ADAPTER does not take precision/precisions", code="UNSUPPORTED_TRANSFORM_FIELD")
+        precisions = []
     elif kind == "MERGE":
         if transform.get("precision") is not None:
             raise CandidateTransformError("MERGE uses precisions list, not precision", code="UNSUPPORTED_TRANSFORM_FIELD")
         raw_p = transform.get("precisions")
         if raw_p is None:
-            precisions = list(PRECISIONS)
+            # Architecture-dependent default resolved at preflight against base model config.
+            precisions = None
+            precisions_explicit = False
         else:
             if not isinstance(raw_p, (list, tuple)) or not raw_p:
                 raise CandidateTransformError("precisions must be a non-empty list", code="INVALID_PRECISIONS")
@@ -529,6 +644,7 @@ def _normalize_transform(transform) -> dict:
             if len(set(raw_p)) != len(raw_p):
                 raise CandidateTransformError("precisions entries must be unique", code="INVALID_PRECISIONS")
             precisions = [p for p in PRECISIONS if p in raw_p]
+            precisions_explicit = True
     else:  # QUANTIZE
         raw_prec = transform.get("precision")
         raw_ps = transform.get("precisions")
@@ -540,6 +656,7 @@ def _normalize_transform(transform) -> dict:
             raise CandidateTransformError("QUANTIZE precision must be Q8 or Q4", code="INVALID_PRECISIONS")
         precision = raw_prec
         precisions = [raw_prec]
+        precisions_explicit = True
 
     mult = transform.get("merge_scale_multiplier", 1.0)
     if isinstance(mult, bool) or type(mult) not in (int, float) or not math.isfinite(mult) or not (0 < mult <= 10.0):
@@ -578,8 +695,9 @@ def _normalize_transform(transform) -> dict:
     out = {
         "kind": kind,
         "precisions": precisions,
+        "precisions_explicit": precisions_explicit,
         "precision": precision,
-        "thresholds": _merge_thresholds(transform.get("thresholds")),
+        "thresholds": _merge_thresholds(transform.get("thresholds"), base_policy=threshold_policy),
         "eval_prompts": prompts,
         "max_length": max_length,
         "merge_scale_multiplier": float(mult),
@@ -1059,19 +1177,33 @@ def _stage_fp16(model_fp32, tokenizer, stage_dir: Path, model_name: str, ref_log
 # ---------------------------------------------------------------------------
 
 class CandidateModelService:
-    def __init__(self, registry: ModelImportRegistry, output_root, *, authorize_project: Callable | None = None):
+    def __init__(self, registry: ModelImportRegistry, output_root, *, authorize_project: Callable | None = None,
+                 allow_unscoped_projects: bool = False, allow_adapter_path: bool = True, threshold_policy=None):
         if not isinstance(registry, ModelImportRegistry):
             raise TypeError("registry must be a ModelImportRegistry")
+        if type(allow_unscoped_projects) is not bool or type(allow_adapter_path) is not bool:
+            raise CandidateTransformError("boolean policy flags required", code="INVALID_SERVICE_POLICY")
+        if authorize_project is None and not allow_unscoped_projects:
+            raise CandidateTransformError(
+                "authorize_project callable is required (fail-closed); pass allow_unscoped_projects=True only for isolated offline tooling",
+                code="PROJECT_AUTHORIZER_REQUIRED")
+        if authorize_project is not None and not callable(authorize_project):
+            raise CandidateTransformError("authorize_project must be a callable returning truthy/falsy", code="INVALID_PROJECT_AUTHORIZER")
         self.registry = registry
+        self.approved_roots = tuple(Path(p).resolve() for p in registry.approved_roots)
         self.output_root = Path(output_root).expanduser().resolve()
         self.output_root.mkdir(parents=True, exist_ok=True)
-        if registry.approved_roots:
-            approved = tuple(Path(p).resolve() for p in registry.approved_roots) + tuple(Path(p).resolve() for p in registry.cache_roots)
+        if self.approved_roots:
+            approved = self.approved_roots + tuple(Path(p).resolve() for p in registry.cache_roots)
             if not any(self.output_root.is_relative_to(a) for a in approved):
                 raise ValueError("candidate output_root outside approved storage roots")
         self.staging_root = self.output_root / ".staging"
         self.staging_root.mkdir(parents=True, exist_ok=True)
         self.authorize_project = authorize_project
+        self.allow_unscoped_projects = allow_unscoped_projects
+        self.allow_adapter_path = allow_adapter_path
+        self.threshold_policy = (_validate_threshold_policy(threshold_policy, "threshold_policy")
+                                 if threshold_policy is not None else copy.deepcopy(DEFAULT_THRESHOLDS))
         with self.registry._connect() as db:
             db.executescript(_SIDE_SCHEMA)
             _install_side_triggers(db)
@@ -1079,14 +1211,28 @@ class CandidateModelService:
     # -- project / transaction helpers --------------------------------------
 
     def _authorize(self, project_id):
-        _check_project_id(project_id)
-        if self.authorize_project is not None:
-            try:
-                ok = self.authorize_project(project_id)
-            except Exception as exc:
-                raise CandidateTransformError("project access denied", code="PROJECT_FORBIDDEN") from exc
-            if ok is False:
-                raise CandidateTransformError("project access denied", code="PROJECT_FORBIDDEN")
+        try:
+            _check_project_id(project_id)
+        except Exception as exc:
+            raise CandidateTransformError("invalid project_id", code="INVALID_PROJECT_ID") from exc
+        if self.authorize_project is None:
+            if self.allow_unscoped_projects is True:
+                return
+            raise CandidateTransformError("project authorizer is not configured (fail-closed)", code="PROJECT_FORBIDDEN")
+        try:
+            ok = self.authorize_project(project_id)
+        except Exception as exc:
+            raise CandidateTransformError("project access denied", code="PROJECT_FORBIDDEN") from exc
+        if not ok:
+            raise CandidateTransformError("project access denied", code="PROJECT_FORBIDDEN")
+
+    def _is_inside_approved(self, path: Path) -> bool:
+        rp = Path(path).resolve()
+        return bool(self.approved_roots) and any(rp.is_relative_to(a) for a in self.approved_roots)
+
+    def _is_allowed_storage_path(self, path: Path) -> bool:
+        rp = Path(path).resolve()
+        return rp.is_relative_to(self.output_root) or self._is_inside_approved(rp)
 
     @contextmanager
     def _write_tx(self):
@@ -1197,11 +1343,23 @@ class CandidateModelService:
             if existing_rev["artifact_kind"] != "ADAPTER":
                 raise CandidateTransformError("adapter_ref must point to an ADAPTER ModelRevision", code="ADAPTER_KIND_REQUIRED")
             adapter_src = Path(existing_rev["path"]).resolve(strict=True)
+            if not self._is_allowed_storage_path(adapter_src):
+                raise CandidateTransformError("adapter_ref 指向的路径不在批准存储或候选输出根内", code="ADAPTER_PATH_NOT_APPROVED")
         else:
+            if not self.allow_adapter_path:
+                raise CandidateTransformError("服务端策略仅允许 adapter_ref 登记，已拒绝 adapter_path",
+                                              code="ADAPTER_PATH_DISABLED")
             p = Path(adapter_path).expanduser()
-            if p.is_symlink() or not p.exists() or not p.is_dir():
-                raise CandidateTransformError("adapter_path must be an existing plain directory", code="INVALID_ADAPTER_PATH")
-            adapter_src = p.resolve(strict=True)
+            try:
+                adapter_src = p.resolve(strict=True)
+            except OSError as exc:
+                raise CandidateTransformError("adapter_path 不存在或不可解析", code="INVALID_ADAPTER_PATH") from exc
+            if not adapter_src.is_dir() or not self._is_inside_approved(adapter_src):
+                # Never read/copy external directories outside approved_roots (anti-exfiltration).
+                raise CandidateTransformError("adapter_path 不在服务端批准的 approved_roots 内，拒绝读取或登记",
+                                              code="ADAPTER_PATH_NOT_APPROVED",
+                                              reasons=["ADAPTER_PATH_NOT_APPROVED"],
+                                              details={"approved_roots_count": len(self.approved_roots)})
         fls = _files(adapter_src)
         names = {x["path"] for x in fls}
         if "adapter_config.json" not in names or "adapter_model.safetensors" not in names:
@@ -1214,13 +1372,7 @@ class CandidateModelService:
         return adapter_src, cfg, existing_rev, fls
 
     def _resolve_base_parent(self, project_id, cand_norm, adapter_cfg: dict,
-                             existing_adapter_rev: ModelRevision | None, source_rev: ModelRevision | None):
-        if source_rev is not None:
-            base_ref_val = source_rev
-            base_rev = source_rev
-            # Base root for lineage chain of standalone quantize: walk source's own parent_ref if present, else source itself.
-            return base_rev, base_rev
-
+                             existing_adapter_rev: ModelRevision | None):
         parent_val = cand_norm.get("parent_ref")
         if parent_val is None and existing_adapter_rev is not None:
             parent_val = existing_adapter_rev.get("parent_ref")
@@ -1426,7 +1578,6 @@ class CandidateModelService:
                 ex_items.append(item)
             evidence["exports"] = ex_items
 
-        base_href = None
         capabilities = {
             "trial": True,
             "trial_href": f"/api/v1/projects/{project_id}/candidate-models/{rev['id']}/trial",
@@ -1536,12 +1687,11 @@ class CandidateModelService:
 
     # -- transform execution and atomic publication --------------------------
 
-    def _replay_row(self, project_id, row, *, request_key):
-        status, c_dg, t_dg, e_code, raw = row
+    def _replay_row(self, project_id, row, *, request_key=None):
+        status, _c_dg, _t_dg, e_code, raw = row
         rec = loads(raw)
-        return self._replay_record(status, e_code, rec, c_dg, t_dg, request_key=request_key)
-
-    def _replay_record(self, status, e_code, rec, c_dg, t_dg, *, request_key=None):
+        if not isinstance(rec, dict) or not _seal_ok(rec, "receipt_digest"):
+            raise CandidateTransformError("stored transform receipt integrity failed", code="META_INTEGRITY")
         if status == "SUCCEEDED":
             refs = rec["model_revision_refs"]
             revs = tuple(self._get_revision(r["project_id"], r["id"], revision=r["revision"], digest_val=r["digest"])
@@ -1602,10 +1752,125 @@ class CandidateModelService:
             seen.add(k)
             cur = nxt
 
+    def _model_config_dict(self, model_path) -> dict:
+        p = Path(model_path) / "config.json"
+        if not p.is_file():
+            raise CandidateTransformError("model config.json missing for precision preflight", code="MODEL_CONFIG_MISSING")
+        try:
+            cfg = loads(p.read_bytes())
+        except Exception as exc:
+            raise CandidateTransformError("model config.json invalid JSON", code="MODEL_CONFIG_INVALID") from exc
+        if not isinstance(cfg, dict):
+            raise CandidateTransformError("model config.json must be object", code="MODEL_CONFIG_INVALID")
+        return cfg
+
+    def _precision_plan_and_selection(self, cfg, kind: str, tr_norm: dict):
+        plan = _precision_capability_plan(cfg, kind)
+        if kind == "QUANTIZE":
+            req = [tr_norm["precision"]]
+            bad = [p for p in req if p not in plan["supported_precisions"]]
+            if bad:
+                raise CandidateTransformError(
+                    f"预检不支持量化精度 {bad[0]}（model_type={plan['model_type']}）；可选量化精度: {', '.join(plan['supported_precisions']) or '无'}；"
+                    f"推荐: {', '.join(plan['recommended_default_precisions']) or 'MERGE 派生 FP16'}。系统不静默降级。",
+                    code="PRECISION_UNSUPPORTED",
+                    reasons=[plan["all_precision_support"][b]["code"] for b in bad],
+                    details={"kind": kind, "requested_precisions": req,
+                             "unsupported_precisions": {b: plan["all_precision_support"][b] for b in bad},
+                             "supported_precisions": plan["supported_precisions"],
+                             "recommended_default_precisions": plan["recommended_default_precisions"],
+                             "model_type": plan["model_type"]})
+            sel = {"mode": "EXPLICIT_SUPPORTED", "explicit_request": True, "requested_precisions": req,
+                   "effective_precisions": req, "supported_precisions": plan["supported_precisions"],
+                   "recommended_default_precisions": plan["recommended_default_precisions"],
+                   "omitted_unsupported": {}, "model_type": plan["model_type"]}
+            return plan, req, sel
+
+        if tr_norm["precisions_explicit"]:
+            req = list(tr_norm["precisions"])
+            bad = [p for p in req if p not in plan["supported_precisions"]]
+            if bad:
+                raise CandidateTransformError(
+                    f"预检不支持精度 {', '.join(bad)}（model_type={plan['model_type']}）；可选精度: {', '.join(plan['supported_precisions'])}；"
+                    f"推荐默认: {', '.join(plan['recommended_default_precisions'])}。系统不静默降级，请显式选择支持列表或改用推荐默认。",
+                    code="PRECISION_UNSUPPORTED",
+                    reasons=[plan["all_precision_support"][b]["code"] for b in bad],
+                    details={"kind": kind, "requested_precisions": req,
+                             "unsupported_precisions": {b: plan["all_precision_support"][b] for b in bad},
+                             "supported_precisions": plan["supported_precisions"],
+                             "recommended_default_precisions": plan["recommended_default_precisions"],
+                             "model_type": plan["model_type"]})
+            eff = req
+            sel = {"mode": "EXPLICIT_SUPPORTED", "explicit_request": True, "requested_precisions": req,
+                   "effective_precisions": eff, "supported_precisions": plan["supported_precisions"],
+                   "recommended_default_precisions": plan["recommended_default_precisions"],
+                   "omitted_unsupported": {}, "model_type": plan["model_type"]}
+        else:
+            eff = list(plan["recommended_default_precisions"]) or ["FP16"]
+            sel = {"mode": "AUTO_DEFAULT_SUPPORTED_LIST", "explicit_request": False, "requested_precisions": None,
+                   "effective_precisions": eff, "supported_precisions": plan["supported_precisions"],
+                   "recommended_default_precisions": plan["recommended_default_precisions"],
+                   "omitted_unsupported": dict(plan["unsupported_precisions"]), "model_type": plan["model_type"]}
+        return plan, eff, sel
+
+    def preflight_transform(self, project_id: str, candidate, transform) -> dict:
+        """Metadata-only preflight: supported precisions, default list, unsupported reasons, threshold bounds.
+
+        Security/threshold policy violations raise typed 400 errors; domain/parent/
+        unsupported-precision blockers return a structured ``ok=False`` report with
+        ``supported_precisions`` and ``recommended_default_precisions``.
+        """
+        self._authorize(project_id)
+        cand_norm = _normalize_candidate(candidate)
+        tr_norm = _normalize_transform(transform, threshold_policy=self.threshold_policy)
+        kind = tr_norm["kind"]
+        base_out = {
+            "schema": "xmodel-ext-candidate-preflight-v1", "project_id": project_id, "kind": kind,
+            "weights_loaded": False, "staging_written": False,
+            "allow_adapter_path": self.allow_adapter_path,
+            "threshold_policy": copy.deepcopy(self.threshold_policy),
+            "boundaries": _boundaries(),
+            "runnable": False, "training_authorized": False,
+        }
+        try:
+            if kind == "QUANTIZE":
+                if not cand_norm.get("source_ref"):
+                    raise CandidateTransformError("QUANTIZE requires candidate.source_ref", code="SOURCE_REF_REQUIRED")
+                source_rev = self._resolve_ref(project_id, cand_norm["source_ref"], parent=False)
+                if source_rev["artifact_kind"] not in _BASE_PARENT_KINDS:
+                    raise CandidateTransformError("QUANTIZE source kind unsupported", code="QUANTIZE_SOURCE_KIND_UNSUPPORTED")
+                cfg = self._model_config_dict(source_rev["path"])
+                plan, eff, sel = self._precision_plan_and_selection(cfg, "QUANTIZE", tr_norm)
+            else:
+                _adapter_src, adapter_cfg, existing_adapter_rev, _fls = self._resolve_adapter_source(project_id, cand_norm)
+                base_rev, _ = self._resolve_base_parent(project_id, cand_norm, adapter_cfg, existing_adapter_rev)
+                if kind == "MERGE":
+                    cfg = self._model_config_dict(base_rev["path"])
+                    plan, eff, sel = self._precision_plan_and_selection(cfg, "MERGE", tr_norm)
+                else:
+                    plan, eff, sel = None, [], {"mode": "REGISTER_ADAPTER_ONLY"}
+            body = {**base_out, "ok": True, "error_code": None, "blockers": [], "message": "",
+                    "supported_precisions": (list(plan["supported_precisions"]) if plan else []),
+                    "recommended_default_precisions": (list(plan["recommended_default_precisions"]) if plan else []),
+                    "unsupported_precisions": (dict(plan["unsupported_precisions"]) if plan else {}),
+                    "precision_plan": plan, "precision_selection": sel,
+                    "effective_precisions_preview": list(eff)}
+        except CandidateTransformError as exc:
+            det = exc.details or {}
+            body = {**base_out, "ok": False, "error_code": exc.code, "blockers": list(exc.reasons or [exc.code]),
+                    "message": str(exc),
+                    "supported_precisions": list(det.get("supported_precisions") or []),
+                    "recommended_default_precisions": list(det.get("recommended_default_precisions") or []),
+                    "unsupported_precisions": det.get("unsupported_precisions") or {},
+                    "precision_plan": None, "precision_selection": None,
+                    "effective_precisions_preview": [], "details": dict(det)}
+        body["preflight_digest"] = digest(body)
+        return body
+
     def execute(self, candidate, transform, *, project_id=None, expected_revision=None,
                 request_key=None) -> CandidateTransformResult:
         cand_norm = _normalize_candidate(candidate)
-        tr_norm = _normalize_transform(transform)
+        tr_norm = _normalize_transform(transform, threshold_policy=self.threshold_policy)
         pid = project_id or cand_norm.get("project_id") or (cand_norm.get("parent_ref") or {}).get("project_id")
         if pid is None:
             raise CandidateTransformError("project_id is required (argument or candidate.project_id)", code="PROJECT_ID_REQUIRED")
@@ -1625,7 +1890,7 @@ class CandidateModelService:
         if replay is not None:
             return replay
 
-        run_id = "ctr-" + uuid.uuid4().hex[:24]
+        run_id = "ctr-" + uuid.uuid4().hex
         eff_thresholds = tr_norm["thresholds"]
         boundaries = _boundaries()
         recipe_digest = tr_norm.get("recipe_digest")
@@ -1640,6 +1905,11 @@ class CandidateModelService:
         base_ref_for_receipt = None
         adapter_src = None
         adapter_before_files = None
+        source_path_for_check = None
+        source_before_files = None
+        source_ref_for_receipt = None
+        precision_selection = None
+        precisions_effective = None
         stages: dict[str, dict] = {}
 
         try:
@@ -1652,11 +1922,22 @@ class CandidateModelService:
                     if source_rev["artifact_kind"] not in _BASE_PARENT_KINDS:
                         raise CandidateTransformError("QUANTIZE source must be float safetensors model (BASE_WEIGHTS/MERGED/PRUNED)",
                                                       code="QUANTIZE_SOURCE_KIND_UNSUPPORTED")
+                    source_path = Path(source_rev["path"]).resolve(strict=True)
+                    source_path_for_check = source_path
+                    source_before_files = _files(source_path)
+                    source_ref_for_receipt = _ref(source_rev)
+                    source_art_stored = source_rev.get("artifact_digest")
+                    if source_art_stored is not None and digest(source_before_files) != source_art_stored:
+                        raise CandidateTransformError("QUANTIZE source artifact_digest mismatch with current bytes",
+                                                      code="SOURCE_BYTES_CHANGED")
+                    stage = "PREFLIGHT"
+                    src_cfg = self._model_config_dict(source_path)
+                    _plan, precisions_effective, precision_selection = self._precision_plan_and_selection(
+                        src_cfg, "QUANTIZE", tr_norm)
                     base_rev = self._ultimate_base(source_rev)
                     base_ref_for_receipt = _ref(base_rev)
                     base_path = Path(base_rev["path"])
                     base_before_files = _files(base_path)
-                    source_path = Path(source_rev["path"])
                     lic = cand_norm.get("license") or source_rev.get("license")
                     lic_src = "CALLER_DECLARED" if cand_norm.get("license") else "INHERITED_PARENT"
                     stage = "SOURCE_LOAD"
@@ -1676,30 +1957,37 @@ class CandidateModelService:
                         st, rep = _stage_q8(model, tok, run_stage / "q8", name, ref_logits, ref_nll,
                                             eff_thresholds["Q8"], ids_list, self.output_root, lic, lic_src,
                                             "SOURCE_MODEL_FP32_LOGITS")
-                        akind, bits, fmt_bits = "QUANTIZED", 8, prec
+                        akind, bits = "QUANTIZED", 8
                     else:
                         st, rep = _stage_q4(model, tok, run_stage / "q4", name, ref_logits, ref_nll,
                                             eff_thresholds["Q4"], ids_list, self.output_root, lic, lic_src,
                                             "SOURCE_MODEL_FP32_LOGITS")
-                        akind, bits, fmt_bits = "QUANTIZED", 4, prec
+                        akind, bits = "QUANTIZED", 4
                     stages[prec] = st
                     items = [{
                         "key": prec, "model_id_name": name, "artifact_kind": akind, "precision": prec, "bits": bits,
                         "stage_dir": Path(rep["path"]), "rep": rep, "stage_info": st,
                         "parent_key": None, "external_parent_rev": source_rev, "is_primary": True,
-                        "explicit_entity_id": cand_norm.get("entity_id"), "deriv_seed": source_rev.digest,
+                        "explicit_entity_id": cand_norm.get("entity_id"),
                     }]
                     prefix_bundle_revs = []
                     primary_key = prec
-                    adapter_deriv_extra = {"source_ref": _ref(source_rev)}
                 else:
                     # REGISTER_ADAPTER or MERGE from a LoRA adapter candidate.
                     stage = "PARENT_RESOLVE"
                     adapter_src, adapter_cfg, existing_adapter_rev, adapter_before_files = self._resolve_adapter_source(pid, cand_norm)
-                    base_rev, _ = self._resolve_base_parent(pid, cand_norm, adapter_cfg, existing_adapter_rev, None)
+                    base_rev, _ = self._resolve_base_parent(pid, cand_norm, adapter_cfg, existing_adapter_rev)
                     base_ref_for_receipt = _ref(base_rev)
                     base_path = Path(base_rev["path"])
                     base_before_files = _files(base_path)
+                    if kind == "MERGE":
+                        stage = "PREFLIGHT"
+                        base_cfg = self._model_config_dict(base_path)
+                        _plan, precisions_effective, precision_selection = self._precision_plan_and_selection(
+                            base_cfg, "MERGE", tr_norm)
+                    else:
+                        precisions_effective = []
+                        precision_selection = {"mode": "REGISTER_ADAPTER_ONLY", "effective_precisions": []}
                     lic = cand_norm.get("license") or base_rev.get("license") or (existing_adapter_rev.get("license") if existing_adapter_rev else None)
                     lic_src = "CALLER_DECLARED" if cand_norm.get("license") else "INHERITED_PARENT"
                     adapter_load_dir = Path(existing_adapter_rev["path"]) if existing_adapter_rev is not None else None
@@ -1713,20 +2001,17 @@ class CandidateModelService:
                         prefix_bundle_revs = []
                         items = []
                         if existing_adapter_rev is not None:
-                            st, rep = self._adapter_smoke_only(adapter_load_dir, base_path, ids_list, base_tok, lic, lic_src, base_rev)
+                            st, rep = self._adapter_smoke_only(adapter_load_dir, base_path, ids_list, lic, lic_src, base_rev)
                             stages["ADAPTER"] = st
-                            adapter_rev_used = existing_adapter_rev
                             prefix_bundle_revs = [existing_adapter_rev]
                             primary_key = "ADAPTER"
-                            bundle_adapter_rev = existing_adapter_rev
-                            new_adapter_item = None
                         else:
                             run_stage.mkdir(parents=True, exist_ok=True)
                             stage_adapter = run_stage / "adapter"
                             _copy_tree_immutable(adapter_src, stage_adapter)
                             rep = _inspect_stage(stage_adapter, self.output_root, "ADAPTER", lic, lic_src)
                             ad_art = digest(_files(stage_adapter))
-                            st = self._adapter_smoke_metrics(stage_adapter, base_path, ids_list, base_tok, rep, ad_art)
+                            st = self._adapter_smoke_metrics(stage_adapter, base_path, ids_list, rep, ad_art)
                             stages["ADAPTER"] = st
                             items.append({
                                 "key": "ADAPTER", "model_id_name": cand_norm["name"], "artifact_kind": "ADAPTER",
@@ -1734,9 +2019,7 @@ class CandidateModelService:
                                 "parent_key": None, "external_parent_rev": base_rev, "is_primary": True,
                                 "explicit_entity_id": cand_norm.get("entity_id"),
                             })
-                            bundle_adapter_rev = None
                             primary_key = "ADAPTER"
-                        adapter_deriv_extra = {}
                     else:  # MERGE
                         stage = "MERGE"
                         if existing_adapter_rev is not None:
@@ -1817,13 +2100,9 @@ class CandidateModelService:
                                 details={"metrics": m_cmp, "thresholds": eff_thresholds, "violations": mviol})
                         del pm, base_model  # merged owns standalone merged weights
 
-                        prec_set = set(tr_norm["precisions"])
-                        quant_items = []
+                        prec_set = set(precisions_effective or [])
                         # Derive Q8 and Q4 from FP32 master BEFORE casting master to FP16.
                         parent_for_quant_key = "FP16" if "FP16" in prec_set else ("ADAPTER" if adapter_items else None)
-                        parent_for_quant_ext = None if parent_for_quant_key is not None else (
-                            existing_adapter_rev if existing_adapter_rev is not None else None)
-                        # If adapter_items empty and parent_for_quant_key None, existing_adapter_rev is external parent.
                         quant_specs = []
                         if "Q8" in prec_set:
                             stage = "Q8"
@@ -1875,10 +2154,9 @@ class CandidateModelService:
                         # Fill adapter smoke stage info after merge check so adapter row also carries metrics.
                         if adapter_items:
                             adapter_items[0]["stage_info"] = self._adapter_smoke_metrics(
-                                adapter_load_dir, base_path, ids_list, base_tok, adapter_items[0]["rep"],
+                                adapter_load_dir, base_path, ids_list, adapter_items[0]["rep"],
                                 digest(_files(adapter_load_dir)))
                             stages["ADAPTER"] = adapter_items[0]["stage_info"]
-                        adapter_deriv_extra = {}
 
                 # Publish atomically (items may be empty only if reusing an already-registered adapter).
                 res = self._publish_batch(
@@ -1890,7 +2168,10 @@ class CandidateModelService:
                     cand_norm=cand_norm, tr_norm=tr_norm, stages=stages, created_final_dirs=created_final_dirs,
                     base_before_files=base_before_files, base_path=base_path,
                     adapter_before_files=adapter_before_files, adapter_src=adapter_src,
-                    adapter_deriv_extra=adapter_deriv_extra,
+                    precision_selection=precision_selection,
+                    source_path_for_check=source_path_for_check,
+                    source_before_files=source_before_files,
+                    source_ref_for_receipt=source_ref_for_receipt,
                 )
                 committed = True
             finally:
@@ -1905,7 +2186,41 @@ class CandidateModelService:
                 if run_stage.exists():
                     shutil.rmtree(run_stage, ignore_errors=True)
             return self._finish_success_result(pid, res)
-        except Exception as exc:
+        except Exception as raw_exc:
+            if isinstance(raw_exc, sqlite3.IntegrityError):
+                row = None
+                matched_by = None
+                with self.registry._connect() as db:
+                    if request_key is not None:
+                        row = db.execute(
+                            "SELECT status, candidate_digest, transform_digest, error_code, record_json FROM candidate_transform_runs "
+                            "WHERE project_id=? AND request_key=?", (pid, request_key)).fetchone()
+                        if row is not None:
+                            matched_by = "request_key"
+                    if row is None:
+                        row = db.execute(
+                            "SELECT status, candidate_digest, transform_digest, error_code, record_json FROM candidate_transform_runs "
+                            "WHERE run_id=?", (run_id,)).fetchone()
+                        if row is not None:
+                            matched_by = "run_id"
+                same_payload = row is not None and row[1] == candidate_digest and row[2] == transform_digest
+                if row is not None and row[0] == "SUCCEEDED" and same_payload:
+                    # Concurrent identical run already committed SUCCEEDED: replay stored success, never leak IntegrityError.
+                    return self._replay_row(pid, row, request_key=request_key)
+                if row is not None and row[0] == "FAILED" and same_payload:
+                    self._replay_row(pid, row, request_key=request_key)
+                    raise CandidateConflictError("unreachable failed replay", code="PUBLISH_INTEGRITY_CONFLICT")
+                if row is not None and matched_by == "request_key" and not same_payload:
+                    raw_exc = CandidateConflictError("request_key already used with different candidate/transform payload",
+                                                     code="REQUEST_KEY_CONFLICT")
+                elif row is not None:
+                    raw_exc = CandidateConflictError("transform run_id or publication key conflicted with different stored payload",
+                                                     code="TRANSFORM_RUN_CONFLICT")
+                else:
+                    raw_exc = CandidateConflictError("atomic publish integrity conflict (no committed run to replay)",
+                                                     code="PUBLISH_INTEGRITY_CONFLICT",
+                                                     details={"sqlite_error_type": type(raw_exc).__name__})
+            exc = raw_exc
             # Cleanup already executed by inner finally. Re-check base bytes AFTER cleanup.
             base_after_files = None
             base_path_verified = False
@@ -1930,8 +2245,13 @@ class CandidateModelService:
                 err = CandidateTransformError(str(exc)[:300] or type(exc).__name__,
                                               code="STAGE_EXECUTION_FAILED",
                                               details={"error_type": type(exc).__name__})
-            stages["__last_error_stage__"] = None
-            stages.pop("__last_error_stage__", None)
+            source_after_files = None
+            if source_path_for_check is not None and Path(source_path_for_check).is_dir():
+                try:
+                    source_after_files = _files(source_path_for_check)
+                except OSError:
+                    source_after_files = None
+            source_unchanged = (source_before_files == source_after_files) if source_before_files is not None else True
             fail_body = {
                 "schema": CANDIDATE_RECEIPT_SCHEMA,
                 "scope": "CANDIDATE_TRANSFORM_RECEIPT",
@@ -1955,6 +2275,12 @@ class CandidateModelService:
                 "base_path_verified": base_path_verified or base_before_files is None,
                 "base_unchanged": bool(base_unchanged),
                 "adapter_unchanged": bool(adp_unchanged),
+                "source_unchanged": bool(source_unchanged),
+                "source_ref": source_ref_for_receipt,
+                "source_artifact_digest_before": digest(source_before_files) if source_before_files is not None else None,
+                "source_artifact_digest_after": digest(source_after_files) if source_after_files is not None else None,
+                "precision_selection": precision_selection,
+                "precisions_effective": precisions_effective,
                 "base_replaced": False,
                 "replaces_base": False,
                 "model_revisions_published": 0,
@@ -1977,9 +2303,14 @@ class CandidateModelService:
                 replay_after = self._record_failed_run(
                     pid, run_id, request_key, candidate_digest, transform_digest, fail_rec)
             except sqlite3.IntegrityError:
-                replay_after = self._check_request_replay(pid, request_key, candidate_digest, transform_digest) if request_key else None
-                if replay_after is None:
+                try:
+                    replay_after = self._check_request_replay(pid, request_key, candidate_digest, transform_digest) if request_key else None
+                except CandidateTransformError:
                     raise
+                except Exception:
+                    replay_after = None
+                if replay_after is None:
+                    raise err from exc
             except CandidateTransformError as replay_err:
                 # A concurrent identical failed run already sealed the outcome.
                 raise replay_err from err
@@ -1997,12 +2328,12 @@ class CandidateModelService:
         lineage = self.build_lineage(pid, primary_rev)
         return CandidateTransformResult(primary_rev, lineage, tuple(ordered_revs), receipt, replayed=False)
 
-    def _adapter_smoke_only(self, adapter_dir, base_path, ids_list, base_tok, lic, lic_src, base_rev):
+    def _adapter_smoke_only(self, adapter_dir, base_path, ids_list, lic, lic_src, base_rev):
         rep = _inspect_stage(Path(adapter_dir), self.output_root, "ADAPTER", lic, lic_src)
         art = digest(_files(adapter_dir))
-        return self._adapter_smoke_metrics(Path(adapter_dir), Path(base_path), ids_list, base_tok, rep, art), rep
+        return self._adapter_smoke_metrics(Path(adapter_dir), Path(base_path), ids_list, rep, art), rep
 
-    def _adapter_smoke_metrics(self, adapter_dir, base_path, ids_list, base_tok, rep, ad_art):
+    def _adapter_smoke_metrics(self, adapter_dir, base_path, ids_list, rep, ad_art):
         import torch
         from transformers import AutoModelForCausalLM
         base_model = AutoModelForCausalLM.from_pretrained(
@@ -2031,11 +2362,26 @@ class CandidateModelService:
             raise CandidateTransformError("Adapter 重载或前向校验失败", code="ADAPTER_RELOAD_FAILED", details={"metrics": m})
         return m
 
+    def _dedup_meta_checked(self, meta_row, rev_obj, derivation_digest: str) -> dict:
+        if meta_row is None or not meta_row[0]:
+            raise CandidateTransformError("dedup matched model_revision but candidate_revision_meta is missing; refusing empty meta",
+                                          code="ORPHAN_REVISION_MISSING_META")
+        meta = loads(meta_row[0])
+        if not isinstance(meta, dict) or not meta or not _seal_ok(meta, "meta_digest"):
+            raise CandidateTransformError("stored candidate meta integrity failed", code="META_INTEGRITY")
+        if (meta.get("entity_id") != rev_obj["id"] or meta.get("revision") != rev_obj["revision"]
+                or not isinstance(meta.get("ref"), dict) or meta["ref"].get("digest") != rev_obj.digest
+                or meta.get("lineage_source_digest") != derivation_digest
+                or not isinstance(meta.get("lineage_edge"), dict)):
+            raise CandidateTransformError("dedup meta does not match revision/derivation identity", code="META_INTEGRITY")
+        return meta
+
     def _publish_batch(self, *, pid, items, prefix_bundle_revs, primary_key, base_rev, run_id,
                        transform_digest, candidate_digest, recipe_digest, eff_thresholds, boundaries,
                        expected_revision, request_key, cand_norm, tr_norm, stages, created_final_dirs,
-                       base_before_files, base_path, adapter_before_files, adapter_src, adapter_deriv_extra):
-        lic_info_cache = {}
+                       base_before_files, base_path, adapter_before_files, adapter_src,
+                       precision_selection=None, source_path_for_check=None, source_before_files=None,
+                       source_ref_for_receipt=None):
         ordered_bundle_revs = []
         published_infos = []
         new_row_count = 0
@@ -2091,12 +2437,7 @@ class CandidateModelService:
                     meta_row = db.execute(
                         "SELECT record_json FROM candidate_revision_meta WHERE project_id=? AND entity_id=? AND revision=?",
                         (pid, rev_obj["id"], rev_obj["revision"])).fetchone()
-                    if meta_row is not None:
-                        meta = loads(meta_row[0])
-                        if not _seal_ok(meta, "meta_digest"):
-                            raise CandidateTransformError("stored candidate meta integrity failed", code="META_INTEGRITY")
-                    else:
-                        meta = built_metas.get(key) or {}
+                    meta = self._dedup_meta_checked(meta_row, rev_obj, derivation_digest)
                     is_new = False
                 else:
                     cur_row = db.execute("SELECT revision FROM model_current WHERE project_id=? AND id=?",
@@ -2112,7 +2453,6 @@ class CandidateModelService:
                         raise CandidateTransformError("publish path escapes approved output root", code="PATH_ESCAPE")
 
                     stage_dir = Path(it["stage_dir"])
-                    moved_now = False
                     if final_dir.exists():
                         if _files(final_dir) != _files(stage_dir):
                             raise CandidateConflictError("immutable publish directory exists with different content",
@@ -2132,7 +2472,6 @@ class CandidateModelService:
                                 _copy_tree_immutable(stage_dir, final_dir)
                             elif not final_dir.is_dir():
                                 raise CandidateTransformError("staging directory vanished before publish", code="STAGING_MISSING")
-                        moved_now = True
                         created_final_dirs.append(final_dir)
 
                     if digest(_files(final_dir)) != st["artifact_digest"]:
@@ -2140,8 +2479,6 @@ class CandidateModelService:
                                                       code="POST_MOVE_BYTES_MISMATCH")
 
                     parent_ref_dict = _ref(parent_rev_obj)
-                    child_ref_no_digest = {"project_id": pid, "kind": "model", "id": entity_id,
-                                          "revision": next_rev, "digest": None}
                     producing = {
                         "transform": PRODUCING_LABELS[prec], "transform_digest": transform_digest,
                         "run_id": run_id, "task_id": f"{run_id}-{key.lower()}", "recipe_digest": recipe_digest,
@@ -2226,6 +2563,8 @@ class CandidateModelService:
                             "transform_kind": tr_norm["kind"], "precision": prec,
                             "merge_scale_multiplier": tr_norm["merge_scale_multiplier"],
                             "max_length": tr_norm["max_length"], "eval_prompts_digest": digest(tr_norm["eval_prompts"]),
+                            "precisions_effective": (list(precision_selection.get("effective_precisions") or [])
+                                                     if isinstance(precision_selection, dict) else None),
                         },
                         "boundaries": boundaries, "candidate_metadata": cand_norm.get("metadata"),
                     }
@@ -2253,10 +2592,21 @@ class CandidateModelService:
             adapter_unchanged = True
             if adapter_src is not None and adapter_before_files is not None:
                 adapter_unchanged = adapter_before_files == _files(adapter_src)
+            source_after_files = (_files(source_path_for_check)
+                                  if source_path_for_check is not None and Path(source_path_for_check).is_dir() else None)
+            source_unchanged = (source_before_files == source_after_files) if source_before_files is not None else True
             if not base_unchanged:
                 raise CandidateTransformError("基座文件在变换期间发生变化，拒绝提交派生版本", code="BASE_CHANGED_DURING_TRANSFORM")
+            if not adapter_unchanged:
+                raise CandidateTransformError("Adapter 源文件在变换期间发生变化，拒绝提交派生版本",
+                                              code="ADAPTER_SOURCE_CHANGED_DURING_TRANSFORM")
+            if not source_unchanged:
+                raise CandidateTransformError("QUANTIZE 源模型文件在变换/发布期间发生变化，拒绝提交派生版本",
+                                              code="SOURCE_BYTES_CHANGED_DURING_TRANSFORM")
 
             model_revision_refs = [_ref(r) for r in ordered_bundle_revs]
+            prec_eff = (list(precision_selection.get("effective_precisions") or [])
+                        if isinstance(precision_selection, dict) else None)
             receipt_body = {
                 "schema": CANDIDATE_RECEIPT_SCHEMA, "scope": "CANDIDATE_TRANSFORM_RECEIPT",
                 "status": "SUCCEEDED", "run_id": run_id, "project_id": pid, "request_key": request_key,
@@ -2269,6 +2619,10 @@ class CandidateModelService:
                 "base_artifact_digest_before": digest(base_before_files) if base_before_files is not None else None,
                 "base_artifact_digest_after": digest(base_after_files) if base_after_files is not None else None,
                 "base_unchanged": bool(base_unchanged), "adapter_unchanged": bool(adapter_unchanged),
+                "source_ref": source_ref_for_receipt, "source_unchanged": bool(source_unchanged),
+                "source_artifact_digest_before": (digest(source_before_files) if source_before_files is not None else None),
+                "source_artifact_digest_after": (digest(source_after_files) if source_after_files is not None else None),
+                "precision_selection": precision_selection, "precisions_effective": prec_eff,
                 "base_replaced": False, "replaces_base": False,
                 "model_revisions_published": new_row_count,
                 "adoption": {"status": "CANDIDATE_UNADOPTED", "auto_adopted": False, "changed": False},
@@ -2278,7 +2632,6 @@ class CandidateModelService:
                 "runnable": False, "training_authorized": False,
                 "boundaries": boundaries, "created_at": _now_iso(),
             }
-            receipt_body.update(adapter_deriv_extra or {})
             receipt = _seal(receipt_body, "receipt_digest")
             db.execute(
                 "INSERT INTO candidate_transform_runs(run_id,project_id,request_key,status,candidate_digest,transform_digest,"
@@ -2326,6 +2679,8 @@ class CandidateModelService:
             raise CandidateTransformError("prompt must be 1..512 chars", code="INVALID_TRIAL_PROMPT")
         if type(max_length) is not int or not (4 <= max_length <= 512):
             raise CandidateTransformError("max_length must be int in [4,512]", code="INVALID_MAX_LENGTH")
+        if isinstance(timeout, bool) or type(timeout) not in (int, float) or not math.isfinite(timeout) or not (1 <= timeout <= 1800):
+            raise CandidateTransformError("timeout must be number in [1,1800] seconds", code="INVALID_TIMEOUT")
         if not _is_hex64(expected_digest):
             raise CandidateTransformError("expected_digest (64-hex) is required for trial", code="DIGEST_REQUIRED")
         rev = self._resolve_revision_arg(project_id, model_id, revision=revision, digest_val=expected_digest)
@@ -2384,10 +2739,19 @@ class CandidateModelService:
                     "PYTHONDONTWRITEBYTECODE": "1", "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
                     "CUDA_VISIBLE_DEVICES": "",
                 })
-                proc = subprocess.run(
-                    [sys.executable, "-P", "-m", "xmodel_ext.models.registry.candidates", "--candidate-trial", str(spec_path)],
-                    capture_output=True, text=True, encoding="utf-8", errors="replace",
-                    timeout=timeout, check=False, shell=False, env=env, cwd=td)
+                try:
+                    proc = subprocess.run(
+                        [sys.executable, "-P", "-m", "xmodel_ext.models.registry.candidates", "--candidate-trial", str(spec_path)],
+                        capture_output=True, text=True, encoding="utf-8", errors="replace",
+                        timeout=timeout, check=False, shell=False, env=env, cwd=td)
+                except subprocess.TimeoutExpired as exc_to:
+                    raise CandidateTransformError(
+                        f"new-process trial reload 超时（>{timeout}s），子进程已终止并回收临时目录",
+                        code="TRIAL_TIMEOUT", details={"timeout_seconds": float(timeout), "process_isolated": True}) from exc_to
+                except OSError as exc_os:
+                    raise CandidateTransformError("启动 trial 重载子进程失败",
+                                                  code="TRIAL_SUBPROCESS_ERROR",
+                                                  details={"error_type": type(exc_os).__name__}) from exc_os
             if proc.returncode != 0:
                 lines = [ln.strip() for ln in (proc.stderr or "").splitlines() if ln.strip()]
                 raise CandidateTransformError(
@@ -2470,7 +2834,7 @@ class CandidateModelService:
         if not _is_hex64(expected_digest):
             raise CandidateTransformError("expected_digest (64-hex) is required for adoption", code="DIGEST_REQUIRED")
         if confirmed is not True:
-            raise CandidateTransformError("手工采纳必须显式 confirmed=True", code="CONFIRMATION_REQUIRED")
+            raise CandidateTransformError("手工采纳/撤回必须显式 confirmed=True", code="CONFIRMATION_REQUIRED")
         if decision not in ("ADOPT", "REJECT", "REVOKE"):
             raise CandidateTransformError("decision must be ADOPT, REJECT or REVOKE", code="INVALID_ADOPTION_DECISION")
         if not isinstance(slot, str) or not (1 <= len(slot) <= 64) or slot != slot.strip() or any(ord(c) < 32 for c in slot):
@@ -2480,8 +2844,19 @@ class CandidateModelService:
         if expected_adoption_seq is not None and (type(expected_adoption_seq) is not int or expected_adoption_seq < 0):
             raise CandidateTransformError("expected_adoption_seq must be int >= 0", code="INVALID_ADOPTION_SEQ")
 
-        rev = self._resolve_revision_arg(project_id, model_id, revision=revision, digest_val=expected_digest)
-        self._verify_model_bytes(rev)
+        viewed_rev = None
+        target_rev = None
+        if decision != "REVOKE":
+            viewed_rev = self._resolve_revision_arg(project_id, model_id, revision=revision, digest_val=expected_digest)
+            self._verify_model_bytes(viewed_rev)
+            target_rev = viewed_rev
+        else:
+            if isinstance(model_id, str) and model_id:
+                try:
+                    viewed_rev = self._resolve_revision_arg(project_id, model_id, revision=None)
+                except CandidateTransformError:
+                    viewed_rev = None
+
         with self._write_tx() as db:
             cur_row = db.execute(
                 "SELECT adoption_seq, record_json FROM candidate_adoption_current WHERE project_id=? AND slot=?",
@@ -2490,14 +2865,33 @@ class CandidateModelService:
             if expected_adoption_seq is not None and expected_adoption_seq != cur_seq:
                 raise CandidateConflictError("adoption pointer changed (CAS mismatch)", code="ADOPTION_CONFLICT")
             prev_rec = loads(cur_row[1]) if cur_row is not None else None
+            if prev_rec is not None and not _seal_ok(prev_rec, "decision_digest"):
+                raise CandidateTransformError("current adoption integrity failed", code="META_INTEGRITY")
+
+            extra_fields = {}
+            if decision == "REVOKE":
+                if prev_rec is None or prev_rec.get("decision") != "ADOPT" or not isinstance(prev_rec.get("ref"), dict):
+                    raise CandidateTransformError("槽位当前无生效中的手工采纳可撤回", code="NO_ACTIVE_ADOPTION_TO_REVOKE")
+                target_ref = prev_rec["ref"]
+                if expected_digest.lower() != target_ref.get("digest"):
+                    raise CandidateConflictError(
+                        "REVOKE expected_digest 必须等于当前槽位已采纳版本 digest（拒绝按当前查看版本撤回）",
+                        code="REVOKE_TARGET_MISMATCH", reasons=["REVOKE_TARGET_MISMATCH"],
+                        details={"current_adopted_digest": target_ref.get("digest"), "expected_digest": expected_digest.lower()})
+                target_rev = self._get_revision(project_id, target_ref["id"],
+                                                revision=target_ref.get("revision"), digest_val=target_ref.get("digest"))
+                self._verify_model_bytes(target_rev)
+                extra_fields["revoke_binding"] = "CURRENT_ADOPTED_REF_AND_EXPECTED_DIGEST"
+                extra_fields["requested_context_model_id"] = (viewed_rev["id"] if viewed_rev is not None else str(model_id))
+
             next_seq = cur_seq + 1
             decision_id = "dec-" + uuid.uuid4().hex[:24]
             body = {
                 "scope": "MANUAL_ADOPTION_DECISION", "decision_id": decision_id, "project_id": project_id,
                 "slot": slot, "adoption_seq": next_seq, "previous_adoption_seq": cur_seq,
-                "decision": decision, "ref": _ref(rev), "model_id": rev["model_id"],
-                "artifact_kind": rev["artifact_kind"], "precision": rev.get("precision"),
-                "artifact_digest": rev.get("artifact_digest"), "confirmed_by_user": True,
+                "decision": decision, "ref": _ref(target_rev), "model_id": target_rev["model_id"],
+                "artifact_kind": target_rev["artifact_kind"], "precision": target_rev.get("precision"),
+                "artifact_digest": target_rev.get("artifact_digest"), "confirmed_by_user": True,
                 "expected_digest_verified": True,
                 "previous_ref": prev_rec.get("ref") if prev_rec else None,
                 "note": note, "export_created": False, "trial_implied": False,
@@ -2506,6 +2900,7 @@ class CandidateModelService:
                 "deployment_authorized": False, "scientific_adoption": "HUMAN_CHOICE_RECORDED",
                 "created_at": _now_iso(),
             }
+            body.update(extra_fields)
             rec = _seal(body, "decision_digest")
             db.execute(
                 "INSERT INTO candidate_adoption_decisions(decision_id,project_id,slot,adoption_seq,decision,record_json,decision_digest,created_at) "
@@ -2534,6 +2929,9 @@ class CandidateModelService:
         rev = self._resolve_revision_arg(project_id, model_id, revision=revision, digest_val=expected_digest)
         self._verify_model_bytes(rev)
         src_dir = Path(rev["path"]).resolve()
+        if not self._is_allowed_storage_path(src_dir):
+            raise CandidateTransformError("导出源路径不在批准存储或候选输出根内，拒绝导出",
+                                          code="EXPORT_SOURCE_NOT_APPROVED")
         src_files = _files(src_dir)
         src_artifact = digest(src_files)
         precision = rev.get("precision") or ("ADAPTER" if rev["artifact_kind"] == "ADAPTER"
@@ -2545,11 +2943,12 @@ class CandidateModelService:
             raise CandidateTransformError(f"导出格式须为该版本已验证原生格式 {fmt}，格式转换请使用 transform",
                                           code="EXPORT_FORMAT_UNSUPPORTED")
 
+        exports_root = (self.output_root / project_id / "exports").resolve()
         prior = [e for e in self._exports_for(project_id, rev["id"], rev["revision"])
                  if e.get("format") == fmt and e.get("artifact_digest") == src_artifact]
         for e in prior:
-            p = Path(e["export_path"])
-            if p.is_dir() and _files(p) == src_files:
+            p = Path(e["export_path"]).resolve()
+            if p.is_relative_to(exports_root) and p != exports_root and p.is_dir() and _files(p) == src_files:
                 return {**e, "replayed": True}
 
         export_id = "exp-" + digest({"pid": project_id, "id": rev["id"], "rev": rev["revision"],
@@ -2611,7 +3010,10 @@ class CandidateModelService:
         ex = loads(row[0])
         if not _seal_ok(ex, "receipt_digest"):
             raise CandidateTransformError("export record integrity failed", code="META_INTEGRITY")
+        exports_root = (self.output_root / project_id / "exports").resolve()
         src = Path(ex["export_path"]).resolve()
+        if not src.is_relative_to(exports_root) or src == exports_root:
+            raise CandidateTransformError("export path outside controlled export root", code="EXPORT_PATH_NOT_APPROVED")
         if not src.is_dir() or _files(src) != ex["files"]:
             raise CandidateTransformError("export bytes missing or changed since export", code="EXPORT_BYTES_CHANGED")
         names = {f["path"] for f in ex["files"]}
@@ -2721,11 +3123,15 @@ def create_candidate_router(service: CandidateModelService, *, authorize_project
     """Build a mountable FastAPI router without touching api/__init__.py or service.py.
 
     Coordinator mount snippet:
-        app.include_router(create_candidate_router(candidate_service, authorize_project=store.project))
+        app.include_router(create_candidate_router(candidate_service, authorize_project=lambda pid: ...bool...))
+    ``authorize_project`` is REQUIRED (fail-closed); None is rejected at startup.
     """
     from fastapi import APIRouter, Body, HTTPException, Query
     from fastapi.responses import FileResponse
 
+    if not callable(authorize_project):
+        raise CandidateTransformError("create_candidate_router requires a callable authorize_project (fail-closed)",
+                                      code="PROJECT_AUTHORIZER_REQUIRED")
     router = APIRouter()
     base = prefix.rstrip("/") + "/{project_id}/candidate-models"
 
@@ -2734,13 +3140,12 @@ def create_candidate_router(service: CandidateModelService, *, authorize_project
             _check_project_id(project_id)
         except Exception as exc:
             raise HTTPException(status_code=400, detail={"code": "INVALID_PROJECT_ID", "message": str(exc)}) from exc
-        if authorize_project is not None:
-            try:
-                ok = authorize_project(project_id)
-            except Exception as exc:
-                raise HTTPException(status_code=404, detail={"code": "PROJECT_FORBIDDEN", "message": "unknown project"}) from exc
-            if ok is False:
-                raise HTTPException(status_code=404, detail={"code": "PROJECT_FORBIDDEN", "message": "unknown project"})
+        try:
+            ok = authorize_project(project_id)
+        except Exception as exc:
+            raise HTTPException(status_code=404, detail={"code": "PROJECT_FORBIDDEN", "message": "unknown project"}) from exc
+        if not ok:
+            raise HTTPException(status_code=404, detail={"code": "PROJECT_FORBIDDEN", "message": "unknown project"})
         service._authorize(project_id)
 
     def _run(fn, *args, **kwargs):
@@ -2749,9 +3154,13 @@ def create_candidate_router(service: CandidateModelService, *, authorize_project
         except CandidateTransformError as exc:
             if exc.code in ("DUPLICATE_MODEL_NAME", "ENTITY_NAME_CONFLICT", "REQUEST_KEY_CONFLICT",
                             "REVISION_CONFLICT", "ADOPTION_CONFLICT", "EXPORT_TARGET_CONFLICT",
-                            "IMMUTABLE_TARGET_CONFLICT", "EXPORT_BYTES_CHANGED"):
+                            "IMMUTABLE_TARGET_CONFLICT", "EXPORT_BYTES_CHANGED", "TRANSFORM_RUN_CONFLICT",
+                            "PUBLISH_INTEGRITY_CONFLICT", "REVOKE_TARGET_MISMATCH", "META_INTEGRITY",
+                            "ORPHAN_REVISION_MISSING_META"):
                 status = 409
-            elif exc.code in ("MODEL_REVISION_NOT_FOUND", "EXPORT_NOT_FOUND", "EXPORT_FILE_NOT_ALLOWED", "PROJECT_FORBIDDEN"):
+            elif exc.code == "TRIAL_TIMEOUT":
+                status = 504
+            elif exc.code in ("MODEL_REVISION_NOT_FOUND", "EXPORT_NOT_FOUND", "EXPORT_FILE_NOT_ALLOWED", "PROJECT_FORBIDDEN", "EXPORT_PATH_NOT_APPROVED"):
                 status = 404
             else:
                 status = 400
@@ -2763,6 +3172,9 @@ def create_candidate_router(service: CandidateModelService, *, authorize_project
             raise HTTPException(status_code=404, detail={"code": "NOT_FOUND", "message": str(exc)}) from exc
         except ContractError as exc:
             raise HTTPException(status_code=400, detail={"code": "CONTRACT_ERROR", "message": str(exc)}) from exc
+        except sqlite3.Error as exc:
+            raise HTTPException(status_code=409, detail={"code": "STORAGE_CONFLICT", "message": "storage conflict",
+                                                        "error_type": type(exc).__name__}) from exc
 
     def _check_body(body, allowed, required=()):
         if not isinstance(body, dict):
@@ -2786,6 +3198,14 @@ def create_candidate_router(service: CandidateModelService, *, authorize_project
         return _run(service.execute, body["candidate"], body["transform"],
                     project_id=project_id, expected_revision=body.get("expected_revision"),
                     request_key=body.get("request_key")).to_dict()
+
+    @router.post(base + "/preflight")
+    def post_preflight(project_id: str, body: dict = Body(...)):
+        _guard(project_id)
+        _check_body(body, {"candidate", "transform", "project_id"}, required=("candidate", "transform"))
+        if body.get("project_id") is not None and body["project_id"] != project_id:
+            raise HTTPException(status_code=400, detail={"code": "CROSS_PROJECT_CANDIDATE", "message": "body project_id differs from path"})
+        return _run(service.preflight_transform, project_id, body["candidate"], body["transform"])
 
     @router.get(base + "/transform-runs")
     def get_transform_runs(project_id: str, limit: int = Query(50, ge=1, le=500)):

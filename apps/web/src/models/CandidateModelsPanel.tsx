@@ -23,6 +23,7 @@ import {
   metricNum,
   precisionLabel,
   shortHex,
+  unsupportedPrecisionsSummary,
 } from "./candidateModel.ts";
 import type {
   CandidateDetail,
@@ -31,6 +32,7 @@ import type {
   CandidateOverview,
   CandidateOverviewItem,
   CandidatePrecision,
+  CandidatePreflightReport,
   CandidateTransformKind,
   CandidateTransformRequest,
 } from "./candidateTypes.ts";
@@ -442,8 +444,10 @@ export function CandidateModelsPanel(props: CandidateModelsPanelProps) {
   // retry never collides with an earlier failed run's key. Explicit request_key edits
   // switch to manual override until "新键" is clicked (enables deliberate conflict tests).
   const manualKeyOverrideRef = useRef(false);
+  const [precisionPreflight, setPrecisionPreflight] = useState<CandidatePreflightReport | null>(null);
   function editFormField<T>(setter: (v: T) => void, value: T) {
     setter(value);
+    setPrecisionPreflight(null);
     if (!manualKeyOverrideRef.current) setRequestKey(makeCandidateRequestKey());
   }
   const [filter, setFilter] = useState("");
@@ -618,12 +622,14 @@ export function CandidateModelsPanel(props: CandidateModelsPanelProps) {
         const res = await client.transform(projectId, body, {signal});
         if (signal.aborted) return;
         setLastTransformMeta({replayed: res.replayed, published: Number(res.receipt.model_revisions_published ?? 0)});
-        setNotice({
-          type: res.replayed ? "info" : "success",
-          text: res.replayed
-            ? `幂等重放：request_key=${body.request_key ?? "—"} 返回已存在版本，未新增行（replayed=true）。`
-            : `变换成功：原子发布 ${res.receipt.model_revisions_published ?? 0} 个不可变 ModelRevision；基座未变、未自动采纳。`,
-        });
+        const ps = res.receipt.precision_selection as {omitted_unsupported?: Record<string, unknown>} | undefined;
+        const omitted = ps && ps.omitted_unsupported ? Object.keys(ps.omitted_unsupported) : [];
+        const baseNotice = res.replayed
+          ? `幂等重放：request_key=${body.request_key ?? "—"} 返回已存在版本，未新增行（replayed=true）。`
+          : `变换成功：原子发布 ${res.receipt.model_revisions_published ?? 0} 个不可变 ModelRevision；基座未变、未自动采纳。`;
+        setNotice(omitted.length && !res.replayed
+          ? {type: "info", text: baseNotice + ` 默认精度按服务端支持列表解析为 [${(res.receipt.precisions_effective as string[] | undefined)?.join(", ") ?? ""}]，显式排除不支持项：${omitted.join(", ")}（原因见 precision_selection.omitted_unsupported，未静默降级）。`}
+          : {type: res.replayed ? "info" : "success", text: baseNotice});
         setReloadTick(t => t + 1);
         setSelected({id: res.revision.id, revision: res.revision.revision, digest: res.revision.digest});
       } catch (e: unknown) {
@@ -637,6 +643,20 @@ export function CandidateModelsPanel(props: CandidateModelsPanelProps) {
         }
         throw e;
       }
+    });
+  }
+
+  async function runPreflightAction() {
+    if (inFlightRef.current) return;
+    setActionError(null);
+    setActionErrorCode(null);
+    const body = buildCandidateTransformRequest({
+      projectId, name, transformKind, adapterSourceMode, adapterPath, adapterRefId,
+      parentId, sourceId, precisions, quantPrecision, mergeScale, strictQ4, requestKey, knownRefs,
+    });
+    await runBusy("preflight", async signal => {
+      const res = await client.preflight(projectId, {candidate: body.candidate, transform: body.transform}, {signal});
+      if (!signal.aborted) setPrecisionPreflight(res);
     });
   }
 
@@ -657,14 +677,16 @@ export function CandidateModelsPanel(props: CandidateModelsPanelProps) {
 
   async function runAdoptAction(decision: "ADOPT" | "REVOKE") {
     if (!detail) return;
+    const target = decision === "REVOKE" ? detail.adoption.adopted_ref : detail.ref;
+    if (!target) return;
     await runBusy("adopt", async signal => {
-      await client.adopt(projectId, detail.ref.id, {
-        revision: detail.ref.revision, expected_digest: detail.ref.digest,
+      await client.adopt(projectId, target.id, {
+        revision: target.revision, expected_digest: target.digest,
         slot: slot.trim() || "default", decision, confirmed: true,
         expected_adoption_seq: detail.adoption.adoption_seq, note: adoptNote.trim() || null,
       }, {signal});
       if (signal.aborted) return;
-      setNotice({type: "success", text: decision === "ADOPT" ? "手工采纳决定已按 CAS 记录（仅追加决定账本，未导出、未替换基座）。" : "已撤回该槽位当前采纳决定。"});
+      setNotice({type: "success", text: decision === "ADOPT" ? "手工采纳决定已按 CAS 记录（仅追加决定账本，未导出、未替换基座）。" : "已按当前槽位 adopted_ref（非查看版本）绑定撤回采纳决定。"});
       setReloadTick(t => t + 1);
     });
   }
@@ -851,6 +873,35 @@ export function CandidateModelsPanel(props: CandidateModelsPanelProps) {
                 <Button data-testid="candidate-new-request-key" onClick={() => { manualKeyOverrideRef.current = false; setRequestKey(makeCandidateRequestKey()); }}>新键</Button>
               </Space.Compact>
 
+              {(transformKind === "MERGE" || transformKind === "QUANTIZE") && (
+                <>
+                  <Button
+                    data-testid="candidate-preflight-precision-btn" disabled={busy}
+                    loading={busyAction === "preflight"} onClick={() => { void runPreflightAction(); }}
+                  >预检可选精度与支持列表（只读配置，不加载权重）</Button>
+                  {precisionPreflight && (
+                    <Alert
+                      data-testid="precision-preflight-result" showIcon
+                      type={precisionPreflight.ok ? "info" : "warning"}
+                      message={precisionPreflight.ok ? "精度预检结果（服务端策略）" : `预检阻断：${precisionPreflight.error_code ?? "BLOCKED"}`}
+                      description={
+                        <Space direction="vertical" size={4} style={{display: "flex", maxWidth: "100%"}}>
+                          <div>支持精度：<strong data-testid="preflight-supported-precisions">{precisionPreflight.supported_precisions.join(", ") || "—"}</strong></div>
+                          <div>推荐默认：<strong data-testid="preflight-default-precisions">{precisionPreflight.recommended_default_precisions.join(", ") || "—"}</strong></div>
+                          <div style={{fontSize: 12}}>不支持项：<span data-testid="preflight-unsupported-summary">{unsupportedPrecisionsSummary(precisionPreflight.unsupported_precisions)}</span></div>
+                          {precisionPreflight.message && <div style={{fontSize: 12, wordBreak: "break-word"}}>{precisionPreflight.message}</div>}
+                          {transformKind === "MERGE" && precisionPreflight.recommended_default_precisions.length > 0 && (
+                            <Button
+                              size="small" data-testid="preflight-apply-default-btn"
+                              onClick={() => editFormField(setPrecisions, [...precisionPreflight.recommended_default_precisions])}
+                            >采用推荐默认精度 ({precisionPreflight.recommended_default_precisions.join("+")})</Button>
+                          )}
+                        </Space>
+                      }
+                    />
+                  )}
+                </>
+              )}
               <Button
                 type="primary" block data-testid="candidate-submit-transform"
                 disabled={busy || !name.trim() || precisions.length === 0 && transformKind === "MERGE"}

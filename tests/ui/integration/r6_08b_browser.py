@@ -46,7 +46,6 @@ from xmodel_ext.contracts import canonical, digest
 from xmodel_ext.api import create_app
 from xmodel_ext.models.registry.candidates import CandidateModelService, create_candidate_router
 from xmodel_ext.models.registry import ModelImportRegistry
-from xmodel_ext.workflow.selection import run_candidate_transform
 from xmodel_ext.workflow.service import ApplicationService
 
 WORDS = [
@@ -516,6 +515,15 @@ def _run_width_journey(browser, base_url, w, meta_by_project, other_pid, cand_se
         page.get_by_test_id("candidate-new-request-key").click()
         overflow("q4_degradation_error")
 
+        # 4b. Real preflight UI button -> server metadata-only preflight endpoint lists supported/default precisions.
+        page.get_by_test_id("candidate-preflight-precision-btn").click()
+        expect(page.get_by_test_id("precision-preflight-result")).to_be_visible(timeout=30000)
+        expect(page.get_by_test_id("preflight-supported-precisions")).to_contain_text("FP16, Q8, Q4")
+        expect(page.get_by_test_id("preflight-default-precisions")).to_contain_text("FP16, Q8, Q4")
+        C(f"{prefix}preflight_ui_lists_supported_default_precisions", True,
+          page.get_by_test_id("preflight-supported-precisions").inner_text())
+        overflow("preflight_result")
+
         # 5. Successful MERGE deriving FP16 + Q8 + Q4 — double click must issue exactly ONE POST.
         posts_before = len(transform_posts)
         page.get_by_test_id("candidate-submit-transform").dblclick()
@@ -625,6 +633,40 @@ def _run_width_journey(browser, base_url, w, meta_by_project, other_pid, cand_se
         expect(page.get_by_test_id("candidate-export-count")).to_have_text("1")
         C(f"{prefix}repeat_export_idempotent_ui", True)
         overflow("after_lifecycle")
+
+        # 6d. REVOKE while VIEWING a different revision (FP16) must bind current adopted (Q4), never the viewed FP16.
+        fp16_item_loc = page.locator('[data-testid="candidate-item"]').filter(has_text="FP16 合并").first
+        fp16_item_loc.locator("button").first.click()
+        expect(page.get_by_test_id("candidate-detail-precision")).to_contain_text("FP16", timeout=60000)
+        expect(page.get_by_test_id("candidate-adopted-digest")).to_have_text(q4_meta["digest"])
+        C(f"{prefix}viewing_fp16_shows_slot_adopted_q4_digest", True)
+        _check_checkbox(page.get_by_test_id("candidate-adopt-confirm"))
+        expect(page.get_by_test_id("candidate-revoke-btn")).to_be_enabled()
+        page.get_by_test_id("candidate-revoke-btn").click()
+        expect(page.get_by_test_id("candidate-adopted-digest")).to_have_text("NONE", timeout=60000)
+        expect(page.get_by_test_id("candidate-adoption-seq")).to_have_text("2")
+        # Verify exact persisted REVOKE decision ref via detail API for viewed FP16 with slot=browser-slot.
+        items_now_for_fp = page.request.get(ov_base).json()["items"]
+        fp16_meta_now = next(it for it in items_now_for_fp if it["precision"] == "FP16")
+        det_fp = page.request.get(
+            f"{ov_base}/{encodeURIComponent_py(fp16_meta_now['id'])}?revision={fp16_meta_now['revision']}&digest={fp16_meta_now['digest']}&slot=browser-slot"
+        ).json()
+        hist = det_fp["adoption"]["history"]
+        last_dec = hist[-1]
+        C(f"{prefix}revoke_decision_binds_adopted_q4_not_viewed_fp16",
+          last_dec["decision"] == "REVOKE" and last_dec["ref"]["digest"] == q4_meta["digest"]
+          and last_dec["ref"]["digest"] != fp16_meta_now["digest"] and det_fp["adoption"]["adopted_ref"] is None,
+          f"revoke_ref={last_dec['ref']['digest'][:12]} viewed_fp16={fp16_meta_now['digest'][:12]}")
+
+        # Re-adopt Q4 so subsequent refresh assertions verify stable persisted state.
+        q4_item_loc3 = page.locator('[data-testid="candidate-item"]').filter(has_text="Q4 (GGUF Q4_0)").first
+        q4_item_loc3.locator("button").first.click()
+        expect(page.get_by_test_id("candidate-detail-precision")).to_contain_text("Q4", timeout=60000)
+        _check_checkbox(page.get_by_test_id("candidate-adopt-confirm"))
+        page.get_by_test_id("candidate-adopt-btn").click()
+        expect(page.get_by_test_id("candidate-adopted-digest")).to_have_text(q4_meta["digest"], timeout=60000)
+        expect(page.get_by_test_id("candidate-adoption-seq")).to_have_text("3")
+        C(f"{prefix}readopt_after_revoke_cas_seq_3", True)
 
         # 7. Duplicate name via REGISTER_ADAPTER using the existing adapter's model_id.
         adapter_item = next(it for it in items if it["artifact_kind"] == "ADAPTER")

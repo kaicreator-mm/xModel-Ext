@@ -7,6 +7,7 @@
 import {
   parseCandidateDetail,
   parseCandidateOverview,
+  parseCandidatePreflightReport,
   parseCandidateTransformResponse,
   parseRunItem,
 } from "./candidateModel.ts";
@@ -121,6 +122,11 @@ export function createCandidateModelsHttpClient(
         throw new Error("transform-runs response must contain items array");
       }
       return ((raw as {items: unknown[]}).items).map((r, i) => parseRunItem(r, `items[${i}]`));
+    },
+
+    async preflight(projectId, body, reqOpts) {
+      const raw = await request(basePath(projectId) + "/preflight", {method: "POST", body, signal: reqOpts?.signal});
+      return parseCandidatePreflightReport(raw, projectId);
     },
 
     trial(projectId, modelId, body, reqOpts) {

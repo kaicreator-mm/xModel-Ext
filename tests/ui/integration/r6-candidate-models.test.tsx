@@ -28,7 +28,9 @@ import {
   failureViewFromReceipt,
   parseCandidateDetail,
   parseCandidateOverview,
+  parseCandidatePreflightReport,
   parseCandidateTransformResponse,
+  unsupportedPrecisionsSummary,
 } from "../../../apps/web/src/models/index.ts";
 import {collectAllLinks, parseLinkStatus} from "../../../apps/web/src/models/model.ts";
 import {isSafeInternalHref} from "../../../apps/web/src/models/route.ts";
@@ -260,7 +262,7 @@ test("CandidateDetailSections renders separation controls with exact disabled/en
 test("CandidateModelsPanel initial render mounts formal AntD shell without running effects", () => {
   const never = () => new Promise<never>(() => {});
   const stubClient: CandidateModelsClient = {
-    overview: never as any, detail: never as any, transform: never as any,
+    overview: never as any, detail: never as any, transform: never as any, preflight: never as any,
     transformRuns: never as any, trial: never as any, adopt: never as any, exportCandidate: never as any,
   };
   const html = renderToStaticMarkup(React.createElement(CandidateModelsPanel, {
@@ -272,7 +274,42 @@ test("CandidateModelsPanel initial render mounts formal AntD shell without runni
   assert.ok(html.includes('data-testid="candidate-form-name"'));
   assert.ok(html.includes('value="cand-initial"'));
   assert.ok(html.includes('data-testid="candidate-submit-transform"'));
+  assert.ok(html.includes('data-testid="candidate-preflight-precision-btn"'));
   assert.ok(html.includes("mobile_usable=false"));
+});
+
+test("real preflight fixtures parse strictly and surface supported alternatives on PRECISION_UNSUPPORTED", () => {
+  const pid = fx.overview.project_id as string;
+  const pq = parseCandidatePreflightReport(fx.preflightQwen3, pid);
+  assert.equal(pq.ok, true);
+  assert.deepEqual(pq.supported_precisions, ["FP16", "Q8", "Q4"]);
+
+  const pl = parseCandidatePreflightReport(fx.preflightNonQwen3, pid);
+  assert.deepEqual(pl.supported_precisions, ["FP16", "Q4"]);
+  assert.deepEqual(pl.recommended_default_precisions, ["FP16", "Q4"]);
+  assert.ok(unsupportedPrecisionsSummary(pl.unsupported_precisions).includes("Q8(Q8_ARCH_UNSUPPORTED)"));
+
+  const forged = cloneJson(fx.preflightQwen3);
+  forged.weights_loaded = true;
+  assert.throws(() => parseCandidatePreflightReport(forged), CandidateParseError);
+  const forged2 = cloneJson(fx.preflightQwen3);
+  forged2.staging_written = true;
+  assert.throws(() => parseCandidatePreflightReport(forged2), CandidateParseError);
+  assert.throws(() => parseCandidatePreflightReport(cloneJson(fx.preflightQwen3), {projectId: "other"}), CandidateParseError);
+
+  const pfBlock = fx.preflightNonQwen3ExplicitQ8;
+  assert.equal(pfBlock.ok, false);
+  const fv = failureViewFromReceipt({
+    status: "FAILED", error_code: "PRECISION_UNSUPPORTED", message: pfBlock.message,
+    base_unchanged: true, model_revisions_published: 0,
+    details: {
+      supported_precisions: pfBlock.supported_precisions,
+      recommended_default_precisions: pfBlock.recommended_default_precisions,
+      unsupported_precisions: pfBlock.unsupported_precisions,
+    },
+  }, "PRECISION_UNSUPPORTED", pfBlock.message);
+  assert.ok(fv.metricLines.some(l => l.includes("可选精度: FP16, Q4") && l.includes("推荐默认: FP16, Q4")));
+  assert.ok(fv.metricLines.some(l => l.includes("Q8(Q8_ARCH_UNSUPPORTED)")));
 });
 
 test("HTTP client parses real-shaped payloads and structured CandidateApiError (explicit mock fetch test double)", async () => {
@@ -293,6 +330,9 @@ test("HTTP client parses real-shaped payloads and structured CandidateApiError (
       }
       return new Response(JSON.stringify(fx.transformResult), {status: 200, headers: {"Content-Type": "application/json"}});
     }
+    if (u.endsWith("/preflight") && method === "POST") {
+      return new Response(JSON.stringify(fx.preflightQwen3), {status: 200, headers: {"Content-Type": "application/json"}});
+    }
     if (u.endsWith("/candidate-models")) {
       return new Response(JSON.stringify(fx.overview), {status: 200, headers: {"Content-Type": "application/json"}});
     }
@@ -302,6 +342,8 @@ test("HTTP client parses real-shaped payloads and structured CandidateApiError (
   const client = createCandidateModelsHttpClient(mockFetcher);
   const ov = await client.overview("web-08b");
   assert.equal(ov.items.length, fx.overview.items.length);
+  const pf = await client.preflight("web-08b", {candidate: {name: "x"}, transform: {kind: "MERGE"}});
+  assert.deepEqual(pf.supported_precisions, ["FP16", "Q8", "Q4"]);
 
   await assert.rejects(
     client.transform("web-08b", {
