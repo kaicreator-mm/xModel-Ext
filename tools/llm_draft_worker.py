@@ -4,6 +4,18 @@ import json
 import sys
 
 
+def parse_generated_proposal(text):
+    if text.lstrip().startswith("["):
+        raise SystemExit("proposal must be an object")
+    start = text.find("{")
+    if start < 0:
+        raise SystemExit("model did not return a JSON object")
+    proposal, _ = json.JSONDecoder().raw_decode(text[start:])
+    if not isinstance(proposal, dict):
+        raise SystemExit("proposal must be an object")
+    return proposal
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", required=True)
@@ -29,12 +41,7 @@ def main():
                                 pad_token_id=tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id)
     generated = output[0][inputs["input_ids"].shape[1]:]
     text = tokenizer.decode(generated, skip_special_tokens=True).strip()
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end <= start:
-        raise SystemExit("model did not return a JSON object")
-    proposal = json.loads(text[start:end + 1])
-    if not isinstance(proposal, dict):
-        raise SystemExit("proposal must be an object")
+    proposal = parse_generated_proposal(text)
     print(json.dumps({"schema": "xmodel.r6.llm-draft-response.v1", "proposal": proposal}, ensure_ascii=False))
 
 
