@@ -53,6 +53,283 @@ def cuda_preflight(peek, *, dtype):
             "runnable": False, "training_authorized": False}
 
 
+# ---------------------------------------------------------------------------
+# R6 07A isolated CUDA / nvidia-smi observation helpers.
+# These build controlled argv lists (shell=False, never string commands) and run
+# torch only inside a short-lived child interpreter. Importing this module or
+# calling these helpers never imports torch into the API process.
+# ---------------------------------------------------------------------------
+
+NVIDIA_SMI_QUERY_FIELDS = ("index", "uuid", "name", "driver_version", "memory.total", "memory.free", "compute_cap")
+
+
+def _valid_tool_reference(tool, label):
+    if not isinstance(tool, str) or re.fullmatch(r"[A-Za-z0-9_./\\:-]+", tool) is None or tool.startswith("-"):
+        raise ValueError("invalid " + label + " reference")
+    return tool
+
+
+def nvidia_smi_query_argv(nvidia_smi="nvidia-smi", *, with_compute_cap=True):
+    """Controlled nvidia-smi query argv (list form, no shell, no free-text flags)."""
+    import re as _re
+    if not isinstance(nvidia_smi, str) or _re.fullmatch(r"[A-Za-z0-9_./\\:-]+", nvidia_smi) is None or nvidia_smi.startswith("-"):
+        raise ValueError("invalid nvidia-smi executable reference")
+    fields = ["index", "uuid", "name", "driver_version", "memory.total", "memory.free"]
+    if with_compute_cap:
+        fields.append("compute_cap")
+    return [nvidia_smi, "--query-gpu=" + ",".join(fields), "--format=csv,noheader,nounits"]
+
+
+def parse_nvidia_smi_csv(text):
+    """Parse controlled nvidia-smi CSV output into typed GPU rows (None, never 0, when unknown).
+
+    nvidia-smi `--format=csv,noheader` emits unquoted comma-separated columns.
+    """
+    import re as _re
+    rows = []
+    if not isinstance(text, str):
+        return rows
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        cells = [cell.strip() for cell in line.split(",")]
+        if len(cells) < 6:
+            continue
+        idx_match = _re.fullmatch(r"\d+", cells[0])
+        index = int(cells[0]) if idx_match else None
+        if index is None:
+            continue
+        uuid = cells[1] if cells[1] and not cells[1].startswith("[") and cells[1].upper() != "N/A" else None
+        name = cells[2] if cells[2] and cells[2].upper() != "N/A" else None
+        driver_version = cells[3] if cells[3] and cells[3].upper() != "N/A" and not cells[3].startswith("[") else None
+
+        def _mib_to_bytes(raw):
+            if _re.fullmatch(r"\d+(?:\.\d+)?", raw):
+                return int(float(raw) * 1024 * 1024)
+            return None
+
+        total_bytes = _mib_to_bytes(cells[4])
+        free_bytes = _mib_to_bytes(cells[5])
+        compute_cap = cells[6] if len(cells) >= 7 else None
+        cap_pair = None
+        if compute_cap:
+            cap_match = _re.fullmatch(r"(\d+)\.(\d+)", compute_cap)
+            if cap_match:
+                cap_pair = [int(cap_match.group(1)), int(cap_match.group(2))]
+            else:
+                compute_cap = None
+        rows.append({
+            "index": index, "uuid": uuid, "name": name, "driver_version": driver_version,
+            "total_memory_bytes": total_bytes, "free_memory_bytes": free_bytes,
+            "compute_capability": compute_cap, "capability": cap_pair,
+        })
+    rows.sort(key=lambda row: row["index"])
+    return rows
+
+
+def parse_nvidia_smi_header(text):
+    """Extract Driver Version and max CUDA Version from the plain nvidia-smi banner."""
+    import re as _re
+    driver_version = None
+    cuda_version = None
+    if isinstance(text, str):
+        m = _re.search(r"Driver Version:\s*([0-9A-Za-z.\-]+)", text)
+        if m:
+            driver_version = m.group(1)
+        c = _re.search(r"CUDA Version:\s*([0-9.]+)", text)
+        if c:
+            cuda_version = c.group(1)
+    return {"driver_version": driver_version, "cuda_version": cuda_version}
+
+
+def _cuda_child_collect(config):
+    """Runs inside the short child process only; never called in the API process."""
+    import importlib
+    import json
+    import subprocess
+    import sys
+
+    nvidia_smi_argv = list(config["nvidia_smi_header_argv"])
+    smi_available = False
+    header = {"driver_version": None, "cuda_version": None}
+    smi_rows = []
+    try:
+        proc = subprocess.run(nvidia_smi_argv, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=6)
+        if proc.returncode == 0:
+            smi_available = True
+            header = parse_nvidia_smi_header(proc.stdout.decode("utf-8", errors="replace"))
+    except Exception:
+        smi_available = False
+    query_argv = list(config["nvidia_smi_query_cap_argv"])
+    try:
+        q = subprocess.run(query_argv, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=6)
+        if q.returncode != 0:
+            q = subprocess.run(list(config["nvidia_smi_query_plain_argv"]), shell=False,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=6)
+        if q.returncode == 0:
+            smi_available = True
+            smi_rows = parse_nvidia_smi_csv(q.stdout.decode("utf-8", errors="replace"))
+    except Exception:
+        pass
+
+    torch_installed = False
+    torch_version = None
+    torch_cuda_version = None
+    torch_cuda_available = False
+    torch_devices = []
+    torch_error = None
+    try:
+        torch_mod = importlib.import_module("torch")
+        torch_installed = True
+        torch_version = getattr(torch_mod, "__version__", None)
+        torch_cuda_version = getattr(getattr(torch_mod, "version", None), "cuda", None)
+        torch_cuda_available = bool(torch_mod.cuda.is_available())
+        if torch_cuda_available:
+            count = int(torch_mod.cuda.device_count())
+            for i in range(count):
+                props = torch_mod.cuda.get_device_properties(i)
+                free_b = None
+                try:
+                    free_b = int(torch_mod.cuda.mem_get_info(i)[0])
+                except Exception:
+                    free_b = None
+                torch_devices.append({
+                    "index": i, "name": getattr(props, "name", None),
+                    "capability": [int(props.major), int(props.minor)],
+                    "total_memory_bytes": int(props.total_memory), "torch_free_memory_bytes": free_b,
+                })
+    except Exception as exc:
+        torch_error = type(exc).__name__
+        torch_cuda_available = False
+
+    by_index = {}
+    for row in smi_rows:
+        entry = dict(by_index.get(row["index"], {}))
+        entry.update({"index": row["index"], "uuid": row["uuid"], "name": row["name"] or entry.get("name"),
+                      "driver_version": row["driver_version"],
+                      "total_memory_bytes": row["total_memory_bytes"] if row["total_memory_bytes"] is not None else entry.get("total_memory_bytes"),
+                      "free_memory_bytes": row["free_memory_bytes"],
+                      "capability": entry.get("capability") or row["capability"],
+                      "compute_capability": row["compute_capability"]})
+        by_index[row["index"]] = entry
+    for row in torch_devices:
+        entry = dict(by_index.get(row["index"], {}))
+        entry.update({"index": row["index"], "name": entry.get("name") or row["name"],
+                      "capability": row["capability"],
+                      "total_memory_bytes": entry.get("total_memory_bytes") or row["total_memory_bytes"],
+                      "torch_free_memory_bytes": row["torch_free_memory_bytes"]})
+        entry.setdefault("uuid", None)
+        entry.setdefault("free_memory_bytes", row["torch_free_memory_bytes"])
+        entry.setdefault("driver_version", header.get("driver_version"))
+        by_index[row["index"]] = entry
+
+    devices = [by_index[k] for k in sorted(by_index)]
+    return {
+        "nvidia_smi_available": smi_available,
+        "driver_version": header.get("driver_version") or (devices[0]["driver_version"] if devices else None),
+        "cuda_driver_version": header.get("cuda_version"),
+        "torch_installed": torch_installed, "torch_version": torch_version,
+        "cuda_version": torch_cuda_version, "torch_cuda_available": bool(torch_cuda_available),
+        "cuda_available": bool(torch_cuda_available), "device_count": len(devices),
+        "devices": devices, "torch_error": torch_error,
+        "python_version": sys.version.split()[0],
+    }
+
+
+def build_cuda_probe_script(nvidia_smi="nvidia-smi"):
+    """Self-contained short-child script string for CUDA observation via stdin."""
+    import inspect
+    config = {
+        "nvidia_smi_header_argv": [nvidia_smi_query_argv(nvidia_smi)[0]],
+        "nvidia_smi_query_cap_argv": nvidia_smi_query_argv(nvidia_smi, with_compute_cap=True),
+        "nvidia_smi_query_plain_argv": nvidia_smi_query_argv(nvidia_smi, with_compute_cap=False),
+    }
+    parts = [
+        "import json, subprocess, sys\n",
+        inspect.getsource(nvidia_smi_query_argv),
+        inspect.getsource(parse_nvidia_smi_csv),
+        inspect.getsource(parse_nvidia_smi_header),
+        inspect.getsource(_cuda_child_collect),
+        "\n_CONFIG = json.loads(" + repr(json.dumps(config, ensure_ascii=False, allow_nan=False)) + ")\n",
+        "_RESULT = _cuda_child_collect(_CONFIG)\n",
+        "sys.stdout.write(json.dumps(_RESULT, ensure_ascii=False, allow_nan=False))\n",
+    ]
+    return "".join(parts)
+
+
+def observe_cuda_subprocess(*, python_executable=None, timeout=20.0, runner=None, nvidia_smi="nvidia-smi"):
+    """Observe CUDA in a short isolated subprocess; API process never imports torch.
+
+    runner (optional) follows (argv, *, input, timeout) -> CompletedProcess-like and
+    defaults to subprocess.run with shell=False. Observation is never admission.
+    """
+    import subprocess
+    import sys
+    exe = python_executable if python_executable is not None else sys.executable
+    if not isinstance(exe, str) or re.fullmatch(r"[A-Za-z0-9_./\\:+][A-Za-z0-9_ ./\\:+-]{0,4094}", exe) is None or " -" in exe:
+        raise ValueError("invalid local python executable reference")
+    nvidia_smi = _valid_tool_reference(nvidia_smi, "nvidia-smi executable")
+    timeout_value = float(timeout)
+    if not isfinite(timeout_value) or timeout_value <= 0:
+        raise ValueError("timeout must be a positive finite number")
+    argv = [exe, "-I", "-"]
+    script = build_cuda_probe_script(nvidia_smi).encode("utf-8")
+    started = time.monotonic()
+    returncode, timed_out, stderr_tail, parsed = None, False, None, None
+    try:
+        if runner is None:
+            proc = subprocess.run(argv, input=script, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  timeout=timeout_value, shell=False, check=False)
+        else:
+            proc = runner(list(argv), input=script, timeout=timeout_value)
+        returncode = proc.get("returncode") if isinstance(proc, dict) else proc.returncode
+        out = (proc.get("stdout") if isinstance(proc, dict) else proc.stdout) or b""
+        err = (proc.get("stderr") if isinstance(proc, dict) else proc.stderr) or b""
+        if isinstance(out, bytes):
+            out_text = out.decode("utf-8", errors="replace")
+        else:
+            out_text = str(out)
+        if isinstance(err, bytes):
+            stderr_tail = err.decode("utf-8", errors="replace")[-300:].replace("\n", " ")
+        elif err:
+            stderr_tail = str(err)[-300:].replace("\n", " ")
+        if returncode == 0:
+            try:
+                candidate = json.loads(out_text)
+                if isinstance(candidate, dict):
+                    parsed = candidate
+            except ValueError:
+                parsed = None
+    except (subprocess.TimeoutExpired, TimeoutError):
+        timed_out = True
+    except Exception as exc:
+        stderr_tail = type(exc).__name__
+    duration_ms = max(0, int(round((time.monotonic() - started) * 1000)))
+    ok = parsed is not None and returncode == 0 and not timed_out
+    payload = dict(parsed) if ok else {}
+    cuda_available = payload.get("cuda_available") if ok and type(payload.get("cuda_available")) is bool else None
+    devices = payload.get("devices") if isinstance(payload.get("devices"), list) else []
+    return {
+        "scope": "CUDA_SUBPROCESS_OBSERVATION", "transport": "local",
+        "cuda_available": cuda_available, "gpu_live_observed": bool(ok and cuda_available),
+        "torch_installed": payload.get("torch_installed"), "torch_version": payload.get("torch_version"),
+        "cuda_version": payload.get("cuda_version"), "nvidia_smi_available": payload.get("nvidia_smi_available"),
+        "driver_version": payload.get("driver_version"), "cuda_driver_version": payload.get("cuda_driver_version"),
+        "device_count": payload.get("device_count", len(devices)), "devices": devices,
+        "state": "READY" if (ok and cuda_available is True) else "HOLD",
+        "runnable": False, "training_authorized": False,
+        "returncode": returncode, "timed_out": timed_out, "duration_ms": duration_ms,
+        "stderr_tail": stderr_tail, "error": None if ok else (payload or {}).get("torch_error"),
+        "raw": payload if ok else None, "argv": list(argv),
+    }
+
+
+def probe_capability_snapshot(ref, registry, **kwargs):
+    """Lazy delegate to workflow.environments (keeps df13_cuda free of import cycles)."""
+    from .environments import probe_environment
+    return probe_environment(ref, registry, **kwargs)
+
+
 def load_base_cuda(student_dir, dtype):
     import torch
     from transformers import AutoModelForCausalLM

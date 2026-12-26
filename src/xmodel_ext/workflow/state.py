@@ -314,6 +314,26 @@ CREATE TRIGGER IF NOT EXISTS objective_revisions_no_update BEFORE UPDATE ON obje
 BEGIN SELECT RAISE(ABORT,'objective revisions are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS objective_revisions_no_delete BEFORE DELETE ON objective_revisions
 BEGIN SELECT RAISE(ABORT,'objective revisions are immutable'); END;
+CREATE TABLE IF NOT EXISTS environment_revisions (
+ project_id TEXT NOT NULL REFERENCES projects(id), id TEXT NOT NULL, revision INTEGER NOT NULL,
+ spec_json TEXT NOT NULL, digest TEXT NOT NULL, created_at REAL NOT NULL,
+ PRIMARY KEY(project_id,id,revision), UNIQUE(project_id,id,digest), CHECK(revision>=1)
+);
+CREATE TABLE IF NOT EXISTS environment_current (
+ project_id TEXT NOT NULL REFERENCES projects(id), id TEXT NOT NULL, revision INTEGER NOT NULL,
+ PRIMARY KEY(project_id,id),
+ FOREIGN KEY(project_id,id,revision) REFERENCES environment_revisions(project_id,id,revision)
+);
+CREATE TABLE IF NOT EXISTS environment_snapshots (
+ project_id TEXT NOT NULL REFERENCES projects(id), id TEXT NOT NULL, digest TEXT NOT NULL,
+ snapshot_json TEXT NOT NULL, sampled_at REAL,
+ PRIMARY KEY(project_id,id,digest)
+);
+CREATE INDEX IF NOT EXISTS environment_revision_order ON environment_revisions(project_id,created_at DESC,id DESC);
+CREATE TRIGGER IF NOT EXISTS environment_revisions_no_update BEFORE UPDATE ON environment_revisions
+BEGIN SELECT RAISE(ABORT,'environment revisions are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS environment_revisions_no_delete BEFORE DELETE ON environment_revisions
+BEGIN SELECT RAISE(ABORT,'environment revisions are immutable'); END;
 CREATE TABLE IF NOT EXISTS plans (
  id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id),
  spec_json TEXT NOT NULL, executable INTEGER NOT NULL CHECK(executable IN (0,1))
@@ -365,12 +385,16 @@ class StateStore:
         if not self.path.is_file() or self.path.stat().st_size==0: return
         with self._db() as source:
             old=source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='projects'").fetchone()
-            upgraded=source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='objective_revisions'").fetchone()
-            if old is None or upgraded is not None: return
-            backup=self.path.with_name(self.path.name+".pre-r6")
-            if backup.exists(): return
-            with closing(sqlite3.connect(backup)) as target:
-                source.backup(target)
+            if old is None: return
+            objective=source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='objective_revisions'").fetchone()
+            environments=source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='environment_revisions'").fetchone()
+            backups=[]
+            if objective is None: backups.append(self.path.with_name(self.path.name+".pre-r6"))
+            if environments is None: backups.append(self.path.with_name(self.path.name+".pre-r6-environments"))
+            for backup in backups:
+                if backup.exists(): continue
+                with closing(sqlite3.connect(backup)) as target:
+                    source.backup(target)
 
     @contextmanager
     def _db(self):
