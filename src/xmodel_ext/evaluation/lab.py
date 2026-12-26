@@ -6,11 +6,11 @@ restricted to DEV_SELECTION aggregate counts, never held-out text or references.
 from collections import Counter
 import hashlib
 import re
-from ..contracts import DIRECTIONS, canonical, digest, loads, record_identity, require
+from ..contracts import DIRECTIONS, ContractError, canonical, digest, loads, record_identity, require
 from ..contracts.identity import NAMESPACES, sha256
 from ..contracts.directional import DirectionSetContract
 from .directional import (_comparable, development_gate, paired_family_intervals,
-                          INCOMPLETE_MARKERS, SEMANTIC_STATUSES)
+                          INCOMPLETE_MARKERS, SEMANTIC_STATUSES, Scored)
 
 FEEDBACK_GAP_KINDS = frozenset({
     "COMPLETION_GAP", "DOMAIN_RULE_GAP", "QUALITY_REGRESSION",
@@ -43,7 +43,7 @@ def _paired_delta_intervals(direction,a,b,bd,cd,dc,ds,rows_a):
                                    confidence=iv_c.get("confidence",0.95))
 
 
-def compare_pair(baseline,candidate,*,baseline_asset,candidate_asset):
+def compare_pair(baseline,candidate,*,baseline_asset,candidate_asset,protocol=None):
     """Matched evaluation only (never a matched training-budget claim).
 
     Adds sentence-mean vs corpus chrF++ divergence, length-cap and semantic
@@ -53,9 +53,27 @@ def compare_pair(baseline,candidate,*,baseline_asset,candidate_asset):
     verified win; only an outer verified-budget comparison (compare_data_arms) may
     rebind its own verified budget result. Row/reference/output text is never emitted.
     Absent reference-coverage keys surface as None (UNKNOWN), never default 0/n.
+
+    Optional 04C ``protocol`` (ProtocolDigest or EvaluationProtocol) additionally
+    binds both scores to that exact protocol_digest and, for ProtocolDigest, to its
+    complete required language direction set and pinned reference manifest.
     """
     _comparable(baseline,candidate)
     a,b=baseline.report,candidate.report
+    if protocol is not None:
+        from .protocol import ProtocolDigest
+        pdg = getattr(protocol,"protocol_digest",None)
+        require(isinstance(pdg,str),"protocol must be a ProtocolDigest or EvaluationProtocol")
+        require(a["protocol_digest"]==pdg and b["protocol_digest"]==pdg,
+                "score protocol differs from pinned protocol")
+        if isinstance(protocol,ProtocolDigest):
+            req_dirs = list(protocol.directions)
+            require(bool(req_dirs) and all(d in a["directions"] and d in b["directions"] for d in req_dirs),
+                    "missing required direction for pinned protocol")
+            pref = protocol.references
+            if pref.get("manifest_digest") is not None:
+                require(a["manifest_digest"]==pref["manifest_digest"],
+                        "reference manifest differs from pinned protocol")
     require(a["model_digest"]!=b["model_digest"],"distinct evaluated models required")
     sizes=[_size(baseline_asset,a["model_digest"]),_size(candidate_asset,b["model_digest"])]
     metrics={}
@@ -326,3 +344,164 @@ def next_candidate_version_request(source,*,base_snapshot_digest,base_snapshot=N
     if direction_contract is not None:
         body["direction_contract_digest"] = direction_contract.contract_digest
     return {**body,"request_digest":digest(body)}
+
+
+def compare_with_protocol(baseline,candidate,protocol,*,baseline_asset=None,candidate_asset=None,
+                          baseline_extra=None,candidate_extra=None,view_refs=None,
+                          selection_policy=None):
+    """Non-raising fixed-protocol paired comparison + SelectionPolicy gate (04C).
+
+    Never raises on protocol/denominator/direction mismatches: returns an explicit
+    ``outcome`` (INCOMPARABLE, MISSING_DIRECTION, PENDING_REVIEW, IMPROVED, ...) and
+    non-promoting ``decision`` (RETAIN_BASELINE / HOLD) with ``None`` (never 0) deltas
+    where comparison is invalid or a metric is unmeasured. Metric recommendations
+    (``RECOMMEND_CANDIDATE``) still carry ``adoption='NOT_DETERMINED'`` and
+    ``auto_promote=False``; use ``protocol.human_adoption_decision`` for a separate
+    explicit human receipt. Never emits reference or hypothesis text.
+    """
+    from .protocol import (EvalMethod, ProtocolDigest, _arm_summaries, _report_of,
+                           compile_protocol, decide_pair_from_summaries, metric_value)
+    from .directional import protocol_comparability
+    if isinstance(protocol,ProtocolDigest):
+        pd=protocol
+    elif isinstance(protocol,EvalMethod) or type(protocol) is dict:
+        pd=compile_protocol(protocol,selection_policy)
+    else:
+        raise ContractError("protocol must be ProtocolDigest or EvalMethod")
+    b_report,c_report=_report_of(baseline),_report_of(candidate)
+    b_dirs,b_doms,b_xdg=_arm_summaries(baseline,pd,baseline_extra)
+    c_dirs,c_doms,c_xdg=_arm_summaries(candidate,pd,candidate_extra)
+
+    audit=protocol_comparability(baseline,candidate,expected_directions=list(pd.directions),protocol=pd)
+    audit=dict(audit)
+    extra_reasons=[]
+    pref=pd.references
+    if pref.get("manifest_digest") is not None and (
+            b_report.get("manifest_digest")!=pref["manifest_digest"]
+            or c_report.get("manifest_digest")!=pref["manifest_digest"]):
+        extra_reasons.append("REFERENCE_SET_MISMATCH")
+    if view_refs is not None and pd.specification.get("views"):
+        from ..data.processing.multilingual import ViewRef
+        supplied={}
+        vlist=list(view_refs.values()) if type(view_refs) is dict else list(view_refs)
+        for v in vlist:
+            v=v if isinstance(v,ViewRef) else ViewRef.from_dict(v)
+            supplied[v.direction]=v
+        for pin in pd.specification["views"]:
+            v=supplied.get(pin["direction"])
+            if v is None or v.digest!=pin["view_digest"] or v.dataset_digest!=pin["dataset_digest"]:
+                extra_reasons.append("REFERENCE_VIEW_MISMATCH")
+    if extra_reasons:
+        audit["reasons"]=sorted(set(audit["reasons"])|set(extra_reasons))
+        audit["arms_matched"]=False
+        audit["comparable"]=False
+
+    decided=decide_pair_from_summaries(pd,audit,c_dirs,b_dirs,c_doms,b_doms)
+    gates=decided["gates"]
+    mnames=[m["name"] for m in pd.metrics]
+
+    dir_out={}
+    for d in sorted(set(b_dirs)|set(c_dirs)|set(pd.directions)):
+        b_sd,c_sd=b_dirs.get(d),c_dirs.get(d)
+        mb={m:metric_value(b_sd,m) for m in mnames}
+        mc={m:metric_value(c_sd,m) for m in mnames}
+        dcomp=bool(audit.get("directions_comparable",{}).get(d,False) and audit["arms_matched"])
+        deltas={m:(mc[m]-mb[m] if dcomp and mc[m] is not None and mb[m] is not None else None)
+                for m in mnames}
+        nb=b_sd.get("n") if isinstance(b_sd,dict) and type(b_sd.get("n")) is int else None
+        nc=c_sd.get("n") if isinstance(c_sd,dict) and type(c_sd.get("n")) is int else None
+        dir_out[d]={
+            "present_baseline":b_sd is not None,"present_candidate":c_sd is not None,
+            "comparable":dcomp,"n":(nc if dcomp and nb==nc else None),
+            "baseline_n":nb,"candidate_n":nc,
+            "baseline_metrics":mb,"candidate_metrics":mc,"deltas":deltas,"delta":deltas,
+            "baseline_chrfpp":mb.get("chrfpp"),"candidate_chrfpp":mc.get("chrfpp"),
+            "delta_chrfpp":deltas.get("chrfpp"),"delta_corpus_chrfpp":deltas.get("chrfpp"),
+            "delta_sentence_chrfpp":deltas.get("chrfpp_sentence_mean"),
+            "baseline_severe_rate":mb.get("severe_rate"),"candidate_severe_rate":mc.get("severe_rate"),
+            "baseline_completion_rate":mb.get("completion_rate"),"candidate_completion_rate":mc.get("completion_rate"),
+            "baseline_semantic_status":(b_sd.get("semantic_status") if isinstance(b_sd,dict) else None),
+            "candidate_semantic_status":(c_sd.get("semantic_status") if isinstance(c_sd,dict) else None),
+            "baseline_complete":(b_sd.get("complete") if isinstance(b_sd,dict) else None),
+            "candidate_complete":(c_sd.get("complete") if isinstance(c_sd,dict) else None),
+            "baseline_missing_reference_count":(b_sd.get("missing_reference_count") if isinstance(b_sd,dict) else None),
+            "candidate_missing_reference_count":(c_sd.get("missing_reference_count") if isinstance(c_sd,dict) else None),
+            "denominator":audit.get("denominators",{}).get(d),
+            "direction_hard_constraints":[
+                r for r in decided["hard_constraints"]["results"]
+                if r["scope_key"]==d or r["scope_key"].startswith(d+"|")],
+        }
+
+    domain_out={}
+    for d in sorted(set(b_doms)|set(c_doms)):
+        bmap,cmap=b_doms.get(d) or {},c_doms.get(d) or {}
+        req_doms=set(pd.domains) if pd.domains!=("*",) else (set(bmap)|set(cmap))
+        domain_out[d]={}
+        for dom in sorted(req_doms):
+            bsd,csd=bmap.get(dom),cmap.get(dom)
+            mb={m:metric_value(bsd,m) for m in mnames}
+            mc={m:metric_value(csd,m) for m in mnames}
+            same_cell=(type(bsd) is dict and type(csd) is dict and type(bsd.get("n")) is int
+                       and bsd["n"]==csd.get("n") and bsd.get("row_ids_digest")==csd.get("row_ids_digest"))
+            dcomp=bool(same_cell and audit["arms_matched"])
+            domain_out[d][dom]={
+                "present_baseline":bsd is not None,"present_candidate":csd is not None,
+                "comparable":dcomp,
+                "baseline_n":(bsd.get("n") if isinstance(bsd,dict) else None),
+                "candidate_n":(csd.get("n") if isinstance(csd,dict) else None),
+                "baseline_metrics":mb,"candidate_metrics":mc,
+                "deltas":{m:(mc[m]-mb[m] if dcomp and mc[m] is not None and mb[m] is not None else None)
+                          for m in mnames},
+                "baseline_semantic_status":(bsd.get("semantic_status") if isinstance(bsd,dict) else None),
+                "candidate_semantic_status":(csd.get("semantic_status") if isinstance(csd,dict) else None),
+            }
+
+    compression={}
+    if baseline_asset is not None and candidate_asset is not None:
+        b_model=b_report.get("model_digest")
+        c_model=c_report.get("model_digest")
+        sizes=[_size(baseline_asset,b_model),_size(candidate_asset,c_model)]
+        for k in sizes[0]:
+            x,y=sizes[0][k],sizes[1][k]
+            compression[k]={"baseline":x,"candidate":y,
+                            "reduction_fraction":1-y/x if x is not None and y is not None else None}
+
+    b_model=b_report.get("model_digest")
+    c_model=c_report.get("model_digest")
+    decision=decided["decision"]
+    body={
+        "schema":"xmodel.r6.fixed-protocol-comparison.v1","scope":"FIXED_PROTOCOL_COMPARISON",
+        "protocol_digest":pd.protocol_digest,"role":pd.role,"namespace":b_report.get("namespace"),
+        "manifest_digest":b_report.get("manifest_digest"),
+        "baseline_score":(record_identity(baseline.receipt) if isinstance(baseline,Scored) else digest(b_report)),
+        "candidate_score":(record_identity(candidate.receipt) if isinstance(candidate,Scored) else digest(c_report)),
+        "baseline_model":b_model,"candidate_model":c_model,
+        "baseline_model_digest":b_model,"candidate_model_digest":c_model,
+        "comparable":bool(audit["comparable"]),"arms_matched":bool(audit["arms_matched"]),
+        "direction_coverage_complete":bool(gates["direction_coverage_complete"]),
+        "domain_coverage_complete":bool(gates["domain_coverage_complete"]),
+        "reference_complete":bool(gates["reference_complete"]),
+        "semantic_review_complete":bool(gates["semantic_review_complete"]),
+        "protocols_observed":audit.get("protocols",[]),
+        "missing_directions":audit.get("missing_directions",[]),
+        "outcome":decided["outcome"],"decision":decision,
+        "gate":{"passed":bool(decided["gate_passed"]),"reasons":decided["reasons"]},
+        "policy_gates":gates,"hard_constraints":decided["hard_constraints"],
+        "ranking":decided["ranking"],"fallback":pd.fallback,
+        "fallback_applied":decision!="RECOMMEND_CANDIDATE",
+        "reasons":decided["reasons"],
+        "directions":dir_out,"domain_comparisons":domain_out,"compression":compression,
+        "recommended_model_digest":(c_model if decision=="RECOMMEND_CANDIDATE" else None),
+        "retained_model_digest":(b_model if decision!="RECOMMEND_CANDIDATE" else None),
+        "adoption":"NOT_DETERMINED","scientific_adoption":"NOT_DETERMINED",
+        "auto_promote":False,"auto_adopt":False,"model_replaced":False,
+        "human_adoption_required":True,"requires_user_confirmation":True,
+        "training_authorized":False,"deployment_authorized":False,
+        "includes_reference_text":False,"includes_output_text":False,
+        "external_metrics_digest":digest({"baseline":b_xdg,"candidate":c_xdg}),
+        "authenticity":"DECLARED_NOT_AUTHENTICATED",
+    }
+    return {**body,"comparison_digest":digest(body)}
+
+
+compare_protocol_pair = compare_with_protocol

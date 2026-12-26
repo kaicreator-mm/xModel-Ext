@@ -336,8 +336,89 @@ def protocol_for(role, specification):
     return EvaluationProtocol(digest({"role": role, "specification": specification}), role)
 
 
+def _slice_summary(metric, char, group, by_id, severe_labels, flags_by_id):
+    """Aggregate summary for a domain slice with the same metric key names as directions."""
+    strict, targets = [], []
+    statuses, flags = Counter(), Counter()
+    severe = disputed = adjudicated = complete = length_cap = 0
+    latency, tokens, peaks = [], [], []
+    for r in group:
+        o = by_id.get(r["id"], {"id": r["id"], "text": "", "status": "MISSING"})
+        valid = o["status"] in COMPLETE and bool(o["text"].strip())
+        complete += int(valid)
+        statuses[o["status"] if valid or o["status"] not in COMPLETE else "EMPTY"] += 1
+        length_cap += int(o["status"] == "LENGTH")
+        label = severe_labels.get(r["id"], "UNKNOWN")
+        adjudicated += int(label != "UNKNOWN")
+        severe += int(label == "SEVERE")
+        disputed += int(label == "DISPUTED")
+        for name, flag in flags_by_id.get(r["id"], {}).items():
+            flags[name] += int(flag)
+        for k, target in (("latency_ms", latency), ("generated_tokens", tokens),
+                          ("peak_vram_bytes", peaks)):
+            if o.get(k) is not None:
+                target.append(o[k])
+        strict.append(o["text"] if valid else "")
+        targets.append(r["target"])
+    n = len(group)
+    strict_sents = [metric.sentence_score(strict[i], [targets[i]]).score for i in range(n)]
+    return {"n": n, "family_count": len({r["group"] for r in group}),
+            "strict_chrfpp": metric.corpus_score(strict, [targets]).score,
+            "strict_chrf": char.corpus_score(strict, [targets]).score,
+            "strict_chrfpp_sentence_mean": sum(strict_sents) / n if n else None,
+            "complete": complete, "completion_rate": (complete / n if n else None),
+            "length_cap_count": length_cap, "length_cap_rate": (length_cap / n if n else None),
+            "status_counts": dict(statuses), "severe_count": severe,
+            "adjudicated": adjudicated, "reference_count": n, "missing_reference_count": 0,
+            "domain_flags": dict(flags),
+            "row_ids_digest": digest(sorted(r["id"] for r in group)),
+            "resources": {"latency_ms_total": sum(latency) if latency else None, "latency_n": len(latency),
+                          "generated_tokens": sum(tokens) if tokens else None, "tokens_n": len(tokens),
+                          "peak_vram_bytes": max(peaks) if peaks else None, "peak_n": len(peaks)},
+            **_semantic_fields(n, complete, severe, disputed, adjudicated)}
+
+
+def _protocol_metric_values(summary, group, by_id, metric_specs, CHRF_cls):
+    """Compute declared metric_values for one slice; unmeasured metrics stay None."""
+    strict, raw, targets = [], [], []
+    for r in group:
+        o = by_id.get(r["id"], {"id": r["id"], "text": "", "status": "MISSING"})
+        valid = o["status"] in COMPLETE and bool(o["text"].strip())
+        raw.append(o["text"])
+        strict.append(o["text"] if valid else "")
+        targets.append(r["target"])
+    cache = {}
+    mv = {}
+    for m in metric_specs:
+        name, params = m["name"], m.get("params") or {}
+        if name in ("chrfpp", "chrf", "chrfpp_raw", "chrfpp_sentence_mean"):
+            key = (params.get("char_order", 6), params.get("word_order", 2),
+                   params.get("beta", 2.0), params.get("lowercase", False))
+            ch = cache.get(key)
+            if ch is None:
+                ch = CHRF_cls(char_order=key[0], word_order=key[1], beta=key[2], lowercase=key[3])
+                cache[key] = ch
+            if name == "chrfpp" or name == "chrf":
+                v = ch.corpus_score(strict, [targets]).score
+            elif name == "chrfpp_raw":
+                v = ch.corpus_score(raw, [targets]).score
+            else:
+                sents = [ch.sentence_score(strict[i], [targets[i]]).score for i in range(len(group))]
+                v = sum(sents) / len(group)
+            mv[name] = float(v)
+        elif name.startswith("domain_flag_rate:"):
+            rule = name.split(":", 1)[1]
+            flags = summary.get("domain_flags") or {}
+            mv[name] = (float(flags[rule]) / summary["n"]
+                        if rule in flags and summary.get("n") else None)
+        else:
+            from .protocol import metric_value
+            mv[name] = metric_value(summary, name)
+    return mv
+
+
 def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
-          route_digest, controls, severe_labels=None, domain_rules=None,
+          route_digest, controls=None, severe_labels=None, domain_rules=None,
           blind_read=None, family_resamples=1000, family_seed=0,
           direction_contract=None):
     """Score every expected row. Missing/failed outputs count as incomplete.
@@ -353,12 +434,27 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
     produces the unchanged schema-1 report. Supplying an explicit
     DirectionSetContract scopes allowed directions to contract.directions and
     records contract_digest plus explicit missing-direction gaps.
+
+    Passing a 04C ``ProtocolDigest`` as ``protocol`` binds the evaluation protocol:
+    ``controls`` defaults to ``protocol.controls`` and must equal it (no decoding
+    drift), pinned manifest/source/route and direction contract identities are
+    enforced, and the report additionally records per-direction ``metric_values``,
+    ``domain_metrics``, expected/missing directions and domain coverage. Unmeasured
+    metrics (e.g. COMET) are recorded as None, never 0.
     """
     from sacrebleu.metrics import CHRF
+    protocol_binding = None
+    if not isinstance(protocol, EvaluationProtocol):
+        from .protocol import ProtocolDigest
+        if isinstance(protocol, ProtocolDigest):
+            protocol_binding = protocol
+            protocol = protocol.evaluation_protocol
     if direction_contract is not None:
         require(isinstance(direction_contract, DirectionSetContract),
                 "explicit direction set contract (DirectionSetContract) required")
         allowed_directions = direction_contract.directions
+    elif protocol_binding is not None:
+        allowed_directions = protocol_binding.directions
     else:
         allowed_directions = DIRECTIONS
     require(isinstance(manifest, DatasetManifest) and manifest.role in ROLES,
@@ -367,6 +463,27 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
             "protocol role mismatch")
     for x in (source_digest, model_digest, route_digest):
         sha256(x)
+    if protocol_binding is not None:
+        if controls is None:
+            controls = protocol_binding.controls
+        require(type(controls) is dict and digest(controls) == digest(protocol_binding.controls),
+                "decoding controls do not match pinned evaluation protocol")
+        pinned_refs = protocol_binding.references
+        if pinned_refs.get("manifest_digest") is not None:
+            require(manifest.manifest_digest == pinned_refs["manifest_digest"],
+                    "reference manifest differs from pinned evaluation protocol")
+        if pinned_refs.get("source_digest") is not None:
+            require(source_digest == pinned_refs["source_digest"],
+                    "reference source digest differs from pinned evaluation protocol")
+        if pinned_refs.get("route_digest") is not None:
+            require(route_digest == pinned_refs["route_digest"],
+                    "route digest differs from pinned evaluation protocol")
+        if protocol_binding.direction_contract_digest is not None:
+            require(direction_contract is not None
+                    and protocol_binding.direction_contract_digest == direction_contract.contract_digest,
+                    "direction contract differs from pinned evaluation protocol")
+            require(tuple(sorted(direction_contract.directions)) == tuple(protocol_binding.directions),
+                    "direction set differs from pinned evaluation protocol")
     require(type(rows) is list and bool(rows), "empty evaluation")
     require(manifest.manifest_digest == digest({"namespace": manifest.namespace,
             "role": manifest.role, "view": manifest.view, "source": source_digest, "rows": rows}),
@@ -402,6 +519,7 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
     blind_block = _blind_read_block(blind_read, any(v != "UNKNOWN" for v in severe_labels.values()))
     metric = _chrfpp_metric()
     result, details = {}, []
+    flags_by_id = {}
     for direction in sorted({r["direction"] for r in rows}):
         group = [r for r in rows if r["direction"] == direction]
         raw, strict, targets, statuses, flags = [], [], [], Counter(), Counter()
@@ -425,6 +543,7 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
                 require(type(flag) is bool, "domain rules must return boolean flags")
                 row_flags[name] = flag
                 flags[name] += int(flag)
+            flags_by_id[r["id"]] = row_flags
             for k, target in (("latency_ms", latency), ("generated_tokens", tokens),
                               ("peak_vram_bytes", peaks)):
                 if o.get(k) is not None:
@@ -468,6 +587,46 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
               "blind_read":blind_block,
               "adjudication_complete":all(d["adjudication_complete"] for d in result.values()),
               "data_admission":"UNKNOWN","authenticity":"DECLARED_NOT_AUTHENTICATED"}
+    if protocol_binding is not None:
+        pb = protocol_binding
+        specs = pb.specification["metrics"]
+        missing_dirs = sorted(set(pb.directions) - set(result))
+        domain_metrics_out, missing_domains_out, unassigned_out = {}, {}, {}
+        for d in sorted(result):
+            group = [r for r in rows if r["direction"] == d]
+            d_summary = result[d]
+            d_summary["metric_values"] = _protocol_metric_values(
+                d_summary, group, by_id, specs, CHRF)
+            slices = {}
+            for r in group:
+                dv = r.get("domain")
+                dom_label = dv.strip() if isinstance(dv, str) and dv.strip() else "UNSPECIFIED"
+                slices.setdefault(dom_label, []).append(r)
+            char = CHRF(char_order=6, word_order=0, beta=2, lowercase=False)
+            domain_metrics_out[d] = {}
+            for dom in sorted(slices):
+                sg = slices[dom]
+                ds = _slice_summary(metric, char, sg, by_id, severe_labels, flags_by_id)
+                ds["metric_values"] = _protocol_metric_values(ds, sg, by_id, specs, CHRF)
+                domain_metrics_out[d][dom] = ds
+            unassigned_out[d] = domain_metrics_out[d].get("UNSPECIFIED", {}).get("n", 0)
+            if pb.domains == ("*",) and d in result:
+                missing_domains_out[d] = []
+            else:
+                missing_domains_out[d] = sorted(set(pb.domains) - set(domain_metrics_out.get(d, {})))
+        for d in missing_dirs:
+            missing_domains_out[d] = ([] if pb.domains == ("*",) else sorted(pb.domains))
+        domain_cov = (all(not v for v in missing_domains_out.values())
+                      and (pb.domains == ("*",) or all(unassigned_out[d] == 0 for d in pb.directions if d in unassigned_out))
+                      and not missing_dirs)
+        report.update(protocol_schema=pb.specification["schema"],
+                      expected_directions=list(pb.directions),
+                      missing_directions=missing_dirs,
+                      direction_coverage_complete=not missing_dirs,
+                      domain_metrics=domain_metrics_out, required_domains=list(pb.domains),
+                      missing_domains=missing_domains_out,
+                      unassigned_domain_counts=unassigned_out,
+                      domain_coverage_complete=bool(domain_cov))
     if direction_contract is not None:
         missing_dirs = sorted(set(direction_contract.directions) - set(result))
         report.update(direction_contract_digest=direction_contract.contract_digest,
@@ -509,6 +668,178 @@ def _comparable(*scores):
     for s in scores[1:]:
         require({(r["id"],r["group"],r["direction"]) for r in s.report["rows"]} ==
                 {(r["id"],r["group"],r["direction"]) for r in first["rows"]}, "evaluation denominator mismatch")
+
+
+_ARM_MISMATCH_CODES = frozenset({
+    "NAMESPACE_MISMATCH", "ROLE_MISMATCH", "PROTOCOL_MISMATCH", "REFERENCE_SET_MISMATCH",
+    "DECODING_CONTROLS_MISMATCH", "DIRECTION_CONTRACT_MISMATCH", "DIRECTION_SET_MISMATCH",
+    "DENOMINATOR_MISMATCH",
+})
+
+
+def protocol_comparability(*scores, expected_directions=None, protocol=None):
+    """Non-raising fixed-protocol comparability audit for selection (04C).
+
+    Unlike ``_comparable`` (which raises for hard validation failures), this audit
+    returns a structured verdict with explicit reason codes and ``None`` (never 0)
+    for unknown or inconsistent denominators. Even when both arms omit the same
+    required direction, ``direction_coverage_complete`` is False and
+    ``MISSING_REQUIRED_DIRECTION`` is reported so it can never promote a candidate.
+    """
+    empty_dirs = {}
+    if not scores:
+        return {"comparable": False, "arms_matched": False, "direction_coverage_complete": False,
+                "reference_complete": False, "reasons": ["NO_SCORES"], "directions": [],
+                "required_directions": sorted(set(expected_directions or ())),
+                "missing_directions": sorted(set(expected_directions or ())),
+                "missing_directions_by_model": {}, "directions_comparable": {},
+                "denominators": empty_dirs, "protocol_digest": None, "protocols": []}
+
+    reports, labels = [], []
+    invalid = False
+    for i, s in enumerate(scores):
+        if isinstance(s, Scored):
+            reports.append(s.report)
+        elif type(s) is dict and type(s.get("directions")) is dict and type(s.get("rows")) is list:
+            reports.append(s)
+        else:
+            invalid = True
+            break
+        md = reports[-1].get("model_digest")
+        labels.append(md if isinstance(md, str) and md and md not in labels else f"score_{i}")
+    if invalid:
+        return {"comparable": False, "arms_matched": False, "direction_coverage_complete": False,
+                "reference_complete": False, "reasons": ["INVALID_SCORE_RECORD"], "directions": [],
+                "required_directions": sorted(set(expected_directions or ())),
+                "missing_directions": sorted(set(expected_directions or ())),
+                "missing_directions_by_model": {}, "directions_comparable": {},
+                "denominators": empty_dirs, "protocol_digest": None, "protocols": []}
+
+    expected_pd = getattr(protocol, "protocol_digest", None) if protocol is not None else None
+    if expected_directions is None and protocol is not None and hasattr(protocol, "directions"):
+        expected_directions = list(protocol.directions)
+    min_ref = None
+    pinned_dc = None
+    if protocol is not None and hasattr(protocol, "references"):
+        min_ref = protocol.references.get("min_reference_count")
+        pinned_dc = protocol.direction_contract_digest
+
+    reasons = set()
+    if len({r.get("namespace") for r in reports}) != 1 or reports[0].get("namespace") is None:
+        reasons.add("NAMESPACE_MISMATCH")
+    if len({r.get("role") for r in reports}) != 1 or reports[0].get("role") not in ROLES:
+        reasons.add("ROLE_MISMATCH")
+    p_set = {r.get("protocol_digest") for r in reports}
+    if len(p_set) != 1 or (expected_pd is not None and p_set != {expected_pd}):
+        reasons.add("PROTOCOL_MISMATCH")
+    m_set = {r.get("manifest_digest") for r in reports}
+    if len(m_set) != 1:
+        reasons.add("REFERENCE_SET_MISMATCH")
+    c_set = {r.get("controls_digest") for r in reports}
+    if len(c_set) != 1:
+        reasons.add("DECODING_CONTROLS_MISMATCH")
+    dc_set = {r.get("direction_contract_digest") for r in reports}
+    if len(dc_set) != 1 or (pinned_dc is not None and dc_set != {pinned_dc}) or (
+            pinned_dc is None and dc_set != {None}):
+        reasons.add("DIRECTION_CONTRACT_MISMATCH")
+
+    dsets = [set(r["directions"]) for r in reports]
+    common_dirs = sorted(set.intersection(*dsets)) if dsets else []
+    union_dirs = sorted(set.union(*dsets)) if dsets else []
+    if any(ds != dsets[0] for ds in dsets) or not common_dirs:
+        reasons.add("DIRECTION_SET_MISMATCH")
+
+    if expected_directions is not None:
+        req = sorted(set(expected_directions))
+    elif common_dirs:
+        req = list(common_dirs)
+    else:
+        req = []
+    if not req:
+        reasons.add("MISSING_REQUIRED_DIRECTION")
+
+    missing_by_model = {}
+    for lbl, ds in zip(labels, dsets):
+        missing_by_model[lbl] = sorted(set(req) - ds)
+    missing_union = sorted({d for m in missing_by_model.values() for d in m})
+    for lbl, mlist in missing_by_model.items():
+        if mlist:
+            reasons.add("MISSING_REQUIRED_DIRECTION")
+            break
+
+    dirs_comparable, denominators = {}, {}
+    ref_ok_all = True
+    dir_cov = not missing_union and bool(req)
+    min_ref_ok = True
+    for d in union_dirs:
+        present_reports = [r for r in reports if d in r["directions"]]
+        n_vals = [r["directions"][d].get("n") for r in present_reports]
+        n_valid = (len(present_reports) == len(reports) and bool(n_vals)
+                   and all(type(n) is int and n > 0 for n in n_vals))
+        n_eq = bool(n_valid and all(n == n_vals[0] for n in n_vals))
+        row_sets = [sorted((row.get("id"), row.get("group")) for row in r["rows"]
+                           if isinstance(row, dict) and row.get("direction") == d)
+                    for r in present_reports]
+        ids_unique = all(len({x[0] for x in rs}) == len(rs) for rs in row_sets)
+        rows_ok = (len(row_sets) == len(reports) and ids_unique
+                   and all(rs == row_sets[0] for rs in row_sets)
+                   and all(len(rs) == n_vals[0] for rs in row_sets))
+        ref_pairs = [(r["directions"][d].get("reference_count"),
+                      r["directions"][d].get("missing_reference_count")) for r in present_reports]
+        ref_meta_ok = (len(ref_pairs) == len(reports)
+                       and all(rp == ref_pairs[0] for rp in ref_pairs))
+        if not (n_eq and rows_ok and ref_meta_ok):
+            reasons.add("DENOMINATOR_MISMATCH")
+        refs_complete_d = (len(present_reports) == len(reports)
+                           and all(reference_complete(r["directions"][d]) for r in present_reports))
+        if not refs_complete_d and d in req:
+            ref_ok_all = False
+            reasons.add("MISSING_REFERENCE")
+        dc_ok = (d in common_dirs and n_eq and rows_ok and ref_meta_ok
+                 and len(m_set) == 1 and len(p_set) == 1
+                 and (expected_pd is None or p_set == {expected_pd}) and len(c_set) == 1)
+        if d in common_dirs:
+            dirs_comparable[d] = bool(dc_ok)
+        n_show = n_vals[0] if (n_eq and n_valid) else None
+        denominators[d] = {
+            "n": n_show,
+            "n_by_model": {labels[i]: n_vals[i] for i in range(len(n_vals))} if len(n_vals) == len(labels) else None,
+            "reference_count": (ref_pairs[0][0] if ref_meta_ok and ref_pairs else None),
+            "missing_reference_count": (ref_pairs[0][1] if ref_meta_ok and ref_pairs else None),
+            "row_ids_digest": digest(row_sets[0]) if (rows_ok and row_sets) else None,
+            "comparable": bool(dc_ok),
+        }
+    for d in req:
+        if d not in dirs_comparable:
+            dirs_comparable[d] = False
+
+    if min_ref is not None:
+        for d in req:
+            for r in reports:
+                sd = r["directions"].get(d)
+                n = sd.get("n") if type(sd) is dict else None
+                if type(n) is not int or n < min_ref:
+                    min_ref_ok = False
+                    ref_ok_all = False
+                    reasons.add("REFERENCE_COUNT_BELOW_MIN")
+
+    arms_matched = not (reasons & _ARM_MISMATCH_CODES)
+    dir_cov_complete = bool(dir_cov and bool(common_dirs) and all(
+        type(r["directions"].get(d, {}).get("n")) is int and r["directions"][d]["n"] > 0
+        for d in req for r in reports if d in r["directions"]) and all(
+        d in r["directions"] for d in req for r in reports))
+    ref_complete = bool(ref_ok_all and min_ref_ok)
+    comparable = not reasons
+    return {
+        "comparable": comparable, "arms_matched": bool(arms_matched),
+        "direction_coverage_complete": dir_cov_complete, "reference_complete": ref_complete,
+        "reasons": sorted(reasons), "directions": common_dirs,
+        "union_directions": union_dirs, "required_directions": req,
+        "missing_directions": missing_union, "missing_directions_by_model": missing_by_model,
+        "directions_comparable": dirs_comparable, "denominators": denominators,
+        "protocol_digest": (next(iter(p_set)) if len(p_set) == 1 else None),
+        "protocols": sorted(x for x in p_set if isinstance(x, str)),
+    }
 
 
 def teacher_qualification(teacher, baseline, selection, *, min_margin, completion_floor, severe_ceiling):
