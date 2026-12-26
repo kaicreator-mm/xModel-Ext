@@ -1,0 +1,3689 @@
+{
+ "commit_blocked": {
+  "acquisition_policy": "NEVER",
+  "bad_row_count": 1,
+  "bad_rows": [
+   {
+    "file_id": "f74f25c7b1811b459193efe42",
+    "index": 5,
+    "line": 6,
+    "line_number": 6,
+    "name": "clinic.jsonl",
+    "path": "clinic.jsonl",
+    "reason": "invalid JSON: Expecting value: line 1 column 1 (char 0)"
+   }
+  ],
+  "base_revision": null,
+  "commit": null,
+  "data_admission": "BLOCKED",
+  "description": "门诊问答（含 1 条坏行）",
+  "digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+  "distribution": {
+   "bad_rows": 1,
+   "categorical": {
+    "direction": {
+     "zh-my": 5
+    },
+    "role": {
+     "FIT": 5
+    }
+   },
+   "directions": {
+    "zh-my": 5
+   },
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 5
+     },
+     "count": 5,
+     "max": 5,
+     "mean": 3.0,
+     "min": 2
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 5
+     },
+     "count": 5,
+     "max": 18,
+     "mean": 12.4,
+     "min": 7
+    }
+   },
+   "origins": {},
+   "roles": {
+    "FIT": 5
+   },
+   "rows": 6,
+   "skipped_blank_lines": 0,
+   "valid_rows": 5
+  },
+  "distributions": {
+   "bad_rows": 1,
+   "categorical": {
+    "direction": {
+     "zh-my": 5
+    },
+    "role": {
+     "FIT": 5
+    }
+   },
+   "directions": {
+    "zh-my": 5
+   },
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 5
+     },
+     "count": 5,
+     "max": 5,
+     "mean": 3.0,
+     "min": 2
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 5
+     },
+     "count": 5,
+     "max": 18,
+     "mean": 12.4,
+     "min": 7
+    }
+   },
+   "origins": {},
+   "roles": {
+    "FIT": 5
+   },
+   "rows": 6,
+   "skipped_blank_lines": 0,
+   "valid_rows": 5
+  },
+  "download_authorized": false,
+  "field_names": [
+   "direction",
+   "role",
+   "source",
+   "target"
+  ],
+  "fields": [
+   {
+    "name": "direction",
+    "present": 5,
+    "string_values": 5,
+    "types": {
+     "str": 5
+    }
+   },
+   {
+    "name": "role",
+    "present": 5,
+    "string_values": 5,
+    "types": {
+     "str": 5
+    }
+   },
+   {
+    "name": "source",
+    "present": 5,
+    "string_values": 5,
+    "types": {
+     "str": 5
+    }
+   },
+   {
+    "name": "target",
+    "present": 5,
+    "string_values": 5,
+    "types": {
+     "str": 5
+    }
+   }
+  ],
+  "file_count": 1,
+  "files": [
+   {
+    "bad_row_count": 1,
+    "bytes": 574,
+    "dataset_id": "clinic-zh-my-beacb58d3873",
+    "digest": "13c5ede968c32b57ea23a099860474feb68cfc8458843720d5fc49a47c58bc63",
+    "fields": [
+     {
+      "name": "direction",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "role",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "source",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "target",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     }
+    ],
+    "file_id": "f74f25c7b1811b459193efe42",
+    "format": "jsonl",
+    "id": "f74f25c7b1811b459193efe42",
+    "index_bytes": 1032,
+    "index_sha256": "79e12650e19485597328123b471eefb9340136deea990903a3dccb7bb921ac2a",
+    "kind": "file",
+    "name": "clinic.jsonl",
+    "path": "clinic.jsonl",
+    "preview_type": "jsonl",
+    "previewable": true,
+    "project_id": "8945dd3baed54715877dead7b8326758",
+    "revision": 1,
+    "role": "data",
+    "row_count": 6,
+    "rows": 6,
+    "sha256": "5708c0db27e1fdf408ef4928671894a56410b0c87f4b448cb886614c69d8a079",
+    "shard_index": 0,
+    "source": {
+     "kind": "local",
+     "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+     "path": "clinic.jsonl",
+     "revision": null
+    },
+    "valid_rows": 5
+   }
+  ],
+  "formats": [
+   "jsonl"
+  ],
+  "generation_models": {},
+  "id": "clinic-zh-my-beacb58d3873",
+  "kind": "dataset",
+  "license": "CC-BY-4.0",
+  "license_files": [],
+  "license_info": {
+   "files": [],
+   "source": "CALLER_DECLARED",
+   "value": "CC-BY-4.0"
+  },
+  "license_source": "CALLER_DECLARED",
+  "manifest_digest": "0f92a18588e514d21f90f52eb3658aa6542e02d9b4b8f807c253a0c7d2361992",
+  "mapping": {},
+  "metadata": {
+   "generator": "none",
+   "origin": "fixture"
+  },
+  "models": [],
+  "name": "clinic-zh-my",
+  "preview_digest": "f9b5c56879376dcb3fa15c009e04b1f99e6427b023d12eb21b29ac1b7b605d21",
+  "previous_digest": null,
+  "project_id": "8945dd3baed54715877dead7b8326758",
+  "prompt": "翻译以下句子",
+  "prompt_counts": {},
+  "prompt_version": null,
+  "prompts": [],
+  "quality": {
+   "bad_row_count": 1,
+   "bad_row_ratio": 0.166667,
+   "parse_errors": {},
+   "rows": 6,
+   "state": "QUARANTINED",
+   "training_blockers": [
+    "BAD_ROWS_PRESENT"
+   ],
+   "valid_rows": 5
+  },
+  "record_type": "DATASET_REVISION",
+  "ref": {
+   "digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+   "id": "clinic-zh-my-beacb58d3873",
+   "kind": "dataset",
+   "project_id": "8945dd3baed54715877dead7b8326758",
+   "revision": 1
+  },
+  "requested_revision": null,
+  "revision": 1,
+  "role": "FIT",
+  "row_count": 6,
+  "rows": 6,
+  "runnable": false,
+  "schema": "xmodel-ext-dataset-revision-v1",
+  "schema_type": null,
+  "selection": {},
+  "shard_count": 1,
+  "shards": [
+   "clinic.jsonl"
+  ],
+  "skipped_blank_lines": 0,
+  "source": {
+   "kind": "local",
+   "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+   "revision": null
+  },
+  "source_kind": "LOCAL",
+  "source_revision": null,
+  "state": "REGISTERED",
+  "total_bytes": 574,
+  "trainable": false,
+  "training_authorized": false,
+  "training_blockers": [
+   "BAD_ROWS_PRESENT"
+  ],
+  "training_eligible": false,
+  "usable": true,
+  "valid_row_count": 5,
+  "valid_rows": 5
+ },
+ "commit_clean_csv": {
+  "acquisition_policy": "NEVER",
+  "bad_row_count": 0,
+  "bad_rows": [],
+  "base_revision": null,
+  "commit": null,
+  "data_admission": "UNKNOWN",
+  "description": "",
+  "digest": "82841200fec6d4b3e63ed38b01306ba1ac296af14d8d0954a853623d35b19703",
+  "distribution": {
+   "bad_rows": 0,
+   "categorical": {},
+   "directions": {},
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 3
+     },
+     "count": 3,
+     "max": 1,
+     "mean": 1.0,
+     "min": 1
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 3
+     },
+     "count": 3,
+     "max": 1,
+     "mean": 1.0,
+     "min": 1
+    }
+   },
+   "origins": {},
+   "roles": {
+    "UNLABELED": 3
+   },
+   "rows": 3,
+   "skipped_blank_lines": 0,
+   "valid_rows": 3
+  },
+  "distributions": {
+   "bad_rows": 0,
+   "categorical": {},
+   "directions": {},
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 3
+     },
+     "count": 3,
+     "max": 1,
+     "mean": 1.0,
+     "min": 1
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 3
+     },
+     "count": 3,
+     "max": 1,
+     "mean": 1.0,
+     "min": 1
+    }
+   },
+   "origins": {},
+   "roles": {
+    "UNLABELED": 3
+   },
+   "rows": 3,
+   "skipped_blank_lines": 0,
+   "valid_rows": 3
+  },
+  "download_authorized": false,
+  "field_names": [
+   "source",
+   "target"
+  ],
+  "fields": [
+   {
+    "name": "source",
+    "present": 3,
+    "string_values": 3,
+    "types": {
+     "str": 3
+    }
+   },
+   {
+    "name": "target",
+    "present": 3,
+    "string_values": 3,
+    "types": {
+     "str": 3
+    }
+   }
+  ],
+  "file_count": 1,
+  "files": [
+   {
+    "bad_row_count": 0,
+    "bytes": 30,
+    "dataset_id": "notes-csv-4f75aac358bd",
+    "digest": "c8b8552307d693fd9c598b53bf40013afe736e109372a1d1effa142a883876b5",
+    "fields": [
+     {
+      "name": "source",
+      "present": 3,
+      "string_values": 3,
+      "types": {
+       "str": 3
+      }
+     },
+     {
+      "name": "target",
+      "present": 3,
+      "string_values": 3,
+      "types": {
+       "str": 3
+      }
+     }
+    ],
+    "file_id": "f9ffdbafcfac31c019582470d",
+    "format": "csv",
+    "id": "f9ffdbafcfac31c019582470d",
+    "index_bytes": 300,
+    "index_sha256": "d459999a4c6abf265c6ca21ccb9937964ba19afcdc5715a5c01169473354109b",
+    "kind": "file",
+    "name": "notes.csv",
+    "path": "notes.csv",
+    "preview_type": "csv",
+    "previewable": true,
+    "project_id": "8945dd3baed54715877dead7b8326758",
+    "revision": 1,
+    "role": "data",
+    "row_count": 3,
+    "rows": 3,
+    "sha256": "81837df2a7889545a1c27be8b11712ccf32c3926c1ac2084ae514ff0e9e98cff",
+    "shard_index": 0,
+    "source": {
+     "kind": "local",
+     "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\notes.csv",
+     "path": "notes.csv",
+     "revision": null
+    },
+    "valid_rows": 3
+   }
+  ],
+  "formats": [
+   "csv"
+  ],
+  "generation_models": {},
+  "id": "notes-csv-4f75aac358bd",
+  "kind": "dataset",
+  "license": null,
+  "license_files": [],
+  "license_info": {
+   "files": [],
+   "source": null,
+   "value": null
+  },
+  "license_source": null,
+  "manifest_digest": "91f547330fc5d558bf4fdb58b8f0b9507b96a1e4fef498ec161edd249fd179af",
+  "mapping": {},
+  "metadata": {},
+  "models": [],
+  "name": "notes-csv",
+  "preview_digest": "4518c0e803e1d64cd02e04cb2ae6908f62efc8cfa96b89752f5220493d8a5cda",
+  "previous_digest": null,
+  "project_id": "8945dd3baed54715877dead7b8326758",
+  "prompt": null,
+  "prompt_counts": {},
+  "prompt_version": null,
+  "prompts": [],
+  "quality": {
+   "bad_row_count": 0,
+   "bad_row_ratio": 0.0,
+   "parse_errors": {},
+   "rows": 3,
+   "state": "CLEAN_CANDIDATE",
+   "training_blockers": [],
+   "valid_rows": 3
+  },
+  "record_type": "DATASET_REVISION",
+  "ref": {
+   "digest": "82841200fec6d4b3e63ed38b01306ba1ac296af14d8d0954a853623d35b19703",
+   "id": "notes-csv-4f75aac358bd",
+   "kind": "dataset",
+   "project_id": "8945dd3baed54715877dead7b8326758",
+   "revision": 1
+  },
+  "requested_revision": null,
+  "revision": 1,
+  "role": "FIT",
+  "row_count": 3,
+  "rows": 3,
+  "runnable": false,
+  "schema": "xmodel-ext-dataset-revision-v1",
+  "schema_type": null,
+  "selection": {},
+  "shard_count": 1,
+  "shards": [
+   "notes.csv"
+  ],
+  "skipped_blank_lines": 0,
+  "source": {
+   "kind": "local",
+   "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\notes.csv",
+   "revision": null
+  },
+  "source_kind": "LOCAL",
+  "source_revision": null,
+  "state": "REGISTERED",
+  "total_bytes": 30,
+  "trainable": true,
+  "training_authorized": false,
+  "training_blockers": [],
+  "training_eligible": true,
+  "usable": true,
+  "valid_row_count": 3,
+  "valid_rows": 3
+ },
+ "commit_clean_r2": {
+  "acquisition_policy": "NEVER",
+  "bad_row_count": 0,
+  "bad_rows": [],
+  "base_revision": 1,
+  "commit": null,
+  "data_admission": "UNKNOWN",
+  "description": "门诊问答（已修复坏行）",
+  "digest": "612dc09836120af5e4a57e14d3d8834d35b26290049a9246e6d7cc5cbd40fec1",
+  "distribution": {
+   "bad_rows": 0,
+   "categorical": {
+    "direction": {
+     "zh-my": 6
+    },
+    "role": {
+     "FIT": 6
+    }
+   },
+   "directions": {
+    "zh-my": 6
+   },
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 6
+     },
+     "count": 6,
+     "max": 5,
+     "mean": 3.0,
+     "min": 2
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 6
+     },
+     "count": 6,
+     "max": 18,
+     "mean": 13.0,
+     "min": 7
+    }
+   },
+   "origins": {},
+   "roles": {
+    "FIT": 6
+   },
+   "rows": 6,
+   "skipped_blank_lines": 0,
+   "valid_rows": 6
+  },
+  "distributions": {
+   "bad_rows": 0,
+   "categorical": {
+    "direction": {
+     "zh-my": 6
+    },
+    "role": {
+     "FIT": 6
+    }
+   },
+   "directions": {
+    "zh-my": 6
+   },
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 6
+     },
+     "count": 6,
+     "max": 5,
+     "mean": 3.0,
+     "min": 2
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 6
+     },
+     "count": 6,
+     "max": 18,
+     "mean": 13.0,
+     "min": 7
+    }
+   },
+   "origins": {},
+   "roles": {
+    "FIT": 6
+   },
+   "rows": 6,
+   "skipped_blank_lines": 0,
+   "valid_rows": 6
+  },
+  "download_authorized": false,
+  "field_names": [
+   "direction",
+   "role",
+   "source",
+   "target"
+  ],
+  "fields": [
+   {
+    "name": "direction",
+    "present": 6,
+    "string_values": 6,
+    "types": {
+     "str": 6
+    }
+   },
+   {
+    "name": "role",
+    "present": 6,
+    "string_values": 6,
+    "types": {
+     "str": 6
+    }
+   },
+   {
+    "name": "source",
+    "present": 6,
+    "string_values": 6,
+    "types": {
+     "str": 6
+    }
+   },
+   {
+    "name": "target",
+    "present": 6,
+    "string_values": 6,
+    "types": {
+     "str": 6
+    }
+   }
+  ],
+  "file_count": 1,
+  "files": [
+   {
+    "bad_row_count": 0,
+    "bytes": 688,
+    "dataset_id": "clinic-zh-my-beacb58d3873",
+    "digest": "c494367549450f488dc83476817a78f6ae7e97b8b112fa27d90f8d707dbd6147",
+    "fields": [
+     {
+      "name": "direction",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     },
+     {
+      "name": "role",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     },
+     {
+      "name": "source",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     },
+     {
+      "name": "target",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     }
+    ],
+    "file_id": "fd58f802e9b172c7918f45cc9",
+    "format": "jsonl",
+    "id": "fd58f802e9b172c7918f45cc9",
+    "index_bytes": 1072,
+    "index_sha256": "ef2bc94fae638c7d002417bf1a519a9ee1987205b9f0cf0b9575338cd6514bc5",
+    "kind": "file",
+    "name": "clinic.jsonl",
+    "path": "clinic.jsonl",
+    "preview_type": "jsonl",
+    "previewable": true,
+    "project_id": "8945dd3baed54715877dead7b8326758",
+    "revision": 2,
+    "role": "data",
+    "row_count": 6,
+    "rows": 6,
+    "sha256": "dfef9184228a1ea1001e711319f7ef4791b1247a5bd49a7683fe35c77ec0fa8f",
+    "shard_index": 0,
+    "source": {
+     "kind": "local",
+     "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+     "path": "clinic.jsonl",
+     "revision": null
+    },
+    "valid_rows": 6
+   }
+  ],
+  "formats": [
+   "jsonl"
+  ],
+  "generation_models": {},
+  "id": "clinic-zh-my-beacb58d3873",
+  "kind": "dataset",
+  "license": "CC-BY-4.0",
+  "license_files": [],
+  "license_info": {
+   "files": [],
+   "source": "CALLER_DECLARED",
+   "value": "CC-BY-4.0"
+  },
+  "license_source": "CALLER_DECLARED",
+  "manifest_digest": "bcf00dd89bca4fa30ea6b5fa27bd8452bdbf6470c3ca44c0f3e03cff744cb99b",
+  "mapping": {},
+  "metadata": {
+   "generator": "none",
+   "origin": "fixture"
+  },
+  "models": [],
+  "name": "clinic-zh-my",
+  "preview_digest": "a5a8f6116aeacf983ee38b14bf9091a710f1349909746a4bc2a93b3bba51205d",
+  "previous_digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+  "project_id": "8945dd3baed54715877dead7b8326758",
+  "prompt": "翻译以下句子",
+  "prompt_counts": {},
+  "prompt_version": null,
+  "prompts": [],
+  "quality": {
+   "bad_row_count": 0,
+   "bad_row_ratio": 0.0,
+   "parse_errors": {},
+   "rows": 6,
+   "state": "CLEAN_CANDIDATE",
+   "training_blockers": [],
+   "valid_rows": 6
+  },
+  "record_type": "DATASET_REVISION",
+  "ref": {
+   "digest": "612dc09836120af5e4a57e14d3d8834d35b26290049a9246e6d7cc5cbd40fec1",
+   "id": "clinic-zh-my-beacb58d3873",
+   "kind": "dataset",
+   "project_id": "8945dd3baed54715877dead7b8326758",
+   "revision": 2
+  },
+  "requested_revision": null,
+  "revision": 2,
+  "role": "FIT",
+  "row_count": 6,
+  "rows": 6,
+  "runnable": false,
+  "schema": "xmodel-ext-dataset-revision-v1",
+  "schema_type": null,
+  "selection": {},
+  "shard_count": 1,
+  "shards": [
+   "clinic.jsonl"
+  ],
+  "skipped_blank_lines": 0,
+  "source": {
+   "kind": "local",
+   "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+   "revision": null
+  },
+  "source_kind": "LOCAL",
+  "source_revision": null,
+  "state": "REGISTERED",
+  "total_bytes": 688,
+  "trainable": true,
+  "training_authorized": false,
+  "training_blockers": [],
+  "training_eligible": true,
+  "usable": true,
+  "valid_row_count": 6,
+  "valid_rows": 6
+ },
+ "commit_forged_digest": {
+  "body": {
+   "detail": "unknown preview_digest for project"
+  },
+  "status": 400
+ },
+ "dataset_id": "clinic-zh-my-beacb58d3873",
+ "detail_current": {
+  "body": {
+   "acquisition_policy": "NEVER",
+   "bad_row_count": 0,
+   "bad_rows": [],
+   "base_revision": 1,
+   "commit": null,
+   "current_revision": 2,
+   "data_admission": "UNKNOWN",
+   "description": "门诊问答（已修复坏行）",
+   "digest": "612dc09836120af5e4a57e14d3d8834d35b26290049a9246e6d7cc5cbd40fec1",
+   "distribution": {
+    "bad_rows": 0,
+    "categorical": {
+     "direction": {
+      "zh-my": 6
+     },
+     "role": {
+      "FIT": 6
+     }
+    },
+    "directions": {
+     "zh-my": 6
+    },
+    "lengths": {
+     "source": {
+      "buckets": {
+       "256_1023": 0,
+       "64_255": 0,
+       "gte_1024": 0,
+       "lt_64": 6
+      },
+      "count": 6,
+      "max": 5,
+      "mean": 3.0,
+      "min": 2
+     },
+     "target": {
+      "buckets": {
+       "256_1023": 0,
+       "64_255": 0,
+       "gte_1024": 0,
+       "lt_64": 6
+      },
+      "count": 6,
+      "max": 18,
+      "mean": 13.0,
+      "min": 7
+     }
+    },
+    "origins": {},
+    "roles": {
+     "FIT": 6
+    },
+    "rows": 6,
+    "skipped_blank_lines": 0,
+    "valid_rows": 6
+   },
+   "distributions": {
+    "bad_rows": 0,
+    "categorical": {
+     "direction": {
+      "zh-my": 6
+     },
+     "role": {
+      "FIT": 6
+     }
+    },
+    "directions": {
+     "zh-my": 6
+    },
+    "lengths": {
+     "source": {
+      "buckets": {
+       "256_1023": 0,
+       "64_255": 0,
+       "gte_1024": 0,
+       "lt_64": 6
+      },
+      "count": 6,
+      "max": 5,
+      "mean": 3.0,
+      "min": 2
+     },
+     "target": {
+      "buckets": {
+       "256_1023": 0,
+       "64_255": 0,
+       "gte_1024": 0,
+       "lt_64": 6
+      },
+      "count": 6,
+      "max": 18,
+      "mean": 13.0,
+      "min": 7
+     }
+    },
+    "origins": {},
+    "roles": {
+     "FIT": 6
+    },
+    "rows": 6,
+    "skipped_blank_lines": 0,
+    "valid_rows": 6
+   },
+   "download_authorized": false,
+   "field_names": [
+    "direction",
+    "role",
+    "source",
+    "target"
+   ],
+   "fields": [
+    {
+     "name": "direction",
+     "present": 6,
+     "string_values": 6,
+     "types": {
+      "str": 6
+     }
+    },
+    {
+     "name": "role",
+     "present": 6,
+     "string_values": 6,
+     "types": {
+      "str": 6
+     }
+    },
+    {
+     "name": "source",
+     "present": 6,
+     "string_values": 6,
+     "types": {
+      "str": 6
+     }
+    },
+    {
+     "name": "target",
+     "present": 6,
+     "string_values": 6,
+     "types": {
+      "str": 6
+     }
+    }
+   ],
+   "file_count": 1,
+   "files": [
+    {
+     "bad_row_count": 0,
+     "bytes": 688,
+     "dataset_id": "clinic-zh-my-beacb58d3873",
+     "digest": "c494367549450f488dc83476817a78f6ae7e97b8b112fa27d90f8d707dbd6147",
+     "fields": [
+      {
+       "name": "direction",
+       "present": 6,
+       "string_values": 6,
+       "types": {
+        "str": 6
+       }
+      },
+      {
+       "name": "role",
+       "present": 6,
+       "string_values": 6,
+       "types": {
+        "str": 6
+       }
+      },
+      {
+       "name": "source",
+       "present": 6,
+       "string_values": 6,
+       "types": {
+        "str": 6
+       }
+      },
+      {
+       "name": "target",
+       "present": 6,
+       "string_values": 6,
+       "types": {
+        "str": 6
+       }
+      }
+     ],
+     "file_id": "fd58f802e9b172c7918f45cc9",
+     "format": "jsonl",
+     "id": "fd58f802e9b172c7918f45cc9",
+     "index_bytes": 1072,
+     "index_sha256": "ef2bc94fae638c7d002417bf1a519a9ee1987205b9f0cf0b9575338cd6514bc5",
+     "kind": "file",
+     "name": "clinic.jsonl",
+     "path": "clinic.jsonl",
+     "preview_type": "jsonl",
+     "previewable": true,
+     "project_id": "8945dd3baed54715877dead7b8326758",
+     "revision": 2,
+     "role": "data",
+     "row_count": 6,
+     "rows": 6,
+     "sha256": "dfef9184228a1ea1001e711319f7ef4791b1247a5bd49a7683fe35c77ec0fa8f",
+     "shard_index": 0,
+     "source": {
+      "kind": "local",
+      "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+      "path": "clinic.jsonl",
+      "revision": null
+     },
+     "valid_rows": 6
+    }
+   ],
+   "formats": [
+    "jsonl"
+   ],
+   "generation_models": {},
+   "id": "clinic-zh-my-beacb58d3873",
+   "kind": "dataset",
+   "license": "CC-BY-4.0",
+   "license_files": [],
+   "license_info": {
+    "files": [],
+    "source": "CALLER_DECLARED",
+    "value": "CC-BY-4.0"
+   },
+   "license_source": "CALLER_DECLARED",
+   "manifest_digest": "bcf00dd89bca4fa30ea6b5fa27bd8452bdbf6470c3ca44c0f3e03cff744cb99b",
+   "mapping": {},
+   "metadata": {
+    "generator": "none",
+    "origin": "fixture"
+   },
+   "models": [],
+   "name": "clinic-zh-my",
+   "preview_digest": "a5a8f6116aeacf983ee38b14bf9091a710f1349909746a4bc2a93b3bba51205d",
+   "previous_digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+   "project_id": "8945dd3baed54715877dead7b8326758",
+   "prompt": "翻译以下句子",
+   "prompt_counts": {},
+   "prompt_version": null,
+   "prompts": [],
+   "quality": {
+    "bad_row_count": 0,
+    "bad_row_ratio": 0.0,
+    "parse_errors": {},
+    "rows": 6,
+    "state": "CLEAN_CANDIDATE",
+    "training_blockers": [],
+    "valid_rows": 6
+   },
+   "record_type": "DATASET_REVISION",
+   "ref": {
+    "digest": "612dc09836120af5e4a57e14d3d8834d35b26290049a9246e6d7cc5cbd40fec1",
+    "id": "clinic-zh-my-beacb58d3873",
+    "kind": "dataset",
+    "project_id": "8945dd3baed54715877dead7b8326758",
+    "revision": 2
+   },
+   "repair_history": [],
+   "requested_revision": null,
+   "revision": 2,
+   "role": "FIT",
+   "row_count": 6,
+   "rows": 6,
+   "runnable": false,
+   "schema": "xmodel-ext-dataset-revision-v1",
+   "schema_type": null,
+   "scope": "DATASET_REVISION_DETAIL",
+   "selection": {},
+   "shard_count": 1,
+   "shards": [
+    "clinic.jsonl"
+   ],
+   "skipped_blank_lines": 0,
+   "source": {
+    "kind": "local",
+    "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+    "revision": null
+   },
+   "source_kind": "LOCAL",
+   "source_revision": null,
+   "state": "REGISTERED",
+   "total_bytes": 688,
+   "trainable": true,
+   "training_authorized": false,
+   "training_blockers": [],
+   "training_eligible": true,
+   "usable": true,
+   "usage_history": [],
+   "valid_row_count": 6,
+   "valid_rows": 6,
+   "version_count": 2,
+   "versions": [
+    {
+     "base_revision": 1,
+     "created_at": "2026-12-26T21:34:49.215906+00:00",
+     "digest": "612dc09836120af5e4a57e14d3d8834d35b26290049a9246e6d7cc5cbd40fec1",
+     "revision": 2,
+     "row_count": 6,
+     "trainable": true
+    },
+    {
+     "base_revision": null,
+     "created_at": "2026-12-26T21:34:49.124387+00:00",
+     "digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+     "revision": 1,
+     "row_count": 6,
+     "trainable": false
+    }
+   ]
+  },
+  "status": 200
+ },
+ "detail_missing_revision": {
+  "body": {
+   "detail": "record not found"
+  },
+  "status": 404
+ },
+ "detail_r1_pinned": {
+  "body": {
+   "acquisition_policy": "NEVER",
+   "bad_row_count": 1,
+   "bad_rows": [
+    {
+     "file_id": "f74f25c7b1811b459193efe42",
+     "index": 5,
+     "line": 6,
+     "line_number": 6,
+     "name": "clinic.jsonl",
+     "path": "clinic.jsonl",
+     "reason": "invalid JSON: Expecting value: line 1 column 1 (char 0)"
+    }
+   ],
+   "base_revision": null,
+   "commit": null,
+   "current_revision": 2,
+   "data_admission": "BLOCKED",
+   "description": "门诊问答（含 1 条坏行）",
+   "digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+   "distribution": {
+    "bad_rows": 1,
+    "categorical": {
+     "direction": {
+      "zh-my": 5
+     },
+     "role": {
+      "FIT": 5
+     }
+    },
+    "directions": {
+     "zh-my": 5
+    },
+    "lengths": {
+     "source": {
+      "buckets": {
+       "256_1023": 0,
+       "64_255": 0,
+       "gte_1024": 0,
+       "lt_64": 5
+      },
+      "count": 5,
+      "max": 5,
+      "mean": 3.0,
+      "min": 2
+     },
+     "target": {
+      "buckets": {
+       "256_1023": 0,
+       "64_255": 0,
+       "gte_1024": 0,
+       "lt_64": 5
+      },
+      "count": 5,
+      "max": 18,
+      "mean": 12.4,
+      "min": 7
+     }
+    },
+    "origins": {},
+    "roles": {
+     "FIT": 5
+    },
+    "rows": 6,
+    "skipped_blank_lines": 0,
+    "valid_rows": 5
+   },
+   "distributions": {
+    "bad_rows": 1,
+    "categorical": {
+     "direction": {
+      "zh-my": 5
+     },
+     "role": {
+      "FIT": 5
+     }
+    },
+    "directions": {
+     "zh-my": 5
+    },
+    "lengths": {
+     "source": {
+      "buckets": {
+       "256_1023": 0,
+       "64_255": 0,
+       "gte_1024": 0,
+       "lt_64": 5
+      },
+      "count": 5,
+      "max": 5,
+      "mean": 3.0,
+      "min": 2
+     },
+     "target": {
+      "buckets": {
+       "256_1023": 0,
+       "64_255": 0,
+       "gte_1024": 0,
+       "lt_64": 5
+      },
+      "count": 5,
+      "max": 18,
+      "mean": 12.4,
+      "min": 7
+     }
+    },
+    "origins": {},
+    "roles": {
+     "FIT": 5
+    },
+    "rows": 6,
+    "skipped_blank_lines": 0,
+    "valid_rows": 5
+   },
+   "download_authorized": false,
+   "field_names": [
+    "direction",
+    "role",
+    "source",
+    "target"
+   ],
+   "fields": [
+    {
+     "name": "direction",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    },
+    {
+     "name": "role",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    },
+    {
+     "name": "source",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    },
+    {
+     "name": "target",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    }
+   ],
+   "file_count": 1,
+   "files": [
+    {
+     "bad_row_count": 1,
+     "bytes": 574,
+     "dataset_id": "clinic-zh-my-beacb58d3873",
+     "digest": "13c5ede968c32b57ea23a099860474feb68cfc8458843720d5fc49a47c58bc63",
+     "fields": [
+      {
+       "name": "direction",
+       "present": 5,
+       "string_values": 5,
+       "types": {
+        "str": 5
+       }
+      },
+      {
+       "name": "role",
+       "present": 5,
+       "string_values": 5,
+       "types": {
+        "str": 5
+       }
+      },
+      {
+       "name": "source",
+       "present": 5,
+       "string_values": 5,
+       "types": {
+        "str": 5
+       }
+      },
+      {
+       "name": "target",
+       "present": 5,
+       "string_values": 5,
+       "types": {
+        "str": 5
+       }
+      }
+     ],
+     "file_id": "f74f25c7b1811b459193efe42",
+     "format": "jsonl",
+     "id": "f74f25c7b1811b459193efe42",
+     "index_bytes": 1032,
+     "index_sha256": "79e12650e19485597328123b471eefb9340136deea990903a3dccb7bb921ac2a",
+     "kind": "file",
+     "name": "clinic.jsonl",
+     "path": "clinic.jsonl",
+     "preview_type": "jsonl",
+     "previewable": true,
+     "project_id": "8945dd3baed54715877dead7b8326758",
+     "revision": 1,
+     "role": "data",
+     "row_count": 6,
+     "rows": 6,
+     "sha256": "5708c0db27e1fdf408ef4928671894a56410b0c87f4b448cb886614c69d8a079",
+     "shard_index": 0,
+     "source": {
+      "kind": "local",
+      "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+      "path": "clinic.jsonl",
+      "revision": null
+     },
+     "valid_rows": 5
+    }
+   ],
+   "formats": [
+    "jsonl"
+   ],
+   "generation_models": {},
+   "id": "clinic-zh-my-beacb58d3873",
+   "kind": "dataset",
+   "license": "CC-BY-4.0",
+   "license_files": [],
+   "license_info": {
+    "files": [],
+    "source": "CALLER_DECLARED",
+    "value": "CC-BY-4.0"
+   },
+   "license_source": "CALLER_DECLARED",
+   "manifest_digest": "0f92a18588e514d21f90f52eb3658aa6542e02d9b4b8f807c253a0c7d2361992",
+   "mapping": {},
+   "metadata": {
+    "generator": "none",
+    "origin": "fixture"
+   },
+   "models": [],
+   "name": "clinic-zh-my",
+   "preview_digest": "f9b5c56879376dcb3fa15c009e04b1f99e6427b023d12eb21b29ac1b7b605d21",
+   "previous_digest": null,
+   "project_id": "8945dd3baed54715877dead7b8326758",
+   "prompt": "翻译以下句子",
+   "prompt_counts": {},
+   "prompt_version": null,
+   "prompts": [],
+   "quality": {
+    "bad_row_count": 1,
+    "bad_row_ratio": 0.166667,
+    "parse_errors": {},
+    "rows": 6,
+    "state": "QUARANTINED",
+    "training_blockers": [
+     "BAD_ROWS_PRESENT"
+    ],
+    "valid_rows": 5
+   },
+   "record_type": "DATASET_REVISION",
+   "ref": {
+    "digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+    "id": "clinic-zh-my-beacb58d3873",
+    "kind": "dataset",
+    "project_id": "8945dd3baed54715877dead7b8326758",
+    "revision": 1
+   },
+   "repair_history": [
+    {
+     "created_at": "2026-12-26T21:34:49.152808+00:00",
+     "dataset_id": "clinic-zh-my-beacb58d3873",
+     "mapping": {
+      "line": "6"
+     },
+     "metadata": {},
+     "note": "修复第 6 行坏数据后重新登记为 r2",
+     "project_id": "8945dd3baed54715877dead7b8326758",
+     "repair_id": "576427533c751fb6cbc983e262d75509e67023ab24ebc9ab846a4d1c15cb9d1b",
+     "revision": 1,
+     "schema": "xmodel-ext-dataset-repair-v1",
+     "training_authorized": false
+    }
+   ],
+   "requested_revision": null,
+   "revision": 1,
+   "role": "FIT",
+   "row_count": 6,
+   "rows": 6,
+   "runnable": false,
+   "schema": "xmodel-ext-dataset-revision-v1",
+   "schema_type": null,
+   "scope": "DATASET_REVISION_DETAIL",
+   "selection": {},
+   "shard_count": 1,
+   "shards": [
+    "clinic.jsonl"
+   ],
+   "skipped_blank_lines": 0,
+   "source": {
+    "kind": "local",
+    "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+    "revision": null
+   },
+   "source_kind": "LOCAL",
+   "source_revision": null,
+   "state": "REGISTERED",
+   "total_bytes": 574,
+   "trainable": false,
+   "training_authorized": false,
+   "training_blockers": [
+    "BAD_ROWS_PRESENT"
+   ],
+   "training_eligible": false,
+   "usable": true,
+   "usage_history": [
+    {
+     "created_at": "2026-12-26T21:34:49.142234+00:00",
+     "dataset_id": "clinic-zh-my-beacb58d3873",
+     "kind": "ENGINEERING_RUN",
+     "metadata": {},
+     "note": "CPU engineering journey (fixture)",
+     "plan_id": "plan-fixture-1",
+     "project_id": "8945dd3baed54715877dead7b8326758",
+     "ref": null,
+     "revision": 1,
+     "run_id": "run-fixture-1",
+     "schema": "xmodel-ext-dataset-usage-v1",
+     "training_authorized": false,
+     "usage_id": "475a43e8e1527948d3d8fbe3eb9639020b5fa5ab9b25b40709d787d3c6ce006a"
+    }
+   ],
+   "valid_row_count": 5,
+   "valid_rows": 5,
+   "version_count": 2,
+   "versions": [
+    {
+     "base_revision": 1,
+     "created_at": "2026-12-26T21:34:49.215906+00:00",
+     "digest": "612dc09836120af5e4a57e14d3d8834d35b26290049a9246e6d7cc5cbd40fec1",
+     "revision": 2,
+     "row_count": 6,
+     "trainable": true
+    },
+    {
+     "base_revision": null,
+     "created_at": "2026-12-26T21:34:49.124387+00:00",
+     "digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+     "revision": 1,
+     "row_count": 6,
+     "trainable": false
+    }
+   ]
+  },
+  "status": 200
+ },
+ "file_cross_project": {
+  "body": {
+   "detail": "record not found"
+  },
+  "status": 404
+ },
+ "file_id": "f74f25c7b1811b459193efe42",
+ "file_id_r2": "fd58f802e9b172c7918f45cc9",
+ "file_limit_over_max": {
+  "body": {
+   "detail": "invalid preview limit"
+  },
+  "status": 400
+ },
+ "file_path_query_rejected": {
+  "body": {
+   "detail": "file preview accepts IDs, not paths"
+  },
+  "status": 400
+ },
+ "file_r1_offset0_limit2": {
+  "body": {
+   "bad_row_count": 1,
+   "dataset_digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+   "dataset_id": "clinic-zh-my-beacb58d3873",
+   "download_authorized": false,
+   "fields": [
+    {
+     "name": "direction",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    },
+    {
+     "name": "role",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    },
+    {
+     "name": "source",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    },
+    {
+     "name": "target",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    }
+   ],
+   "file": {
+    "bad_row_count": 1,
+    "bytes": 574,
+    "dataset_id": "clinic-zh-my-beacb58d3873",
+    "digest": "13c5ede968c32b57ea23a099860474feb68cfc8458843720d5fc49a47c58bc63",
+    "fields": [
+     {
+      "name": "direction",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "role",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "source",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "target",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     }
+    ],
+    "file_id": "f74f25c7b1811b459193efe42",
+    "format": "jsonl",
+    "id": "f74f25c7b1811b459193efe42",
+    "index_bytes": 1032,
+    "index_sha256": "79e12650e19485597328123b471eefb9340136deea990903a3dccb7bb921ac2a",
+    "kind": "file",
+    "name": "clinic.jsonl",
+    "path": "clinic.jsonl",
+    "preview_type": "jsonl",
+    "previewable": true,
+    "project_id": "8945dd3baed54715877dead7b8326758",
+    "revision": 1,
+    "role": "data",
+    "row_count": 6,
+    "rows": 6,
+    "sha256": "5708c0db27e1fdf408ef4928671894a56410b0c87f4b448cb886614c69d8a079",
+    "shard_index": 0,
+    "source": {
+     "kind": "local",
+     "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+     "path": "clinic.jsonl",
+     "revision": null
+    },
+    "valid_rows": 5
+   },
+   "file_id": "f74f25c7b1811b459193efe42",
+   "file_source": {
+    "kind": "local",
+    "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+    "path": "clinic.jsonl",
+    "revision": null,
+    "sha256": "5708c0db27e1fdf408ef4928671894a56410b0c87f4b448cb886614c69d8a079"
+   },
+   "format": "jsonl",
+   "has_more": true,
+   "id": "clinic-zh-my-beacb58d3873",
+   "items": [
+    {
+     "error": null,
+     "index": 0,
+     "line": 1,
+     "line_number": 1,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "你好",
+      "target": "မဂ်လာပါ"
+     },
+     "valid": true
+    },
+    {
+     "error": null,
+     "index": 1,
+     "line": 2,
+     "line_number": 2,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "谢谢",
+      "target": "ကျေးဇူးတင်ပါတယ်"
+     },
+     "valid": true
+    }
+   ],
+   "limit": 2,
+   "next": 2,
+   "next_offset": 2,
+   "offset": 0,
+   "preview_type": "jsonl",
+   "previewable": true,
+   "project_id": "8945dd3baed54715877dead7b8326758",
+   "records": [
+    {
+     "error": null,
+     "index": 0,
+     "line": 1,
+     "line_number": 1,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "你好",
+      "target": "မဂ်လာပါ"
+     },
+     "valid": true
+    },
+    {
+     "error": null,
+     "index": 1,
+     "line": 2,
+     "line_number": 2,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "谢谢",
+      "target": "ကျေးဇူးတင်ပါတယ်"
+     },
+     "valid": true
+    }
+   ],
+   "returned": 2,
+   "revision": 1,
+   "rows": [
+    {
+     "error": null,
+     "index": 0,
+     "line": 1,
+     "line_number": 1,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "你好",
+      "target": "မဂ်လာပါ"
+     },
+     "valid": true
+    },
+    {
+     "error": null,
+     "index": 1,
+     "line": 2,
+     "line_number": 2,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "谢谢",
+      "target": "ကျေးဇူးတင်ပါတယ်"
+     },
+     "valid": true
+    }
+   ],
+   "scope": "DATASET_FILE_PREVIEW",
+   "source": {
+    "kind": "local",
+    "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+    "revision": null
+   },
+   "total": 6,
+   "total_rows": 6,
+   "training_authorized": false,
+   "training_authorized_note": "preview only; never training admission"
+  },
+  "status": 200
+ },
+ "file_r1_offset4_limit2_last": {
+  "body": {
+   "bad_row_count": 1,
+   "dataset_digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+   "dataset_id": "clinic-zh-my-beacb58d3873",
+   "download_authorized": false,
+   "fields": [
+    {
+     "name": "direction",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    },
+    {
+     "name": "role",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    },
+    {
+     "name": "source",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    },
+    {
+     "name": "target",
+     "present": 5,
+     "string_values": 5,
+     "types": {
+      "str": 5
+     }
+    }
+   ],
+   "file": {
+    "bad_row_count": 1,
+    "bytes": 574,
+    "dataset_id": "clinic-zh-my-beacb58d3873",
+    "digest": "13c5ede968c32b57ea23a099860474feb68cfc8458843720d5fc49a47c58bc63",
+    "fields": [
+     {
+      "name": "direction",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "role",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "source",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "target",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     }
+    ],
+    "file_id": "f74f25c7b1811b459193efe42",
+    "format": "jsonl",
+    "id": "f74f25c7b1811b459193efe42",
+    "index_bytes": 1032,
+    "index_sha256": "79e12650e19485597328123b471eefb9340136deea990903a3dccb7bb921ac2a",
+    "kind": "file",
+    "name": "clinic.jsonl",
+    "path": "clinic.jsonl",
+    "preview_type": "jsonl",
+    "previewable": true,
+    "project_id": "8945dd3baed54715877dead7b8326758",
+    "revision": 1,
+    "role": "data",
+    "row_count": 6,
+    "rows": 6,
+    "sha256": "5708c0db27e1fdf408ef4928671894a56410b0c87f4b448cb886614c69d8a079",
+    "shard_index": 0,
+    "source": {
+     "kind": "local",
+     "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+     "path": "clinic.jsonl",
+     "revision": null
+    },
+    "valid_rows": 5
+   },
+   "file_id": "f74f25c7b1811b459193efe42",
+   "file_source": {
+    "kind": "local",
+    "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+    "path": "clinic.jsonl",
+    "revision": null,
+    "sha256": "5708c0db27e1fdf408ef4928671894a56410b0c87f4b448cb886614c69d8a079"
+   },
+   "format": "jsonl",
+   "has_more": false,
+   "id": "clinic-zh-my-beacb58d3873",
+   "items": [
+    {
+     "error": null,
+     "index": 4,
+     "line": 5,
+     "line_number": 5,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "请坐下",
+      "target": "ထိုင်ပါ"
+     },
+     "valid": true
+    },
+    {
+     "error": "invalid JSON: Expecting value: line 1 column 1 (char 0)",
+     "index": 5,
+     "line": 6,
+     "line_number": 6,
+     "raw": "not-json",
+     "record": null,
+     "valid": false
+    }
+   ],
+   "limit": 2,
+   "next": null,
+   "next_offset": null,
+   "offset": 4,
+   "preview_type": "jsonl",
+   "previewable": true,
+   "project_id": "8945dd3baed54715877dead7b8326758",
+   "records": [
+    {
+     "error": null,
+     "index": 4,
+     "line": 5,
+     "line_number": 5,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "请坐下",
+      "target": "ထိုင်ပါ"
+     },
+     "valid": true
+    },
+    {
+     "error": "invalid JSON: Expecting value: line 1 column 1 (char 0)",
+     "index": 5,
+     "line": 6,
+     "line_number": 6,
+     "raw": "not-json",
+     "record": null,
+     "valid": false
+    }
+   ],
+   "returned": 2,
+   "revision": 1,
+   "rows": [
+    {
+     "error": null,
+     "index": 4,
+     "line": 5,
+     "line_number": 5,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "请坐下",
+      "target": "ထိုင်ပါ"
+     },
+     "valid": true
+    },
+    {
+     "error": "invalid JSON: Expecting value: line 1 column 1 (char 0)",
+     "index": 5,
+     "line": 6,
+     "line_number": 6,
+     "raw": "not-json",
+     "record": null,
+     "valid": false
+    }
+   ],
+   "scope": "DATASET_FILE_PREVIEW",
+   "source": {
+    "kind": "local",
+    "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+    "revision": null
+   },
+   "total": 6,
+   "total_rows": 6,
+   "training_authorized": false,
+   "training_authorized_note": "preview only; never training admission"
+  },
+  "status": 200
+ },
+ "file_r1_unpinned_after_newer_revision": {
+  "body": {
+   "detail": "record not found"
+  },
+  "status": 404
+ },
+ "file_r1_wrong_revision_pin": {
+  "body": {
+   "detail": "record not found"
+  },
+  "status": 404
+ },
+ "file_r2_offset4_limit2_last": {
+  "body": {
+   "bad_row_count": 0,
+   "dataset_digest": "612dc09836120af5e4a57e14d3d8834d35b26290049a9246e6d7cc5cbd40fec1",
+   "dataset_id": "clinic-zh-my-beacb58d3873",
+   "download_authorized": false,
+   "fields": [
+    {
+     "name": "direction",
+     "present": 6,
+     "string_values": 6,
+     "types": {
+      "str": 6
+     }
+    },
+    {
+     "name": "role",
+     "present": 6,
+     "string_values": 6,
+     "types": {
+      "str": 6
+     }
+    },
+    {
+     "name": "source",
+     "present": 6,
+     "string_values": 6,
+     "types": {
+      "str": 6
+     }
+    },
+    {
+     "name": "target",
+     "present": 6,
+     "string_values": 6,
+     "types": {
+      "str": 6
+     }
+    }
+   ],
+   "file": {
+    "bad_row_count": 0,
+    "bytes": 688,
+    "dataset_id": "clinic-zh-my-beacb58d3873",
+    "digest": "c494367549450f488dc83476817a78f6ae7e97b8b112fa27d90f8d707dbd6147",
+    "fields": [
+     {
+      "name": "direction",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     },
+     {
+      "name": "role",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     },
+     {
+      "name": "source",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     },
+     {
+      "name": "target",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     }
+    ],
+    "file_id": "fd58f802e9b172c7918f45cc9",
+    "format": "jsonl",
+    "id": "fd58f802e9b172c7918f45cc9",
+    "index_bytes": 1072,
+    "index_sha256": "ef2bc94fae638c7d002417bf1a519a9ee1987205b9f0cf0b9575338cd6514bc5",
+    "kind": "file",
+    "name": "clinic.jsonl",
+    "path": "clinic.jsonl",
+    "preview_type": "jsonl",
+    "previewable": true,
+    "project_id": "8945dd3baed54715877dead7b8326758",
+    "revision": 2,
+    "role": "data",
+    "row_count": 6,
+    "rows": 6,
+    "sha256": "dfef9184228a1ea1001e711319f7ef4791b1247a5bd49a7683fe35c77ec0fa8f",
+    "shard_index": 0,
+    "source": {
+     "kind": "local",
+     "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+     "path": "clinic.jsonl",
+     "revision": null
+    },
+    "valid_rows": 6
+   },
+   "file_id": "fd58f802e9b172c7918f45cc9",
+   "file_source": {
+    "kind": "local",
+    "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+    "path": "clinic.jsonl",
+    "revision": null,
+    "sha256": "dfef9184228a1ea1001e711319f7ef4791b1247a5bd49a7683fe35c77ec0fa8f"
+   },
+   "format": "jsonl",
+   "has_more": false,
+   "id": "clinic-zh-my-beacb58d3873",
+   "items": [
+    {
+     "error": null,
+     "index": 4,
+     "line": 5,
+     "line_number": 5,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "请坐下",
+      "target": "ထိုင်ပါ"
+     },
+     "valid": true
+    },
+    {
+     "error": null,
+     "index": 5,
+     "line": 6,
+     "line_number": 6,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "请稍等",
+      "target": "နည်းနည်းစောင့်ပါ"
+     },
+     "valid": true
+    }
+   ],
+   "limit": 2,
+   "next": null,
+   "next_offset": null,
+   "offset": 4,
+   "preview_type": "jsonl",
+   "previewable": true,
+   "project_id": "8945dd3baed54715877dead7b8326758",
+   "records": [
+    {
+     "error": null,
+     "index": 4,
+     "line": 5,
+     "line_number": 5,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "请坐下",
+      "target": "ထိုင်ပါ"
+     },
+     "valid": true
+    },
+    {
+     "error": null,
+     "index": 5,
+     "line": 6,
+     "line_number": 6,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "请稍等",
+      "target": "နည်းနည်းစောင့်ပါ"
+     },
+     "valid": true
+    }
+   ],
+   "returned": 2,
+   "revision": 2,
+   "rows": [
+    {
+     "error": null,
+     "index": 4,
+     "line": 5,
+     "line_number": 5,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "请坐下",
+      "target": "ထိုင်ပါ"
+     },
+     "valid": true
+    },
+    {
+     "error": null,
+     "index": 5,
+     "line": 6,
+     "line_number": 6,
+     "record": {
+      "direction": "zh-my",
+      "role": "FIT",
+      "source": "请稍等",
+      "target": "နည်းနည်းစောင့်ပါ"
+     },
+     "valid": true
+    }
+   ],
+   "scope": "DATASET_FILE_PREVIEW",
+   "source": {
+    "kind": "local",
+    "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+    "revision": null
+   },
+   "total": 6,
+   "total_rows": 6,
+   "training_authorized": false,
+   "training_authorized_note": "preview only; never training admission"
+  },
+  "status": 200
+ },
+ "list": {
+  "body": {
+   "items": [
+    {
+     "acquisition_policy": "NEVER",
+     "bad_row_count": 0,
+     "bad_rows": [],
+     "base_revision": null,
+     "commit": null,
+     "data_admission": "UNKNOWN",
+     "description": "",
+     "digest": "82841200fec6d4b3e63ed38b01306ba1ac296af14d8d0954a853623d35b19703",
+     "distribution": {
+      "bad_rows": 0,
+      "categorical": {},
+      "directions": {},
+      "lengths": {
+       "source": {
+        "buckets": {
+         "256_1023": 0,
+         "64_255": 0,
+         "gte_1024": 0,
+         "lt_64": 3
+        },
+        "count": 3,
+        "max": 1,
+        "mean": 1.0,
+        "min": 1
+       },
+       "target": {
+        "buckets": {
+         "256_1023": 0,
+         "64_255": 0,
+         "gte_1024": 0,
+         "lt_64": 3
+        },
+        "count": 3,
+        "max": 1,
+        "mean": 1.0,
+        "min": 1
+       }
+      },
+      "origins": {},
+      "roles": {
+       "UNLABELED": 3
+      },
+      "rows": 3,
+      "skipped_blank_lines": 0,
+      "valid_rows": 3
+     },
+     "distributions": {
+      "bad_rows": 0,
+      "categorical": {},
+      "directions": {},
+      "lengths": {
+       "source": {
+        "buckets": {
+         "256_1023": 0,
+         "64_255": 0,
+         "gte_1024": 0,
+         "lt_64": 3
+        },
+        "count": 3,
+        "max": 1,
+        "mean": 1.0,
+        "min": 1
+       },
+       "target": {
+        "buckets": {
+         "256_1023": 0,
+         "64_255": 0,
+         "gte_1024": 0,
+         "lt_64": 3
+        },
+        "count": 3,
+        "max": 1,
+        "mean": 1.0,
+        "min": 1
+       }
+      },
+      "origins": {},
+      "roles": {
+       "UNLABELED": 3
+      },
+      "rows": 3,
+      "skipped_blank_lines": 0,
+      "valid_rows": 3
+     },
+     "download_authorized": false,
+     "field_names": [
+      "source",
+      "target"
+     ],
+     "fields": [
+      {
+       "name": "source",
+       "present": 3,
+       "string_values": 3,
+       "types": {
+        "str": 3
+       }
+      },
+      {
+       "name": "target",
+       "present": 3,
+       "string_values": 3,
+       "types": {
+        "str": 3
+       }
+      }
+     ],
+     "file_count": 1,
+     "files": [
+      {
+       "bad_row_count": 0,
+       "bytes": 30,
+       "dataset_id": "notes-csv-4f75aac358bd",
+       "digest": "c8b8552307d693fd9c598b53bf40013afe736e109372a1d1effa142a883876b5",
+       "fields": [
+        {
+         "name": "source",
+         "present": 3,
+         "string_values": 3,
+         "types": {
+          "str": 3
+         }
+        },
+        {
+         "name": "target",
+         "present": 3,
+         "string_values": 3,
+         "types": {
+          "str": 3
+         }
+        }
+       ],
+       "file_id": "f9ffdbafcfac31c019582470d",
+       "format": "csv",
+       "id": "f9ffdbafcfac31c019582470d",
+       "index_bytes": 300,
+       "index_sha256": "d459999a4c6abf265c6ca21ccb9937964ba19afcdc5715a5c01169473354109b",
+       "kind": "file",
+       "name": "notes.csv",
+       "path": "notes.csv",
+       "preview_type": "csv",
+       "previewable": true,
+       "project_id": "8945dd3baed54715877dead7b8326758",
+       "revision": 1,
+       "role": "data",
+       "row_count": 3,
+       "rows": 3,
+       "sha256": "81837df2a7889545a1c27be8b11712ccf32c3926c1ac2084ae514ff0e9e98cff",
+       "shard_index": 0,
+       "source": {
+        "kind": "local",
+        "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\notes.csv",
+        "path": "notes.csv",
+        "revision": null
+       },
+       "valid_rows": 3
+      }
+     ],
+     "formats": [
+      "csv"
+     ],
+     "generation_models": {},
+     "id": "notes-csv-4f75aac358bd",
+     "kind": "dataset",
+     "license": null,
+     "license_files": [],
+     "license_info": {
+      "files": [],
+      "source": null,
+      "value": null
+     },
+     "license_source": null,
+     "manifest_digest": "91f547330fc5d558bf4fdb58b8f0b9507b96a1e4fef498ec161edd249fd179af",
+     "mapping": {},
+     "metadata": {},
+     "models": [],
+     "name": "notes-csv",
+     "preview_digest": "4518c0e803e1d64cd02e04cb2ae6908f62efc8cfa96b89752f5220493d8a5cda",
+     "previous_digest": null,
+     "project_id": "8945dd3baed54715877dead7b8326758",
+     "prompt": null,
+     "prompt_counts": {},
+     "prompt_version": null,
+     "prompts": [],
+     "quality": {
+      "bad_row_count": 0,
+      "bad_row_ratio": 0.0,
+      "parse_errors": {},
+      "rows": 3,
+      "state": "CLEAN_CANDIDATE",
+      "training_blockers": [],
+      "valid_rows": 3
+     },
+     "record_type": "DATASET_REVISION",
+     "ref": {
+      "digest": "82841200fec6d4b3e63ed38b01306ba1ac296af14d8d0954a853623d35b19703",
+      "id": "notes-csv-4f75aac358bd",
+      "kind": "dataset",
+      "project_id": "8945dd3baed54715877dead7b8326758",
+      "revision": 1
+     },
+     "requested_revision": null,
+     "revision": 1,
+     "role": "FIT",
+     "row_count": 3,
+     "rows": 3,
+     "runnable": false,
+     "schema": "xmodel-ext-dataset-revision-v1",
+     "schema_type": null,
+     "selection": {},
+     "shard_count": 1,
+     "shards": [
+      "notes.csv"
+     ],
+     "skipped_blank_lines": 0,
+     "source": {
+      "kind": "local",
+      "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\notes.csv",
+      "revision": null
+     },
+     "source_kind": "LOCAL",
+     "source_revision": null,
+     "state": "REGISTERED",
+     "total_bytes": 30,
+     "trainable": true,
+     "training_authorized": false,
+     "training_blockers": [],
+     "training_eligible": true,
+     "usable": true,
+     "valid_row_count": 3,
+     "valid_rows": 3
+    },
+    {
+     "acquisition_policy": "NEVER",
+     "bad_row_count": 0,
+     "bad_rows": [],
+     "base_revision": 1,
+     "commit": null,
+     "data_admission": "UNKNOWN",
+     "description": "门诊问答（已修复坏行）",
+     "digest": "612dc09836120af5e4a57e14d3d8834d35b26290049a9246e6d7cc5cbd40fec1",
+     "distribution": {
+      "bad_rows": 0,
+      "categorical": {
+       "direction": {
+        "zh-my": 6
+       },
+       "role": {
+        "FIT": 6
+       }
+      },
+      "directions": {
+       "zh-my": 6
+      },
+      "lengths": {
+       "source": {
+        "buckets": {
+         "256_1023": 0,
+         "64_255": 0,
+         "gte_1024": 0,
+         "lt_64": 6
+        },
+        "count": 6,
+        "max": 5,
+        "mean": 3.0,
+        "min": 2
+       },
+       "target": {
+        "buckets": {
+         "256_1023": 0,
+         "64_255": 0,
+         "gte_1024": 0,
+         "lt_64": 6
+        },
+        "count": 6,
+        "max": 18,
+        "mean": 13.0,
+        "min": 7
+       }
+      },
+      "origins": {},
+      "roles": {
+       "FIT": 6
+      },
+      "rows": 6,
+      "skipped_blank_lines": 0,
+      "valid_rows": 6
+     },
+     "distributions": {
+      "bad_rows": 0,
+      "categorical": {
+       "direction": {
+        "zh-my": 6
+       },
+       "role": {
+        "FIT": 6
+       }
+      },
+      "directions": {
+       "zh-my": 6
+      },
+      "lengths": {
+       "source": {
+        "buckets": {
+         "256_1023": 0,
+         "64_255": 0,
+         "gte_1024": 0,
+         "lt_64": 6
+        },
+        "count": 6,
+        "max": 5,
+        "mean": 3.0,
+        "min": 2
+       },
+       "target": {
+        "buckets": {
+         "256_1023": 0,
+         "64_255": 0,
+         "gte_1024": 0,
+         "lt_64": 6
+        },
+        "count": 6,
+        "max": 18,
+        "mean": 13.0,
+        "min": 7
+       }
+      },
+      "origins": {},
+      "roles": {
+       "FIT": 6
+      },
+      "rows": 6,
+      "skipped_blank_lines": 0,
+      "valid_rows": 6
+     },
+     "download_authorized": false,
+     "field_names": [
+      "direction",
+      "role",
+      "source",
+      "target"
+     ],
+     "fields": [
+      {
+       "name": "direction",
+       "present": 6,
+       "string_values": 6,
+       "types": {
+        "str": 6
+       }
+      },
+      {
+       "name": "role",
+       "present": 6,
+       "string_values": 6,
+       "types": {
+        "str": 6
+       }
+      },
+      {
+       "name": "source",
+       "present": 6,
+       "string_values": 6,
+       "types": {
+        "str": 6
+       }
+      },
+      {
+       "name": "target",
+       "present": 6,
+       "string_values": 6,
+       "types": {
+        "str": 6
+       }
+      }
+     ],
+     "file_count": 1,
+     "files": [
+      {
+       "bad_row_count": 0,
+       "bytes": 688,
+       "dataset_id": "clinic-zh-my-beacb58d3873",
+       "digest": "c494367549450f488dc83476817a78f6ae7e97b8b112fa27d90f8d707dbd6147",
+       "fields": [
+        {
+         "name": "direction",
+         "present": 6,
+         "string_values": 6,
+         "types": {
+          "str": 6
+         }
+        },
+        {
+         "name": "role",
+         "present": 6,
+         "string_values": 6,
+         "types": {
+          "str": 6
+         }
+        },
+        {
+         "name": "source",
+         "present": 6,
+         "string_values": 6,
+         "types": {
+          "str": 6
+         }
+        },
+        {
+         "name": "target",
+         "present": 6,
+         "string_values": 6,
+         "types": {
+          "str": 6
+         }
+        }
+       ],
+       "file_id": "fd58f802e9b172c7918f45cc9",
+       "format": "jsonl",
+       "id": "fd58f802e9b172c7918f45cc9",
+       "index_bytes": 1072,
+       "index_sha256": "ef2bc94fae638c7d002417bf1a519a9ee1987205b9f0cf0b9575338cd6514bc5",
+       "kind": "file",
+       "name": "clinic.jsonl",
+       "path": "clinic.jsonl",
+       "preview_type": "jsonl",
+       "previewable": true,
+       "project_id": "8945dd3baed54715877dead7b8326758",
+       "revision": 2,
+       "role": "data",
+       "row_count": 6,
+       "rows": 6,
+       "sha256": "dfef9184228a1ea1001e711319f7ef4791b1247a5bd49a7683fe35c77ec0fa8f",
+       "shard_index": 0,
+       "source": {
+        "kind": "local",
+        "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+        "path": "clinic.jsonl",
+        "revision": null
+       },
+       "valid_rows": 6
+      }
+     ],
+     "formats": [
+      "jsonl"
+     ],
+     "generation_models": {},
+     "id": "clinic-zh-my-beacb58d3873",
+     "kind": "dataset",
+     "license": "CC-BY-4.0",
+     "license_files": [],
+     "license_info": {
+      "files": [],
+      "source": "CALLER_DECLARED",
+      "value": "CC-BY-4.0"
+     },
+     "license_source": "CALLER_DECLARED",
+     "manifest_digest": "bcf00dd89bca4fa30ea6b5fa27bd8452bdbf6470c3ca44c0f3e03cff744cb99b",
+     "mapping": {},
+     "metadata": {
+      "generator": "none",
+      "origin": "fixture"
+     },
+     "models": [],
+     "name": "clinic-zh-my",
+     "preview_digest": "a5a8f6116aeacf983ee38b14bf9091a710f1349909746a4bc2a93b3bba51205d",
+     "previous_digest": "2c6ce12535394654c6ea9a6336742af4f21a58ca230b68f1073d37ccb776ec17",
+     "project_id": "8945dd3baed54715877dead7b8326758",
+     "prompt": "翻译以下句子",
+     "prompt_counts": {},
+     "prompt_version": null,
+     "prompts": [],
+     "quality": {
+      "bad_row_count": 0,
+      "bad_row_ratio": 0.0,
+      "parse_errors": {},
+      "rows": 6,
+      "state": "CLEAN_CANDIDATE",
+      "training_blockers": [],
+      "valid_rows": 6
+     },
+     "record_type": "DATASET_REVISION",
+     "ref": {
+      "digest": "612dc09836120af5e4a57e14d3d8834d35b26290049a9246e6d7cc5cbd40fec1",
+      "id": "clinic-zh-my-beacb58d3873",
+      "kind": "dataset",
+      "project_id": "8945dd3baed54715877dead7b8326758",
+      "revision": 2
+     },
+     "requested_revision": null,
+     "revision": 2,
+     "role": "FIT",
+     "row_count": 6,
+     "rows": 6,
+     "runnable": false,
+     "schema": "xmodel-ext-dataset-revision-v1",
+     "schema_type": null,
+     "selection": {},
+     "shard_count": 1,
+     "shards": [
+      "clinic.jsonl"
+     ],
+     "skipped_blank_lines": 0,
+     "source": {
+      "kind": "local",
+      "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+      "revision": null
+     },
+     "source_kind": "LOCAL",
+     "source_revision": null,
+     "state": "REGISTERED",
+     "total_bytes": 688,
+     "trainable": true,
+     "training_authorized": false,
+     "training_blockers": [],
+     "training_eligible": true,
+     "usable": true,
+     "valid_row_count": 6,
+     "valid_rows": 6
+    }
+   ],
+   "next": null,
+   "next_cursor": null,
+   "project_id": "8945dd3baed54715877dead7b8326758",
+   "returned": 2,
+   "scope": "DATASET_REVISION_LIST",
+   "training_authorized": false
+  },
+  "status": 200
+ },
+ "note": "Real create_app responses over a temporary state root; project id, timestamps and temp source paths vary per export. Regenerate with the exporter, never edit.",
+ "other_project_id": "69385c3d4a524bcaa3fd892199ebeafa",
+ "preview_blocked": {
+  "acquisition_policy": "NEVER",
+  "availability": "LOCAL_FILES_VERIFIED",
+  "bad_row_count": 1,
+  "bad_rows": [
+   {
+    "file_id": "f74f25c7b1811b459193efe42",
+    "index": 5,
+    "line": 6,
+    "line_number": 6,
+    "name": "clinic.jsonl",
+    "path": "clinic.jsonl",
+    "reason": "invalid JSON: Expecting value: line 1 column 1 (char 0)"
+   }
+  ],
+  "clue_only": false,
+  "commit": null,
+  "data_admission": "BLOCKED",
+  "dataset_id": "clinic-zh-my-beacb58d3873",
+  "description": "门诊问答（含 1 条坏行）",
+  "distribution": {
+   "bad_rows": 1,
+   "categorical": {
+    "direction": {
+     "zh-my": 5
+    },
+    "role": {
+     "FIT": 5
+    }
+   },
+   "directions": {
+    "zh-my": 5
+   },
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 5
+     },
+     "count": 5,
+     "max": 5,
+     "mean": 3.0,
+     "min": 2
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 5
+     },
+     "count": 5,
+     "max": 18,
+     "mean": 12.4,
+     "min": 7
+    }
+   },
+   "origins": {},
+   "roles": {
+    "FIT": 5
+   },
+   "rows": 6,
+   "skipped_blank_lines": 0,
+   "valid_rows": 5
+  },
+  "distributions": {
+   "bad_rows": 1,
+   "categorical": {
+    "direction": {
+     "zh-my": 5
+    },
+    "role": {
+     "FIT": 5
+    }
+   },
+   "directions": {
+    "zh-my": 5
+   },
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 5
+     },
+     "count": 5,
+     "max": 5,
+     "mean": 3.0,
+     "min": 2
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 5
+     },
+     "count": 5,
+     "max": 18,
+     "mean": 12.4,
+     "min": 7
+    }
+   },
+   "origins": {},
+   "roles": {
+    "FIT": 5
+   },
+   "rows": 6,
+   "skipped_blank_lines": 0,
+   "valid_rows": 5
+  },
+  "download_authorized": false,
+  "errors": [],
+  "field_names": [
+   "direction",
+   "role",
+   "source",
+   "target"
+  ],
+  "fields": [
+   {
+    "name": "direction",
+    "present": 5,
+    "string_values": 5,
+    "types": {
+     "str": 5
+    }
+   },
+   {
+    "name": "role",
+    "present": 5,
+    "string_values": 5,
+    "types": {
+     "str": 5
+    }
+   },
+   {
+    "name": "source",
+    "present": 5,
+    "string_values": 5,
+    "types": {
+     "str": 5
+    }
+   },
+   {
+    "name": "target",
+    "present": 5,
+    "string_values": 5,
+    "types": {
+     "str": 5
+    }
+   }
+  ],
+  "file_count": 1,
+  "files": [
+   {
+    "bad_row_count": 1,
+    "bad_row_samples": [
+     {
+      "index": 5,
+      "line": 6,
+      "line_number": 6,
+      "reason": "invalid JSON: Expecting value: line 1 column 1 (char 0)"
+     }
+    ],
+    "bytes": 574,
+    "distribution": {
+     "bad_rows": 1,
+     "categorical": {
+      "direction": {
+       "zh-my": 5
+      },
+      "role": {
+       "FIT": 5
+      }
+     },
+     "directions": {
+      "zh-my": 5
+     },
+     "lengths": {
+      "source": {
+       "buckets": {
+        "256_1023": 0,
+        "64_255": 0,
+        "gte_1024": 0,
+        "lt_64": 5
+       },
+       "count": 5,
+       "max": 5,
+       "mean": 3.0,
+       "min": 2
+      },
+      "target": {
+       "buckets": {
+        "256_1023": 0,
+        "64_255": 0,
+        "gte_1024": 0,
+        "lt_64": 5
+       },
+       "count": 5,
+       "max": 18,
+       "mean": 12.4,
+       "min": 7
+      }
+     },
+     "origins": {},
+     "roles": {
+      "FIT": 5
+     },
+     "rows": 6,
+     "skipped_blank_lines": 0,
+     "valid_rows": 5
+    },
+    "fields": [
+     {
+      "name": "direction",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "role",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "source",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     },
+     {
+      "name": "target",
+      "present": 5,
+      "string_values": 5,
+      "types": {
+       "str": 5
+      }
+     }
+    ],
+    "file_id": "f74f25c7b1811b459193efe42",
+    "format": "jsonl",
+    "id": "f74f25c7b1811b459193efe42",
+    "index_bytes": 1032,
+    "index_sha256": "79e12650e19485597328123b471eefb9340136deea990903a3dccb7bb921ac2a",
+    "name": "clinic.jsonl",
+    "parse_error": null,
+    "path": "clinic.jsonl",
+    "preview_type": "jsonl",
+    "previewable": true,
+    "role": "data",
+    "row_count": 6,
+    "rows": 6,
+    "sha256": "5708c0db27e1fdf408ef4928671894a56410b0c87f4b448cb886614c69d8a079",
+    "shard_count": 1,
+    "shard_index": 0,
+    "skipped_blank_lines": 0,
+    "source": {
+     "kind": "local",
+     "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+     "path": "clinic.jsonl",
+     "revision": null
+    },
+    "valid_rows": 5
+   }
+  ],
+  "formats": [
+   "jsonl"
+  ],
+  "generation_models": {},
+  "incomplete_files": [],
+  "kind": "dataset",
+  "license": "CC-BY-4.0",
+  "license_info": {
+   "files": [],
+   "source": "CALLER_DECLARED",
+   "value": "CC-BY-4.0"
+  },
+  "license_source": "CALLER_DECLARED",
+  "manifest_digest": "0f92a18588e514d21f90f52eb3658aa6542e02d9b4b8f807c253a0c7d2361992",
+  "mapping": {},
+  "metadata": {
+   "generator": "none",
+   "origin": "fixture"
+  },
+  "missing_files": [],
+  "missing_shards": [],
+  "models": [],
+  "name": "clinic-zh-my",
+  "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+  "preview_digest": "f9b5c56879376dcb3fa15c009e04b1f99e6427b023d12eb21b29ac1b7b605d21",
+  "project_id": "8945dd3baed54715877dead7b8326758",
+  "prompt": "翻译以下句子",
+  "prompt_counts": {},
+  "prompt_version": null,
+  "prompts": [],
+  "quality": {
+   "bad_row_count": 1,
+   "bad_row_ratio": 0.166667,
+   "parse_errors": {},
+   "rows": 6,
+   "state": "QUARANTINED",
+   "training_blockers": [
+    "BAD_ROWS_PRESENT"
+   ],
+   "valid_rows": 5
+  },
+  "requested_revision": null,
+  "role": "FIT",
+  "row_count": 6,
+  "rows": 6,
+  "runnable": false,
+  "schema": "xmodel-ext-dataset-preview-v1",
+  "schema_type": null,
+  "selection": {},
+  "shard_count": 1,
+  "shards": [
+   "clinic.jsonl"
+  ],
+  "skipped_blank_lines": 0,
+  "source": {
+   "kind": "local",
+   "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+   "revision": null
+  },
+  "source_kind": "LOCAL",
+  "source_revision": null,
+  "state": "PREVIEW_READY",
+  "total_bytes": 574,
+  "trainable": false,
+  "training_authorized": false,
+  "training_blockers": [
+   "BAD_ROWS_PRESENT"
+  ],
+  "training_eligible": false,
+  "usable": true,
+  "valid_row_count": 5,
+  "valid_rows": 5,
+  "version": "dataset-import-v1",
+  "warnings": [
+   "BAD_ROWS_PRESENT"
+  ]
+ },
+ "preview_clean": {
+  "acquisition_policy": "NEVER",
+  "availability": "LOCAL_FILES_VERIFIED",
+  "bad_row_count": 0,
+  "bad_rows": [],
+  "clue_only": false,
+  "commit": null,
+  "data_admission": "UNKNOWN",
+  "dataset_id": "clinic-zh-my-beacb58d3873",
+  "description": "门诊问答（已修复坏行）",
+  "distribution": {
+   "bad_rows": 0,
+   "categorical": {
+    "direction": {
+     "zh-my": 6
+    },
+    "role": {
+     "FIT": 6
+    }
+   },
+   "directions": {
+    "zh-my": 6
+   },
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 6
+     },
+     "count": 6,
+     "max": 5,
+     "mean": 3.0,
+     "min": 2
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 6
+     },
+     "count": 6,
+     "max": 18,
+     "mean": 13.0,
+     "min": 7
+    }
+   },
+   "origins": {},
+   "roles": {
+    "FIT": 6
+   },
+   "rows": 6,
+   "skipped_blank_lines": 0,
+   "valid_rows": 6
+  },
+  "distributions": {
+   "bad_rows": 0,
+   "categorical": {
+    "direction": {
+     "zh-my": 6
+    },
+    "role": {
+     "FIT": 6
+    }
+   },
+   "directions": {
+    "zh-my": 6
+   },
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 6
+     },
+     "count": 6,
+     "max": 5,
+     "mean": 3.0,
+     "min": 2
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 6
+     },
+     "count": 6,
+     "max": 18,
+     "mean": 13.0,
+     "min": 7
+    }
+   },
+   "origins": {},
+   "roles": {
+    "FIT": 6
+   },
+   "rows": 6,
+   "skipped_blank_lines": 0,
+   "valid_rows": 6
+  },
+  "download_authorized": false,
+  "errors": [],
+  "field_names": [
+   "direction",
+   "role",
+   "source",
+   "target"
+  ],
+  "fields": [
+   {
+    "name": "direction",
+    "present": 6,
+    "string_values": 6,
+    "types": {
+     "str": 6
+    }
+   },
+   {
+    "name": "role",
+    "present": 6,
+    "string_values": 6,
+    "types": {
+     "str": 6
+    }
+   },
+   {
+    "name": "source",
+    "present": 6,
+    "string_values": 6,
+    "types": {
+     "str": 6
+    }
+   },
+   {
+    "name": "target",
+    "present": 6,
+    "string_values": 6,
+    "types": {
+     "str": 6
+    }
+   }
+  ],
+  "file_count": 1,
+  "files": [
+   {
+    "bad_row_count": 0,
+    "bad_row_samples": [],
+    "bytes": 688,
+    "distribution": {
+     "bad_rows": 0,
+     "categorical": {
+      "direction": {
+       "zh-my": 6
+      },
+      "role": {
+       "FIT": 6
+      }
+     },
+     "directions": {
+      "zh-my": 6
+     },
+     "lengths": {
+      "source": {
+       "buckets": {
+        "256_1023": 0,
+        "64_255": 0,
+        "gte_1024": 0,
+        "lt_64": 6
+       },
+       "count": 6,
+       "max": 5,
+       "mean": 3.0,
+       "min": 2
+      },
+      "target": {
+       "buckets": {
+        "256_1023": 0,
+        "64_255": 0,
+        "gte_1024": 0,
+        "lt_64": 6
+       },
+       "count": 6,
+       "max": 18,
+       "mean": 13.0,
+       "min": 7
+      }
+     },
+     "origins": {},
+     "roles": {
+      "FIT": 6
+     },
+     "rows": 6,
+     "skipped_blank_lines": 0,
+     "valid_rows": 6
+    },
+    "fields": [
+     {
+      "name": "direction",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     },
+     {
+      "name": "role",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     },
+     {
+      "name": "source",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     },
+     {
+      "name": "target",
+      "present": 6,
+      "string_values": 6,
+      "types": {
+       "str": 6
+      }
+     }
+    ],
+    "file_id": "fd58f802e9b172c7918f45cc9",
+    "format": "jsonl",
+    "id": "fd58f802e9b172c7918f45cc9",
+    "index_bytes": 1072,
+    "index_sha256": "ef2bc94fae638c7d002417bf1a519a9ee1987205b9f0cf0b9575338cd6514bc5",
+    "name": "clinic.jsonl",
+    "parse_error": null,
+    "path": "clinic.jsonl",
+    "preview_type": "jsonl",
+    "previewable": true,
+    "role": "data",
+    "row_count": 6,
+    "rows": 6,
+    "sha256": "dfef9184228a1ea1001e711319f7ef4791b1247a5bd49a7683fe35c77ec0fa8f",
+    "shard_count": 1,
+    "shard_index": 0,
+    "skipped_blank_lines": 0,
+    "source": {
+     "kind": "local",
+     "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+     "path": "clinic.jsonl",
+     "revision": null
+    },
+    "valid_rows": 6
+   }
+  ],
+  "formats": [
+   "jsonl"
+  ],
+  "generation_models": {},
+  "incomplete_files": [],
+  "kind": "dataset",
+  "license": "CC-BY-4.0",
+  "license_info": {
+   "files": [],
+   "source": "CALLER_DECLARED",
+   "value": "CC-BY-4.0"
+  },
+  "license_source": "CALLER_DECLARED",
+  "manifest_digest": "bcf00dd89bca4fa30ea6b5fa27bd8452bdbf6470c3ca44c0f3e03cff744cb99b",
+  "mapping": {},
+  "metadata": {
+   "generator": "none",
+   "origin": "fixture"
+  },
+  "missing_files": [],
+  "missing_shards": [],
+  "models": [],
+  "name": "clinic-zh-my",
+  "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+  "preview_digest": "a5a8f6116aeacf983ee38b14bf9091a710f1349909746a4bc2a93b3bba51205d",
+  "project_id": "8945dd3baed54715877dead7b8326758",
+  "prompt": "翻译以下句子",
+  "prompt_counts": {},
+  "prompt_version": null,
+  "prompts": [],
+  "quality": {
+   "bad_row_count": 0,
+   "bad_row_ratio": 0.0,
+   "parse_errors": {},
+   "rows": 6,
+   "state": "CLEAN_CANDIDATE",
+   "training_blockers": [],
+   "valid_rows": 6
+  },
+  "requested_revision": null,
+  "role": "FIT",
+  "row_count": 6,
+  "rows": 6,
+  "runnable": false,
+  "schema": "xmodel-ext-dataset-preview-v1",
+  "schema_type": null,
+  "selection": {},
+  "shard_count": 1,
+  "shards": [
+   "clinic.jsonl"
+  ],
+  "skipped_blank_lines": 0,
+  "source": {
+   "kind": "local",
+   "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\clinic.jsonl",
+   "revision": null
+  },
+  "source_kind": "LOCAL",
+  "source_revision": null,
+  "state": "PREVIEW_READY",
+  "total_bytes": 688,
+  "trainable": true,
+  "training_authorized": false,
+  "training_blockers": [],
+  "training_eligible": true,
+  "usable": true,
+  "valid_row_count": 6,
+  "valid_rows": 6,
+  "version": "dataset-import-v1",
+  "warnings": []
+ },
+ "preview_clean_csv": {
+  "acquisition_policy": "NEVER",
+  "availability": "LOCAL_FILES_VERIFIED",
+  "bad_row_count": 0,
+  "bad_rows": [],
+  "clue_only": false,
+  "commit": null,
+  "data_admission": "UNKNOWN",
+  "dataset_id": "notes-csv-4f75aac358bd",
+  "description": "",
+  "distribution": {
+   "bad_rows": 0,
+   "categorical": {},
+   "directions": {},
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 3
+     },
+     "count": 3,
+     "max": 1,
+     "mean": 1.0,
+     "min": 1
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 3
+     },
+     "count": 3,
+     "max": 1,
+     "mean": 1.0,
+     "min": 1
+    }
+   },
+   "origins": {},
+   "roles": {
+    "UNLABELED": 3
+   },
+   "rows": 3,
+   "skipped_blank_lines": 0,
+   "valid_rows": 3
+  },
+  "distributions": {
+   "bad_rows": 0,
+   "categorical": {},
+   "directions": {},
+   "lengths": {
+    "source": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 3
+     },
+     "count": 3,
+     "max": 1,
+     "mean": 1.0,
+     "min": 1
+    },
+    "target": {
+     "buckets": {
+      "256_1023": 0,
+      "64_255": 0,
+      "gte_1024": 0,
+      "lt_64": 3
+     },
+     "count": 3,
+     "max": 1,
+     "mean": 1.0,
+     "min": 1
+    }
+   },
+   "origins": {},
+   "roles": {
+    "UNLABELED": 3
+   },
+   "rows": 3,
+   "skipped_blank_lines": 0,
+   "valid_rows": 3
+  },
+  "download_authorized": false,
+  "errors": [],
+  "field_names": [
+   "source",
+   "target"
+  ],
+  "fields": [
+   {
+    "name": "source",
+    "present": 3,
+    "string_values": 3,
+    "types": {
+     "str": 3
+    }
+   },
+   {
+    "name": "target",
+    "present": 3,
+    "string_values": 3,
+    "types": {
+     "str": 3
+    }
+   }
+  ],
+  "file_count": 1,
+  "files": [
+   {
+    "bad_row_count": 0,
+    "bad_row_samples": [],
+    "bytes": 30,
+    "distribution": {
+     "bad_rows": 0,
+     "categorical": {},
+     "directions": {},
+     "lengths": {
+      "source": {
+       "buckets": {
+        "256_1023": 0,
+        "64_255": 0,
+        "gte_1024": 0,
+        "lt_64": 3
+       },
+       "count": 3,
+       "max": 1,
+       "mean": 1.0,
+       "min": 1
+      },
+      "target": {
+       "buckets": {
+        "256_1023": 0,
+        "64_255": 0,
+        "gte_1024": 0,
+        "lt_64": 3
+       },
+       "count": 3,
+       "max": 1,
+       "mean": 1.0,
+       "min": 1
+      }
+     },
+     "origins": {},
+     "roles": {
+      "UNLABELED": 3
+     },
+     "rows": 3,
+     "skipped_blank_lines": 0,
+     "valid_rows": 3
+    },
+    "fields": [
+     {
+      "name": "source",
+      "present": 3,
+      "string_values": 3,
+      "types": {
+       "str": 3
+      }
+     },
+     {
+      "name": "target",
+      "present": 3,
+      "string_values": 3,
+      "types": {
+       "str": 3
+      }
+     }
+    ],
+    "file_id": "f9ffdbafcfac31c019582470d",
+    "format": "csv",
+    "id": "f9ffdbafcfac31c019582470d",
+    "index_bytes": 300,
+    "index_sha256": "d459999a4c6abf265c6ca21ccb9937964ba19afcdc5715a5c01169473354109b",
+    "name": "notes.csv",
+    "parse_error": null,
+    "path": "notes.csv",
+    "preview_type": "csv",
+    "previewable": true,
+    "role": "data",
+    "row_count": 3,
+    "rows": 3,
+    "sha256": "81837df2a7889545a1c27be8b11712ccf32c3926c1ac2084ae514ff0e9e98cff",
+    "shard_count": 1,
+    "shard_index": 0,
+    "skipped_blank_lines": 0,
+    "source": {
+     "kind": "local",
+     "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\notes.csv",
+     "path": "notes.csv",
+     "revision": null
+    },
+    "valid_rows": 3
+   }
+  ],
+  "formats": [
+   "csv"
+  ],
+  "generation_models": {},
+  "incomplete_files": [],
+  "kind": "dataset",
+  "license": null,
+  "license_info": {
+   "files": [],
+   "source": null,
+   "value": null
+  },
+  "license_source": null,
+  "manifest_digest": "91f547330fc5d558bf4fdb58b8f0b9507b96a1e4fef498ec161edd249fd179af",
+  "mapping": {},
+  "metadata": {},
+  "missing_files": [],
+  "missing_shards": [],
+  "models": [],
+  "name": "notes-csv",
+  "path": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\notes.csv",
+  "preview_digest": "4518c0e803e1d64cd02e04cb2ae6908f62efc8cfa96b89752f5220493d8a5cda",
+  "project_id": "8945dd3baed54715877dead7b8326758",
+  "prompt": null,
+  "prompt_counts": {},
+  "prompt_version": null,
+  "prompts": [],
+  "quality": {
+   "bad_row_count": 0,
+   "bad_row_ratio": 0.0,
+   "parse_errors": {},
+   "rows": 3,
+   "state": "CLEAN_CANDIDATE",
+   "training_blockers": [],
+   "valid_rows": 3
+  },
+  "requested_revision": null,
+  "role": "FIT",
+  "row_count": 3,
+  "rows": 3,
+  "runnable": false,
+  "schema": "xmodel-ext-dataset-preview-v1",
+  "schema_type": null,
+  "selection": {},
+  "shard_count": 1,
+  "shards": [
+   "notes.csv"
+  ],
+  "skipped_blank_lines": 0,
+  "source": {
+   "kind": "local",
+   "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\tmptnqdodjo\\notes.csv",
+   "revision": null
+  },
+  "source_kind": "LOCAL",
+  "source_revision": null,
+  "state": "PREVIEW_READY",
+  "total_bytes": 30,
+  "trainable": true,
+  "training_authorized": false,
+  "training_blockers": [],
+  "training_eligible": true,
+  "usable": true,
+  "valid_row_count": 3,
+  "valid_rows": 3,
+  "version": "dataset-import-v1",
+  "warnings": [
+   "LICENSE_UNDECLARED"
+  ]
+ },
+ "preview_missing_path": {
+  "body": {
+   "detail": "dataset source path not found: [WinError 2] 系统找不到指定的文件。: 'C:\\\\Users\\\\cc\\\\AppData\\\\Local\\\\Temp\\\\tmptnqdodjo\\\\missing.jsonl'"
+  },
+  "status": 400
+ },
+ "project_id": "8945dd3baed54715877dead7b8326758",
+ "schema": "r6-03a-web-fixtures-v1"
+}

@@ -8,6 +8,7 @@ import {ObjectiveSummaryDashboard} from "./home/ObjectiveSummaryDashboard.tsx";
 import {ToolWorkspace} from "./ToolWorkspace.tsx";
 import {EnvironmentPanel} from "./environments/index.ts";
 import {ModelsPage} from "./models/ModelsPage.tsx";
+import {DatasetsPage} from "./datasets/index.ts";
 import {createExchangeHttpClient,ExchangePanel} from "./exchange/index.ts";
 import {ExperienceAdvisorPanel,TemplateDesignerPanel} from "./templates/index.ts";
 
@@ -298,7 +299,7 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
             </div>
             <ModelsPage key={`${current.id}:${window.location.hash}`} project={current.id} hashRoute={window.location.hash} onLegacy={()=>navigate("legacy",current.id,"models")}/>
           </div>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
-          {route.page==="datasets"&&(current?<><ExchangePanel projectId={current.id} client={defaultExchange} direction="zh-my" taskDescription="为手机中缅离线翻译生成候选数据"/><ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page="data" client={tools} factory={factory}/></>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
+          {route.page==="datasets"&&(current?<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:12,minWidth:0,width:"100%"}}><DatasetsPage key={`datasets:${current.id}`} projectId={current.id} hashRoute={window.location.hash}/><ExchangePanel projectId={current.id} client={defaultExchange} direction="zh-my" taskDescription="为手机中缅离线翻译生成候选数据"/><ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page="data" client={tools} factory={factory}/></div>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page==="templates"&&(current?<><TemplateDesignerPanel project={current.id} initialTab="template" objectiveRef={objectiveRef} hashRoute={window.location.hash}/><div style={{marginTop:16}} data-testid="app-09b-experience-section"><ExperienceAdvisorPanel key={`exp:${current.id}`} project={current.id}/></div><ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page="recipes" client={tools} factory={factory}/></>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page!=="home"&&route.page!=="settings"&&route.page!=="environments"&&route.page!=="legacy"&&route.page!=="models"&&route.page!=="datasets"&&route.page!=="templates"&&(current?<ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page={{plans:"runs"}[route.page]!} client={tools} factory={factory}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page==="environments"&&(current?<EnvironmentPanel project={current.id}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}

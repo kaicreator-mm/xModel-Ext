@@ -74,8 +74,65 @@
 
 ## 6. 未证明项与 NOT_RUN
 
-- **03A 专属前端 UI 页面未接线且无专项 tsx 测试**：`DatasetRegistryPanel.tsx` 未实现 03A `SourceSpec → preview → commit` 导入表单，也未渲染 03A `get_dataset_detail` 的分布/生成模型/提示词/使用历史与 `preview_file` 分页组件（现代 `datasets` 页仍是 `ExchangePanel` + 旧 FIT 登记面板）。仓库中不存在 03A 专项 `*.test.tsx` 文件；**03A 前端 tsx 测试 = NOT_RUN（无测试可跑）**，03A 浏览器导入与文件页旅程 = **NOT_RUN**。03A 后端 HTTP 契约（preview/commit/list/detail/file 分页/跨项目/禁 path）本轮已由 TestClient 实测 PASS；`files` GET 在真实前端由 06E `generationClient.ts` 消费（其自身属于 06E 范围）。
+- **03A 专属前端 UI 页面**：本节首轮评审时未接线（`DatasetRegistryPanel.tsx` 只含旧 FIT 登记与 03D 内部生成流）。**现已补齐**，见 §7：正式 `DatasetsPage`（`apps/web/src/datasets/`）挂载在 `App.tsx` 的 `#/projects/{p}/datasets` 路由，含 SourceSpec → 预览 → 显式登记、版本列表、详情（身份 / 文件 / 字段 / 分布 / 生成模型与提示词 / 版本 / 使用与修复历史）与按 ID 分页的文件预览；专项 tsx 18 项与真实 Chromium 1280/390 各 59 项均通过。旧 `ExchangePanel` 与 `ToolWorkspace page="data"` 原样保留在正式页下方。
 - **真实远端 HF / GitHub / 远程源下载 NOT_RUN**：`test_hf_cache_commit_ref_move_and_exact_pin` 用本地合成 HF cache 目录结构；`test_remote_metadata_only_and_github_paths_offline` 为离线 fake/本地路径；未访问真实 `huggingface.co`、`github.com` 或远程 URL 下载数据。真实远端来源在线拉取清单 = **NOT_RUN**。
 - **训练准入不等于已放行**：所有导入与预览响应恒为 `training_authorized=False`；03A 只证明“坏数据禁训/未准入不标可训”的阻断面。合法数据经服务端 HMAC verifier 真实准入后放行训练属于 03C/05C/06C 链路，不在本卡测试中证明。
 - **大规模真实数据集未测**：本轮为合成小样本 JSONL/CSV/Parquet/TXT（上限逻辑 64 MiB / 200000 行 / limit≤100 已测边界拒绝，但未用真实 20 万行全量性能压测）。
-- **独立 review**：`review=required`。本地 `docs/` 与 git log 未检索到绑定当前 exact SHA 的 03A 独立审查 PASS 回执；远端 GitHub PR review 状态本轮未联网核实（**NOT_RUN**）。本文不宣称独立 review 通过。
+- **独立 review**：`review=required`。后续基础节点独立复审结论 **PASS（P0=0 / P1=0）**，唯一 P2「正式前端未接线」已由 §7 的 `DatasetsPage` 闭环（专项 tsx 18/18、真实 Chromium 1280/390 各 59/59；该 delta 的独立复审结论见 §7.5）。本文其余内容仍为 Builder 测试证据。
+
+## 7. 正式数据集页面（前端接线收尾）
+
+### 7.1 实现
+
+- 新模块 `apps/web/src/datasets/`（`types.ts` / `model.ts` / `route.ts` / `client.ts` / `DatasetsPage.tsx` / `index.ts`），由 `App.tsx` 在 `route.page==="datasets"` 时挂载 `<DatasetsPage projectId hashRoute/>`；不改 `route.ts` 与 `api.ts`。原 `ExchangePanel` 与 `ToolWorkspace page="data"` 保留在同一页下方（旅程断言二者仍可见）。
+- **深链**：`#/projects/{p}/datasets/{id}[?revision=N&file=f…]`（hash 第 4 段，`parseStudioRoute` 保持 page=datasets）。`revision` 精确钉住；不存在的版本显式报 404「不存在」，不以最新版本顶替；`file` 钉住具体文件。指向其他项目的深链在页面层被拒绝（`resolveDatasetRoute`）。
+- **导入流程**：表单（路径 / 名称 / 许可 / 说明 / 提示词 / 可选目标数据集）→ `POST imports/preview` → 预览卡（状态、usable/trainable、坏行原始行号与原因、字段、分布、许可、准入横幅）→ 显式「登记为不可变候选版本」→ `POST imports/commit` → 跳转精确 `revision&file` 深链。
+  - 含坏行或不可训练的来源**必须勾选确认**才可登记（`commitGate`），登记后仍为禁训候选；不可用来源（`usable=false`、缺文件/分片、非 `PREVIEW_READY`）不能登记。
+  - 可选「目标数据集」：修复后的文件位于新路径时，数据集 ID（由名称 + 来源路径派生）会不同；选择已有数据集后预览绑定 `dataset_id`，提交成为该数据集的新版本（`base_revision` 递增），而不是新数据集。
+- **详情页**：身份（project · kind · id · revision · digest）、准入横幅（只可能是「禁训 · BLOCKED」或「候选 · 未准入」，永不渲染已准入）、坏行清单、文件表（按 ID 分页预览，不按路径）、字段表、分布、来源/生成模型/提示词（仅声明值，未声明显示 UNKNOWN，不补「无」）、版本历史（当前 / 查看中，可切到钉住的旧版本）、使用与修复历史（服务端返回空历史时如实显示空）。
+- **文件分页**：`GET /datasets/{id}/files/{file_id}?revision=&offset=&limit=50`，仅 ID；固定 50/页（服务端上限 100）；保留原始行号，坏行高亮并紧邻显示原因与原文；上一页/下一页；切版本时不携带另一版本的 file id。
+- **严格解析**（`model.ts`）：schema / scope / project_id / id / revision / digest / 内嵌 ref 交叉校验；`training_authorized` 与 `download_authorized` 必须恰为 false，否则拒绝渲染；分页 `next_offset` 与位置不一致、返回行数超 limit、列表 `returned` 不符均拒绝；服务端未提供的事实保持 null → 显示 UNKNOWN。
+- **HTTP 客户端**（`client.ts`）：只调用既有生产路由；读为 GET、写为 POST；错误透出服务端 `detail`；SPA HTML 回退响应拒绝解析；离线给明确提示。
+
+### 7.2 验证（当前工作树实测）
+
+| 检查 | 结果 |
+|---|---|
+| `tests/ui/integration/r6-datasets.test.tsx`（Node tsx --test；固定样本为真实 `create_app` 响应，由 `tests/ui/integration/export_r6_03a_fixtures.py` 导出） | **19/19 PASS** |
+| 全量前端 `npm test` | **334/334 PASS**（315 + 19） |
+| `tsc --noEmit` | 0 错误 |
+| 真实 Chromium（`tests/ui/integration/r6_03a_browser.py`：正式 Vite 生产包 + 真实 `ApplicationService`/`create_app` 经 uvicorn 回环，零 mock） | 1280×900 **61/61 PASS**、390×844 **61/61 PASS**；零页面错误、零意外 HTTP 4xx/5xx、零意外控制台错误、零请求失败；6 个测量点均无横向溢出 |
+
+浏览器报告 `03A-browser-report.json` 绑定 9 个源文件与脚本本身的 SHA-256。旅程覆盖：空列表与禁用按钮 → 缺失路径 400 原样显示 → 含坏行预览（禁训、第 56 行）→ 未勾选确认不可登记 → 登记后跳 `revision=1&file=` → 56 行分页（1–50 / 51–56，坏行 56 带原因与原文）→ 刷新保持精确版本与文件 → 选择目标数据集登记修复文件为 r2 → 质量状态原值（`QUARANTINED` / `CLEAN_CANDIDATE`）→ 版本表切回钉住的 r1（显示 1 条使用记录、1 条修复记录）→ 列表筛选 → 另一项目打开该 id 得到服务端 404 且不泄漏数据 → `revision=9` 显式 404 不顶替 → 切换项目后状态重置。
+
+截图：`03A-datasets-list-{1280,390}.png`、`03A-preview-blocked-{1280,390}.png`、`03A-detail-r1-bad-row-{1280,390}.png`、`03A-detail-r2-versions-{1280,390}.png`。
+
+### 7.3 旅程中发现并修复的问题
+
+1. 详情请求与文件分页请求共用同一过期计数器，分页 effect 一启动就使详情响应被判过期，页面永远停在「正在读取」（SSR 单测不执行 effect，未覆盖）；改为各关注点独立计数器。
+2. 「查看该版本」携带了另一版本的 file id，产生一次真实但无意义的 404；切版本时改为不携带文件。
+
+### 7.4 观察与未证明
+
+- 页面下方的旧版 `ToolWorkspace` 深链接续卡（09C）也会识别 `#/projects/{p}/datasets/{id}` 并显示「旧深链已保留」；它读取同一后端对象、标注 `data_admission` 原值，与正式页不冲突，仅文案称其为「旧深链」。
+- 合成小样本（56 行 JSONL、3 行 CSV，服务端授权临时目录）；Parquet / TXT / 多分片来源、大规模数据集与真实远端 HF/GitHub 来源的**前端**旅程未运行（后端由 `tests/data/test_r6_dataset_imports.py` 覆盖）。
+- 不训练、不准入、不下载：所有响应恒为 `training_authorized=false` / `download_authorized=false`；03C 服务端凭据准入不在本页范围。
+### 7.5 独立 delta 复审
+
+独立复审（只读、独立执行；对象为本 delta 的 17 个未提交文件）：**PASS（P0=0 / P1=0 / P2=0 / P3=9）**。复审方独立运行：`tsc --noEmit` 0 错、`r6-datasets.test.tsx` 18/18、全量 `npm test` 332/333（唯一失败为并行负载下 `r6-exchange` rclone 超时的既有负载敏感用例，单跑 16/16、复跑全量 333/333）、真实 Chromium 双宽度各 59/59（自建工作目录）；用改写输出路径的导出副本重跑 exporter 并与冻结样本递归比对（形状 0 差异、HTTP 状态全等）；44 个负例探针（跨项目、坏 ref、非 hex64 digest、非法 file_id、revision 钉住、已准入载荷、SPA HTML、401 detail 透出等）全部按预期拒绝；26 个时序场景推演未发现残留竞态。
+
+P3 处置（全部已收）：
+
+| # | 发现 | 处置 |
+|---|---|---|
+| 1 | `filePager` 在 `offset > total` 时显示倒置区间 | **已修**：越界显示「当前偏移 N 超出文件行数」；测试补断言 |
+| 2 | 证据文档引用不存在的 §7.5 | **已修**：即本节 |
+| 3 | 矛盾载荷（坏行 > 0 但 trainable=true）显示为候选 | **已修**：`admissionView` 只要 `badRowCount > 0` 即禁训；列表准入标签同样走 `admissionView`；测试补断言 |
+| 4 | 长度统计缺省 mean 被补 0 | **已修**：mean 为 `number \| null`，缺失渲染 UNKNOWN；测试补断言 |
+| 5 | 项目切换重置 effect 未让在途预览过期 | **已修**：重置时递增 `actionEpoch` |
+| 6 | 翻页请求不可中止 | **已修**：`loadOffset` 持有 AbortController，切换文件/版本或卸载时中止 |
+| 7 | 列表无游标分页，> 50 个数据集静默截断 | **已修**：跟随服务端游标，提供「加载更多」；客户端游标透传测试 |
+| 8 | 9 个负例固定样本在 TS 侧无断言 | **已修**：新增测试冻结 400/404 状态、错误体只含 `detail`、且各解析器拒绝其载荷 |
+| 9 | `qualityState` 已解析未渲染 | **已修**：详情身份区显示质量检查原值；旅程断言 `QUARANTINED` / `CLEAN_CANDIDATE` |
+
+复审方 NOT_RUN：真实远端 HF/GitHub 来源与 Parquet/TXT/多分片来源的前端旅程；20 万行 / 64 MiB 规模的前端性能；`react-dom/client` 交互运行时（jsdom 不可用，effect 级竞态靠纯逻辑推演 + 真实 Chromium 覆盖）；03C 训练准入 / 下载链路。
