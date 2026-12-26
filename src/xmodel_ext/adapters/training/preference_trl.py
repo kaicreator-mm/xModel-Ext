@@ -322,6 +322,11 @@ def compile_preference_spec(method, params=None):
     if not isinstance(method, str):
         _fail("UNKNOWN_METHOD", "method must be a string")
     p = dict(params or {})
+    if "preference_steps" in p:
+        steps = p.pop("preference_steps")
+        if "max_steps" in p and p["max_steps"] != steps:
+            _fail("AMBIGUOUS_PARAMETER", "preference_steps and max_steps disagree")
+        p["max_steps"] = steps
     if "method" in p:
         m = p.pop("method")
         if m != method:

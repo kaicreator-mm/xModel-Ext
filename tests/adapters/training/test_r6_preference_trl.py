@@ -167,6 +167,13 @@ class PreferenceSpecAndStatusTests(unittest.TestCase):
         with self.assertRaises(PreferenceTrainError):
             PreferenceTrainSpec(method="cpo", **_spec_kwargs(warmup_steps=4, max_steps=4))
 
+    def test_r41_preference_steps_alias_is_exact_and_conflict_rejected(self):
+        spec = compile_preference_spec("cpo", _spec_kwargs(preference_steps=64, max_steps=64))
+        self.assertEqual(spec.max_steps, 64)
+        with self.assertRaises(PreferenceTrainError) as ctx:
+            compile_preference_spec("cpo", _spec_kwargs(preference_steps=64, max_steps=32))
+        self.assertEqual(ctx.exception.code, "AMBIGUOUS_PARAMETER")
+
     def test_r41_defaults_and_method_statuses_separate(self):
         sft = PreferenceTrainSpec(method="chosen_only_sft")
         cpo = PreferenceTrainSpec(method="cpo")
