@@ -1376,10 +1376,10 @@ def _normalize_fact_body(obj):
 class Fact:
     """Content-addressed immutable Fact version (`attemptEvent→Fact`).
 
-    `fact_id` is sha256 of the normalized factual core; `fact_digest` is sha256 of the
-    stored body. `source_event_sequences` is outbox-linkage metadata exposed on `data`
-    and `to_dict()` (never part of `fact_digest` or stored body, so linking a duplicate
-    delivery never mutates a stored Fact body or digest).
+    `fact_id` is content-addressed identity of the normalized factual body and
+    `fact_digest` is `digest(full canonical body)` including `project_id`/`run_id`/
+    provenance (never excludes instance IDs). `source_event_sequences` is outbox-linkage
+    metadata exposed on `data` and `to_dict()`.
     """
 
     _body_json: str
@@ -1589,7 +1589,8 @@ def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, 
                             attempt=None, lease=None, environment_ref=None,
                             environment_revision=None, environment_snapshot=None,
                             task_row=None, events=None, max_sequence=None, subject_key=None,
-                            run=None, plan_parameters=None, plan_effective_config=None):
+                            run=None, plan_parameters=None, plan_effective_config=None,
+                            span_sequences=None):
     """Pure `attemptEvent→Fact` mapping (`attempt_event_to_fact` alias).
 
     Content-addressed Fact version: `fact_id`/`fact_digest` cover only factual content
@@ -1752,20 +1753,8 @@ def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, 
         for _, _, evd in norm_events:
             if isinstance(evd.get("receipt_digest"), str):
                 receipt_digest = evd["receipt_digest"]
-        if subject_kind == "TASK" and isinstance(task_row, dict):
-            out_raw = task_row.get("output_json")
-            out_obj = None
-            try:
-                out_obj = loads(out_raw) if isinstance(out_raw, str) else (
-                    out_raw if isinstance(out_raw, dict) else None)
-            except Exception:
-                out_obj = None
-            t_rd = task_row.get("receipt_digest")
-            if isinstance(out_obj, dict) and isinstance(t_rd, str) and \
-                    (receipt_digest is None or receipt_digest == t_rd) and _f_is_policy_skip(out_obj):
-                receipt = _f_json_value(out_obj, "skip_receipt")
-                receipt_digest = t_rd
-                receipt_integrity = "VERIFIED"
+        # Never read mutable task_row (current dag_tasks output/receipt) for historical
+        # or deferred task observations: only slice events above may supply digests.
 
     outputs = _f_dict_opt(receipt.get("outputs")) if isinstance(receipt, dict) else None
 
@@ -2036,6 +2025,13 @@ def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, 
         _f_text_opt(receipt.get("artifact", {}).get("path"))
         if receipt and isinstance(receipt.get("artifact"), dict) else None)
     seqs = [s for s, _, _ in norm_events]
+    if span_sequences is not None:
+        require(isinstance(span_sequences, (list, tuple)) and len(span_sequences) == 2 and
+                all(type(x) is int and x >= 0 for x in span_sequences) and
+                span_sequences[0] <= span_sequences[1], "invalid span_sequences")
+        span_f, span_l = int(span_sequences[0]), int(span_sequences[1])
+    else:
+        span_f, span_l = min(seqs), max(seqs)
     recovery = {
         "resume_ref": resume_ref, "resume_ref_source": resume_src,
         "artifact_path": artifact_path, "checkpoint": checkpoint,
@@ -2043,7 +2039,7 @@ def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, 
         "input_digest": input_digest, "output_digest": output_digest,
         "receipt_digest": receipt_digest, "lease_generation": lease_gen,
         "worker_generation": worker_gen,
-        "first_event_sequence": min(seqs), "last_event_sequence": max(seqs),
+        "first_event_sequence": span_f, "last_event_sequence": span_l,
     }
 
     core = {
