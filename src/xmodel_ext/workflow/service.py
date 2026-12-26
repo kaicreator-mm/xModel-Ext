@@ -564,6 +564,27 @@ class ApplicationService:
         from ..contracts.method_pool import catalog
         return catalog()
 
+    def method_form_contract(self,project_id):
+        self.store.project(project_id)
+        from ..contracts.methods import form_contract
+        return form_contract()
+
+    def method_presets(self,project_id,method_id=None):
+        self.store.project(project_id)
+        from ..contracts.methods import builtin_presets
+        return {"items":[item.to_dict() for item in builtin_presets(project_id,method_id)],
+                "runnable":False,"training_authorized":False}
+
+    def method_schema(self,project_id,method_revision,preset=None,overrides=None,context=None):
+        self.store.project(project_id)
+        from ..contracts.methods import method_schema
+        return method_schema(method_revision,preset,overrides=overrides,project_id=project_id,context=context)
+
+    def method_source_draft(self,project_id,source,**options):
+        self.store.project(project_id)
+        from ..contracts.methods import draft_method_from_source
+        return draft_method_from_source(source,project_id=project_id,**options)
+
     def method_preflight(self,project_id,method_id,**options):
         self.store.project(project_id)
         from ..contracts.method_pool import preflight

@@ -98,7 +98,7 @@ class ImportCommitInput(StrictBody):
 
 class HandoffPromptInput(StrictBody):
     mode:str
-    schema:Any
+    schema_value:Any=Field(alias="schema")
     direction:str|None=None
     task_description:str=Field(default="",max_length=8192)
     constraints:list[str]=Field(default_factory=list,max_length=32)
@@ -142,6 +142,27 @@ class HandoffAcceptInput(StrictBody):
     license:str|None=Field(default=None,max_length=128)
     name:str|None=Field(default=None,max_length=120)
     dataset_id:str|None=Field(default=None,max_length=64)
+
+
+class MethodSchemaInput(StrictBody):
+    method_revision:Any
+    preset:Any=None
+    overrides:dict[str,Any]|None=None
+    context:dict[str,Any]|None=None
+
+
+class MethodSourceInput(StrictBody):
+    source:str=Field(min_length=1,max_length=20000)
+    session_id:str="method-draft"
+    method_id:str|None=None
+    catalog_method_id:str|None=None
+    title:str|None=Field(default=None,max_length=256)
+    parameters:dict[str,Any]|None=None
+    dimensions:dict[str,Any]|None=None
+    refs:list[dict[str,Any]]=Field(default_factory=list,max_length=32)
+    request_key:str|None=Field(default=None,max_length=128)
+    text:str|None=Field(default=None,max_length=20000)
+    source_kind:str|None=None
 
 
 class LocalPath(StrictBody):
@@ -638,9 +659,9 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.import_commit(project_id,body.kind,body.preview_digest,**data)
     @app.post("/api/v1/projects/{project_id}/handoffs/prompts")
     def handoff_prompt(project_id:str,body:HandoffPromptInput):
-        options=body.model_dump(exclude={"mode","schema"})
+        options=body.model_dump(exclude={"mode","schema_value"},by_alias=True)
         if body.mode=="configure":options.pop("prompt_text",None)
-        return service.handoff_prompt(project_id,body.mode,body.schema,**options)
+        return service.handoff_prompt(project_id,body.mode,body.schema_value,**options)
     @app.post("/api/v1/projects/{project_id}/handoffs/export")
     def handoff_export(project_id:str,body:HandoffExportInput):
         return service.handoff_export(project_id,body.prompt_spec,**body.model_dump(exclude={"prompt_spec"}))
@@ -770,6 +791,16 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
                                              mode=body.mode,expected_artifact_digest=body.expected_artifact_digest)
     @app.get("/api/v1/projects/{project_id}/studio/methods")
     def method_catalog(project_id:str):return service.method_catalog(project_id)
+    @app.get("/api/v1/projects/{project_id}/studio/method-form-contract")
+    def method_form_contract(project_id:str):return service.method_form_contract(project_id)
+    @app.get("/api/v1/projects/{project_id}/studio/method-presets")
+    def method_presets(project_id:str,method_id:str|None=None):return service.method_presets(project_id,method_id)
+    @app.post("/api/v1/projects/{project_id}/studio/methods/schema")
+    def method_schema(project_id:str,body:MethodSchemaInput):
+        return service.method_schema(project_id,body.method_revision,body.preset,body.overrides,body.context)
+    @app.post("/api/v1/projects/{project_id}/studio/methods/source-draft")
+    def method_source_draft(project_id:str,body:MethodSourceInput):
+        return service.method_source_draft(project_id,body.source,**body.model_dump(exclude={"source"}))
     @app.post("/api/v1/projects/{project_id}/studio/method-preflight")
     def method_preflight(project_id:str,body:MethodPreflight):
         return service.method_preflight(project_id,**body.model_dump())
