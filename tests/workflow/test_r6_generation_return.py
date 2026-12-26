@@ -618,5 +618,249 @@ class GenerationReturnBridgeTests(unittest.TestCase):
         self.assertEqual(self.svc.store.run(st["run_id"])["state"], "CANCELLED")
 
 
+    def test_08_export_prompt_default_confirmed_false_explicit_gate(self):
+        st = self.bridge.start_external(
+            {"project_id": self.pid, "kind": "translation", "brief": "未显式确认不得导出",
+             "direction": "zh-my", "count": 3},
+            project_id=self.pid, request_key="06e-exp-gate", export_package=False)
+        self.assertIsNone(st["exchange_handoff_id"])
+        # Omitting confirmed entirely now defaults to False and MUST fail closed.
+        self.assert_gr_error(
+            lambda: self.bridge.export_prompt(self.pid, st["run_id"], st["task_id"]),
+            "CONFIRMATION_REQUIRED", 400)
+        self.assert_gr_error(
+            lambda: self.bridge.export_prompt(self.pid, st["run_id"], st["task_id"], confirmed=None),
+            "CONFIRMATION_REQUIRED", 400)
+        self.assertFalse((Path(self.svc.root) / "outbox" / self.pid).exists(),
+                         "unconfirmed export must write zero outbox directories")
+        self.assertIsNone(self.bridge.status(self.pid, st["run_id"], st["task_id"])["exchange_handoff_id"])
+
+        ok = self.bridge.export_prompt(self.pid, st["run_id"], st["task_id"], confirmed=True)
+        self.assertTrue(ok["exchange_handoff_id"].startswith("ho"))
+        self.assertTrue((Path(self.svc.root) / "outbox" / self.pid / ok["exchange_handoff_id"]).is_dir())
+
+    @staticmethod
+    def _assert_envelope(tcase, exc, code, status):
+        tcase.assertIs(type(exc), GenerationReturnError)
+        tcase.assertEqual(exc.code, code)
+        tcase.assertEqual(exc.status_code, status)
+        body = exc.body
+        expected_keys = {"detail", "code", "reasons", "details", "repair_prompt",
+                         "training_authorized", "runnable", "autostart"}
+        tcase.assertEqual(set(body.keys()), expected_keys)
+        tcase.assertEqual(body["code"], code)
+        tcase.assertEqual(body["reasons"], [code])
+        tcase.assertIs(body["training_authorized"], False)
+        tcase.assertIs(body["runnable"], False)
+        tcase.assertIs(body["autostart"], False)
+        # Must be plain JSON-serializable without default=str.
+        json.dumps(body, ensure_ascii=False, allow_nan=False)
+        return body
+
+    def test_09_handoff_error_normalized_envelope_no_raw_leak(self):
+        from unittest import mock
+        from xmodel_ext.contracts import ContractError
+        from xmodel_ext.data.handoff import HandoffConflict, HandoffError
+
+        st = self._external_run("06e-envelope")
+        ehid = st["exchange_handoff_id"]
+
+        # 1) Real 03B HandoffError from an unknown handoff_id (no mocking).
+        exc = self.assert_gr_error(
+            lambda: self.bridge.download_prompt(self.pid, exchange_handoff_id="hoDoesNotExist99999"),
+            "HANDOFF_NOT_FOUND", 404)
+        self._assert_envelope(self, exc, "HANDOFF_NOT_FOUND", 404)
+
+        # 2) Upstream HandoffError raised inside handoff_get on previously-unwrapped sites.
+        upstream = HandoffError("上游交接存储异常", code="SYNTH_HANDOFF_UPSTREAM",
+                                details={"op": "get", "n": 1}, repair_prompt="SYNTH_REPAIR")
+        with mock.patch.object(self.svc, "handoff_get", side_effect=upstream):
+            e1 = self.assert_gr_error(
+                lambda: self.bridge.initiate_repair(self.pid, st["run_id"], st["task_id"]),
+                "SYNTH_HANDOFF_UPSTREAM", 400)
+            b1 = self._assert_envelope(self, e1, "SYNTH_HANDOFF_UPSTREAM", 400)
+            self.assertEqual(b1["details"], {"op": "get", "n": 1})
+            self.assertEqual(b1["repair_prompt"], "SYNTH_REPAIR")
+
+            e2 = self.assert_gr_error(
+                lambda: self.bridge.status(self.pid, st["run_id"], st["task_id"]),
+                "SYNTH_HANDOFF_UPSTREAM", 400)
+            self._assert_envelope(self, e2, "SYNTH_HANDOFF_UPSTREAM", 400)
+
+            e3 = self.assert_gr_error(
+                lambda: self.bridge.download_prompt(self.pid, exchange_handoff_id=ehid),
+                "SYNTH_HANDOFF_UPSTREAM", 400)
+            self._assert_envelope(self, e3, "SYNTH_HANDOFF_UPSTREAM", 400)
+
+        # 3) HandoffConflict from accept path keeps code=STALE_MAPPING_REVISION and 409 envelope.
+        conflict = HandoffConflict("stale revision", code="STALE_MAPPING_REVISION",
+                                   details={"current_mapping_revision": 99})
+        env_ret = self.root / "env-ret"
+        write_return_dir(env_ret, ehid, self.pid)
+        draft = self.bridge.preview_return(self.pid, st["run_id"], st["task_id"], return_dir=str(env_ret))
+        self.assertEqual(draft["state"], "READY_FOR_CONFIRMATION")
+        with mock.patch.object(self.svc, "handoff_accept", side_effect=conflict):
+            ec = self.assert_gr_error(
+                lambda: self.bridge.accept(self.pid, st["run_id"], st["task_id"], draft, confirmed=True),
+                "STALE_MAPPING_REVISION", 409)
+            self._assert_envelope(self, ec, "STALE_MAPPING_REVISION", 409)
+
+        # 4) Non-HandoffError ContractError (ValueError subclass) also normalized, never raw.
+        with mock.patch.object(self.svc, "handoff_preview",
+                               side_effect=ContractError("上游参数契约失败")):
+            ev = self.assert_gr_error(
+                lambda: self.bridge.preview_return(self.pid, st["run_id"], st["task_id"],
+                                                   return_dir=str(self.root)),
+                "INVALID_VALUE", 400)
+            self._assert_envelope(self, ev, "INVALID_VALUE", 400)
+
+        # 5) Non-ValueError unexpected downstream error still wrapped, not leaked raw.
+        with mock.patch.object(self.svc, "handoff_preview",
+                               side_effect=RuntimeError("unexpected backend crash")):
+            er = self.assert_gr_error(
+                lambda: self.bridge.preview_return(self.pid, st["run_id"], st["task_id"],
+                                                   return_dir=str(self.root)),
+                "BRIDGE_DOWNSTREAM_ERROR", 500)
+            self._assert_envelope(self, er, "BRIDGE_DOWNSTREAM_ERROR", 500)
+
+    def test_10_dispatch_sidecar_crash_windows_recoverable_and_rebindable(self):
+        from unittest import mock
+
+        task_id = "external_generate"
+        plan = {"project_id": self.pid, "kind": "translation", "brief": "崩溃窗口恢复测试",
+                "direction": "zh-my", "count": 4}
+
+        # W1: dispatch committed (run QUEUED in dag_runs), zero sidecar link row.
+        with mock.patch.object(self.svc, "supervise_dag_run",
+                               side_effect=RuntimeError("simulated crash in supervise window")):
+            with self.assertRaises(RuntimeError):
+                self.bridge.start_external(plan, project_id=self.pid,
+                                           request_key="06e-crash-w1", export_package=False)
+        prior_w1 = self.bridge._link_row_by_request(self.pid, "06e-crash-w1")
+        self.assertIsNotNone(prior_w1)
+        run_w1 = prior_w1["run_id"]
+        # Remove sidecar row to model W1 (dispatch committed before sidecar INSERT committed).
+        with self.bridge._connect(write=True) as db:
+            db.execute("DELETE FROM generation_links WHERE project_id=? AND run_id=?", (self.pid, run_w1))
+        self.assertEqual(self.svc.store.run(run_w1)["state"], "QUEUED")
+        self.assertIsNone(self.bridge._link_row(self.pid, run_w1, task_id, required=False))
+
+        # status without explicit recovery flag raises truthful error pointing to real recovery entry.
+        e_missing = self.assert_gr_error(
+            lambda: self.bridge.status(self.pid, run_w1, task_id),
+            "GENERATION_LINK_NOT_FOUND", 404)
+        self.assertIn("recover_binding", str(e_missing))
+        self.assertEqual(e_missing.details["recovery_method"], "recover_binding")
+
+        # Self-healing on start_external retry with same public request_key: adopts durable run, no duplicate.
+        out1 = self.bridge.start_external(plan, project_id=self.pid,
+                                          request_key="06e-crash-w1", export_package=False)
+        self.assertEqual(out1["run_id"], run_w1)
+        self.assertTrue(out1["idempotent_replay"])
+        self.assertEqual(out1["run_state"], "WAITING_EXTERNAL")
+        self.assertIsNotNone(out1["dag_handoff_id"])
+        self.assertTrue(out1["slot_and_gpu"]["execution_slot_released"])
+        self.assertFalse(out1["slot_and_gpu"]["holds_gpu"])
+        with self.svc.store._db() as db:
+            cnt = db.execute("SELECT COUNT(*) c FROM dag_runs WHERE project_id=? AND public_request_key=?",
+                             (self.pid, "06e-crash-w1")).fetchone()["c"]
+        self.assertEqual(cnt, 1, "recovery must reuse the durable dispatched run, never create a second run")
+        # Original request_digest preserved in sidecar row -> third call still idempotent replay.
+        out1b = self.bridge.start_external(plan, project_id=self.pid,
+                                           request_key="06e-crash-w1", export_package=False)
+        self.assertTrue(out1b["idempotent_replay"])
+        self.assertEqual(out1b["run_id"], run_w1)
+
+        # W2: sidecar link row present with dag_handoff_id=NULL, run still QUEUED -> recover_binding drives & backfills.
+        with mock.patch.object(self.svc, "supervise_dag_run",
+                               side_effect=RuntimeError("simulated crash before supervise")):
+            with self.assertRaises(RuntimeError):
+                self.bridge.start_external(plan, project_id=self.pid,
+                                           request_key="06e-crash-w2", export_package=False)
+        w2_row = self.bridge._link_row_by_request(self.pid, "06e-crash-w2")
+        run_w2 = w2_row["run_id"]
+        self.assertIsNone(w2_row["dag_handoff_id"])
+        self.assertEqual(self.svc.store.run(run_w2)["state"], "QUEUED")
+
+        self.assert_gr_error(lambda: self.bridge.recover_binding(self.other_pid, run_w2, task_id),
+                             "CROSS_PROJECT_DENIED", 404)
+        rec2 = self.bridge.recover_binding(self.pid, run_w2, task_id, supervise=True)
+        self.assertTrue(rec2["recovered"])
+        self.assertEqual(rec2["run_state"], "WAITING_EXTERNAL")
+        self.assertIsNotNone(rec2["dag_handoff_id"])
+        self.assertEqual(self.bridge._link_row(self.pid, run_w2, task_id)["dag_handoff_id"], rec2["dag_handoff_id"])
+        # Explicit DAG handoff mismatch rejected during recovery.
+        self.assert_gr_error(
+            lambda: self.bridge.recover_binding(self.pid, run_w2, task_id, dag_handoff_id="f" * 32),
+            "DAG_HANDOFF_ID_MISMATCH", 409)
+
+        # W3: run already WAITING_EXTERNAL with 03B export; sidecar row lost -> status(exchange_handoff_id=...) REALLY rebinds.
+        st_c = self._external_run("06e-crash-w3")
+        ehid_c, dhid_c = st_c["exchange_handoff_id"], st_c["dag_handoff_id"]
+        with self.bridge._connect(write=True) as db:
+            db.execute("DELETE FROM generation_links WHERE project_id=? AND run_id=?", (self.pid, st_c["run_id"]))
+        self.assert_gr_error(lambda: self.bridge.status(self.pid, st_c["run_id"], task_id),
+                             "GENERATION_LINK_NOT_FOUND", 404)
+
+        # Passing a wrong exchange_handoff_id during status-triggered recovery never binds the wrong ID.
+        # Use run_w1's handoff (different task tag) to verify strict binding.
+        ehid_other = out1["exchange_handoff_id"] if out1.get("exchange_handoff_id") else \
+            self.bridge.export_prompt(self.pid, run_w1, task_id, confirmed=True)["exchange_handoff_id"]
+        with self.bridge._connect(write=True) as db:
+            db.execute("DELETE FROM generation_links WHERE project_id=? AND run_id=?", (self.pid, st_c["run_id"]))
+        with self.assertRaises(GenerationReturnError):
+            self.bridge.status(self.pid, st_c["run_id"], task_id, exchange_handoff_id=ehid_other)
+        link_after_bad = self.bridge._link_row(self.pid, st_c["run_id"], task_id, required=False)
+        if link_after_bad is not None:
+            self.assertIsNone(link_after_bad["exchange_handoff_id"],
+                              "failed exchange_handoff binding must never leave wrong ID attached")
+
+        st_ok = self.bridge.status(self.pid, st_c["run_id"], task_id, exchange_handoff_id=ehid_c)
+        self.assertEqual(st_ok["exchange_handoff_id"], ehid_c)
+        self.assertEqual(st_ok["dag_handoff_id"], dhid_c)
+        self.assertEqual(st_ok["run_state"], "WAITING_EXTERNAL")
+        self.assertEqual(self.bridge._link_row(self.pid, st_c["run_id"], task_id)["exchange_handoff_id"], ehid_c)
+
+        # Explicit recover_binding with exchange_handoff_id also performs verified binding.
+        with self.bridge._connect(write=True) as db:
+            db.execute("DELETE FROM generation_links WHERE project_id=? AND run_id=?", (self.pid, st_c["run_id"]))
+        rec_direct = self.bridge.recover_binding(self.pid, st_c["run_id"], task_id, exchange_handoff_id=ehid_c)
+        self.assertEqual(rec_direct["exchange_handoff_id"], ehid_c)
+        self.assertEqual(rec_direct["run_state"], "WAITING_EXTERNAL")
+
+    def test_11_internal_count_over_80_rejected_not_silently_clamped(self):
+        for bad in (81, 120):
+            exc = self.assert_gr_error(
+                lambda b=bad: self.bridge.start_internal(
+                    {"project_id": self.pid, "kind": "translation", "brief": "超限不得静默截断",
+                     "direction": "zh-my", "count": b},
+                    project_id=self.pid, run_key=f"int-over-{bad}", approved=True, provider=None),
+                "COUNT_EXCEEDS_STUDIO_LIMIT", 400)
+            self.assertEqual(exc.details, {"count": bad, "max_count": 80})
+            self.assert_gr_error(lambda rk=f"int-over-{bad}": self.bridge.status_internal(self.pid, rk),
+                                 "NOT_FOUND", 404)
+
+        # Bypass attempt: small top-level count but scenarios sum > 80 -> also rejected explicitly.
+        self.assert_gr_error(
+            lambda: self.bridge.start_internal(
+                {"project_id": self.pid, "kind": "translation", "brief": "scenarios 合计超限",
+                 "direction": "zh-my", "count": 50,
+                 "scenarios": [{"id": "s1", "description": "场景", "count": 95}]},
+                project_id=self.pid, run_key="int-sc-over", approved=True, provider=None),
+            "COUNT_EXCEEDS_STUDIO_LIMIT", 400)
+
+        # Boundary count=80 accepted (no clamp, persisted template keeps exact 80 scenarios count -> HOLD without local teacher).
+        ok80 = self.bridge.start_internal(
+            {"project_id": self.pid, "kind": "translation", "brief": "边界 80 保持原值",
+             "direction": "zh-my", "count": 80},
+            project_id=self.pid, run_key="int-exact-80", approved=True, provider=None)
+        self.assertEqual(ok80["state"], "HOLD")
+        with self.svc._studio_ledger_db() as db:
+            row = db.execute("SELECT template_json FROM studio_templates WHERE project_id=? ORDER BY created_at DESC LIMIT 1",
+                             (self.pid,)).fetchone()
+        tpl_body = json.loads(row["template_json"])
+        self.assertEqual(sum(int(s["count"]) for s in tpl_body["scenarios"]), 80)
+
+
 if __name__ == "__main__":
     unittest.main()

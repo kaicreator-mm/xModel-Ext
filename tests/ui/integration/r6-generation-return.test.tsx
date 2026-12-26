@@ -66,6 +66,7 @@ const ctx: GenerationTaskContext = {
 const dagPending = parseDagHandoffDetail(FX.dagHandoffPending);
 const dagContract = contractFromDagHandoff(dagPending);
 const currentDraft = parseMappingDraft(FX.draft);
+const FIX_NOW = Date.parse(currentDraft.created_at) / 1000 + 60;
 const supersededDraft = parseMappingDraft(FX.draftSuperseded);
 const handoffDetailReady = parseHandoffDetail(FX.handoffDetailReady);
 
@@ -264,8 +265,10 @@ test("generation HTTP client: export recovers exact PROMPT.md bytes + SHA-256 ve
   assert.equal(res.remoteSyncState, "NOT_SYNCED_NO_RCLONE");
   assert.equal(res.realDriveVerified, false);
   assert.ok(!res.promptText.includes("{{HANDOFF_ID}}"));
-  // Export required explicit confirm.
+  // Export required explicit confirm (both false and omitted opts must fail closed).
   await assert.rejects(() => client.exportForDagHandoff(projectId, dagPending, {confirmed: false}),
+    (e: any) => e.code === "CONFIRMATION_REQUIRED");
+  await assert.rejects(() => client.exportForDagHandoff(projectId, dagPending),
     (e: any) => e.code === "CONFIRMATION_REQUIRED");
   const postOrder = log.filter(l => l.method === "POST").map(l => l.url.split(projectId + "/")[1]);
   assert.deepEqual(postOrder.slice(0, 2), ["handoffs/prompts", "handoffs/export"]);
@@ -278,7 +281,7 @@ test("generation HTTP client: acceptTaskReturn order 03B accept -> 06A preview -
     exchangeHandoffId: FX.exchangeHandoffId,
     draft: currentDraft,
     confirmed: true,
-    nowEpoch: Date.now() / 1000,
+    nowEpoch: FIX_NOW,
   });
   assert.equal(outcome.datasetId, FX.acceptResult.dataset_id);
   assert.equal(outcome.datasetRevision, FX.acceptResult.dataset_revision);
@@ -358,7 +361,7 @@ test("generation HTTP client negatives: wrong handoff, cross-project, stale draf
     const {fetchImpl} = makeFixtureFetch({staleAcceptConflict: true});
     const client = createGenerationReturnHttpClient(fetchImpl);
     await assert.rejects(() => client.acceptTaskReturn(projectId, ctx, {
-      exchangeHandoffId: FX.exchangeHandoffId, draft: currentDraft, confirmed: true,
+      exchangeHandoffId: FX.exchangeHandoffId, draft: currentDraft, confirmed: true, nowEpoch: FIX_NOW,
     }), (e: any) => e.code === "STALE_MAPPING_REVISION" && e.status === 409);
   }
   // 7) Browser forbidden host/credential fields rejected by payload guard.
@@ -448,10 +451,10 @@ function makeStubClient(overrides: Partial<GenerationReturnClient> = {}): Genera
 
 test("controller full lifecycle: explicit export, prompt download gate, dirty mapping, repair, accept, dataset drilldown", async () => {
   const downloads: Array<{name: string; text: string}> = [];
-  const ctrl = new GenerationReturnController({
+  const ctrl = new GenerationReturnController({now: () => FIX_NOW,
     projectId, client: makeStubClient(), context: ctx,
     storage: makeMemoryStorage(), onDownloadText: (name, text) => downloads.push({name, text}),
-    now: () => Date.now() / 1000,
+
   });
   // Download before verified prompt is refused (no fake prompt download).
   ctrl.downloadPrompt();
@@ -521,7 +524,7 @@ test("controller wrong handoff ID bind leaves verified binding unchanged; stale 
     },
   });
   // Wrap revise success to also update verifyBinding's handDetail so gate sees latest draft.
-  const ctrl = new GenerationReturnController({
+  const ctrl = new GenerationReturnController({now: () => FIX_NOW,
     projectId, client: {
       ...client,
       async verifyBinding(p, ids) {
@@ -557,14 +560,14 @@ test("controller wrong handoff ID bind leaves verified binding unchanged; stale 
 test("controller session hint refresh recovery + stale async completion ignored after dispose", async () => {
   const storage = makeMemoryStorage();
   const client = makeStubClient();
-  const c1 = new GenerationReturnController({projectId, client, context: ctx, storage});
+  const c1 = new GenerationReturnController({now: () => FIX_NOW, projectId, client, context: ctx, storage});
   await c1.loadInitial();
   c1.setConfirmedExport(true);
   await c1.exportAndLoadPrompt();
   c1.dispose();
 
   // Second controller simulating page refresh on same browser session.
-  const c2 = new GenerationReturnController({projectId, client, context: ctx, storage});
+  const c2 = new GenerationReturnController({now: () => FIX_NOW, projectId, client, context: ctx, storage});
   await c2.loadInitial();
   assert.equal(c2.getState().exchangeHandoffId, FX.exchangeHandoffId);
   assert.equal(c2.getState().promptText, FX.promptText);
@@ -576,7 +579,7 @@ test("controller session hint refresh recovery + stale async completion ignored 
   const slow = makeStubClient({
     getDagHandoff: () => new Promise(r => { resolveLate = r; }),
   });
-  const c3 = new GenerationReturnController({projectId, client: slow, context: ctx, storage: null});
+  const c3 = new GenerationReturnController({now: () => FIX_NOW, projectId, client: slow, context: ctx, storage: null});
   let emissions = 0;
   c3.subscribe(() => { emissions += 1; });
   const pending = c3.loadInitial();
@@ -591,7 +594,7 @@ test("controller cross-project dag response rejected in loadInitial", async () =
   const badClient = makeStubClient({
     async getDagHandoff() { return parseDagHandoffDetail({...FX.dagHandoffPending, project_id: FX.otherProjectId}); },
   });
-  const ctrl = new GenerationReturnController({projectId, client: badClient, context: ctx, storage: null});
+  const ctrl = new GenerationReturnController({now: () => FIX_NOW, projectId, client: badClient, context: ctx, storage: null});
   assert.equal(await ctrl.loadInitial(), false);
   assert.equal(ctrl.getState().dagHandoff, null);
   assert.equal(ctrl.getState().error?.code, "DAG_HANDOFF_SCOPE_MISMATCH");
@@ -603,7 +606,7 @@ test("controller cross-project dag response rejected in loadInitial", async () =
 // ---------------------------------------------------------------------------
 
 test("SSR view renders shared internal/external execution headers and escapes untrusted text", () => {
-  const baseCtrl = new GenerationReturnController({projectId, client: makeStubClient(), context: ctx, storage: null});
+  const baseCtrl = new GenerationReturnController({now: () => FIX_NOW, projectId, client: makeStubClient(), context: ctx, storage: null});
   const s0: GenerationReturnState = baseCtrl.getState();
   const html0 = renderToStaticMarkup(<GenerationReturnView state={s0} />);
   assert.ok(html0.includes('data-testid="gen-shared-execution-header"'));

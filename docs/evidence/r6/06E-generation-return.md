@@ -1,7 +1,82 @@
 # R6 06E · 生成计划与回传集成工程证据
 
 - 任务：06E 生成计划与回传集成（L3：`GenerationPlan+ReturnManifest→DatasetRevision`；内外生成共用执行页；下载提示词、选回传目录、核对字段差异、发起修复、回链详情；外部等待释放显卡/执行槽；错交接 ID、跨项目、过期草案、重启接续负例）。
-- 状态：**Builder 交付与本地验证 PASS**；**Independent Review = NOT_RUN（本 builder 上下文不自审，协调者已另行启动独立审查）**；commit / push / PR = **NOT_RUN**（按用户明确指示“不要提交”）。
+- 审查与提交状态：基线提交 `740e640f329fb273100e742988445bbf7c192ab0` 的独立审查 **PASS（P0=0、P1=0、P2=9）**；其上的小范围 Hardening（#1/#3/#4/#6/#8 修复 + #2/#5/#7 记录）见文首 **§0 Hardening 增补**（绑定后续文件 SHA-256，**尚未提交**）；commit / push / PR = **NOT_RUN**（按要求提交前报告、不提交）。
+
+## 0. 独立审查绑定与小范围 Hardening 增补（提交前报告 · 未提交）
+
+- **独立审查基线**：提交 `740e640f329fb273100e742988445bbf7c192ab0`（`feat(r6): integrate generation return exchange`）上的独立审查结论为 **PASS（P0=0、P1=0、P2=9）**。审查基线版本对应本文件下方原 §1 表中的 13 个源/测试文件 SHA-256 与 `740e640` 内提交内容。
+- **后续 Hardening 主体身份（本轮新增、未提交）**：分支 `task/i106-r6-local`，hardening 验证时仓库 `HEAD=3852c9d09309a5e854006ca939cf2a1e8ba5ff5b`（共享工作区分支上有其他并行提交，**这些未提交 hardening 不在该 HEAD commit 内**；精确主体由下表 13 个文件的 SHA-256 与 git blob SHA-1 绑定）。
+- **改动边界（严格圈定，不扩大）**：仅修改 `src/xmodel_ext/workflow/data_factory.py`、`tests/workflow/test_r6_generation_return.py`、`tests/ui/integration/r6-generation-return.test.tsx` 与本证据 md；其余 10 个源/fixture 文件内容与 `740e640` 相同（`fixture.json` 仅工作区 CRLF 存储与 git blob LF 的换行差异，内容一致）。未改 `service.py`、`state.py`、`api/__init__.py`、`plan_compiler.py`、`RunWorkbench.tsx`、`api.ts` 或任何 TS 运行时源文件；未执行 `git commit` / `git push`，未回滚任何并行改动。当前 `RunWorkbench.tsx`、`api.ts`、`service.py`、`api/__init__.py` 在工作区的 `M` 状态均属并行 FIT 集中代理的未提交工作。
+- **提交前门禁提示**：本 hardening delta 在独立审查 PASS（`740e640`）之后产生，提交前请协调者/独立审查上下文确认本小 delta（或直接按下表 SHA-256 审查 delta）。
+
+### 0.1 已修复项（#1 / #3 / #4 / #6 / #8）
+
+1. **#1 `export_prompt` 默认显式确认门禁**
+   - `GenerationReturnBridge.export_prompt(..., *, confirmed=False, ...)` 默认由 `True` 改为 `False`；未传参、`confirmed=False`、`confirmed=None` 均抛 `GenerationReturnError(code="CONFIRMATION_REQUIRED", status_code=400)`，且不写任何 outbox 目录、不改绑定。桥内部需要导出的调用点（`start_external(export_package=True)`、恢复后按需导出、`_export_missing_download`）均显式传 `confirmed=True`。
+   - 测试：`test_08_export_prompt_default_confirmed_false_explicit_gate`（Python）覆盖默认省略、`None` 拒绝及显式 `confirmed=True` 成功（既有用例另覆盖 `confirmed=False`）；TS 既有导出测试内补 `exportForDagHandoff(projectId, dagPending)`（完全省略 `opts`）拒绝断言。
+2. **#3 `HandoffError` → `GenerationReturnError` 统一错误信封**
+   - `_gr_error` 改为**永不返回 `None`**：`GenerationReturnError` 原样返回；`HandoffError` 子类保留 `.code`（`CROSS_PROJECT_DENIED`/`HANDOFF_NOT_FOUND` 404、`STALE_MAPPING_REVISION`/`REQUEST_KEY_CONFLICT`/`MANIFEST_DIGEST_MISMATCH`/quarantine/drift 409、`CONFIRMATION_REQUIRED` 400、其他 `HandoffError` 400），完整保留 `details` 与 `repair_prompt`；`_HandoffConflict`/`_HandoffDriftError` 一律 409；`PlanCompilerGateError` 保留 `status_code` 与 `reasons`；`StateConflict` → `STATE_CONFLICT` 409；`KeyError` → `NOT_FOUND` 404；其他 `ValueError`（含非 `HandoffError` 的 `ContractError`）→ `INVALID_VALUE` 400；未知异常 → `BRIDGE_DOWNSTREAM_ERROR` 500。
+   - 新增 `self._svc_call(fn, ...)` 统一调用出口；原先未包装的 `handoff_get` 裸抛点（`initiate_repair`、`_draft_expiry_and_staleness`、`download_prompt`、`status` 等）以及 `bind_exchange_handoff`、`accept` 中的 `handoff_get`/`handoff_accept`/`dataset_revision_detail` 全部接入，桥内 7 处 `service.handoff_get` 调用已全部经 `_svc_call` 包装（grep 可核）。已去掉无意义的 `try/except: raise` 包装。
+   - `GenerationReturnError.body` 固定 8 键：`detail, code, reasons(=[code]), details, repair_prompt, training_authorized=False, runnable=False, autostart=False`；`details` 经 JSON 序列化清洗，`.body` 保证 `json.dumps(..., allow_nan=False)` 可直接序列化。
+   - 测试：`test_09_handoff_error_normalized_envelope_no_raw_leak` 用真实 03B 未知交接 `HandoffError`（零 mock）+ `mock.patch` 注入 `HandoffError`/`HandoffConflict`/`ContractError`/`RuntimeError`，逐字段断言只抛 `GenerationReturnError` 且信封精确。
+3. **#4 dispatch 成功 → sidecar 绑定写入崩溃窗口：可恢复/重绑入口 + `status` 文案与行为一致**
+   - **新增公共恢复入口 `recover_binding(project_id, run_id, task_id, *, exchange_handoff_id=None, dag_handoff_id=None, supervise=True, lease_ttl=30, request_key=None, request_digest=None)`**：从 06A 持久表（`dag_runs` 的 `public_request_key`/`graph`、`dag_tasks`、`external_handoffs.cursor.handoff_contract`）重建或补齐缺失/不完整（`dag_handoff_id=NULL`）的 sidecar `generation_links` 行；校验项目（跨项目 `CROSS_PROJECT_DENIED` 404）、任务存在与外部属性、`dag_handoff_id` 匹配（不符 `DAG_HANDOFF_ID_MISMATCH` 409）、`handoff_contract.channel == "gemini_exchange"`（否则 `NOT_GENERATION_EXCHANGE_TASK` 409）。对尚未进入外部等待的任务只通过真实 06A 接口驱动：`QUEUED` → `supervise_dag_run`；`INTERRUPTED`/`RECOVERY_REQUIRED` → `dag_run_action(..., "resume")` 后按需 `supervise_dag_run`；用户主动暂停 `PAUSED` 不擅自恢复（报 `RUN_PAUSED_REQUIRES_RESUME` 409）；`supervise=False` 时未就绪报 `HANDOFF_NOT_READY` 409。Upsert 冲突分支只回填 `dag_handoff_id`/`state`/`updated_at`，**保留原 `history_json`、`last_accept_json`、`repair_count` 和原 `request_digest`**。传入 `exchange_handoff_id` 时走完整 `bind_exchange_handoff` 校验，失败绝不把错 ID 留在 link 行。
+   - **`start_external` 对 W1/W2/W3 自愈**：同 `request_key` 已存在 sidecar 行时核对 `request_digest` 后调用 `recover_binding` 推进未完成的外部停泊/回填 `dag_handoff_id`（不再对已崩溃但未停泊的 run 只读返回未推进状态）；sidecar 无行但 `dag_runs` 已有 `(project_id, public_request_key=request_key)`（W1：dispatch 提交后、sidecar `INSERT` 前崩溃）时，核对持久 graph 节点的 `kind="external"`、`generation_plan_digest`、`draft_ttl_seconds` 一致后**直接认领该 durable run** 调 `recover_binding` 恢复并保留原 `req_digest`，**绝不重复 dispatch 出第二个 run**（`IDEMPOTENCY_KEY_CONFLICT` 保护异计划同键）。
+   - **`status` 指引与行为一致**：新增 `recover=False` 参数；当 `link` 不存在且显式 `recover=True` 或传入 `exchange_handoff_id` 时，真实调用 `recover_binding`；当 `link` 存在但 `exchange_handoff_id` 列为 `NULL` 且传入 `exchange_handoff_id` 时也调用 `bind_exchange_handoff` 真正落库（而非只在返回字典临时回显）；未显式要求恢复时报 `GENERATION_LINK_NOT_FOUND` 404，错误消息与 `details.recovery_method="recover_binding"` 明确指向真实存在的恢复入口。
+   - 测试：`test_10_dispatch_sidecar_crash_windows_recoverable_and_rebindable` 用真实 `supervise_dag_run` 故障注入模拟 W1（无 sidecar 行、run `QUEUED`）与 W2（部分行 `dag_handoff_id=NULL`）以及 W3（已 `WAITING_EXTERNAL` 已导出但丢 sidecar 行），断言 `start_external` 重试认领同一 `run_id` 且 `dag_runs` 计数恒为 1、第三次重试仍幂等命中、`status(..., exchange_handoff_id=...)` 把 `exchange_handoff_id` 真正写进 DB link 行，并覆盖跨项目/错 `dag_handoff_id`/错 `exchange_handoff_id` 负例。
+4. **#6 去重复行**
+   - 删除 `initiate_repair` 中连续重复的 `run_row=self.service.store.run(run_id)` 行。
+   - 去掉 `accept` 中已被 `evaluate_draft_acceptance_gate` 覆盖的重复 `manifest_digest` 与 `state/verification` 后置重复检查块（将 `manifest_digest=explicit_md` 直接传入 `_draft_expiry_and_staleness` 一次判定）；移除未使用的 `_row_public` 死代码辅助（由 `_svc_call` 取代）。
+5. **#8 内部生成 `count>80` 显式拒绝、不静默截断**
+   - 新增 `_enforce_studio_count`（仅允许 `1..80`）：`count>80` 报 `GenerationReturnError(code="COUNT_EXCEEDS_STUDIO_LIMIT", status_code=400, details={"count": ..., "max_count": 80})`，非正整数报 `INVALID_STUDIO_COUNT`。
+   - 在 `start_internal` 入口（`prior` 回放判定与任何写库之前）同时校验 `pv["count"]` 与 dict 输入 `scenarios` 的 `count` 合计（防止“顶层 `count` 写小、`scenarios` 和写大”绕过），并删除 `_studio_proposal` 中的 `min(80, pv["count"])` 静默截断。
+   - 测试：`test_11_internal_count_over_80_rejected_not_silently_clamped` 覆盖 `count=81/120` 拒绝且 `status_internal` 查无落库记录、`count=50` 但 `scenarios` 和为 95 拒绝，以及边界 `count=80` 持久化模板 `scenarios` 合计恰为 80（无本地 teacher 时真实 `HOLD`）。
+
+### 0.2 仅记录、留待主会话集中处理项（#2 / #5 / #7，按要求本轮不改）
+
+1. **#2 stock 服务端 TTL（仅记录）**：`draft_ttl_seconds` 的 `DRAFT_EXPIRED` 过期拦截目前只在 06E Python `GenerationReturnBridge.accept` 与浏览器 `GenerationReturnClient.acceptTaskReturn` 门禁内执行；stock 03B `POST /api/v1/projects/{pid}/handoffs/accept` 服务端本身只强制 `latest_mapping_revision` 与实时目录/manifest/字节复核，不读取 sidecar TTL。绕过 06E 客户端/桥直接调 stock 路由时，超龄但未换 `mapping_revision` 且字节未漂移的草案仍可能被 stock 接口接受。**主会话集成建议**：集中写正式 06E 服务端 accept 路由时，在服务端事务内读取并强制 `draft_ttl_seconds`（或在 03B accept 服务端钩子统一支持 `draft_expires_at`），使 TTL 成为服务端权威门禁而非客户端自觉。
+2. **#5 标签约束（仅记录）**：`name == "06E:<dag_handoff_id>"` 标签目前由 Python `bind_exchange_handoff`（对 `06E:` 前缀强制匹配，对非 `06E:` 自定义名采用 prompt_digest/schema + sidecar 唯一约束）与浏览器纯 HTTP 守卫（强制精确标签匹配）执行；stock 03B 服务端 `/handoffs/preview` 与 `/handoffs/accept` 不理解也不强制 `06E:` 任务绑定标签。**主会话集成建议**：在正式 06E 服务端 preview/accept 路由内把“任务 ↔ exchange handoff”绑定关系作为服务端持久字段/外键或事务内强制标签校验，避免依赖调用方自觉走 06E 入口。
+3. **#7 私有 DB（仅记录）**：`GenerationReturnBridge` 当前自建独立 sidecar SQLite 文件 `service.root/generation-exchange/bridge.sqlite3`（独立连接与事务，不纳入 `StateStore` `workspace.sqlite3` 的事务、schema migration、备份/回滚生命周期）。核心绑定行丢失时本轮已可通过 `recover_binding` 从 06A `external_handoffs` 游标重建，但 sidecar 内的本地 `history_json` / `last_repair` 审计序列在 sidecar 文件物理丢失时无法从 06A 重建。**主会话集成建议**：集中把 `generation_links` 表并入 `StateStore` 统一迁移/事务与备份，或明确 sidecar 的所有权、备份包含关系、孤儿行清理与多实例并发写入策略。
+
+### 0.3 Hardening 后的验证结果（绑定下方最终文件哈希）
+
+| 验证项 | 结果 | 日志 / 工件（均位于 `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\`） |
+|---|---|---|
+| Python 06E 两个文件（`test_r6_generation_return.py` 11 项 + `test_r6_generation_return_http.py` 4 项） | **PASS 15/15**（exit 0，64.12s） | `06e-final-py15.log` |
+| Python 相关联合回归（上述 2 文件 + 03D studio、03B handoff、handoff API、generation-studio API、06A durable engine、data_factory preflight 共 8 文件） | **PASS 113/113**（exit 0，189.83s） | `06e-final-py-regression.log` |
+| 前端 06E 测试（最终哈希） | **PASS 11/11** | `06e-final-ts11.log` |
+| 前端全套串行 `--test-concurrency=1`（TS 时钟修复后、最后一次纯空白清理前运行；空白清理不改语义） | **PASS 232/232**（exit 0） | `06e-hardening-ts-serial.log` |
+| TypeScript 类型检查 | `src/exchange/**` 定向 `tsc` **PASS（exit 0）**；最终检查时全量 `tsc -p tsconfig.json` 有 1 个错误，但**全部来自并行 08B 文件** `src/models/CandidateModelsPanel.tsx(222,82)`（`quality_status` 不在 `EvaluationInfo`），`src/exchange/**` 与 `RunWorkbench.tsx`/`api.ts` 均为 0 错误；且 7 个 exchange 运行时文件与曾全量 `tsc` exit 0 的 `740e640` 逐字节相同 | `06e-final-tsc.log` |
+| `git diff --check`（我方变更文件）与 SHA-256 漂移复核 | **PASS（exit 0，无行尾空白；测试/回归后 SHA-256 与下表零漂移）** | — |
+| 真实 Chromium 1280/390 | 原审查基线 `740e640` 上实测 **PASS 100/100** 的报告（§8）保持有效对应不变；**7 个 TS/HTML 运行时文件与 `r6_06e_browser.py` 脚本均与 `740e640` 相同**，但**本轮 hardening 后的 Python bridge 未重新执行浏览器 E2E**（协调者指示 15 项与相关回归通过后立即冻结、不扩大）。如需把 Chromium 报告也直接绑定到 hardening 后 Python bridge 哈希，提交前可用 §9 命令一键重跑（约 1 分钟，脚本未改、桥内部导出均显式 `confirmed=True`） | 原报告 `06e-browser-evidence-final/r6-06e-browser-report.json`（SHA-256 见 §8） |
+
+**验证期间的共享环境外部事件（如实记录，未回滚他人）**：
+- 运行恢复前后宿主机曾出现瞬时内存耗尽峰值（pytest 与 `filelock` 抛 `MemoryError`；事后检查物理内存空闲恢复至约 58 GB、Windows commit charge 约 42%，非持续内存不足）。因该中断产生的未完整报告目录未复用，最终验证均使用新状态/日志。
+- 验证中途工作区 `src/xmodel_ext/workflow/state.py` 曾被并行经验账本改动把 `LeaseHeartbeat.__init__` 误植为 `StateStore` 构造函数体，导致 06A 子进程 worker 报 `TypeError: LeaseHeartbeat.__init__() got an unexpected keyword argument 'ttl'`。本代理未修改/回滚 `state.py`，立即通报协调者；对应代理恢复 `LeaseHeartbeat` 原 `__init__` 签名实现后，上方 **15/15** 与 **113/113** 均在该恢复后环境、下方最终文件哈希上串行实测通过。
+- TS 测试时钟固定化说明：原 TS 测试部分用例用墙钟 `Date.now()` 调 `acceptTaskReturn`，而静态 fixture 的 `draft_ttl_seconds=3600`（1 小时）；跨时段复跑时 fixture 草案自然超 1 小时触发 `DRAFT_EXPIRED`（3 项失败）。已将 TS 测试中的时钟统一固定为 `FIX_NOW = created_at + 60s`（专门测试 `DRAFT_EXPIRED` 的用例仍显式传自己的过期 `nowEpoch`），消除测试时间炸弹；TS 运行时代码未因此改动。
+
+### 0.4 Hardening 后 13 个源/测试文件精确身份（SHA-256 + git blob SHA-1）
+
+| 文件 | 字节 | 相对 `740e640` | SHA-256 | `git hash-object` |
+|---|---:|---|---|---|
+| `src/xmodel_ext/workflow/data_factory.py` | 119864 | `本轮变更` | `0ee0154d067d5cdc2368d76af7b22acfc3bf6273a39336888e246bb8f7b3e7b6` | `fb55ddf365b758d581039b38aeb9b310867745da` |
+| `apps/web/src/exchange/index.ts` | 292 | `相同` | `6334e98ca7f6197e60c2399720f8e66dba9018a45feeb60dc4cbadd8faf74cc7` | `53d7fd51f57f527b0d5392b50548ec2eebf9b250` |
+| `apps/web/src/exchange/generationTypes.ts` | 30202 | `相同` | `0d26fab8611ec3a91ed8e0d5e09e6496a46d215981931ced887db1423a1cf7bb` | `b9b5f7b478095ba65d436843229042cb9e76ff4f` |
+| `apps/web/src/exchange/generationClient.ts` | 27676 | `相同` | `e6e293fe0fd8aa2474d4de80b9ac423243938997057ecc220a58b8b8bf91457a` | `b15804b7b0ce8b0995180669156d4a9c350e2697` |
+| `apps/web/src/exchange/generationController.ts` | 31847 | `相同` | `4917b695128c61876d2a26f023a0465997e551b9b9d592101444c47b5753b64e` | `c5a08620971161e8ec83d9b03ac607cae81531f7` |
+| `apps/web/src/exchange/GenerationReturnPanel.tsx` | 37046 | `相同` | `0417b16677e5c62c159c4e0879acae3ba3a913e454839b1f5997932c4a12c8b5` | `3d7dba22884c823c9230538fea160389a053b1b2` |
+| `apps/web/src/exchange/harness.tsx` | 3592 | `相同` | `bc08d4537b32e9294c39c425a36607c78c29d2cddb71c2df7f145ebd24d65c1a` | `eba018f32632d12d0b7027c6d5f43592e4aea006` |
+| `apps/web/src/exchange/harness.html` | 347 | `相同` | `12677b82873f1ccc7a2b94d39048fd982fa4016ee9fe4fca9b63d94b21efff47` | `7a02eec54992cad768595f9d0613853c8f456118` |
+| `tests/workflow/test_r6_generation_return.py` | 50584 | `本轮变更` | `ff3b1701b147c88039330ed471245b32c6e4dc54f37dd891d66bbc9bf635bd02` | `6225e90e58f26e0ab2e65e889bcf0ff036c6435f` |
+| `tests/api/test_r6_generation_return_http.py` | 21530 | `相同` | `f8572336ee247effbe1b382a440f306641f153c11ae8c8363b07eeb05161b8f6` | `85a93ff89575f6700f253b876673060f2fbed92e` |
+| `tests/ui/integration/r6-generation-return.test.tsx` | 33032 | `本轮变更` | `1580fd8eff6eaaa5bea4dddccac31d343498f66d07c6442dd8f72f38863c8573` | `1fde2d0817df3e4131dafe6963a08740d3a3536b` |
+| `tests/ui/integration/r6_06e_browser.py` | 57256 | `相同` | `5390172f7f2331937bea596c383ee00cfcdef06c5e0d3d8e8a92d3804d2c8a15` | `051125ddcca2c289ba61dd8af15fc3a5b7a085d4` |
+| `tests/ui/integration/fixtures/r6_06e_fixture.json` | 118431 | `相同` | `a080295b2bc634979c5e30ee06ec2dfcfd0390a741df3b153ab48380a34eca7b` | `e63d780305d3945fc2b2b81424a5bbe9146961ed` |
+
+（本 md 文件自身不参与上表自引用哈希；核对命令：`git hash-object <file>` 或对文件原始字节做 SHA-256。）
+
+---
 
 ## 1. Exact subject（Validation Tuple）
 
@@ -198,7 +273,7 @@ pytest 运行环境说明：本工位 `.venv` 未安装 `pytest` 包（无网络
 | 真实 GPU / CUDA / V100 推理或训练 | **NOT_RUN** | 外部路径只运行 CPU 工程准备节点与外部回调；测试禁止 environment/GPU probe（注入即抛错且实测 0 调用）。GPU 租约释放验证仅证明 07B 租约管理器状态机语义（stub inspector），未测真实显存释放。 |
 | 数据训练准入 / 模型质量 | **NOT_RUN** | 外部 03B DatasetRevision 与内部 typed 候选均为 `data_admission="UNKNOWN"`、`training_authorized=false`；本任务不做语义质量评分或训练准入升级。 |
 | 在 `RunWorkbench.tsx` 正式挂载点直接渲染 | **未执行（按任务要求不改动该文件）** | 按要求由主会话稍后挂载；已用真实官方 `<App />` 挂载 + RunWorkbench 同级 `<StrictMode>` harness 验证组件，并用官方生产 `main.tsx` 入口实测回链进入 `DagExecutionPanel`（query 与 hash 深链均成功）。主会话挂载后仍应在其正式布局上下文做一次快速目视确认。 |
-| Independent Review（L3 06E `review: required`） | **NOT_RUN（builder 不自审）** | 需独立上下文按本文件 §1 的最终文件 SHA-256 集合审查 PASS 后方可合并。 |
+| Independent Review（L3 06E `review: required`） | 基线 `740e640` **PASS**（P0=0、P1=0、P2=9）；本轮 hardening delta 待提交前确认 | 见文首 §0：基线审查已过，hardening 仅改 3 个源/测试文件与本 md 并按后续 SHA-256 绑定 |
 | commit / push / 远端 checkpoint | **NOT_RUN** | 遵循用户“不要提交”指示。 |
 
 ## 8. 证据工件与 SHA-256

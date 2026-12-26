@@ -403,14 +403,15 @@ class GenerationReturnError(ValueError):
     """Machine-readable 06E gate/conflict error (host may expose exc.body + status_code)."""
 
     def __init__(self,message,*,code="GENERATION_RETURN_ERROR",status_code=400,details=None,repair_prompt=None):
+        import json as _json
         super().__init__(str(message))
         self.code=str(code)
         self.status_code=int(status_code)
-        self.details=dict(details or {})
-        self.repair_prompt=repair_prompt
+        self.details=_json.loads(_json.dumps(dict(details or {}),ensure_ascii=False,default=str))
+        self.repair_prompt=repair_prompt if isinstance(repair_prompt,str) else None
         self.body={
             "detail":str(message),"code":self.code,"reasons":[self.code],
-            "details":self.details,"repair_prompt":repair_prompt,
+            "details":self.details,"repair_prompt":self.repair_prompt,
             "training_authorized":False,"runnable":False,"autostart":False,
         }
 
@@ -444,7 +445,14 @@ def _gr_error(exc):
         return GenerationReturnError(str(exc) or "状态冲突",code="STATE_CONFLICT",status_code=409)
     if isinstance(exc,KeyError):
         return GenerationReturnError("记录不存在或不属于该项目",code="NOT_FOUND",status_code=404)
-    return None
+    if isinstance(exc,ValueError):
+        code=getattr(exc,"code",None)
+        return GenerationReturnError(str(exc)[:400] or type(exc).__name__,
+            code=str(code) if isinstance(code,str) and code else "INVALID_VALUE",
+            status_code=400,details={"error_type":type(exc).__name__})
+    # Never leak raw HandoffError/ContractError or other exception types past this envelope.
+    return GenerationReturnError("桥接下游调用失败: "+(str(exc)[:300] or type(exc).__name__),
+        code="BRIDGE_DOWNSTREAM_ERROR",status_code=500,details={"error_type":type(exc).__name__})
 
 
 def _parse_iso_epoch(value):
@@ -801,8 +809,12 @@ class GenerationReturnBridge:
         finally:
             db.close()
 
-    def _row_public(self,row):
-        return dict(row) if row is not None else None
+    def _svc_call(self,fn,*args,**kwargs):
+        """Call downstream service method and ALWAYS normalize failures to GenerationReturnError."""
+        try:
+            return fn(*args,**kwargs)
+        except Exception as exc:
+            raise _gr_error(exc) from exc
 
     def _append_history(self,db,project_id,run_id,task_id,entry):
         row=db.execute("SELECT history_json FROM generation_links WHERE project_id=? AND run_id=? AND task_id=?",
@@ -881,16 +893,42 @@ class GenerationReturnBridge:
         with self._connect() as db:
             prior=db.execute("SELECT * FROM generation_links WHERE project_id=? AND request_key=?",
                              (project_id,request_key)).fetchone()
+        nodes=generation_exchange_dag_nodes(pv,task_id=task_id,include_prepare=include_prepare,
+            draft_ttl_seconds=ttl,downstream_nodes=downstream_nodes)
         if prior is not None:
             if prior["request_digest"]!=req_digest:
                 raise GenerationReturnError("request_key 已绑定另一外部生成请求",
                     code="IDEMPOTENCY_KEY_CONFLICT",status_code=409)
-            out=self.status(project_id,prior["run_id"],prior["task_id"])
+            # Sidecar row exists (possibly partial dag_handoff_id=NULL): recover/adopt durable run.
+            out=self.recover_binding(project_id,prior["run_id"],prior["task_id"],supervise=True,lease_ttl=lease_ttl)
+            if export_package and not out.get("exchange_handoff_id"):
+                self.export_prompt(project_id,out["run_id"],task_id,confirmed=True,remote_key=remote_key)
+                out=self.status(project_id,out["run_id"],task_id)
+            out["idempotent_replay"]=True
+            out["recovered"]=True
+            return out
+
+        durable=self._dag_run_row_by_public_key(project_id,request_key)
+        if durable is not None:
+            # W1 crash window: 06A run committed on dispatch, before sidecar link INSERT.
+            graph_raw=loads(durable["graph_json"]) if isinstance(durable.get("graph_json"),str) else {}
+            dnodes=graph_raw.get("nodes") if isinstance(graph_raw,dict) else None
+            dext=next((n for n in (dnodes or []) if isinstance(n,dict) and n.get("id")==task_id),None)
+            dhandoff=(dext or {}).get("handoff") if isinstance(dext,dict) else None
+            d_ok=(isinstance(dhandoff,dict) and dhandoff.get("generation_plan_digest")==pv["plan_digest"]
+                  and dhandoff.get("draft_ttl_seconds")==int(ttl)
+                  and dext.get("kind")=="external")
+            if not d_ok:
+                raise GenerationReturnError("public_request_key 对应的持久 06A run 与当前外部生成计划/参数不一致",
+                    code="IDEMPOTENCY_KEY_CONFLICT",status_code=409)
+            out=self.recover_binding(project_id,durable["run_id"],task_id,supervise=True,
+                lease_ttl=lease_ttl,request_key=request_key,request_digest=req_digest)
+            if export_package and not out.get("exchange_handoff_id"):
+                self.export_prompt(project_id,out["run_id"],task_id,confirmed=True,remote_key=remote_key)
+                out=self.status(project_id,out["run_id"],task_id)
             out["idempotent_replay"]=True
             return out
 
-        nodes=generation_exchange_dag_nodes(pv,task_id=task_id,include_prepare=include_prepare,
-            draft_ttl_seconds=ttl,downstream_nodes=downstream_nodes)
         tid=template_id or ("genExt"+digest({"p":pv["plan_digest"],"t":task_id,"k":request_key})[:20])
         try:
             tpl=TemplateRevision(project_id=project_id,template_id=tid,revision=1,
@@ -968,6 +1006,114 @@ class GenerationReturnBridge:
             return db.execute("SELECT * FROM generation_links WHERE project_id=? AND request_key=?",
                               (project_id,request_key)).fetchone()
 
+    def _dag_run_row_by_public_key(self,project_id,request_key):
+        with self.service.store._db() as db:
+            r=db.execute("SELECT * FROM dag_runs WHERE project_id=? AND public_request_key=?",
+                         (project_id,request_key)).fetchone()
+        return dict(r) if r is not None else None
+
+    @staticmethod
+    def _plan_snapshot_from_contract(contract,project_id):
+        pd=str(contract["generation_plan_digest"])
+        return {
+            "schema":"xmodel.r6.normalized-generation-plan.v1",
+            "plan_digest":pd,"plan_id":"gp"+pd[:22],"revision":1,
+            "plan_type":contract.get("generation_plan_type") or "recovered_generation_plan",
+            "project_id":project_id,
+            "namespace":contract.get("namespace") or "application",
+            "generation_kind":contract.get("generation_kind") or contract["schema_type"],
+            "method":contract.get("method") or "external_generation",
+            "direction":contract.get("direction"),
+            "count":contract.get("count"),
+            "brief":(contract.get("prompt_input") or {}).get("task_description",""),
+            "target_schema":contract["target_schema"],
+            "prompt_input":contract["prompt_input"],
+            "prompt_digest":contract["prompt_digest"],
+            "teacher_subject":None,"private_seed_embedded":False,
+        }
+
+    def recover_binding(self,project_id,run_id,task_id,*,exchange_handoff_id=None,
+                        dag_handoff_id=None,supervise=True,lease_ttl=30,
+                        request_key=None,request_digest=None):
+        """Rebuild or rebind a missing/partial sidecar link from durable 06A/03B facts.
+
+        Covers crash windows after 06A dispatch commit:
+          W1: sidecar row never inserted (run still QUEUED);
+          W2: sidecar row inserted with dag_handoff_id=NULL, run not yet supervised;
+          W3: run already WAITING_EXTERNAL with handoff_id, sidecar dag_handoff_id unset.
+        Never fabricates run/handoff state; drives only QUEUED/INTERRUPTED runs via real 06A
+        service methods (never auto-resumes user-paused PAUSED runs). Upsert preserves
+        existing history, last_accept, repair_count and original request_digest.
+        """
+        try:
+            self.service.store.project(project_id)
+        except Exception as exc:
+            raise GenerationReturnError("项目不存在",code="PROJECT_NOT_FOUND",status_code=404) from exc
+        self._assert_run_project(project_id,run_id)
+        existing=self._link_row(project_id,run_id,task_id,required=False)
+        t0=next((x for x in self.service.store.dag_tasks(run_id) if x["task_id"]==task_id),None)
+        if t0 is None:
+            raise GenerationReturnError("任务不属于该运行",code="TASK_NOT_FOUND",status_code=404)
+        if t0.get("kind")!="external" and not t0.get("handoff_id"):
+            raise GenerationReturnError("目标任务不是 06A 外部交接节点",code="TASK_NOT_EXTERNAL",status_code=409)
+        if not t0.get("handoff_id"):
+            if not supervise:
+                raise GenerationReturnError("任务尚未进入外部等待且 supervise=False，拒绝猜测绑定",
+                    code="HANDOFF_NOT_READY",status_code=409,
+                    details={"run_state":self.service.store.run(run_id)["state"]})
+            rstate=self.service.store.run(run_id)["state"]
+            if rstate=="QUEUED":
+                self.service.supervise_dag_run(run_id,lease_ttl=lease_ttl)
+            elif rstate in ("INTERRUPTED","RECOVERY_REQUIRED"):
+                self.service.dag_run_action(project_id,run_id,"resume",background=False)
+                if self.service.store.run(run_id)["state"]=="QUEUED":
+                    self.service.supervise_dag_run(run_id,lease_ttl=lease_ttl)
+            elif rstate=="PAUSED":
+                raise GenerationReturnError("运行处于用户暂停 PAUSED，recover_binding 不擅自恢复",
+                    code="RUN_PAUSED_REQUIRES_RESUME",status_code=409)
+        t,h=self._task_and_dag_handoff(project_id,run_id,task_id,dag_handoff_id)
+        dhid=h["handoff_id"]
+        cursor=h.get("cursor") if isinstance(h.get("cursor"),dict) else {}
+        contract=cursor.get("handoff_contract") if isinstance(cursor.get("handoff_contract"),dict) else {}
+        if contract.get("channel")!=GENERATION_HANDOFF_CHANNEL or \
+                not all(k in contract for k in ("generation_plan_digest","prompt_digest","target_schema","schema_type")):
+            raise GenerationReturnError("目标 handoff 契约不是完整 gemini_exchange 契约，拒绝恢复为 06E 绑定",
+                code="NOT_GENERATION_EXCHANGE_TASK",status_code=409)
+        dr=self.service.store.dag_run(run_id,required=False)
+        public_key=(dr or {}).get("public_request_key") or f"06e-recover-{dhid}"
+        req_key=str(request_key or (existing["request_key"] if existing else public_key))[:128]
+        ttl=int(contract.get("draft_ttl_seconds") or (existing["draft_ttl_seconds"] if existing else self.default_draft_ttl))
+        pv=self._plan_snapshot_from_contract(contract,project_id)
+        now=self.clock()
+        state_now="ACCEPTED" if h["state"]=="ACCEPTED" else t["status"]
+        req_dg=request_digest or digest({"scope":"r6-06e-recovered-binding","project_id":project_id,
+            "run_id":run_id,"task_id":task_id,"plan_digest":contract["generation_plan_digest"],"request_key":req_key})
+        try:
+            with self._connect(write=True) as db:
+                db.execute("""INSERT INTO generation_links(
+                    project_id,run_id,task_id,dag_handoff_id,plan_digest,plan_snapshot_json,
+                    prompt_digest,target_schema_json,direction,draft_ttl_seconds,state,
+                    request_key,request_digest,created_at,updated_at)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    ON CONFLICT(project_id,run_id,task_id) DO UPDATE SET
+                      dag_handoff_id=excluded.dag_handoff_id,
+                      state=CASE WHEN state IN ('ACCEPTED','COMPLETE') THEN state ELSE excluded.state END,
+                      updated_at=excluded.updated_at""",
+                    (project_id,run_id,task_id,dhid,contract["generation_plan_digest"],canonical(pv).decode(),
+                     contract["prompt_digest"],canonical(contract["target_schema"]).decode(),
+                     contract.get("direction"),ttl,state_now,req_key,req_dg,now,now))
+                self._append_history(db,project_id,run_id,task_id,{
+                    "kind":"BINDING_RECOVERED","at":now,"dag_handoff_id":dhid,
+                    "run_state":self.service.store.run(run_id)["state"]})
+        except _sqlite3.IntegrityError as exc:
+            raise GenerationReturnError("恢复绑定与既有唯一约束冲突（request_key 或 dag_handoff_id 已属其它任务）",
+                code="RECOVER_BINDING_CONFLICT",status_code=409) from exc
+        if exchange_handoff_id is not None:
+            self.bind_exchange_handoff(project_id,run_id,task_id,exchange_handoff_id,dag_handoff_id=dhid)
+        out=self.status(project_id,run_id,task_id)
+        out["recovered"]=True
+        return out
+
     def start_internal(self,plan,*,project_id,run_key,approved=False,provider=None,
                        pilot_only=False,allow_remote=False,registry=None):
         """Execute real 03D studio batch path (or truthful HOLD when provider/teacher unbound)."""
@@ -978,6 +1124,10 @@ class GenerationReturnBridge:
             raise GenerationReturnError("06E 桥默认禁止远程付费生成（allow_remote 必须为 False）",
                 code="REMOTE_EXECUTION_FORBIDDEN",status_code=400)
         pv=normalize_generation_plan(plan,project_id=project_id)
+        self._enforce_studio_count(pv["count"])
+        if isinstance(plan,dict) and isinstance(plan.get("scenarios"),list) and plan["scenarios"]:
+            sc_sum=sum(int(s.get("count",s.get("target_count",1))) for s in plan["scenarios"] if isinstance(s,dict))
+            self._enforce_studio_count(sc_sum)
         req_body={"project_id":project_id,"plan_digest":pv["plan_digest"],"pilot_only":bool(pilot_only),
                   "provider_identity":getattr(getattr(provider,"identity",None),"model_id",None)}
         req_digest=digest({"scope":"r6-06e-internal-start","body":req_body})
@@ -1036,6 +1186,13 @@ class GenerationReturnBridge:
                 (project_id,run_key,pv["plan_digest"],summary["state"],canonical(summary).decode(),now,now))
         return summary
 
+    @staticmethod
+    def _enforce_studio_count(count):
+        if type(count) is not int or not (1<=count<=80):
+            code="COUNT_EXCEEDS_STUDIO_LIMIT" if isinstance(count,int) and count>80 else "INVALID_STUDIO_COUNT"
+            raise GenerationReturnError("内部 03D studio 生成 count 必须在 1..80 之间，超限显式拒绝、不静默截断",
+                code=code,status_code=400,details={"count":count,"max_count":80})
+
     def _studio_proposal(self,plan,pv,project_id):
         if isinstance(plan,dict) and isinstance(plan.get("scenarios"),list):
             prop=dict(plan)
@@ -1058,9 +1215,9 @@ class GenerationReturnBridge:
             "template_id":"genInt"+pv["plan_digest"][:20],
             "title":("06E "+kind+" 生成模板")[:200],
             "kind":kind,"brief":pv["brief"],"direction":direction,
-            "count":min(80,pv["count"]),
+            "count":pv["count"],
             "scenarios":[{"id":"main","description":pv["brief"][:1000],
-                          "direction":direction,"count":min(80,pv["count"])}],
+                          "direction":direction,"count":pv["count"]}],
             "teacher":teacher,
         }
 
@@ -1149,12 +1306,7 @@ class GenerationReturnBridge:
         link=self._link_row(project_id,run_id,task_id,required=True)
         t,h=self._task_and_dag_handoff(project_id,run_id,task_id,dag_handoff_id)
         dhid=h["handoff_id"]
-        try:
-            detail=self.service.handoff_get(project_id,exchange_handoff_id)
-        except Exception as exc:
-            err=_gr_error(exc)
-            if err is not None:raise err from exc
-            raise
+        detail=self._svc_call(self.service.handoff_get,project_id,exchange_handoff_id)
         if detail.get("project_id")!=project_id:
             raise GenerationReturnError("跨项目交接不可绑定",code="CROSS_PROJECT_DENIED",status_code=404)
         if link["exchange_handoff_id"] is not None and link["exchange_handoff_id"]!=exchange_handoff_id:
@@ -1187,9 +1339,9 @@ class GenerationReturnBridge:
         except _sqlite3.IntegrityError as exc:
             raise GenerationReturnError("该 03B 交接包已被同项目另一执行任务绑定，拒绝跨任务复用",
                 code="EXCHANGE_HANDOFF_ALREADY_BOUND",status_code=409) from exc
-        return self.service.handoff_get(project_id,exchange_handoff_id)
+        return self._svc_call(self.service.handoff_get,project_id,exchange_handoff_id)
 
-    def export_prompt(self,project_id,run_id,task_id,*,confirmed=True,remote_key=None):
+    def export_prompt(self,project_id,run_id,task_id,*,confirmed=False,remote_key=None):
         """Export (or idempotently recover) the deterministic 03B prompt package for this task."""
         if confirmed is not True:
             raise GenerationReturnError("导出交接包需要显式确认 confirmed=True",
@@ -1238,7 +1390,7 @@ class GenerationReturnBridge:
             exchange_handoff_id=link["exchange_handoff_id"]
             if exchange_handoff_id is None and dhid is not None:
                 return self._export_missing_download(project_id,run_id,task_id)
-        detail=self.service.handoff_get(project_id,exchange_handoff_id)
+        detail=self._svc_call(self.service.handoff_get,project_id,exchange_handoff_id)
         if detail.get("project_id")!=project_id:
             raise GenerationReturnError("跨项目提示词不可下载",code="CROSS_PROJECT_DENIED",status_code=404)
         ex=detail.get("export") or {}
@@ -1329,7 +1481,7 @@ class GenerationReturnBridge:
                 code="TASK_NOT_WAITING_EXTERNAL",status_code=409,
                 details={"task_status":t["status"],"handoff_state":h["state"]})
         ehid=link["exchange_handoff_id"] or exchange_handoff_id
-        detail=self.service.handoff_get(project_id,ehid) if ehid else None
+        detail=self._svc_call(self.service.handoff_get,project_id,ehid) if ehid else None
         draft=detail.get("active_draft") if detail else None
         ts=loads(link["target_schema_json"])
         pv=loads(link["plan_snapshot_json"])
@@ -1353,7 +1505,6 @@ class GenerationReturnBridge:
                 code=use_code,reason=use_reason,schema_norm=ts,drift=drift,issues=use_issues,
                 observed_columns=observed,previous_prompt=None)
         now=self.clock()
-        run_row=self.service.store.run(run_id)
         run_row=self.service.store.run(run_id)
         current_t=next((x["status"] for x in self.service.store.dag_tasks(run_id) if x["task_id"]==task_id),None)
         repair_rec={
@@ -1385,7 +1536,7 @@ class GenerationReturnBridge:
 
     def _draft_expiry_and_staleness(self,project_id,link,ehid,*,mapping_revision,
                                    draft_digest=None,draft_id=None,manifest_digest=None,detail=None):
-        detail=detail or self.service.handoff_get(project_id,ehid)
+        detail=detail or self._svc_call(self.service.handoff_get,project_id,ehid)
         gate=evaluate_draft_acceptance_gate(
             (detail or {}).get("active_draft"),detail,project_id=project_id,handoff_id=ehid,
             now_epoch=self.clock(),draft_ttl_seconds=int(link["draft_ttl_seconds"]),
@@ -1465,38 +1616,25 @@ class GenerationReturnBridge:
             explicit_ddg=draft["draft_digest"]
 
         link=self._link_row(project_id,run_id,task_id)
-        detail=self.service.handoff_get(project_id,ehid) if ehid else None
+        detail=self._svc_call(self.service.handoff_get,project_id,ehid) if ehid else None
         if not ehid or detail is None:
             raise GenerationReturnError("未绑定 exchange_handoff_id",code="EXCHANGE_HANDOFF_NOT_BOUND",status_code=409)
         if type(explicit_mr) is not int or explicit_mr<1:
             raise GenerationReturnError("mapping_revision 必须为正整数",
                 code="INVALID_MAPPING_REVISION",status_code=400)
         active,expires_at=self._draft_expiry_and_staleness(
-            project_id,link,ehid,mapping_revision=explicit_mr,
+            project_id,link,ehid,mapping_revision=explicit_mr,manifest_digest=explicit_md,
             draft_digest=explicit_ddg,draft_id=explicit_did,detail=detail)
-        if explicit_md is not None and explicit_md!=active.get("manifest_digest"):
-            raise GenerationReturnError("manifest_digest 与当前活动草案不一致，请重新预览",
-                code="MANIFEST_DIGEST_MISMATCH",status_code=409)
-        if active.get("state")!="READY_FOR_CONFIRMATION" or not (active.get("verification") or {}).get("ok"):
-            qcode=(active.get("quarantine") or {}).get("code") or "MAPPING_NOT_VERIFIED"
-            raise GenerationReturnError("回传草案未通过程序复核，禁止接收",
-                code=qcode,status_code=409,repair_prompt=active.get("repair_prompt"),
-                details={"issues":(active.get("verification") or {}).get("issues") or []})
 
         if request_key is None:
             request_key="06e-acc-"+digest({"project_id":project_id,"handoff_id":ehid,
                                            "draft_digest":active["draft_digest"]})[:40]
-        try:
-            acc=self.service.handoff_accept(project_id,ehid,
-                manifest_digest=active["manifest_digest"],mapping_revision=int(active["mapping_revision"]),
-                confirmed=True,request_key=request_key,name=name,license=license,clock=self.clock)
-        except Exception as exc:
-            err=_gr_error(exc)
-            if err is not None:raise err from exc
-            raise
+        acc=self._svc_call(self.service.handoff_accept,project_id,ehid,
+            manifest_digest=active["manifest_digest"],mapping_revision=int(active["mapping_revision"]),
+            confirmed=True,request_key=request_key,name=name,license=license,clock=self.clock)
 
         # Verify the immutable 03A DatasetRevision is durably readable by ID + revision.
-        dataset_detail=self.service.dataset_revision_detail(
+        dataset_detail=self._svc_call(self.service.dataset_revision_detail,
             project_id,acc["dataset_id"],revision=acc["dataset_revision"])
         dref=acc["dataset_ref"]
         if dataset_detail.get("ref",{}).get("digest")!=dref.get("digest") or \
@@ -1608,14 +1746,24 @@ class GenerationReturnBridge:
             "evidence_basis":"SQLite runs/job_queue/device_leases state (no CUDA probe)",
         }
 
-    def status(self,project_id,run_id,task_id,*,exchange_handoff_id=None):
-        """Unified read model for RunWorkbench task integration and restart recovery."""
+    def status(self,project_id,run_id,task_id,*,exchange_handoff_id=None,recover=False):
+        """Unified read model; recover=True or explicit exchange_handoff_id triggers real rebind."""
         self.service.store.project(project_id)
         link=self._link_row(project_id,run_id,task_id,required=False)
+        if link is None and (recover or exchange_handoff_id is not None):
+            self.recover_binding(project_id,run_id,task_id,exchange_handoff_id=exchange_handoff_id)
+            link=self._link_row(project_id,run_id,task_id,required=True)
+        elif link is not None and exchange_handoff_id is not None and link["exchange_handoff_id"] is None:
+            self.bind_exchange_handoff(project_id,run_id,task_id,exchange_handoff_id)
+            link=self._link_row(project_id,run_id,task_id,required=True)
         if link is None:
             self._assert_run_project(project_id,run_id)
-            raise GenerationReturnError("未找到 06E 生成回传绑定（可传 exchange_handoff_id 重新绑定）",
-                code="GENERATION_LINK_NOT_FOUND",status_code=404)
+            raise GenerationReturnError(
+                "未找到 06E 生成回传绑定；dispatch 后崩溃窗口可调用 recover_binding(project_id, run_id, task_id) 恢复，"
+                "或显式向 status 传 recover=True（有 exchange_handoff_id 时亦可一并传入完成核验绑定）",
+                code="GENERATION_LINK_NOT_FOUND",status_code=404,
+                details={"recovery_method":"recover_binding","recovery_arguments":["project_id","run_id","task_id"],
+                         "recover_via_status_param":"recover=True"})
         run_row=self.service.store.run(run_id)
         dag_view=self.service.dag_run_status(project_id,run_id)
         tasks=self.service.store.dag_tasks(run_id)
@@ -1632,12 +1780,7 @@ class GenerationReturnBridge:
                 code="HANDOFF_ID_MISMATCH",status_code=409)
         exchange_detail=None
         if ehid:
-            try:
-                exchange_detail=self.service.handoff_get(project_id,ehid)
-            except Exception as exc:
-                err=_gr_error(exc)
-                if err is not None:raise err from exc
-                raise
+            exchange_detail=self._svc_call(self.service.handoff_get,project_id,ehid)
         plan_snapshot=loads(link["plan_snapshot_json"])
         ts=loads(link["target_schema_json"])
         active_draft=exchange_detail.get("active_draft") if exchange_detail else None
