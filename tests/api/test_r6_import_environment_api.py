@@ -39,9 +39,9 @@ class R6ImportEnvironmentApiTests(unittest.TestCase):
         listed = self.client.get(self.base + "/models")
         self.assertEqual(listed.json()["items"][0]["id"], model_id)
         detail = self.client.get(self.base + f"/models/{model_id}")
-        self.assertEqual(detail.json()["model"]["revision"], 1)
-        self.assertEqual(detail.json()["model"]["artifact_kind"], "BASE_WEIGHTS")
-        self.assertEqual(len(detail.json()["versions"]), 1)
+        self.assertEqual(detail.json()["card"]["ref"]["revision"], 1)
+        self.assertEqual(detail.json()["card"]["artifact_kind"], "BASE_WEIGHTS")
+        self.assertEqual(detail.json()["card"]["ref"]["id"], model_id)
 
     def test_dataset_import_detail_file_boundaries_and_cross_project(self):
         source = self.root / "rows.jsonl"

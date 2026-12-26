@@ -160,11 +160,12 @@ class ApplicationService:
         self.store.project(project_id)
         return [item.to_dict() for item in self._model_import_registry().list_models(project_id)]
 
-    def model_revision(self,project_id,model_id,revision=None):
+    def model_revision(self,project_id,model_id,revision=None,digest=None):
         self.store.project(project_id)
-        registry=self._model_import_registry()
-        return {"model":registry.get_model(project_id,model_id,revision=revision).to_dict(),
-                "versions":[item.to_dict() for item in registry.model_revisions(project_id,model_id)]}
+        from ..models.lineage import build_model_detail
+        ref={"project_id":project_id,"kind":"model","id":model_id,"revision":revision}
+        if digest is not None:ref["digest"]=digest
+        return build_model_detail(ref,registry=self._model_import_registry())
 
     def dataset_revision_list(self,project_id,*,cursor=None,limit=50,filter=None):
         self.store.project(project_id)

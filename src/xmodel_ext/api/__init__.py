@@ -622,8 +622,8 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.get("/api/v1/projects/{project_id}/models")
     def models(project_id:str):return {"items":service.model_revisions(project_id)}
     @app.get("/api/v1/projects/{project_id}/models/{model_id}")
-    def model_revision(project_id:str,model_id:str,revision:int|None=None):
-        return service.model_revision(project_id,model_id,revision=revision)
+    def model_revision(project_id:str,model_id:str,revision:int|None=None,digest:str|None=None):
+        return service.model_revision(project_id,model_id,revision=revision,digest=digest)
     @app.get("/api/v1/projects/{project_id}/datasets")
     def dataset_versions(project_id:str,studio:bool=False,cursor:str|None=None,limit:int=50,filter:str|None=None):
         if studio:return service.dataset_revision_list(project_id,cursor=cursor,limit=limit,filter=filter)
