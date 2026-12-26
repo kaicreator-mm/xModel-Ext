@@ -18,7 +18,7 @@
 
 ## 独立审查
 
-首轮独立审查 **FAIL（P0×2、P1×4、P2×3）**。九项问题已全部修复：Fact 改为内容寻址的严格 append-only 版本，task 观测按 epoch/事件锚点分身份；审计核对所有终态链接、attempt 状态、来源序列与 Experience 摘要；历史多终态完整补偿且不伪造时间/游标；环境/effective_config/生产 template_revision 对齐。reviewer 原复现和 203 项相关回归已转绿，待绑定提交 SHA 的最终独立复审。
+首轮独立审查 **FAIL（P0×2、P1×4、P2×3）** 后，九项直接问题及其复现均已修复。绑定 `6f7c777` 的二次独立复审在干净提交树上仍为 **FAIL（新 P0×1、P1×2、P2×1）**：延迟投影会把终态前事件链到后续失效 Fact、历史 TASK Fact 会借用后续 epoch receipt、RunExperience attempt 口径混排，并存在元数据跨度不一致；严格审计在这些场景仍有假阳性。实现方正按新复现修复事件切片和 as-of 物化，当前 SHA 不作为验收通过。
 
 ## 未证明项
 
