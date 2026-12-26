@@ -1,6 +1,6 @@
 # R6 08B 候选登记、合并与量化 — 实现与验证证据
 
-状态：`IMPLEMENTED_AND_CPU_BROWSER_VERIFIED`（工程层本地 CPU + 真实 Chromium 已测；`review: required` 独立审查与设备/模型质量资格未由本代理自封通过）
+状态：`IMPLEMENTED_AND_CPU_BROWSER_VERIFIED`；绑定 `9531731090452101ddfd71f93fd8777d3eaffe6e` 的安全修复独立复审 **P0=0、P2=0，批准合并**。首轮 P1 正式入口挂载由统一集成任务闭环，真实设备/模型质量资格仍为 NOT_RUN。
 任务卡：`docs/implementation/0.1.0/R6/L3.md` §08B；接口 `candidate + transform -> ModelRevision + Lineage`
 Git 操作：实现方未自行提交，协调者统一提交；证据绑定精确源文件 SHA-256，见 §4 与 `08B-engineering-summary.json`。
 
