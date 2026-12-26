@@ -10,6 +10,17 @@ from collections.abc import Mapping
 from ..contracts import RecipeDefinition, RunSpec, CAPABILITIES, loads, digest, require, record_identity
 from ..contracts.identity import sha256
 from ..contracts.recipe import Port, compatible, parse_port
+from ..contracts.template_graph import (
+    ALL_SUCCESS,
+    DAG_SCHEMA,
+    SUCCESS_OR_EXPLICIT_POLICY_SKIP,
+    evaluate_condition as evaluate_template_condition,
+    evaluate_task_gate,
+    is_policy_skip,
+    policy_skip_receipt,
+    resolve_join,
+    topological_levels,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,3 +155,93 @@ def run_graph(recipe,plan,inputs,handlers,*,check,persist,
         sha256(receipt_ids[sid])
         output_values[sid]=result.outputs
     return output_values
+
+
+# ---------------------------------------------------------------------------
+# R6 template DAG barrier / scheduling primitives (pure views; never grant run admission)
+# ---------------------------------------------------------------------------
+
+resolve_template_join = resolve_join
+
+
+def schedule_template_tasks(dag, states, *, facts=None):
+    """Compute next gate actions for expanded template DAG nodes given known states.
+
+    Pure scheduler view for durable execution callers (06A): it never invokes
+    handlers or mutates ``states``. Human tasks await human action (``AWAIT_HUMAN`` /
+    PAUSED), external tasks enter handoff / ``WAITING_EXTERNAL`` and release leases,
+    and only capability/selection tasks appear in ``ready`` (still requiring
+    explicit plan approval and preflight at the service layer).
+    """
+    require(isinstance(dag, Mapping) and dag.get("schema") == DAG_SCHEMA,
+            "compiled template DAG required")
+    require(isinstance(states, Mapping), "states must be a mapping of node_id to state/outcome")
+    facts = {} if facts is None else facts
+    tasks = {}
+    ready, human_pending, external_waiting, policy_skipped, blocked = [], [], [], [], []
+    dependencies = dag.get("dependencies", {})
+    for node in dag.get("nodes", []):
+        nid = node["id"]
+        cur = states.get(nid)
+        cur_st, _ = _template_state_status(cur)
+        if cur_st in {"SUCCEEDED", "FAILED", "CANCELLED", "SKIPPED"}:
+            ps = is_policy_skip(cur)
+            dec = {"node": nid, "action": "TERMINAL", "status": cur_st, "ready": False,
+                   "policy_skip": ps, "code": "ALREADY_TERMINAL", "reason": "node already terminal in supplied states"}
+        elif cur_st in {"RUNNING", "WAITING_EXTERNAL", "READY"}:
+            dec = {"node": nid, "action": "IN_FLIGHT", "status": cur_st, "ready": False,
+                   "policy_skip": False, "code": "ALREADY_IN_FLIGHT", "reason": "node already active in supplied states"}
+        else:
+            up = {p: states[p] for p in dependencies.get(nid, []) if p in states}
+            gate = evaluate_task_gate(node, up, facts, skippable=node.get("conditional_parents", ()))
+            kind = node.get("kind")
+            if gate["action"] == "READY":
+                if kind == "human":
+                    dec = {"node": nid, "action": "AWAIT_HUMAN", "status": "PAUSED",
+                           "next_status": "PAUSED", "ready": False, "policy_skip": False,
+                           "human_gate": True, "auto_execute": False, "release_lease": True,
+                           "seal_cursor": True, "code": "AWAITING_HUMAN",
+                           "reason": "human task requires explicit human decision receipt"}
+                elif kind == "external":
+                    dec = {"node": nid, "action": "EXTERNAL_HANDOFF", "status": "WAITING_EXTERNAL",
+                           "next_status": "WAITING_EXTERNAL", "ready": False, "policy_skip": False,
+                           "auto_execute": False, "waits_external": True, "auto_accept": False,
+                           "release_lease": True, "seal_cursor": True, "code": "EXTERNAL_WAIT",
+                           "reason": "publish handoff and wait for external return preview/accept"}
+                else:
+                    dec = dict(gate)
+                    dec.update({"requires_plan_approval": True, "policy_skip": False})
+            else:
+                dec = gate
+        tasks[nid] = dec
+        act = dec.get("action")
+        if act == "READY" and node.get("kind") not in {"human", "external"}:
+            ready.append(nid)
+        if act == "AWAIT_HUMAN":
+            human_pending.append(nid)
+        if dec.get("status") == "WAITING_EXTERNAL" or act == "EXTERNAL_HANDOFF":
+            external_waiting.append(nid)
+        if dec.get("policy_skip") or is_policy_skip(dec):
+            policy_skipped.append(nid)
+        if act == "BLOCKED" or dec.get("status") == "BLOCKED":
+            blocked.append(nid)
+    order = [nid for nid in dag.get("order", []) if nid in tasks]
+    for nid in sorted(tasks):
+        if nid not in order:
+            order.append(nid)
+    return {
+        "tasks": tasks, "ready": sorted(set(ready)),
+        "human_pending": sorted(set(human_pending)),
+        "external_waiting": sorted(set(external_waiting)),
+        "policy_skipped": sorted(set(policy_skipped)),
+        "blocked": sorted(set(blocked)),
+        "order": order,
+    }
+
+
+def _template_state_status(value):
+    if isinstance(value, str):
+        return value.upper(), ""
+    if isinstance(value, Mapping):
+        return str(value.get("status", "")).upper(), str(value.get("code") or "").upper()
+    return "", ""

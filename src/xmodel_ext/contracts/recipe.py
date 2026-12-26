@@ -731,3 +731,79 @@ class RecipeDefinition:
         parameters = self.resolve_parameters(overrides)
         validate_relationships(value, resolved=parameters, records=inputs)
         return RunSpec.create(project_id,namespace,self.identity,identities,adapters,parameters)
+
+# R6 template graph typed ports: extends Recipe v1 slot types with node output and
+# R6 domain reference types. Recipe v1 parse_port above is intentionally unchanged.
+_R6_EXTRA_PORT_TYPES = {
+    "ModelArtifact", "EvaluationReport", "GeneratedDataset", "MatchedBudgetPlan",
+    "TrainingReceipt", "ComparisonReport", "ExportReceipt", "RecoveryReceipt",
+    "TeacherQualificationReceipt", "ModelRevision", "DatasetRevision", "ViewRef",
+    "EnvironmentRef", "CapabilitySnapshot", "ObjectiveRevision", "RevisionRef",
+    "MethodRevision", "Preset", "ProtocolDigest", "SelectionPolicy",
+    "CandidateSet", "ScorecardSet", "Scorecard", "SelectionDecision",
+    "AdoptionReceipt", "HumanDecision", "ReviewReceipt", "HandoffManifest",
+    "ExternalReceipt", "MergeReceipt", "QuantizationReceipt", "AdmissionReceipt",
+    "CheckReceipt", "SmokeReceipt", "PreferenceView", "CheckpointRef", "StartRef",
+    "TokenizerRef", "ArtifactBundle", "DirectionSet", "PreflightReport",
+}
+TEMPLATE_PORT_TYPES = frozenset(
+    set(INPUT_TYPES) | set(_R6_EXTRA_PORT_TYPES)
+    | {t for d in CAPABILITIES.values() for p in (*d.inputs, *d.outputs) for t in p[1].types}
+)
+
+
+def parse_template_port(value, *, extra_types=(), field="port"):
+    """Validate a typed template port declaration -> Port (type/role/view subset rules).
+
+    Unlike Recipe v1 slot parse_port, ModelRef role may be omitted and union types
+    (list of concrete port types) are allowed. Never accepts wildcard 'Any'.
+    """
+    allowed_types = TEMPLATE_PORT_TYPES | set(extra_types)
+    if isinstance(value, Port):
+        types, r, v = tuple(sorted(set(value.types))), value.role, value.view
+    elif type(value) is dict:
+        if "type" not in value or not set(value) <= {"type", "role", "view", "required", "multiple"}:
+            raise FieldError(field, "port requires type and optional role/view", None, code="INVALID_PORT")
+        raw_t = value["type"]
+        if isinstance(raw_t, str):
+            types = (raw_t,)
+        elif type(raw_t) in (list, tuple) and 0 < len(raw_t) <= 16 and all(isinstance(x, str) for x in raw_t):
+            types = tuple(sorted(set(raw_t)))
+        else:
+            raise FieldError(field, "port type must be a type name or nonempty list of names", None, code="INVALID_PORT")
+        r, v = value.get("role"), value.get("view")
+    else:
+        raise FieldError(field, "port must be a dict or Port", None, code="INVALID_PORT")
+    bad = sorted(t for t in types if t not in allowed_types)
+    if bad:
+        raise FieldError(field, f"unsupported port type {bad[0]!r}", None,
+                         code="INVALID_PORT", allowed=sorted(allowed_types))
+    eval_roles = {"DEV_SELECTION", "INDEPENDENT_EVAL", "RETENTION"}
+    for t in types:
+        ok = True
+        r_ok = r is None or isinstance(r, str)
+        v_ok = v is None or isinstance(v, str)
+        if not r_ok or not v_ok:
+            raise FieldError(field, "port role/view must be strings or null", None, code="INVALID_PORT")
+        if t == "ModelRef":
+            ok = (r is None or r in {"student", "teacher"}) and v is None
+        elif t == "ProviderModelRef":
+            ok = (r is None or r == "teacher") and v is None
+        elif t == "DatasetManifest":
+            ok = (r is None or r in VIEWS) and (v is None or (r in VIEWS and v in VIEWS[r]))
+        elif t == "TypedDatasetRef":
+            ok = (r is None or r == "FIT") and (v is None or v == "TYPED_FIT_CANDIDATE")
+        elif t in {"EvaluationProtocol", "ProtocolDigest"}:
+            ok = (r is None or r in eval_roles) and v is None
+        elif t == "ViewRef":
+            ok = (r is None or r in VIEWS) and v is None
+        else:
+            ok = r is None and v is None
+        if not ok:
+            raise FieldError(field, f"invalid role/view for port type {t}", None, code="INVALID_PORT")
+    return Port(types, r, v)
+
+
+def template_port_dict(p):
+    """Canonical JSON dict for a Port (single type string or sorted type list)."""
+    return {"type": p.types[0] if len(p.types) == 1 else sorted(p.types), "role": p.role, "view": p.view}
