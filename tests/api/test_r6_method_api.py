@@ -46,12 +46,8 @@ class R6MethodApiTests(unittest.TestCase):
         self.assertEqual(effective.json()["parameters"]["seed"], 0)
         self.assertFalse(effective.json()["consumption_verified"])
         rejected = self.client.post(self.base + "/effective-config", json={"recipe": draft.json(), "device": {"type": "cuda", "compute_capability": [7, 0]}, "backend": "transformers_trl", "overrides": {"dtype": "bfloat16"}, "data_role": "FIT"})
-        self.assertIn(rejected.status_code, (200, 400))
-        if rejected.status_code == 200:
-            self.assertFalse(rejected.json()["config_valid"])
-            self.assertTrue(any("BF16" in item["code"] for item in rejected.json()["field_errors"]))
-        else:
-            self.assertIn("BF16", rejected.text)
+        self.assertEqual(rejected.status_code, 400, rejected.text)
+        self.assertIn("BF16", rejected.text)
 
 
 if __name__ == "__main__":
