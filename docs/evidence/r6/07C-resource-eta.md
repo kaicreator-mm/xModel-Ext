@@ -341,7 +341,26 @@ const resourceClient = useMemo(() => createResourceEtaClient(), []);
 
 ## 8. 全套后端回归（`tests/run_full_suite.py`）
 
-__FULL_SUITE_PLACEHOLDER__
+在共享工位最终代码上实际执行了全套后端回归（使用项目 `.venv` 的 Python 3.13，后台完整跑完至 runner 退出，日志位于临时文件 `D:\xDev\_tmp\xModel-Ext-i106-r6-k3\07c-full-regression.log`）：
+
+- 命令：`.venv/Scripts/python.exe tests/run_full_suite.py`
+- 精确汇总行：
+  - `INVENTORY files=134 tests=1314`
+  - `Ran 1314 tests in 1421.094s`
+  - `FAILED (failures=15, errors=1, skipped=1)`
+  - `RESULT run=1314 failures=15 errors=1 skipped=1`（`full_suite_exit=1`）
+- 本次 runner 启动时 `test_r6_resource_eta.py` 尚未追加最后一条单位推断用例，因此全量内收集该文件 `14` 项；这 **14/14 项 07C 测试在全量运行内全部通过**（`FAIL`/`ERROR` 列表中无任何 07C 测试）。最终文件再单独运行 15/15 PASS、相邻 80/80 PASS（见第 4 节）。
+
+**非 07C 失败归因（共享工作区并行任务在跑测期间正在改代码所致，不隐瞒、不冒充全绿）**：
+
+全量共 16 个 `FAIL`/`ERROR` 条目，全部集中在以下 3 个与 07C 无关的模块；对全部失败 traceback 文本检索 `recovery.py`、`estimate_resource_eta`、`resourceEta`、`ResourceMonitorPanel`、`07C` 均为 **0 命中**：
+
+1. `tests/api/test_r6_10d_cpu_journey_api.py`（并行 10D 任务新增的未跟踪测试文件）：**12 个 FAIL**。异常信息全部为 `AssertionError: 09A ledger did not converge for run ... reconcile_ok=False`（等待 09A 经验账本收敛超时，例如 `outcomes=['SUCCEEDED'] expected=['SUCCEEDED'] reconcile_ok=False`）。测试期间观察到另一进程正在并发运行并修改 `test_r6_10d_cpu_journey_api` / `service.py` / `state.py`。
+2. `tests/workflow/test_r6_experience_ledger.py`（09A 经验账本，共享工位 `state.py`/`experience.py`/`service.py` 正在被并行修改）：**3 个 FAIL**（`test_duplicate_commits_skips_and_raw_duplicate_events_are_idempotent`、`test_review_A_cross_epoch_blocked_retry_two_facts_and_matching_experiences`、`test_review_B_gate_failure_and_unstarted_cancel_across_epochs`，均为 09A Fact/Experience 聚合集合断言差异）。
+3. `tests/api/test_r45_six_direction_api.py`（历史 T05B 接口测试）：**1 个 ERROR**，为 Windows 清理临时目录失败 `OSError: [WinError 145] 目录不是空的`（后台 worker/进程仍占用临时目录句柄的环境竞态）。
+4. 另有 `skipped=1`（runner verbosity=1 汇总数字，未单独展开跳过用例名）。
+
+结论：07C 自身测试（后端 15/15、相邻 80/80、前端全套 232/232、TS `tsc`/build、Chromium 36/36）全绿；上述 16 项全量失败源自共享工位并行任务在运行期间的 09A 账本收敛问题与 Windows 临时目录清理竞态，需在 09A/10D 冻结后由主会话再跑 `tests/run_full_suite.py` 确认整仓全绿（本任务不越界修改它们的代码，也不把这次全量运行记为全绿 PASS）。
 
 ## 9. 未证明项（What was NOT proven）与遗留集成事项
 

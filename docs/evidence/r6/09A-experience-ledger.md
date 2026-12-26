@@ -18,7 +18,7 @@
 
 ## 独立审查
 
-首轮独立审查 **FAIL（P0×2、P1×4、P2×3）** 后，九项直接问题及其复现均已修复。绑定 `6f7c777` 的二次独立复审在干净提交树上仍为 **FAIL（新 P0×1、P1×2、P2×1）**，发现延迟投影跨终态错链、后续 epoch receipt 污染、attempt 口径混排与 span 元数据问题。二次修复已改为确定性 as-of 事件切片、禁止读取当前 `dag_tasks` 借回执、统一截至终态的全 attempt 口径并补严格任务完备性审计；同一 SQLite 字节级分叉的即时/延迟 Fact full-body digest 完全一致，不同 project/run digest 必不同。35 项专项和 232 项相关回归通过，待新 SHA 的第三轮独立复审。
+首轮和第二轮独立审查均为 FAIL；二次修复后的 `bc4d59b` 第三轮复审仍为 **FAIL（P0×1、P1×2、P2×1）**。已确认 receipt 借用、attempt 汇总与基本延迟切片修复有效，但“重复事件回放 + 延迟补偿”仍会因 PENDING 子集进入 span 而产生不同版本，启动 backfill 前抢先 drain、无结算事件的 abort  fallback，以及自洽篡改 Experience 漏 attempt 也会通过审计。实现方已转为纯确定性事件投影：body/版本只取决于事件与可证明状态，启动先 backfill 再 drain，审计独立重算精确 Fact 集合。当前 SHA 仍不视为验收通过。
 
 ## 未证明项
 
