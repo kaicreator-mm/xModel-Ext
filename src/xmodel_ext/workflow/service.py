@@ -1453,6 +1453,16 @@ class ApplicationService:
 
     def template_save(self,project_id,template,expected_revision=None):
         self.store.project(project_id)
+        # Independent review (R4 05B P3): the server is the authoritative gate, so a template
+        # with error-level diagnostics is refused at save time, not only at compile time.
+        from ..contracts.recipe import FieldError
+        from ..contracts.template_graph import validate_template
+        verdict=validate_template(template)
+        if verdict.get("valid") is not True:
+            errors=verdict.get("errors") or verdict.get("diagnostics") or [
+                {"field":"template","reason":"template failed validation","code":"TEMPLATE_INVALID"}]
+            raise FieldError("template","模板校验未通过，拒绝保存；请先修正错误",
+                             code="TEMPLATE_VALIDATION_FAILED",details=errors)
         return self._revision_store().save("template",project_id,template,expected_revision=expected_revision).to_dict()
 
     def template_list(self,project_id,cursor=None,limit=50,filter=None):
@@ -2593,6 +2603,34 @@ _DAG_EXECUTION_MODES=frozenset({"cpu_engineering","native_hf"})
 _DAG_FAULT_KEYS=frozenset({"kill_task","kill_after_task","kill_before_commit","half_write_task",
                            "exit_zero_without_terminal"})
 _REDACT_SUBSTRINGS=("password","secret","private_key","passphrase","api_key","credential","hmac","token")
+_DAG_REDACTED="***REDACTED***"
+# Server-side value redaction, pattern-for-pattern the client's redactLogText (apps/web/src/api.ts):
+# a detail string may embed a secret (key=value, JSON pair, Bearer, known vendor
+# prefixes, URL userinfo, PEM) under an innocuous key such as "text" or "note".
+# The server is the authoritative layer: scripts, exports and non-browser consumers
+# read these endpoints without the client-side second pass.
+import re as _redact_re
+_REDACT_LOG_KEY=(r"(?:password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|"
+                 r"auth[_-]?token|token|authorization|credential|client[_-]?secret|private[_-]?key|passphrase)")
+_REDACT_LOG_PATTERNS=tuple(
+    (_redact_re.compile(pattern,_redact_re.IGNORECASE),replacement) for pattern,replacement in (
+        (r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----",_DAG_REDACTED),
+        (r"\b(Bearer)\s+[A-Za-z0-9._~+/=-]{4,}",r"\1 "+_DAG_REDACTED),
+        (r"((?:[\"']?)"+_REDACT_LOG_KEY+r"(?:[\"']?)\s*[=:]\s*)(?:[\"'])([^\"']*)(?:[\"'])",
+         "\\1\""+_DAG_REDACTED+"\""),
+        (r"((?:[\"']?)"+_REDACT_LOG_KEY+r"(?:[\"']?)\s*[=:]\s*)([^\"'\s,;}&\]]+)",r"\1"+_DAG_REDACTED),
+        (r"\bsk-[A-Za-z0-9_-]{8,}\b",_DAG_REDACTED),
+        (r"\bgh[pousr]_[A-Za-z0-9]{16,}\b",_DAG_REDACTED),
+        (r"\bAKIA[0-9A-Z]{16}\b",_DAG_REDACTED),
+        (r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b",_DAG_REDACTED),
+        (r"([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:/\s@]+:)[^@\s/]+(@)",r"\1"+_DAG_REDACTED+r"\2"),
+    ))
+
+
+def _redact_log_text(text):
+    for pattern,replacement in _REDACT_LOG_PATTERNS:
+        text=pattern.sub(lambda match,repl=replacement: match.expand(repl),text)
+    return text
 
 
 def _dag_canonical(value):
@@ -2618,6 +2656,8 @@ def _redact_dag_detail(value,depth=0):
         return out
     if isinstance(value,(list,tuple)):
         return [_redact_dag_detail(v,depth+1) for v in value]
+    if isinstance(value,str):
+        return _redact_log_text(value)
     return value
 
 

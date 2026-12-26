@@ -250,6 +250,19 @@ class MasterAndProjectionTests(unittest.TestCase):
             self.assertIsInstance(res.view_refs[d], ViewRef)
             self.assertIsInstance(res.admission_for(d), Admission)
 
+    def test_malformed_master_snapshot_is_a_contract_error_not_a_decoder_crash(self):
+        # Independent review (R2 03C P3): bytes and file sources alike fail closed.
+        broken = self.base / "broken.jsonl"
+        for label, raw in (("json", b'{"semantic_id": \n'), ("utf8", b'{"a":"\xff\xfe"}\n'),
+                           ("structure", b'[]\n'), ("blank", b'{}\n\n{"a":1}\n')):
+            with self.subTest(label):
+                broken.write_bytes(raw)
+                for source in (raw, broken):
+                    with self.assertRaises(ContractError) as ctx:
+                        self.reg.register_multilingual_master(PROJECT, source, dataset_id="ml-bad")
+                    self.assertNotIsInstance(ctx.exception, json.JSONDecodeError)
+        self.assertEqual(self.reg.list_datasets(PROJECT)["items"], [])
+
     def test_zh_my_bidirectional_candidate_viewref_and_pending_admission(self):
         rev = self.register_master(six_train_units(4))
         proj = DirectionSetContract("my", directions=("zh-my", "my-zh"))

@@ -880,7 +880,14 @@ def export_handoff(project_id, prompt_spec, *, state_root, direction=None, hando
     schema_norm = prompt_spec["target_schema"]
     req_dir = direction if direction is not None else schema_norm["direction"]
     if req_dir is not None and req_dir != schema_norm["direction"]:
-        # Re-bind direction explicitly on export only when caller passes consistent direction.
+        # Independent review (R2 03B P3): the rendered prompt text already names the
+        # configured direction. Rebinding here would ship a prompt and a request manifest
+        # that disagree, so a contradicting direction is refused, not silently rebound.
+        if schema_norm["direction"] is not None:
+            raise HandoffError("导出 direction 与提示词已绑定的方向冲突；请按目标方向重新生成提示",
+                               code="DIRECTION_REBIND_CONFLICTS_PROMPT",
+                               details={"prompt_direction": schema_norm["direction"],
+                                        "requested_direction": req_dir})
         schema_norm = normalize_handoff_schema(schema_norm, req_dir)
 
     now = float(clock())
@@ -2654,12 +2661,122 @@ def _commit_into_03a(project_id, handoff_id, handoff, draft, ctx, *, manifest_di
     return rev_dict["ref"], summary, rev_dict
 
 
+def _live_return_drift(project_id, handoff_id, draft, ctx, manifest_digest):
+    """Re-verify the return directory against the previewed mapping draft.
+
+    Returns (drift_issues, live_manifest_digest, scan). An empty issue list means
+    the directory bytes, manifest and identity markers still match the preview;
+    ``scan`` is None when the directory is missing or is a symlink.
+    """
+    drift_issues = []
+    return_dir_live = Path(ctx["return_dir"])
+    live_manifest_digest = None
+    lscan = None
+    if not return_dir_live.is_dir() or return_dir_live.is_symlink():
+        drift_issues.append({"code": "RETURN_DIR_MISSING_OR_INVALID_AT_ACCEPT"})
+    else:
+        lscan = _scan_return_tree(return_dir_live)
+        lwarnings = []
+        lminfo = _parse_return_manifest(return_dir_live, lscan, lwarnings)
+        live_m_diff = _verify_manifest_against_disk(return_dir_live, lscan, lminfo)
+        lsel, lmiss = _select_files(lscan, draft["selection"])
+        live_manifest_digest, _ = _inventory_manifest_digest(
+            project_id, handoff_id, lsel, lscan["data_files"],
+            lminfo["raw_sha256"], lminfo["ready_sha256"])
+        if lminfo.get("handoff_id") not in (None, handoff_id):
+            drift_issues.append({"code": "HANDOFF_ID_MISMATCH_AT_ACCEPT",
+                                 "observed": lminfo["handoff_id"]})
+        if lminfo.get("project_id") not in (None, project_id):
+            drift_issues.append({"code": "CROSS_PROJECT_HANDOFF_AT_ACCEPT",
+                                 "observed": lminfo["project_id"]})
+        if live_m_diff["state"] not in ("VERIFIED", "MISSING_MANIFEST"):
+            drift_issues.append({"code": "MANIFEST_DRIFT_AT_ACCEPT",
+                                 "state": live_m_diff["state"]})
+        if lmiss:
+            drift_issues.append({"code": "SELECTED_FILES_MISSING_AT_ACCEPT", "files": lmiss[:20]})
+    if live_manifest_digest != manifest_digest and not any(
+            i["code"] == "RETURN_DIR_MISSING_OR_INVALID_AT_ACCEPT" for i in drift_issues):
+        drift_issues.append({"code": "DIRECTORY_BYTES_CHANGED_SINCE_PREVIEW"})
+    return drift_issues, live_manifest_digest, lscan
+
+
+def _quarantine_return_drift(db, project_id, handoff_id, handoff, draft, drift_issues,
+                             live_manifest_digest, lscan, manifest_digest, *, now, now_iso):
+    """Record a directory-drift quarantine (event + handoff status) and raise."""
+    # Compute precise changed/added/removed file deltas for repair prompt + UI.
+    prev_files = {f["path"]: f["sha256"] for f in draft["inventory"]["files"]}
+    live_files = {}
+    if lscan is not None:
+        for rel, ent in lscan["data_files"].items():
+            try:
+                live_files[rel] = _sha256_file(ent["abs"], max_bytes=MAX_IMPORT_BYTES_PER_FILE)[1]
+            except HandoffError:
+                live_files[rel] = "UNREADABLE"
+    added = sorted(set(live_files) - set(prev_files))
+    removed = sorted(set(prev_files) - set(live_files))
+    changed = sorted(k for k in set(live_files) & set(prev_files)
+                     if live_files[k] != prev_files[k])
+    drift_info = {
+        "added_files": added, "removed_files": removed, "changed_files": changed,
+        "prev_manifest_digest": manifest_digest,
+        "live_manifest_digest": live_manifest_digest,
+    }
+    qcode = ("CROSS_PROJECT_HANDOFF" if any(i["code"] == "CROSS_PROJECT_HANDOFF_AT_ACCEPT" for i in drift_issues)
+             else "DIRECTORY_DRIFT_QUARANTINED")
+    repair_prompt = generate_repair_prompt(
+        project_id=project_id, handoff_id=handoff_id, code=qcode,
+        reason="接收前复核发现目录在预览后发生变化（目录漂移），已隔离且未登记数据集；请在干净新目录重新生成交付文件。",
+        schema_norm=handoff["schema_json"], drift=drift_info, issues=drift_issues,
+        observed_columns=draft["observed_columns"], previous_prompt=handoff["rendered_prompt"])
+    quarantine = {
+        "schema": QUARANTINE_SCHEMA, "code": qcode,
+        "reason": "目录漂移隔离：预览后目录文件、清单或身份标记发生变化，未写入任何数据集版本",
+        "drift": drift_info, "issues": drift_issues,
+        "expected_handoff_id": handoff_id, "expected_project_id": project_id,
+        "source_files_modified": False, "training_authorized": False,
+        "repair_prompt": repair_prompt, "created_at": now_iso,
+    }
+    db.execute(
+        "INSERT INTO quarantine_events(project_id,handoff_id,code,return_dir_digest,"
+        "details_json,repair_prompt,created_at) VALUES(?,?,?,?,?,?,?)",
+        (project_id, handoff_id, qcode, draft["return_dir_digest"],
+         canonical({k: v for k, v in quarantine.items()
+                    if k not in ("repair_prompt", "created_at")}).decode(),
+         repair_prompt, now))
+    db.execute(
+        "UPDATE handoffs SET status='QUARANTINED', quarantine_json=?, updated_at=?"
+        " WHERE project_id=? AND handoff_id=?",
+        (canonical(quarantine).decode(), now, project_id, handoff_id))
+    db.execute("COMMIT")
+    raise HandoffDriftError(
+        "目录在预览后发生漂移，已隔离并生成修复提示；源文件未被修改",
+        code="DIRECTORY_DRIFT_QUARANTINED",
+        details={"quarantine": quarantine, "drift": drift_info},
+        repair_prompt=repair_prompt)
+
+
+def _refuse_active_quarantine(handoff):
+    """An actively quarantined handoff never answers accept with success, replays included.
+
+    Only a fresh preview of a clean directory clears the quarantine.
+    """
+    quarantine = handoff["quarantine_json"]
+    if handoff["status"] != "QUARANTINED" or not quarantine:
+        return
+    raise HandoffConflict("回传处于隔离状态，拒绝接收；请重新预览干净目录后再确认",
+                          code=quarantine.get("code") or "QUARANTINED",
+                          details={"quarantine": quarantine},
+                          repair_prompt=quarantine.get("repair_prompt"))
+
+
 def accept_return(project_id, handoff_id, *, manifest_digest, mapping_revision, confirmed=False,
                   request_key=None, state_root, registry=None, registry_root=None,
                   approved_roots=None, license=None, name=None, dataset_id=None, clock=time.time):
     """Confirm and accept a verified mapping draft into an immutable 03A DatasetRevision.
 
-    - Same request_key + same payload returns the prior result (idempotent_replay=True).
+    - An active quarantine refuses every accept (same or new request_key) until re-preview.
+    - Same request_key + same payload returns the prior result (idempotent_replay=True),
+      and only after the live return directory still matches the accepted draft.
     - Same request_key + different payload raises REQUEST_KEY_CONFLICT (409 semantics).
     - Same handoff + same content (files+mapping) is idempotent even under a new request_key.
     - Same handoff + changed content after fresh preview creates next DatasetRevision.
@@ -2691,6 +2808,7 @@ def accept_return(project_id, handoff_id, *, manifest_digest, mapping_revision, 
     try:
         db.execute("BEGIN IMMEDIATE")
         handoff = _load_handoff_checked(db, project_id, handoff_id)
+        _refuse_active_quarantine(handoff)
 
         prior_key = db.execute(
             "SELECT * FROM acceptances WHERE project_id=? AND request_key=?",
@@ -2699,6 +2817,18 @@ def accept_return(project_id, handoff_id, *, manifest_digest, mapping_revision, 
             if prior_key["payload_digest"] != payload_digest:
                 raise HandoffConflict("request_key reused with different accept payload",
                                       code="REQUEST_KEY_CONFLICT")
+            # Idempotent replay still re-verifies the live return directory against the
+            # accepted mapping draft: drift after a successful accept must quarantine
+            # here too, never hand back a stale success for a changed directory.
+            replay_row = _load_draft_row(db, project_id, handoff_id, int(prior_key["mapping_revision"]))
+            if replay_row is None:
+                raise HandoffConflict("accepted mapping draft missing", code="MAPPING_DRAFT_NOT_FOUND")
+            rdraft, rctx = loads(replay_row["record_json"]), loads(replay_row["context_json"])
+            r_issues, r_live_digest, r_scan = _live_return_drift(
+                project_id, handoff_id, rdraft, rctx, manifest_digest)
+            if r_issues:
+                _quarantine_return_drift(db, project_id, handoff_id, handoff, rdraft, r_issues,
+                                         r_live_digest, r_scan, manifest_digest, now=now, now_iso=now_iso)
             res = loads(prior_key["result_json"])
             res["idempotent_replay"] = True
             db.execute("COMMIT")
@@ -2739,88 +2869,11 @@ def accept_return(project_id, handoff_id, *, manifest_digest, mapping_revision, 
             "mapping": draft["mapping"], "role": "FIT",
         })
         # Live re-verification always precedes any successful idempotent replay.
-        drift_issues = []
-        return_dir_live = Path(ctx["return_dir"])
-        live_manifest_digest = None
-        live_m_diff = None
-        if not return_dir_live.is_dir() or return_dir_live.is_symlink():
-            drift_issues.append({"code": "RETURN_DIR_MISSING_OR_INVALID_AT_ACCEPT"})
-        else:
-            lscan = _scan_return_tree(return_dir_live)
-            lwarnings = []
-            lminfo = _parse_return_manifest(return_dir_live, lscan, lwarnings)
-            live_m_diff = _verify_manifest_against_disk(return_dir_live, lscan, lminfo)
-            lsel, lmiss = _select_files(lscan, draft["selection"])
-            live_manifest_digest, _ = _inventory_manifest_digest(
-                project_id, handoff_id, lsel, lscan["data_files"],
-                lminfo["raw_sha256"], lminfo["ready_sha256"])
-            if lminfo.get("handoff_id") not in (None, handoff_id):
-                drift_issues.append({"code": "HANDOFF_ID_MISMATCH_AT_ACCEPT",
-                                     "observed": lminfo["handoff_id"]})
-            if lminfo.get("project_id") not in (None, project_id):
-                drift_issues.append({"code": "CROSS_PROJECT_HANDOFF_AT_ACCEPT",
-                                     "observed": lminfo["project_id"]})
-            if live_m_diff["state"] not in ("VERIFIED", "MISSING_MANIFEST"):
-                drift_issues.append({"code": "MANIFEST_DRIFT_AT_ACCEPT",
-                                     "state": live_m_diff["state"]})
-            if lmiss:
-                drift_issues.append({"code": "SELECTED_FILES_MISSING_AT_ACCEPT", "files": lmiss[:20]})
-
-        if live_manifest_digest != manifest_digest and not any(
-                i["code"] == "RETURN_DIR_MISSING_OR_INVALID_AT_ACCEPT" for i in drift_issues):
-            drift_issues.append({"code": "DIRECTORY_BYTES_CHANGED_SINCE_PREVIEW"})
-
+        drift_issues, live_manifest_digest, lscan = _live_return_drift(
+            project_id, handoff_id, draft, ctx, manifest_digest)
         if drift_issues:
-            # Compute precise changed/added/removed file deltas for repair prompt + UI.
-            prev_files = {f["path"]: f["sha256"] for f in draft["inventory"]["files"]}
-            live_files = {}
-            if return_dir_live.is_dir():
-                for rel, ent in lscan["data_files"].items():
-                    try:
-                        live_files[rel] = _sha256_file(ent["abs"], max_bytes=MAX_IMPORT_BYTES_PER_FILE)[1]
-                    except HandoffError:
-                        live_files[rel] = "UNREADABLE"
-            added = sorted(set(live_files) - set(prev_files))
-            removed = sorted(set(prev_files) - set(live_files))
-            changed = sorted(k for k in set(live_files) & set(prev_files)
-                             if live_files[k] != prev_files[k])
-            drift_info = {
-                "added_files": added, "removed_files": removed, "changed_files": changed,
-                "prev_manifest_digest": manifest_digest,
-                "live_manifest_digest": live_manifest_digest,
-            }
-            qcode = ("CROSS_PROJECT_HANDOFF" if any(i["code"] == "CROSS_PROJECT_HANDOFF_AT_ACCEPT" for i in drift_issues)
-                     else "DIRECTORY_DRIFT_QUARANTINED")
-            repair_prompt = generate_repair_prompt(
-                project_id=project_id, handoff_id=handoff_id, code=qcode,
-                reason="接收前复核发现目录在预览后发生变化（目录漂移），已隔离且未登记数据集；请在干净新目录重新生成交付文件。",
-                schema_norm=handoff["schema_json"], drift=drift_info, issues=drift_issues,
-                observed_columns=draft["observed_columns"], previous_prompt=handoff["rendered_prompt"])
-            quarantine = {
-                "schema": QUARANTINE_SCHEMA, "code": qcode,
-                "reason": "目录漂移隔离：预览后目录文件、清单或身份标记发生变化，未写入任何数据集版本",
-                "drift": drift_info, "issues": drift_issues,
-                "expected_handoff_id": handoff_id, "expected_project_id": project_id,
-                "source_files_modified": False, "training_authorized": False,
-                "repair_prompt": repair_prompt, "created_at": now_iso,
-            }
-            db.execute(
-                "INSERT INTO quarantine_events(project_id,handoff_id,code,return_dir_digest,"
-                "details_json,repair_prompt,created_at) VALUES(?,?,?,?,?,?,?)",
-                (project_id, handoff_id, qcode, draft["return_dir_digest"],
-                 canonical({k: v for k, v in quarantine.items()
-                            if k not in ("repair_prompt", "created_at")}).decode(),
-                 repair_prompt, now))
-            db.execute(
-                "UPDATE handoffs SET status='QUARANTINED', quarantine_json=?, updated_at=?"
-                " WHERE project_id=? AND handoff_id=?",
-                (canonical(quarantine).decode(), now, project_id, handoff_id))
-            db.execute("COMMIT")
-            raise HandoffDriftError(
-                "目录在预览后发生漂移，已隔离并生成修复提示；源文件未被修改",
-                code="DIRECTORY_DRIFT_QUARANTINED",
-                details={"quarantine": quarantine, "drift": drift_info},
-                repair_prompt=repair_prompt)
+            _quarantine_return_drift(db, project_id, handoff_id, handoff, draft, drift_issues,
+                                     live_manifest_digest, lscan, manifest_digest, now=now, now_iso=now_iso)
 
         # Only after the live check may an identical prior acceptance be replayed.
         prior_content = db.execute(

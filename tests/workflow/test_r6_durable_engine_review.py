@@ -638,5 +638,43 @@ class ReviewStoreEngineTests(unittest.TestCase):
         self.assertEqual(final["events"][-1]["kind"], "FAILED")
 
 
+class ServerLogRedactionParityTests(unittest.TestCase):
+    """R4 review (06B P2): the server redacts secrets embedded in log/detail VALUES.
+
+    Expected strings are frozen from the client's redactLogText (apps/web/src/api.ts)
+    so both layers stay pattern-for-pattern equivalent and idempotent.
+    """
+    _VECTORS = (
+        ("password: 'quoted-secret' x=\"a b\" token=abc {\"api_key\": \"k\"}",
+         "password: \"***REDACTED***\" x=\"a b\" token=***REDACTED*** {\"api_key\": \"***REDACTED***\"}"),
+        ("password: 'quoted-secret' token=abc Bearer abcd1234",
+         "password: \"***REDACTED***\" token=***REDACTED*** Bearer ***REDACTED***"),
+        ("token=supersecret123 api_key=abcd1234 Authorization: Bearer QmVhcmVyLXNlY3JldA"
+         " https://deploy:pwned-pass@host.invalid/repo sk-live-abcdefghijklmnop"
+         " ghp_zzzzzzzzzzzzzzzzzzzz AKIAQQQQQQQQQQQQQQQQ"
+         " -----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY----- tail-note",
+         "token=***REDACTED*** api_key=***REDACTED*** Authorization: ***REDACTED*** ***REDACTED***"
+         " https://deploy:***REDACTED***@host.invalid/repo ***REDACTED*** ***REDACTED***"
+         " ***REDACTED*** ***REDACTED*** tail-note"),
+        ("rows=12 loss=0.5 tokens_per_step=256 step 3/4 ok", "rows=12 loss=0.5 tokens_per_step=256 step 3/4 ok"),
+    )
+
+    def test_server_value_redaction_matches_frozen_client_vectors_and_is_idempotent(self):
+        for source, expected in self._VECTORS:
+            with self.subTest(source=source[:40]):
+                once = service_mod._redact_log_text(source)
+                self.assertEqual(once, expected)
+                self.assertEqual(service_mod._redact_log_text(once), expected)
+                self.assertEqual(service_mod._redact_dag_detail({"text": source, "n": 7}),
+                                 {"text": expected, "n": 7})
+
+    def test_redaction_never_touches_structured_non_string_values(self):
+        detail = {"metrics": [{"step": 3, "loss": 0.5, "ok": True, "none": None}],
+                  "password": "hunter2", "TEXT": "token=abc"}
+        self.assertEqual(service_mod._redact_dag_detail(detail),
+                         {"metrics": [{"step": 3, "loss": 0.5, "ok": True, "none": None}],
+                          "password": "***REDACTED***", "TEXT": "token=***REDACTED***"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -65,7 +65,9 @@ _KINDS = {
 
 
 def _cursor(created_at, ident):
-    return urlsafe_b64encode(canonical([created_at, ident]).decode()).decode()
+    # Independent review (R4 05B P3-3) follow-up: the opaque cursor is the base64 of the
+    # canonical JSON BYTES. Decoding to str first made every second page raise TypeError.
+    return urlsafe_b64encode(canonical([created_at, ident])).decode()
 
 
 def _decode_cursor(value):

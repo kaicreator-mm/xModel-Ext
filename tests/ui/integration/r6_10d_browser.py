@@ -1192,6 +1192,12 @@ def main():
                     check("fixture-runs-all-engineering-fixture-namespace-not-training",
                           all(x["submission_namespace"] == "engineering_fixture" for x in run_ledger_summary)
                           and all(http_get(f"/api/v1/projects/{pidA}/runs/{x['run_id']}")["training_status"] == "NOT_TRAINING_CPU_ENGINEERING" for x in run_ledger_summary))
+                    # Independent review (10D P3): the browser journey itself asserts the
+                    # run-level markers too, not only the API suite.
+                    check("fixture-runs-native-training-false-and-training-unauthorized",
+                          all(http_get(f"/api/v1/projects/{pidA}/runs/{x['run_id']}")["native_training"] is False
+                              and http_get(f"/api/v1/projects/{pidA}/runs/{x['run_id']}")["training_authorized"] is False
+                              for x in run_ledger_summary))
                     # Retried run has 2 immutable terminal experiences (FAILED then SUCCEEDED).
                     retry_exps = svc.store.run_experiences(pidA, run_id=fail_rid)
                     check("09a-retried-browser-run-has-two-terminal-experiences",

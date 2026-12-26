@@ -108,6 +108,13 @@ class R6ChatStoreTests(unittest.TestCase):
         rejected = self.store.post_message("p1", "objective", "objective", self.refs, "x", "req-autostart", provider=lambda _: {"autostart": True})
         self.assertEqual(rejected["warning"], "LLM_INVALID_STRUCTURE")
         self.assertFalse(rejected["execution_started"])
+        # Independent review (R1 P3): case/Unicode-folded deny-list keys are refused alike.
+        for index, smuggled in enumerate(({"Draft": {"RunNable": True}}, {"EXECUTE": False},
+                                          {"ｅｘｅｃｕｔｅ": True}, [{"items": [{"Shell": "cmd"}]}])):
+            folded = self.store.post_message("p1", "objective", "objective", self.refs, "x",
+                                             f"req-folded-{index}", provider=lambda _, s=smuggled: s)
+            self.assertEqual(folded["warning"], "LLM_INVALID_STRUCTURE", smuggled)
+            self.assertFalse(folded["execution_started"])
         with self.assertRaises(ValueError):
             self.store.edit_draft("p1", "objective", 1, {"rank": float("nan")})
 

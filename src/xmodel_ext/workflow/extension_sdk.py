@@ -10,6 +10,7 @@ from math import isfinite
 import re
 import sqlite3
 import threading
+import unicodedata
 import uuid
 from typing import Protocol, runtime_checkable
 from ..contracts import canonical, digest, loads, require
@@ -92,9 +93,13 @@ def _chat_json(value, *, limit=262144):
 
 def _chat_proposal(value):
     require(type(value) is dict, "draft proposal must be an object")
+    def forbidden(key):
+        # Deny-list folding: "RunNable", "EXECUTE" or full-width "ｅｘｅｃｕｔｅ" carry the
+        # same execution authority as the lowercase key and must be refused alike.
+        return unicodedata.normalize("NFKD", str(key)).casefold() in _FORBIDDEN_DRAFT_KEYS
     def walk(item):
         if type(item) is dict:
-            require(not _FORBIDDEN_DRAFT_KEYS.intersection(item), "draft contains execution authority")
+            require(not any(forbidden(key) for key in item), "draft contains execution authority")
             for child in item.values(): walk(child)
         elif type(item) is list:
             for child in item: walk(child)

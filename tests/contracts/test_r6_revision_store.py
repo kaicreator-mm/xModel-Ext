@@ -46,5 +46,41 @@ class R6RevisionStoreTests(unittest.TestCase):
             self.store.save("preset", "p2", preset, expected_revision=0)
 
 
+    def test_filtered_listing_walks_every_matching_row_across_pages(self):
+        # Independent review (R4 05B P3-3) asked whether the SQL page window truncates a
+        # filtered listing. The window is applied after the Python-side filter, so a
+        # filtered cursor walk must reach every matching row and stop exactly there.
+        for index in range(30):
+            template = json.loads(json.dumps(self.template))
+            template["template_id"] = ("needle-" if index % 3 == 0 else "other-") + f"{index:02d}"
+            self.store.save("template", "p1", template, expected_revision=0)
+        seen, cursor = [], None
+        while True:
+            page = self.store.list("template", "p1", cursor=cursor, limit=4, filter="needle")
+            seen.extend(item["template_id"] for item in page["items"])
+            self.assertLessEqual(len(page["items"]), 4)
+            if page["next"] is None:
+                break
+            cursor = page["next"]
+        self.assertEqual(len(seen), 10)
+        self.assertEqual(len(set(seen)), 10)
+        self.assertTrue(all(int(item[-2:]) % 3 == 0 for item in seen))
+        self.assertEqual(seen, sorted(seen, reverse=True))
+        # Unfiltered walk: cursor round-trips through every page boundary size.
+        for limit in (1, 7, 29, 30, 31):
+            seen_all, cursor = [], None
+            while True:
+                page = self.store.list("template", "p1", cursor=cursor, limit=limit)
+                seen_all.extend(item["template_id"] for item in page["items"])
+                if page["next"] is None:
+                    break
+                cursor = page["next"]
+            self.assertEqual(len(seen_all), 30, limit)
+            self.assertEqual(len(set(seen_all)), 30, limit)
+            # Newest first = reverse insertion order (ids were numbered by insertion).
+            self.assertEqual(seen_all, sorted(seen_all, key=lambda s: int(s[-2:]), reverse=True), limit)
+        self.assertEqual(len(self.store.list("template", "p1", limit=200)["items"]), 30)
+        self.assertEqual(self.store.list("template", "p1", filter="nothing-matches")["items"], [])
+
 if __name__ == "__main__":
     unittest.main()

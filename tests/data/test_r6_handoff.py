@@ -388,6 +388,21 @@ class R6HandoffTests(unittest.TestCase):
                              request_key="rk-export-1", clock=self.clock)
         self.assertEqual(cc.exception.code, "REQUEST_KEY_CONFLICT")
 
+        # Independent review (R2 03B P3): a direction contradicting the bound prompt is
+        # refused (PROMPT.md names zh-my; the manifest must never say my-zh for it).
+        with self.assertRaises(h.HandoffError) as dc:
+            h.export_handoff("p1", p, state_root=self.state_root, confirmed=True,
+                             direction="my-zh", clock=self.clock)
+        self.assertEqual(dc.exception.code, "DIRECTION_REBIND_CONFLICTS_PROMPT")
+        self.assertEqual(dc.exception.details["prompt_direction"], "zh-my")
+        self.assertEqual(len(h.list_handoffs("p1", state_root=self.state_root)), 1)
+        # A prompt without a bound direction may take the explicitly requested one.
+        unbound = h.configure_prompt("translation", direction=None, task_description="未绑定方向")
+        ex_dir = h.export_handoff("p1", unbound, state_root=self.state_root, confirmed=True,
+                                  direction="my-zh", handoff_id="ho_dir_bind", clock=self.clock)
+        self.assertEqual(ex_dir["direction"], "my-zh")
+        self.assertEqual(json.loads((Path(self.state_root) / "outbox" / "p1" / "ho_dir_bind" / "request-manifest.json").read_text(encoding="utf-8"))["direction"], "my-zh")
+
     # ------------------------------------------------------------------
     # 4. Fake rclone plan/parse/readback through Node24 bridge
     # ------------------------------------------------------------------
@@ -1001,6 +1016,48 @@ class R6HandoffTests(unittest.TestCase):
         self.assertEqual(acc["dataset"]["trainable"], True)
         self.assertFalse(acc["training_authorized"])
         self.assertEqual(acc["remote_sync_state"], "NOT_SYNCED_NO_RCLONE")
+
+    # ------------------------------------------------------------------
+    # 10b. Same request_key replay after a successful accept still re-verifies the live
+    #     directory (independent review 03B P2: a replay must not bypass the drift check).
+    # ------------------------------------------------------------------
+    def test_same_key_replay_after_accept_reverifies_directory_and_quarantines(self):
+        ex = self.export_folder()
+        hid = ex["handoff_id"]
+        ret = self.build_return_dir(hid, name="ret-replay-drift",
+                                    manifest_mapping={"source": "zh_src", "target": "my_tgt"})
+        reg = DatasetImportRegistry(str(self.base / "ds-replay-drift"), approved_roots=[ret])
+        d = h.preview_return("p1", hid, str(ret), state_root=self.state_root, clock=self.clock)
+        self.assertEqual(d["state"], "READY_FOR_CONFIRMATION")
+        a1 = self.accept(d, request_key="req-replay", registry=reg)
+        self.assertEqual(a1["dataset_revision"], 1)
+
+        # Unchanged directory: replaying the same request_key stays idempotent.
+        a2 = self.accept(d, request_key="req-replay", registry=reg)
+        self.assertTrue(a2["idempotent_replay"])
+        self.assertEqual(a2["acceptance_id"], a1["acceptance_id"])
+
+        # Drifted directory: the same request_key is quarantined exactly like a fresh accept.
+        with (ret / "data.jsonl").open("ab") as f:
+            f.write('{"zh_src":"extra","my_tgt":"ပို"}\n'.encode("utf-8"))
+        with self.assertRaises(h.HandoffDriftError) as cd:
+            self.accept(d, request_key="req-replay", registry=reg)
+        self.assertEqual(cd.exception.code, "DIRECTORY_DRIFT_QUARANTINED")
+        self.assertEqual(cd.exception.details["drift"]["changed_files"], ["data.jsonl"])
+        self.assertEqual([i["revision"] for i in reg.list_datasets("p1")["items"]], [1])
+        hd = h.get_handoff("p1", hid, state_root=self.state_root)
+        self.assertEqual(hd["status"], "QUARANTINED")
+        self.assertEqual(len(hd["quarantine_history"]), 1)
+
+        # The active quarantine keeps refusing (replay and new key alike) until a clean
+        # re-preview, without stacking duplicate quarantine events.
+        with self.assertRaises(h.HandoffConflict) as cq:
+            self.accept(d, request_key="req-replay", registry=reg)
+        self.assertEqual(cq.exception.code, "DIRECTORY_DRIFT_QUARANTINED")
+        with self.assertRaises(h.HandoffError):
+            self.accept(d, request_key="req-after-quarantine", registry=reg)
+        self.assertEqual(len(h.get_handoff("p1", hid, state_root=self.state_root)["quarantine_history"]), 1)
+        self.assertEqual([i["revision"] for i in reg.list_datasets("p1")["items"]], [1])
 
     # ------------------------------------------------------------------
     # 11. rclone pull return + Host SHA-256 readback + no-rclone fallback error clarity

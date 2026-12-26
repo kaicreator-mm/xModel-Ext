@@ -401,6 +401,33 @@ class DurableEngineApiTests(unittest.TestCase):
         self.assertEqual(audit_ev["detail"]["password"], "***REDACTED***")
         self.assertEqual(audit_ev["detail"]["note"], "visible")
 
+        # Independent review (R4 06B P2): secrets embedded in VALUES under innocuous keys
+        # (key=value, vendor prefixes, Bearer, URL userinfo, PEM) are redacted by the
+        # server itself, on every endpoint that returns run events or task nodes.
+        gh_token, aws_key = "ghp_" + "z" * 20, "AKIA" + "Q" * 16
+        embedded = ("token=supersecret123 api_key=abcd1234 Authorization: Bearer QmVhcmVyLXNlY3JldA"
+                    " https://deploy:pwned-pass@host.invalid/repo sk-live-abcdefghijklmnop"
+                    " " + gh_token + " " + aws_key +
+                    " -----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY----- tail-note")
+        with self.svc.store._tx() as db:
+            self.svc.store._event(db, rid, "AUDIT_NOTE", {"task_id": "ext", "text": embedded,
+                                                          "rows": [{"nested": "password: 'quoted-secret'"}]})
+        for path in (f"/runs/{rid}/logs", f"/runs/{rid}/tasks/ext", f"/runs/{rid}"):
+            response = self.client.get(self.base + path, params={"limit": 200})
+            self.assertEqual(response.status_code, 200, response.text)
+            body = response.text
+            for leaked in ("supersecret123", "abcd1234", "QmVhcmVyLXNlY3JldA", "pwned-pass",
+                           "sk-live-abcdefghijklmnop", gh_token, aws_key,
+                           "MIIabc", "quoted-secret"):
+                self.assertNotIn(leaked, body, f"{leaked!r} leaked via {path}")
+            self.assertIn("tail-note", body)
+        logs_again = self.client.get(f"{self.base}/runs/{rid}/logs", params={"limit": 200}).json()
+        embedded_ev = [e for e in logs_again["events"] if e["kind"] == "AUDIT_NOTE"][-1]
+        self.assertEqual(embedded_ev["detail"]["rows"][0]["nested"], "password: \"***REDACTED***\"")
+        self.assertIn("token=***REDACTED***", embedded_ev["detail"]["text"])
+        self.assertNotIn("***REDACTED***\"***REDACTED***\"", embedded_ev["detail"]["text"],
+                         "redaction must be idempotent and leave no half-stripped quotes")
+
         # Task detail with attempt filter and event pagination.
         r_task = self.client.get(f"{self.base}/runs/{rid}/tasks/ext")
         self.assertEqual(r_task.status_code, 200)

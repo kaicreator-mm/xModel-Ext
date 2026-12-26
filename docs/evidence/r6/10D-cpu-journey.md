@@ -229,3 +229,9 @@ L3 10D 要求「Chromium 控制台、网络和恢复录像」。本次每个浏�
 5. **浏览器内暂停/恢复按钮点击未单列在 10D 脚本**：10D 在真实浏览器 UI 点击验证了 `取消运行`（`dag-action-cancel`）与 `重试选中任务`（`dag-retry-task`），以及页面刷新/二次刷新恢复；`暂停`（`dag-action-pause`）与 `恢复`（`dag-action-resume`）在 10D 中由 API `test_05`（真实 HTTP `/actions` + 子进程）和 `test.tsx` 的 SSR/门控检查覆盖，未单独在 10D 浏览器脚本里点击这两个按钮。另 10D 的「断电恢复」是测试进程内硬杀 worker 子进程后**新建 `ApplicationService` 进程对象重开同一 SQLite 文件**（API `test_03`），未在浏览器测试里 kill 整个 uvicorn OS 进程再重启新端口服务。
 6. **不是多租户/多用户权限模型证明**：跨项目隔离验证基于当前单机本地服务的 `project_id` 边界（HTTP 404、UI 草稿/选择隔离、09A `KeyError`、相同 `request_key` 项目内幂等），不代表跨 OS 用户、远端共享服务或鉴权多租户安全审计结论。
 7. **未跑全仓全量门禁与独立 Review**：按共享工位并行约定与协调者串行安排，10D 未单独重跑全量 `tests/run_full_suite.py`（1200+ 项）或完整前端 `npm test` 全量，也未在本任务内执行 Woodpecker 远程 CI、GPU 实机门禁或 10C 总交付；本任务 L3 策略为 `review recommended`，最终独立复核由协调者统一安排。此外 `tsc --noEmit` 在开发早期曾因其他代理 WIP 文件（`resourceEta.ts`、`generationController.ts`）短暂报错，最终正式运行时已 `exit 0`（以第 4 节最终日志为准）。
+
+## 最终独立复审（候选 `28eba54`）
+
+独立复审（只读、独立执行）：**PASS（P0=0 / P1=0 / P2=0 / P3=1）**。复审方通读浏览器脚本（1492 行）与 API 套件，独立复跑 `tests/api/test_r6_10d_cpu_journey_api.py` 13/13 OK，核对归档报告 82/82、`probe_calls=[]`、`http_5xx_all=0`、`page_errors=0`、6 个运行 `namespace=engineering_fixture` / `training_status=NOT_TRAINING_CPU_ENGINEERING`，凭证 25 文件零落盘；确认脚本 `check()` 一失败即 raise、不存在「未运行却标成功」的结构可能，并确认证据文档 §11.5 如实披露「暂停/恢复由 API 真实 `/actions` 覆盖、浏览器内未单列点击」。
+
+唯一 P3（已收）：`native_training=False` 此前只在 API 测试 `_assert_fixture_not_training` 断言，浏览器脚本本身未断言；已在 `r6_10d_browser.py` 增加 `fixture-runs-native-training-false-and-training-unauthorized`（逐运行断言 `native_training is False` 与 `training_authorized is False`），复跑 Chromium 1280/390 **83/83 PASS**（报告 `docs/evidence/r6/final/10D-browser-report.json`）。

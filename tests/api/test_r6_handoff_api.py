@@ -54,9 +54,28 @@ class R6HandoffApiTests(unittest.TestCase):
         detail = self.client.get(self.base + f"/handoffs/{handoff_id}")
         self.assertEqual(detail.json()["handoff_id"], handoff_id)
 
+        # Independent review (03B P2): replaying the SAME request_key after the directory
+        # drifted must not hand back the earlier success either. Live re-verification
+        # precedes every successful replay, so the replay is quarantined like a fresh accept.
         (ret / "data.jsonl").write_bytes(raw + raw)
+        same_key_drift = self.client.post(self.base + "/handoffs/accept", json={"handoff_id": handoff_id, "manifest_digest": revised.json()["manifest_digest"], "mapping_revision": 2, "confirmed": True, "request_key": "accept-1"})
+        self.assertEqual(same_key_drift.status_code, 409, same_key_drift.text)
+        self.assertEqual(same_key_drift.json()["code"], "DIRECTORY_DRIFT_QUARANTINED")
+        self.assertNotIn("dataset_revision", same_key_drift.json())
+        quarantined = self.client.get(self.base + f"/handoffs/{handoff_id}").json()
+        self.assertEqual(quarantined["status"], "QUARANTINED")
+        self.assertEqual(len(self.client.get(self.base + "/datasets?studio=true").json()["items"]), 1,
+                         "a drifted replay must never register another dataset revision")
+
+        # Even with the bytes restored the active quarantine keeps refusing (no re-preview yet),
+        # for a new request_key as well, and it does not stack duplicate quarantine events.
+        (ret / "data.jsonl").write_bytes(raw)
         drift = self.client.post(self.base + "/handoffs/accept", json={"handoff_id": handoff_id, "manifest_digest": revised.json()["manifest_digest"], "mapping_revision": 2, "confirmed": True, "request_key": "accept-drift"})
         self.assertEqual(drift.status_code, 409, drift.text)
+        self.assertEqual(drift.json()["code"], "DIRECTORY_DRIFT_QUARANTINED")
+        after = self.client.get(self.base + f"/handoffs/{handoff_id}").json()
+        self.assertEqual(len(after["quarantine_history"]), 1)
+        self.assertEqual(len(self.client.get(self.base + "/datasets?studio=true").json()["items"]), 1)
 
 
 if __name__ == "__main__":

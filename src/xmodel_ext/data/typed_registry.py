@@ -924,15 +924,24 @@ class TypedRegistryMixin:
         """
         from .translation_corpus import CorpusSnapshot,read_snapshot
         _check_project_scope(project_id)
+        def snapshot_units(raw):
+            # Independent review (R2 03C P3): malformed user input is a contract error,
+            # never an unhandled json/unicode decoder error surfacing as HTTP 500.
+            try:
+                return read_snapshot(raw).units
+            except ContractError:
+                raise
+            except ValueError as exc:  # json.JSONDecodeError / UnicodeDecodeError
+                raise ContractError("malformed master snapshot: "+type(exc).__name__) from exc
         if isinstance(source,CorpusSnapshot):
             units=[loads(x) for x in source.records_json]
         elif isinstance(source,bytes):
-            units=read_snapshot(source).units
+            units=snapshot_units(source)
         elif isinstance(source,(str,Path)):
             p=Path(source)
             require(p.is_file() and not p.is_symlink() and p.stat().st_size<=MAX_BYTES,
                     "bounded master JSONL file required")
-            units=read_snapshot(p.read_bytes()).units
+            units=snapshot_units(p.read_bytes())
         elif type(source) in (list,tuple):
             units=list(source)
         else:
@@ -1261,7 +1270,6 @@ class TypedRegistryMixin:
             if not multi or single.get("direction") in (None,direction):return single
             if single.get("schema")!=ISOLATION_CREDENTIAL_SCHEMA:return single
             return None
-            return single.get(direction)
 
     @staticmethod
     def _ml_default_view_id(seed_obj):

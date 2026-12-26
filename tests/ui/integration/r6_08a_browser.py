@@ -10,11 +10,13 @@ Usage:
   python tests/ui/integration/r6_08a_browser.py --evidence <new-empty-dir> --summary-json <optional.json>
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import socket
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -31,6 +33,40 @@ from playwright.sync_api import sync_playwright, expect
 from xmodel_ext.api import create_app
 from xmodel_ext.evaluation.independent import fixture_bundle, make_fixture_runner, scenario_catalog
 from xmodel_ext.workflow.service import ApplicationService
+
+# Code identity bound into the report (independent review R5 P3-b: every browser report
+# must tie its checks to the exact code that produced them).
+SOURCE_FILES_FOR_HASH = [
+    "apps/web/src/App.tsx",
+    "apps/web/src/route.ts",
+    "apps/web/src/api.ts",
+    "apps/web/src/EvaluationStudioPanel.tsx",
+    "apps/web/src/style.css",
+    "src/xmodel_ext/evaluation/independent.py",
+    "src/xmodel_ext/evaluation/protocol.py",
+    "src/xmodel_ext/evaluation/lab.py",
+]
+
+
+def _sha256_file(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _git(*args):
+    out = subprocess.run(["git", "-C", str(REPO_ROOT), *args], capture_output=True, text=True, check=False)
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def _code_identity(dist: Path):
+    dirty = _git("status", "--short", "--untracked-files=no") or ""
+    return {
+        "git_head": _git("rev-parse", "HEAD"),
+        "git_tree": _git("rev-parse", "HEAD^{tree}"),
+        "git_dirty_tracked_files": [line for line in dirty.splitlines() if line.strip()],
+        "script_sha256": _sha256_file(Path(__file__).resolve()),
+        "dist_index_sha256": _sha256_file(dist / "index.html"),
+        "source_sha256": {rel: _sha256_file(REPO_ROOT / rel) for rel in SOURCE_FILES_FOR_HASH},
+    }
 
 
 def _find_chromium(explicit=None):
@@ -495,6 +531,7 @@ def main():
         "task": "R6 08A 独立评测和选优", "base_url": base_url, "chromium_executable": chrome,
         "evidence_dir": str(out), "real_comet": "NOT_RUN", "real_gpu": "NOT_RUN",
         "model_download": "NOT_RUN", "paid_api": "NOT_RUN", "route_mocks": 0,
+        "code_identity": _code_identity(dist),
         "seed": None, "widths": {}, "http_boundary_checks": [],
     }
     ok = False
@@ -546,7 +583,7 @@ def main():
             summary = {
                 "task": report["task"], "chromium_version": report.get("chromium_version"),
                 "real_comet": "NOT_RUN", "real_gpu": "NOT_RUN",
-                "route_mocks": 0,
+                "route_mocks": 0, "code_identity": report["code_identity"],
                 "passed": ok,
                 "widths": {
                     k: {
