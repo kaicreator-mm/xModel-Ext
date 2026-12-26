@@ -18,7 +18,7 @@
 
 ## 独立审查
 
-首轮独立审查发现 **P0=0、P1=1、P2=3**：legacy #97 `fit_adapter` 漏保存产物、参数别名作用域过宽、优化器提交窗口及失败 terminal 元数据不足。已全部修复并增加真实 legacy 保存/重载、提交窗口 fail-closed 和失败证据回归；协调者复跑 native_hf + hymt + EffectiveConfig **81 项 PASS、1 SKIP**（46.005 秒）。待绑定提交 SHA 的最终独立复审。
+最终独立复审绑定 **`6e68ba5e9c9a5f4fb132f0daa0badfbd2f31001a`：PASS，P0=0、P1=0、P2=0，建议采纳**。首轮发现的 legacy 保存遗漏、参数别名作用域、优化器提交窗口及失败 terminal 元数据问题均逐项复验关闭；审查者独立复跑 native_hf 23/23、hymt + EffectiveConfig 58 项（1 环境 skip）通过。设备 NOT_RUN 不因代码审查通过而关闭。
 
 ## 集成边界与 NOT_RUN
 
