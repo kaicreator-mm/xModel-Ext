@@ -1733,3 +1733,647 @@ export function factoryClient(fetcher:typeof fetch=fetch):FactoryClient{
     cancel:async runId=>runRow(await request("/runs/"+enc(runId)+"/cancel",{}))
   };
 }
+
+// ============================================================================
+// R6 06B execution plan & task detail over existing 05C / 06A HTTP endpoints.
+// Reuses GET /plans, /plans/{id}, /plans/{id}/runs, /runs/{id},
+// /runs/{id}/tasks/{task}, /runs/{id}/logs and POST /runs/{id}/actions plus
+// project-scoped diagnostic chats. Never calls environment probes, never grants
+// training authority, and applies client redaction in addition to server redaction.
+// ============================================================================
+
+export const DAG_REDACTED="***REDACTED***";
+const SENSITIVE_KEY_PARTS=[
+  "password","passwd","secret","private_key","privatekey","passphrase","api_key","apikey",
+  "credential","hmac","token","authorization","cookie","client_secret","access_key",
+];
+function sensitiveDagKey(key:string):boolean{
+  const kl=key.toLowerCase();
+  if(kl==="auth"||kl==="pwd"||kl==="bearer")return true;
+  return SENSITIVE_KEY_PARTS.some(p=>kl.includes(p));
+}
+function safeTokenCountKey(key:string):boolean{
+  return new Set(["supervised_tokens","max_tokens","token_count","tokens","n_tokens","num_tokens","tokens_used","total_tokens"]).has(key.toLowerCase());
+}
+
+/** Redact secrets inside arbitrary log/detail strings (key=value, JSON pairs, bearer, known prefixes, URL userinfo, PEM). */
+export function redactLogText(text:string):string{
+  let s=text;
+  s=s.replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,DAG_REDACTED);
+  s=s.replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{4,}/gi,"$1 "+DAG_REDACTED);
+  const keyPat="(?:password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|token|authorization|credential|client[_-]?secret|private[_-]?key|passphrase)";
+  s=s.replace(new RegExp("((?:[\"']?)"+keyPat+"(?:[\"']?)\\s*[=:]\\s*)(?:[\"'])([^\"']*)(?:[\"'])","gi"),"$1\""+DAG_REDACTED+"\"");
+  s=s.replace(new RegExp("((?:[\"']?)"+keyPat+"(?:[\"']?)\\s*[=:]\\s*)([^\"'\\s,;}&\\]]+)","gi"),"$1"+DAG_REDACTED);
+  s=s.replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g,DAG_REDACTED);
+  s=s.replace(/\bgh[pousr]_[A-Za-z0-9]{16,}\b/g,DAG_REDACTED);
+  s=s.replace(/\bAKIA[0-9A-Z]{16}\b/g,DAG_REDACTED);
+  s=s.replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,DAG_REDACTED);
+  s=s.replace(/([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:/\s@]+:)[^@\s/]+(@)/g,"$1"+DAG_REDACTED+"$2");
+  return s;
+}
+
+/** Deep clone with key-based and string-pattern redaction; never mutates input. */
+export function redactSecrets(value:unknown,depth=0):unknown{
+  if(depth>20)return null;
+  if(typeof value==="string")return redactLogText(value);
+  if(Array.isArray(value))return value.map(v=>redactSecrets(v,depth+1));
+  if(obj(value)){
+    const out:Record<string,unknown>={};
+    for(const [k,v] of Object.entries(value)){
+      if(sensitiveDagKey(k)&&!(safeTokenCountKey(k)&&(typeof v==="number"||v===null)))out[k]=DAG_REDACTED;
+      else out[k]=redactSecrets(v,depth+1);
+    }
+    return out;
+  }
+  return value;
+}
+
+export interface DagTaskAttempt{
+  attempt_id:string|null;attempt:number;task_id:string;status:string;
+  worker_generation:number|null;lease_generation:number|null;resource_kind:string|null;
+  input_digest:string|null;output_digest:string|null;receipt_digest:string|null;
+  artifact_path:string|null;error_type:string|null;error_detail:string|null;
+  started_at:number|null;finished_at:number|null;expires_at:number|null;
+}
+export interface DagTaskSummary{
+  id:string;task_id:string;position:number;kind:string;capability:string|null;status:string;
+  attempt:number;lease_generation:number|null;receipt_digest:string|null;
+  outputs:unknown;output:Record<string,unknown>|null;code:string|null;
+  policy_skip:boolean;succeeded:boolean;skip_reason:string|null;block_reason:string|null;wait_reason:string|null;
+  handoff_id:string|null;human_gate:boolean;dependencies:string[];dependents:string[];
+  required_parents:string[]|null;conditional_parents:string[]|null;
+  terminal:boolean;attempts:DagTaskAttempt[];training_authorized:false;
+}
+export interface DagStageReceipt{stage_id:string;task_id?:string;attempt?:number;receipt:Record<string,unknown>}
+export interface DagRunEvent{sequence:number;kind:string;detail:Record<string,unknown>}
+export interface DagRunView{
+  id:string;run_id:string;project_id:string;state:string;detail:string;plan_id:string;
+  plan_digest:string;plan_revision_id:string|null;intent_run_id:string|null;preflight_digest:string|null;
+  request_key:string;generation:number;terminal:boolean;recovery_required:boolean;cancel_requested:boolean;
+  pause_requested:boolean;waiting_external:boolean;outcome:string|null;park_reason:string|null;
+  cursor:unknown;cursor_digest:string|null;
+  tasks:DagTaskSummary[];task_counts:Record<string,number>;stages:DagStageReceipt[];
+  handoffs:Record<string,unknown>[];events:DagRunEvent[];available_actions:string[];
+  progress:Record<string,unknown>|null;completed:number;total:number|null;next:string|null;
+  execution_mode:string|null;cpu_engineering:boolean;gpu_allocated:boolean;
+  owner:string|null;expires:number|null;created_at?:number;namespace:string|null;scope:string|null;
+  training_authorized:false;runnable:false;action_result?:unknown;[key:string]:unknown;
+}
+export interface DagRunList{items:DagRunView[];next:string|null;project_id:string;plan_id:string}
+export interface DagPlanSummary{
+  plan_id:string;plan_digest:string;revision:number;state:string;task_type:string|null;project_id:string;
+}
+export interface DagPlanList{items:DagPlanSummary[];next:string|null;project_id:string}
+export interface DagGraphNode{
+  id:string;label:string;kind:string;capability:string|null;
+  upstream:string[];downstream:string[];required_parents:string[]|null;conditional_parents:string[]|null;
+  parameters:unknown;input_refs:unknown;bound_inputs:unknown;raw:Record<string,unknown>;
+}
+export interface DagPlanGraph{
+  nodes:DagGraphNode[];dependencies:Record<string,string[]>;levels:string[][];
+  edges:{from:string;to:string}[];parameters:Record<string,unknown>;raw:Record<string,unknown>;
+}
+export interface DagPlanDetail{
+  project_id:string;plan_id:string;plan_digest:string;revision:number;state:string;task_type:string|null;
+  plan:Record<string,unknown>;preflight:Record<string,unknown>|null;graph:DagPlanGraph|null;
+  environment:{
+    preflight:Record<string,unknown>|null;bindingRef:Record<string,unknown>|null;
+    bindingReport:Record<string,unknown>|null;environmentId:string|null;
+  };
+}
+export interface DagLogEntry{sequence:number;kind:string;task_id:string|null;text:string;detail:Record<string,unknown>}
+export interface DagLogPage{
+  run_id:string;project_id:string;items:DagRunEvent[];logs:DagLogEntry[];
+  next:number;next_cursor:number;after:number;has_more:boolean;last_sequence:number;offline:boolean;redacted:boolean;
+}
+export interface DagTaskDetail{
+  run_id:string;project_id:string;plan_digest:string;run_state:string;task_id:string;
+  node:Record<string,unknown>;task:Record<string,unknown>;status:string;attempt:number;
+  input_refs:unknown;bound_inputs:unknown;parameters:unknown;output:unknown;receipt_digest:string|null;
+  upstream:string[];downstream:string[];attempts:DagTaskAttempt[];handoffs:Record<string,unknown>[];
+  events:DagRunEvent[];logs:DagLogEntry[];next:number;next_cursor:number;has_more:boolean;after:number;last_sequence:number;
+}
+export type DagRunAction="pause"|"resume"|"retry"|"cancel"|"human_decision";
+export interface DagRunActionInput{
+  action:DagRunAction;expected_generation?:number|null;background?:boolean;
+  task_id?:string|null;facts?:Record<string,unknown>|null;decision?:unknown;
+}
+export interface DagExecutionClient{
+  dagPlans(project:string,opts?:{limit?:number;cursor?:string|null;signal?:AbortSignal}):Promise<DagPlanList>;
+  dagPlan(project:string,planId:string,opts?:{revision?:number;signal?:AbortSignal}):Promise<DagPlanDetail>;
+  dagPlanRuns(project:string,planId:string,opts?:{limit?:number;cursor?:string|null;signal?:AbortSignal}):Promise<DagRunList>;
+  dagRun(project:string,runId:string,opts?:{signal?:AbortSignal}):Promise<DagRunView>;
+  dagTaskDetail(project:string,runId:string,taskId:string,opts?:{attempt?:number|null;after?:number;limit?:number;signal?:AbortSignal}):Promise<DagTaskDetail>;
+  dagRunLogs(project:string,runId:string,opts?:{after?:number;limit?:number;taskId?:string|null;attempt?:number|null;signal?:AbortSignal}):Promise<DagLogPage>;
+  dagRunAction(project:string,runId:string,input:DagRunActionInput,opts?:{signal?:AbortSignal}):Promise<DagRunView>;
+  dagEnvironment(project:string,environmentId:string,opts?:{signal?:AbortSignal}):Promise<Record<string,unknown>>;
+  dagChatView(project:string,sessionId:string,opts?:{signal?:AbortSignal}):Promise<ChatView>;
+  dagChatSend(project:string,sessionId:string,input:{text:string;refs?:Record<string,unknown>[];request_key?:string},opts?:{signal?:AbortSignal}):Promise<ChatView>;
+}
+
+function strList(x:unknown):string[]{
+  if(!Array.isArray(x))return [];
+  const out:string[]=[];
+  for(const v of x){
+    const s=typeof v==="string"?v:obj(v)&&typeof v.node==="string"?v.node:null;
+    if(s&&!out.includes(s))out.push(s);
+  }
+  return out;
+}
+function strOrNull(x:unknown):string|null{return typeof x==="string"?x:null;}
+function finiteOrNull(x:unknown):number|null{return typeof x==="number"&&Number.isFinite(x)?x:null;}
+function intOr(x:unknown,fallback:number):number{return typeof x==="number"&&Number.isInteger(x)?x:fallback;}
+function strMap(x:unknown):Record<string,unknown>{return obj(x)?(redactSecrets(x) as Record<string,unknown>):{};}
+function recArray(x:unknown):Record<string,unknown>[]{
+  return Array.isArray(x)?x.filter(obj).map(v=>redactSecrets(v) as Record<string,unknown>):[];
+}
+
+function parseDagAttempt(a:unknown):DagTaskAttempt{
+  const r=obj(a)?a:{};
+  return {
+    attempt_id:strOrNull(r.attempt_id),attempt:Math.max(0,intOr(r.attempt,0)),task_id:strOrNull(r.task_id)??"",
+    status:strOrNull(r.status)??"UNKNOWN",
+    worker_generation:finiteOrNull(r.worker_generation),lease_generation:finiteOrNull(r.lease_generation),
+    resource_kind:strOrNull(r.resource_kind),input_digest:strOrNull(r.input_digest),output_digest:strOrNull(r.output_digest),
+    receipt_digest:strOrNull(r.receipt_digest),artifact_path:strOrNull(r.artifact_path),
+    error_type:strOrNull(r.error_type),error_detail:typeof r.error_detail==="string"?redactLogText(r.error_detail):null,
+    started_at:finiteOrNull(r.started_at),finished_at:finiteOrNull(r.finished_at),expires_at:finiteOrNull(r.expires_at),
+  };
+}
+
+function parseDagTaskSummary(t:unknown,index:number):DagTaskSummary{
+  if(!obj(t))throw Error("DAG 任务条目不是对象");
+  const id=typeof t.task_id==="string"?t.task_id:typeof t.id==="string"?t.id:"";
+  const status=typeof t.status==="string"?t.status:"";
+  if(!id||!status)throw Error("DAG 任务缺少 task_id 或 status");
+  const terminal=typeof t.terminal==="boolean"?t.terminal:["SUCCEEDED","SKIPPED","FAILED","CANCELLED","BLOCKED"].includes(status);
+  return {
+    id,task_id:id,position:intOr(t.position,index),kind:typeof t.kind==="string"?t.kind:"capability",
+    capability:strOrNull(t.capability),status,attempt:Math.max(0,intOr(t.attempt,0)),
+    lease_generation:finiteOrNull(t.lease_generation),receipt_digest:strOrNull(t.receipt_digest),
+    outputs:redactSecrets(t.outputs??null),output:obj(t.output)?strMap(t.output):null,
+    code:strOrNull(t.code),policy_skip:t.policy_skip===true,succeeded:t.succeeded===true||status==="SUCCEEDED",
+    skip_reason:typeof t.skip_reason==="string"?redactLogText(t.skip_reason):null,
+    block_reason:typeof t.block_reason==="string"?redactLogText(t.block_reason):null,
+    wait_reason:typeof t.wait_reason==="string"?redactLogText(t.wait_reason):null,
+    handoff_id:strOrNull(t.handoff_id),human_gate:t.human_gate===true,
+    dependencies:strList(t.dependencies),dependents:strList(t.dependents),
+    required_parents:t.required_parents===null?null:Array.isArray(t.required_parents)?strList(t.required_parents):null,
+    conditional_parents:t.conditional_parents===null?null:Array.isArray(t.conditional_parents)?strList(t.conditional_parents):null,
+    terminal,attempts:Array.isArray(t.attempts)?t.attempts.map(parseDagAttempt):[],training_authorized:false,
+  };
+}
+
+function parseRunEvents(x:unknown):DagRunEvent[]{
+  if(!Array.isArray(x))return [];
+  const out:DagRunEvent[]=[];
+  for(const e of x){
+    if(!obj(e)||typeof e.sequence!=="number"||!Number.isFinite(e.sequence)||typeof e.kind!=="string")continue;
+    out.push({sequence:e.sequence,kind:e.kind,detail:strMap(e.detail)});
+  }
+  return out.sort((a,b)=>a.sequence-b.sequence);
+}
+
+function parseDagLogsFrom(items:DagRunEvent[],rawLogs:unknown):DagLogEntry[]{
+  const bySeq=new Map<number,Record<string,unknown>>();
+  if(Array.isArray(rawLogs))for(const l of rawLogs)if(obj(l)&&typeof l.sequence==="number")bySeq.set(l.sequence,l);
+  return items.map(e=>{
+    const l=bySeq.get(e.sequence);
+    const tid=obj(e.detail)&&(typeof e.detail.task_id==="string"||typeof e.detail.stage_id==="string")
+      ?String(e.detail.task_id??e.detail.stage_id):(l&&typeof l.task_id==="string"?l.task_id:null);
+    return {
+      sequence:e.sequence,kind:e.kind,task_id:tid,
+      text:l&&typeof l.text==="string"?redactLogText(l.text):e.kind,
+      detail:e.detail,
+    };
+  });
+}
+
+export function parseDagRunView(x:unknown,opts?:{projectId?:string;runId?:string}):DagRunView{
+  const r=record(redactSecrets(x));
+  const id=typeof r.id==="string"?r.id:(typeof r.run_id==="string"?r.run_id:"");
+  const runId=typeof r.run_id==="string"?r.run_id:id;
+  if(!str(id)||!str(runId)||id!==runId)throw Error("DAG 运行 id/run_id 缺失或不一致");
+  if(!str(r.project_id))throw Error("DAG 运行缺少 project_id");
+  if(opts?.projectId&&r.project_id!==opts.projectId)throw Error("DAG 运行 project_id 与当前项目不符（跨项目拒绝）");
+  if(opts?.runId&&id!==opts.runId)throw Error("DAG 运行 run_id 与请求不符");
+  if(typeof r.state!=="string"||!r.state.trim())throw Error("DAG 运行 state 无效");
+  if(r.training_authorized===true||r.runnable===true)throw Error("DAG 运行包含伪造训练/运行授权");
+  if(!Array.isArray(r.tasks))throw Error("该运行不是 06A 持久 DAG 运行（缺少 tasks 数组）");
+  const tasks=r.tasks.map((t,i)=>parseDagTaskSummary(t,i));
+  const stages: DagStageReceipt[]=Array.isArray(r.stages)?r.stages.filter(s=>obj(s)&&typeof s.stage_id==="string"&&obj(s.receipt)).map(s=>({
+    stage_id:String((s as Record<string,unknown>).stage_id),
+    task_id:typeof (s as Record<string,unknown>).task_id==="string"?String((s as Record<string,unknown>).task_id):undefined,
+    attempt:typeof (s as Record<string,unknown>).attempt==="number"?Number((s as Record<string,unknown>).attempt):undefined,
+    receipt:strMap((s as Record<string,unknown>).receipt),
+  })):[];
+  const terminal=typeof r.terminal==="boolean"?r.terminal:["COMPLETE","FAILED","CANCELLED"].includes(String(r.state));
+  const base:Record<string,unknown>={...r};
+  return {
+    ...base,
+    id,run_id:runId,project_id:String(r.project_id),state:String(r.state),
+    detail:typeof r.detail==="string"?redactLogText(r.detail):"",
+    plan_id:typeof r.plan_id==="string"?r.plan_id:"",
+    plan_digest:typeof r.plan_digest==="string"?r.plan_digest:(typeof r.expected_plan_digest==="string"?r.expected_plan_digest:""),
+    plan_revision_id:strOrNull(r.plan_revision_id),intent_run_id:strOrNull(r.intent_run_id),
+    preflight_digest:strOrNull(r.preflight_digest),request_key:typeof r.request_key==="string"?r.request_key:"",
+    generation:Math.max(0,intOr(r.generation,0)),terminal,
+    recovery_required:r.recovery_required===true,cancel_requested:r.cancel_requested===true||r.cancel_requested===1,
+    pause_requested:r.pause_requested===true,waiting_external:r.waiting_external===true||r.state==="WAITING_EXTERNAL",
+    outcome:strOrNull(r.outcome),park_reason:strOrNull(r.park_reason),
+    cursor:r.cursor===undefined?null:r.cursor,cursor_digest:strOrNull(r.cursor_digest),
+    tasks,task_counts:obj(r.task_counts)?r.task_counts as Record<string,number>:{},
+    stages,handoffs:recArray(r.handoffs),events:parseRunEvents(r.events),
+    available_actions:strList(r.available_actions),
+    progress:obj(r.progress)?strMap(r.progress):null,
+    completed:intOr(r.completed,0),total:finiteOrNull(r.total),next:strOrNull(r.next),
+    execution_mode:strOrNull(r.execution_mode),cpu_engineering:r.cpu_engineering===true,
+    gpu_allocated:r.gpu_allocated===true,owner:strOrNull(r.owner),expires:finiteOrNull(r.expires),
+    ...(finiteOrNull(r.created_at)!==null?{created_at:finiteOrNull(r.created_at)!}:{}),
+    namespace:strOrNull(r.namespace),scope:strOrNull(r.scope),
+    training_authorized:false,runnable:false,
+  } as DagRunView;
+}
+
+export function parseDagPlanList(x:unknown,projectId:string):DagPlanList{
+  const r=record(redactSecrets(x));
+  if(r.project_id!==undefined&&r.project_id!==projectId)throw Error("计划列表跨项目拒绝");
+  if(!Array.isArray(r.items))throw Error("计划列表缺少 items 数组");
+  const items:DagPlanSummary[]=r.items.map(v=>{
+    if(!obj(v)||!str(v.plan_id)||!hex64(v.plan_digest))throw Error("计划摘要条目格式无效");
+    if(typeof v.revision!=="number"||!Number.isInteger(v.revision)||v.revision<1)throw Error("计划 revision 无效");
+    return {
+      plan_id:v.plan_id,plan_digest:v.plan_digest,revision:v.revision,
+      state:typeof v.state==="string"?v.state:"DRAFT",task_type:strOrNull(v.task_type),
+      project_id:typeof v.project_id==="string"?v.project_id:projectId,
+    };
+  });
+  return {items,next:strOrNull(r.next),project_id:projectId};
+}
+
+export function parseDagPlanDetail(x:unknown,opts?:{projectId?:string;planId?:string}):DagPlanDetail{
+  const r=record(redactSecrets(x));
+  if(!str(r.project_id)||!str(r.plan_id)||!hex64(r.plan_digest)||!obj(r.plan))throw Error("计划详情格式无效");
+  if(opts?.projectId&&r.project_id!==opts.projectId)throw Error("计划详情跨项目拒绝");
+  if(opts?.planId&&r.plan_id!==opts.planId)throw Error("计划详情 plan_id 与请求不符");
+  const plan=strMap(r.plan);
+  const preflight=obj(r.preflight)?strMap(r.preflight):null;
+  let graph:DagPlanGraph|null=null;
+  const g=obj(plan.graph)?plan.graph:null;
+  if(g){
+    const rawDeps=obj(g.dependencies)?g.dependencies:{};
+    const rawNodes=Array.isArray(g.nodes)?g.nodes:[];
+    const nodes:DagGraphNode[]=[];
+    for(const n of rawNodes){
+      if(!obj(n)||!str(n.id))continue;
+      const deps=Array.isArray(rawDeps[n.id])?strList(rawDeps[n.id]):
+        (n.depends_on?strList(n.depends_on):[...(strList(n.required_parents)),...(strList(n.conditional_parents))]);
+      nodes.push({
+        id:n.id,label:typeof n.title==="string"&&n.title.trim()?n.title:n.id,
+        kind:typeof n.kind==="string"?n.kind:"capability",capability:strOrNull(n.capability),
+        upstream:deps,downstream:strList(g.dependents&&obj(g.dependents)?(g.dependents as Record<string,unknown>)[n.id]:undefined),
+        required_parents:Array.isArray(n.required_parents)?strList(n.required_parents):null,
+        conditional_parents:Array.isArray(n.conditional_parents)?strList(n.conditional_parents):null,
+        parameters:redactSecrets(n.parameters??null),input_refs:redactSecrets(n.input_refs??null),
+        bound_inputs:redactSecrets(n.bound_inputs??n.inputs??null),raw:strMap(n),
+      });
+    }
+    const depMap:Record<string,string[]>={...Object.fromEntries(Object.entries(rawDeps).map(([k,v])=>[k,strList(v)]))};
+    for(const n of nodes)if(!depMap[n.id])depMap[n.id]=n.upstream;
+    const levels=Array.isArray(g.levels)?g.levels.map(lv=>strList(lv)).filter(lv=>lv.length>0):[];
+    graph={nodes,dependencies:depMap,levels,edges:[],parameters:obj(g.parameters)?strMap(g.parameters):{},raw:strMap(g)};
+  }
+  const planBindings=obj(plan.bindings)?plan.bindings:{};
+  const envPre=obj(preflight?.environment)?preflight!.environment as Record<string,unknown>:null;
+  const envReport=obj(preflight?.binding_report)&&obj((preflight!.binding_report as Record<string,unknown>).environment)
+    ?(preflight!.binding_report as Record<string,unknown>).environment as Record<string,unknown>:null;
+  const envRef=obj(planBindings.environment)?planBindings.environment as Record<string,unknown>:null;
+  const envId=(envPre&&typeof envPre.environment_id==="string"?envPre.environment_id:null)
+    ??(envRef&&typeof envRef.id==="string"?envRef.id:null);
+  return {
+    project_id:r.project_id,plan_id:r.plan_id,plan_digest:r.plan_digest,
+    revision:intOr(plan.revision,1),state:typeof r.plan.state==="string"?String(r.plan.state):"UNKNOWN",
+    task_type:strOrNull(plan.task_type),plan,preflight,graph,
+    environment:{preflight:envPre?strMap(envPre):null,bindingRef:envRef?strMap(envRef):null,bindingReport:envReport,environmentId:envId},
+  };
+}
+
+export function parseDagLogPage(x:unknown,opts:{projectId:string;runId:string;after?:number}):DagLogPage{
+  const r=record(redactSecrets(x));
+  if(r.project_id!==undefined&&r.project_id!==opts.projectId)throw Error("日志响应跨项目拒绝");
+  if(r.run_id!==undefined&&r.run_id!==opts.runId)throw Error("日志响应 run_id 与请求不符");
+  const rawItems=Array.isArray(r.items)?r.items:(Array.isArray(r.events)?r.events:[]);
+  if(!Array.isArray(r.items)&&!Array.isArray(r.events))throw Error("日志响应缺少 items 数组");
+  const items=parseRunEvents(rawItems);
+  const logs=parseDagLogsFrom(items,r.logs);
+  const after=Math.max(0,intOr(opts.after,0));
+  const maxSeq=items.length?items[items.length-1]!.sequence:after;
+  const nextRaw=finiteOrNull(r.next_cursor)??finiteOrNull(r.next)??maxSeq;
+  const next=Math.max(after,nextRaw,maxSeq);
+  const lastSeq=finiteOrNull(r.last_sequence)??next;
+  return {
+    run_id:opts.runId,project_id:opts.projectId,items,logs,
+    next,next_cursor:next,after,has_more:r.has_more===true,last_sequence:lastSeq,
+    offline:r.offline===true,redacted:r.redacted===true,
+  };
+}
+
+export function parseDagTaskDetail(x:unknown,opts:{projectId:string;runId:string;taskId:string;after?:number}):DagTaskDetail{
+  const r=record(redactSecrets(x));
+  if(r.project_id!==undefined&&r.project_id!==opts.projectId)throw Error("任务详情跨项目拒绝");
+  if(r.run_id!==undefined&&r.run_id!==opts.runId)throw Error("任务详情 run_id 与请求不符");
+  if(r.task_id!==undefined&&r.task_id!==opts.taskId)throw Error("任务详情 task_id 与请求不符");
+  if(!obj(r.task)||!obj(r.node)||typeof r.status!=="string")throw Error("任务详情缺少 task/node/status");
+  const after=Math.max(0,intOr(opts.after,0));
+  const events=parseRunEvents(r.events);
+  const maxSeq=events.length?events[events.length-1]!.sequence:after;
+  const nextRaw=finiteOrNull(r.next_cursor)??finiteOrNull(r.next)??maxSeq;
+  const next=Math.max(after,nextRaw,maxSeq);
+  const upstream=Array.isArray(r.upstream)?strList(r.upstream):strList(r.task.dependencies);
+  const downstream=Array.isArray(r.downstream)?strList(r.downstream):strList(r.task.dependents);
+  return {
+    run_id:opts.runId,project_id:opts.projectId,plan_digest:typeof r.plan_digest==="string"?r.plan_digest:"",
+    run_state:typeof r.run_state==="string"?r.run_state:"",task_id:opts.taskId,
+    node:strMap(r.node),task:strMap(r.task),status:r.status,attempt:Math.max(0,intOr(r.attempt,0)),
+    input_refs:redactSecrets(r.input_refs??null),bound_inputs:redactSecrets(r.bound_inputs??null),
+    parameters:redactSecrets(r.parameters??null),output:redactSecrets(r.output??null),receipt_digest:strOrNull(r.receipt_digest),
+    upstream,downstream,attempts:Array.isArray(r.attempts)?r.attempts.map(parseDagAttempt):[],handoffs:recArray(r.handoffs),
+    events,logs:parseDagLogsFrom(events,r.logs),next,next_cursor:next,has_more:r.has_more===true,after,
+    last_sequence:finiteOrNull(r.last_sequence)??next,
+  };
+}
+
+// ----- Stable list ordering: created_at DESC, then ID DESC on ties -----
+
+export function runCreatedAtValue(x:unknown):number|null{
+  if(!obj(x))return null;
+  const raw=x.created_at??x.createdAt;
+  if(typeof raw==="number"&&Number.isFinite(raw))return raw;
+  if(typeof raw==="string"&&raw.trim()){
+    const n=Number(raw);
+    if(Number.isFinite(n))return n;
+    const t=Date.parse(raw);
+    if(Number.isFinite(t))return t;
+  }
+  return null;
+}
+function runIdValue(x:unknown):string{
+  if(!obj(x))return "";
+  if(typeof x.id==="string")return x.id;
+  if(typeof x.run_id==="string")return x.run_id;
+  return "";
+}
+/** Pure comparator: created_at DESC; equal timestamps -> ID DESC (code-unit deterministic). */
+export function compareCreatedAtThenIdDesc(a:unknown,b:unknown):number{
+  const ta=runCreatedAtValue(a),tb=runCreatedAtValue(b);
+  if(ta!==null&&tb!==null&&ta!==tb)return tb>ta?1:-1;
+  const ia=runIdValue(a),ib=runIdValue(b);
+  return ia>ib?-1:ia<ib?1:0;
+}
+/**
+ * Sort runs by created_at DESC and ID DESC. When the server list omits created_at
+ * (06A run summary view), preserve the authoritative server keyset order
+ * (which is already ORDER BY created_at DESC, run_id DESC).
+ */
+export function sortPlanRunsDesc<T>(items:readonly T[]):T[]{
+  return items.map((item,index)=>({item,index})).sort((a,b)=>{
+    const ta=runCreatedAtValue(a.item),tb=runCreatedAtValue(b.item);
+    if(ta!==null&&tb!==null){
+      if(ta!==tb)return tb>ta?1:-1;
+      const c=compareCreatedAtThenIdDesc(a.item,b.item);
+      return c!==0?c:a.index-b.index;
+    }
+    return a.index-b.index;
+  }).map(x=>x.item);
+}
+
+// ----- Deep links (compatible with parseStudioRoute: modern #/projects/{pid}/plans/... and legacy) -----
+
+export interface ExecutionDeepLink{
+  projectId:string|null;planId:string|null;runId:string|null;taskId:string|null;attempt:number|null;
+}
+function cleanLinkId(v:string|null|undefined):string|null{
+  if(typeof v!=="string")return null;
+  const s=v.trim();
+  if(!s||s.length>200||/[\u0000-\u001f]/.test(s))return null;
+  return s;
+}
+function positiveIntText(v:string|null|undefined):number|null{
+  if(!v||!/^[0-9]+$/.test(v))return null;
+  const n=Number(v);
+  return Number.isSafeInteger(n)&&n>=1?n:null;
+}
+function safeDecode(s:string):string{try{return decodeURIComponent(s);}catch{return s;}}
+
+export function parseExecutionDeepLink(input:{hash?:string;search?:string}|string):ExecutionDeepLink{
+  let hash="",search="";
+  if(typeof input==="string"){
+    const raw=input.trim();
+    if(raw.includes("://")){
+      try{const u=new URL(raw);hash=u.hash;search=u.search;}catch{hash=raw;}
+    }else if(raw.startsWith("#")){hash=raw;}
+    else if(raw.startsWith("?")){search=raw;}
+    else if(raw.includes("#")){
+      const i=raw.indexOf("#");
+      const before=raw.slice(0,i),qi=before.indexOf("?");
+      search=qi>=0?before.slice(qi):"";hash=raw.slice(i);
+    }else if(raw.includes("=")){search="?"+raw;}
+    else{hash=raw;}
+  }else{hash=input.hash??"";search=input.search??"";}
+
+  const hi=hash.indexOf("?");
+  const hashPath=hi>=0?hash.slice(0,hi):hash;
+  const hashQuery=hi>=0?hash.slice(hi+1):"";
+  const params=new URLSearchParams();
+  const addParams=(s:string)=>{new URLSearchParams(s.replace(/^\?/,"")).forEach((v,k)=>{params.append(k,v);});};
+  addParams(hashQuery);
+  addParams(search);
+  // Explicit URL search params take precedence over hash query params.
+  const q=(keys:string[]):string|null=>{
+    for(const k of keys){const vals=params.getAll(k);for(const v of vals)if(v.trim())return v;}
+    return null;
+  };
+
+  const parts=hashPath.replace(/^#\/?/,"").split("/").filter(Boolean).map(safeDecode);
+  let projectId:string|null=null,planId:string|null=null,runId:string|null=null,taskId:string|null=null,attempt:number|null=null;
+  let rest:string[]=[];
+  if(parts[0]==="projects"&&parts[2]==="plans"){
+    projectId=cleanLinkId(parts[1]);rest=parts.slice(3);
+  }else if(parts[0]==="runs"&&parts.length>=2){
+    projectId=cleanLinkId(parts[1]);rest=parts.slice(2);
+  }else if(parts[0]==="legacy"&&parts[1]==="runs"){
+    projectId=cleanLinkId(parts[2]);rest=parts.slice(3);
+  }
+  let i=0,firstPlain=true;
+  while(i<rest.length){
+    const seg=rest[i]!;
+    if(seg==="runs"&&rest[i+1]){runId=cleanLinkId(rest[i+1]);i+=2;continue;}
+    if(seg==="tasks"&&rest[i+1]){taskId=cleanLinkId(rest[i+1]);i+=2;continue;}
+    if(seg==="plan"&&rest[i+1]){planId=cleanLinkId(rest[i+1]);i+=2;continue;}
+    if(seg==="plans"&&rest[i+1]){planId=cleanLinkId(rest[i+1]);i+=2;continue;}
+    if(seg==="attempt"&&rest[i+1]){attempt=positiveIntText(rest[i+1]);i+=2;continue;}
+    if(firstPlain){planId=cleanLinkId(seg);firstPlain=false;}
+    i++;
+  }
+
+  projectId=cleanLinkId(q(["project","projectId","project_id"])??projectId);
+  planId=cleanLinkId(q(["planId","plan_id","plan"])??planId);
+  runId=cleanLinkId(q(["runId","run_id","run"])??runId);
+  taskId=cleanLinkId(q(["taskId","task_id","task"])??taskId);
+  const qa=q(["attempt"]);
+  if(qa!==null)attempt=positiveIntText(qa);
+  return {projectId,planId,runId,taskId,attempt};
+}
+
+export function buildExecutionDeepLink(
+  target:{projectId:string;planId?:string|null;runId?:string|null;taskId?:string|null;attempt?:number|null},
+  opts?:{basePath?:string;legacy?:boolean},
+):string{
+  const pid=encodeURIComponent(target.projectId);
+  if(opts?.legacy){
+    const p=new URLSearchParams();
+    p.set("page","runs");p.set("project",target.projectId);
+    if(target.planId)p.set("planId",target.planId);
+    if(target.runId)p.set("runId",target.runId);
+    if(target.taskId)p.set("taskId",target.taskId);
+    if(typeof target.attempt==="number"&&target.attempt>=1)p.set("attempt",String(target.attempt));
+    return `${opts.basePath??""}?${p.toString()}#/legacy/runs/${pid}`;
+  }
+  let hash=`#/projects/${pid}/plans`;
+  if(target.planId)hash+=`/${encodeURIComponent(target.planId)}`;
+  if(target.runId)hash+=`/runs/${encodeURIComponent(target.runId)}`;
+  if(target.taskId)hash+=`/tasks/${encodeURIComponent(target.taskId)}`;
+  if(typeof target.attempt==="number"&&Number.isInteger(target.attempt)&&target.attempt>=1)hash+=`/attempt/${target.attempt}`;
+  const base=(opts?.basePath??"").split("?")[0]??"";
+  return `${base}${hash}`;
+}
+
+/** Deterministic chat session id matching backend [A-Za-z][A-Za-z0-9_-]{0,63}. */
+export function diagnosticSessionId(scope:{planId?:string|null;runId?:string|null;taskId?:string|null}):string{
+  const seed=JSON.stringify([scope.planId??"",scope.runId??"",scope.taskId??""]);
+  let h1=0x811c9dc5,h2=0x01000193;
+  for(let i=0;i<seed.length;i++){
+    const c=seed.charCodeAt(i);
+    h1=Math.imul(h1^c,0x01000193)>>>0;
+    h2=Math.imul(h2^((c+i)&0xff),0x85ebca6b)>>>0;
+  }
+  const raw=(scope.taskId||scope.runId||scope.planId||"plan").replace(/[^A-Za-z0-9_-]/g,"").slice(0,20);
+  const prefix=raw&&/^[A-Za-z]/.test(raw)?raw:"s"+raw;
+  return `diag-${prefix}-${(h1>>>0).toString(16).padStart(8,"0")}${(h2>>>0).toString(16).slice(0,4)}`.slice(0,64);
+}
+
+export function isDagOfflineError(e:unknown):boolean{
+  if(e instanceof StudioHttpError)return e.status===0||e.status>=500;
+  if(e instanceof Error&&e.name==="AbortError")return false;
+  return true;
+}
+
+export function createDagExecutionClient(fetcher?:typeof fetch):DagExecutionClient{
+  const doFetch:typeof fetch=fetcher??((input,init)=>fetch(input,init));
+  async function request(path:string,opts:{method?:"GET"|"POST";body?:unknown;signal?:AbortSignal}={}):Promise<unknown>{
+    const method=opts.method??"GET";
+    const init:RequestInit={method,headers:{Accept:"application/json",...(method==="POST"?{"Content-Type":"application/json"}:{})},
+      ...(opts.signal?{signal:opts.signal}:{})};
+    if(method==="POST")init.body=JSON.stringify(opts.body??{});
+    let response:Response;
+    try{response=await doFetch("/api/v1"+path,init);}
+    catch(e){
+      if(opts.signal?.aborted||(e instanceof Error&&e.name==="AbortError"))throw e;
+      throw new StudioHttpError("网络连接中断（无法到达本地 API）："+redactLogText(e instanceof Error?e.message:String(e)),0);
+    }
+    const ct=response.headers.get("content-type")??"";
+    if(!ct.includes("application/json")){
+      throw new StudioHttpError("应用服务未返回 JSON（HTTP "+response.status+"，可能已离线或被代理断开）",
+        response.ok?0:response.status);
+    }
+    const result:unknown=await response.json();
+    if(!response.ok){
+      const r=obj(result)?result:{};
+      const detail=r.detail;
+      let msg=typeof detail==="string"?redactLogText(detail):detail!==undefined?redactLogText(JSON.stringify(detail)):"请求未通过";
+      const reasons=Array.isArray(r.reasons)?r.reasons:(obj(detail)&&Array.isArray(detail.reasons)?detail.reasons:[]);
+      if(reasons.length)msg+=`（${reasons.map(String).map(redactLogText).join("；")}）`;
+      throw new StudioHttpError("HTTP "+response.status+"："+msg,response.status,extractStudioFieldErrors(result));
+    }
+    return result;
+  }
+  const pb=(project:string)=>"/projects/"+enc(project);
+  const rb=(project:string,runId:string)=>pb(project)+"/runs/"+enc(runId);
+  const qs=(entries:Array<[string,string|number|null|undefined]>):string=>{
+    const p=new URLSearchParams();
+    for(const [k,v] of entries)if(v!==null&&v!==undefined&&v!=="")p.set(k,String(v));
+    const s=p.toString();
+    return s?"?"+s:"";
+  };
+  return {
+    dagPlans:async(project,opts)=>{
+      const r=await request(pb(project)+"/plans"+qs([["limit",opts?.limit??50],["cursor",opts?.cursor??null]]),{signal:opts?.signal});
+      return parseDagPlanList(r,project);
+    },
+    dagPlan:async(project,planId,opts)=>{
+      if(!str(planId))throw Error("planId 不能为空");
+      const r=await request(pb(project)+"/plans/"+enc(planId)+qs([["revision",opts?.revision??null]]),{signal:opts?.signal});
+      return parseDagPlanDetail(r,{projectId:project});
+    },
+    dagPlanRuns:async(project,planId,opts)=>{
+      if(!str(planId))throw Error("planId 不能为空");
+      const r=await request(pb(project)+"/plans/"+enc(planId)+"/runs"+qs([["limit",opts?.limit??50],["cursor",opts?.cursor??null]]),{signal:opts?.signal});
+      const raw=record(redactSecrets(r));
+      if(raw.project_id!==undefined&&raw.project_id!==project)throw Error("计划运行列表跨项目拒绝");
+      if(!Array.isArray(raw.items))throw Error("计划运行列表缺少 items");
+      const items=sortPlanRunsDesc(raw.items.map(v=>parseDagRunView(v,{projectId:project})));
+      return {items,next:strOrNull(raw.next),project_id:project,plan_id:typeof raw.plan_id==="string"?raw.plan_id:planId};
+    },
+    dagRun:async(project,runId,opts)=>{
+      if(!str(runId))throw Error("runId 不能为空");
+      const r=await request(rb(project,runId),{signal:opts?.signal});
+      return parseDagRunView(r,{projectId:project,runId});
+    },
+    dagTaskDetail:async(project,runId,taskId,opts)=>{
+      if(!str(runId)||!str(taskId))throw Error("runId/taskId 不能为空");
+      const after=Math.max(0,intOr(opts?.after,0));
+      const r=await request(rb(project,runId)+"/tasks/"+enc(taskId)+
+        qs([["attempt",opts?.attempt??null],["after",after],["limit",opts?.limit??50]]),{signal:opts?.signal});
+      return parseDagTaskDetail(r,{projectId:project,runId,taskId,after});
+    },
+    dagRunLogs:async(project,runId,opts)=>{
+      if(!str(runId))throw Error("runId 不能为空");
+      const after=Math.max(0,intOr(opts?.after,0));
+      const r=await request(rb(project,runId)+"/logs"+
+        qs([["after",after],["limit",opts?.limit??100],["task_id",opts?.taskId??null],["attempt",opts?.attempt??null]]),{signal:opts?.signal});
+      return parseDagLogPage(r,{projectId:project,runId,after});
+    },
+    dagRunAction:async(project,runId,input,opts)=>{
+      if(!str(runId)||!["pause","resume","retry","cancel","human_decision"].includes(input.action))throw Error("运行 action 参数无效");
+      const body:Record<string,unknown>={action:input.action,background:input.background!==false};
+      if(typeof input.expected_generation==="number")body.expected_generation=input.expected_generation;
+      if(input.task_id)body.task_id=input.task_id;
+      if(input.facts)body.facts=redactSecrets(input.facts);
+      if(input.decision!==undefined)body.decision=redactSecrets(input.decision);
+      const r=await request(rb(project,runId)+"/actions",{method:"POST",body,signal:opts?.signal});
+      return parseDagRunView(r,{projectId:project,runId});
+    },
+    dagEnvironment:async(project,environmentId,opts)=>{
+      if(!str(environmentId))throw Error("environment_id 不能为空");
+      const r=record(redactSecrets(await request(pb(project)+"/environments/"+enc(environmentId),{signal:opts?.signal})));
+      if(typeof r.project_id==="string"&&r.project_id!==project)throw Error("环境详情跨项目拒绝");
+      return r;
+    },
+    dagChatView:async(project,sessionId,opts)=>{
+      const r=redactSecrets(await request(pb(project)+"/chats/"+enc(sessionId)+"/messages",{signal:opts?.signal}));
+      const v=parseChatView(r);
+      if(v.project_id!==project||v.session_id!==sessionId)throw Error("诊断对话响应身份不符");
+      return v;
+    },
+    dagChatSend:async(project,sessionId,input,opts)=>{
+      const text=redactLogText(input.text??"").trim();
+      if(!text)throw Error("诊断消息不能为空");
+      const body={intent:"diagnostic",refs:input.refs??[],text,
+        request_key:input.request_key||(globalThis.crypto?.randomUUID?.()??("diag-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10)))};
+      const r=redactSecrets(await request(pb(project)+"/chats/"+enc(sessionId)+"/messages",{method:"POST",body,signal:opts?.signal}));
+      const v=parseChatView(r);
+      if(v.project_id!==project||v.session_id!==sessionId)throw Error("诊断对话响应身份不符");
+      return v;
+    },
+  };
+}
