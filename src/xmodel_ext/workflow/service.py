@@ -139,8 +139,11 @@ class ApplicationService:
 
     def _dataset_registry(self,project_id):
         self.store.project(project_id)
-        from ..data.registry import DatasetRegistry
-        return DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates")
+        registries=self.__dict__.setdefault("_r6_dataset_registries",{})
+        if project_id not in registries:
+            from ..data.registry import DatasetRegistry
+            registries[project_id]=DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates")
+        return registries[project_id]
 
     def _model_import_registry(self):
         if self.__dict__.get("_r6_model_imports") is None:
@@ -186,6 +189,19 @@ class ApplicationService:
     def dataset_file_preview(self,project_id,dataset_id,file_id,*,revision=None,offset=0,limit=50):
         self.store.project(project_id)
         return self._dataset_registry(project_id).preview_file(project_id,dataset_id,file_id,revision=revision,offset=offset,limit=limit)
+
+    def multilingual_project(self,project_id,dataset_rev,projection,role):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).project_multilingual_view(project_id,dataset_rev,projection,role).to_dict()
+
+    def multilingual_admission(self,project_id,view_ref,**options):
+        self.store.project(project_id)
+        options={k:v for k,v in options.items() if v is not None}
+        return self._dataset_registry(project_id).verify_multilingual_training_admission(project_id,view_ref,**options).to_dict()
+
+    def multilingual_require(self,project_id,view_ref,**options):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).load_multilingual_for_training(project_id,view_ref,**options)
 
     def handoff_prompt(self,project_id,mode,schema,**options):
         self.store.project(project_id)

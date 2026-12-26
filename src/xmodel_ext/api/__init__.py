@@ -96,6 +96,19 @@ class ImportCommitInput(StrictBody):
     mapping:dict[str,Any]|None=None
 
 
+class DatasetViewInput(StrictBody):
+    dataset_rev:Any
+    projection:Any
+    role:str
+
+
+class ViewAdmissionInput(StrictBody):
+    view_ref:Any
+    credential:dict[str,Any]|None=None
+    isolation_credential:dict[str,Any]|None=None
+    mapping:dict[str,Any]|None=None
+
+
 class HandoffPromptInput(StrictBody):
     mode:str
     schema_value:Any=Field(alias="schema")
@@ -778,6 +791,12 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def dataset_versions(project_id:str,studio:bool=False,cursor:str|None=None,limit:int=50,filter:str|None=None):
         if studio:return service.dataset_revision_list(project_id,cursor=cursor,limit=limit,filter=filter)
         return service._dataset_registry(project_id).list(project_id)
+    @app.post("/api/v1/projects/{project_id}/datasets/multilingual/project")
+    def multilingual_project(project_id:str,body:DatasetViewInput):
+        return service.multilingual_project(project_id,body.dataset_rev,body.projection,body.role)
+    @app.post("/api/v1/projects/{project_id}/datasets/multilingual/admission")
+    def multilingual_admission(project_id:str,body:ViewAdmissionInput):
+        return service.multilingual_admission(project_id,body.view_ref,**body.model_dump(exclude={"view_ref"}))
     @app.get("/api/v1/projects/{project_id}/datasets/{dataset_id}/files/{file_id}")
     def dataset_file(project_id:str,dataset_id:str,file_id:str,request:Request,revision:int|None=None,offset:int=0,limit:int=50):
         if "path" in request.query_params:raise ValueError("file preview accepts IDs, not paths")
