@@ -90,7 +90,7 @@ HTTP（前缀 `/api/v1/projects/{project_id}`，全部同源 + origin guard + JS
 
 ## 独立审查 P1/P2 修复闭环
 
-独立审查结论 P0=0，P1 占位与 4 项 P2 已全部修复并带测试闭环（未改 `api/__init__.py` 或 `service.py`）：
+最终独立复审绑定 **`0bc8f2ff9055fef50974d126d34e6613ca028bad`：PASS（P0=0、P1=0）**。共享 HTTP 路由位于父提交 `8580afd`，终态树已核验完整。上轮 P1 占位与 P2 批量网格、checkpoint schema、request_key 并发/指纹、DEGRADED 场景均逐项关闭；审查者独立复跑后端34、evaluation101、前端9及全套248，Chromium 23+23。残留低优先级记录：超大 in-process 载荷的指纹截断标记可后续改为 fail-closed；最终安静树全量回归另行执行。真实 COMET/GPU/采纳与移动部署不因此获得资格。
 
 1. **P1 证据占位**：全量结果占位符已替换为上表真实全量实测结果（`run=1326 failures=0 errors=1 skipped=1`、他方 09A 错误定位、并发移动候选边界与待最终集成复跑声明），全文检索占位符计数为 0。
 2. **P2 batch 白名单与合同明确**：`ALLOWED_BENCHMARK_BATCH_SIZES=(1,4,8,16)` 在 `_benchmark_model` 中活代码强制校验 —— 比较网格只接受 `1/4/8`，`16` 仅显式请求时允许，`[3]/[7]/[512]/[2]` 抛 `FieldError(code="INVALID_BATCH_SIZE")`（HTTP 400）；协议 `decoding.batch_size` 作为 `configured` 参考单独纳入执行核对并在返回 `batch_grid_contract` 字段明确合同。测试：单测 `test_benchmark_grid_restricted_to_1_4_8_plus_explicit_16`（含配置 `batch_size=2` 区分）+ API 负例 4 组网格 400。
