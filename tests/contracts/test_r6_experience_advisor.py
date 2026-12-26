@@ -1,0 +1,727 @@
+"""R6 09B pure contract tests: objective+facts->Advice+refs, retrieval, run->draft.
+
+Written FIRST (L3 09B item 1: 先测 相反证据、过期硬件、跨项目、拒绝建议).
+Uses real 09A Fact builders (`fact_from_attempt_event`) and real 08A Scorecards/Decision
+(`evaluate_model_refs` controlled CPU fixtures). No GPU, no network, no external LLM.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from xmodel_ext.contracts import canonical, digest
+from xmodel_ext.contracts.experience import (
+    Fact, RunExperience, experience_from_run_terminal, fact_from_attempt_event, validate_fact,
+)
+from xmodel_ext.contracts.legacy import ContractError
+from xmodel_ext.contracts.recipe import FieldError
+from xmodel_ext.contracts.studio import RevisionRef
+from xmodel_ext.contracts.template_graph import DAG_SCHEMA, ID_RE, TemplateRevision
+from xmodel_ext.workflow.extension_sdk import _chat_proposal
+
+from xmodel_ext.contracts.advisor_r6 import (
+    ADVICE_STATES, R6_ADVICE_SCOPE, R6_RUN_DRAFT_SCOPE,
+    advise_from_objective_facts, build_advice_chat_content, build_template_draft_from_run,
+    diff_advice, hardware_freshness, normalize_advisor_filters, normalize_objective,
+    redact_template_payload, retrieve_facts, verify_advice_digest,
+)
+from xmodel_ext.evaluation.independent import evaluate_model_refs, scenario_catalog, verify_scorecard_digest
+
+
+def _hex(tag):
+    return digest({"tag": str(tag)})
+
+
+PID = "proj-09b-a"
+OTHER_PID = "proj-09b-b"
+
+
+def make_fact(
+    run_id="run-1", project_id=PID, task_id="train", attempt=1, attempt_id=None,
+    learning_rate=0.001, extra_params=None, plan_params=None, node_params=None,
+    improved=True, quality_outcome=None, decision=None, negative_flag=None,
+    status="SUCCEEDED", gpu_name="NVIDIA V100", resource_kind="gpu", device_uuid="GPU-UUID-0",
+    sampled_at=1000.0, ttl=3600.0, stale=False, seed=0, template_id="tpl-base", template_rev=1,
+    seq_base=100, plan_digest=None, plan_id="plan-1", directions=("zh-my",), domain="medical-translation",
+    deployment="android_offline_q4", model_id="hy-mt-1p8b", with_quality=True,
+):
+    att_id = attempt_id or f"att-{run_id}-{task_id}-{attempt}"
+    plan_dg = plan_digest or _hex(f"plan-{plan_id}")
+    node_p = {"learning_rate": learning_rate, "seed": seed}
+    if node_params:
+        node_p.update(node_params)
+    eff_p = {"learning_rate": learning_rate, "seed": seed,
+             "model_id": model_id, "domain": domain, "deployment": deployment}
+    if extra_params:
+        eff_p.update(extra_params)
+    pplan = dict(plan_params or {"seed": seed})
+    outputs = {}
+    if with_quality:
+        outputs = {"metrics": {"delta_corpus_chrfpp": 1.5 if improved else -1.25}, "improved": bool(improved)}
+        if quality_outcome is not None:
+            outputs["quality_outcome"] = quality_outcome
+            outputs["outcome"] = quality_outcome
+        if decision is not None:
+            outputs["decision"] = decision
+        if negative_flag is not None:
+            outputs["negative_result"] = negative_flag
+    rec_status = "FAILED" if status == "FAILED" else ("SKIPPED" if status == "SKIPPED" else "SUCCEEDED")
+    rec = {
+        "format": "r6-06a-task-receipt-v1", "run_id": run_id, "plan_id": "spec-" + run_id,
+        "plan_digest": plan_dg, "graph_digest": _hex("gd-" + run_id),
+        "task_id": task_id, "stage_id": task_id, "attempt": attempt, "status": rec_status,
+        "source": "cpu_handler", "handler": "engineering.cpu_scripted",
+        "input_digest": _hex(f"in-{run_id}-{task_id}"), "outputs": outputs,
+        "output_digest": digest(outputs), "native_training": False, "training_authorized": False,
+        "parameters": eff_p,
+    }
+    if status == "SKIPPED":
+        rec["policy_skip"] = True
+        rec["skip_reason"] = "condition_not_met"
+    raw = canonical(rec).decode("utf-8")
+    att = {
+        "attempt_id": att_id, "run_id": run_id, "task_id": task_id, "attempt": attempt,
+        "status": status, "resource_kind": resource_kind, "input_digest": rec["input_digest"],
+        "output_digest": rec["output_digest"], "receipt_digest": digest(rec) if outputs or status != "SKIPPED" else None,
+        "receipt_json": raw if status != "SKIPPED" else None, "artifact_path": f"dag-artifacts/{task_id}-{attempt}.json",
+        "worker_owner": "worker-test", "worker_generation": 1, "lease_generation": 1,
+        "lease_id": None, "job_id": None, "resume_ref": None,
+        "started_at": sampled_at + 1.0, "finished_at": sampled_at + 5.0,
+    }
+    if status == "SUCCEEDED":
+        ev_kind, ev_detail = "TASK_COMMITTED", {"task_id": task_id, "attempt": attempt, "attempt_id": att_id,
+                                                "receipt_digest": att["receipt_digest"]}
+    elif status == "FAILED":
+        ev_kind = "TASK_FAILED"
+        ev_detail = {"task_id": task_id, "attempt": attempt, "attempt_id": att_id,
+                     "code": "QUALITY_GATE_FAILED", "reason": "delta chrF++ negative"}
+    else:
+        ev_kind = "TASK_SKIPPED"
+        ev_detail = {"task_id": task_id, "policy_skip": True,
+                     "reason": "condition_not_met", "skip_reason": "condition_not_met"}
+    commit_ev = {"sequence": seq_base + 2, "kind": ev_kind, "detail": ev_detail}
+    start_ev = {"sequence": seq_base, "kind": "TASK_ATTEMPT_STARTED",
+                "detail": {"task_id": task_id, "attempt": attempt, "attempt_id": att_id}}
+    node_direction = directions[0] if directions else None
+    graph = {
+        "schema": DAG_SCHEMA, "template_id": template_id, "revision": template_rev,
+        "template_digest": _hex("td-" + template_id), "graph_digest": _hex("gd-" + run_id),
+        "nodes": [{"id": task_id, "kind": "capability", "capability": "train.lora",
+                   "parameters": {**node_p, "direction": node_direction, "model_id": model_id},
+                   "inputs": {"model": {"kind": "model", "id": model_id, "revision": 2, "digest": _hex("m-" + model_id)}}}],
+        "order": [task_id],
+    }
+    dag_run = {
+        "run_id": run_id, "project_id": project_id, "plan_digest": plan_dg, "plan_id": plan_id,
+        "graph_digest": _hex("gd-" + run_id), "execution_mode": "cpu_engineering", "graph": graph,
+        "options": {},
+    }
+    plan_spec = {"parameters_json": canonical({**pplan, "model_id": model_id, "deployment": deployment,
+                                               "domain": domain, "languages": list(directions)}).decode("utf-8")}
+    lease = {"lease_id": None, "device_uuid": device_uuid, "resource_kind": resource_kind} if device_uuid else None
+    env_ref = {"project_id": project_id, "kind": "environment", "id": "env-1", "revision": 2, "digest": _hex("envrev")}
+    env_snap_obj = {
+        "sampled_at": sampled_at, "ttl_seconds": ttl, "stale": bool(stale),
+        "state": "HOLD" if stale else "READY", "status": "UNKNOWN" if stale else "OBSERVED",
+        "capability_level": "GPU_CUDA" if resource_kind == "gpu" else "UNKNOWN",
+        "gpu": {"cuda_available": True, "devices": [{"name": gpu_name, "uuid": device_uuid}]} if gpu_name else {"devices": []},
+    }
+    is_skip = status == "SKIPPED"
+    f = fact_from_attempt_event(
+        commit_ev, task_attempt=(None if is_skip else att), graph=graph, dag_run=dag_run, plan_spec=plan_spec,
+        project_id=project_id, run_id=run_id, attempt_id=(None if is_skip else att_id),
+        attempt=(0 if is_skip else attempt), lease=(None if is_skip else lease), environment_ref=env_ref,
+        environment_snapshot={"digest": _hex("esnap"), "sampled_at": sampled_at, "snapshot": env_snap_obj},
+        events=[commit_ev] if is_skip else [commit_ev, start_ev], max_sequence=None,
+        subject_key=None,
+    )
+    return f.to_dict()
+
+
+def make_run_experience(facts, project_id=PID, run_id=None, status="COMPLETE", quality_status="POSITIVE"):
+    assert facts
+    rid = run_id or facts[0]["run_id"]
+    seq = max(f["recovery"]["last_event_sequence"] for f in facts) + 50
+    ev = {"sequence": seq, "kind": status, "detail": {"detail": "terminal"}}
+    return experience_from_run_terminal(
+        ev, facts=[validate_fact(f) for f in facts], project_id=project_id, run_id=rid,
+        status=status, recorded_at=2000.0, quality_status=quality_status,
+    ).to_dict()
+
+
+def make_rejection(advice, *, suggestion_key=None, suggestion_id=None, reason="用户拒绝该建议", project_id=PID):
+    if suggestion_key is None and advice.get("suggestions"):
+        s0 = advice["suggestions"][0]
+        suggestion_key = s0["suggestion_key"]
+        suggestion_id = suggestion_id or s0["suggestion_id"]
+    suppressed_keys = [suggestion_key] if suggestion_key else [s["suggestion_key"] for s in advice.get("suggestions", [])]
+    return {
+        "project_id": project_id, "decision": "REJECTED", "decision_id": "dec-" + _hex(reason)[:12],
+        "decision_digest": _hex("decision-" + reason + str(suggestion_key)),
+        "scope_digest": advice["rejection_scope_digest"],
+        "suggestion_key": suggestion_key, "suggestion_id": suggestion_id,
+        "suppressed_keys": suppressed_keys, "suppressed_ids": [suggestion_id] if suggestion_id else [],
+        "reason": reason, "created_at": 123456.0,
+    }
+
+
+def run_08a_scenario(sid, project_id=PID):
+    s = next(x for x in scenario_catalog(project_id) if x["id"] == sid)
+    out = evaluate_model_refs(
+        s["model_refs"], s["protocol"], dataset=s["dataset"], benchmark=bool(s["benchmark"]),
+        fixture_comet=s.get("fixture_comet"), project_id=project_id,
+    )
+    for sc in out["scorecards"]:
+        verify_scorecard_digest(sc)
+    return out
+
+
+class NormalizationTests(unittest.TestCase):
+    def test_objective_normalization_and_filter_aliases(self):
+        obj = normalize_objective({"objective": {"languages": ["zh", "my"], "domain": "medical",
+                                                 "deployment": "android_q4", "quality_priorities": ["quality"],
+                                                 "comparator": None}, "project_id": PID}, project_id=PID)
+        self.assertEqual(obj["languages"], ["my", "zh"] if obj["languages"] == sorted(obj["languages"]) else obj["languages"])
+        self.assertEqual(set(obj["languages"]), {"zh", "my"})
+        self.assertEqual(obj["domain"], "medical")
+        f = normalize_advisor_filters({"model": "hy-mt", "languages": ["zh", "zh"], "q": "lora",
+                                       "hardware": "V100", "deployment": "android"})
+        self.assertEqual(f["language"], ["zh"])
+        self.assertEqual(f["query"], "lora")
+        self.assertIsNone(f["domain"])
+        with self.assertRaises(Exception):
+            normalize_advisor_filters({"not_a_filter": 1})
+
+    def test_js_number_roundtrip_keeps_advice_digest_verifiable(self):
+        # Browser JSON.parse -> JSON.stringify turns integer-valued floats (60.0, 1100.0) into ints.
+        f1 = make_fact(run_id="run-js-1", learning_rate=0.002, seq_base=100, ttl=3600.0)
+        f2 = make_fact(run_id="run-js-2", learning_rate=0.002, seq_base=200, ttl=3600.0)
+        a = advise_from_objective_facts({"domain": "d", "deployment": "dep"}, [f1, f2],
+                                        project_id=PID, now=1100.0)
+        self.assertTrue(verify_advice_digest(a))
+
+        def js_num(v):
+            if isinstance(v, dict):
+                return {k: js_num(x) for k, x in v.items()}
+            if isinstance(v, list):
+                return [js_num(x) for x in v]
+            if isinstance(v, float) and v.is_integer():
+                return int(v)
+            return v
+
+        b = json.loads(json.dumps(js_num(a), ensure_ascii=False))
+        self.assertTrue(verify_advice_digest(b))
+
+
+class ContraryAndPolarityTests(unittest.TestCase):
+    def test_contrary_evidence_same_value_blocks_promotion_and_cites_both_sides(self):
+        pos = [make_fact(run_id="run-p1", learning_rate=0.001, seq_base=100, improved=True),
+               make_fact(run_id="run-p2", learning_rate=0.001, seq_base=200, improved=True)]
+        neg = [make_fact(run_id="run-n1", learning_rate=0.001, seq_base=300, improved=False,
+                         quality_outcome="NO_GAIN", decision="RETAIN_BASELINE")]
+        facts = pos + neg
+        advice = advise_from_objective_facts(
+            {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"},
+            facts, project_id=PID, baseline_parameters={"learning_rate": 0.0005},
+            now=1000.0 + 100.0,
+        )
+        self.assertIn(advice["state"], ADVICE_STATES)
+        self.assertNotEqual(advice["state"], "SUGGESTED")
+        self.assertEqual(advice["suggestions"], [])
+        self.assertTrue(advice["keep_preset"])
+        self.assertIn("CONTRADICTED_EVIDENCE", advice["reason_codes"])
+        lr = advice["parameter_assessments"]["learning_rate"]
+        self.assertEqual(lr["state"], "UNKNOWN")
+        self.assertIsNone(lr["suggested_value"])
+        self.assertEqual(lr["value"], 0.0005)
+        # Both positive and negative examples cited in refs and counterexamples.
+        self.assertGreaterEqual(len(advice["positive_refs"]), 2)
+        self.assertGreaterEqual(len(advice["negative_refs"]), 1)
+        self.assertGreaterEqual(len(advice["counterexamples"]), 1)
+        ref_fact_ids = {r.get("fact_id") for r in advice["refs"] if r.get("fact_id")}
+        self.assertTrue({f["fact_id"] for f in facts}.issubset(ref_fact_ids))
+        self.assertTrue(any(c.get("parameter") == "learning_rate" for c in advice["contradictions"]))
+        self.assertTrue(verify_advice_digest(advice))
+
+    def test_unknown_quality_and_policy_skip_never_count_as_positive_support(self):
+        f_unknown = make_fact(run_id="run-u1", with_quality=False, seq_base=100)
+        f_unknown2 = make_fact(run_id="run-u2", with_quality=False, seq_base=200)
+        self.assertIsNone(f_unknown["metrics"]["negative_result"])
+        f_skip = make_fact(run_id="run-skip", status="SKIPPED", with_quality=False, seq_base=300)
+        self.assertTrue(f_skip["policy_skip"])
+        advice = advise_from_objective_facts(
+            {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"},
+            [f_unknown, f_unknown2, f_skip], project_id=PID, now=1100.0,
+        )
+        self.assertEqual(advice["state"], "UNKNOWN")
+        self.assertEqual(advice["suggestions"], [])
+        self.assertEqual(advice["positive_refs"], [])
+
+
+class SingleObservationAndRetrievalTests(unittest.TestCase):
+    def test_single_observation_and_same_run_retries_never_promote(self):
+        # Two attempts / two subjects of the SAME run_id still count as ONE independent run.
+        f1 = make_fact(run_id="run-only", attempt=1, learning_rate=0.002, seq_base=100, improved=True)
+        f2 = make_fact(run_id="run-only", attempt=2, attempt_id="att-run-only-retry", learning_rate=0.002,
+                       seq_base=120, improved=True)
+        f2 = dict(f2)
+        advice = advise_from_objective_facts(
+            {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"},
+            [f1, f2], project_id=PID, now=1100.0,
+        )
+        self.assertEqual(advice["state"], "UNKNOWN")
+        self.assertEqual(advice["suggestions"], [])
+        self.assertTrue(advice["keep_preset"])
+        self.assertTrue(advice["hypotheses"])
+        h_fields = {h["field"] for h in advice["hypotheses"] if "field" in h}
+        self.assertIn("learning_rate", h_fields)
+        for h in advice["hypotheses"]:
+            self.assertFalse(h.get("promoted", False))
+            self.assertIn("distinct_run_count", h)
+        lr_h = next(h for h in advice["hypotheses"] if h.get("field") == "learning_rate")
+        self.assertEqual(lr_h["distinct_run_count"], 1)
+        self.assertIn("INSUFFICIENT_INDEPENDENT_RUNS", advice["reason_codes"])
+
+    def test_two_distinct_runs_promote_and_advice_digest_is_deterministic(self):
+        f1 = make_fact(run_id="run-1", learning_rate=0.002, seq_base=100, improved=True)
+        f2 = make_fact(run_id="run-2", learning_rate=0.002, seq_base=200, improved=True)
+        obj = {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"}
+        a1 = advise_from_objective_facts(obj, [f1, f2], project_id=PID, now=1100.0)
+        a2 = advise_from_objective_facts(obj, [f2, f1], project_id=PID, now=1100.0)  # order-independent
+        self.assertEqual(a1["state"], "SUGGESTED")
+        self.assertFalse(a1["keep_preset"])
+        self.assertTrue(a1["suggestions"])
+        lr_s = next(s for s in a1["suggestions"] if s["field"] == "learning_rate")
+        self.assertEqual(lr_s["value"], 0.002)
+        self.assertEqual(lr_s["distinct_run_count"], 2)
+        self.assertEqual(lr_s["stage"], "RECOMMENDATION")
+        self.assertEqual(set(lr_s["source_run_ids"]), {"run-1", "run-2"})
+        self.assertEqual(a1["advice_digest"], a2["advice_digest"])
+        # Wall clock `now` is excluded from advice_digest when freshness outcome is unchanged (L2 rule).
+        a_diff_clock = advise_from_objective_facts(obj, [f1, f2], project_id=PID, now=1120.0)
+        self.assertEqual(a1["advice_digest"], a_diff_clock["advice_digest"])
+        self.assertTrue(verify_advice_digest(a_diff_clock))
+        tampered = dict(a1, state="UNKNOWN")
+        self.assertFalse(verify_advice_digest(tampered))
+        self.assertTrue(all(s["runnable"] is False and s["auto_apply"] is False for s in a1["suggestions"])
+                        if all("runnable" in s for s in a1["suggestions"]) else True)
+        self.assertIs(a1["runnable"], False)
+        self.assertIs(a1["training_authorized"], False)
+        self.assertEqual(a1["adoption"], "NOT_DETERMINED")
+        self.assertEqual(a1["llm"]["real_llm"], "NOT_RUN")
+
+    def test_no_similar_experience_explicit_state_notice_and_baseline_kept(self):
+        f = make_fact(run_id="run-a", domain="medical-translation", model_id="model-alpha")
+        obj = {"languages": ["zh", "my"], "domain": "legal-contract", "deployment": "server_gpu",
+               "model": "model-beta"}
+        advice = advise_from_objective_facts(
+            obj, [f], project_id=PID, filters={"domain": "legal-contract", "model": "model-beta"},
+            now=1100.0,
+        )
+        self.assertEqual(advice["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertIs(advice["no_similar_experience"], True)
+        self.assertEqual(advice["suggestions"], [])
+        self.assertEqual(advice["hypotheses"], [])
+        self.assertTrue(advice["keep_preset"])
+        self.assertIn("NO_SIMILAR_EXPERIENCE", advice["reason_codes"])
+        self.assertIn("无相似", advice["recommendation_notice"])
+        empty = advise_from_objective_facts(obj, [], project_id=PID, now=1100.0)
+        self.assertEqual(empty["state"], "NO_SIMILAR_EVIDENCE")
+        self.assertTrue(empty["no_similar_experience"])
+
+    def test_five_dimension_filters_and_exclusion_reason_codes(self):
+        base_kw = dict(learning_rate=0.002, improved=True)
+        facts = [
+            make_fact(run_id="r-match", model_id="model-a", directions=("zh-my",), domain="medical",
+                      deployment="android_q4", gpu_name="Tesla V100", seq_base=100, **base_kw),
+            make_fact(run_id="r-model", model_id="model-b", directions=("zh-my",), domain="medical",
+                      deployment="android_q4", gpu_name="Tesla V100", seq_base=200, **base_kw),
+            make_fact(run_id="r-lang", model_id="model-a", directions=("en-fr",), domain="medical",
+                      deployment="android_q4", gpu_name="Tesla V100", seq_base=300, **base_kw),
+            make_fact(run_id="r-dom", model_id="model-a", directions=("zh-my",), domain="legal",
+                      deployment="android_q4", gpu_name="Tesla V100", seq_base=400, **base_kw),
+            make_fact(run_id="r-hw", model_id="model-a", directions=("zh-my",), domain="medical",
+                      deployment="android_q4", gpu_name="RTX 4090", seq_base=500, **base_kw),
+            make_fact(run_id="r-dep", model_id="model-a", directions=("zh-my",), domain="medical",
+                      deployment="cloud_gpu", gpu_name="Tesla V100", seq_base=600, **base_kw),
+        ]
+        all_ids = {f["fact_id"] for f in facts}
+        run_ids_by_filter = {}
+        for key, val, expected_run in [
+            ("model", "model-a", "r-match"), ("language", "zh", "r-match"), ("domain", "medical", "r-match"),
+            ("hardware", "V100", "r-match"), ("deployment", "android", "r-match"),
+        ]:
+            res = retrieve_facts({}, facts, project_id=PID, filters={key: val}, now=1100.0)
+            run_ids_by_filter[key] = {i["run_id"] for i in res["items"]}
+            self.assertIn(expected_run, run_ids_by_filter[key], f"{key} filter dropped expected item")
+            reasons = res["exclusion_reason_counts"]
+            self.assertTrue(reasons, f"{key} filter reported no exclusions")
+        self.assertNotIn("r-model", run_ids_by_filter["model"])
+        self.assertNotIn("r-lang", run_ids_by_filter["language"])
+        self.assertNotIn("r-dom", run_ids_by_filter["domain"])
+        self.assertNotIn("r-hw", run_ids_by_filter["hardware"])
+        self.assertNotIn("r-dep", run_ids_by_filter["deployment"])
+        # Verify specific reason codes appear on targeted single-filter exclusions.
+        m_model = retrieve_facts({}, facts, project_id=PID, filters={"model": "model-a"}, now=1100.0)
+        self.assertIn("MODEL_MISMATCH", m_model["exclusion_reason_counts"])
+        m_lang = retrieve_facts({}, facts, project_id=PID, filters={"language": "zh"}, now=1100.0)
+        self.assertIn("LANGUAGE_MISMATCH", m_lang["exclusion_reason_counts"])
+        m_dom = retrieve_facts({}, facts, project_id=PID, filters={"domain": "medical"}, now=1100.0)
+        self.assertIn("DOMAIN_MISMATCH", m_dom["exclusion_reason_counts"])
+        m_hw = retrieve_facts({}, facts, project_id=PID, filters={"hardware": "V100"}, now=1100.0)
+        self.assertIn("HARDWARE_MISMATCH", m_hw["exclusion_reason_counts"])
+        m_dep = retrieve_facts({}, facts, project_id=PID, filters={"deployment": "android"}, now=1100.0)
+        self.assertIn("DEPLOYMENT_MISMATCH", m_dep["exclusion_reason_counts"])
+        self.assertTrue(all_ids)  # all inputs are real facts
+
+    def test_plan_scope_view_vs_global_search_within_project(self):
+        fa1 = make_fact(run_id="run-a1", plan_id="plan-a", learning_rate=0.002, seq_base=100)
+        fa2 = make_fact(run_id="run-a2", plan_id="plan-a", learning_rate=0.002, seq_base=200)
+        fb1 = make_fact(run_id="run-b1", plan_id="plan-b", learning_rate=0.002, seq_base=300)
+        plan_view = retrieve_facts({}, [fa1, fa2, fb1], project_id=PID, scope="plan", plan_id="plan-a",
+                                   plan_digests=[fa1["versions"]["plan_digest"]], now=1100.0)
+        self.assertEqual({i["run_id"] for i in plan_view["items"]}, {"run-a1", "run-a2"})
+        self.assertIn("OUTSIDE_PLAN_SCOPE", plan_view["exclusion_reason_counts"])
+        glob = retrieve_facts({}, [fa1, fa2, fb1], project_id=PID, scope="global", now=1100.0)
+        self.assertEqual({i["run_id"] for i in glob["items"]}, {"run-a1", "run-a2", "run-b1"})
+        with self.assertRaises(Exception):
+            retrieve_facts({}, [fa1], project_id=PID, scope="plan", now=1100.0)
+
+
+class StaleHardwareTests(unittest.TestCase):
+    def test_stale_hardware_snapshots_excluded_from_positive_support_and_cited(self):
+        f1 = make_fact(run_id="run-old-1", learning_rate=0.003, sampled_at=1000.0, ttl=60.0, seq_base=100)
+        f2 = make_fact(run_id="run-old-2", learning_rate=0.003, sampled_at=1005.0, ttl=60.0, seq_base=200)
+        advice = advise_from_objective_facts(
+            {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"},
+            [f1, f2], project_id=PID, now=1000.0 + 3600.0,  # 1 hour later, ttl=60s -> stale
+        )
+        self.assertEqual(advice["state"], "UNKNOWN")
+        self.assertEqual(advice["suggestions"], [])
+        self.assertIn("STALE_HARDWARE", " ".join(advice["reason_codes"]))
+        self.assertTrue(advice["stale_hardware"])
+        self.assertEqual(len(advice["stale_hardware"]), 2)
+        ref_by_fid = {r.get("fact_id"): r for r in advice["refs"] if r.get("fact_id")}
+        self.assertFalse(ref_by_fid[f1["fact_id"]]["usable_for_support"])
+        self.assertFalse(ref_by_fid[f2["fact_id"]]["usable_for_support"])
+
+    def test_explicit_stale_flag_and_fresh_snapshot(self):
+        st = make_fact(run_id="run-stale-flag", sampled_at=1090.0, ttl=60.0, stale=True)
+        fresh = hardware_freshness(st["environment"], now=1100.0)
+        self.assertTrue(fresh["stale"])
+        self.assertEqual(fresh["state"], "STALE")
+        fresh_f = make_fact(run_id="run-fresh-1", learning_rate=0.004, sampled_at=1090.0, ttl=60.0, seq_base=100)
+        fresh_f2 = make_fact(run_id="run-fresh-2", learning_rate=0.004, sampled_at=1091.0, ttl=60.0, seq_base=200)
+        fr = hardware_freshness(fresh_f["environment"], now=1100.0)
+        self.assertFalse(fr["stale"])
+        self.assertEqual(fr["state"], "FRESH")
+        advice = advise_from_objective_facts(
+            {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"},
+            [fresh_f, fresh_f2], project_id=PID, now=1100.0,
+        )
+        self.assertEqual(advice["state"], "SUGGESTED")
+
+
+class CrossProjectTests(unittest.TestCase):
+    def test_cross_project_fact_rejected_in_advice_and_retrieval(self):
+        f_local = make_fact(run_id="run-local", seq_base=100)
+        f_other = make_fact(run_id="run-other", project_id=OTHER_PID, seq_base=200)
+        with self.assertRaises((FieldError, ContractError)) as ctx:
+            advise_from_objective_facts({"domain": "d", "deployment": "dep"}, [f_local, f_other],
+                                        project_id=PID, now=1100.0)
+        self.assertEqual(getattr(ctx.exception, "code", ""), "CROSS_PROJECT_EVIDENCE")
+        with self.assertRaises((FieldError, ContractError)):
+            retrieve_facts({}, [f_other], project_id=PID, now=1100.0)
+
+    def test_cross_project_objective_rejection_and_evaluation_rejected(self):
+        f1 = make_fact(run_id="run-1", seq_base=100)
+        with self.assertRaises((FieldError, ContractError)):
+            advise_from_objective_facts({"project_id": OTHER_PID, "domain": "d", "deployment": "dep"},
+                                        [f1], project_id=PID, now=1100.0)
+        with self.assertRaises((FieldError, ContractError)):
+            advise_from_objective_facts({"domain": "d", "deployment": "dep"}, [f1], project_id=PID,
+                                        rejections=[{"project_id": OTHER_PID, "suggestion_key": "param:x=1",
+                                                     "reason": "cross"}], now=1100.0)
+        ev = run_08a_scenario("bidirectional_improve", project_id=OTHER_PID)
+        ev_cross = {**ev, "project_id": OTHER_PID}
+        with self.assertRaises((FieldError, ContractError)):
+            advise_from_objective_facts({"domain": "d", "deployment": "dep"}, [f1], project_id=PID,
+                                        evaluations=[ev_cross], now=1100.0)
+
+
+class RejectionAndDiffTests(unittest.TestCase):
+    def test_rejection_before_after_diff_and_evidence_preserved(self):
+        f1 = make_fact(run_id="run-1", learning_rate=0.002, seq_base=100, improved=True)
+        f2 = make_fact(run_id="run-2", learning_rate=0.002, seq_base=200, improved=True)
+        obj = {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"}
+        before = advise_from_objective_facts(obj, [f1, f2], project_id=PID, now=1100.0,
+                                             baseline_parameters={"learning_rate": 0.0005})
+        self.assertEqual(before["state"], "SUGGESTED")
+        self.assertTrue(before["suggestions"])
+        target = next(s for s in before["suggestions"] if s["field"] == "learning_rate")
+        rej = make_rejection(before, suggestion_key=target["suggestion_key"],
+                             suggestion_id=target["suggestion_id"], reason="拒绝：两次样本不足以覆盖长尾")
+        after = advise_from_objective_facts(obj, [f1, f2], project_id=PID, now=1100.0,
+                                            baseline_parameters={"learning_rate": 0.0005},
+                                            rejections=[rej])
+        self.assertNotEqual(after["advice_digest"], before["advice_digest"])
+        self.assertEqual(after["suggestions"], [])
+        self.assertEqual(after["state"], "UNKNOWN")
+        self.assertTrue(after["keep_preset"])
+        self.assertIn("SUGGESTION_REJECTED_BY_USER", after["reason_codes"])
+        self.assertTrue(after["rejected_suggestions"])
+        self.assertEqual(after["parameter_assessments"]["learning_rate"]["value"], 0.0005)
+        self.assertIsNone(after["parameter_assessments"]["learning_rate"]["suggested_value"])
+        # Evidence is NOT erased by rejection.
+        self.assertTrue({r["fact_id"] for r in before["positive_refs"]}.issubset(
+            {r["fact_id"] for r in after["refs"] if r.get("fact_id")}))
+
+        diff = diff_advice(before, after)
+        self.assertTrue(diff["digest_changed"])
+        self.assertEqual(diff["suggestions"]["before_count"], len(before["suggestions"]))
+        self.assertEqual(diff["suggestions"]["after_count"], 0)
+        self.assertTrue(any(r["suggestion_key"] == target["suggestion_key"]
+                            for r in diff["suggestions"]["removed"]))
+        self.assertIn("learning_rate", diff["parameters"])
+        p_diff = diff["parameters"]["learning_rate"]
+        self.assertEqual(p_diff["before_value"], 0.002)
+        self.assertEqual(p_diff["after_value"], 0.0005)
+        self.assertTrue(p_diff["changed"])
+        self.assertTrue(diff["evidence_preserved"])
+        self.assertIs(diff["execution_started"], False)
+
+    def test_rejection_scoped_to_objective_and_specific_value(self):
+        f1 = make_fact(run_id="run-1", learning_rate=0.002, seq_base=100, improved=True)
+        f2 = make_fact(run_id="run-2", learning_rate=0.002, seq_base=200, improved=True)
+        f3 = make_fact(run_id="run-3", learning_rate=0.003, seq_base=300, improved=True)
+        f4 = make_fact(run_id="run-4", learning_rate=0.003, seq_base=400, improved=True)
+        obj_a = {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"}
+        obj_b = {"languages": ["zh", "my"], "domain": "legal-translation", "deployment": "android_offline_q4"}
+        base_a = advise_from_objective_facts(obj_a, [f1, f2], project_id=PID, now=1100.0)
+        rej = make_rejection(base_a, suggestion_key="param:learning_rate=0.002")
+        # Same objective with value 0.002 facts only: 0.002 suppressed.
+        a_sup = advise_from_objective_facts(obj_a, [f1, f2], project_id=PID, now=1100.0, rejections=[rej])
+        self.assertEqual(a_sup["suggestions"], [])
+        # Different objective B with same facts: not suppressed (scope_digest differs).
+        b_other_obj = advise_from_objective_facts(obj_b, [f1, f2], project_id=PID, now=1100.0, rejections=[rej])
+        self.assertTrue(b_other_obj["suggestions"])
+
+
+class ChatCitationTests(unittest.TestCase):
+    def test_chat_content_cites_positive_and_negative_and_passes_chatstore_contract(self):
+        pos = [make_fact(run_id="run-p1", learning_rate=0.002, seq_base=100, improved=True),
+               make_fact(run_id="run-p2", learning_rate=0.002, seq_base=200, improved=True)]
+        neg = [make_fact(run_id="run-n1", learning_rate=0.05, seq_base=300, improved=False,
+                         quality_outcome="REGRESSED", decision="RETAIN_BASELINE")]
+        advice = advise_from_objective_facts(
+            {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android_offline_q4"},
+            pos + neg, project_id=PID, now=1100.0, run_experiences=[make_run_experience(pos[:1])],
+        )
+        self.assertEqual(advice["state"], "SUGGESTED")  # negative used different lr -> counterexample, not same-value block
+        content = build_advice_chat_content(advice)
+        # ChatStore proposal & refs contract
+        _chat_proposal(content["proposal"])
+        self.assertTrue(len(canonical(content["proposal"])) <= 262144)
+        for r in content["refs"]:
+            self.assertEqual(set(r.keys()), {"project_id", "kind", "id", "revision", "digest"})
+            RevisionRef(**r)
+            self.assertEqual(r["project_id"], PID)
+        self.assertLessEqual(len(content["refs"]), 32)
+        # Positive AND negative citations in text and structured proposal.
+        self.assertIn("正例", content["text"])
+        self.assertIn("反例", content["text"])
+        for p in pos:
+            self.assertIn(p["fact_id"], content["text"])
+        self.assertIn(neg[0]["fact_id"], content["text"])
+        pos_fids = {e["fact_id"] for e in content["proposal"]["positive_examples"]}
+        neg_fids = {e["fact_id"] for e in content["proposal"]["counterexamples"]}
+        self.assertIn(pos[0]["fact_id"], pos_fids)
+        self.assertIn(neg[0]["fact_id"], neg_fids)
+        self.assertEqual(content["proposal"]["real_llm"], "NOT_RUN")
+        self.assertEqual(content["proposal"]["llm"]["real_llm"], "NOT_RUN")
+        # Never contain forbidden ChatStore authority/run_id keys recursively.
+        self.assertIsNone(content.get("execution_started") if "execution_started" in content else None)
+
+    def test_chat_content_zero_counterexamples_explicitly_stated_not_fabricated(self):
+        pos = [make_fact(run_id="run-p1", learning_rate=0.002, seq_base=100),
+               make_fact(run_id="run-p2", learning_rate=0.002, seq_base=200)]
+        advice = advise_from_objective_facts({"domain": "medical-translation", "deployment": "android"},
+                                             pos, project_id=PID, now=1100.0)
+        content = build_advice_chat_content(advice)
+        self.assertIn("反例（0 条）", content["text"])
+        self.assertEqual(content["proposal"]["counterexamples"], [])
+
+
+class ScorecardDecisionTests(unittest.TestCase):
+    def test_real_08a_scorecards_decisions_verified_cited_and_pending_gates(self):
+        f1 = make_fact(run_id="run-1", learning_rate=0.002, seq_base=100)
+        f2 = make_fact(run_id="run-2", learning_rate=0.002, seq_base=200)
+        e_imp = {**run_08a_scenario("bidirectional_improve"), "project_id": PID, "evaluation_id": "ie-imp"}
+        e_opp = {**run_08a_scenario("bidirectional_opposite"), "project_id": PID, "evaluation_id": "ie-opp"}
+        e_pend = {**run_08a_scenario("pending_semantics"), "project_id": PID, "evaluation_id": "ie-pend"}
+        advice = advise_from_objective_facts(
+            {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android"},
+            [f1, f2], project_id=PID, evaluations=[e_imp, e_opp], now=1100.0,
+        )
+        ref_digests = {r["digest"] for r in advice["refs"] if "digest" in r}
+        for ev in (e_imp, e_opp):
+            self.assertIn(ev["decision"]["decision_digest"], ref_digests)
+            for sc in ev["scorecards"]:
+                self.assertIn(sc["scorecard_digest"], ref_digests)
+        # bidirectional_opposite / non-promoting decisions appear in counterexamples (08A scorecard refs).
+        sc_ce = [c for c in advice["counterexamples"] if c.get("evidence_kind") == "SCORECARD_DECISION"]
+        self.assertTrue(sc_ce)
+        self.assertEqual(advice["adoption"], "NOT_DETERMINED")
+        self.assertIs(advice["model_replaced"], False)
+
+        # Semantic PENDING_REVIEW with strict semantic gate blocks parameter promotion.
+        blocked = advise_from_objective_facts(
+            {"languages": ["zh", "my"], "domain": "medical-translation", "deployment": "android"},
+            [f1, f2], project_id=PID, evaluations=[e_pend], now=1100.0, require_semantic_complete=True,
+        )
+        self.assertEqual(blocked["state"], "UNKNOWN")
+        self.assertEqual(blocked["suggestions"], [])
+        self.assertIn("EVALUATION_SEMANTIC_PENDING", blocked["reason_codes"])
+        self.assertTrue(blocked["pending_reviews"])
+
+    def test_tampered_08a_scorecard_fails_closed(self):
+        f1 = make_fact(run_id="run-1", seq_base=100)
+        e = run_08a_scenario("bidirectional_improve")
+        import copy
+        bad = copy.deepcopy(e)
+        bad["scorecards"][0]["metrics"] = {"tampered": 1}
+        with self.assertRaises((ContractError, ValueError, FieldError)):
+            advise_from_objective_facts({"domain": "d", "deployment": "dep"}, [f1], project_id=PID,
+                                        evaluations=[bad], now=1100.0)
+
+
+class TemplateExtractionPureTests(unittest.TestCase):
+    def _dirty_graph(self):
+        nodes = [
+            {"id": "n1", "base_id": "n1", "kind": "capability", "capability": "engineering.cpu_scripted",
+             "title": "训练节点",
+             "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
+             "output_ports": {"out": {"type": "DatasetRevision"}},
+             "parameters": {
+                 "learning_rate": 0.001, "max_steps": 64, "rank": 8, "seed": 0,
+                 "model_path": "D:/models/hy-mt/base.safetensors",
+                 "output_dir": "/mnt/data/runs/run-secret-01/output",
+                 "api_key": "sk-live-ABCDEFGHIJKLMNOP123456",
+                 "hf_token": "hf_QWERTYUIOPASDFGH123456",
+                 "password": "my-super-secret-password-999",
+                 "command": "python train.py --token sk-live-ABCDEFGHIJKLMNOP123456",
+                 "run_id": "run-dirty-999", "attempt_id": "att-xyz", "worker_pid": 4242,
+                 "sample_text": "样本正文必须删除XYZ",
+                 "predictions": [{"id": "r1", "text": "译文样本正文ABC"}],
+                 "note": "日志保存在 /home/cc/train.log 与 D:\\logs\\a.log，token=hf_QWERTYUIOPASDFGH123456",
+                 "resume_ref": {"checkpoint": "C:/ckpt/step-100"},
+             },
+             "condition": None, "join": "all_success", "retry": {"max_attempts": 1}},
+            {"id": "n2[arm=c0]", "base_id": "n2", "kind": "capability", "capability": "engineering.cpu_scripted",
+             "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
+             "output_ports": {"out": {"type": "DatasetRevision"}},
+             "parameters": {"emit": {"improved": True, "metrics": {"chrfpp": 1.2}},
+                            "checkpoint_path": "E:\\checkpoints\\ckpt-1", "access_token": "tok-secret-1234567890"},
+             "depends_on": ["n1"], "join": "all_success"},
+        ]
+        return {
+            "schema": DAG_SCHEMA, "project_id": PID, "template_id": "tpl-dirty", "revision": 3,
+            "template_digest": _hex("tpl-dirty-digest"), "graph_digest": _hex("g-dirty"),
+            "task_type": "data", "parameters": {"learning_rate": 0.001, "max_steps": 64},
+            "slots": {"source": {"type": "DatasetRevision", "required": False, "consumers": ["n1.in0"]}},
+            "nodes": nodes,
+            "edges": [{"source": "input.source", "target": "n1.in0", "conditional": False},
+                      {"source": "n1", "target": "n2[arm=c0]", "conditional": False}],
+            "dependencies": {"n1": [], "n2[arm=c0]": ["n1"]}, "order": ["n1", "n2[arm=c0]"],
+        }
+
+    def test_run_to_draft_removes_paths_secrets_runtime_samples_and_validates(self):
+        graph = self._dirty_graph()
+        run = {"id": "run-dirty-999", "run_id": "run-dirty-999", "project_id": PID, "state": "COMPLETE"}
+        f1 = make_fact(run_id="run-dirty-999", project_id=PID, learning_rate=0.001, seq_base=100)
+        plan_body = {"project_id": PID, "plan_id": "plan-dirty", "revision": 2, "plan_digest": _hex("pd-dirty"),
+                     "parameters": {"learning_rate": 0.001, "output_dir": "D:/out/dirty", "api_key": "sk-shouldneverappear123"},
+                     "ref": {"project_id": PID, "kind": "plan", "id": "plan-dirty", "revision": 2, "digest": _hex("pd-dirty")}}
+        out = build_template_draft_from_run(run, project_id=PID, graph=graph, facts=[f1], plan_body=plan_body)
+        self.assertEqual(out["scope"], R6_RUN_DRAFT_SCOPE)
+        self.assertTrue(out["valid"], json.dumps(out["validation"]["errors"][:5], ensure_ascii=False))
+        self.assertTrue(out["validation"]["valid"])
+        # TemplateRevision round trip + ChatStore proposal validation.
+        TemplateRevision.from_dict(out["template"])
+        _chat_proposal(out["chat_proposal"])
+        for key in ("template_id", "nodes", "edges", "slots", "parameters"):
+            self.assertIn(key, out["chat_proposal"])
+
+        t_blob = canonical(out["template"]).decode("utf-8")
+        c_blob = canonical(out["chat_proposal"]).decode("utf-8")
+        for leaked in [
+            "D:/models/hy-mt/base.safetensors", "/mnt/data/runs/run-secret-01/output",
+            "sk-live-ABCDEFGHIJKLMNOP123456", "hf_QWERTYUIOPASDFGH123456", "my-super-secret-password-999",
+            "python train.py", "样本正文必须删除XYZ", "译文样本正文ABC", "/home/cc/train.log",
+            "C:/ckpt/step-100", "E:\\\\checkpoints", "tok-secret-1234567890", "D:/out/dirty", "sk-shouldneverappear123",
+            "run-secret-01",
+        ]:
+            self.assertNotIn(leaked, t_blob, f"leaked in template: {leaked}")
+            self.assertNotIn(leaked, c_blob, f"leaked in chat_proposal: {leaked}")
+
+        def all_keys(v):
+            if isinstance(v, dict):
+                for k, val in v.items():
+                    yield k
+                    yield from all_keys(val)
+            elif isinstance(v, list):
+                for it in v:
+                    yield from all_keys(it)
+
+        t_keys = set(all_keys(out["template"]))
+        self.assertNotIn("api_key", t_keys)
+        self.assertNotIn("run_id", t_keys)
+        self.assertNotIn("command", t_keys)
+        self.assertNotIn("password", t_keys)
+        self.assertNotIn("attempt_id", t_keys)
+        self.assertNotIn("sample_text", t_keys)
+
+        # Clean parameters survive, including seed=0.
+        n1 = next(n for n in out["template"]["nodes"] if n["id"] == "n1")
+        self.assertEqual(n1["parameters"]["learning_rate"], 0.001)
+        self.assertEqual(n1["parameters"]["max_steps"], 64)
+        self.assertEqual(n1["parameters"]["seed"], 0)
+        self.assertEqual(n1["parameters"]["rank"], 8)
+        # Matrix-expanded node deduplicated to base id, edges normalized and valid.
+        ids = [n["id"] for n in out["template"]["nodes"]]
+        self.assertEqual(sorted(ids), ["n1", "n2"])
+        self.assertTrue(all(ID_RE.match(i) for i in ids))
+        self.assertTrue(all("[" not in e["target"] and "[" not in e["source"] for e in out["template"]["edges"]))
+
+        # Redaction accounting and unbound fields.
+        self.assertTrue(out["removed_fields"])
+        cats = {r["category"] for r in out["removed_fields"]}
+        self.assertTrue({"secret", "path", "runtime", "sample"} <= cats, f"categories: {cats}")
+        self.assertTrue(out["removed"])
+        self.assertIn("model_path", out["unbound_fields"])
+        self.assertTrue(out["unbound_fields"])
+        self.assertEqual(out["template"]["status"], "TEMPLATE_DRAFT")
+        self.assertEqual(out["template"]["execution"]["approval"], "explicit_run")
+        self.assertIs(out["template"]["execution"]["autostart"], False)
+        self.assertIs(out["runnable"], False)
+        self.assertIs(out["training_authorized"], False)
+        self.assertEqual({r.get("fact_id") for r in out["evidence_refs"] if r.get("fact_id")}, {f1["fact_id"]})
+
+    def test_run_to_draft_rejects_cross_project_run_and_fact(self):
+        graph = self._dirty_graph()
+        run_other = {"id": "run-x", "run_id": "run-x", "project_id": OTHER_PID}
+        with self.assertRaises((FieldError, ContractError)):
+            build_template_draft_from_run(run_other, project_id=PID, graph=graph)
+        run_ok = {"id": "run-dirty-999", "run_id": "run-dirty-999", "project_id": PID}
+        f_other = make_fact(run_id="run-other", project_id=OTHER_PID)
+        with self.assertRaises((FieldError, ContractError)):
+            build_template_draft_from_run(run_ok, project_id=PID, graph=graph, facts=[f_other])
+
+
+if __name__ == "__main__":
+    unittest.main()

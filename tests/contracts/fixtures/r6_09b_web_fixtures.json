@@ -1,0 +1,3237 @@
+{
+  "advice_no_similar": {
+    "adoption": "NOT_DETERMINED",
+    "adoption_policy": "HUMAN_DECISION_ONLY",
+    "advice_digest": "28e616bdb8a9d6fa843e58e79b5528538d685576dfe199f5237469e66c164404",
+    "advice_version": "r6-09b-advisor-v1",
+    "auto_apply": false,
+    "auto_execute": false,
+    "auto_executed": false,
+    "baseline": {
+      "keep_preset": true,
+      "parameters": {}
+    },
+    "contradictions": [],
+    "counterexamples": [],
+    "current_parameters": {},
+    "evaluated_at": 1100.0,
+    "evaluations_considered": 0,
+    "filter_summary": {
+      "input_fact_count": 3,
+      "matched_count": 0,
+      "negative_count": 0,
+      "no_similar_experience": true,
+      "positive_fresh_count": 0,
+      "stale_positive_excluded_count": 0
+    },
+    "filters": {
+      "deployment": null,
+      "domain": null,
+      "hardware": "NO_SUCH_GPU_999",
+      "language": [],
+      "method": null,
+      "model": null,
+      "outcome": null,
+      "query": null,
+      "require_fresh_hardware": false,
+      "template_id": null
+    },
+    "hypotheses": [],
+    "keep_preset": true,
+    "llm": {
+      "external_llm_called": false,
+      "llm_called": false,
+      "mode": "DETERMINISTIC_OFFLINE",
+      "paid_api_called": false,
+      "provider_label": "deterministic-offline-rules",
+      "real_llm": "NOT_RUN"
+    },
+    "min_distinct_runs": 2,
+    "model_replaced": false,
+    "negative_refs": [],
+    "no_similar_experience": true,
+    "objective": {
+      "deployment": "android_offline_q4",
+      "directions": [],
+      "domain": "medical-translation",
+      "hardware": null,
+      "languages": [
+        "my",
+        "zh"
+      ],
+      "model": null,
+      "project_id": "proj-09b-a",
+      "quality_priorities": []
+    },
+    "objective_digest": "60d6735702d56a8d9645a2b1df74a33663bb1b739db7f2a3facd12cdcbb63689",
+    "parameter_assessments": {},
+    "pending_reviews": [],
+    "plan_id": null,
+    "positive_examples": [],
+    "positive_refs": [],
+    "preflight_required": true,
+    "project_id": "proj-09b-a",
+    "real_llm": "NOT_RUN",
+    "reason_codes": [
+      "NO_SIMILAR_EXPERIENCE",
+      "PRESET_RETAINED_UNKNOWN"
+    ],
+    "recommendation_notice": "无相似经验（明示无相似项）：在当前模型/语言/领域/硬件/部署过滤条件与查看范围内没有可引用的相似事实或经验，未编造建议或假设，已保留现有基线/预设。可放宽过滤条件或切换计划内/全局查看。",
+    "refs": [],
+    "rejected_suggestions": [],
+    "rejection_scope_digest": "2ffd13fada150b14032c9e321a2e4ade057dab2dd1aa931846f313c769e29e6b",
+    "rejections_applied_count": 0,
+    "require_semantic_complete": false,
+    "requires_fresh_preflight": true,
+    "requires_user_confirmation": true,
+    "retrieval_summary": {
+      "excluded_count": 3,
+      "exclusion_reason_counts": {
+        "HARDWARE_MISMATCH": 3
+      },
+      "in_scope_fact_count": 3,
+      "matched_count": 0,
+      "plan_id": null,
+      "scanned_fact_count": 3,
+      "stale_matched_count": 0,
+      "view_scope": "global"
+    },
+    "revision_refs": [],
+    "runnable": false,
+    "scope": "R6_09B_EXPERIENCE_ADVICE",
+    "similar_count": 0,
+    "stale_hardware": [],
+    "state": "NO_SIMILAR_EVIDENCE",
+    "status": "NO_SIMILAR_EVIDENCE",
+    "suggestions": [],
+    "training_admission_granted": false,
+    "training_authorized": false,
+    "uncertainty": {
+      "level": "UNKNOWN",
+      "reasons": [
+        "NO_SIMILAR_EXPERIENCE",
+        "PRESET_RETAINED_UNKNOWN",
+        "HUMAN_CONFIRMATION_AND_FRESH_PREFLIGHT_REQUIRED"
+      ]
+    },
+    "unknown_parameters": [],
+    "view_scope": "global"
+  },
+  "advice_single_observation": {
+    "adoption": "NOT_DETERMINED",
+    "adoption_policy": "HUMAN_DECISION_ONLY",
+    "advice_digest": "b5b647147a88d34b7a6ce3e66ba722574b169e890461ac1b0094a5259cf97cab",
+    "advice_version": "r6-09b-advisor-v1",
+    "auto_apply": false,
+    "auto_execute": false,
+    "auto_executed": false,
+    "baseline": {
+      "keep_preset": true,
+      "parameters": {}
+    },
+    "contradictions": [],
+    "counterexamples": [],
+    "current_parameters": {},
+    "evaluated_at": 1100.0,
+    "evaluations_considered": 0,
+    "filter_summary": {
+      "input_fact_count": 1,
+      "matched_count": 1,
+      "negative_count": 0,
+      "no_similar_experience": false,
+      "positive_fresh_count": 1,
+      "stale_positive_excluded_count": 0
+    },
+    "filters": {
+      "deployment": null,
+      "domain": null,
+      "hardware": null,
+      "language": [],
+      "method": null,
+      "model": null,
+      "outcome": null,
+      "query": null,
+      "require_fresh_hardware": false,
+      "template_id": null
+    },
+    "hypotheses": [
+      {
+        "distinct_run_count": 1,
+        "fact_ids": [
+          "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9"
+        ],
+        "field": "learning_rate",
+        "kind": "PARAMETER_HYPOTHESIS",
+        "parameter": "learning_rate",
+        "promoted": false,
+        "reason_codes": [
+          "INSUFFICIENT_INDEPENDENT_RUNS"
+        ],
+        "reasons": [
+          "仅 1 个独立运行正向观察（需 ≥2 个），单次观察不直升推荐"
+        ],
+        "required_distinct_runs": 2,
+        "run_count": 1,
+        "sample_count": 1,
+        "source_run_ids": [
+          "run-pos-1"
+        ],
+        "stage": "HYPOTHESIS",
+        "suggested": false,
+        "value": 0.002
+      }
+    ],
+    "keep_preset": true,
+    "llm": {
+      "external_llm_called": false,
+      "llm_called": false,
+      "mode": "DETERMINISTIC_OFFLINE",
+      "paid_api_called": false,
+      "provider_label": "deterministic-offline-rules",
+      "real_llm": "NOT_RUN"
+    },
+    "min_distinct_runs": 2,
+    "model_replaced": false,
+    "negative_refs": [],
+    "no_similar_experience": false,
+    "objective": {
+      "deployment": "android_offline_q4",
+      "directions": [],
+      "domain": "medical-translation",
+      "hardware": null,
+      "languages": [
+        "my",
+        "zh"
+      ],
+      "model": null,
+      "project_id": "proj-09b-a",
+      "quality_priorities": []
+    },
+    "objective_digest": "60d6735702d56a8d9645a2b1df74a33663bb1b739db7f2a3facd12cdcbb63689",
+    "parameter_assessments": {
+      "learning_rate": {
+        "changes_current": false,
+        "contradicted": false,
+        "counterexample_count": 0,
+        "counterexamples": [],
+        "current_value": null,
+        "distinct_run_count": 1,
+        "explanation": "learning_rate 仅有单次观察或独立运行复验不足（<2 个独立运行），不直升推荐，保留基线。",
+        "field": "learning_rate",
+        "keep_preset": true,
+        "parameter": "learning_rate",
+        "preset_value": null,
+        "reason_codes": [
+          "INSUFFICIENT_INDEPENDENT_RUNS",
+          "PRESET_RETAINED_UNKNOWN"
+        ],
+        "rejected": false,
+        "runnable": false,
+        "sample_count": 1,
+        "sources": [],
+        "state": "UNKNOWN",
+        "suggested_value": null,
+        "suggestion_id": null,
+        "suggestion_key": null,
+        "training_authorized": false,
+        "uncertainty": {
+          "level": "UNKNOWN",
+          "reasons": [
+            "INSUFFICIENT_INDEPENDENT_RUNS",
+            "PRESET_RETAINED_UNKNOWN"
+          ]
+        },
+        "value": null
+      }
+    },
+    "pending_reviews": [],
+    "plan_id": null,
+    "positive_examples": [
+      {
+        "candidate_parameters": {
+          "learning_rate": 0.002
+        },
+        "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "hardware_label": "NVIDIA V100",
+        "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+        "plan_id": "plan-pos",
+        "polarity": "positive",
+        "quality_outcome": null,
+        "quality_status": "POSITIVE",
+        "run_id": "run-pos-1",
+        "task_id": "train"
+      }
+    ],
+    "positive_refs": [
+      {
+        "attempt": 1,
+        "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "kind": "fact",
+        "polarity": "positive",
+        "project_id": "proj-09b-a",
+        "reason": "FRESH_POSITIVE_FACT",
+        "role": "POSITIVE_OBSERVATION",
+        "run_id": "run-pos-1",
+        "task_id": "train",
+        "usable_for_support": true
+      }
+    ],
+    "preflight_required": true,
+    "project_id": "proj-09b-a",
+    "real_llm": "NOT_RUN",
+    "reason_codes": [
+      "INSUFFICIENT_INDEPENDENT_RUNS",
+      "PRESET_RETAINED_UNKNOWN"
+    ],
+    "recommendation_notice": "仅有单次观察或独立运行复验不足（单次观察不直升推荐），候选仅列为假设。已保留现有基线/预设，未执行任何训练或计划。",
+    "refs": [
+      {
+        "attempt": 1,
+        "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "kind": "fact",
+        "polarity": "positive",
+        "project_id": "proj-09b-a",
+        "reason": "FRESH_POSITIVE_FACT",
+        "role": "POSITIVE_OBSERVATION",
+        "run_id": "run-pos-1",
+        "task_id": "train",
+        "usable_for_support": true
+      }
+    ],
+    "rejected_suggestions": [],
+    "rejection_scope_digest": "2ffd13fada150b14032c9e321a2e4ade057dab2dd1aa931846f313c769e29e6b",
+    "rejections_applied_count": 0,
+    "require_semantic_complete": false,
+    "requires_fresh_preflight": true,
+    "requires_user_confirmation": true,
+    "retrieval_summary": {
+      "excluded_count": 0,
+      "exclusion_reason_counts": {},
+      "in_scope_fact_count": 1,
+      "matched_count": 1,
+      "plan_id": null,
+      "scanned_fact_count": 1,
+      "stale_matched_count": 0,
+      "view_scope": "global"
+    },
+    "revision_refs": [
+      {
+        "digest": "b1222431c9480c893db36c98755b99bb1580f2e2a5e0278375a825990eb004af",
+        "id": "tpl-base",
+        "kind": "template",
+        "project_id": "proj-09b-a",
+        "revision": 1
+      }
+    ],
+    "runnable": false,
+    "scope": "R6_09B_EXPERIENCE_ADVICE",
+    "similar_count": 1,
+    "stale_hardware": [],
+    "state": "UNKNOWN",
+    "status": "UNKNOWN",
+    "suggestions": [],
+    "training_admission_granted": false,
+    "training_authorized": false,
+    "uncertainty": {
+      "level": "UNKNOWN",
+      "reasons": [
+        "INSUFFICIENT_INDEPENDENT_RUNS",
+        "PRESET_RETAINED_UNKNOWN",
+        "HUMAN_CONFIRMATION_AND_FRESH_PREFLIGHT_REQUIRED"
+      ]
+    },
+    "unknown_parameters": [
+      "learning_rate"
+    ],
+    "view_scope": "global"
+  },
+  "advice_suggested": {
+    "adoption": "NOT_DETERMINED",
+    "adoption_policy": "HUMAN_DECISION_ONLY",
+    "advice_digest": "627e231741d84c382f7af64f8bd5f9b1a65f036f2452373046610fafdbd4a4b6",
+    "advice_version": "r6-09b-advisor-v1",
+    "auto_apply": false,
+    "auto_execute": false,
+    "auto_executed": false,
+    "baseline": {
+      "keep_preset": false,
+      "parameters": {
+        "learning_rate": 0.0005
+      }
+    },
+    "contradictions": [],
+    "counterexamples": [
+      {
+        "attempt": 1,
+        "candidate_parameters": {
+          "learning_rate": 0.05
+        },
+        "context_match": "MATCHED_FILTERS_NEGATIVE",
+        "evidence_kind": "FACT_NEGATIVE",
+        "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+        "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+        "freshness_state": "FRESH",
+        "hardware_label": "NVIDIA V100",
+        "kind": "FACT_NEGATIVE",
+        "negative_reasons": [
+          "IMPROVED_FALSE",
+          "OUTCOME:REGRESSED"
+        ],
+        "polarity": "negative",
+        "polarity_kind": "QUALITY_NEGATIVE",
+        "quality_outcome": "REGRESSED",
+        "quality_status": "NEGATIVE",
+        "reasons": [
+          "IMPROVED_FALSE",
+          "OUTCOME:REGRESSED"
+        ],
+        "run_id": "run-neg-1",
+        "status": "SUCCEEDED",
+        "task_id": "train"
+      }
+    ],
+    "current_parameters": {
+      "learning_rate": 0.0005
+    },
+    "evaluated_at": 1100.0,
+    "evaluations_considered": 0,
+    "filter_summary": {
+      "input_fact_count": 3,
+      "matched_count": 3,
+      "negative_count": 1,
+      "no_similar_experience": false,
+      "positive_fresh_count": 2,
+      "stale_positive_excluded_count": 0
+    },
+    "filters": {
+      "deployment": null,
+      "domain": null,
+      "hardware": null,
+      "language": [],
+      "method": null,
+      "model": null,
+      "outcome": null,
+      "query": null,
+      "require_fresh_hardware": false,
+      "template_id": null
+    },
+    "hypotheses": [],
+    "keep_preset": false,
+    "llm": {
+      "external_llm_called": false,
+      "llm_called": false,
+      "mode": "DETERMINISTIC_OFFLINE",
+      "paid_api_called": false,
+      "provider_label": "deterministic-offline-rules",
+      "real_llm": "NOT_RUN"
+    },
+    "min_distinct_runs": 2,
+    "model_replaced": false,
+    "negative_refs": [
+      {
+        "attempt": 1,
+        "digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+        "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+        "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+        "id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+        "kind": "fact",
+        "polarity": "negative",
+        "project_id": "proj-09b-a",
+        "reason": "QUALITY_NEGATIVE",
+        "role": "COUNTEREXAMPLE",
+        "run_id": "run-neg-1",
+        "task_id": "train",
+        "usable_for_support": false
+      }
+    ],
+    "no_similar_experience": false,
+    "objective": {
+      "deployment": "android_offline_q4",
+      "directions": [],
+      "domain": "medical-translation",
+      "hardware": null,
+      "languages": [
+        "my",
+        "zh"
+      ],
+      "model": null,
+      "project_id": "proj-09b-a",
+      "quality_priorities": []
+    },
+    "objective_digest": "60d6735702d56a8d9645a2b1df74a33663bb1b739db7f2a3facd12cdcbb63689",
+    "parameter_assessments": {
+      "learning_rate": {
+        "changes_current": true,
+        "contradicted": false,
+        "counterexample_count": 1,
+        "counterexamples": [
+          {
+            "attempt": 1,
+            "candidate_parameters": {
+              "learning_rate": 0.05
+            },
+            "context_match": "MATCHED_CONDITIONS_NEGATIVE",
+            "evidence_kind": "FACT_NEGATIVE",
+            "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+            "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+            "freshness_state": "FRESH",
+            "hardware_label": "NVIDIA V100",
+            "kind": "FACT_NEGATIVE",
+            "negative_reasons": [
+              "IMPROVED_FALSE",
+              "OUTCOME:REGRESSED"
+            ],
+            "polarity": "negative",
+            "polarity_kind": "QUALITY_NEGATIVE",
+            "quality_outcome": "REGRESSED",
+            "quality_status": "NEGATIVE",
+            "reasons": [
+              "IMPROVED_FALSE",
+              "OUTCOME:REGRESSED"
+            ],
+            "run_id": "run-neg-1",
+            "status": "SUCCEEDED",
+            "task_id": "train"
+          }
+        ],
+        "current_value": 0.0005,
+        "distinct_run_count": 2,
+        "explanation": "learning_rate=0.002 由 2 个独立运行、2 条新鲜硬件上的正向质量 Fact 复验支持，匹配当前过滤条件；仍需人工确认与新预检，不自动执行、不等于模型采纳。",
+        "field": "learning_rate",
+        "keep_preset": false,
+        "parameter": "learning_rate",
+        "preset_value": 0.0005,
+        "reason_codes": [
+          "MULTI_RUN_POSITIVE_VERIFIED"
+        ],
+        "rejected": false,
+        "runnable": false,
+        "sample_count": 2,
+        "sources": [
+          {
+            "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+            "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+            "freshness_state": "FRESH",
+            "hardware_label": "NVIDIA V100",
+            "polarity": "positive",
+            "run_id": "run-pos-1",
+            "seed": null,
+            "source_run_id": "run-pos-1",
+            "task_id": "train",
+            "value": 0.002
+          },
+          {
+            "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+            "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+            "freshness_state": "FRESH",
+            "hardware_label": "NVIDIA V100",
+            "polarity": "positive",
+            "run_id": "run-pos-2",
+            "seed": null,
+            "source_run_id": "run-pos-2",
+            "task_id": "train",
+            "value": 0.002
+          }
+        ],
+        "state": "SUGGESTED",
+        "suggested_value": 0.002,
+        "suggestion_id": "00cc6eb8db5e84fd21580e86f0ce9f4865f3081d33be73a8a89663bfb890f685",
+        "suggestion_key": "param:learning_rate=0.002",
+        "training_authorized": false,
+        "uncertainty": {
+          "level": "HIGH",
+          "reasons": [
+            "NONPOSITIVE_LOCAL_COUNTEREXAMPLES_AT_SAME_CONDITIONS",
+            "SINGLE_SEED_SUPPORT"
+          ]
+        },
+        "value": 0.002
+      }
+    },
+    "pending_reviews": [],
+    "plan_id": null,
+    "positive_examples": [
+      {
+        "candidate_parameters": {
+          "learning_rate": 0.002
+        },
+        "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "hardware_label": "NVIDIA V100",
+        "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+        "plan_id": "plan-pos",
+        "polarity": "positive",
+        "quality_outcome": null,
+        "quality_status": "POSITIVE",
+        "run_id": "run-pos-1",
+        "task_id": "train"
+      },
+      {
+        "candidate_parameters": {
+          "learning_rate": 0.002
+        },
+        "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+        "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+        "hardware_label": "NVIDIA V100",
+        "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+        "plan_id": "plan-pos",
+        "polarity": "positive",
+        "quality_outcome": null,
+        "quality_status": "POSITIVE",
+        "run_id": "run-pos-2",
+        "task_id": "train"
+      }
+    ],
+    "positive_refs": [
+      {
+        "attempt": 1,
+        "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "kind": "fact",
+        "polarity": "positive",
+        "project_id": "proj-09b-a",
+        "reason": "FRESH_POSITIVE_FACT",
+        "role": "SUPPORT",
+        "run_id": "run-pos-1",
+        "task_id": "train",
+        "usable_for_support": true
+      },
+      {
+        "attempt": 1,
+        "digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+        "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+        "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+        "id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+        "kind": "fact",
+        "polarity": "positive",
+        "project_id": "proj-09b-a",
+        "reason": "FRESH_POSITIVE_FACT",
+        "role": "SUPPORT",
+        "run_id": "run-pos-2",
+        "task_id": "train",
+        "usable_for_support": true
+      }
+    ],
+    "preflight_required": true,
+    "project_id": "proj-09b-a",
+    "real_llm": "NOT_RUN",
+    "reason_codes": [
+      "MULTI_RUN_POSITIVE_VERIFIED",
+      "COUNTEREXAMPLES_CITED"
+    ],
+    "recommendation_notice": "检索到 2 条新鲜硬件正向事实；部分参数由 ≥2 个独立运行复验支持形成建议（已引用正例与反例来源）。建议可拒绝、可追溯，应用须显式确认与新预检；不自动执行、不授予训练或模型采纳权限。",
+    "refs": [
+      {
+        "attempt": 1,
+        "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "kind": "fact",
+        "polarity": "positive",
+        "project_id": "proj-09b-a",
+        "reason": "FRESH_POSITIVE_FACT",
+        "role": "SUPPORT",
+        "run_id": "run-pos-1",
+        "task_id": "train",
+        "usable_for_support": true
+      },
+      {
+        "attempt": 1,
+        "digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+        "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+        "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+        "id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+        "kind": "fact",
+        "polarity": "positive",
+        "project_id": "proj-09b-a",
+        "reason": "FRESH_POSITIVE_FACT",
+        "role": "SUPPORT",
+        "run_id": "run-pos-2",
+        "task_id": "train",
+        "usable_for_support": true
+      },
+      {
+        "attempt": 1,
+        "digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+        "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+        "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+        "id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+        "kind": "fact",
+        "polarity": "negative",
+        "project_id": "proj-09b-a",
+        "reason": "QUALITY_NEGATIVE",
+        "role": "COUNTEREXAMPLE",
+        "run_id": "run-neg-1",
+        "task_id": "train",
+        "usable_for_support": false
+      }
+    ],
+    "rejected_suggestions": [],
+    "rejection_scope_digest": "2ffd13fada150b14032c9e321a2e4ade057dab2dd1aa931846f313c769e29e6b",
+    "rejections_applied_count": 0,
+    "require_semantic_complete": false,
+    "requires_fresh_preflight": true,
+    "requires_user_confirmation": true,
+    "retrieval_summary": {
+      "excluded_count": 0,
+      "exclusion_reason_counts": {},
+      "in_scope_fact_count": 3,
+      "matched_count": 3,
+      "plan_id": null,
+      "scanned_fact_count": 3,
+      "stale_matched_count": 0,
+      "view_scope": "global"
+    },
+    "revision_refs": [
+      {
+        "digest": "b1222431c9480c893db36c98755b99bb1580f2e2a5e0278375a825990eb004af",
+        "id": "tpl-base",
+        "kind": "template",
+        "project_id": "proj-09b-a",
+        "revision": 1
+      }
+    ],
+    "runnable": false,
+    "scope": "R6_09B_EXPERIENCE_ADVICE",
+    "similar_count": 3,
+    "stale_hardware": [],
+    "state": "SUGGESTED",
+    "status": "SUGGESTED",
+    "suggestions": [
+      {
+        "auto_apply": false,
+        "auto_execute": false,
+        "changes_current": true,
+        "counterexample_count": 1,
+        "counterexamples": [
+          {
+            "attempt": 1,
+            "candidate_parameters": {
+              "learning_rate": 0.05
+            },
+            "context_match": "MATCHED_CONDITIONS_NEGATIVE",
+            "evidence_kind": "FACT_NEGATIVE",
+            "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+            "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+            "freshness_state": "FRESH",
+            "hardware_label": "NVIDIA V100",
+            "kind": "FACT_NEGATIVE",
+            "negative_reasons": [
+              "IMPROVED_FALSE",
+              "OUTCOME:REGRESSED"
+            ],
+            "polarity": "negative",
+            "polarity_kind": "QUALITY_NEGATIVE",
+            "quality_outcome": "REGRESSED",
+            "quality_status": "NEGATIVE",
+            "reasons": [
+              "IMPROVED_FALSE",
+              "OUTCOME:REGRESSED"
+            ],
+            "run_id": "run-neg-1",
+            "status": "SUCCEEDED",
+            "task_id": "train"
+          }
+        ],
+        "current_value": 0.0005,
+        "distinct_run_count": 2,
+        "editable": true,
+        "explanation": "learning_rate=0.002 由 2 个独立运行、2 条新鲜硬件上的正向质量 Fact 复验支持，匹配当前过滤条件；仍需人工确认与新预检，不自动执行、不等于模型采纳。",
+        "field": "learning_rate",
+        "kind": "PARAMETER_VALUE",
+        "overrides": {
+          "learning_rate": 0.002
+        },
+        "parameter": "learning_rate",
+        "preset_value": 0.0005,
+        "rejectable": true,
+        "requires_fresh_preflight": true,
+        "requires_user_confirmation": true,
+        "run_count": 2,
+        "runnable": false,
+        "sample_count": 2,
+        "seed_count": 0,
+        "seeds": [],
+        "source_run_ids": [
+          "run-pos-1",
+          "run-pos-2"
+        ],
+        "sources": [
+          {
+            "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+            "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+            "freshness_state": "FRESH",
+            "hardware_label": "NVIDIA V100",
+            "polarity": "positive",
+            "run_id": "run-pos-1",
+            "seed": null,
+            "source_run_id": "run-pos-1",
+            "task_id": "train",
+            "value": 0.002
+          },
+          {
+            "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+            "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+            "freshness_state": "FRESH",
+            "hardware_label": "NVIDIA V100",
+            "polarity": "positive",
+            "run_id": "run-pos-2",
+            "seed": null,
+            "source_run_id": "run-pos-2",
+            "task_id": "train",
+            "value": 0.002
+          }
+        ],
+        "stage": "RECOMMENDATION",
+        "state": "SUGGESTED",
+        "suggested_value": 0.002,
+        "suggestion_id": "00cc6eb8db5e84fd21580e86f0ce9f4865f3081d33be73a8a89663bfb890f685",
+        "suggestion_key": "param:learning_rate=0.002",
+        "traceable": true,
+        "training_authorized": false,
+        "uncertainty": {
+          "level": "HIGH",
+          "reasons": [
+            "NONPOSITIVE_LOCAL_COUNTEREXAMPLES_AT_SAME_CONDITIONS",
+            "SINGLE_SEED_SUPPORT"
+          ]
+        },
+        "value": 0.002
+      }
+    ],
+    "training_admission_granted": false,
+    "training_authorized": false,
+    "uncertainty": {
+      "level": "MEDIUM",
+      "reasons": [
+        "COUNTEREXAMPLES_PRESENT_REVIEW_REQUIRED",
+        "HUMAN_CONFIRMATION_AND_FRESH_PREFLIGHT_REQUIRED"
+      ]
+    },
+    "unknown_parameters": [],
+    "view_scope": "global"
+  },
+  "extract_result": {
+    "adoption": "NOT_DETERMINED",
+    "adoption_policy": "HUMAN_DECISION_ONLY",
+    "auto_apply": false,
+    "auto_execute": false,
+    "auto_executed": false,
+    "autostart": false,
+    "chat": null,
+    "chat_proposal": {
+      "conditions": {},
+      "edges": [
+        {
+          "conditional": false,
+          "source": "input.source",
+          "target": "n1.in0"
+        },
+        {
+          "conditional": false,
+          "source": "n1",
+          "target": "n2"
+        }
+      ],
+      "eval_method": null,
+      "id": "tpl-09b-fixture",
+      "metadata": {
+        "extraction_scope": "R6_09B_RUN_TEMPLATE_DRAFT",
+        "hygiene_removed_count": 15,
+        "source_run_ids": [
+          "run-dirty-999"
+        ],
+        "source_template_digest": "07414baf0889b9c2a5efb2dbadcaa6682546d94c8e428af03c11ef42c4d8b87c",
+        "source_template_id": "tpl-dirty",
+        "task_type": "data"
+      },
+      "nodes": [
+        {
+          "capability": "engineering.cpu_scripted",
+          "depends_on": [],
+          "id": "n1",
+          "input_ports": {
+            "in0": {
+              "required": false,
+              "type": "DatasetRevision"
+            }
+          },
+          "join": "all_success",
+          "kind": "capability",
+          "output_ports": {
+            "out": {
+              "type": "DatasetRevision"
+            }
+          },
+          "parameters": {
+            "learning_rate": 0.001,
+            "max_steps": 64,
+            "rank": 8,
+            "seed": 0
+          },
+          "retry": {
+            "max_attempts": 1
+          },
+          "title": "训练节点"
+        },
+        {
+          "capability": "engineering.cpu_scripted",
+          "depends_on": [],
+          "id": "n2",
+          "input_ports": {
+            "in0": {
+              "required": false,
+              "type": "DatasetRevision"
+            }
+          },
+          "join": "all_success",
+          "kind": "capability",
+          "output_ports": {
+            "out": {
+              "type": "DatasetRevision"
+            }
+          },
+          "parameters": {
+            "emit": {
+              "improved": true,
+              "metrics": {
+                "chrfpp": 1.2
+              }
+            }
+          },
+          "retry": {
+            "max_attempts": 1
+          }
+        }
+      ],
+      "notes": [
+        "09B run→draft：从运行去绑定并移除绝对路径、密钥、运行状态、脚本字段与样本正文后生成；模型、数据、环境、协议等资源须在计划绑定时显式提供。",
+        "保存或执行前必须通过模板校验与预检；本草案不授予执行、训练或采纳权限。"
+      ],
+      "parameters": {
+        "learning_rate": {
+          "default": 0.001,
+          "type": "number"
+        },
+        "max_steps": {
+          "default": 64,
+          "type": "integer"
+        }
+      },
+      "parent": null,
+      "project_id": "proj-09b-a",
+      "protocol": null,
+      "revision": 1,
+      "selection_policy": null,
+      "slots": [
+        {
+          "name": "source",
+          "port": {
+            "type": "DatasetRevision"
+          },
+          "required": false
+        }
+      ],
+      "status": "TEMPLATE_DRAFT",
+      "template_id": "tpl-09b-fixture",
+      "title": "从运行提取的模板草案（tpl-09b-fixture）"
+    },
+    "evidence_refs": [],
+    "execution_started": false,
+    "model_replaced": false,
+    "preflight_required": true,
+    "project_id": "proj-09b-a",
+    "redaction_summary": {
+      "absolute_paths_and_secrets_removed": 8,
+      "counts_by_category": {
+        "path": 4,
+        "runtime": 4,
+        "sample": 2,
+        "script": 1,
+        "secret": 4
+      },
+      "removed_values_recorded": false,
+      "total_removed": 15
+    },
+    "removed": [
+      "nodes.n1.parameters.api_key",
+      "nodes.n1.parameters.attempt_id",
+      "nodes.n1.parameters.command",
+      "nodes.n1.parameters.hf_token",
+      "nodes.n1.parameters.model_path",
+      "nodes.n1.parameters.note",
+      "nodes.n1.parameters.output_dir",
+      "nodes.n1.parameters.password",
+      "nodes.n1.parameters.predictions",
+      "nodes.n1.parameters.resume_ref",
+      "nodes.n1.parameters.run_id",
+      "nodes.n1.parameters.sample_text",
+      "nodes.n1.parameters.worker_pid",
+      "nodes.n2.parameters.access_token",
+      "nodes.n2.parameters.checkpoint_path"
+    ],
+    "removed_fields": [
+      {
+        "category": "secret",
+        "key": "api_key",
+        "path": "nodes.n1.parameters.api_key",
+        "reason": "SECRET_KEY_REMOVED"
+      },
+      {
+        "category": "runtime",
+        "key": "attempt_id",
+        "path": "nodes.n1.parameters.attempt_id",
+        "reason": "RUNTIME_KEY_REMOVED"
+      },
+      {
+        "category": "script",
+        "key": "command",
+        "path": "nodes.n1.parameters.command",
+        "reason": "SCRIPT_KEY_REMOVED"
+      },
+      {
+        "category": "secret",
+        "key": "hf_token",
+        "path": "nodes.n1.parameters.hf_token",
+        "reason": "SECRET_KEY_REMOVED"
+      },
+      {
+        "category": "path",
+        "key": "model_path",
+        "path": "nodes.n1.parameters.model_path",
+        "reason": "PATH_KEY_REMOVED"
+      },
+      {
+        "category": "path",
+        "key": "note",
+        "path": "nodes.n1.parameters.note",
+        "reason": "PATH_VALUE_REMOVED"
+      },
+      {
+        "category": "path",
+        "key": "output_dir",
+        "path": "nodes.n1.parameters.output_dir",
+        "reason": "PATH_KEY_REMOVED"
+      },
+      {
+        "category": "secret",
+        "key": "password",
+        "path": "nodes.n1.parameters.password",
+        "reason": "SECRET_KEY_REMOVED"
+      },
+      {
+        "category": "sample",
+        "key": "predictions",
+        "path": "nodes.n1.parameters.predictions",
+        "reason": "SAMPLE_KEY_REMOVED"
+      },
+      {
+        "category": "runtime",
+        "key": "resume_ref",
+        "path": "nodes.n1.parameters.resume_ref",
+        "reason": "RUNTIME_KEY_REMOVED"
+      },
+      {
+        "category": "runtime",
+        "key": "run_id",
+        "path": "nodes.n1.parameters.run_id",
+        "reason": "RUNTIME_KEY_REMOVED"
+      },
+      {
+        "category": "sample",
+        "key": "sample_text",
+        "path": "nodes.n1.parameters.sample_text",
+        "reason": "SAMPLE_KEY_REMOVED"
+      },
+      {
+        "category": "runtime",
+        "key": "worker_pid",
+        "path": "nodes.n1.parameters.worker_pid",
+        "reason": "RUNTIME_KEY_REMOVED"
+      },
+      {
+        "category": "secret",
+        "key": "access_token",
+        "path": "nodes.n2.parameters.access_token",
+        "reason": "SECRET_KEY_REMOVED"
+      },
+      {
+        "category": "path",
+        "key": "checkpoint_path",
+        "path": "nodes.n2.parameters.checkpoint_path",
+        "reason": "PATH_KEY_REMOVED"
+      }
+    ],
+    "requires_fresh_preflight": true,
+    "requires_user_confirmation": true,
+    "revision_refs": [],
+    "run_id": "run-dirty-999",
+    "runnable": false,
+    "saved_template": null,
+    "scope": "R6_09B_RUN_TEMPLATE_DRAFT",
+    "source": {
+      "fact_count": 0,
+      "graph_digest": "f5d56d8ae22d013ecfc9190dea7d17e99b26af053f835f15bb45324f18f8688e",
+      "plan_digest": null,
+      "plan_id": null,
+      "run_id": "run-dirty-999",
+      "template_digest": "07414baf0889b9c2a5efb2dbadcaa6682546d94c8e428af03c11ef42c4d8b87c",
+      "template_id": "tpl-dirty"
+    },
+    "template": {
+      "autostart": false,
+      "conditions": {},
+      "digest": "136e5299f8d83c18cdbff47522519e9f59c42146e7d28b58b2e4b0c4000505c7",
+      "edges": [
+        {
+          "conditional": false,
+          "source": "input.source",
+          "target": "n1.in0"
+        },
+        {
+          "conditional": false,
+          "source": "n1",
+          "target": "n2"
+        }
+      ],
+      "eval_method": null,
+      "execution": {
+        "acquisition_policy": "NEVER",
+        "adoption_policy": "HUMAN_DECISION_ONLY",
+        "approval": "explicit_run",
+        "autostart": false,
+        "on_error": "stop_affected_dependents"
+      },
+      "id": "tpl-09b-fixture",
+      "kind": "template",
+      "metadata": {
+        "extraction_scope": "R6_09B_RUN_TEMPLATE_DRAFT",
+        "hygiene_removed_count": 15,
+        "source_run_ids": [
+          "run-dirty-999"
+        ],
+        "source_template_digest": "07414baf0889b9c2a5efb2dbadcaa6682546d94c8e428af03c11ef42c4d8b87c",
+        "source_template_id": "tpl-dirty",
+        "task_type": "data"
+      },
+      "nodes": [
+        {
+          "capability": "engineering.cpu_scripted",
+          "depends_on": [],
+          "id": "n1",
+          "input_ports": {
+            "in0": {
+              "required": false,
+              "type": "DatasetRevision"
+            }
+          },
+          "join": "all_success",
+          "kind": "capability",
+          "output_ports": {
+            "out": {
+              "type": "DatasetRevision"
+            }
+          },
+          "parameters": {
+            "learning_rate": 0.001,
+            "max_steps": 64,
+            "rank": 8,
+            "seed": 0
+          },
+          "retry": {
+            "max_attempts": 1
+          },
+          "title": "训练节点"
+        },
+        {
+          "capability": "engineering.cpu_scripted",
+          "depends_on": [],
+          "id": "n2",
+          "input_ports": {
+            "in0": {
+              "required": false,
+              "type": "DatasetRevision"
+            }
+          },
+          "join": "all_success",
+          "kind": "capability",
+          "output_ports": {
+            "out": {
+              "type": "DatasetRevision"
+            }
+          },
+          "parameters": {
+            "emit": {
+              "improved": true,
+              "metrics": {
+                "chrfpp": 1.2
+              }
+            }
+          },
+          "retry": {
+            "max_attempts": 1
+          }
+        }
+      ],
+      "notes": [
+        "09B run→draft：从运行去绑定并移除绝对路径、密钥、运行状态、脚本字段与样本正文后生成；模型、数据、环境、协议等资源须在计划绑定时显式提供。",
+        "保存或执行前必须通过模板校验与预检；本草案不授予执行、训练或采纳权限。"
+      ],
+      "parameters": {
+        "learning_rate": {
+          "default": 0.001,
+          "type": "number"
+        },
+        "max_steps": {
+          "default": 64,
+          "type": "integer"
+        }
+      },
+      "parent": null,
+      "project_id": "proj-09b-a",
+      "protocol": null,
+      "ref": {
+        "digest": "136e5299f8d83c18cdbff47522519e9f59c42146e7d28b58b2e4b0c4000505c7",
+        "id": "tpl-09b-fixture",
+        "kind": "template",
+        "project_id": "proj-09b-a",
+        "revision": 1
+      },
+      "revision": 1,
+      "runnable": false,
+      "schema": "xmodel.r6.template.v1",
+      "schema_version": 1,
+      "selection_policy": null,
+      "slots": [
+        {
+          "name": "source",
+          "port": {
+            "type": "DatasetRevision"
+          },
+          "required": false
+        }
+      ],
+      "status": "TEMPLATE_DRAFT",
+      "template_id": "tpl-09b-fixture",
+      "title": "从运行提取的模板草案（tpl-09b-fixture）",
+      "training_authorized": false
+    },
+    "template_ref": null,
+    "training_admission_granted": false,
+    "training_authorized": false,
+    "unbound_fields": [
+      "access_token",
+      "api_key",
+      "checkpoint_path",
+      "hf_token",
+      "model_path",
+      "note",
+      "output_dir",
+      "password"
+    ],
+    "valid": true,
+    "validation": {
+      "autostart": false,
+      "config_valid": true,
+      "dag": {
+        "autostart": false,
+        "dependencies": {
+          "n1": [],
+          "n2": [
+            "n1"
+          ]
+        },
+        "dependents": {
+          "n1": [
+            "n2"
+          ],
+          "n2": []
+        },
+        "digest": "a300231f8268cef1f2e3afd44de6f8f7f71b780bdcb0f402917ed71186a1f6e8",
+        "edges": [
+          {
+            "allow_policy_skip": false,
+            "conditional": false,
+            "kind": "control",
+            "source": "n1",
+            "source_node": "n1",
+            "source_port": null,
+            "source_slot": null,
+            "target": "n2",
+            "target_node": "n2",
+            "target_port": null
+          },
+          {
+            "allow_policy_skip": false,
+            "conditional": false,
+            "kind": "data",
+            "source": "input.source",
+            "source_node": null,
+            "source_port": null,
+            "source_slot": "source",
+            "target": "n1.in0",
+            "target_node": "n1",
+            "target_port": "in0"
+          }
+        ],
+        "execution": {
+          "acquisition_policy": "NEVER",
+          "adoption_policy": "HUMAN_DECISION_ONLY",
+          "approval": "explicit_run",
+          "autostart": false,
+          "on_error": "stop_affected_dependents"
+        },
+        "graph_digest": "8b8add28f5a8daa6a1eef7a87edf4c1cc45b1a29e6a01695b65130664e342b19",
+        "joins": {
+          "n1": {
+            "conditional_parents": [],
+            "mode": "all_success",
+            "parents": [],
+            "required_parents": []
+          },
+          "n2": {
+            "conditional_parents": [],
+            "mode": "all_success",
+            "parents": [
+              "n1"
+            ],
+            "required_parents": [
+              "n1"
+            ]
+          }
+        },
+        "levels": [
+          [
+            "n1"
+          ],
+          [
+            "n2"
+          ]
+        ],
+        "matrix": {
+          "base_nodes": 2,
+          "expanded_nodes": 2,
+          "max_expanded_nodes": 512,
+          "max_matrix_cells": 256
+        },
+        "nodes": [
+          {
+            "adaptation_required": true,
+            "auto_execute": false,
+            "base_id": "n1",
+            "capability": "engineering.cpu_scripted",
+            "condition": null,
+            "condition_name": null,
+            "conditional_parents": [],
+            "depends_on": [],
+            "executor": "native",
+            "handoff": null,
+            "human": null,
+            "human_gate": false,
+            "id": "n1",
+            "input_ports": {
+              "in0": {
+                "multiple": false,
+                "required": false,
+                "role": null,
+                "type": "DatasetRevision",
+                "view": null
+              }
+            },
+            "inputs": {
+              "in0": "input.source"
+            },
+            "join": "all_success",
+            "kind": "capability",
+            "mandatory_human_gate": false,
+            "matrix": null,
+            "method_ref": null,
+            "output_ports": {
+              "out": {
+                "role": null,
+                "type": "DatasetRevision",
+                "view": null
+              }
+            },
+            "outputs": {
+              "out": "DatasetRevision"
+            },
+            "parameters": {
+              "learning_rate": 0.001,
+              "max_steps": 64,
+              "rank": 8,
+              "seed": 0
+            },
+            "preset_ref": null,
+            "protocol_digest": null,
+            "release_lease_on_wait": false,
+            "required_parents": [],
+            "retry": {
+              "max_attempts": 1
+            },
+            "scope": "",
+            "seal_cursor_on_wait": false,
+            "task_mode": "compute",
+            "title": "训练节点",
+            "waits_external": false
+          },
+          {
+            "adaptation_required": true,
+            "auto_execute": false,
+            "base_id": "n2",
+            "capability": "engineering.cpu_scripted",
+            "condition": null,
+            "condition_name": null,
+            "conditional_parents": [],
+            "depends_on": [
+              "n1"
+            ],
+            "executor": "native",
+            "handoff": null,
+            "human": null,
+            "human_gate": false,
+            "id": "n2",
+            "input_ports": {
+              "in0": {
+                "multiple": false,
+                "required": false,
+                "role": null,
+                "type": "DatasetRevision",
+                "view": null
+              }
+            },
+            "inputs": {},
+            "join": "all_success",
+            "kind": "capability",
+            "mandatory_human_gate": false,
+            "matrix": null,
+            "method_ref": null,
+            "output_ports": {
+              "out": {
+                "role": null,
+                "type": "DatasetRevision",
+                "view": null
+              }
+            },
+            "outputs": {
+              "out": "DatasetRevision"
+            },
+            "parameters": {
+              "emit": {
+                "improved": true,
+                "metrics": {
+                  "chrfpp": 1.2
+                }
+              }
+            },
+            "preset_ref": null,
+            "protocol_digest": null,
+            "release_lease_on_wait": false,
+            "required_parents": [
+              "n1"
+            ],
+            "retry": {
+              "max_attempts": 1
+            },
+            "scope": "",
+            "seal_cursor_on_wait": false,
+            "task_mode": "compute",
+            "title": "",
+            "waits_external": false
+          }
+        ],
+        "order": [
+          "n1",
+          "n2"
+        ],
+        "parameters": {
+          "learning_rate": {
+            "default": 0.001,
+            "type": "number"
+          },
+          "max_steps": {
+            "default": 64,
+            "type": "integer"
+          }
+        },
+        "project_id": "proj-09b-a",
+        "protocol": null,
+        "revision": 1,
+        "runnable": false,
+        "schema": "xmodel.r6.compiled-dag.v1",
+        "schema_version": 1,
+        "slots": {
+          "source": {
+            "consumers": [
+              "n1.in0"
+            ],
+            "required": false,
+            "role": null,
+            "type": "DatasetRevision",
+            "view": null
+          }
+        },
+        "template_digest": "136e5299f8d83c18cdbff47522519e9f59c42146e7d28b58b2e4b0c4000505c7",
+        "template_id": "tpl-09b-fixture",
+        "training_authorized": false
+      },
+      "dag_digest": "a300231f8268cef1f2e3afd44de6f8f7f71b780bdcb0f402917ed71186a1f6e8",
+      "diagnostics": [],
+      "errors": [],
+      "field_errors": [],
+      "graph_digest": "8b8add28f5a8daa6a1eef7a87edf4c1cc45b1a29e6a01695b65130664e342b19",
+      "levels": [
+        [
+          "n1"
+        ],
+        [
+          "n2"
+        ]
+      ],
+      "ok": true,
+      "order": [
+        "n1",
+        "n2"
+      ],
+      "runnable": false,
+      "template_digest": "136e5299f8d83c18cdbff47522519e9f59c42146e7d28b58b2e4b0c4000505c7",
+      "template_ref": {
+        "digest": "136e5299f8d83c18cdbff47522519e9f59c42146e7d28b58b2e4b0c4000505c7",
+        "id": "tpl-09b-fixture",
+        "kind": "template",
+        "project_id": "proj-09b-a",
+        "revision": 1
+      },
+      "training_authorized": false,
+      "valid": true,
+      "warnings": []
+    }
+  },
+  "forbidden_needles": [
+    "D:/models/hy-mt/base.safetensors",
+    "/mnt/data/runs/run-secret-01/output",
+    "sk-live-ABCDEFGHIJKLMNOP123456",
+    "hf_QWERTYUIOPASDFGH123456",
+    "my-super-secret-password-999",
+    "样本正文必须删除XYZ",
+    "译文样本正文ABC",
+    "tok-secret-1234567890"
+  ],
+  "objective": {
+    "deployment": "android_offline_q4",
+    "domain": "medical-translation",
+    "languages": [
+      "zh",
+      "my"
+    ]
+  },
+  "project_id": "proj-09b-a",
+  "reject_result": {
+    "after": {
+      "adoption": "NOT_DETERMINED",
+      "adoption_policy": "HUMAN_DECISION_ONLY",
+      "advice_digest": "4b46d99a63b29d6b7c51ff4d6a706ac939713c86f263b86b42bad09671616263",
+      "advice_version": "r6-09b-advisor-v1",
+      "auto_apply": false,
+      "auto_execute": false,
+      "auto_executed": false,
+      "baseline": {
+        "keep_preset": true,
+        "parameters": {
+          "learning_rate": 0.0005
+        }
+      },
+      "contradictions": [],
+      "counterexamples": [
+        {
+          "attempt": 1,
+          "candidate_parameters": {
+            "learning_rate": 0.05
+          },
+          "context_match": "MATCHED_FILTERS_NEGATIVE",
+          "evidence_kind": "FACT_NEGATIVE",
+          "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "freshness_state": "FRESH",
+          "hardware_label": "NVIDIA V100",
+          "kind": "FACT_NEGATIVE",
+          "negative_reasons": [
+            "IMPROVED_FALSE",
+            "OUTCOME:REGRESSED"
+          ],
+          "polarity": "negative",
+          "polarity_kind": "QUALITY_NEGATIVE",
+          "quality_outcome": "REGRESSED",
+          "quality_status": "NEGATIVE",
+          "reasons": [
+            "IMPROVED_FALSE",
+            "OUTCOME:REGRESSED"
+          ],
+          "run_id": "run-neg-1",
+          "status": "SUCCEEDED",
+          "task_id": "train"
+        }
+      ],
+      "current_parameters": {
+        "learning_rate": 0.0005
+      },
+      "evaluated_at": 1100.0,
+      "evaluations_considered": 0,
+      "filter_summary": {
+        "input_fact_count": 3,
+        "matched_count": 3,
+        "negative_count": 1,
+        "no_similar_experience": false,
+        "positive_fresh_count": 2,
+        "stale_positive_excluded_count": 0
+      },
+      "filters": {
+        "deployment": null,
+        "domain": null,
+        "hardware": null,
+        "language": [],
+        "method": null,
+        "model": null,
+        "outcome": null,
+        "query": null,
+        "require_fresh_hardware": false,
+        "template_id": null
+      },
+      "hypotheses": [],
+      "keep_preset": true,
+      "llm": {
+        "external_llm_called": false,
+        "llm_called": false,
+        "mode": "DETERMINISTIC_OFFLINE",
+        "paid_api_called": false,
+        "provider_label": "deterministic-offline-rules",
+        "real_llm": "NOT_RUN"
+      },
+      "min_distinct_runs": 2,
+      "model_replaced": false,
+      "negative_refs": [
+        {
+          "attempt": 1,
+          "digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "kind": "fact",
+          "polarity": "negative",
+          "project_id": "proj-09b-a",
+          "reason": "QUALITY_NEGATIVE",
+          "role": "COUNTEREXAMPLE",
+          "run_id": "run-neg-1",
+          "task_id": "train",
+          "usable_for_support": false
+        }
+      ],
+      "no_similar_experience": false,
+      "objective": {
+        "deployment": "android_offline_q4",
+        "directions": [],
+        "domain": "medical-translation",
+        "hardware": null,
+        "languages": [
+          "my",
+          "zh"
+        ],
+        "model": null,
+        "project_id": "proj-09b-a",
+        "quality_priorities": []
+      },
+      "objective_digest": "60d6735702d56a8d9645a2b1df74a33663bb1b739db7f2a3facd12cdcbb63689",
+      "parameter_assessments": {
+        "learning_rate": {
+          "changes_current": false,
+          "contradicted": false,
+          "counterexample_count": 1,
+          "counterexamples": [
+            {
+              "attempt": 1,
+              "candidate_parameters": {
+                "learning_rate": 0.05
+              },
+              "context_match": "MATCHED_CONDITIONS_NEGATIVE",
+              "evidence_kind": "FACT_NEGATIVE",
+              "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+              "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "kind": "FACT_NEGATIVE",
+              "negative_reasons": [
+                "IMPROVED_FALSE",
+                "OUTCOME:REGRESSED"
+              ],
+              "polarity": "negative",
+              "polarity_kind": "QUALITY_NEGATIVE",
+              "quality_outcome": "REGRESSED",
+              "quality_status": "NEGATIVE",
+              "reasons": [
+                "IMPROVED_FALSE",
+                "OUTCOME:REGRESSED"
+              ],
+              "run_id": "run-neg-1",
+              "status": "SUCCEEDED",
+              "task_id": "train"
+            }
+          ],
+          "current_value": 0.0005,
+          "distinct_run_count": 2,
+          "explanation": "learning_rate 的建议已被用户拒绝，保留现有基线/预设（事实与正反证据仍保留引用）。",
+          "field": "learning_rate",
+          "keep_preset": true,
+          "parameter": "learning_rate",
+          "preset_value": 0.0005,
+          "reason_codes": [
+            "SUGGESTION_REJECTED_BY_USER",
+            "PRESET_RETAINED_UNKNOWN"
+          ],
+          "rejected": true,
+          "runnable": false,
+          "sample_count": 2,
+          "sources": [],
+          "state": "UNKNOWN",
+          "suggested_value": null,
+          "suggestion_id": null,
+          "suggestion_key": null,
+          "training_authorized": false,
+          "uncertainty": {
+            "level": "UNKNOWN",
+            "reasons": [
+              "SUGGESTION_REJECTED_BY_USER",
+              "PRESET_RETAINED_UNKNOWN"
+            ]
+          },
+          "value": 0.0005
+        }
+      },
+      "pending_reviews": [],
+      "plan_id": null,
+      "positive_examples": [
+        {
+          "candidate_parameters": {
+            "learning_rate": 0.002
+          },
+          "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "hardware_label": "NVIDIA V100",
+          "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+          "plan_id": "plan-pos",
+          "polarity": "positive",
+          "quality_outcome": null,
+          "quality_status": "POSITIVE",
+          "run_id": "run-pos-1",
+          "task_id": "train"
+        },
+        {
+          "candidate_parameters": {
+            "learning_rate": 0.002
+          },
+          "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "hardware_label": "NVIDIA V100",
+          "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+          "plan_id": "plan-pos",
+          "polarity": "positive",
+          "quality_outcome": null,
+          "quality_status": "POSITIVE",
+          "run_id": "run-pos-2",
+          "task_id": "train"
+        }
+      ],
+      "positive_refs": [
+        {
+          "attempt": 1,
+          "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "kind": "fact",
+          "polarity": "positive",
+          "project_id": "proj-09b-a",
+          "reason": "FRESH_POSITIVE_FACT",
+          "role": "POSITIVE_OBSERVATION",
+          "run_id": "run-pos-1",
+          "task_id": "train",
+          "usable_for_support": true
+        },
+        {
+          "attempt": 1,
+          "digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "kind": "fact",
+          "polarity": "positive",
+          "project_id": "proj-09b-a",
+          "reason": "FRESH_POSITIVE_FACT",
+          "role": "POSITIVE_OBSERVATION",
+          "run_id": "run-pos-2",
+          "task_id": "train",
+          "usable_for_support": true
+        }
+      ],
+      "preflight_required": true,
+      "project_id": "proj-09b-a",
+      "real_llm": "NOT_RUN",
+      "reason_codes": [
+        "SUGGESTION_REJECTED_BY_USER",
+        "COUNTEREXAMPLES_CITED",
+        "PRESET_RETAINED_UNKNOWN"
+      ],
+      "recommendation_notice": "1 项建议已被用户拒绝并抑制（原事实与正反证据未删改）。已保留现有基线/预设，未执行任何训练或计划。",
+      "refs": [
+        {
+          "attempt": 1,
+          "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "kind": "fact",
+          "polarity": "positive",
+          "project_id": "proj-09b-a",
+          "reason": "FRESH_POSITIVE_FACT",
+          "role": "POSITIVE_OBSERVATION",
+          "run_id": "run-pos-1",
+          "task_id": "train",
+          "usable_for_support": true
+        },
+        {
+          "attempt": 1,
+          "digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "kind": "fact",
+          "polarity": "positive",
+          "project_id": "proj-09b-a",
+          "reason": "FRESH_POSITIVE_FACT",
+          "role": "POSITIVE_OBSERVATION",
+          "run_id": "run-pos-2",
+          "task_id": "train",
+          "usable_for_support": true
+        },
+        {
+          "attempt": 1,
+          "digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "kind": "fact",
+          "polarity": "negative",
+          "project_id": "proj-09b-a",
+          "reason": "QUALITY_NEGATIVE",
+          "role": "COUNTEREXAMPLE",
+          "run_id": "run-neg-1",
+          "task_id": "train",
+          "usable_for_support": false
+        }
+      ],
+      "rejected_suggestions": [
+        {
+          "changes_current": true,
+          "counterexample_count": 1,
+          "counterexamples": [
+            {
+              "attempt": 1,
+              "candidate_parameters": {
+                "learning_rate": 0.05
+              },
+              "context_match": "MATCHED_CONDITIONS_NEGATIVE",
+              "evidence_kind": "FACT_NEGATIVE",
+              "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+              "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "kind": "FACT_NEGATIVE",
+              "negative_reasons": [
+                "IMPROVED_FALSE",
+                "OUTCOME:REGRESSED"
+              ],
+              "polarity": "negative",
+              "polarity_kind": "QUALITY_NEGATIVE",
+              "quality_outcome": "REGRESSED",
+              "quality_status": "NEGATIVE",
+              "reasons": [
+                "IMPROVED_FALSE",
+                "OUTCOME:REGRESSED"
+              ],
+              "run_id": "run-neg-1",
+              "status": "SUCCEEDED",
+              "task_id": "train"
+            }
+          ],
+          "current_value": 0.0005,
+          "distinct_run_count": 2,
+          "explanation": "learning_rate=0.002 建议已被用户拒绝，回退保留基线/预设并抑制自动再推荐。",
+          "fallback_value": 0.0005,
+          "field": "learning_rate",
+          "keep_preset": true,
+          "kept_baseline_value": 0.0005,
+          "kind": "PARAMETER_VALUE",
+          "overrides": {
+            "learning_rate": 0.002
+          },
+          "parameter": "learning_rate",
+          "preset_value": 0.0005,
+          "rejected": true,
+          "rejection_decision_digest": null,
+          "rejection_id": "dec-fixture-rej-1",
+          "rejection_reason": "fixture 用户拒绝：学习率需重新验证",
+          "run_count": 2,
+          "sample_count": 2,
+          "seed_count": 0,
+          "seeds": [],
+          "source_run_ids": [
+            "run-pos-1",
+            "run-pos-2"
+          ],
+          "sources": [
+            {
+              "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+              "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "polarity": "positive",
+              "run_id": "run-pos-1",
+              "seed": null,
+              "source_run_id": "run-pos-1",
+              "task_id": "train",
+              "value": 0.002
+            },
+            {
+              "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+              "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "polarity": "positive",
+              "run_id": "run-pos-2",
+              "seed": null,
+              "source_run_id": "run-pos-2",
+              "task_id": "train",
+              "value": 0.002
+            }
+          ],
+          "stage": "REJECTED",
+          "state": "REJECTED",
+          "suggested_value": null,
+          "suggestion_id": "00cc6eb8db5e84fd21580e86f0ce9f4865f3081d33be73a8a89663bfb890f685",
+          "suggestion_key": "param:learning_rate=0.002",
+          "value": 0.002
+        }
+      ],
+      "rejection_scope_digest": "2ffd13fada150b14032c9e321a2e4ade057dab2dd1aa931846f313c769e29e6b",
+      "rejections_applied_count": 1,
+      "require_semantic_complete": false,
+      "requires_fresh_preflight": true,
+      "requires_user_confirmation": true,
+      "retrieval_summary": {
+        "excluded_count": 0,
+        "exclusion_reason_counts": {},
+        "in_scope_fact_count": 3,
+        "matched_count": 3,
+        "plan_id": null,
+        "scanned_fact_count": 3,
+        "stale_matched_count": 0,
+        "view_scope": "global"
+      },
+      "revision_refs": [
+        {
+          "digest": "b1222431c9480c893db36c98755b99bb1580f2e2a5e0278375a825990eb004af",
+          "id": "tpl-base",
+          "kind": "template",
+          "project_id": "proj-09b-a",
+          "revision": 1
+        }
+      ],
+      "runnable": false,
+      "scope": "R6_09B_EXPERIENCE_ADVICE",
+      "similar_count": 3,
+      "stale_hardware": [],
+      "state": "UNKNOWN",
+      "status": "UNKNOWN",
+      "suggestions": [],
+      "training_admission_granted": false,
+      "training_authorized": false,
+      "uncertainty": {
+        "level": "UNKNOWN",
+        "reasons": [
+          "SUGGESTION_REJECTED_BY_USER",
+          "COUNTEREXAMPLES_CITED",
+          "PRESET_RETAINED_UNKNOWN",
+          "HUMAN_CONFIRMATION_AND_FRESH_PREFLIGHT_REQUIRED"
+        ]
+      },
+      "unknown_parameters": [
+        "learning_rate"
+      ],
+      "view_scope": "global"
+    },
+    "before": {
+      "adoption": "NOT_DETERMINED",
+      "adoption_policy": "HUMAN_DECISION_ONLY",
+      "advice_digest": "627e231741d84c382f7af64f8bd5f9b1a65f036f2452373046610fafdbd4a4b6",
+      "advice_version": "r6-09b-advisor-v1",
+      "auto_apply": false,
+      "auto_execute": false,
+      "auto_executed": false,
+      "baseline": {
+        "keep_preset": false,
+        "parameters": {
+          "learning_rate": 0.0005
+        }
+      },
+      "contradictions": [],
+      "counterexamples": [
+        {
+          "attempt": 1,
+          "candidate_parameters": {
+            "learning_rate": 0.05
+          },
+          "context_match": "MATCHED_FILTERS_NEGATIVE",
+          "evidence_kind": "FACT_NEGATIVE",
+          "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "freshness_state": "FRESH",
+          "hardware_label": "NVIDIA V100",
+          "kind": "FACT_NEGATIVE",
+          "negative_reasons": [
+            "IMPROVED_FALSE",
+            "OUTCOME:REGRESSED"
+          ],
+          "polarity": "negative",
+          "polarity_kind": "QUALITY_NEGATIVE",
+          "quality_outcome": "REGRESSED",
+          "quality_status": "NEGATIVE",
+          "reasons": [
+            "IMPROVED_FALSE",
+            "OUTCOME:REGRESSED"
+          ],
+          "run_id": "run-neg-1",
+          "status": "SUCCEEDED",
+          "task_id": "train"
+        }
+      ],
+      "current_parameters": {
+        "learning_rate": 0.0005
+      },
+      "evaluated_at": 1100.0,
+      "evaluations_considered": 0,
+      "filter_summary": {
+        "input_fact_count": 3,
+        "matched_count": 3,
+        "negative_count": 1,
+        "no_similar_experience": false,
+        "positive_fresh_count": 2,
+        "stale_positive_excluded_count": 0
+      },
+      "filters": {
+        "deployment": null,
+        "domain": null,
+        "hardware": null,
+        "language": [],
+        "method": null,
+        "model": null,
+        "outcome": null,
+        "query": null,
+        "require_fresh_hardware": false,
+        "template_id": null
+      },
+      "hypotheses": [],
+      "keep_preset": false,
+      "llm": {
+        "external_llm_called": false,
+        "llm_called": false,
+        "mode": "DETERMINISTIC_OFFLINE",
+        "paid_api_called": false,
+        "provider_label": "deterministic-offline-rules",
+        "real_llm": "NOT_RUN"
+      },
+      "min_distinct_runs": 2,
+      "model_replaced": false,
+      "negative_refs": [
+        {
+          "attempt": 1,
+          "digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "kind": "fact",
+          "polarity": "negative",
+          "project_id": "proj-09b-a",
+          "reason": "QUALITY_NEGATIVE",
+          "role": "COUNTEREXAMPLE",
+          "run_id": "run-neg-1",
+          "task_id": "train",
+          "usable_for_support": false
+        }
+      ],
+      "no_similar_experience": false,
+      "objective": {
+        "deployment": "android_offline_q4",
+        "directions": [],
+        "domain": "medical-translation",
+        "hardware": null,
+        "languages": [
+          "my",
+          "zh"
+        ],
+        "model": null,
+        "project_id": "proj-09b-a",
+        "quality_priorities": []
+      },
+      "objective_digest": "60d6735702d56a8d9645a2b1df74a33663bb1b739db7f2a3facd12cdcbb63689",
+      "parameter_assessments": {
+        "learning_rate": {
+          "changes_current": true,
+          "contradicted": false,
+          "counterexample_count": 1,
+          "counterexamples": [
+            {
+              "attempt": 1,
+              "candidate_parameters": {
+                "learning_rate": 0.05
+              },
+              "context_match": "MATCHED_CONDITIONS_NEGATIVE",
+              "evidence_kind": "FACT_NEGATIVE",
+              "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+              "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "kind": "FACT_NEGATIVE",
+              "negative_reasons": [
+                "IMPROVED_FALSE",
+                "OUTCOME:REGRESSED"
+              ],
+              "polarity": "negative",
+              "polarity_kind": "QUALITY_NEGATIVE",
+              "quality_outcome": "REGRESSED",
+              "quality_status": "NEGATIVE",
+              "reasons": [
+                "IMPROVED_FALSE",
+                "OUTCOME:REGRESSED"
+              ],
+              "run_id": "run-neg-1",
+              "status": "SUCCEEDED",
+              "task_id": "train"
+            }
+          ],
+          "current_value": 0.0005,
+          "distinct_run_count": 2,
+          "explanation": "learning_rate=0.002 由 2 个独立运行、2 条新鲜硬件上的正向质量 Fact 复验支持，匹配当前过滤条件；仍需人工确认与新预检，不自动执行、不等于模型采纳。",
+          "field": "learning_rate",
+          "keep_preset": false,
+          "parameter": "learning_rate",
+          "preset_value": 0.0005,
+          "reason_codes": [
+            "MULTI_RUN_POSITIVE_VERIFIED"
+          ],
+          "rejected": false,
+          "runnable": false,
+          "sample_count": 2,
+          "sources": [
+            {
+              "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+              "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "polarity": "positive",
+              "run_id": "run-pos-1",
+              "seed": null,
+              "source_run_id": "run-pos-1",
+              "task_id": "train",
+              "value": 0.002
+            },
+            {
+              "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+              "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "polarity": "positive",
+              "run_id": "run-pos-2",
+              "seed": null,
+              "source_run_id": "run-pos-2",
+              "task_id": "train",
+              "value": 0.002
+            }
+          ],
+          "state": "SUGGESTED",
+          "suggested_value": 0.002,
+          "suggestion_id": "00cc6eb8db5e84fd21580e86f0ce9f4865f3081d33be73a8a89663bfb890f685",
+          "suggestion_key": "param:learning_rate=0.002",
+          "training_authorized": false,
+          "uncertainty": {
+            "level": "HIGH",
+            "reasons": [
+              "NONPOSITIVE_LOCAL_COUNTEREXAMPLES_AT_SAME_CONDITIONS",
+              "SINGLE_SEED_SUPPORT"
+            ]
+          },
+          "value": 0.002
+        }
+      },
+      "pending_reviews": [],
+      "plan_id": null,
+      "positive_examples": [
+        {
+          "candidate_parameters": {
+            "learning_rate": 0.002
+          },
+          "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "hardware_label": "NVIDIA V100",
+          "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+          "plan_id": "plan-pos",
+          "polarity": "positive",
+          "quality_outcome": null,
+          "quality_status": "POSITIVE",
+          "run_id": "run-pos-1",
+          "task_id": "train"
+        },
+        {
+          "candidate_parameters": {
+            "learning_rate": 0.002
+          },
+          "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "hardware_label": "NVIDIA V100",
+          "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+          "plan_id": "plan-pos",
+          "polarity": "positive",
+          "quality_outcome": null,
+          "quality_status": "POSITIVE",
+          "run_id": "run-pos-2",
+          "task_id": "train"
+        }
+      ],
+      "positive_refs": [
+        {
+          "attempt": 1,
+          "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "kind": "fact",
+          "polarity": "positive",
+          "project_id": "proj-09b-a",
+          "reason": "FRESH_POSITIVE_FACT",
+          "role": "SUPPORT",
+          "run_id": "run-pos-1",
+          "task_id": "train",
+          "usable_for_support": true
+        },
+        {
+          "attempt": 1,
+          "digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "kind": "fact",
+          "polarity": "positive",
+          "project_id": "proj-09b-a",
+          "reason": "FRESH_POSITIVE_FACT",
+          "role": "SUPPORT",
+          "run_id": "run-pos-2",
+          "task_id": "train",
+          "usable_for_support": true
+        }
+      ],
+      "preflight_required": true,
+      "project_id": "proj-09b-a",
+      "real_llm": "NOT_RUN",
+      "reason_codes": [
+        "MULTI_RUN_POSITIVE_VERIFIED",
+        "COUNTEREXAMPLES_CITED"
+      ],
+      "recommendation_notice": "检索到 2 条新鲜硬件正向事实；部分参数由 ≥2 个独立运行复验支持形成建议（已引用正例与反例来源）。建议可拒绝、可追溯，应用须显式确认与新预检；不自动执行、不授予训练或模型采纳权限。",
+      "refs": [
+        {
+          "attempt": 1,
+          "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "kind": "fact",
+          "polarity": "positive",
+          "project_id": "proj-09b-a",
+          "reason": "FRESH_POSITIVE_FACT",
+          "role": "SUPPORT",
+          "run_id": "run-pos-1",
+          "task_id": "train",
+          "usable_for_support": true
+        },
+        {
+          "attempt": 1,
+          "digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "kind": "fact",
+          "polarity": "positive",
+          "project_id": "proj-09b-a",
+          "reason": "FRESH_POSITIVE_FACT",
+          "role": "SUPPORT",
+          "run_id": "run-pos-2",
+          "task_id": "train",
+          "usable_for_support": true
+        },
+        {
+          "attempt": 1,
+          "digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "kind": "fact",
+          "polarity": "negative",
+          "project_id": "proj-09b-a",
+          "reason": "QUALITY_NEGATIVE",
+          "role": "COUNTEREXAMPLE",
+          "run_id": "run-neg-1",
+          "task_id": "train",
+          "usable_for_support": false
+        }
+      ],
+      "rejected_suggestions": [],
+      "rejection_scope_digest": "2ffd13fada150b14032c9e321a2e4ade057dab2dd1aa931846f313c769e29e6b",
+      "rejections_applied_count": 0,
+      "require_semantic_complete": false,
+      "requires_fresh_preflight": true,
+      "requires_user_confirmation": true,
+      "retrieval_summary": {
+        "excluded_count": 0,
+        "exclusion_reason_counts": {},
+        "in_scope_fact_count": 3,
+        "matched_count": 3,
+        "plan_id": null,
+        "scanned_fact_count": 3,
+        "stale_matched_count": 0,
+        "view_scope": "global"
+      },
+      "revision_refs": [
+        {
+          "digest": "b1222431c9480c893db36c98755b99bb1580f2e2a5e0278375a825990eb004af",
+          "id": "tpl-base",
+          "kind": "template",
+          "project_id": "proj-09b-a",
+          "revision": 1
+        }
+      ],
+      "runnable": false,
+      "scope": "R6_09B_EXPERIENCE_ADVICE",
+      "similar_count": 3,
+      "stale_hardware": [],
+      "state": "SUGGESTED",
+      "status": "SUGGESTED",
+      "suggestions": [
+        {
+          "auto_apply": false,
+          "auto_execute": false,
+          "changes_current": true,
+          "counterexample_count": 1,
+          "counterexamples": [
+            {
+              "attempt": 1,
+              "candidate_parameters": {
+                "learning_rate": 0.05
+              },
+              "context_match": "MATCHED_CONDITIONS_NEGATIVE",
+              "evidence_kind": "FACT_NEGATIVE",
+              "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+              "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "kind": "FACT_NEGATIVE",
+              "negative_reasons": [
+                "IMPROVED_FALSE",
+                "OUTCOME:REGRESSED"
+              ],
+              "polarity": "negative",
+              "polarity_kind": "QUALITY_NEGATIVE",
+              "quality_outcome": "REGRESSED",
+              "quality_status": "NEGATIVE",
+              "reasons": [
+                "IMPROVED_FALSE",
+                "OUTCOME:REGRESSED"
+              ],
+              "run_id": "run-neg-1",
+              "status": "SUCCEEDED",
+              "task_id": "train"
+            }
+          ],
+          "current_value": 0.0005,
+          "distinct_run_count": 2,
+          "editable": true,
+          "explanation": "learning_rate=0.002 由 2 个独立运行、2 条新鲜硬件上的正向质量 Fact 复验支持，匹配当前过滤条件；仍需人工确认与新预检，不自动执行、不等于模型采纳。",
+          "field": "learning_rate",
+          "kind": "PARAMETER_VALUE",
+          "overrides": {
+            "learning_rate": 0.002
+          },
+          "parameter": "learning_rate",
+          "preset_value": 0.0005,
+          "rejectable": true,
+          "requires_fresh_preflight": true,
+          "requires_user_confirmation": true,
+          "run_count": 2,
+          "runnable": false,
+          "sample_count": 2,
+          "seed_count": 0,
+          "seeds": [],
+          "source_run_ids": [
+            "run-pos-1",
+            "run-pos-2"
+          ],
+          "sources": [
+            {
+              "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+              "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "polarity": "positive",
+              "run_id": "run-pos-1",
+              "seed": null,
+              "source_run_id": "run-pos-1",
+              "task_id": "train",
+              "value": 0.002
+            },
+            {
+              "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+              "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+              "freshness_state": "FRESH",
+              "hardware_label": "NVIDIA V100",
+              "polarity": "positive",
+              "run_id": "run-pos-2",
+              "seed": null,
+              "source_run_id": "run-pos-2",
+              "task_id": "train",
+              "value": 0.002
+            }
+          ],
+          "stage": "RECOMMENDATION",
+          "state": "SUGGESTED",
+          "suggested_value": 0.002,
+          "suggestion_id": "00cc6eb8db5e84fd21580e86f0ce9f4865f3081d33be73a8a89663bfb890f685",
+          "suggestion_key": "param:learning_rate=0.002",
+          "traceable": true,
+          "training_authorized": false,
+          "uncertainty": {
+            "level": "HIGH",
+            "reasons": [
+              "NONPOSITIVE_LOCAL_COUNTEREXAMPLES_AT_SAME_CONDITIONS",
+              "SINGLE_SEED_SUPPORT"
+            ]
+          },
+          "value": 0.002
+        }
+      ],
+      "training_admission_granted": false,
+      "training_authorized": false,
+      "uncertainty": {
+        "level": "MEDIUM",
+        "reasons": [
+          "COUNTEREXAMPLES_PRESENT_REVIEW_REQUIRED",
+          "HUMAN_CONFIRMATION_AND_FRESH_PREFLIGHT_REQUIRED"
+        ]
+      },
+      "unknown_parameters": [],
+      "view_scope": "global"
+    },
+    "decision": {
+      "created_at": 12345.0,
+      "decision": "REJECTED",
+      "decision_digest": "e6ca05413af14c87f55dd638ab1b2a8ed6190d40ad184cdc81bce213ca856cb4",
+      "decision_id": "dec-fixture-rej-1",
+      "project_id": "proj-09b-a",
+      "reason": "fixture 用户拒绝：学习率需重新验证",
+      "scope_digest": "2ffd13fada150b14032c9e321a2e4ade057dab2dd1aa931846f313c769e29e6b",
+      "suggestion_id": "00cc6eb8db5e84fd21580e86f0ce9f4865f3081d33be73a8a89663bfb890f685",
+      "suggestion_key": "param:learning_rate=0.002",
+      "suppressed_ids": [
+        "00cc6eb8db5e84fd21580e86f0ce9f4865f3081d33be73a8a89663bfb890f685"
+      ],
+      "suppressed_keys": [
+        "param:learning_rate=0.002"
+      ]
+    },
+    "diff": {
+      "after_advice_digest": "4b46d99a63b29d6b7c51ff4d6a706ac939713c86f263b86b42bad09671616263",
+      "auto_executed": false,
+      "before_advice_digest": "627e231741d84c382f7af64f8bd5f9b1a65f036f2452373046610fafdbd4a4b6",
+      "changed_fields": [
+        "learning_rate"
+      ],
+      "digest_changed": true,
+      "evidence_preserved": true,
+      "execution_started": false,
+      "keep_preset": {
+        "after": true,
+        "before": false,
+        "changed": true
+      },
+      "parameters": {
+        "learning_rate": {
+          "after_state": "UNKNOWN",
+          "after_suggested_value": null,
+          "after_value": 0.0005,
+          "before_state": "SUGGESTED",
+          "before_suggested_value": 0.002,
+          "before_value": 0.002,
+          "changed": true
+        }
+      },
+      "refs": {
+        "after_count": 3,
+        "before_count": 3
+      },
+      "rejected_suggestions": {
+        "added": [
+          {
+            "field": "learning_rate",
+            "suggestion_id": "00cc6eb8db5e84fd21580e86f0ce9f4865f3081d33be73a8a89663bfb890f685",
+            "suggestion_key": "param:learning_rate=0.002",
+            "value": 0.002
+          }
+        ],
+        "after_count": 1,
+        "before_count": 0
+      },
+      "state": {
+        "after": "UNKNOWN",
+        "before": "SUGGESTED",
+        "changed": true
+      },
+      "suggestions": {
+        "added": [],
+        "after_count": 0,
+        "before_count": 1,
+        "changed": true,
+        "modified": [],
+        "removed": [
+          {
+            "field": "learning_rate",
+            "suggestion_id": "00cc6eb8db5e84fd21580e86f0ce9f4865f3081d33be73a8a89663bfb890f685",
+            "suggestion_key": "param:learning_rate=0.002",
+            "value": 0.002
+          }
+        ],
+        "unchanged": []
+      },
+      "training_authorized": false
+    },
+    "execution_started": false,
+    "facts_unchanged": true,
+    "project_id": "proj-09b-a",
+    "replayed": false,
+    "scope": "R6_09B_REJECT_ADVICE",
+    "training_authorized": false
+  },
+  "schema": "r6-09b-web-fixtures-v1",
+  "search_global": {
+    "adoption": "NOT_DETERMINED",
+    "excluded_count": 0,
+    "exclusion_reason_counts": {},
+    "filters": {
+      "deployment": null,
+      "domain": null,
+      "hardware": null,
+      "language": [],
+      "method": null,
+      "model": null,
+      "outcome": null,
+      "query": null,
+      "require_fresh_hardware": false,
+      "template_id": null
+    },
+    "items": [
+      {
+        "attempt": 1,
+        "candidate_parameters": {
+          "learning_rate": 0.002
+        },
+        "facets": {
+          "deployment": "android_offline_q4",
+          "directions": [
+            "zh-my"
+          ],
+          "domain": "medical-translation",
+          "gpu_names": [
+            "NVIDIA V100"
+          ],
+          "hardware_label": "NVIDIA V100",
+          "hardware_tags": [
+            "gpu",
+            "gpu-uuid-0",
+            "gpu_cuda",
+            "nvidia v100"
+          ],
+          "languages": [
+            "my",
+            "zh"
+          ],
+          "methods": [],
+          "models": [
+            "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+            "hy-mt-1p8b"
+          ],
+          "template_id": "tpl-base"
+        },
+        "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "failure": null,
+        "first_event_sequence": 100,
+        "freshness": {
+          "age_seconds": 100.0,
+          "reasons": [],
+          "sampled_at": 1000.0,
+          "stale": false,
+          "state": "FRESH",
+          "ttl_seconds": 3600.0
+        },
+        "hardware_label": "NVIDIA V100",
+        "invalidated": false,
+        "kind": "fact",
+        "metrics_values": {
+          "delta_corpus_chrfpp": 1.5
+        },
+        "negative_reasons": [],
+        "parameters": {
+          "effective": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "learning_rate": 0.002,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "inputs": {
+            "model": {
+              "digest": "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+              "id": "hy-mt-1p8b",
+              "kind": "model",
+              "revision": 2
+            }
+          },
+          "matrix": null,
+          "node": {
+            "direction": "zh-my",
+            "learning_rate": 0.002,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "plan": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "languages": [
+              "zh-my"
+            ],
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "seed": 0
+        },
+        "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+        "plan_id": "plan-pos",
+        "polarity": "POSITIVE",
+        "polarity_kind": "QUALITY_POSITIVE",
+        "policy_skip": false,
+        "project_id": "proj-09b-a",
+        "quality_outcome": null,
+        "quality_status": "POSITIVE",
+        "ref": {
+          "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "kind": "fact",
+          "project_id": "proj-09b-a"
+        },
+        "run_id": "run-pos-1",
+        "settled": true,
+        "source_event_sequences": [
+          100,
+          102
+        ],
+        "status": "SUCCEEDED",
+        "subject_kind": "ATTEMPT",
+        "task_id": "train",
+        "versions": {
+          "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+          "plan_revision_id": "plan-pos",
+          "template_digest": "b1222431c9480c893db36c98755b99bb1580f2e2a5e0278375a825990eb004af",
+          "template_id": "tpl-base",
+          "template_revision": 1
+        }
+      },
+      {
+        "attempt": 1,
+        "candidate_parameters": {
+          "learning_rate": 0.002
+        },
+        "facets": {
+          "deployment": "android_offline_q4",
+          "directions": [
+            "zh-my"
+          ],
+          "domain": "medical-translation",
+          "gpu_names": [
+            "NVIDIA V100"
+          ],
+          "hardware_label": "NVIDIA V100",
+          "hardware_tags": [
+            "gpu",
+            "gpu-uuid-0",
+            "gpu_cuda",
+            "nvidia v100"
+          ],
+          "languages": [
+            "my",
+            "zh"
+          ],
+          "methods": [],
+          "models": [
+            "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+            "hy-mt-1p8b"
+          ],
+          "template_id": "tpl-base"
+        },
+        "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+        "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+        "failure": null,
+        "first_event_sequence": 200,
+        "freshness": {
+          "age_seconds": 100.0,
+          "reasons": [],
+          "sampled_at": 1000.0,
+          "stale": false,
+          "state": "FRESH",
+          "ttl_seconds": 3600.0
+        },
+        "hardware_label": "NVIDIA V100",
+        "invalidated": false,
+        "kind": "fact",
+        "metrics_values": {
+          "delta_corpus_chrfpp": 1.5
+        },
+        "negative_reasons": [],
+        "parameters": {
+          "effective": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "learning_rate": 0.002,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "inputs": {
+            "model": {
+              "digest": "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+              "id": "hy-mt-1p8b",
+              "kind": "model",
+              "revision": 2
+            }
+          },
+          "matrix": null,
+          "node": {
+            "direction": "zh-my",
+            "learning_rate": 0.002,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "plan": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "languages": [
+              "zh-my"
+            ],
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "seed": 0
+        },
+        "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+        "plan_id": "plan-pos",
+        "polarity": "POSITIVE",
+        "polarity_kind": "QUALITY_POSITIVE",
+        "policy_skip": false,
+        "project_id": "proj-09b-a",
+        "quality_outcome": null,
+        "quality_status": "POSITIVE",
+        "ref": {
+          "digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "kind": "fact",
+          "project_id": "proj-09b-a"
+        },
+        "run_id": "run-pos-2",
+        "settled": true,
+        "source_event_sequences": [
+          200,
+          202
+        ],
+        "status": "SUCCEEDED",
+        "subject_kind": "ATTEMPT",
+        "task_id": "train",
+        "versions": {
+          "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+          "plan_revision_id": "plan-pos",
+          "template_digest": "b1222431c9480c893db36c98755b99bb1580f2e2a5e0278375a825990eb004af",
+          "template_id": "tpl-base",
+          "template_revision": 1
+        }
+      },
+      {
+        "attempt": 1,
+        "candidate_parameters": {
+          "learning_rate": 0.05
+        },
+        "facets": {
+          "deployment": "android_offline_q4",
+          "directions": [
+            "zh-my"
+          ],
+          "domain": "medical-translation",
+          "gpu_names": [
+            "NVIDIA V100"
+          ],
+          "hardware_label": "NVIDIA V100",
+          "hardware_tags": [
+            "gpu",
+            "gpu-uuid-0",
+            "gpu_cuda",
+            "nvidia v100"
+          ],
+          "languages": [
+            "my",
+            "zh"
+          ],
+          "methods": [],
+          "models": [
+            "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+            "hy-mt-1p8b"
+          ],
+          "template_id": "tpl-base"
+        },
+        "fact_digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+        "fact_id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+        "failure": null,
+        "first_event_sequence": 300,
+        "freshness": {
+          "age_seconds": 100.0,
+          "reasons": [],
+          "sampled_at": 1000.0,
+          "stale": false,
+          "state": "FRESH",
+          "ttl_seconds": 3600.0
+        },
+        "hardware_label": "NVIDIA V100",
+        "invalidated": false,
+        "kind": "fact",
+        "metrics_values": {
+          "delta_corpus_chrfpp": -1.25
+        },
+        "negative_reasons": [
+          "IMPROVED_FALSE",
+          "OUTCOME:REGRESSED"
+        ],
+        "parameters": {
+          "effective": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "learning_rate": 0.05,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "inputs": {
+            "model": {
+              "digest": "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+              "id": "hy-mt-1p8b",
+              "kind": "model",
+              "revision": 2
+            }
+          },
+          "matrix": null,
+          "node": {
+            "direction": "zh-my",
+            "learning_rate": 0.05,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "plan": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "languages": [
+              "zh-my"
+            ],
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "seed": 0
+        },
+        "plan_digest": "cfdae8bd6c879ef5d52f9b57649d20af7e77ed7e81ef6df677f4b12a62f60ca7",
+        "plan_id": "plan-neg",
+        "polarity": "NEGATIVE",
+        "polarity_kind": "QUALITY_NEGATIVE",
+        "policy_skip": false,
+        "project_id": "proj-09b-a",
+        "quality_outcome": "REGRESSED",
+        "quality_status": "NEGATIVE",
+        "ref": {
+          "digest": "f46051aff5e92c31e26d57d380fea22054ff247901f3e60ab8504c50300fbb3a",
+          "id": "f474db3ff299d781265245cb2b667d46e78251aa9cca31be8c8d14793d67308c",
+          "kind": "fact",
+          "project_id": "proj-09b-a"
+        },
+        "run_id": "run-neg-1",
+        "settled": true,
+        "source_event_sequences": [
+          300,
+          302
+        ],
+        "status": "SUCCEEDED",
+        "subject_kind": "ATTEMPT",
+        "task_id": "train",
+        "versions": {
+          "plan_digest": "cfdae8bd6c879ef5d52f9b57649d20af7e77ed7e81ef6df677f4b12a62f60ca7",
+          "plan_revision_id": "plan-neg",
+          "template_digest": "b1222431c9480c893db36c98755b99bb1580f2e2a5e0278375a825990eb004af",
+          "template_id": "tpl-base",
+          "template_revision": 1
+        }
+      }
+    ],
+    "limit": 50,
+    "matched_total": 3,
+    "next": null,
+    "no_similar_experience": false,
+    "notice": "检索到 3 条匹配事实（项目内范围，跨项目已隔离）。",
+    "offset": 0,
+    "plan_id": null,
+    "project_id": "proj-09b-a",
+    "real_llm": "NOT_RUN",
+    "run_experiences": [],
+    "runnable": false,
+    "scanned_fact_count": 3,
+    "scope": "R6_09B_EXPERIENCE_SEARCH",
+    "scorecards": [],
+    "similar_count": 3,
+    "stale_matched_count": 0,
+    "training_authorized": false,
+    "view_scope": "global"
+  },
+  "search_none": {
+    "adoption": "NOT_DETERMINED",
+    "excluded_count": 3,
+    "exclusion_reason_counts": {
+      "HARDWARE_MISMATCH": 3
+    },
+    "filters": {
+      "deployment": null,
+      "domain": null,
+      "hardware": "NO_SUCH_GPU_999",
+      "language": [],
+      "method": null,
+      "model": null,
+      "outcome": null,
+      "query": null,
+      "require_fresh_hardware": false,
+      "template_id": null
+    },
+    "items": [],
+    "limit": 50,
+    "matched_total": 0,
+    "next": null,
+    "no_similar_experience": true,
+    "notice": "无相似项：当前过滤条件与查看范围内未检索到相似事实，明示无相似项，不编造证据。",
+    "offset": 0,
+    "plan_id": null,
+    "project_id": "proj-09b-a",
+    "real_llm": "NOT_RUN",
+    "run_experiences": [],
+    "runnable": false,
+    "scanned_fact_count": 3,
+    "scope": "R6_09B_EXPERIENCE_SEARCH",
+    "scorecards": [],
+    "similar_count": 0,
+    "stale_matched_count": 0,
+    "training_authorized": false,
+    "view_scope": "global"
+  },
+  "search_plan": {
+    "adoption": "NOT_DETERMINED",
+    "excluded_count": 1,
+    "exclusion_reason_counts": {
+      "OUTSIDE_PLAN_SCOPE": 1
+    },
+    "filters": {
+      "deployment": null,
+      "domain": null,
+      "hardware": null,
+      "language": [],
+      "method": null,
+      "model": null,
+      "outcome": null,
+      "query": null,
+      "require_fresh_hardware": false,
+      "template_id": null
+    },
+    "items": [
+      {
+        "attempt": 1,
+        "candidate_parameters": {
+          "learning_rate": 0.002
+        },
+        "facets": {
+          "deployment": "android_offline_q4",
+          "directions": [
+            "zh-my"
+          ],
+          "domain": "medical-translation",
+          "gpu_names": [
+            "NVIDIA V100"
+          ],
+          "hardware_label": "NVIDIA V100",
+          "hardware_tags": [
+            "gpu",
+            "gpu-uuid-0",
+            "gpu_cuda",
+            "nvidia v100"
+          ],
+          "languages": [
+            "my",
+            "zh"
+          ],
+          "methods": [],
+          "models": [
+            "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+            "hy-mt-1p8b"
+          ],
+          "template_id": "tpl-base"
+        },
+        "fact_digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+        "fact_id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+        "failure": null,
+        "first_event_sequence": 100,
+        "freshness": {
+          "age_seconds": 100.0,
+          "reasons": [],
+          "sampled_at": 1000.0,
+          "stale": false,
+          "state": "FRESH",
+          "ttl_seconds": 3600.0
+        },
+        "hardware_label": "NVIDIA V100",
+        "invalidated": false,
+        "kind": "fact",
+        "metrics_values": {
+          "delta_corpus_chrfpp": 1.5
+        },
+        "negative_reasons": [],
+        "parameters": {
+          "effective": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "learning_rate": 0.002,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "inputs": {
+            "model": {
+              "digest": "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+              "id": "hy-mt-1p8b",
+              "kind": "model",
+              "revision": 2
+            }
+          },
+          "matrix": null,
+          "node": {
+            "direction": "zh-my",
+            "learning_rate": 0.002,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "plan": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "languages": [
+              "zh-my"
+            ],
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "seed": 0
+        },
+        "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+        "plan_id": "plan-pos",
+        "polarity": "POSITIVE",
+        "polarity_kind": "QUALITY_POSITIVE",
+        "policy_skip": false,
+        "project_id": "proj-09b-a",
+        "quality_outcome": null,
+        "quality_status": "POSITIVE",
+        "ref": {
+          "digest": "90ee0575cdd44f71b1057d7dac4c6157121622d088acd226a2116c5fd5788664",
+          "id": "69549b7e3b062edf53f347b2ea75342c42c85483d168633aba0830cb3fbcc0b9",
+          "kind": "fact",
+          "project_id": "proj-09b-a"
+        },
+        "run_id": "run-pos-1",
+        "settled": true,
+        "source_event_sequences": [
+          100,
+          102
+        ],
+        "status": "SUCCEEDED",
+        "subject_kind": "ATTEMPT",
+        "task_id": "train",
+        "versions": {
+          "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+          "plan_revision_id": "plan-pos",
+          "template_digest": "b1222431c9480c893db36c98755b99bb1580f2e2a5e0278375a825990eb004af",
+          "template_id": "tpl-base",
+          "template_revision": 1
+        }
+      },
+      {
+        "attempt": 1,
+        "candidate_parameters": {
+          "learning_rate": 0.002
+        },
+        "facets": {
+          "deployment": "android_offline_q4",
+          "directions": [
+            "zh-my"
+          ],
+          "domain": "medical-translation",
+          "gpu_names": [
+            "NVIDIA V100"
+          ],
+          "hardware_label": "NVIDIA V100",
+          "hardware_tags": [
+            "gpu",
+            "gpu-uuid-0",
+            "gpu_cuda",
+            "nvidia v100"
+          ],
+          "languages": [
+            "my",
+            "zh"
+          ],
+          "methods": [],
+          "models": [
+            "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+            "hy-mt-1p8b"
+          ],
+          "template_id": "tpl-base"
+        },
+        "fact_digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+        "fact_id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+        "failure": null,
+        "first_event_sequence": 200,
+        "freshness": {
+          "age_seconds": 100.0,
+          "reasons": [],
+          "sampled_at": 1000.0,
+          "stale": false,
+          "state": "FRESH",
+          "ttl_seconds": 3600.0
+        },
+        "hardware_label": "NVIDIA V100",
+        "invalidated": false,
+        "kind": "fact",
+        "metrics_values": {
+          "delta_corpus_chrfpp": 1.5
+        },
+        "negative_reasons": [],
+        "parameters": {
+          "effective": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "learning_rate": 0.002,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "inputs": {
+            "model": {
+              "digest": "404af01f2e8bd2656baae4f64c229db770d6b80a0687d84ff479d7c37f5a8ea7",
+              "id": "hy-mt-1p8b",
+              "kind": "model",
+              "revision": 2
+            }
+          },
+          "matrix": null,
+          "node": {
+            "direction": "zh-my",
+            "learning_rate": 0.002,
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "plan": {
+            "deployment": "android_offline_q4",
+            "domain": "medical-translation",
+            "languages": [
+              "zh-my"
+            ],
+            "model_id": "hy-mt-1p8b",
+            "seed": 0
+          },
+          "seed": 0
+        },
+        "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+        "plan_id": "plan-pos",
+        "polarity": "POSITIVE",
+        "polarity_kind": "QUALITY_POSITIVE",
+        "policy_skip": false,
+        "project_id": "proj-09b-a",
+        "quality_outcome": null,
+        "quality_status": "POSITIVE",
+        "ref": {
+          "digest": "f81856344ff2916bc356a134e69d0cc97304eff1e93ffd9c1887117391b65d48",
+          "id": "8e31afb9e3b6e2ad24c1be69e033fcb8d420059dde2a91c537cfa0b12f03afb8",
+          "kind": "fact",
+          "project_id": "proj-09b-a"
+        },
+        "run_id": "run-pos-2",
+        "settled": true,
+        "source_event_sequences": [
+          200,
+          202
+        ],
+        "status": "SUCCEEDED",
+        "subject_kind": "ATTEMPT",
+        "task_id": "train",
+        "versions": {
+          "plan_digest": "9756354fb2537c53f9f93ad874a34e9cd9dae420b3f4894f5454805baf2b1c4a",
+          "plan_revision_id": "plan-pos",
+          "template_digest": "b1222431c9480c893db36c98755b99bb1580f2e2a5e0278375a825990eb004af",
+          "template_id": "tpl-base",
+          "template_revision": 1
+        }
+      }
+    ],
+    "limit": 50,
+    "matched_total": 2,
+    "next": null,
+    "no_similar_experience": false,
+    "notice": "检索到 2 条匹配事实（项目内范围，跨项目已隔离）。",
+    "offset": 0,
+    "plan_id": "plan-pos",
+    "project_id": "proj-09b-a",
+    "real_llm": "NOT_RUN",
+    "run_experiences": [],
+    "runnable": false,
+    "scanned_fact_count": 3,
+    "scope": "R6_09B_EXPERIENCE_SEARCH",
+    "scorecards": [],
+    "similar_count": 2,
+    "stale_matched_count": 0,
+    "training_authorized": false,
+    "view_scope": "plan"
+  }
+}

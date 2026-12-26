@@ -483,10 +483,13 @@ export type TemplateDesignerPanelProps = {
   objectiveRef?: EntityRef | null;
   hashRoute?: string | null;
   requestKeyFactory?: () => string;
+  /** Optional R6 09B bridge: open an existing template ChatStore session on mount/change. */
+  initialSessionId?: string;
 };
 
 export function TemplateDesignerPanel({
   project, projectId, client, initialTab, tab, onTabChange, objectiveRef, hashRoute, requestKeyFactory,
+  initialSessionId,
 }: TemplateDesignerPanelProps) {
   const effectiveProject = project !== undefined ? project : (projectId ?? null);
   const resolvedInitialTab = tab ?? initialTab ?? parseDesignerTabFromRoute(hashRoute) ?? "template";
@@ -522,9 +525,19 @@ export function TemplateDesignerPanel({
   );
 
   const initialTabRef = useRef(resolvedInitialTab);
+  const initialSessionRef = useRef(initialSessionId);
   useEffect(() => {
     dispatch({type: "reset/project", project: effectiveProject, epoch: stateRef.current.epoch + 1, initialTab: initialTabRef.current});
-    void controller.refresh();
+    // Single sequential startup: when initialSessionId is provided, open that session with
+    // force=true first, then refresh lists (refresh's non-force loadChat sees dirty=false and
+    // re-loads the same session). Without initialSessionId behavior is identical to 05B.
+    void (async () => {
+      const sid = initialSessionRef.current;
+      if (sid && sid.trim() && effectiveProject) {
+        await controller.setSessionId("template", sid.trim(), {force: true});
+      }
+      await controller.refresh();
+    })();
     return () => controller.dispose();
   }, [effectiveProject, controller, dispatch]);
 
@@ -535,6 +548,16 @@ export function TemplateDesignerPanel({
     }
     prevControlledTab.current = tab;
   }, [tab, controller, state.activeTab]);
+
+  // R6 09B bridge (additive, optional): subsequent initialSessionId changes after mount.
+  const prevSessionPropRef = useRef(initialSessionId);
+  useEffect(() => {
+    if (prevSessionPropRef.current === initialSessionId) return;
+    prevSessionPropRef.current = initialSessionId;
+    if (initialSessionId && initialSessionId.trim() && effectiveProject) {
+      void controller.setSessionId("template", initialSessionId.trim(), {force: true});
+    }
+  }, [initialSessionId, effectiveProject, controller]);
 
   return (
     <TemplateDesignerView

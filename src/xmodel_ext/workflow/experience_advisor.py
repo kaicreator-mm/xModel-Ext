@@ -1,0 +1,1381 @@
+"""R6 09B service, append-only rejection ledger and mountable FastAPI router.
+
+Consumes 09A Fact/RunExperience read-only interfaces, 08A persisted Scorecards/Decision
+(read-only verified), 01D ChatStore (non-executing drafts/messages) and 05A/05B template
+validation & revision stores. Does not modify `service.py`, `api/__init__.py`, `state.py`,
+`App.tsx` or `api.ts`; integrator mounts `create_experience_advisor_router(...)` on the
+FastAPI app and optionally uses `get_experience_advisor_service(app_service)`.
+
+Real external LLM, paid APIs and GPU are NEVER called (`real_llm="NOT_RUN"`). An optional
+caller-injected local `narrative_provider` only supplies auxiliary prose; its output is
+redacted, never changes numeric suggestions/refs and never grants authority.
+"""
+from __future__ import annotations
+
+from contextlib import closing, contextmanager
+from pathlib import Path
+import math
+import re
+import sqlite3
+import threading
+import time
+from typing import Any, Callable
+
+from ..contracts import canonical, digest, loads
+from ..contracts.advisor_r6 import (
+    ADVICE_STATES, MIN_DISTINCT_RUNS_DEFAULT, R6_ADVICE_SCOPE, R6_ADVICE_VERSION,
+    advise_from_objective_facts, build_advice_chat_content, build_template_draft_from_run,
+    diff_advice, normalize_advisor_filters, normalize_objective, redact_text_secrets_and_paths,
+    retrieve_facts, sanitize_chat_session_id, session_for_template_entity, verify_advice_digest,
+)
+from ..contracts.legacy import ContractError
+from ..contracts.recipe import FieldError
+from ..contracts.template_graph import validate_template
+from .state import StateConflict
+
+ADVISOR_LEDGER_DDL = """
+CREATE TABLE IF NOT EXISTS advisor_decisions (
+ project_id TEXT NOT NULL, decision_id TEXT NOT NULL, request_key TEXT NOT NULL,
+ request_digest TEXT NOT NULL, decision TEXT NOT NULL, scope_digest TEXT NOT NULL,
+ suggestion_key TEXT, suggestion_id TEXT, suppressed_keys_json TEXT NOT NULL,
+ suppressed_ids_json TEXT NOT NULL, advice_digest TEXT NOT NULL, reason TEXT NOT NULL,
+ record_digest TEXT NOT NULL, created_at REAL NOT NULL, response_json TEXT NOT NULL,
+ PRIMARY KEY(project_id, decision_id), UNIQUE(project_id, request_key)
+);
+CREATE INDEX IF NOT EXISTS advisor_decisions_project_time
+ ON advisor_decisions(project_id, created_at DESC, decision_id DESC);
+CREATE TRIGGER IF NOT EXISTS advisor_decisions_no_update BEFORE UPDATE ON advisor_decisions
+BEGIN SELECT RAISE(ABORT, 'advisor decisions are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS advisor_decisions_no_delete BEFORE DELETE ON advisor_decisions
+BEGIN SELECT RAISE(ABORT, 'advisor decisions are immutable'); END;
+CREATE TABLE IF NOT EXISTS advice_snapshots (
+ project_id TEXT NOT NULL, advice_digest TEXT NOT NULL, advice_json TEXT NOT NULL,
+ issued_at REAL NOT NULL, PRIMARY KEY(project_id, advice_digest)
+);
+CREATE TRIGGER IF NOT EXISTS advice_snapshots_no_update BEFORE UPDATE ON advice_snapshots
+BEGIN SELECT RAISE(ABORT, 'advice snapshots are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS advice_snapshots_no_delete BEFORE DELETE ON advice_snapshots
+BEGIN SELECT RAISE(ABORT, 'advice snapshots are immutable'); END;
+"""
+
+_CHAT_ID_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
+
+
+class ExperienceAdvisorError(Exception):
+    def __init__(self, status_code: int, code: str, message: str, details: dict | None = None):
+        self.status_code = int(status_code)
+        self.code = str(code)
+        self.details = dict(details or {})
+        super().__init__(message)
+
+
+def _default_llm_descriptor():
+    return {
+        "mode": "DETERMINISTIC_OFFLINE", "real_llm": "NOT_RUN", "llm_called": False,
+        "external_llm_called": False, "paid_api_called": False,
+        "provider_label": "deterministic-offline-rules",
+    }
+
+
+class ExperienceAdvisorService:
+    """Project-isolated retrieval/advice/rejection/template-draft service.
+
+    All SQLite reads of 05C (`plan-authority.sqlite3`) and 08A
+    (`independent-evaluations.sqlite3`) use `mode=ro` short-lived connections.
+    The sidecar `experience-advisor.sqlite3` holds ONLY append-only user rejection
+    decisions (never 09A facts, never weights/corpus, never run authority).
+    """
+
+    def __init__(self, app_service=None, *, store=None, root=None, chat_store=None,
+                 clock: Callable[[], float] | None = None,
+                 min_distinct_runs: int = MIN_DISTINCT_RUNS_DEFAULT,
+                 default_ttl_seconds: float = 60.0,
+                 narrative_provider: Callable[[dict], Any] | None = None,
+                 provider_label: str | None = None):
+        if app_service is None and (store is None or root is None):
+            raise ValueError("ExperienceAdvisorService requires app_service or (store, root)")
+        self.app_service = app_service
+        self.store = store if store is not None else app_service.store
+        self.root = Path(root if root is not None else app_service.root)
+        self.db_path = self.root / "experience-advisor.sqlite3"
+        self._chat_store = chat_store
+        self._clock = clock if callable(clock) else time.time
+        if type(min_distinct_runs) is not int or min_distinct_runs < 1:
+            raise ValueError("min_distinct_runs must be int >= 1")
+        self.min_distinct_runs = min_distinct_runs
+        if not (type(default_ttl_seconds) in (int, float) and default_ttl_seconds > 0):
+            raise ValueError("default_ttl_seconds must be > 0")
+        self.default_ttl_seconds = float(default_ttl_seconds)
+        if narrative_provider is not None and not callable(narrative_provider):
+            raise ValueError("narrative_provider must be callable or None")
+        self.narrative_provider = narrative_provider
+        self.provider_label = provider_label
+        self._lock = threading.RLock()
+        self._closed = False
+
+    def close(self):
+        # Short-lived connections are closed on every call; nothing persistent to release.
+        self._closed = True
+
+    # ------------------------------------------------------------------
+    # Scoping & DB helpers
+    # ------------------------------------------------------------------
+
+    def _authorize_project(self, project_id):
+        if not isinstance(project_id, str) or not project_id.strip() or len(project_id) > 128 \
+                or "/" in project_id or "\\" in project_id or project_id != project_id.strip():
+            raise ExperienceAdvisorError(400, "INVALID_PROJECT_ID", "invalid project id")
+        try:
+            return self.store.project(project_id)
+        except KeyError as exc:
+            raise ExperienceAdvisorError(404, "PROJECT_NOT_FOUND", "project not found") from exc
+
+    def _authorize(self, project_id):
+        self._authorize_project(project_id)
+
+    @contextmanager
+    def _db(self, *, write=False):
+        self.root.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(self.db_path, timeout=15, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout=15000")
+        try:
+            if write:
+                conn.execute("BEGIN IMMEDIATE")
+            yield conn
+            if write:
+                conn.commit()
+        except BaseException:
+            if write:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+            raise
+        finally:
+            conn.close()
+
+    def _ensure_db(self):
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.db_path, timeout=15)) as conn:
+            conn.executescript(ADVISOR_LEDGER_DDL)
+
+    def _chat(self):
+        if self._chat_store is not None:
+            return self._chat_store
+        if self.app_service is not None:
+            self._chat_store = self.app_service._chat_store()
+            return self._chat_store
+        from .extension_sdk import ChatStore
+        cs = self.__dict__.get("_owned_chat_store")
+        if cs is None:
+            cs = ChatStore(self.root / "chat.sqlite3")
+            self.__dict__["_owned_chat_store"] = cs
+        return cs
+
+    def _plan_records_readonly(self, project_id):
+        pa = self.root / "plan-authority.sqlite3"
+        if not pa.is_file():
+            return []
+        out = []
+        try:
+            with closing(sqlite3.connect(pa.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as conn:
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute(
+                    "SELECT plan_digest, plan_id, revision, body_json, storage_digest "
+                    "FROM plan_records WHERE project_id=? ORDER BY created_at DESC, plan_digest DESC",
+                    (project_id,),
+                ).fetchall()
+        except sqlite3.OperationalError:
+            return []
+        for r in rows:
+            try:
+                body = loads(r["body_json"])
+            except Exception:
+                continue
+            if not isinstance(body, dict) or digest(body) != r["storage_digest"]:
+                continue
+            if body.get("project_id") not in (None, project_id):
+                continue
+            out.append({"plan_digest": r["plan_digest"], "plan_id": r["plan_id"],
+                        "revision": r["revision"], "body": body})
+        return out
+
+    def _dag_runs_readonly(self, project_id):
+        out = {}
+        with self.store._db() as db:
+            rows = db.execute(
+                "SELECT run_id, project_id, plan_digest, plan_id, graph_digest, graph_json, "
+                "options_json, execution_mode FROM dag_runs WHERE project_id=?",
+                (project_id,),
+            ).fetchall()
+            for r in rows:
+                try:
+                    g = loads(r["graph_json"])
+                    opts = loads(r["options_json"] or "{}")
+                except Exception:
+                    continue
+                out[r["run_id"]] = {
+                    "run_id": r["run_id"], "project_id": r["project_id"],
+                    "plan_digest": r["plan_digest"], "plan_id": r["plan_id"],
+                    "graph_digest": r["graph_digest"], "graph": g if isinstance(g, dict) else {},
+                    "options": opts if isinstance(opts, dict) else {},
+                    "execution_mode": r["execution_mode"],
+                }
+        return out
+
+    def _default_objective_record(self, project_id):
+        try:
+            return self.store.objective(project_id, "default").to_dict()
+        except KeyError:
+            if self.app_service is not None:
+                try:
+                    return self.app_service.objective(project_id, "default")
+                except Exception:
+                    pass
+            proj = self.store.project(project_id)
+            return {"project_id": project_id, "kind": "objective", "id": "default", "revision": 0,
+                    "digest": None, "objective": {"languages": [], "domain": proj.get("domain", ""),
+                                                  "deployment": "", "quality_priorities": [],
+                                                  "comparator": None}}
+
+    def _resolve_objective(self, project_id, objective=None, objective_id="default"):
+        if objective is None:
+            if objective_id != "default":
+                try:
+                    objective = self.store.objective(project_id, objective_id).to_dict()
+                except KeyError as exc:
+                    raise ExperienceAdvisorError(404, "OBJECTIVE_NOT_FOUND", "objective not found") from exc
+            else:
+                objective = self._default_objective_record(project_id)
+        return normalize_objective(objective, project_id=project_id)
+
+    def _plan_lookup(self, project_id):
+        plans = self._plan_records_readonly(project_id)
+        dags = self._dag_runs_readonly(project_id)
+        by_digest, by_plan_id = {}, {}
+        for p in plans:
+            by_digest[p["plan_digest"]] = p
+            by_plan_id.setdefault(p["plan_id"], []).append(p)
+        for d in dags.values():
+            by_plan_id.setdefault(d["plan_id"], [])
+            if d["plan_digest"] not in by_digest:
+                # Minimal synthetic plan descriptor from dag_runs (plan_id/digest verified from DB).
+                by_digest[d["plan_digest"]] = {
+                    "plan_digest": d["plan_digest"], "plan_id": d["plan_id"],
+                    "revision": None, "body": {"project_id": project_id, "plan_id": d["plan_id"],
+                                               "plan_digest": d["plan_digest"]},
+                    "from_dag_only": True,
+                }
+        # Map dag plan_digest -> dag plan_id for cross lookup.
+        dag_dig_to_pid = {}
+        for d in dags.values():
+            dag_dig_to_pid.setdefault(d["plan_digest"], d["plan_id"])
+            pid_key = d["plan_id"]
+            # Ensure plan_digest entries for this plan_id exist for scope resolution.
+            existing_digs = {x["plan_digest"] for x in by_plan_id.get(pid_key, [])}
+            if d["plan_digest"] not in existing_digs:
+                by_plan_id[pid_key].append(by_digest[d["plan_digest"]])
+        return {"by_digest": by_digest, "by_plan_id": by_plan_id,
+                "dag_by_run": dags, "dag_dig_to_pid": dag_dig_to_pid, "plans": plans}
+
+    def _resolve_plan_scope(self, project_id, *, scope, plan_id, plan_index=None):
+        if scope not in ("global", "plan"):
+            raise ExperienceAdvisorError(400, "INVALID_VIEW_SCOPE", "scope must be global or plan")
+        if scope == "global":
+            return None, None
+        if not isinstance(plan_id, str) or not plan_id.strip():
+            raise ExperienceAdvisorError(400, "PLAN_SCOPE_REQUIRED", "plan scope requires plan_id")
+        pi = plan_index or self._plan_lookup(project_id)
+        pid = plan_id.strip()
+        entries = pi["by_plan_id"].get(pid)
+        canonical_pid = pid
+        if not entries and re.fullmatch(r"[0-9a-f]{64}", pid) and pid in pi["by_digest"]:
+            rec = pi["by_digest"][pid]
+            canonical_pid = rec["plan_id"]
+            entries = pi["by_plan_id"].get(canonical_pid) or [rec]
+        if not entries:
+            raise ExperienceAdvisorError(404, "PLAN_NOT_FOUND", "plan not found in project")
+        digests = sorted({e["plan_digest"] for e in entries if e.get("plan_digest")})
+        if not digests:
+            raise ExperienceAdvisorError(404, "PLAN_NOT_FOUND", "plan not found in project")
+        return canonical_pid, digests
+
+    @staticmethod
+    def _collect_ref_fields(obj, keys, out):
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                if k in keys and isinstance(v, str) and v.strip():
+                    out.add(v.strip())
+                elif isinstance(v, (dict, list)):
+                    ExperienceAdvisorService._collect_ref_fields(v, keys, out)
+        elif isinstance(obj, list):
+            for x in obj[:32]:
+                ExperienceAdvisorService._collect_ref_fields(x, keys, out)
+
+    def _build_run_contexts(self, project_id, plan_index=None, default_obj_record=None):
+        pi = plan_index or self._plan_lookup(project_id)
+        dobj = default_obj_record if default_obj_record is not None else self._default_objective_record(project_id)
+        dobj_inner = dobj.get("objective") if isinstance(dobj.get("objective"), dict) else dobj
+        rcs = {}
+
+        def ctx_for(run_id, dag_info, plan_rec):
+            key = (dag_info or {}).get("plan_digest") or (plan_rec or {}).get("plan_digest")
+            pbody = (plan_rec or {}).get("body") if isinstance((plan_rec or {}).get("body"), dict) else {}
+            bindings = pbody.get("bindings") if isinstance(pbody.get("bindings"), dict) else {}
+            params = pbody.get("parameters") if isinstance(pbody.get("parameters"), dict) else {}
+            ob = bindings.get("objective_value") if isinstance(bindings.get("objective_value"), dict) else None
+            if ob is None and isinstance(bindings.get("objective"), dict) and "domain" in bindings["objective"]:
+                ob = bindings["objective"]
+            ob_src = ob or dobj_inner
+
+            models = set()
+            for bk, bv in bindings.items():
+                if "model" in str(bk).lower():
+                    self._collect_ref_fields(bv, ("id", "model_id", "digest", "artifact_digest", "name"), models)
+                    if isinstance(bv, str):
+                        models.add(bv)
+            g = (dag_info or {}).get("graph") if isinstance((dag_info or {}).get("graph"), dict) else {}
+            for node in g.get("nodes") or []:
+                if isinstance(node, dict):
+                    ins = node.get("inputs")
+                    if isinstance(ins, dict):
+                        for iv in ins.values():
+                            if isinstance(iv, dict) and iv.get("kind") == "model" and isinstance(iv.get("id"), str):
+                                models.add(iv["id"])
+
+            langs_raw = params.get("languages") if isinstance(params.get("languages"), list) else (
+                ob_src.get("languages") if isinstance(ob_src.get("languages"), list) else [])
+            dirs_raw = params.get("directions") if isinstance(params.get("directions"), list) else (
+                bindings.get("view_directions") if isinstance(bindings.get("view_directions"), list) else
+                (ob_src.get("directions") if isinstance(ob_src.get("directions"), list) else []))
+
+            hw = []
+            snap_b = bindings.get("snapshot")
+            if isinstance(snap_b, dict) and isinstance(snap_b.get("gpu"), dict):
+                for d in snap_b["gpu"].get("devices") or []:
+                    if isinstance(d, dict) and isinstance(d.get("name"), str):
+                        hw.append(d["name"])
+
+            plan_pid = (plan_rec or {}).get("plan_id") or (dag_info or {}).get("plan_id")
+            plan_dg = key
+            rrefs = []
+            if isinstance(plan_pid, str) and type((plan_rec or {}).get("revision")) is int and (
+                    plan_rec or {}).get("plan_digest"):
+                rrefs.append({"project_id": project_id, "kind": "plan", "id": plan_pid,
+                              "revision": plan_rec["revision"], "digest": plan_rec["plan_digest"]})
+            env_ref = bindings.get("environment")
+            if isinstance(env_ref, dict):
+                rrefs.append(env_ref)
+            obj_ref = bindings.get("objective")
+            if isinstance(obj_ref, dict) and obj_ref.get("kind") == "objective" and obj_ref.get("digest"):
+                rrefs.append(obj_ref)
+            elif dobj.get("digest") and dobj.get("revision", 0) and dobj["revision"] >= 1:
+                rrefs.append({"project_id": project_id, "kind": "objective", "id": dobj.get("id", "default"),
+                              "revision": dobj["revision"], "digest": dobj["digest"]})
+            tbind = bindings.get("template")
+            if isinstance(tbind, dict) and tbind.get("digest") and type(tbind.get("revision")) is int:
+                rrefs.append(tbind)
+            if (dag_info or {}).get("options", {}).get("environment"):
+                rrefs.append(dag_info["options"]["environment"])
+
+            rcs[run_id] = {
+                "plan_id": plan_pid, "plan_digest": plan_dg,
+                "models": sorted(models), "languages": langs_raw, "directions": dirs_raw,
+                "domain": params.get("domain") if isinstance(params.get("domain"), str) else (
+                    ob_src.get("domain") if isinstance(ob_src.get("domain"), str) else dobj_inner.get("domain", "")),
+                "deployment": params.get("deployment") if isinstance(params.get("deployment"), str) else (
+                    ob_src.get("deployment") if isinstance(ob_src.get("deployment"), str) else ""),
+                "objective_languages": ob_src.get("languages") if isinstance(ob_src.get("languages"), list) else [],
+                "objective_domain": ob_src.get("domain") if isinstance(ob_src.get("domain"), str) else "",
+                "objective_deployment": ob_src.get("deployment") if isinstance(ob_src.get("deployment"), str) else "",
+                "hardware": hw,
+                "template_id": g.get("template_id") or (tbind.get("id") if isinstance(tbind, dict) else None),
+                "revision_refs": rrefs,
+            }
+
+        # Populate for every DAG run in project and map to best plan_record.
+        for run_id, dinfo in pi["dag_by_run"].items():
+            prec = pi["by_digest"].get(dinfo["plan_digest"])
+            if prec is None:
+                cand = pi["by_plan_id"].get(dinfo["plan_id"]) or []
+                prec = cand[0] if cand else None
+            ctx_for(run_id, dinfo, prec)
+        for prec in pi["plans"]:
+            pid_key = prec["plan_id"]
+            # Associate facts by plan_digest even if dag_runs map lacked entry.
+            for run_id, dinfo in pi["dag_by_run"].items():
+                if dinfo["plan_digest"] == prec["plan_digest"] and run_id not in rcs:
+                    ctx_for(run_id, dinfo, prec)
+        return rcs, pi
+
+    def _evaluations_readonly(self, project_id):
+        ie = self.root / "independent-evaluations.sqlite3"
+        if not ie.is_file():
+            return []
+        out = []
+        try:
+            with closing(sqlite3.connect(ie.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as conn:
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute(
+                    "SELECT result_json FROM independent_eval_runs WHERE project_id=? "
+                    "ORDER BY created_at DESC, evaluation_id DESC LIMIT 50",
+                    (project_id,),
+                ).fetchall()
+        except sqlite3.OperationalError:
+            return []
+        for r in rows:
+            try:
+                b = loads(r["result_json"])
+            except Exception:
+                continue
+            if not isinstance(b, dict) or b.get("project_id") not in (None, project_id):
+                continue
+            b["project_id"] = project_id
+            out.append(b)
+        return out
+
+    # ------------------------------------------------------------------
+    # Capabilities & search
+    # ------------------------------------------------------------------
+
+    def capabilities(self, project_id=None):
+        if project_id is not None:
+            self._authorize_project(project_id)
+        return {
+            "scope": "R6_09B_EXPERIENCE_ADVISOR_SERVICE", "advice_scope": R6_ADVICE_SCOPE,
+            "advice_version": R6_ADVICE_VERSION, "project_id": project_id,
+            "min_distinct_runs": self.min_distinct_runs, "single_observation_promotes": False,
+            "filter_fields": ["model", "language", "domain", "hardware", "deployment"],
+            "filter_aliases": {"model": "model/model_id", "language": "language/languages/direction",
+                               "domain": "domain", "hardware": "hardware/GPU name/resource_kind",
+                               "deployment": "deployment", "q": "query (free text)"},
+            "states": list(ADVICE_STATES), "view_scopes": ["plan", "global"],
+            "promotion_rule": "至少 2 个不同 run_id 的新鲜硬件正向质量 Fact 支持同一取值，且无同取值负向反例、无用户拒绝、未被严格语义门禁拦截；单次观察仅列 hypotheses，不直升推荐。",
+            "rejection_policy": {
+                "append_only": True, "persisted_table": "advisor_decisions (experience-advisor.sqlite3)",
+                "confirmation_required": True, "scope": "project_id + objective core (languages/directions/domain/deployment)",
+                "specific_value_scoped": True, "facts_mutated": False,
+            },
+            "chat_policy": {
+                "store": "01D ChatStore (project chat.sqlite3)", "non_executing": True,
+                "citations": ["positive_examples", "counterexamples", "fact_id/fact_digest in text"],
+                "refs_contract": "RevisionRef-compatible subset (project, kind, id, revision, digest)",
+            },
+            "template_extraction_policy": {
+                "input": "run (06A DAG run) -> draft (TemplateRevision dict + ChatStore proposal)",
+                "removes": ["absolute_paths", "secret keys and inline tokens", "runtime state",
+                            "script/command fields", "sample bodies", "auto-promote/authority flags"],
+                "validation": "05A validate_template + 05B TemplateRevision",
+                "template_store": "05B RevisionStore via service.template_save (optional explicit save)",
+            },
+            "boundaries": {
+                "real_llm": "NOT_RUN", "real_external_llm": "NOT_RUN", "paid_api": "NOT_RUN",
+                "real_gpu": "NOT_RUN", "external_network_calls": False,
+                "default_mode": "DETERMINISTIC_OFFLINE",
+                "narrative_provider_configured": self.narrative_provider is not None,
+                "narrative_provider_label": self.provider_label,
+            },
+            "runnable": False, "training_authorized": False, "autostart": False,
+            "adoption": "NOT_DETERMINED",
+        }
+
+    def search(self, project_id, *, scope="global", plan_id=None, filters=None, limit=50,
+               cursor=None, now=None, include_evaluations=True):
+        self._authorize_project(project_id)
+        if type(limit) is not int or not (1 <= limit <= 200):
+            raise ExperienceAdvisorError(400, "INVALID_LIMIT", "limit must be int in [1, 200]")
+        offset = 0
+        if cursor not in (None, ""):
+            if not isinstance(cursor, str) or not cursor.isdigit():
+                raise ExperienceAdvisorError(400, "INVALID_CURSOR", "cursor must be an offset integer string")
+            offset = int(cursor)
+            if offset > 1_000_000:
+                raise ExperienceAdvisorError(400, "INVALID_CURSOR", "cursor out of range")
+        nf = normalize_advisor_filters(filters)
+        dobj = self._default_objective_record(project_id)
+        rcs, pi = self._build_run_contexts(project_id)
+        canonical_pid, plan_digests = self._resolve_plan_scope(project_id, scope=scope, plan_id=plan_id,
+                                                               plan_index=pi)
+        facts = self.store.experience_facts(project_id)
+        eff_now = self._clock() if now is None else now
+        retr = retrieve_facts(
+            dobj, facts, project_id=project_id, filters=nf, scope=scope,
+            plan_id=canonical_pid, plan_digests=plan_digests, run_contexts=rcs, now=eff_now,
+            default_ttl_seconds=self.default_ttl_seconds,
+        )
+        all_items = retr["items"]
+        # Enrich fact items with their linked 09A RunExperience identity.
+        exps = self.store.run_experiences(project_id, limit=1000)
+        exp_by_run = {}
+        for e in exps:
+            exp_by_run.setdefault(e["run_id"], e)
+        enriched = []
+        for it in all_items:
+            d = dict(it)
+            e = exp_by_run.get(it["run_id"])
+            if e is not None:
+                d["experience_id"] = e["experience_id"]
+                d["experience_digest"] = e["experience_digest"]
+                d["run_outcome"] = e.get("outcome")
+                d["run_status"] = e.get("status")
+            enriched.append(d)
+
+        page = enriched[offset:offset + limit]
+        more = (offset + limit) < len(enriched)
+        nxt = str(offset + limit) if more else None
+        matched_run_ids = {i["run_id"] for i in all_items}
+
+        # Related RunExperience summaries for the matched run set (plan/filters consistent).
+        run_exps_out = []
+        for e in sorted(exps, key=lambda x: (-(x.get("recorded_at") or 0), x["experience_id"])):
+            if e["run_id"] not in matched_run_ids:
+                continue
+            if len(run_exps_out) >= 200:
+                break
+            run_exps_out.append({
+                "kind": "run_experience", "experience_id": e["experience_id"],
+                "experience_digest": e["experience_digest"], "project_id": project_id,
+                "run_id": e["run_id"], "plan_digest": e.get("plan_digest"),
+                "status": e.get("status"), "outcome": e.get("outcome"),
+                "quality_status": (e.get("metrics") or {}).get("quality_status"),
+                "has_negative_result": (e.get("metrics") or {}).get("has_negative_result"),
+                "negative_result_count": len((e.get("metrics") or {}).get("negative_results") or []),
+                "fact_count": len(e.get("fact_ids") or []), "recorded_at": e.get("recorded_at"),
+            })
+
+        # Related verified 08A Scorecards/Decision summaries (project-scoped, model filter only).
+        scorecards_out = []
+        if include_evaluations:
+            from ..contracts.advisor_r6 import _verify_and_normalize_evaluations
+            evs = _verify_and_normalize_evaluations(self._evaluations_readonly(project_id), project_id)
+            for en in evs:
+                if nf.get("model") and en["model_hay"] and not any(
+                        nf["model"].lower() in h for h in en["model_hay"]):
+                    continue
+                if len(scorecards_out) >= 50:
+                    break
+                scorecards_out.append({
+                    "kind": "scorecard_decision", "evaluation_id": en["evaluation_id"],
+                    "decision_digest": en["decision_digest"], "outcome": en["outcome"],
+                    "decision": en["decision_action"], "comparable": en["comparable"],
+                    "adoption": "NOT_DETERMINED", "polarity": en["polarity"],
+                    "scorecards": [{
+                        "scorecard_digest": sc["scorecard_digest"],
+                        "model_digest": sc.get("model_digest"), "label": sc.get("label"),
+                        "status": sc.get("status"),
+                    } for sc in en["scorecards"][:16]],
+                })
+
+        notice = retr["notice"]
+        return {
+            "scope": "R6_09B_EXPERIENCE_SEARCH", "project_id": project_id,
+            "view_scope": scope, "plan_id": canonical_pid, "filters": nf,
+            "items": page, "next": nxt, "limit": limit, "offset": offset,
+            "matched_total": len(enriched), "similar_count": len(enriched),
+            "no_similar_experience": len(enriched) == 0, "notice": notice,
+            "scanned_fact_count": retr["scanned_fact_count"],
+            "in_scope_fact_count": retr["in_scope_fact_count"],
+            "excluded_count": retr["excluded_count"],
+            "exclusion_reason_counts": retr["exclusion_reason_counts"],
+            "stale_matched_count": retr["stale_matched_count"],
+            "run_experiences": run_exps_out, "scorecards": scorecards_out,
+            "real_llm": "NOT_RUN", "runnable": False, "training_authorized": False,
+            "adoption": "NOT_DETERMINED",
+        }
+
+    # ------------------------------------------------------------------
+    # Advice computation and ChatStore persistence
+    # ------------------------------------------------------------------
+
+    def _compute_advice(self, project_id, *, objective=None, objective_id="default", filters=None,
+                        scope="global", plan_id=None, include_evaluations=True, now=None,
+                        require_semantic_complete=False, baseline_parameters=None,
+                        current_parameters=None, llm_descriptor=None, rejections_override=None):
+        self._authorize_project(project_id)
+        obj_norm = self._resolve_objective(project_id, objective, objective_id)
+        pi = self._plan_lookup(project_id)
+        canonical_pid, plan_digests = self._resolve_plan_scope(project_id, scope=scope, plan_id=plan_id,
+                                                               plan_index=pi)
+        facts = self.store.experience_facts(project_id)
+        run_experiences = self.store.run_experiences(project_id, limit=1000)
+        rcs, _ = self._build_run_contexts(project_id, plan_index=pi)
+        evals = self._evaluations_readonly(project_id) if include_evaluations else []
+        rejs = rejections_override if rejections_override is not None else self._rejections_readonly(project_id)
+        eff_now = self._clock() if now is None else now
+        if eff_now is not None and not (type(eff_now) in (int, float) and math.isfinite(eff_now)):
+            raise ExperienceAdvisorError(400, "INVALID_NOW", "now must be a finite timestamp")
+        advice = advise_from_objective_facts(
+            obj_norm, facts, project_id=project_id, filters=filters, scope=scope,
+            plan_id=canonical_pid if scope == "plan" else None, plan_digests=plan_digests,
+            run_experiences=run_experiences, evaluations=evals, rejections=rejs,
+            run_contexts=rcs, baseline_parameters=baseline_parameters,
+            current_parameters=current_parameters, now=eff_now,
+            min_distinct_runs=self.min_distinct_runs, default_ttl_seconds=self.default_ttl_seconds,
+            require_semantic_complete=require_semantic_complete, llm_descriptor=llm_descriptor,
+        )
+        self._persist_advice_snapshot(project_id, advice)
+        return advice, facts
+
+    def _persist_advice_snapshot(self, project_id, advice):
+        """Append-only content-addressed snapshot of server-issued advice (immutable).
+
+        Lets `reject` load authoritative `before` by `advice_digest` without depending on
+        client JS number-to-string round-trip formatting of floats. Excluded volatile wall
+        fields (`evaluated_at`/`age_seconds`) may differ on recompute and are kept from first insert.
+        """
+        try:
+            self._ensure_db()
+            raw = canonical(advice).decode("utf-8")
+            with self._db(write=True) as conn:
+                conn.execute(
+                    "INSERT OR IGNORE INTO advice_snapshots(project_id, advice_digest, advice_json, issued_at) "
+                    "VALUES(?,?,?,?)",
+                    (project_id, advice["advice_digest"], raw, float(self._clock())),
+                )
+        except Exception:
+            # Snapshot persistence is an integrity cache; strict canonical verification
+            # remains available as fallback. Never block advice generation on cache failure.
+            pass
+
+    def _load_advice_snapshot(self, project_id, advice_digest):
+        if not isinstance(advice_digest, str) or not self.db_path.is_file():
+            return None
+        with self._db(write=False) as conn:
+            row = conn.execute(
+                "SELECT advice_json FROM advice_snapshots WHERE project_id=? AND advice_digest=?",
+                (project_id, advice_digest),
+            ).fetchone()
+        if row is None:
+            return None
+        a = loads(row["advice_json"])
+        if not verify_advice_digest(a):
+            raise ExperienceAdvisorError(409, "ADVICE_SNAPSHOT_INTEGRITY_ERROR",
+                                         "stored advice snapshot failed digest verification")
+        return a
+
+    def advice(self, project_id, *, objective=None, objective_id="default", filters=None,
+               scope="global", plan_id=None, include_evaluations=True, now=None,
+               require_semantic_complete=False, baseline_parameters=None, current_parameters=None):
+        advice, _ = self._compute_advice(
+            project_id, objective=objective, objective_id=objective_id, filters=filters,
+            scope=scope, plan_id=plan_id, include_evaluations=include_evaluations, now=now,
+            require_semantic_complete=require_semantic_complete,
+            baseline_parameters=baseline_parameters, current_parameters=current_parameters,
+        )
+        return advice
+
+    def _invoke_narrative_provider(self, advice):
+        """Bounded provider call returning (narrative_text, warning_code, llm_descriptor)."""
+        if self.narrative_provider is None:
+            return None, None, _default_llm_descriptor()
+        ctx = {
+            "project_id": advice.get("project_id"), "objective": advice.get("objective"),
+            "state": advice.get("state"), "advice_digest": advice.get("advice_digest"),
+            "suggestions_summary": [
+                {"field": s.get("field"), "value": s.get("value"),
+                 "distinct_run_count": s.get("distinct_run_count")}
+                for s in (advice.get("suggestions") or [])[:8]
+            ],
+            "positive_example_count": len(advice.get("positive_refs") or []),
+            "negative_example_count": len(advice.get("negative_refs") or []),
+            "counterexamples_summary": [
+                {"outcome": c.get("quality_outcome") or c.get("outcome"),
+                 "polarity_kind": c.get("polarity_kind")}
+                for c in (advice.get("counterexamples") or [])[:8] if isinstance(c, dict)
+            ],
+            "instruction": "仅给出简短阅读辅助说明；不要给出新参数数值或执行命令，参数与引用由程序确定。",
+        }
+        llm = {
+            "mode": "INJECTED_LOCAL_PROVIDER", "real_llm": "NOT_RUN", "llm_called": False,
+            "external_llm_called": False, "paid_api_called": False,
+            "provider_label": self.provider_label or "injected-local-provider",
+        }
+        try:
+            out = self.narrative_provider(ctx)
+        except TimeoutError:
+            llm["provider_warning"] = "LLM_TIMEOUT_FACTS_PRESERVED"
+            return None, "LLM_TIMEOUT_FACTS_PRESERVED", llm
+        except Exception:
+            llm["provider_warning"] = "PROVIDER_ERROR_FACTS_PRESERVED"
+            return None, "PROVIDER_ERROR_FACTS_PRESERVED", llm
+        text = None
+        if isinstance(out, str):
+            text = out
+        elif isinstance(out, dict):
+            for k in ("text", "summary", "note"):
+                if isinstance(out.get(k), str) and out[k].strip():
+                    text = out[k]
+                    break
+        llm["llm_called"] = text is not None
+        llm["provider_completed"] = True
+        return text, None, llm
+
+    def advice_with_chat(self, project_id, *, objective=None, objective_id="default",
+                         filters=None, scope="global", plan_id=None, persist_chat=True,
+                         session_id=None, chat_intent="diagnostic", request_key=None,
+                         include_evaluations=True, now=None, require_semantic_complete=False,
+                         baseline_parameters=None, current_parameters=None):
+        if chat_intent not in ("diagnostic", "objective", "template"):
+            raise ExperienceAdvisorError(400, "INVALID_CHAT_INTENT",
+                                         "chat_intent must be diagnostic, objective or template")
+        kwargs = dict(
+            objective=objective, objective_id=objective_id, filters=filters, scope=scope,
+            plan_id=plan_id, include_evaluations=include_evaluations,
+            require_semantic_complete=require_semantic_complete,
+            baseline_parameters=baseline_parameters, current_parameters=current_parameters,
+        )
+        advice0, _ = self._compute_advice(project_id, now=now, **kwargs)
+        eff_now = advice0.get("evaluated_at")
+        narrative_text, prov_warn, llm_desc = self._invoke_narrative_provider(advice0)
+        if self.narrative_provider is not None:
+            advice, _ = self._compute_advice(project_id, now=eff_now, llm_descriptor=llm_desc, **kwargs)
+        else:
+            advice = advice0
+
+        chat_info = None
+        text_for_chat = None
+        if persist_chat:
+            content = build_advice_chat_content(advice, narrative_text=narrative_text)
+            text_for_chat = content["text"]
+            sid = session_id or "experience-advisor"
+            if not isinstance(sid, str) or not _CHAT_ID_RE.fullmatch(sid):
+                raise ExperienceAdvisorError(400, "INVALID_SESSION_ID",
+                                             "session_id must match [A-Za-z][A-Za-z0-9_-]{0,63}")
+            rk = request_key or ("adv-" + advice["advice_digest"][:32])
+            if not isinstance(rk, str) or not (1 <= len(rk) <= 128):
+                raise ExperienceAdvisorError(400, "INVALID_REQUEST_KEY", "request_key must be 1..128 chars")
+            source_label = "DETERMINISTIC_ADVISOR" if self.narrative_provider is None else "INJECTED_ADVISOR_PROVIDER"
+            try:
+                resp = self._chat().post_message(
+                    project_id, sid, chat_intent, content["refs"], content["text"], rk,
+                    provider=lambda _ctx: content["proposal"], source_override=source_label,
+                    request_proposal=content["proposal"],
+                )
+            except ContractError as exc:
+                raise ExperienceAdvisorError(400, "CHAT_PROPOSAL_INVALID", str(exc)) from exc
+            if resp.get("execution_started") is not False or resp.get("training_authorized") is not False:
+                raise RuntimeError("ChatStore violated non-execution invariant")
+            chat_info = {
+                "session_id": sid, "intent": chat_intent, "request_key": rk,
+                "revision": resp["draft"]["revision"], "digest": resp["draft"]["digest"],
+                "state": resp["draft"]["state"], "source": resp["draft"]["source"],
+                "draft": resp["draft"], "messages": resp["messages"],
+                "warning": resp.get("warning"), "text": content["text"],
+                "execution_started": False, "training_authorized": False,
+                "provider_warning": prov_warn,
+                "real_llm": "NOT_RUN",
+            }
+        else:
+            # Also compute deterministic content summary for non-persisted convenience callers.
+            content = build_advice_chat_content(advice, narrative_text=narrative_text)
+            text_for_chat = content["text"]
+        return {"advice": advice, "chat": chat_info, "text": text_for_chat}
+
+    # ------------------------------------------------------------------
+    # Rejection ledger (append-only, idempotent, before/after diff)
+    # ------------------------------------------------------------------
+
+    def _decision_core_digest(self, row_dict):
+        core = {k: row_dict[k] for k in (
+            "project_id", "decision_id", "request_key", "request_digest", "decision",
+            "scope_digest", "suggestion_key", "suggestion_id", "suppressed_keys",
+            "suppressed_ids", "advice_digest", "reason", "created_at",
+        )}
+        return digest(core)
+
+    def _row_to_decision_public(self, row):
+        sk = loads(row["suppressed_keys_json"])
+        si = loads(row["suppressed_ids_json"])
+        pub = {
+            "project_id": row["project_id"], "decision_id": row["decision_id"],
+            "request_key": row["request_key"], "request_digest": row["request_digest"],
+            "decision": row["decision"], "scope_digest": row["scope_digest"],
+            "suggestion_key": row["suggestion_key"], "suggestion_id": row["suggestion_id"],
+            "suppressed_keys": sk, "suppressed_ids": si,
+            "advice_digest": row["advice_digest"], "reason": row["reason"],
+            "created_at": row["created_at"],
+        }
+        rec_dg = self._decision_core_digest(pub)
+        if rec_dg != row["record_digest"]:
+            raise ExperienceAdvisorError(409, "DECISION_LEDGER_INTEGRITY_ERROR",
+                                         "advisor decision ledger digest mismatch")
+        pub["record_digest"] = rec_dg
+        pub["decision_digest"] = rec_dg
+        return pub, sk, si
+
+    def _rejections_readonly(self, project_id):
+        if not self.db_path.is_file():
+            return []
+        out = []
+        with self._db(write=False) as conn:
+            rows = conn.execute(
+                "SELECT * FROM advisor_decisions WHERE project_id=? ORDER BY created_at, decision_id",
+                (project_id,),
+            ).fetchall()
+        for r in rows:
+            pub, sk, si = self._row_to_decision_public(r)
+            out.append({
+                "project_id": pub["project_id"], "decision": pub["decision"],
+                "decision_id": pub["decision_id"], "decision_digest": pub["decision_digest"],
+                "scope_digest": pub["scope_digest"], "suggestion_key": pub["suggestion_key"],
+                "suggestion_id": pub["suggestion_id"], "suppressed_keys": sk,
+                "suppressed_ids": si, "reason": pub["reason"], "created_at": pub["created_at"],
+            })
+        return out
+
+    def reject_advice(self, project_id, *, advice=None, advice_digest=None,
+                      suggestion_id=None, suggestion_key=None, reason, confirmed,
+                      request_key):
+        self._authorize_project(project_id)
+        if confirmed is not True:
+            raise ExperienceAdvisorError(400, "EXPLICIT_CONFIRMATION_REQUIRED",
+                                         "explicit confirmed=true is required to reject advice")
+        if not isinstance(reason, str) or not reason.strip() or len(reason) > 2000:
+            raise ExperienceAdvisorError(400, "INVALID_REASON", "non-empty reason (<=2000 chars) required")
+        clean_reason = redact_text_secrets_and_paths(reason.strip(), max_len=1000)
+        if not isinstance(request_key, str) or not (1 <= len(request_key.strip()) <= 128):
+            raise ExperienceAdvisorError(400, "INVALID_REQUEST_KEY", "request_key must be 1..128 chars")
+        request_key = request_key.strip()
+        if suggestion_key is not None and (not isinstance(suggestion_key, str) or len(suggestion_key) > 512):
+            raise ExperienceAdvisorError(400, "INVALID_SUGGESTION_KEY", "invalid suggestion_key")
+        if suggestion_id is not None and (not isinstance(suggestion_id, str) or len(suggestion_id) > 128):
+            raise ExperienceAdvisorError(400, "INVALID_SUGGESTION_ID", "invalid suggestion_id")
+
+        server_snap = None
+        if advice is not None:
+            if not isinstance(advice, dict):
+                raise ExperienceAdvisorError(400, "ADVICE_DIGEST_MISMATCH", "advice must be a dict")
+            claimed_dg = advice.get("advice_digest")
+            if not isinstance(claimed_dg, str) or len(claimed_dg) != 64:
+                raise ExperienceAdvisorError(400, "ADVICE_DIGEST_MISMATCH", "advice_digest must be hex64")
+            if advice.get("project_id") != project_id:
+                raise ExperienceAdvisorError(400, "CROSS_PROJECT_ADVICE",
+                                             "advice belongs to another project")
+            if advice_digest is not None and advice_digest != claimed_dg:
+                raise ExperienceAdvisorError(400, "ADVICE_DIGEST_MISMATCH",
+                                             "advice_digest differs from advice body")
+            server_snap = self._load_advice_snapshot(project_id, claimed_dg)
+            if not verify_advice_digest(advice):
+                raise ExperienceAdvisorError(400, "ADVICE_DIGEST_MISMATCH",
+                                             "advice digest verification failed (tampered advice)")
+        else:
+            if not isinstance(advice_digest, str) or len(advice_digest) != 64:
+                raise ExperienceAdvisorError(400, "ADVICE_REQUIRED",
+                                             "advice object or 64-hex advice_digest is required")
+            server_snap = self._load_advice_snapshot(project_id, advice_digest)
+
+        target_dg = advice["advice_digest"] if advice is not None else advice_digest
+        req_digest = digest({
+            "project_id": project_id, "advice_digest": target_dg, "suggestion_id": suggestion_id,
+            "suggestion_key": suggestion_key, "reason": clean_reason, "decision": "REJECTED",
+        })
+
+        self._ensure_db()
+        with self._lock:
+            # 1) Idempotency pre-check (fast path outside write transaction).
+            with self._db(write=False) as conn:
+                prior = conn.execute(
+                    "SELECT * FROM advisor_decisions WHERE project_id=? AND request_key=?",
+                    (project_id, request_key),
+                ).fetchone()
+            if prior is not None:
+                if prior["request_digest"] != req_digest:
+                    raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
+                                                 "request_key already bound to different rejection payload")
+                resp = loads(prior["response_json"])
+                resp["replayed"] = True
+                return resp
+
+            # 2) Establish `before` advice (authoritative server snapshot or verified input).
+            if advice is not None:
+                if server_snap is not None:
+                    before = server_snap
+                else:
+                    before = advice
+            else:
+                if server_snap is not None:
+                    before = server_snap
+                else:
+                    before_cur = self.advice(project_id)
+                    if before_cur["advice_digest"] != advice_digest:
+                        raise ExperienceAdvisorError(409, "ADVICE_STALE",
+                                                     "current advice differs from advice_digest; refresh before rejecting")
+                    before = before_cur
+
+            active = list(before.get("suggestions") or [])
+            if suggestion_key is not None or suggestion_id is not None:
+                matched = None
+                for s in active:
+                    if suggestion_key is not None and s.get("suggestion_key") == suggestion_key:
+                        matched = s
+                        break
+                    if suggestion_id is not None and s.get("suggestion_id") == suggestion_id:
+                        matched = s
+                        break
+                if matched is None:
+                    raise ExperienceAdvisorError(404, "SUGGESTION_NOT_FOUND",
+                                                 "suggestion not found among active suggestions of this advice")
+                if suggestion_id is not None and matched.get("suggestion_id") != suggestion_id:
+                    raise ExperienceAdvisorError(400, "SUGGESTION_MISMATCH",
+                                                 "suggestion_id and suggestion_key identify different suggestions")
+                suppressed_keys = [matched["suggestion_key"]]
+                suppressed_ids = [matched["suggestion_id"]]
+                col_skey, col_sid = matched["suggestion_key"], matched["suggestion_id"]
+            else:
+                if not active:
+                    raise ExperienceAdvisorError(400, "NO_ACTIVE_SUGGESTIONS_TO_REJECT",
+                                                 "advice has no active suggestions to reject")
+                suppressed_keys = sorted({s["suggestion_key"] for s in active})
+                suppressed_ids = sorted({s["suggestion_id"] for s in active})
+                col_skey, col_sid = None, None
+
+            # 3) Compute `after` under identical objective/filters/scope/now plus this rejection.
+            all_rejs_before = self._rejections_readonly(project_id)
+            facts_before_map = {f["fact_id"]: f["fact_digest"]
+                                for f in self.store.experience_facts(project_id)}
+            created_at = float(self._clock())
+            decision_id = "dec-" + digest({
+                "project_id": project_id, "request_key": request_key, "request_digest": req_digest,
+            })[:24]
+            new_rej_for_pure = {
+                "project_id": project_id, "decision": "REJECTED", "decision_id": decision_id,
+                "scope_digest": before["rejection_scope_digest"],
+                "suggestion_key": col_skey, "suggestion_id": col_sid,
+                "suppressed_keys": suppressed_keys, "suppressed_ids": suppressed_ids,
+                "reason": clean_reason, "created_at": created_at,
+            }
+
+            after, _ = self._compute_advice(
+                project_id, objective=before.get("objective"), filters=before.get("filters"),
+                scope=before.get("view_scope") or "global",
+                plan_id=before.get("plan_id") if before.get("view_scope") == "plan" else None,
+                now=before.get("evaluated_at"), rejections_override=all_rejs_before + [new_rej_for_pure],
+            )
+            facts_after_map = {f["fact_id"]: f["fact_digest"] for f in self.store.experience_facts(project_id)}
+            facts_unchanged = (facts_before_map == facts_after_map)
+            dff = diff_advice(before, after)
+
+            pub_row = {
+                "project_id": project_id, "decision_id": decision_id, "request_key": request_key,
+                "request_digest": req_digest, "decision": "REJECTED",
+                "scope_digest": before["rejection_scope_digest"],
+                "suggestion_key": col_skey, "suggestion_id": col_sid,
+                "suppressed_keys": suppressed_keys, "suppressed_ids": suppressed_ids,
+                "advice_digest": before["advice_digest"], "reason": clean_reason,
+                "created_at": created_at,
+            }
+            rec_dg = self._decision_core_digest(pub_row)
+            pub_row["record_digest"] = rec_dg
+            pub_row["decision_digest"] = rec_dg
+
+            resp_body = {
+                "scope": "R6_09B_REJECT_ADVICE", "project_id": project_id,
+                "decision": pub_row, "before": before, "after": after, "diff": dff,
+                "facts_unchanged": facts_unchanged, "replayed": False,
+                "execution_started": False, "training_authorized": False, "auto_executed": False,
+                "runnable": False, "adoption": "NOT_DETERMINED",
+            }
+            resp_json = canonical(resp_body).decode("utf-8")
+            try:
+                with self._db(write=True) as conn:
+                    conn.execute(
+                        "INSERT INTO advisor_decisions("
+                        "project_id,decision_id,request_key,request_digest,decision,scope_digest,"
+                        "suggestion_key,suggestion_id,suppressed_keys_json,suppressed_ids_json,"
+                        "advice_digest,reason,record_digest,created_at,response_json"
+                        ") VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (project_id, decision_id, request_key, req_digest, "REJECTED",
+                         pub_row["scope_digest"], col_skey, col_sid,
+                         canonical(suppressed_keys).decode("utf-8"),
+                         canonical(suppressed_ids).decode("utf-8"),
+                         before["advice_digest"], clean_reason, rec_dg, created_at, resp_json),
+                    )
+            except sqlite3.IntegrityError:
+                # Concurrent request_key winner: replay if identical payload, else 409.
+                with self._db(write=False) as conn:
+                    race = conn.execute(
+                        "SELECT request_digest, response_json FROM advisor_decisions "
+                        "WHERE project_id=? AND request_key=?", (project_id, request_key),
+                    ).fetchone()
+                if race is not None and race["request_digest"] == req_digest:
+                    r_out = loads(race["response_json"])
+                    r_out["replayed"] = True
+                    return r_out
+                raise ExperienceAdvisorError(409, "REQUEST_KEY_CONFLICT",
+                                             "concurrent decision conflict on request_key")
+            return resp_body
+
+    def list_decisions(self, project_id, *, limit=50, cursor=None):
+        self._authorize_project(project_id)
+        if type(limit) is not int or not (1 <= limit <= 200):
+            raise ExperienceAdvisorError(400, "INVALID_LIMIT", "limit must be int in [1, 200]")
+        offset = 0
+        if cursor not in (None, ""):
+            if not isinstance(cursor, str) or not cursor.isdigit():
+                raise ExperienceAdvisorError(400, "INVALID_CURSOR", "invalid cursor")
+            offset = int(cursor)
+        if not self.db_path.is_file():
+            return {"items": [], "next": None, "limit": limit, "offset": offset}
+        with self._db(write=False) as conn:
+            rows = conn.execute(
+                "SELECT * FROM advisor_decisions WHERE project_id=? "
+                "ORDER BY created_at DESC, decision_id DESC LIMIT ? OFFSET ?",
+                (project_id, limit + 1, offset),
+            ).fetchall()
+        more = len(rows) > limit
+        items = [self._row_to_decision_public(r)[0] for r in rows[:limit]]
+        return {"items": items, "next": str(offset + limit) if more else None,
+                "limit": limit, "offset": offset}
+
+    # ------------------------------------------------------------------
+    # run -> draft via ChatStore + optional 05B template version store
+    # ------------------------------------------------------------------
+
+    def draft_from_run(self, project_id, run_id, *, template_id=None, title=None,
+                       session_id=None, persist_chat=True, chat_request_key=None,
+                       save_template=False, expected_revision=None, plan_id=None,
+                       revision=None):
+        self._authorize_project(project_id)
+        if not isinstance(run_id, str) or not run_id.strip():
+            raise ExperienceAdvisorError(400, "INVALID_RUN_ID", "run_id required")
+        run_id = run_id.strip()
+        dag_row = self.store.dag_run(run_id, required=False)
+        if dag_row is None or dag_row.get("project_id") != project_id:
+            raise ExperienceAdvisorError(404, "RUN_NOT_FOUND", "run not found in project")
+        plan_digests = None
+        if plan_id is not None:
+            _, plan_digests = self._resolve_plan_scope(project_id, scope="plan", plan_id=plan_id)
+            if dag_row.get("plan_digest") not in plan_digests:
+                raise ExperienceAdvisorError(404, "RUN_NOT_IN_PLAN", "run does not belong to this plan")
+
+        pi = self._plan_lookup(project_id)
+        plan_rec = pi["by_digest"].get(dag_row.get("plan_digest"))
+        plan_body = plan_rec["body"] if plan_rec is not None else None
+        facts = self.store.experience_facts(project_id, run_id=run_id)
+
+        target_rev = revision
+        if save_template and expected_revision is not None:
+            if type(expected_revision) is not int or expected_revision < 0:
+                raise ExperienceAdvisorError(400, "INVALID_EXPECTED_REVISION",
+                                             "expected_revision must be non-negative int or null")
+            target_rev = expected_revision + 1
+        elif target_rev is None:
+            target_rev = 1
+
+        out = build_template_draft_from_run(
+            {
+                "run_id": run_id, "id": run_id, "project_id": project_id,
+                "plan_digest": dag_row.get("plan_digest"), "plan_id": dag_row.get("plan_id"),
+                "graph": dag_row.get("graph"), "graph_digest": dag_row.get("graph_digest"),
+                "template_digest": (dag_row.get("graph") or {}).get("template_digest"),
+            },
+            project_id=project_id, template_id=template_id, title=title, graph=dag_row.get("graph"),
+            facts=facts, plan_body=plan_body, revision=target_rev,
+        )
+
+        saved_template, template_ref = None, None
+        if save_template:
+            if not out["valid"]:
+                raise ExperienceAdvisorError(
+                    400, "TEMPLATE_VALIDATION_FAILED", "extracted template failed validate_template",
+                    details={"field_errors": out["validation"].get("field_errors", [])[:20]},
+                )
+            if expected_revision is None:
+                # Derive current revision from store so idempotent explicit save still advances cleanly.
+                expected_revision = 0
+                try:
+                    cur = self._template_get(project_id, out["template"]["template_id"])
+                    expected_revision = cur["revision"]
+                    # Rebuild with revision = expected_revision + 1 for lineage append.
+                    out = build_template_draft_from_run(
+                        {
+                            "run_id": run_id, "id": run_id, "project_id": project_id,
+                            "plan_digest": dag_row.get("plan_digest"), "plan_id": dag_row.get("plan_id"),
+                            "graph": dag_row.get("graph"), "graph_digest": dag_row.get("graph_digest"),
+                        },
+                        project_id=project_id, template_id=template_id, title=title,
+                        graph=dag_row.get("graph"), facts=facts, plan_body=plan_body,
+                        revision=expected_revision + 1,
+                    )
+                except KeyError:
+                    expected_revision = 0
+            if self.app_service is not None:
+                saved_template = self.app_service.template_save(
+                    project_id, out["template"], expected_revision=expected_revision)
+            else:
+                from ..contracts.revisions import RevisionStore
+                rs = RevisionStore(self.root / "r6-revisions.sqlite3")
+                saved_template = rs.save("template", project_id, out["template"],
+                                         expected_revision=expected_revision).to_dict()
+            if hasattr(saved_template, "to_dict"):
+                saved_template = saved_template.to_dict()
+            template_ref = saved_template.get("ref") if isinstance(saved_template, dict) else None
+
+        chat_info = None
+        if persist_chat:
+            sid = session_id or session_for_template_entity(out["template"]["template_id"])
+            if not isinstance(sid, str) or not _CHAT_ID_RE.fullmatch(sid):
+                raise ExperienceAdvisorError(400, "INVALID_SESSION_ID", "invalid Chat session_id")
+            chat_refs = [r for r in out["revision_refs"] if isinstance(r, dict)][:32]
+            cats = out["redaction_summary"]["counts_by_category"]
+            tid = out["template"]["template_id"]
+            chat_text = (
+                f"09B run→draft 已提取去绑定脱敏模板草案：template_id={tid}（状态 TEMPLATE_DRAFT，"
+                f"节点 {len(out['template']['nodes'])} 个、槽位 {len(out['template']['slots'])} 个）。\n"
+                f"清理统计：密钥字段/内容 {cats.get('secret', 0)} 处、路径 {cats.get('path', 0)} 处、"
+                f"运行态 {cats.get('runtime', 0)} 处、脚本 {cats.get('script', 0)} 处、样本正文 {cats.get('sample', 0)} 处；"
+                "移除的值本身不入库。\n"
+                f"需在计划绑定时重新提供的路径/密钥类参数：{', '.join(out['unbound_fields'][:16]) or '无'}。\n"
+                f"服务端校验 valid={str(out['valid']).lower()}。在模板设计器「Chat 会话 ID」输入 {sid} 即可打开本共享草案；"
+                "草案确认不等于执行授权，不会启动训练或运行。"
+            )
+            ck = chat_request_key or ("tdraft-" + digest({
+                "project_id": project_id, "template": out["template"], "session_id": sid,
+            })[:28])
+            if not isinstance(ck, str) or not (1 <= len(ck) <= 128):
+                raise ExperienceAdvisorError(400, "INVALID_REQUEST_KEY", "invalid chat_request_key")
+            try:
+                creq = self._chat().import_draft(
+                    project_id, sid, "template", chat_refs, out["chat_proposal"], chat_text, ck,
+                )
+            except ContractError as exc:
+                raise ExperienceAdvisorError(400, "CHAT_PROPOSAL_INVALID", str(exc)) from exc
+            if creq.get("execution_started") is not False:
+                raise RuntimeError("ChatStore import_draft started execution")
+            chat_info = {
+                "session_id": sid, "intent": "template", "request_key": ck,
+                "revision": creq["draft"]["revision"], "digest": creq["draft"]["digest"],
+                "state": creq["draft"]["state"], "source": creq["draft"]["source"],
+                "draft": creq["draft"], "messages": creq["messages"],
+                "text": chat_text, "execution_started": False, "training_authorized": False,
+                "template_designer_session_id": sid,
+            }
+
+        return {
+            **out, "chat": chat_info, "saved_template": saved_template,
+            "template_ref": template_ref, "plan_id": plan_id or dag_row.get("plan_id"),
+        }
+
+    def _template_get(self, project_id, template_id):
+        if self.app_service is not None:
+            return self.app_service.template_get(project_id, template_id)
+        from ..contracts.revisions import RevisionStore
+        return RevisionStore(self.root / "r6-revisions.sqlite3").get(
+            "template", project_id, template_id)
+
+
+def get_experience_advisor_service(app_service, **overrides):
+    """Shared singleton on ApplicationService (same instance across HTTP & callers)."""
+    if overrides:
+        return ExperienceAdvisorService(app_service=app_service, **overrides)
+    cached = app_service.__dict__.get("_r6_experience_advisor_service")
+    if cached is not None and cached.root == Path(app_service.root):
+        return cached
+    svc = ExperienceAdvisorService(app_service=app_service)
+    app_service.__dict__["_r6_experience_advisor_service"] = svc
+    return svc
+
+
+def create_experience_advisor_router(service: ExperienceAdvisorService, *,
+                                     authorize_project: Callable | None = None,
+                                     prefix="/api/v1/projects"):
+    """Build mountable FastAPI router without editing api/__init__.py or service.py.
+
+    Mounts both `/experience-advisor/...` namespace and the L2-named non-conflicting
+    `GET /experiences`, `GET /plans/{plan_id}/experiences`, `POST /plans/{plan_id}/derive-template`.
+    """
+    from fastapi import APIRouter, Body, HTTPException, Query
+
+    router = APIRouter()
+    pbase = prefix.rstrip("/") + "/{project_id}"
+    base = pbase + "/experience-advisor"
+
+    def _guard(project_id):
+        try:
+            service._authorize_project(project_id)
+            if authorize_project is not None:
+                ok = authorize_project(project_id)
+                if ok is False:
+                    raise HTTPException(status_code=404, detail={
+                        "code": "PROJECT_FORBIDDEN", "message": "project not found"})
+        except ExperienceAdvisorError as exc:
+            raise HTTPException(status_code=exc.status_code, detail={
+                "code": exc.code, "message": str(exc), **exc.details}) from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail={
+                "code": "PROJECT_NOT_FOUND", "message": "project not found"}) from exc
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=404, detail={
+                "code": "PROJECT_FORBIDDEN", "message": "project not found"}) from exc
+
+    def _run(fn, *args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except ExperienceAdvisorError as exc:
+            raise HTTPException(status_code=exc.status_code, detail={
+                "code": exc.code, "message": str(exc), **exc.details}) from exc
+        except StateConflict as exc:
+            raise HTTPException(status_code=409, detail={
+                "code": "CONFLICT", "message": str(exc)}) from exc
+        except FieldError as exc:
+            raise HTTPException(status_code=400, detail={
+                "code": exc.code or "FIELD_ERROR", "message": exc.reason,
+                "field_errors": exc.field_errors}) from exc
+        except ContractError as exc:
+            raise HTTPException(status_code=400, detail={
+                "code": getattr(exc, "code", None) or "CONTRACT_ERROR", "message": str(exc)}) from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail={
+                "code": "NOT_FOUND", "message": "record not found"}) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail={
+                "code": "INVALID_VALUE", "message": str(exc)[:300]}) from exc
+
+    def _check_body(body, allowed, required=(), project_id=None):
+        if body is None:
+            body = {}
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=400, detail={"code": "INVALID_BODY", "message": "JSON object required"})
+        extra = sorted(str(k) for k in set(body) - set(allowed))
+        if extra:
+            raise HTTPException(status_code=400, detail={
+                "code": "UNSUPPORTED_REQUEST_FIELD", "message": "unsupported fields: " + ", ".join(extra)})
+        missing = [k for k in required if k not in body]
+        if missing:
+            raise HTTPException(status_code=400, detail={
+                "code": "MISSING_REQUEST_FIELD", "message": "missing fields: " + ", ".join(missing)})
+        if project_id is not None and body.get("project_id") is not None and body["project_id"] != project_id:
+            raise HTTPException(status_code=400, detail={
+                "code": "CROSS_PROJECT_BODY_PROJECT_ID", "message": "body project_id differs from path project_id"})
+        return body
+
+    _ADVICE_ALLOWED = {
+        "objective", "objective_id", "filters", "scope", "plan_id", "include_evaluations",
+        "now", "require_semantic_complete", "baseline_parameters", "current_parameters",
+        "persist_chat", "session_id", "chat_intent", "request_key",
+    }
+    _EXTRACT_ALLOWED = {
+        "template_id", "title", "session_id", "persist_chat", "chat_request_key",
+        "save_template", "expected_revision", "plan_id",
+    }
+
+    def _filters_from_query(model, language, domain, hardware, deployment, outcome, method,
+                            template_id, q):
+        out = {}
+        for k, v in (("model", model), ("language", language), ("domain", domain),
+                     ("hardware", hardware), ("deployment", deployment), ("outcome", outcome),
+                     ("method", method), ("template_id", template_id), ("query", q)):
+            if v is not None and str(v).strip() != "":
+                out[k] = v
+        return out
+
+    @router.get(base + "/capabilities")
+    def get_capabilities(project_id: str):
+        _guard(project_id)
+        return _run(service.capabilities, project_id)
+
+    def _search_impl(project_id, scope, plan_id, model, language, domain, hardware, deployment,
+                     outcome, method, template_id, q, limit, cursor):
+        _guard(project_id)
+        filters = _filters_from_query(model, language, domain, hardware, deployment, outcome,
+                                      method, template_id, q)
+        return _run(service.search, project_id, scope=scope, plan_id=plan_id, filters=filters,
+                    limit=limit, cursor=cursor)
+
+    @router.get(base + "/experiences")
+    def get_experiences(project_id: str, scope: str = "global", plan_id: str | None = None,
+                        model: str | None = None, language: str | None = None,
+                        domain: str | None = None, hardware: str | None = None,
+                        deployment: str | None = None, outcome: str | None = None,
+                        method: str | None = None, template_id: str | None = None,
+                        q: str | None = None, limit: int = Query(50, ge=1, le=200),
+                        cursor: str | None = None):
+        return _search_impl(project_id, scope, plan_id, model, language, domain, hardware,
+                            deployment, outcome, method, template_id, q, limit, cursor)
+
+    @router.get(base + "/plans/{plan_id}/experiences")
+    def get_plan_experiences(project_id: str, plan_id: str, model: str | None = None,
+                             language: str | None = None, domain: str | None = None,
+                             hardware: str | None = None, deployment: str | None = None,
+                             outcome: str | None = None, q: str | None = None,
+                             limit: int = Query(50, ge=1, le=200), cursor: str | None = None):
+        return _search_impl(project_id, "plan", plan_id, model, language, domain, hardware,
+                            deployment, outcome, None, None, q, limit, cursor)
+
+    @router.post(base + "/advice")
+    def post_advice(project_id: str, body: dict | None = Body(None)):
+        _guard(project_id)
+        b = _check_body(body, _ADVICE_ALLOWED, project_id=project_id)
+        return _run(service.advice_with_chat, project_id, **b)
+
+    @router.post(base + "/chat")
+    def post_chat(project_id: str, body: dict | None = Body(None)):
+        _guard(project_id)
+        b = _check_body(body, _ADVICE_ALLOWED, project_id=project_id)
+        b["persist_chat"] = True
+        return _run(service.advice_with_chat, project_id, **b)
+
+    @router.post(base + "/reject")
+    def post_reject(project_id: str, body: dict = Body(...)):
+        _guard(project_id)
+        b = _check_body(
+            body,
+            {"advice", "advice_digest", "suggestion_id", "suggestion_key", "reason",
+             "confirmed", "request_key"},
+            required=("reason", "confirmed", "request_key"), project_id=project_id,
+        )
+        return _run(service.reject_advice, project_id, **b)
+
+    @router.get(base + "/decisions")
+    def get_decisions(project_id: str, limit: int = Query(50, ge=1, le=200),
+                      cursor: str | None = None):
+        _guard(project_id)
+        return _run(service.list_decisions, project_id, limit=limit, cursor=cursor)
+
+    @router.post(base + "/runs/{run_id}/extract-template")
+    def post_extract_template(project_id: str, run_id: str, body: dict | None = Body(None)):
+        _guard(project_id)
+        b = _check_body(body, _EXTRACT_ALLOWED, project_id=project_id)
+        return _run(service.draft_from_run, project_id, run_id, **b)
+
+    # L2-named routes (`GET experiences`, `GET plans/{id}/experiences`, `POST plans/{id}/derive-template`).
+    @router.get(pbase + "/experiences")
+    def l2_experiences(project_id: str, scope: str = "global", plan_id: str | None = None,
+                       model: str | None = None, language: str | None = None,
+                       domain: str | None = None, hardware: str | None = None,
+                       deployment: str | None = None, outcome: str | None = None,
+                       q: str | None = None, limit: int = Query(50, ge=1, le=200),
+                       cursor: str | None = None):
+        if scope == "plan" and plan_id is not None:
+            _guard(project_id)
+            return _run(service.search, project_id, scope="plan", plan_id=plan_id,
+                        filters=_filters_from_query(model, language, domain, hardware,
+                                                    deployment, outcome, None, None, q),
+                        limit=limit, cursor=cursor)
+        return _search_impl(project_id, scope, plan_id, model, language, domain, hardware,
+                            deployment, outcome, None, None, q, limit, cursor)
+
+    @router.get(pbase + "/plans/{plan_id}/experiences")
+    def l2_plan_experiences(project_id: str, plan_id: str, model: str | None = None,
+                            language: str | None = None, domain: str | None = None,
+                            hardware: str | None = None, deployment: str | None = None,
+                            outcome: str | None = None, q: str | None = None,
+                            limit: int = Query(50, ge=1, le=200), cursor: str | None = None):
+        _guard(project_id)
+        return _run(service.search, project_id, scope="plan", plan_id=plan_id,
+                    filters=_filters_from_query(model, language, domain, hardware,
+                                                deployment, outcome, None, None, q),
+                    limit=limit, cursor=cursor)
+
+    @router.post(pbase + "/plans/{plan_id}/derive-template")
+    def l2_derive_template(project_id: str, plan_id: str, body: dict = Body(...)):
+        _guard(project_id)
+        b = _check_body(body, _EXTRACT_ALLOWED | {"run_id"}, required=("run_id",),
+                        project_id=project_id)
+        run_id = b.pop("run_id")
+        return _run(service.draft_from_run, project_id, run_id, plan_id=plan_id, **b)
+
+    return router

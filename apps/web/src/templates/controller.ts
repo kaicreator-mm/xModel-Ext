@@ -589,7 +589,7 @@ export interface TemplatesActions {
   refresh(): Promise<void>;
   setActiveTab(tab: DesignerTab): Promise<void>;
   loadChat(tab: DesignerTab, opts?: {force?: boolean}): Promise<void>;
-  setSessionId(tab: DesignerTab, sessionId: string): Promise<void>;
+  setSessionId(tab: DesignerTab, sessionId: string, opts?: {force?: boolean}): Promise<void>;
   patchProposal(tab: DesignerTab, patch: Dict): void;
   setProposalField(tab: DesignerTab, field: string, value: unknown): void;
   setSessionLabelField(tab: DesignerTab, field: string, value: unknown): void;
@@ -1643,14 +1643,14 @@ export function createTemplatesController(options: CreateTemplatesControllerOpti
     importR41Preview: () => importR41Preview(),
     createFromSource: (tab, sourceText) => createFromSource(tab, sourceText),
 
-    async setSessionId(tab, sessionId) {
+    async setSessionId(tab, sessionId, opts) {
       const clean = sessionId.trim();
       if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(clean)) {
         dispatch({type: "proposal/meta", tab, error: "Chat session_id 须匹配 [A-Za-z][A-Za-z0-9_-]{0,63}"});
         return;
       }
       dispatch({type: "session/change", tab, sessionId: clean});
-      await loadChat(tab);
+      await loadChat(tab, opts);
     },
 
     patchProposal(tab, patch) {

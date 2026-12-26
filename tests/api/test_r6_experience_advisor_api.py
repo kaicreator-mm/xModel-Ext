@@ -1,0 +1,629 @@
+"""R6 09B HTTP/service integration tests on real ApplicationService + SQLite.
+
+Mounts `create_experience_advisor_router` onto real `create_app(svc)` (no edit to
+`api/__init__.py`, `service.py`, `state.py`). Uses real 05C plan pin/confirm/run,
+real 06A engine execution, real 09A Fact/RunExperience projection, real 08A
+IndependentEvaluationService persistence, real 01D ChatStore and real 05B
+template validation/revision stores. CPU only; real external LLM and GPU NOT_RUN.
+"""
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from fastapi.testclient import TestClient
+
+from xmodel_ext.api import create_app
+from xmodel_ext.contracts import RunSpec, canonical, digest
+from xmodel_ext.contracts.template_graph import DAG_SCHEMA, TemplateRevision
+from xmodel_ext.evaluation.independent import get_independent_evaluation_service, scenario_catalog
+from xmodel_ext.workflow.engine import prepare_dag_graph, run_dag_graph
+from xmodel_ext.workflow.environments import CapabilitySnapshot
+from xmodel_ext.workflow.experience_advisor import (
+    ExperienceAdvisorService, create_experience_advisor_router, get_experience_advisor_service,
+)
+from xmodel_ext.workflow.service import ApplicationService
+
+
+def _emit_node(nid, emit, params=None, deps=()):
+    p = {"emit": emit}
+    if params:
+        p.update(params)
+    return {
+        "id": nid, "kind": "capability", "capability": "engineering.cpu_scripted",
+        "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
+        "output_ports": {"out": {"type": "DatasetRevision"}},
+        "inputs": {}, "parameters": p, "depends_on": list(deps),
+    }
+
+
+def _http_post(hc, path, body, expected=None):
+    r = hc.post(path, json=body)
+    assert r.status_code < 400, f"{path} -> {r.status_code}: {r.text[:1200]}"
+    if expected is not None:
+        assert r.status_code == expected, f"{path} expected {expected} got {r.status_code}"
+    return r.json()
+
+
+def _wait_run_terminal(hc, pid, run_id, *, want="COMPLETE", timeout=40.0):
+    pb = f"/api/v1/projects/{pid}"
+    deadline = time.monotonic() + timeout
+    resumes = 0
+    last = None
+    while time.monotonic() < deadline:
+        st = hc.get(f"{pb}/runs/{run_id}")
+        assert st.status_code == 200, st.text
+        last = st.json()
+        if last["state"] in ("COMPLETE", "FAILED", "CANCELLED"):
+            assert last["state"] == want, f"run {run_id} state {last['state']} != {want}: {str(last)[:400]}"
+            return last
+        tasks = last.get("tasks") or []
+        if last["state"] == "INTERRUPTED" and resumes < 3 and tasks and all(t.get("status") == "PENDING" for t in tasks):
+            rb = {"action": "resume", "background": True}
+            if isinstance(last.get("generation"), int):
+                rb["expected_generation"] = last["generation"]
+            rr = hc.post(f"{pb}/runs/{run_id}/actions", json=rb)
+            assert rr.status_code in (200, 409), rr.text
+            resumes += 1
+            time.sleep(0.2)
+            continue
+        time.sleep(0.1)
+    raise AssertionError(f"run {run_id} did not reach {want}: {str(last)[:400]}")
+
+
+class ExperienceAdvisorApiTests(unittest.TestCase):
+    def setUp(self):
+        tmp_parent = Path(r"D:\xDev\_tmp\xModel-Ext-i106-r6-k3")
+        try:
+            tmp_parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            tmp_parent = None
+        self.tmp = tempfile.TemporaryDirectory(
+            prefix="09b-apitest-", dir=str(tmp_parent) if tmp_parent is not None else None,
+            ignore_cleanup_errors=True)
+        self.root = Path(self.tmp.name)
+        (self.root / "approved").mkdir()
+        self.svc = ApplicationService(self.root / "state", approved_roots=(self.root / "approved",))
+        self.app = create_app(self.svc)
+        self.advisor = get_experience_advisor_service(self.svc)
+        self.app.include_router(create_experience_advisor_router(
+            self.advisor, authorize_project=lambda pid: True))
+        self.hc = TestClient(self.app, base_url="http://127.0.0.1")
+        self.pid = _http_post(self.hc, "/api/v1/projects", {"name": "09B主项目", "domain": "translation"})["id"]
+        self.other_pid = _http_post(self.hc, "/api/v1/projects", {"name": "09B隔离项目", "domain": "translation"})["id"]
+        self.pb = f"/api/v1/projects/{self.pid}"
+        self.eb = f"{self.pb}/experience-advisor"
+        obj_put = self.hc.put(self.pb + "/objectives/default", json={
+            "languages": ["zh", "my"], "domain": "translation", "deployment": "android_offline_q4",
+            "quality_priorities": ["quality"],
+        })
+        self.assertEqual(obj_put.status_code, 200, obj_put.text)
+        obj_res = self.hc.get(self.pb + "/objectives/default")
+        assert obj_res.status_code == 200, obj_res.text
+        self.objective_record = obj_res.json()
+
+    def tearDown(self):
+        for key in ("_r6_05c_plan_authority",):
+            obj = self.svc.__dict__.get(key)
+            if obj is not None and hasattr(obj, "close"):
+                try:
+                    obj.close()
+                except Exception:
+                    pass
+        self.advisor.close()
+        self.svc.close()
+        self.tmp.cleanup()
+
+    # ---- real 05C/06A plan helpers ----
+
+    def _make_plan(self, template_id, emit, default_lr=0.002, title="09B计划模板"):
+        td = {
+            "project_id": self.pid, "template_id": template_id, "revision": 1, "title": title,
+            "slots": [{"name": "source", "port": {"type": "DatasetRevision"}, "required": False}],
+            "nodes": [{
+                "id": "train-node", "kind": "capability", "capability": "engineering.cpu_scripted",
+                "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
+                "output_ports": {"out": {"type": "DatasetRevision"}},
+                "inputs": {},
+                "parameters": {"emit": emit, "learning_rate": "param.learning_rate", "seed": "param.seed"},
+                "depends_on": [],
+            }],
+            "parameters": {
+                "learning_rate": {"type": "number", "default": default_lr, "minimum": 0.0, "maximum": 1.0},
+                "seed": {"type": "integer", "default": 0, "minimum": 0, "maximum": 1000000},
+            },
+            "metadata": {"task_type": "data"},
+        }
+        trev = TemplateRevision(**{k: v for k, v in td.items() if k in TemplateRevision.__dataclass_fields__})
+        td_clean = trev.to_dict()
+        saved = self.svc.template_save(self.pid, td_clean)
+        prev = _http_post(self.hc, self.pb + "/plans/preview",
+                          {"bindings": {"template": td_clean}, "overrides": {}})
+        self.assertEqual(prev["preflight"]["state"], "READY", prev["preflight"].get("blockers"))
+        pdg, pfdg = prev["plan_digest"], prev["preflight_digest"]
+        plan_id = prev["plan"]["plan_id"]
+        _http_post(self.hc, self.pb + "/plans",
+                   {"bindings": {"template": td_clean}, "overrides": {}, "preview_digest": pdg})
+        conf = _http_post(self.hc, f"{self.pb}/plans/{plan_id}/confirm",
+                          {"plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+                           "request_key": "cf-" + template_id})
+        return {
+            "template_id": template_id, "td": td_clean, "plan_id": plan_id,
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmation_id": conf["confirmation_id"],
+        }
+
+    def _replay_plan(self, plan, tag, want="COMPLETE"):
+        hold = _http_post(self.hc, f"{self.pb}/plans/{plan['plan_id']}/runs", {
+            "plan_digest": plan["plan_digest"], "preflight_digest": plan["preflight_digest"],
+            "confirmed": True, "request_key": f"rk-{plan['template_id']}-{tag}",
+            "confirmation_id": plan["confirmation_id"],
+        }, expected=202)
+        self.assertEqual(hold["state"], "HOLD")
+        rid = hold["run_id"]
+        _http_post(self.hc, f"{self.pb}/plans/{plan['plan_id']}/runs/{rid}/dispatch",
+                   {"confirmed": True, "background": True}, expected=202)
+        body = _wait_run_terminal(self.hc, self.pid, rid, want=want)
+        return rid, body
+
+    def test_two_real_plan_replays_rejection_diff_chat_and_cross_project(self):
+        pos_emit = {"improved": True, "outcome": "IMPROVED", "metrics": {"delta_corpus_chrfpp": 1.5}}
+        plan = self._make_plan("t-09b-pos", pos_emit, default_lr=0.002)
+
+        # Replay #1: one independent run -> positive observation exists, but never promoted.
+        run1_id, _ = self._replay_plan(plan, "replay-1")
+        facts_r1 = self.svc.store.experience_facts(self.pid)
+        self.assertTrue(any(f["run_id"] == run1_id and f["metrics"]["negative_result"] is False for f in facts_r1))
+
+        r = self.hc.post(self.eb + "/advice", json={"persist_chat": False})
+        self.assertEqual(r.status_code, 200, r.text)
+        adv1 = r.json()["advice"]
+        self.assertEqual(adv1["state"], "UNKNOWN")
+        self.assertEqual(adv1["suggestions"], [])
+        self.assertTrue(adv1["hypotheses"])
+        self.assertIs(adv1["no_similar_experience"], False)
+
+        # Replay #2: second run of the exact same pinned plan -> reverified promotion.
+        run2_id, _ = self._replay_plan(plan, "replay-2")
+        self.assertNotEqual(run1_id, run2_id)
+        r2 = self.hc.post(self.eb + "/advice", json={"objective": self.objective_record, "persist_chat": False})
+        self.assertEqual(r2.status_code, 200, r2.text)
+        adv2 = r2.json()["advice"]
+        self.assertEqual(adv2["state"], "SUGGESTED", adv2.get("recommendation_notice"))
+        self.assertTrue(adv2["suggestions"])
+        lr_sug = next(s for s in adv2["suggestions"] if s["field"] == "learning_rate")
+        self.assertEqual(lr_sug["value"], 0.002)
+        self.assertEqual(lr_sug["distinct_run_count"], 2)
+        self.assertEqual(set(lr_sug["source_run_ids"]), {run1_id, run2_id})
+        adv2_fact_ids = {x.get("fact_id") for x in adv2["refs"] if x.get("fact_id")}
+        run1_fids = {f["fact_id"] for f in facts_r1}
+        self.assertTrue(run1_fids.issubset(adv2_fact_ids))
+
+        # Negative plan on different learning rate: real negative counterexamples cited alongside positives.
+        neg_emit = {"improved": False, "outcome": "NO_GAIN", "decision": "RETAIN_BASELINE",
+                    "metrics": {"delta_corpus_chrfpp": -0.8}}
+        neg_plan = self._make_plan("t-09b-neg", neg_emit, default_lr=0.0002, title="09B负例模板")
+        neg_run_id, _ = self._replay_plan(neg_plan, "neg-1")
+
+        rc = self.hc.post(self.eb + "/advice", json={
+            "objective": self.objective_record, "persist_chat": True, "session_id": "advisor-chat-1",
+            "chat_intent": "diagnostic", "request_key": "chat-adv-1",
+        })
+        self.assertEqual(rc.status_code, 200, rc.text)
+        chat_env = rc.json()
+        self.assertIsNotNone(chat_env["chat"])
+        self.assertIs(chat_env["chat"]["execution_started"], False)
+        self.assertEqual(chat_env["chat"]["session_id"], "advisor-chat-1")
+        adv_c = chat_env["advice"]
+        self.assertTrue(adv_c["positive_refs"], "expected positive fact refs")
+        self.assertTrue(adv_c["negative_refs"], "expected negative fact refs")
+        self.assertTrue(adv_c["counterexamples"])
+
+        # Existing 01D HTTP route serves the exact same ChatStore session, draft and citations.
+        cr = self.hc.get(self.pb + "/chats/advisor-chat-1/messages")
+        self.assertEqual(cr.status_code, 200, cr.text)
+        cbody = cr.json()
+        self.assertIs(cbody["execution_started"], False)
+        self.assertIs(cbody["training_authorized"], False)
+        self.assertEqual(cbody["draft"]["intent"], "diagnostic")
+        self.assertEqual(cbody["draft"]["state"], "DRAFT")
+        self.assertEqual(cbody["draft"]["source"], "DETERMINISTIC_ADVISOR")
+        pos_fids_chat = {e["fact_id"] for e in cbody["draft"]["proposal"]["positive_examples"]}
+        neg_fids_chat = {e["fact_id"] for e in cbody["draft"]["proposal"]["counterexamples"]}
+        self.assertTrue(run1_fids & pos_fids_chat)
+        neg_run_facts = [f for f in self.svc.store.experience_facts(self.pid, run_id=neg_run_id)]
+        self.assertTrue({f["fact_id"] for f in neg_run_facts} & neg_fids_chat)
+        user_texts = [m["text"] for m in cbody["messages"] if m["role"] == "user"]
+        joined = "\n".join(user_texts)
+        self.assertIn("正例", joined)
+        self.assertIn("反例", joined)
+
+        # Idempotent replay of chat request_key returns same stored ChatStore response.
+        rc_again = self.hc.post(self.eb + "/advice", json={
+            "objective": self.objective_record, "persist_chat": True, "session_id": "advisor-chat-1",
+            "chat_intent": "diagnostic", "request_key": "chat-adv-1",
+        })
+        self.assertEqual(rc_again.status_code, 200)
+        self.assertEqual(rc_again.json()["chat"]["revision"], chat_env["chat"]["revision"])
+
+        # Reject lr suggestion (bound to adv2) -> before/after diff, facts untouched, persisted across fresh advice.
+        facts_before_rej = {f["fact_id"]: f["fact_digest"] for f in self.svc.store.experience_facts(self.pid)}
+        rej_payload = {
+            "advice": adv2, "suggestion_key": lr_sug["suggestion_key"],
+            "reason": "人工拒绝该学习率：设备条件未完全覆盖", "confirmed": True, "request_key": "reject-lr-1",
+        }
+        rr = self.hc.post(self.eb + "/reject", json=rej_payload)
+        self.assertEqual(rr.status_code, 200, rr.text)
+        rb = rr.json()
+        self.assertTrue(rb["facts_unchanged"])
+        self.assertIs(rb["replayed"], False)
+        self.assertEqual(rb["before"]["advice_digest"], adv2["advice_digest"])
+        self.assertTrue(rb["before"]["suggestions"])
+        self.assertEqual(rb["after"]["suggestions"], [])
+        self.assertEqual(rb["after"]["state"], "UNKNOWN")
+        self.assertTrue(rb["after"]["keep_preset"])
+        self.assertIn("SUGGESTION_REJECTED_BY_USER", rb["after"]["reason_codes"])
+        self.assertTrue(rb["diff"]["evidence_preserved"])
+        self.assertIn("learning_rate", rb["diff"]["changed_fields"])
+        self.assertTrue(any(x["suggestion_key"] == lr_sug["suggestion_key"] for x in rb["diff"]["suggestions"]["removed"]))
+        decision_id = rb["decision"]["decision_id"]
+
+        # Fresh HTTP advice loads rejection from durable sidecar DB.
+        rafter = self.hc.post(self.eb + "/advice", json={"persist_chat": False})
+        self.assertEqual(rafter.status_code, 200)
+        adv_after_http = rafter.json()["advice"]
+        self.assertFalse(any(s.get("suggestion_key") == lr_sug["suggestion_key"] for s in adv_after_http["suggestions"]))
+        self.assertTrue(adv_after_http["rejected_suggestions"])
+        self.assertIn("SUGGESTION_REJECTED_BY_USER", adv_after_http["reason_codes"])
+
+        # Fresh service instance on same root (restart simulation) still honors persisted rejection.
+        fresh_svc = ExperienceAdvisorService(app_service=self.svc)
+        fresh_adv = fresh_svc.advice(self.pid, objective=self.objective_record)
+        self.assertFalse(any(s.get("suggestion_key") == lr_sug["suggestion_key"] for s in fresh_adv["suggestions"]))
+        fresh_svc.close()
+
+        # Same request_key + same payload -> idempotent replay, no extra decision row.
+        rr_rep = self.hc.post(self.eb + "/reject", json=rej_payload)
+        self.assertEqual(rr_rep.status_code, 200)
+        self.assertIs(rr_rep.json()["replayed"], True)
+        self.assertEqual(rr_rep.json()["decision"]["decision_id"], decision_id)
+        # Same request_key + different payload -> 409.
+        rr_conf = self.hc.post(self.eb + "/reject", json={**rej_payload, "reason": "另一个原因"})
+        self.assertEqual(rr_conf.status_code, 409, rr_conf.text)
+        # Missing explicit confirmation -> 400.
+        rr_noconf = self.hc.post(self.eb + "/reject", json={**rej_payload, "request_key": "reject-lr-2", "confirmed": False})
+        self.assertEqual(rr_noconf.status_code, 400)
+        # Tampered advice -> 400 ADVICE_DIGEST_MISMATCH.
+        bad_adv = dict(adv2, state="UNKNOWN")
+        rr_tamper = self.hc.post(self.eb + "/reject", json={
+            "advice": bad_adv, "reason": "x", "confirmed": True, "request_key": "reject-tamper"})
+        self.assertEqual(rr_tamper.status_code, 400)
+
+        # Rejection ledger append-only & 09A facts never mutated.
+        facts_after_rej = {f["fact_id"]: f["fact_digest"] for f in self.svc.store.experience_facts(self.pid)}
+        self.assertEqual(facts_before_rej, facts_after_rej)
+        dl = self.hc.get(self.eb + "/decisions").json()
+        self.assertEqual(len(dl["items"]), 1)
+        self.assertEqual(dl["items"][0]["decision_id"], decision_id)
+
+        # Plan-scoped vs global HTTP search and 5-dimension filters + no-similar explicit.
+        ps = self.hc.get(self.eb + f"/experiences?scope=plan&plan_id={plan['plan_id']}").json()
+        self.assertTrue(ps["items"])
+        self.assertTrue(all(i.get("plan_digest") == plan["plan_digest"] or i.get("plan_id") == plan["plan_id"]
+                            for i in ps["items"] if i.get("kind") == "fact"), str(ps["items"][:1]))
+        ps_neg = self.hc.get(self.eb + f"/experiences?scope=plan&plan_id={neg_plan['plan_id']}").json()
+        ps_neg_runs = {i.get("run_id") for i in ps_neg["items"] if i.get("kind") == "fact"}
+        self.assertEqual(ps_neg_runs, {neg_run_id})
+        glob_cpu = self.hc.get(self.eb + "/experiences?scope=global&hardware=cpu").json()
+        self.assertGreater(glob_cpu["matched_total"], 0)
+        none_gpu = self.hc.get(self.eb + "/experiences?scope=global&hardware=NO_SUCH_GPU_999").json()
+        self.assertEqual(none_gpu["matched_total"], 0)
+        self.assertTrue(none_gpu["no_similar_experience"])
+        self.assertIn("无相似", none_gpu["notice"])
+        domain_q = self.hc.get(self.eb + "/experiences?domain=translation&language=zh&deployment=android").json()
+        self.assertGreater(domain_q["matched_total"], 0)
+
+        # L2 named routes.
+        self.assertEqual(self.hc.get(self.pb + "/experiences").status_code, 200)
+        self.assertEqual(self.hc.get(self.pb + f"/plans/{plan['plan_id']}/experiences").status_code, 200)
+        dt = self.hc.post(self.pb + f"/plans/{plan['plan_id']}/derive-template",
+                          json={"run_id": run1_id, "persist_chat": False})
+        self.assertEqual(dt.status_code, 200, dt.text)
+        self.assertTrue(dt.json()["valid"])
+        self.assertEqual(dt.json()["template"]["project_id"], self.pid)
+        # derive-template with run from another plan of same project -> 404.
+        dt_bad = self.hc.post(self.pb + f"/plans/{neg_plan['plan_id']}/derive-template",
+                              json={"run_id": run1_id, "persist_chat": False})
+        self.assertEqual(dt_bad.status_code, 404)
+
+        # Cross-project isolation over HTTP (all 404/400, never leak other project's data).
+        other_pb = f"/api/v1/projects/{self.other_pid}"
+        other_eb = f"{other_pb}/experience-advisor"
+        self.assertEqual(self.hc.post(f"{other_eb}/runs/{run1_id}/extract-template", json={}).status_code, 404)
+        self.assertEqual(self.hc.get(f"{other_eb}/plans/{plan['plan_id']}/experiences").status_code, 404)
+        self.assertEqual(self.hc.get(self.eb + f"/plans/{'plan-does-not-exist'}/experiences").status_code, 404)
+        # Create a real plan in other project; path under self.pid with other plan_id -> 404.
+        other_tid = "t-other-proj"
+        other_td = dict(plan["td"], project_id=self.other_pid, template_id=other_tid)
+        prev_o = self.hc.post(other_pb + "/plans/preview", json={"bindings": {"template": other_td}, "overrides": {}}).json()
+        other_plan_id = prev_o["plan"]["plan_id"]
+        self.assertEqual(self.hc.get(self.eb + f"/plans/{other_plan_id}/experiences").status_code, 404)
+        cross_obj = self.hc.post(other_eb + "/advice", json={"objective": self.objective_record})
+        self.assertEqual(cross_obj.status_code, 400, cross_obj.text)
+        caps = self.hc.get(self.eb + "/capabilities")
+        self.assertEqual(caps.status_code, 200)
+        self.assertEqual(caps.json()["boundaries"]["real_llm"], "NOT_RUN")
+        self.assertEqual(caps.json()["boundaries"]["real_gpu"], "NOT_RUN")
+
+    def test_run_to_draft_from_real_dirty_run_strips_and_persists(self):
+        # Real 06A DAG run seeded directly through StateStore/engine so runtime graph parameters
+        # contain concrete host paths and credential fields (never executed by cpu_scripted).
+        pid = self.pid
+        secret_token = "sk-live-998877665544332211"
+        hf_tok = "hf_ABCDEFGHIJKLMNOPQRSTUV1234"
+        model_p = str((self.root / "approved" / "weights" / "model.safetensors").resolve())
+        out_p = str((self.root / "runs" / "private-out").resolve())
+        nodes = [
+            {"id": "prep", "kind": "capability", "capability": "engineering.cpu_scripted",
+             "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
+             "output_ports": {"out": {"type": "DatasetRevision"}},
+             "inputs": {},
+             "parameters": {"emit": {"prepared": True}, "learning_rate": 0.002, "rank": 8, "seed": 0,
+                            "model_path": model_p, "output_dir": out_p, "api_key": secret_token,
+                            "hf_token": hf_tok, "password": "top-secret-pw-7788"}},
+            {"id": "train", "kind": "capability", "capability": "engineering.cpu_scripted",
+             "input_ports": {"in0": {"type": "DatasetRevision", "required": False}},
+             "output_ports": {"out": {"type": "DatasetRevision"}},
+             "inputs": {}, "depends_on": ["prep"],
+             "parameters": {"emit": {"improved": True, "outcome": "IMPROVED",
+                                     "metrics": {"delta_corpus_chrfpp": 1.2}},
+                            "checkpoint_dir": "D:\\ckpt\\private-run", "command": "bash run.sh --token " + secret_token,
+                            "sample_text": "私有样本句子不得入模板", "run_id": "hardcoded-run-id"}},
+        ]
+        graph = {"schema": DAG_SCHEMA, "template_id": "tpl-src-runtime", "revision": 1,
+                 "template_digest": digest({"t": 1}), "project_id": pid, "nodes": nodes,
+                 "edges": [{"source": "prep", "target": "train", "conditional": False}],
+                 "dependencies": {"prep": [], "train": ["prep"]}, "parameters": {"max_steps": 32}}
+        prepared = prepare_dag_graph(graph)
+        plan_digest = digest({"dirty-plan": pid})
+        spec = RunSpec.create(pid, "engineering_fixture", digest({"engine": "09b-test"}),
+                              {"plan_digest": plan_digest}, {"dag.engine": "r6-06a-dag-engine-v1"},
+                              {"plan_digest": plan_digest, "graph_digest": prepared["graph_digest"],
+                               "scope": "R6_06A_DAG"})
+        store = self.svc.store
+        internal_key = digest({"ik": "dirty-1"})
+        meta = {"project_id": pid, "plan_digest": plan_digest, "plan_id": "plan-dirty-09b",
+                "graph_digest": prepared["graph_digest"], "graph": graph,
+                "public_request_key": "pub-dirty-1", "request_digest": digest({"rk": "pub-dirty-1"}),
+                "facts": {}, "options": {}}
+        task_specs = [{"task_id": n["id"], "kind": "capability", "human_gate": 0} for n in prepared["nodes"]]
+        row = store.start_dag_run(spec, internal_key, meta, task_specs)
+        rid = row["id"]
+        gen = store.claim(rid, "09b-inproc-worker", ttl=60)
+        res = run_dag_graph(graph, store=store, run_id=rid, owner="09b-inproc-worker", generation=gen,
+                            run_dir=self.root / "dag-runs" / rid)
+        self.assertEqual(res["state"], "COMPLETE", res)
+        facts = store.experience_facts(pid, run_id=rid)
+        self.assertTrue(facts)
+
+        resp = self.hc.post(f"{self.eb}/runs/{rid}/extract-template", json={
+            "template_id": "tpl-from-dirty-run", "title": "脱敏提取模板",
+            "session_id": "tpl_tpl-from-dirty-run", "persist_chat": True, "save_template": True,
+            "expected_revision": 0, "chat_request_key": "chat-extract-1",
+        })
+        self.assertEqual(resp.status_code, 200, resp.text)
+        body = resp.json()
+        self.assertTrue(body["valid"], str(body["validation"]["errors"][:3]))
+        blob = canonical(body["template"]).decode("utf-8") + canonical(body["chat_proposal"]).decode("utf-8")
+        for leaked in (secret_token, hf_tok, "top-secret-pw-7788", model_p, out_p, "D:\\ckpt",
+                       "私有样本句子不得入模板", "bash run.sh"):
+            self.assertNotIn(leaked, blob, f"leak: {leaked}")
+        cats = {x["category"] for x in body["removed_fields"]}
+        self.assertIn("secret", cats)
+        self.assertIn("path", cats)
+        self.assertIn("model_path", body["unbound_fields"])
+        self.assertEqual(body["chat"]["session_id"], "tpl_tpl-from-dirty-run")
+        self.assertIs(body["chat"]["execution_started"], False)
+
+        # Persisted via real 05B RevisionStore -> existing GET /templates/{id} finds revision 1.
+        tg = self.hc.get(self.pb + "/templates/tpl-from-dirty-run")
+        self.assertEqual(tg.status_code, 200, tg.text)
+        self.assertEqual(tg.json()["revision"], 1)
+        # And real 05B validate route accepts saved template.
+        tv = self.hc.post(self.pb + "/templates/validate", json={"template": tg.json(), "strict": True})
+        self.assertEqual(tv.status_code, 200)
+        self.assertTrue(tv.json()["valid"], str(tv.json().get("errors")))
+
+        # Draft visible via existing 01D ChatStore route with intent="template".
+        cv = self.hc.get(self.pb + "/chats/tpl_tpl-from-dirty-run/messages").json()
+        self.assertEqual(cv["draft"]["intent"], "template")
+        self.assertEqual(cv["draft"]["proposal"]["template_id"], "tpl-from-dirty-run")
+        self.assertIs(cv["execution_started"], False)
+
+        # Duplicate revision expected_revision=0 on existing template -> 409 conflict, nothing overwritten.
+        resp2 = self.hc.post(f"{self.eb}/runs/{rid}/extract-template", json={
+            "template_id": "tpl-from-dirty-run", "save_template": True, "expected_revision": 0,
+            "persist_chat": False,
+        })
+        self.assertEqual(resp2.status_code, 409, resp2.text)
+
+        # Facts still linked on draft envelope evidence refs.
+        self.assertTrue(body["evidence_refs"])
+
+    def test_stale_hardware_end_to_end_and_08a_persisted_evaluations_and_provider(self):
+        pid = self.pid
+        # 07A real environment + snapshot with sampled_at=1000, ttl=60s.
+        env_rec = self.svc.environment_register(
+            pid, {"project_id": pid, "id": "env-v100", "name": "V100测试环境", "transport": "local"})
+        env_ref = self.svc.environments.get_environment(pid, "env-v100").ref.to_dict()
+        snap = CapabilitySnapshot.from_dict({
+            "project_id": pid, "environment_id": "env-v100", "transport": "local",
+            "state": "READY", "status": "OBSERVED", "capability_level": "GPU_CUDA",
+            "cuda_available": True, "sampled_at": 1000.0, "ttl_seconds": 60.0, "stale": False,
+            "age_seconds": 0.0, "ref": env_ref,
+            "gpu": {"state": "OBSERVED", "cuda_available": True, "device_count": 1,
+                    "devices": [{"index": 0, "name": "Tesla V100S-PCIE-32GB", "uuid": "GPU-UUID-V100"}]},
+            "cpu": {"state": "OBSERVED"}, "storage": {"state": "UNKNOWN"}, "cache": {"state": "UNKNOWN"},
+            "driver": {"state": "UNKNOWN"}, "framework": {"state": "UNKNOWN"},
+        })
+        self.svc.environments.registry.save_snapshot(snap)
+
+        # Real in-process DAG run bound to this environment via graph["environment"].
+        nodes = [_emit_node("train", {"improved": True, "outcome": "IMPROVED",
+                                      "metrics": {"delta_corpus_chrfpp": 1.4}},
+                            {"learning_rate": 0.002, "seed": 0})]
+        graph = {"schema": DAG_SCHEMA, "template_id": "tpl-env-test", "revision": 1,
+                 "template_digest": digest({"t": 2}), "project_id": pid, "nodes": nodes,
+                 "edges": [], "dependencies": {"train": []}, "environment": env_ref,
+                 "parameters": {"learning_rate": 0.002}}
+        run_ids = []
+        for tag in ("r1", "r2"):
+            g = dict(graph)
+            prepared = prepare_dag_graph(g)
+            pdg = digest({"env-plan": pid})
+            spec = RunSpec.create(pid, "engineering_fixture", digest({"e": "1"}), {"plan_digest": pdg},
+                                  {"dag.engine": "r6-06a-dag-engine-v1"},
+                                  {"plan_digest": pdg, "graph_digest": prepared["graph_digest"], "scope": "R6_06A_DAG"})
+            st = self.svc.store
+            row = st.start_dag_run(spec, digest({"ik": tag}), {
+                "project_id": pid, "plan_digest": pdg, "plan_id": "plan-env-1",
+                "graph_digest": prepared["graph_digest"], "graph": g, "public_request_key": "pk-" + tag,
+                "request_digest": digest({"pk": tag}), "facts": {}, "options": {},
+            }, [{"task_id": "train", "kind": "capability", "human_gate": 0}])
+            gen = st.claim(row["id"], "w-env", ttl=60)
+            out = run_dag_graph(g, store=st, run_id=row["id"], owner="w-env", generation=gen,
+                                run_dir=self.root / "runs-env" / row["id"])
+            self.assertEqual(out["state"], "COMPLETE")
+            run_ids.append(row["id"])
+
+        facts = self.svc.store.experience_facts(pid)
+        self.assertTrue(any((f["environment"].get("snapshot") or {}).get("gpu", {}).get("devices") for f in facts))
+
+        # At t=1010 snapshot fresh -> promotes (2 distinct runs); at t=4600 snapshot stale -> not promoted.
+        svc_fresh = ExperienceAdvisorService(app_service=self.svc, clock=lambda: 1010.0)
+        adv_fresh = svc_fresh.advice(pid, objective={"languages": ["zh", "my"], "domain": "translation",
+                                                     "deployment": "android_offline_q4"})
+        self.assertEqual(adv_fresh["stale_hardware"], [])
+        svc_fresh.close()
+
+        svc_stale = ExperienceAdvisorService(app_service=self.svc, clock=lambda: 1000.0 + 3600.0)
+        adv_stale = svc_stale.advice(pid, objective={"languages": ["zh", "my"], "domain": "translation",
+                                                     "deployment": "android_offline_q4"})
+        self.assertEqual(adv_stale["suggestions"], [])
+        self.assertTrue(adv_stale["stale_hardware"])
+        self.assertIn("STALE_HARDWARE", " ".join(adv_stale["reason_codes"]))
+        svc_stale.close()
+
+        # 08A persisted Scorecards+Decision read-only consumption by 09B HTTP service.
+        ie_svc = get_independent_evaluation_service(self.svc)
+        scs = {s["id"]: s for s in scenario_catalog(pid)}
+        for sid in ("bidirectional_improve", "semantic_degraded"):
+            s = scs[sid]
+            ie_svc.evaluate(pid, s["model_refs"], s["protocol"], dataset=s["dataset"],
+                            benchmark=bool(s["benchmark"]), fixture_comet=s.get("fixture_comet"))
+        r = self.hc.post(self.eb + "/advice", json={
+            "objective": {"languages": ["zh", "my"], "domain": "translation", "deployment": "android_offline_q4"},
+        })
+        self.assertEqual(r.status_code, 200, r.text)
+        adv = r.json()["advice"]
+        ref_digs = {x["digest"] for x in adv["refs"] if x.get("digest")}
+        self.assertTrue(any(x["kind"] == "scorecard" for x in adv["refs"]))
+        self.assertGreater(adv["evaluations_considered"], 0)
+        self.assertTrue(any(c.get("evidence_kind") == "SCORECARD_DECISION" for c in adv["counterexamples"]))
+        self.assertTrue(ref_digs)
+
+        # Injected local provider: bounded narrative only, citations preserved, real_llm stays NOT_RUN.
+        def good_provider(ctx):
+            return {"text": "本地注入provider补充说明：仅辅助阅读，不修改参数。"}
+
+        svc_gp = ExperienceAdvisorService(app_service=self.svc, narrative_provider=good_provider,
+                                          provider_label="injected-local-test-double")
+        env = svc_gp.advice_with_chat(pid, objective={"languages": ["zh", "my"], "domain": "translation",
+                                                      "deployment": "android_offline_q4"},
+                                      persist_chat=True, session_id="advisor-provider-chat", request_key="prov-1")
+        self.assertIn("本地注入provider补充说明", env["chat"]["text"])
+        self.assertIn("正例", env["chat"]["text"])
+        self.assertEqual(env["advice"]["llm"]["real_llm"], "NOT_RUN")
+        self.assertEqual(env["advice"]["llm"]["mode"], "INJECTED_LOCAL_PROVIDER")
+        svc_gp.close()
+
+        def bad_provider(ctx):
+            raise TimeoutError("local model timeout")
+
+        svc_bp = ExperienceAdvisorService(app_service=self.svc, narrative_provider=bad_provider)
+        env_b = svc_bp.advice_with_chat(pid, objective={"languages": ["zh", "my"], "domain": "translation",
+                                                        "deployment": "android_offline_q4"},
+                                        persist_chat=True, session_id="advisor-provider-timeout", request_key="prov-2")
+        self.assertTrue(env_b["chat"].get("provider_warning"))
+        self.assertIn("正例", env_b["chat"]["text"])
+        self.assertIs(env_b["chat"]["execution_started"], False)
+        svc_bp.close()
+
+        def leaky_provider(ctx):
+            return {"text": "path D:\\secret\\dir and token sk-leaked123456789012345"}
+
+        svc_lp = ExperienceAdvisorService(app_service=self.svc, narrative_provider=leaky_provider)
+        env_l = svc_lp.advice_with_chat(pid, objective={"languages": ["zh", "my"], "domain": "translation",
+                                                        "deployment": "android_offline_q4"},
+                                        persist_chat=True, session_id="advisor-provider-leak", request_key="prov-3")
+        self.assertNotIn("sk-leaked123456789012345", env_l["chat"]["text"])
+        self.assertNotIn("D:\\secret\\dir", env_l["chat"]["text"])
+        svc_lp.close()
+
+    def test_rejection_ledger_append_only_triggers_and_windows_handle_release(self):
+        import sqlite3
+        pid = self.pid
+        # Build minimal verified advice-like body through real store with two synthetic? Use real plan run.
+        emit = {"improved": True, "outcome": "IMPROVED", "metrics": {"delta_corpus_chrfpp": 1.1}}
+        plan = self._make_plan("t-09b-append", emit, default_lr=0.003)
+        self._replay_plan(plan, "a1")
+        self._replay_plan(plan, "a2")
+        adv = self.advisor.advice(pid)
+        self.assertTrue(adv["suggestions"])
+        out = self.advisor.reject_advice(
+            pid, advice=adv, suggestion_key=adv["suggestions"][0]["suggestion_key"],
+            reason="审计触发器验证拒绝原因", confirmed=True, request_key="append-only-1",
+        )
+        self.assertFalse(out["replayed"])
+        did = out["decision"]["decision_id"]
+        db_path = self.root / "state" / "experience-advisor.sqlite3"
+
+        for sql in (
+            f"UPDATE advisor_decisions SET reason='tampered' WHERE decision_id='{did}'",
+            f"DELETE FROM advisor_decisions WHERE decision_id='{did}'",
+        ):
+            conn = sqlite3.connect(db_path, timeout=5)
+            try:
+                with self.assertRaises(sqlite3.IntegrityError):
+                    conn.execute(sql)
+                    conn.commit()
+            finally:
+                conn.close()
+
+        items = self.advisor.list_decisions(pid)["items"]
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["reason"], "审计触发器验证拒绝原因")
+
+        # Windows file lock release: close advisor + cached 05C plan authority + app service, then rmtree.
+        adv2 = self.advisor.draft_from_run(pid, self.svc.store.experience_facts(pid)[0]["run_id"],
+                                           persist_chat=True, save_template=False)
+        self.assertTrue(adv2["valid"])
+        self.advisor.close()
+        for key in ("_r6_05c_plan_authority",):
+            obj = self.svc.__dict__.get(key)
+            if obj is not None and hasattr(obj, "close"):
+                obj.close()
+        self.svc.close()
+        shutil.rmtree(self.root, ignore_errors=False)
+        self.assertFalse(self.root.exists())
+        self.tmp.cleanup()
+
+
+if __name__ == "__main__":
+    unittest.main()
