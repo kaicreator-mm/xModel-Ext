@@ -120,7 +120,9 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
     if(!current||!client.sendChat||signal.aborted)throw Error("请先选择项目");
     const refs=objective&&objective.revision>0&&objective.digest?[{project_id:current.id,kind:"objective",id:objective.id,revision:objective.revision,digest:objective.digest}]:[];
     const before=new Set(messages.map(message=>message.id));
-    const value=await client.sendChat(current.id,"objective",{intent:"objective",refs,text,request_key:crypto.randomUUID()});
+    const requestKey=crypto.randomUUID();
+    if(client.cancelChat)signal.addEventListener("abort",()=>{void client.cancelChat!(current.id,"objective",requestKey).catch(()=>undefined)},{once:true});
+    const value=await client.sendChat(current.id,"objective",{intent:"objective",refs,text,request_key:requestKey},signal);
     applyChat(value);
     return value.messages.filter(message=>!before.has(message.id));
   }

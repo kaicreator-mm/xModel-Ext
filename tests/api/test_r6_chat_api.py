@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+import threading
+import time
 
 from fastapi.testclient import TestClient
 from xmodel_ext.api import create_app
@@ -33,6 +35,27 @@ class R6ChatApiTests(unittest.TestCase):
         refreshed = self.client.get(self.base + "/chats/objective/messages")
         self.assertEqual(refreshed.json()["draft"]["revision"], 3)
         self.assertEqual(len(refreshed.json()["messages"]), 4)
+
+    def test_cancel_endpoint_discards_late_provider_result(self):
+        started = threading.Event()
+        def provider(context):
+            started.set()
+            self.assertTrue(context["cancel_event"].wait(2))
+            time.sleep(0.1)
+            return {"goal": "late"}
+        service = ApplicationService(self.tmp.name, chat_provider=provider)
+        client = TestClient(create_app(service, allowed_hosts=("testserver",)))
+        results = []
+        thread = threading.Thread(target=lambda: results.append(client.post(self.base + "/chats/objective/messages", json=self.body)))
+        thread.start()
+        self.assertTrue(started.wait(1))
+        cancelled = client.request("DELETE", self.base + "/chats/objective/requests/browser-1", json={})
+        thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(cancelled.status_code, 200, cancelled.text)
+        self.assertEqual(cancelled.json()["warning"], "CANCELLED")
+        self.assertEqual(results[0].json()["warning"], "CANCELLED")
+        self.assertEqual(results[0].json()["draft"]["revision"], 1)
 
     def test_empty_view_external_import_and_strict_rejections(self):
         empty = self.client.get(self.base + "/chats/new/messages")

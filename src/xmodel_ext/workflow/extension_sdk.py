@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 import re
 import sqlite3
+import threading
 import uuid
 from ..contracts import canonical, digest, loads, require
 from ..contracts.studio import RevisionRef
@@ -114,6 +115,7 @@ class ChatStore:
 
     def __init__(self, path):
         self.path = path
+        self._cancel_events = {}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._db(write=True) as db:
             db.executescript(_CHAT_SCHEMA)
@@ -217,10 +219,13 @@ class ChatStore:
         proposal = None
         warning = "RECOVERED_REQUEST" if pending else None
         source = source_override or "MANUAL"
+        cancel_event = threading.Event()
+        event_key = (project_id, session_id, request_key)
+        self._cancel_events[event_key] = cancel_event
         if provider is not None and not pending:
             try:
                 candidate = provider({"project_id": project_id, "session_id": session_id, "intent": intent,
-                                      "refs": refs, "text": text})
+                                      "refs": refs, "text": text, "cancel_event": cancel_event})
                 proposal = _chat_proposal(candidate)
                 source = source_override or "LOCAL_LLM"
             except TimeoutError:
@@ -229,14 +234,21 @@ class ChatStore:
                 warning = "LLM_INVALID_STRUCTURE"
             except Exception:
                 warning = "LLM_UNAVAILABLE"
-        return self._finish(project_id, session_id, intent, refs, proposal=proposal, warning=warning, source=source, goal=text, request_key=request_key)
+        response = self._finish(project_id, session_id, intent, refs, proposal=proposal, warning=warning, source=source, goal=text, request_key=request_key)
+        self._cancel_events.pop(event_key, None)
+        return response
 
     def _finish(self, project_id, session_id, intent, refs, *, proposal, warning, source, goal, request_key):
         with self._db(write=True) as db:
+            prior = db.execute("SELECT response_json FROM chat_requests WHERE project_id=? AND session_id=? AND request_key=?",
+                               (project_id, session_id, request_key)).fetchone()
+            if prior is not None and prior["response_json"] is not None:
+                return loads(prior["response_json"])
             if proposal is not None:
                 self._new_draft(db, project_id, session_id, intent, refs, proposal, "DRAFT", source)
             text = {None: "手工草案已保存；未生成、提交或执行训练计划。",
                     "RECOVERED_REQUEST": "已恢复未完成的请求，手工草案保持不变。",
+                    "CANCELLED": "请求已取消；手工草案保留，晚到的模型结果不会覆盖取消状态。",
                     "LLM_TIMEOUT": "本地模型超时；手工草案已保留，未执行任何操作："+goal,
                     "LLM_INVALID_STRUCTURE": "模型或外部内容结构无效；手工草案已保留。",
                     "LLM_UNAVAILABLE": "本地模型不可用；手工草案已保留。"}.get(warning,
@@ -253,6 +265,19 @@ class ChatStore:
     def import_draft(self, project_id, session_id, intent, refs, proposal, text, request_key):
         return self.post_message(project_id, session_id, intent, refs, text, request_key,
                                  provider=lambda _: proposal, source_override="EXTERNAL_IMPORT", request_proposal=proposal)
+
+    def cancel_request(self, project_id, session_id, request_key):
+        event = self._cancel_events.get((project_id, session_id, request_key))
+        if event is not None: event.set()
+        with self._db() as db:
+            row = db.execute("SELECT response_json FROM chat_requests WHERE project_id=? AND session_id=? AND request_key=?",
+                             (project_id, session_id, request_key)).fetchone()
+        # The response may be completed between the first read and cancellation; _finish arbitrates it.
+        current = self.current_draft(project_id, session_id)
+        if row is not None and row["response_json"] is not None:
+            raise StateConflict("chat request already completed")
+        return self._finish(project_id, session_id, current["intent"], current["refs"], proposal=None,
+                            warning="CANCELLED", source="MANUAL", goal="用户取消", request_key=request_key)
 
     def messages(self, project_id, session_id):
         with self._db() as db:

@@ -589,6 +589,8 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/chats/{session_id}/import")
     def chat_import(project_id:str,session_id:str,body:ChatImportInput):
         return service.chat_import(project_id,session_id,body.intent,body.refs,body.proposal,body.text,body.request_key)
+    @app.delete("/api/v1/projects/{project_id}/chats/{session_id}/requests/{request_key}")
+    def chat_cancel(project_id:str,session_id:str,request_key:str):return service.chat_cancel(project_id,session_id,request_key)
     @app.post("/api/v1/projects/{project_id}/drafts/{session_id}/edit")
     def chat_edit(project_id:str,session_id:str,body:DraftEditInput):
         return service.chat_edit(project_id,session_id,body.expected_revision,body.proposal)

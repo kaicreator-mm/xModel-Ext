@@ -17,9 +17,10 @@ export interface WorkspaceClient {
   objective?(project:string,id?:string,signal?:AbortSignal):Promise<ObjectiveRecord>;
   saveObjective?(project:string,id:string,input:ObjectiveInput):Promise<ObjectiveRecord>;
   chatView?(project:string,session:string,signal?:AbortSignal):Promise<ChatView>;
-  sendChat?(project:string,session:string,input:{intent:string;refs:Record<string,unknown>[];text:string;request_key:string}):Promise<ChatView>;
+  sendChat?(project:string,session:string,input:{intent:string;refs:Record<string,unknown>[];text:string;request_key:string},signal?:AbortSignal):Promise<ChatView>;
   editDraft?(project:string,session:string,input:{expected_revision:number;proposal:Record<string,unknown>}):Promise<ChatView>;
   confirmDraft?(project:string,session:string,input:{expected_revision:number}):Promise<ChatView>;
+  cancelChat?(project:string,session:string,requestKey:string):Promise<ChatView>;
 }
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const str = (x: unknown): x is string => typeof x === "string" && !!x.trim();
@@ -74,12 +75,14 @@ export function httpClient(fetcher: typeof fetch = fetch): WorkspaceClient {
     saveObjective:async(project,id,input)=>parseObjective(await request(`/projects/${encodeURIComponent(project)}/objectives/${encodeURIComponent(id)}`,{method:"PUT",
       headers:{"Content-Type":"application/json"},body:JSON.stringify(input)})),
     chatView:async(project,session,signal)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/chats/${encodeURIComponent(session)}/messages`,{signal})),
-    sendChat:async(project,session,input)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/chats/${encodeURIComponent(session)}/messages`,{method:"POST",
+    sendChat:async(project,session,input,signal)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/chats/${encodeURIComponent(session)}/messages`,{method:"POST",signal,
       headers:{"Content-Type":"application/json"},body:JSON.stringify(input)})),
     editDraft:async(project,session,input)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/drafts/${encodeURIComponent(session)}/edit`,{method:"POST",
       headers:{"Content-Type":"application/json"},body:JSON.stringify(input)})),
     confirmDraft:async(project,session,input)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/drafts/${encodeURIComponent(session)}/confirm`,{method:"POST",
-      headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}))
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(input)})),
+    cancelChat:async(project,session,requestKey)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/chats/${encodeURIComponent(session)}/requests/${encodeURIComponent(requestKey)}`,{method:"DELETE",
+      headers:{"Content-Type":"application/json"},body:"{}"}))
   };
 }
 

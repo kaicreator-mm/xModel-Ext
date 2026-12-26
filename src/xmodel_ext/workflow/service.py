@@ -91,6 +91,10 @@ class ApplicationService:
         self.store.project(project_id)
         return self._chat_store().confirm_draft(project_id,session_id,expected_revision)
 
+    def chat_cancel(self,project_id,session_id,request_key):
+        self.store.project(project_id)
+        return self._chat_store().cancel_request(project_id,session_id,request_key)
+
     def environment_list(self,project_id,*,cursor=None,limit=50,filter=None,transport=None):
         self.store.project(project_id)
         return self.environments.list_environments(project_id,cursor=cursor,limit=limit,filter=filter,transport=transport)

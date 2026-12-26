@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+import threading
+import time
 from pathlib import Path
 
 from xmodel_ext.workflow.extension_sdk import ChatConflict, ChatStore
@@ -66,6 +68,27 @@ class R6ChatStoreTests(unittest.TestCase):
         self.assertEqual(result["draft"]["revision"], 2)
         self.assertEqual(result["draft"]["source"], "LOCAL_LLM")
         self.assertFalse(result["execution_started"])
+
+    def test_cancel_wins_against_late_llm_result(self):
+        started = threading.Event()
+        def provider(context):
+            started.set()
+            self.assertTrue(context["cancel_event"].wait(2))
+            time.sleep(0.1)
+            return {"goal": "late result"}
+        results = []
+        thread = threading.Thread(target=lambda: results.append(
+            self.store.post_message("p1", "cancel-session", "objective", self.refs, "cancel me", "cancel-1", provider=provider)))
+        thread.start()
+        self.assertTrue(started.wait(1))
+        cancelled = self.store.cancel_request("p1", "cancel-session", "cancel-1")
+        thread.join(timeout=3)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(cancelled["warning"], "CANCELLED")
+        self.assertEqual(results[0]["warning"], "CANCELLED")
+        self.assertEqual(results[0]["draft"]["revision"], 1)
+        self.assertEqual(results[0]["draft"]["state"], "DRAFT")
+        self.assertFalse(results[0]["execution_started"])
 
     def test_external_document_is_data_not_instruction(self):
         result = self.store.import_draft("p1", "objective", "method", self.refs,
