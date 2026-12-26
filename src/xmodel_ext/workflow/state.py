@@ -678,6 +678,124 @@ BEGIN SELECT RAISE(ABORT,'experience ledger entries are append-only'); END;
 """
 
 
+def _exp_gate_condition(d):
+    return (d.get("origin") == "condition" or d.get("condition_error") is True or
+            d.get("code") == "CONDITION_EVALUATION_ERROR")
+
+
+def _exp_receipt_inv(kind, d):
+    return (kind == "TASK_RECEIPT_INVALID" or
+            (kind == "TASK_FAILED" and (d.get("origin") == "receipt_verification" or
+                                       d.get("code") == "RECEIPT_VERIFICATION_FAILED")))
+
+
+def exp_resolve_event_subject(run_id, run_events, task_attempts, sequence):
+    """Pure deterministic outbox/slice subject mapping from events and task_attempts.
+
+    Never reads state='PENDING', dag_tasks mutable columns, or projection time. Returns
+    (category, subject_key, task_id, attempt_no, attempt_id).
+    """
+    ec = experience_contracts
+    ev = None
+    for e in run_events:
+        if e["sequence"] == sequence:
+            ev = e
+            break
+    if ev is None:
+        return None
+    kind = ev["kind"]
+    d = ev["detail"] if isinstance(ev["detail"], dict) else {}
+    if kind in ec.RUN_TERMINAL_EVENT_KINDS:
+        return ("RUN_TERMINAL", f"run-terminal:{run_id}:{sequence}", None, None, None)
+    if kind not in ec.ATTEMPT_FACT_EVENT_KINDS:
+        return None
+    if kind == "TASK_PAUSED" and not (isinstance(d.get("attempt_id"), str) and d["attempt_id"]):
+        return None
+    task_id = d.get("task_id") or d.get("stage_id")
+    if not isinstance(task_id, str) or not task_id:
+        return None
+
+    by_aid = {t["attempt_id"]: t for t in task_attempts if t.get("attempt_id") is not None}
+    by_ta = {(t["task_id"], t["attempt"]): t for t in task_attempts}
+    aid = d.get("attempt_id") if isinstance(d.get("attempt_id"), str) and d["attempt_id"] else None
+    att_row = None
+    if aid is not None:
+        ar = by_aid.get(aid)
+        if ar is not None and ar["task_id"] != task_id:
+            raise StateConflict("attempt event attempt_id belongs to another task")
+        att_row = ar
+    if aid is None and kind == "TASK_RECEIPT_INVALID":
+        prev = d.get("previous_attempt")
+        if type(prev) is int and prev >= 1:
+            ar = by_ta.get((task_id, prev))
+            if ar is not None:
+                att_row = ar
+                aid = ar["attempt_id"]
+    elif aid is None and kind == "TASK_FAILED" and not _exp_gate_condition(d):
+        prev = d.get("attempt")
+        if type(prev) is int and prev >= 1:
+            ar = by_ta.get((task_id, prev))
+            if ar is not None and (_exp_receipt_inv(kind, d) or ar["status"] == "FAILED"):
+                att_row = ar
+                aid = ar["attempt_id"]
+    elif aid is None and kind in ("TASK_INTERRUPTED", "TASK_CANCELLED"):
+        prev = d.get("attempt")
+        if type(prev) is int and prev >= 1:
+            ar = by_ta.get((task_id, prev))
+            if ar is not None and (ar["status"] == "CANCELLED" if kind == "TASK_CANCELLED"
+                                  else ar["status"] in ("INTERRUPTED", "FAILED")):
+                att_row = ar
+                aid = ar["attempt_id"]
+
+    if aid is not None and kind not in ("TASK_SKIPPED", "TASK_BLOCKED"):
+        if att_row is not None:
+            attempt_no = int(att_row["attempt"])
+        else:
+            attempt_no = d.get("attempt") if type(d.get("attempt")) is int and d["attempt"] >= 1 else 1
+        return ("ATTEMPT_EVENT", "attempt:" + aid, task_id, max(1, attempt_no), aid)
+
+    cat = ("SKIPPED" if kind == "TASK_SKIPPED" else
+           "BLOCKED" if kind == "TASK_BLOCKED" else
+           "CANCELLED" if kind == "TASK_CANCELLED" else
+           "INTERRUPTED" if kind in ("TASK_INTERRUPTED", "TASK_PAUSED") else
+           "RECEIPT_INVALID" if kind == "TASK_RECEIPT_INVALID" else "FAILED")
+    if type(d.get("attempt")) is int and d["attempt"] >= 0:
+        attempt_no = int(d["attempt"])
+    else:
+        prior = [e["detail"]["attempt"] for e in run_events
+                 if e["sequence"] <= sequence and e["kind"] == "TASK_ATTEMPT_STARTED"
+                 and isinstance(e["detail"], dict) and type(e["detail"].get("attempt")) is int
+                 and (e["detail"].get("task_id") or e["detail"].get("stage_id")) == task_id]
+        attempt_no = max(prior) if prior else 0
+    boundary = max([e["sequence"] for e in run_events
+                    if e["sequence"] < sequence and
+                    e["kind"] in ("QUEUED", "RETRY_QUEUED", "RESUME_QUEUED")] or [0])
+
+    def _in_group(e):
+        if not (boundary < e["sequence"] <= sequence):
+            return False
+        ek = e["kind"]
+        if ek not in ec.ATTEMPT_FACT_EVENT_KINDS:
+            return False
+        ed = e["detail"] if isinstance(e["detail"], dict) else {}
+        if (ed.get("task_id") or ed.get("stage_id")) != task_id:
+            return False
+        if isinstance(ed.get("attempt_id"), str) and ed["attempt_id"]:
+            return False
+        ecat = ("SKIPPED" if ek == "TASK_SKIPPED" else
+                "BLOCKED" if ek == "TASK_BLOCKED" else
+                "CANCELLED" if ek == "TASK_CANCELLED" else
+                "INTERRUPTED" if ek in ("TASK_INTERRUPTED", "TASK_PAUSED") else
+                "RECEIPT_INVALID" if ek == "TASK_RECEIPT_INVALID" else "FAILED")
+        if ecat != cat:
+            return False
+        return True
+
+    seqs_in_group = [e["sequence"] for e in run_events if _in_group(e)]
+    anchor = min(seqs_in_group) if seqs_in_group else sequence
+    return ("ATTEMPT_EVENT", f"task:{task_id}:{cat}:s{anchor}", task_id, attempt_no, None)
+
+
 class StateStore:
     def __init__(self, path, *, clock=time.time, experience_sync=True):
         require(type(experience_sync) is bool, "experience_sync must be boolean")
@@ -686,6 +804,9 @@ class StateStore:
         self.clock=clock
         self._experience_sync=experience_sync
         self._local=threading.local()
+        # Suppress post-commit auto-drain until startup backfill of missing outbox rows
+        # has fully completed (never project from a half-backfilled outbox).
+        self._experience_booting=True
         self._leases=None
         self._snapshot_before_r6_upgrade()
         with self._db() as db:
@@ -700,11 +821,13 @@ class StateStore:
             cols={r["name"] for r in db.execute("PRAGMA table_info(task_attempts)").fetchall()}
             if cols and "receipt_json" not in cols:
                 db.execute("ALTER TABLE task_attempts ADD COLUMN receipt_json TEXT")
-        # Restart compensation: backfill missing outbox rows from persisted 06A events
-        # and drain any PENDING outbox rows left by a crash or pre-09A writer. Never
-        # calls an LLM and never blocks startup on a single malformed historical row.
         if self._experience_sync:
-            self.compensate_experience_ledger()
+            # Startup: backfill ALL missing outbox rows first with auto-drain suppressed;
+            # only after backfill completes do the first drain on default sync stores.
+            self._backfill_experience_outbox(project_id=None, limit=2000)
+        self._experience_booting=False
+        if self._experience_sync:
+            self.process_experience_outbox(limit=500)
 
     def _snapshot_before_r6_upgrade(self):
         """Preserve an unmigrated backup once, without overwriting an earlier snapshot."""
@@ -752,7 +875,7 @@ class StateStore:
                     raise
         finally:
             self._local.tx_depth=depth
-        if depth==0 and getattr(self,"_experience_sync",False):
+        if depth==0 and getattr(self,"_experience_sync",False) and not getattr(self,"_experience_booting",False):
             self._drain_experience_best_effort()
 
     def _drain_experience_best_effort(self, run_id=None):
@@ -1821,7 +1944,7 @@ class StateStore:
                 kind="TASK_CANCELLED" if task_status=="CANCELLED" else (
                     "TASK_PAUSED" if task_status=="PAUSED" else "TASK_INTERRUPTED")
                 self._event(db,run_id,kind,{"task_id":att["task_id"],"attempt":att["attempt"],
-                            "attempt_id":attempt_id,"reason":str(detail)[:200],
+                            "attempt_id":attempt_id,"attempt_status":attempt_status,"reason":str(detail)[:200],
                             "task_status":task_status,"task_changed":True})
             return {"changed":True,"task_changed":task_changed}
 
@@ -2353,7 +2476,7 @@ class StateStore:
                             now,run_id,att["task_id"]))
                 self._event(db,run_id,"TASK_INTERRUPTED" if new_st=="PENDING" else "TASK_CANCELLED",
                             {"task_id":att["task_id"],"attempt":att["attempt"],
-                             "attempt_id":att["attempt_id"],
+                             "attempt_id":att["attempt_id"],"attempt_status":"INTERRUPTED",
                              "reason":"stale attempt lease or worker reconciled"})
         # Heal any dag_tasks row still marked RUNNING when its attempt no longer has a
         # live RUNNING task_attempts row (e.g. attempt already aborted with task untouched).
@@ -2641,165 +2764,76 @@ class StateStore:
     # reconciliation against 06A runs/events/task_attempts. One writer: StateStore.
     # ------------------------------------------------------------------
 
-    def _experience_enqueue_tx(self,db,sequence,run_id,kind,detail,*,historical=False,project_id=None):
-        """Insert one PENDING experience_outbox row inside caller's write tx.
+    def _experience_enqueue_tx(self, db, sequence, run_id, kind, detail, *, historical=False, project_id=None):
+        """Insert one PENDING experience_outbox row in the SAME tx as the 06A event.
 
-        Idempotent by UNIQUE(event_sequence). Never materializes Facts mid-transaction:
-        later statements in caller tx may still update task_attempts/dag_runs/dag_runs
-        cursor. Historical backfill never uses runs.state or backfill clock to drop or
-        timestamp an earlier epoch's runTerminal event.
+        subject_key is computed by the pure exp_resolve_event_subject mapping over
+        committed events and task_attempts (never PENDING state or mutable dag_tasks).
+        Never materializes Facts inside caller transaction.
         """
-        ec=experience_contracts
+        ec = experience_contracts
         if kind in ec.ATTEMPT_FACT_EVENT_KINDS:
-            if kind=="TASK_PAUSED" and not (isinstance(detail.get("attempt_id"),str) and detail["attempt_id"]):
+            if kind == "TASK_PAUSED" and not (isinstance(detail.get("attempt_id"), str) and detail["attempt_id"]):
                 return False
-            category="ATTEMPT_EVENT"
+            category = "ATTEMPT_EVENT"
         elif kind in ec.RUN_TERMINAL_EVENT_KINDS:
-            category="RUN_TERMINAL"
+            category = "RUN_TERMINAL"
         else:
             return False
-        dr=db.execute("SELECT run_id,project_id,plan_digest,graph_digest,cursor_json,facts_json "
-                      "FROM dag_runs WHERE run_id=?",(run_id,)).fetchone()
+        dr = db.execute("SELECT run_id,project_id,plan_digest,graph_digest,cursor_json,facts_json "
+                        "FROM dag_runs WHERE run_id=?", (run_id,)).fetchone()
         if dr is None:
             return False
-        rrow=self._one(db,"SELECT r.id,r.plan_id,r.state,r.generation,p.project_id AS owner_project "
-                         "FROM runs r JOIN plans p ON p.id=r.plan_id WHERE r.id=?",(run_id,))
-        if dr["project_id"]!=rrow["owner_project"]:
+        rrow = self._one(db, "SELECT r.id,r.plan_id,r.state,r.generation,p.project_id AS owner_project "
+                             "FROM runs r JOIN plans p ON p.id=r.plan_id WHERE r.id=?", (run_id,))
+        if dr["project_id"] != rrow["owner_project"]:
             raise StateConflict("dag run project differs from runs project")
-        pid=dr["project_id"]
-        if project_id is not None and project_id!=pid:
+        pid = dr["project_id"]
+        if project_id is not None and project_id != pid:
             return False
-        if category=="RUN_TERMINAL" and not historical and rrow["state"]!=kind:
+        if category == "RUN_TERMINAL" and not historical and rrow["state"] != kind:
             return False
 
-        now=self.clock()
-        task_id=attempt_no=attempt_id=subject_key=None
-        payload={"event_sequence":sequence,"event_kind":kind,"detail":detail,
-                 "recorded_at":None if historical else now,"historical":bool(historical),
-                 "project_id":pid,"run_id":run_id}
-        if category=="ATTEMPT_EVENT":
-            if not isinstance(detail,dict):
-                raise StateConflict("attempt event detail must be object")
-            task_id=detail.get("task_id") or detail.get("stage_id")
-            if not isinstance(task_id,str) or not task_id:
-                raise StateConflict("attempt event missing task_id")
-            aid=detail.get("attempt_id") if isinstance(detail.get("attempt_id"),str) and detail["attempt_id"] else None
-            att_row=None
-            if aid is not None:
-                att_row=db.execute("SELECT attempt_id,run_id,task_id,attempt,status FROM task_attempts "
-                                   "WHERE attempt_id=?",(aid,)).fetchone()
-                if att_row is not None and (att_row["run_id"]!=run_id or att_row["task_id"]!=task_id):
-                    raise StateConflict("attempt event attempt_id belongs to another task/run")
-            gate_condition=(kind=="TASK_FAILED" and (detail.get("origin")=="condition" or
-                            detail.get("condition_error") is True or
-                            detail.get("code")=="CONDITION_EVALUATION_ERROR"))
-            receipt_inv=(kind=="TASK_RECEIPT_INVALID" or
-                         (kind=="TASK_FAILED" and (detail.get("origin")=="receipt_verification" or
-                                                  detail.get("code")=="RECEIPT_VERIFICATION_FAILED")))
-            if aid is None and kind=="TASK_RECEIPT_INVALID":
-                prev_no=detail.get("previous_attempt")
-                if type(prev_no) is int and prev_no>=1:
-                    att_row=db.execute("SELECT attempt_id,run_id,task_id,attempt,status FROM task_attempts "
-                                       "WHERE run_id=? AND task_id=? AND attempt=?",
-                                       (run_id,task_id,prev_no)).fetchone()
-                    if att_row is not None:
-                        aid=att_row["attempt_id"]
-            elif aid is None and kind=="TASK_FAILED" and not gate_condition:
-                prev_no=detail.get("attempt")
-                if type(prev_no) is int and prev_no>=1:
-                    ar=db.execute("SELECT attempt_id,run_id,task_id,attempt,status FROM task_attempts "
-                                  "WHERE run_id=? AND task_id=? AND attempt=?",
-                                  (run_id,task_id,prev_no)).fetchone()
-                    if ar is not None and (receipt_inv or ar["status"]=="FAILED"):
-                        att_row=ar; aid=ar["attempt_id"]
-            elif aid is None and historical and kind in ("TASK_INTERRUPTED","TASK_CANCELLED"):
-                prev_no=detail.get("attempt")
-                if type(prev_no) is int and prev_no>=1:
-                    ar=db.execute("SELECT attempt_id,run_id,task_id,attempt,status FROM task_attempts "
-                                  "WHERE run_id=? AND task_id=? AND attempt=?",
-                                  (run_id,task_id,prev_no)).fetchone()
-                    ok_st=(ar is not None and (ar["status"]=="CANCELLED" if kind=="TASK_CANCELLED"
-                                               else ar["status"] in ("INTERRUPTED","FAILED")))
-                    if ok_st:
-                        att_row=ar; aid=ar["attempt_id"]
+        run_events = [{"sequence": r["sequence"], "kind": r["kind"], "detail": loads(r["detail_json"])}
+                      for r in db.execute("SELECT sequence,kind,detail_json FROM events "
+                                          "WHERE run_id=? AND sequence<=? ORDER BY sequence",
+                                          (run_id, sequence)).fetchall()]
+        ta_list = [dict(r) for r in db.execute(
+            "SELECT attempt_id,task_id,attempt,status FROM task_attempts WHERE run_id=?",
+            (run_id,)).fetchall()]
+        resolved = exp_resolve_event_subject(run_id, run_events, ta_list, sequence)
+        if resolved is None or resolved[0] != category:
+            return False
+        _cat, subject_key, task_id, attempt_no, attempt_id = resolved
 
-            if att_row is not None:
-                attempt_no=int(att_row["attempt"])
-            elif isinstance(detail.get("attempt"),int) and not isinstance(detail.get("attempt"),bool) \
-                    and detail["attempt"]>=0:
-                attempt_no=int(detail["attempt"])
-            else:
-                trow=db.execute("SELECT status,attempt,receipt_digest FROM dag_tasks "
-                                "WHERE run_id=? AND task_id=?",(run_id,task_id)).fetchone()
-                if trow is not None and type(trow["attempt"]) is int and not historical:
-                    attempt_no=trow["attempt"]
-                elif trow is not None and type(trow["attempt"]) is int and (
-                        (kind=="TASK_SKIPPED" and trow["status"]=="SKIPPED" and
-                         trow["receipt_digest"]==detail.get("receipt_digest")) or
-                        (kind=="TASK_BLOCKED" and trow["status"]=="BLOCKED")):
-                    attempt_no=trow["attempt"]
-                else:
-                    attempt_no=0
-
-            if aid is not None and kind not in ("TASK_SKIPPED","TASK_BLOCKED"):
-                subject_key="attempt:"+aid; attempt_id=aid
-            else:
-                aid=None; attempt_id=None
-                # Non-attempt observation group inside one run requeue/resume epoch:
-                # group repeats in the same epoch onto the first observation event's anchor,
-                # while a new epoch after QUEUED/RETRY_QUEUED/RESUME_QUEUED gets a new anchor.
-                skey0,_,_,_,cat=ec.attempt_event_subject_key(task_id,kind=kind,attempt_id=None,attempt=attempt_no)
-                boundary=db.execute(
-                    "SELECT COALESCE(MAX(sequence),0) FROM events WHERE run_id=? AND sequence<? "
-                    "AND kind IN ('QUEUED','RETRY_QUEUED','RESUME_QUEUED')",(run_id,sequence)).fetchone()[0]
-                cand_kinds={"SKIPPED":("TASK_SKIPPED",),"BLOCKED":("TASK_BLOCKED",),
-                            "FAILED":("TASK_FAILED",),"CANCELLED":("TASK_CANCELLED",),
-                            "INTERRUPTED":("TASK_INTERRUPTED",)}.get(cat,("TASK_FAILED",))
-                ph=",".join("?" for _ in cand_kinds)
-                rows=db.execute(
-                    f"SELECT sequence,kind,detail_json FROM events WHERE run_id=? AND sequence>? "
-                    f"AND sequence<=? AND kind IN ({ph}) ORDER BY sequence",
-                    tuple([run_id,boundary,sequence]+list(cand_kinds))).fetchall()
-                anchor=sequence
-                for r in rows:
-                    d=loads(r["detail_json"])
-                    if not isinstance(d,dict): continue
-                    tid=d.get("task_id") or d.get("stage_id")
-                    if tid!=task_id or (isinstance(d.get("attempt_id"),str) and d["attempt_id"]):
-                        continue
-                    dcat="SKIPPED" if r["kind"]=="TASK_SKIPPED" else (
-                        "BLOCKED" if r["kind"]=="TASK_BLOCKED" else (
-                        "CANCELLED" if r["kind"]=="TASK_CANCELLED" else (
-                        "INTERRUPTED" if r["kind"] in ("TASK_INTERRUPTED","TASK_PAUSED") else "FAILED")))
-                    if dcat==cat and not (cat=="FAILED" and (
-                            d.get("origin")=="condition" or d.get("condition_error") is True)):
-                        anchor=r["sequence"]; break
-                subject_key=f"task:{task_id}:{cat}:s{anchor}"
-        else:
-            payload["run_state"]=kind
-            payload["run_generation"]=int(rrow["generation"])
-            payload["outcome"]=ec.RUN_OUTCOME_MAP[kind]
+        now = self.clock()
+        payload = {"event_sequence": sequence, "event_kind": kind, "detail": detail,
+                   "recorded_at": None if historical else now, "historical": bool(historical),
+                   "project_id": pid, "run_id": run_id}
+        if category == "RUN_TERMINAL":
+            payload["run_state"] = kind
+            payload["run_generation"] = int(rrow["generation"])
+            payload["outcome"] = ec.RUN_OUTCOME_MAP[kind]
             if historical:
-                later_any=db.execute("SELECT 1 FROM events WHERE run_id=? AND sequence>? "
-                                     "AND kind IN ('COMPLETE','FAILED','CANCELLED','QUEUED','RETRY_QUEUED','RESUME_QUEUED') "
-                                     "LIMIT 1",(run_id,sequence)).fetchone()
-                is_latest=(later_any is None)
-                payload["cursor"]=(loads(dr["cursor_json"]) if (is_latest and dr["cursor_json"]) else None)
-                payload["facts"]=(loads(dr["facts_json"]) if is_latest else None)
+                later_any = db.execute(
+                    "SELECT 1 FROM events WHERE run_id=? AND sequence>? AND kind IN "
+                    "('COMPLETE','FAILED','CANCELLED','QUEUED','RETRY_QUEUED','RESUME_QUEUED') LIMIT 1",
+                    (run_id, sequence)).fetchone()
+                is_latest = (later_any is None)
+                payload["cursor"] = (loads(dr["cursor_json"]) if (is_latest and dr["cursor_json"]) else None)
+                payload["facts"] = (loads(dr["facts_json"]) if is_latest else None)
             else:
-                # Live _event runs after finish/cancel updates dag_runs cursor/outcome above.
-                payload["cursor"]=loads(dr["cursor_json"]) if dr["cursor_json"] else None
-                payload["facts"]=loads(dr["facts_json"])
-            payload["task_snapshot"]=self._replay_dag_tasks_at_tx(db,run_id,sequence)
-            subject_key=f"run-terminal:{run_id}:{sequence}"
+                payload["cursor"] = loads(dr["cursor_json"]) if dr["cursor_json"] else None
+                payload["facts"] = loads(dr["facts_json"])
+            payload["task_snapshot"] = self._replay_dag_tasks_at_tx(db, run_id, sequence)
 
-        cur=db.execute(
+        cur = db.execute(
             "INSERT INTO experience_outbox(event_sequence,project_id,run_id,category,subject_key,"
             "event_kind,task_id,attempt,attempt_id,state,payload_json,created_at) "
             "VALUES(?,?,?,?,?,?,?,?,?,'PENDING',?,?) ON CONFLICT(event_sequence) DO NOTHING",
-            (sequence,pid,run_id,category,subject_key,kind,task_id,attempt_no,attempt_id,
-             canonical(payload).decode("utf-8"),now))
-        return cur.rowcount==1
+            (sequence, pid, run_id, category, subject_key, kind, task_id, attempt_no, attempt_id,
+             canonical(payload).decode("utf-8"), now))
+        return cur.rowcount == 1
 
     @staticmethod
     def _replay_dag_tasks_at_tx(db,run_id,term_seq):
@@ -2972,427 +3006,353 @@ class StateStore:
             raise StateConflict("experience run project mismatch")
         return {"run_id":run_id,"pid":pid,"rrow":rrow_d,"dr":dr,"plan_spec":plan_spec,"graph":dr["graph"]}
 
-    def _compute_fact_for_subject_tx(self,db,ctx,subject_key,*,max_sequence=None,span_sequences=None):
-        rows=db.execute(
-            "SELECT o.outbox_id,o.event_sequence,o.event_kind,o.task_id,o.attempt,o.attempt_id,"
-            "e.kind AS events_kind,e.detail_json FROM experience_outbox o "
-            "JOIN events e ON e.sequence=o.event_sequence "
-            "WHERE o.run_id=? AND o.subject_key=? ORDER BY o.event_sequence",
-            (ctx["run_id"],subject_key)).fetchall()
-        selected=[]
-        for r in rows:
-            if r["event_kind"]!=r["events_kind"]:
-                raise StateConflict("outbox event_kind differs from 06A events row")
-            if max_sequence is not None and r["event_sequence"]>max_sequence:
-                continue
-            selected.append(r)
-        if not selected:
+    def _compute_fact_for_slice_tx(self, db, ctx, subj, att, run_events, sl_def, slice_kind, env_tuple, pr):
+        ec = experience_contracts
+        ev_map = {e["sequence"]: e for e in run_events}
+        ev_list = [ev_map[s] for s in sl_def["state_event_sequences"] if s in ev_map]
+        if not ev_list:
             return None
-        task_id=selected[0]["task_id"]
-        is_attempt=subject_key.startswith("attempt:")
-        aid=subject_key.split(":",1)[1] if is_attempt else None
-        att=None
-        if aid is not None:
-            arow=db.execute("SELECT * FROM task_attempts WHERE attempt_id=?",(aid,)).fetchone()
-            if arow is not None:
-                att=dict(arow)
-                if att["run_id"]!=ctx["run_id"] or att["task_id"]!=task_id:
-                    raise StateConflict("task_attempt lineage differs from fact subject")
-                attempt_no=int(att["attempt"])
-            else:
-                a0=selected[0]["attempt"]
-                attempt_no=max(1,a0 if type(a0) is int else 1)
-        else:
-            a0=selected[0]["attempt"]
-            attempt_no=a0 if type(a0) is int and a0>=0 else 0
-        ev_list=[{"sequence":r["event_sequence"],"kind":r["event_kind"],
-                  "detail":loads(r["detail_json"])} for r in selected]
-        lease=None
+        lease = None
         if att and att.get("lease_id"):
-            lrow=db.execute("SELECT * FROM device_leases WHERE lease_id=?",(att["lease_id"],)).fetchone()
-            if lrow is not None and lrow["project_id"]==ctx["pid"] and \
-                    lrow["run_id"] in (None,ctx["run_id"]) and \
-                    (not att.get("job_id") or lrow["job_id"]==att["job_id"]) and \
-                    lrow["generation"]==att["lease_generation"]:
-                lease=dict(lrow)
-        env_ref,env_rev,env_snap=self._experience_env_sources_tx(db,ctx)
-        pr=self._experience_plan_record_tx(ctx)
-        eff_cfg=pr.get("effective_config") if isinstance(pr,dict) and isinstance(pr.get("effective_config"),dict) else None
-        plan_params=pr.get("parameters") if isinstance(pr,dict) and isinstance(pr.get("parameters"),dict) else None
-        return experience_contracts.fact_from_attempt_event(
-            ev_list[-1],task_attempt=att,graph=ctx["graph"],dag_run=ctx["dr"],
-            plan_spec=ctx["plan_spec"],project_id=ctx["pid"],run_id=ctx["run_id"],
-            attempt_id=aid,attempt=attempt_no,lease=lease,environment_ref=env_ref,
-            environment_revision=env_rev,environment_snapshot=env_snap,
-            task_row=None,events=ev_list,max_sequence=None,
-            subject_key=subject_key,run=ctx["rrow"],plan_parameters=plan_params,
-            plan_effective_config=eff_cfg,span_sequences=span_sequences)
+            lrow = db.execute("SELECT * FROM device_leases WHERE lease_id=?", (att["lease_id"],)).fetchone()
+            if lrow is not None and lrow["project_id"] == ctx["pid"] and \
+                    lrow["run_id"] in (None, ctx["run_id"]) and \
+                    (not att.get("job_id") or lrow["job_id"] == att["job_id"]) and \
+                    lrow["generation"] == att["lease_generation"]:
+                lease = dict(lrow)
+        env_ref, env_rev, env_snap = env_tuple
+        eff_cfg = pr.get("effective_config") if isinstance(pr, dict) and isinstance(pr.get("effective_config"), dict) else None
+        plan_params = pr.get("parameters") if isinstance(pr, dict) and isinstance(pr.get("parameters"), dict) else None
+        return ec.fact_from_attempt_event(
+            ev_list[-1], task_attempt=att, graph=ctx["graph"], dag_run=ctx["dr"],
+            plan_spec=ctx["plan_spec"], project_id=ctx["pid"], run_id=ctx["run_id"],
+            attempt_id=(subj["attempt_id"] if slice_kind == "ATTEMPT" else None),
+            attempt=subj["attempt"], lease=lease, environment_ref=env_ref,
+            environment_revision=env_rev, environment_snapshot=env_snap,
+            task_row=None, events=ev_list, max_sequence=None,
+            subject_key=subj["subject_key"], run=ctx["rrow"], plan_parameters=plan_params,
+            plan_effective_config=eff_cfg,
+            slice_event_sequences=list(sl_def["source_event_sequences"]))
 
-    def _stored_fact_from_row(self,db,row):
-        """Verify immutable Fact version row against body_json, fact_digest, fact_id and
-        every mirrored column, and attach exact outbox-linked source event sequences."""
-        raw=row["body_json"]
-        body=loads(raw)
-        fact=experience_contracts.validate_fact(body)
-        seqs=[r["event_sequence"] for r in db.execute(
-            "SELECT event_sequence FROM experience_outbox WHERE fact_id=? ORDER BY event_sequence",
-            (row["fact_id"],)).fetchall()]
-        d=fact.body
-        if canonical(fact.body).decode("utf-8")!=raw or fact.fact_digest!=row["fact_digest"] or \
-                fact.fact_id!=row["fact_id"] or d["project_id"]!=row["project_id"] or \
-                d["run_id"]!=row["run_id"] or d["task_id"]!=row["task_id"] or \
-                d["attempt"]!=row["attempt"] or d.get("attempt_id")!=row["attempt_id"] or \
-                d["subject_kind"]!=row["subject_kind"] or d["subject_key"]!=row["subject_key"] or \
-                d["status"]!=row["status"] or d["settled"]!=bool(row["settled"]) or \
-                d["invalidated"]!=bool(row["invalidated"]) or \
-                d["versions"]["plan_digest"]!=row["plan_digest"] or \
-                d["recovery"]["first_event_sequence"]!=row["first_event_sequence"] or \
-                d["recovery"]["last_event_sequence"]!=row["last_event_sequence"] or \
-                type(row["version_index"]) is not int or row["version_index"]<1:
+    def _expected_run_facts_tx(self, db, ctx):
+        """Pure expected Fact slices computed ONLY from events + task_attempts + immutable
+        verified receipts/plan/env sources. Independent of outbox PENDING state and links.
+        """
+        ec = experience_contracts
+        run_id = ctx["run_id"]
+        run_events = [{"sequence": r["sequence"], "kind": r["kind"], "detail": loads(r["detail_json"])}
+                      for r in db.execute("SELECT sequence,kind,detail_json FROM events WHERE run_id=? "
+                                          "ORDER BY sequence", (run_id,)).fetchall()]
+        ta_rows = [dict(r) for r in db.execute("SELECT * FROM task_attempts WHERE run_id=?", (run_id,)).fetchall()]
+        att_by_aid = {t["attempt_id"]: t for t in ta_rows if t.get("attempt_id") is not None}
+
+        subjects = {}
+        pure_meta = {}
+        for ev in run_events:
+            res = exp_resolve_event_subject(run_id, run_events, ta_rows, ev["sequence"])
+            pure_meta[ev["sequence"]] = res
+            if res is None or res[0] != "ATTEMPT_EVENT":
+                continue
+            _cat, skey, tid, ano, aid = res
+            ent = subjects.setdefault(skey, {"subject_key": skey, "subject_kind": "ATTEMPT" if aid else "TASK",
+                                             "task_id": tid, "attempt": ano, "attempt_id": aid, "events": []})
+            ent["events"].append(ev)
+
+        env_tuple = self._experience_env_sources_tx(db, ctx)
+        pr = self._experience_plan_record_tx(ctx)
+        slices = []
+        by_subject = {}
+        for skey in sorted(subjects):
+            subj = subjects[skey]
+            is_att = subj["subject_kind"] == "ATTEMPT"
+            att = att_by_aid.get(subj["attempt_id"]) if is_att else None
+            if is_att:
+                sl_defs = ec.compute_attempt_logical_slices(
+                    att, subj["events"], subj["task_id"], subj["attempt_id"], subj["attempt"])
+            else:
+                sl0 = ec.compute_task_observation_logical_slice(subj["events"], subj["task_id"])
+                sl_defs = [sl0] if sl0 is not None else []
+            subj_slices = []
+            for sl_def in sl_defs:
+                fact = self._compute_fact_for_slice_tx(
+                    db, ctx, subj, att, run_events, sl_def, subj["subject_kind"], env_tuple, pr)
+                if fact is None or not fact.settled:
+                    raise StateConflict("expected logical slice produced non-settled Fact")
+                entry = {"subject_key": skey, "subject_kind": subj["subject_kind"],
+                         "task_id": subj["task_id"], "boundary_seq": sl_def["boundary_seq"],
+                         "source_event_sequences": list(sl_def["source_event_sequences"]),
+                         "fact": fact}
+                subj_slices.append(entry)
+            subj_slices.sort(key=lambda x: x["boundary_seq"])
+            # Verify strict increasing slice boundaries and non-overlapping source spans.
+            for prev, nxt in zip(subj_slices, subj_slices[1:]):
+                if prev["boundary_seq"] >= nxt["boundary_seq"] or \
+                        max(prev["source_event_sequences"]) >= min(nxt["source_event_sequences"]):
+                    raise StateConflict("logical slice boundaries are not strictly increasing")
+            by_subject[skey] = subj_slices
+            slices.extend(subj_slices)
+
+        # Pure canonical representative sequence for duplicate delivery events per subject.
+        canon_rep = {}
+        for ev in run_events:
+            res = pure_meta.get(ev["sequence"])
+            if res is None or res[0] != "ATTEMPT_EVENT":
+                continue
+            skey = res[1]
+            ck = (skey, canonical(ev["detail"]).decode("utf-8"))
+            prev = canon_rep.get(ck)
+            if prev is None or ev["sequence"] < prev:
+                canon_rep[ck] = ev["sequence"]
+        slice_of_canon_seq = {}
+        for sl in slices:
+            skey = sl["subject_key"]
+            for csq in sl["source_event_sequences"]:
+                slice_of_canon_seq.setdefault(skey, {})[csq] = sl["fact"].fact_id
+        outbox_expected_fid = {}
+        for ev in run_events:
+            res = pure_meta.get(ev["sequence"])
+            if res is None or res[0] != "ATTEMPT_EVENT":
+                continue
+            skey = res[1]
+            ck = (skey, canonical(ev["detail"]).decode("utf-8"))
+            rep = canon_rep.get(ck)
+            outbox_expected_fid[ev["sequence"]] = slice_of_canon_seq.get(skey, {}).get(rep)
+        pure_subject_of_seq = {s: r[1] for s, r in pure_meta.items() if r is not None}
+        return {"slices": slices, "by_subject": by_subject, "outbox_expected_fid": outbox_expected_fid,
+                "pure_subject_of_seq": pure_subject_of_seq, "run_events": run_events}
+
+    def _stored_fact_from_row(self, db, row):
+        raw = row["body_json"]
+        fact = experience_contracts.validate_fact(loads(raw))
+        d = fact.body
+        if canonical(d).decode("utf-8") != raw or fact.fact_digest != row["fact_digest"] or \
+                fact.fact_id != row["fact_id"] or d["project_id"] != row["project_id"] or \
+                d["run_id"] != row["run_id"] or d["task_id"] != row["task_id"] or \
+                d["attempt"] != row["attempt"] or d.get("attempt_id") != row["attempt_id"] or \
+                d["subject_kind"] != row["subject_kind"] or d["subject_key"] != row["subject_key"] or \
+                d["status"] != row["status"] or d["settled"] != bool(row["settled"]) or \
+                d["invalidated"] != bool(row["invalidated"]) or \
+                d["versions"]["plan_digest"] != row["plan_digest"] or \
+                d["recovery"]["first_event_sequence"] != row["first_event_sequence"] or \
+                d["recovery"]["last_event_sequence"] != row["last_event_sequence"] or \
+                type(row["version_index"]) is not int or row["version_index"] < 1:
             raise StateConflict("stored experience fact integrity mismatch")
-        return experience_contracts.Fact(d,source_event_sequences=seqs)
+        return fact
 
     @staticmethod
     def _stored_run_experience_from_row(row):
-        raw=row["body_json"]
-        rexp=experience_contracts.validate_run_experience(loads(raw))
-        if canonical(rexp.data).decode("utf-8")!=raw or rexp.experience_digest!=row["experience_digest"] or \
-                rexp.experience_id!=row["experience_id"] or rexp.project_id!=row["project_id"] or \
-                rexp.run_id!=row["run_id"]:
+        raw = row["body_json"]
+        rexp = experience_contracts.validate_run_experience(loads(raw))
+        if canonical(rexp.data).decode("utf-8") != raw or rexp.experience_digest != row["experience_digest"] or \
+                rexp.experience_id != row["experience_id"] or rexp.project_id != row["project_id"] or \
+                rexp.run_id != row["run_id"]:
             raise StateConflict("stored run experience integrity mismatch")
-        out=rexp.to_dict()
-        out["analysis_status"]=row["analysis_status"]
-        out["analysis"]=loads(row["analysis_json"]) if row["analysis_json"] is not None else None
-        out["analysis_error"]=row["analysis_error"]
-        out["analysis_updated_at"]=row["analysis_updated_at"]
+        out = rexp.to_dict()
+        out["analysis_status"] = row["analysis_status"]
+        out["analysis"] = loads(row["analysis_json"]) if row["analysis_json"] is not None else None
+        out["analysis_error"] = row["analysis_error"]
+        out["analysis_updated_at"] = row["analysis_updated_at"]
         return out
 
-    def _persist_fact_version_tx(self,db,fact,now):
+    def _persist_fact_version_tx(self, db, fact, now):
         """Append-only insert of a settled Fact version; never UPDATEs an existing row."""
         if not fact.settled:
-            return fact,False
-        existing=db.execute("SELECT * FROM experience_facts WHERE fact_id=?",(fact.fact_id,)).fetchone()
-        fd=fact.body
+            return fact, False
+        existing = db.execute("SELECT * FROM experience_facts WHERE fact_id=?", (fact.fact_id,)).fetchone()
+        fd = fact.body
         if existing is not None:
-            stored=self._stored_fact_from_row(db,existing)
-            if canonical(stored.body).decode("utf-8")!=canonical(fd).decode("utf-8"):
+            stored = self._stored_fact_from_row(db, existing)
+            if canonical(stored.body).decode("utf-8") != canonical(fd).decode("utf-8"):
                 raise StateConflict("content-addressed fact_id collision with different body")
-            return stored,False
-        prev=db.execute("SELECT version_index,fact_id FROM experience_facts WHERE run_id=? AND subject_key=? "
-                        "ORDER BY version_index DESC LIMIT 1",(fact.run_id,fd["subject_key"])).fetchone()
-        v_idx=(int(prev["version_index"])+1) if prev is not None else 1
-        sup=prev["fact_id"] if prev is not None else None
+            return stored, False
+        prev = db.execute("SELECT version_index,fact_id FROM experience_facts WHERE run_id=? AND subject_key=? "
+                          "ORDER BY version_index DESC LIMIT 1", (fact.run_id, fd["subject_key"])).fetchone()
+        v_idx = (int(prev["version_index"]) + 1) if prev is not None else 1
+        sup = prev["fact_id"] if prev is not None else None
         db.execute(
             "INSERT INTO experience_facts(fact_id,project_id,run_id,task_id,attempt,attempt_id,"
             "subject_kind,subject_key,version_index,supersedes_fact_id,status,settled,invalidated,"
             "plan_digest,body_json,fact_digest,first_event_sequence,last_event_sequence,created_at) "
             "VALUES(?,?,?,?,?,?,?,?,?,?,?,1,?,?,?,?,?,?,?)",
-            (fact.fact_id,fd["project_id"],fd["run_id"],fd["task_id"],fd["attempt"],fd["attempt_id"],
-             fd["subject_kind"],fd["subject_key"],v_idx,sup,fd["status"],int(fd["invalidated"]),
-             fd["versions"]["plan_digest"],canonical(fd).decode("utf-8"),fact.fact_digest,
-             fd["recovery"]["first_event_sequence"],fd["recovery"]["last_event_sequence"],now))
-        return fact,True
+            (fact.fact_id, fd["project_id"], fd["run_id"], fd["task_id"], fd["attempt"], fd["attempt_id"],
+             fd["subject_kind"], fd["subject_key"], v_idx, sup, fd["status"], int(fd["invalidated"]),
+             fd["versions"]["plan_digest"], canonical(fd).decode("utf-8"), fact.fact_digest,
+             fd["recovery"]["first_event_sequence"], fd["recovery"]["last_event_sequence"], now))
+        return fact, True
 
-    def _materialize_subject_slices_tx(self,db,ctx,subject_key,now,*,upper_seq=None):
-        """Deterministically materialize as-of Fact version slices for one subject.
+    def _materialize_pure_run_tx(self, db, ctx, info, now, *, subject_filter=None):
+        """Materialize expected Fact slices from pure info and link outbox rows purely.
 
-        Slice boundaries depend ONLY on committed outbox/events rows of the subject:
-        - Non-attempt task observation subject: one immutable observation Fact version;
-          later duplicate outbox rows link to that same row without changing its body.
-        - Attempt subject: slice 1 ends at first attempt settlement event sequence;
-          each subsequent post-settlement receipt-invalidation group ends at its
-          TASK_FAILED(receipt_verification) sequence (or standalone TASK_RECEIPT_INVALID).
-        For slice (prev_b, b_k] only still-PENDING outbox rows in that exact interval are
-        linked to that version, and body recovery span == min/max of those linked rows.
-        Result is independent of drain timing (immediate vs deferred/restart identical).
-        Returns (processed_outbox_count, inserted_fact_count).
+        Every outbox row linked to fact_id F is linked ONLY because pure slice mapping
+        assigned that outbox event to slice F (never because it was merely PENDING).
         """
-        rows=db.execute(
-            "SELECT o.event_sequence,o.event_kind,o.state,e.kind AS events_kind,e.detail_json "
-            "FROM experience_outbox o JOIN events e ON e.sequence=o.event_sequence "
-            "WHERE o.run_id=? AND o.subject_key=? ORDER BY o.event_sequence",
-            (ctx["run_id"],subject_key)).fetchall()
-        filtered=[]
-        for r in rows:
-            if r["event_kind"]!=r["events_kind"]:
-                raise StateConflict("outbox event_kind differs from 06A events row")
-            if upper_seq is not None and r["event_sequence"]>upper_seq:
-                continue
-            filtered.append(r)
-        if not filtered:
-            return 0,0
+        slices = [s for s in info["slices"]
+                  if subject_filter is None or s["subject_key"] == subject_filter]
+        facts_written = 0
+        allowed_fids = set()
+        for sl in slices:
+            fid = sl["fact"].fact_id
+            _, inserted = self._persist_fact_version_tx(db, sl["fact"], now)
+            if inserted:
+                facts_written += 1
+            allowed_fids.add(fid)
 
-        if not subject_key.startswith("attempt:"):
-            existing=db.execute("SELECT fact_id FROM experience_facts WHERE run_id=? AND subject_key=? "
-                                "ORDER BY version_index LIMIT 1",(ctx["run_id"],subject_key)).fetchone()
-            if existing is not None:
-                sql=("UPDATE experience_outbox SET state='DONE',fact_id=?,experience_id=NULL,processed_at=?,"
-                     "attempts=attempts+1,last_error=NULL WHERE run_id=? AND subject_key=? AND state='PENDING'")
-                args=[existing["fact_id"],now,ctx["run_id"],subject_key]
-                if upper_seq is not None:
-                    sql+=" AND event_sequence<=?"; args.append(upper_seq)
-                processed=db.execute(sql,tuple(args)).rowcount
-                return processed,0
-            fact=self._compute_fact_for_subject_tx(db,ctx,subject_key,max_sequence=upper_seq)
-            if fact is None or not fact.settled:
-                return 0,0
-            p_seqs=[r["event_sequence"] for r in filtered if r["state"]=="PENDING"]
-            if not p_seqs:
-                return 0,0
-            span=(min(p_seqs),max(p_seqs))
-            fact=self._compute_fact_for_subject_tx(db,ctx,subject_key,max_sequence=upper_seq,
-                                                   span_sequences=span)
-            if fact is None or not fact.settled:
-                return 0,0
-            _,inserted=self._persist_fact_version_tx(db,fact,now)
-            marks=",".join("?" for _ in p_seqs)
-            cur=db.execute(
+        by_fid_seqs = {}
+        for o in db.execute("SELECT event_sequence FROM experience_outbox WHERE run_id=? AND state='PENDING'",
+                            (ctx["run_id"],)).fetchall():
+            eseq = o["event_sequence"]
+            fid = info["outbox_expected_fid"].get(eseq)
+            if fid is None or fid not in allowed_fids:
+                continue
+            by_fid_seqs.setdefault(fid, []).append(eseq)
+        done_count = 0
+        for fid in sorted(by_fid_seqs):
+            seqs = sorted(by_fid_seqs[fid])
+            marks = ",".join("?" for _ in seqs)
+            cur = db.execute(
                 f"UPDATE experience_outbox SET state='DONE',fact_id=?,experience_id=NULL,processed_at=?,"
                 f"attempts=attempts+1,last_error=NULL WHERE event_sequence IN ({marks}) AND state='PENDING'",
-                tuple([fact.fact_id,now]+p_seqs))
-            if cur.rowcount!=len(p_seqs):
-                raise StateConflict("non-attempt slice outbox link count mismatch")
-            return cur.rowcount,int(inserted)
+                tuple([fid, now] + seqs))
+            done_count += cur.rowcount
+        return done_count, facts_written
 
-        # Attempt subject: compute deterministic slice boundaries from committed events.
-        def _is_cond(d):
-            return (d.get("origin")=="condition" or d.get("condition_error") is True or
-                    d.get("code")=="CONDITION_EVALUATION_ERROR")
-        def _is_inv(d):
-            return d.get("origin")=="receipt_verification" or d.get("code")=="RECEIPT_VERIFICATION_FAILED"
-
-        aid=subject_key.split(":",1)[1]
-        arow=db.execute("SELECT status,attempt FROM task_attempts WHERE attempt_id=?",(aid,)).fetchone()
-        if arow is None or arow["status"]=="RUNNING":
-            return 0,0
-        evs=[]
-        for r in filtered:
-            d=loads(r["detail_json"])
-            if isinstance(d,dict):
-                evs.append((r["event_sequence"],r["event_kind"],d))
-        seq_set={s for s,_,_ in evs}
-        settle_cands=[]
-        for s,k,d in evs:
-            if k=="TASK_COMMITTED":
-                settle_cands.append(s)
-            elif k=="TASK_FAILED" and not _is_cond(d) and not _is_inv(d):
-                settle_cands.append(s)
-            elif k in ("TASK_CANCELLED","TASK_INTERRUPTED","TASK_PAUSED") and d.get("attempt_id")==aid:
-                settle_cands.append(s)
-        if settle_cands:
-            settle_seq=min(settle_cands)
-        else:
-            pend_s=[r["event_sequence"] for r in filtered if r["state"]=="PENDING"]
-            if not pend_s:
-                return 0,0
-            settle_seq=max(pend_s)
-        bounds=[settle_seq]
-        for s,k,d in evs:
-            if s<=settle_seq:
-                continue
-            if k=="TASK_FAILED" and _is_inv(d):
-                if s not in bounds: bounds.append(s)
-            elif k=="TASK_RECEIPT_INVALID" and (s+1) not in seq_set:
-                if s not in bounds: bounds.append(s)
-        bounds=sorted(set(bounds))
-
-        done_count=0;inserted_count=0;prev_b=0
-        for b_k in bounds:
-            p_seqs=[r["event_sequence"] for r in db.execute(
-                "SELECT event_sequence FROM experience_outbox WHERE run_id=? AND subject_key=? "
-                "AND state='PENDING' AND event_sequence>? AND event_sequence<=? ORDER BY event_sequence",
-                (ctx["run_id"],subject_key,prev_b,b_k)).fetchall()]
-            prev_b=b_k
-            if not p_seqs:
-                continue
-            span=(p_seqs[0],p_seqs[-1])
-            fact=self._compute_fact_for_subject_tx(db,ctx,subject_key,max_sequence=b_k,
-                                                   span_sequences=span)
-            if fact is None or not fact.settled:
-                raise StateConflict("settled attempt slice produced non-settled Fact")
-            _,inserted=self._persist_fact_version_tx(db,fact,now)
-            marks=",".join("?" for _ in p_seqs)
-            cur=db.execute(
-                f"UPDATE experience_outbox SET state='DONE',fact_id=?,experience_id=NULL,processed_at=?,"
-                f"attempts=attempts+1,last_error=NULL WHERE run_id=? AND subject_key=? "
-                f"AND event_sequence IN ({marks}) AND state='PENDING'",
-                tuple([fact.fact_id,now,ctx["run_id"],subject_key]+p_seqs))
-            if cur.rowcount!=len(p_seqs):
-                raise StateConflict("attempt slice outbox link count mismatch")
-            done_count+=cur.rowcount
-            if inserted: inserted_count+=1
-        # Remaining PENDING rows after the last boundary are non-transition duplicates:
-        # link them to the latest existing immutable Fact version without new versions.
-        leftover=[r["event_sequence"] for r in db.execute(
-            "SELECT event_sequence FROM experience_outbox WHERE run_id=? AND subject_key=? "
-            "AND state='PENDING' ORDER BY event_sequence",(ctx["run_id"],subject_key)).fetchall()]
-        if leftover:
-            last_row=db.execute("SELECT fact_id FROM experience_facts WHERE run_id=? AND subject_key=? "
-                                "ORDER BY version_index DESC LIMIT 1",(ctx["run_id"],subject_key)).fetchone()
-            if last_row is not None:
-                marks=",".join("?" for _ in leftover)
-                cur=db.execute(
-                    f"UPDATE experience_outbox SET state='DONE',fact_id=?,experience_id=NULL,processed_at=?,"
-                    f"attempts=attempts+1,last_error=NULL WHERE event_sequence IN ({marks}) AND state='PENDING'",
-                    tuple([last_row["fact_id"],now]+leftover))
-                done_count+=cur.rowcount
-        return done_count,inserted_count
-
-    def _compute_run_experience_tx(self,db,ctx,orow):
-        """Build RunExperience strictly from already-persisted Fact version rows.
-
-        Links only Fact versions that exist in experience_facts (verified via
-        _stored_fact_from_row) and selects the version as-of this terminal sequence per
-        subject so embedded fact_digests always equal retained table rows directly.
-        """
-        term_seq=orow["event_sequence"]
-        ev_row=db.execute("SELECT sequence,kind,detail_json FROM events WHERE sequence=? AND run_id=?",
-                          (term_seq,ctx["run_id"])).fetchone()
-        if ev_row is None or ev_row["kind"]!=orow["event_kind"] or \
-                orow["event_kind"] not in experience_contracts.RUN_TERMINAL_EVENT_KINDS:
+    def _compute_run_experience_tx(self, db, ctx, info, orow):
+        ec = experience_contracts
+        term_seq = orow["event_sequence"]
+        ev_row = db.execute("SELECT sequence,kind,detail_json FROM events WHERE sequence=? AND run_id=?",
+                            (term_seq, ctx["run_id"])).fetchone()
+        if ev_row is None or ev_row["kind"] != orow["event_kind"] or \
+                orow["event_kind"] not in ec.RUN_TERMINAL_EVENT_KINDS:
             raise StateConflict("run terminal outbox row not bound to matching 06A terminal event")
-        ec=experience_contracts
-        epoch_start=db.execute(
+        epoch_start = db.execute(
             "SELECT COALESCE(MAX(sequence),0) FROM events WHERE run_id=? AND sequence<? "
-            "AND kind IN ('QUEUED','RETRY_QUEUED','RESUME_QUEUED')",(ctx["run_id"],term_seq)).fetchone()[0]
-        next_boundary_row=db.execute(
+            "AND kind IN ('QUEUED','RETRY_QUEUED','RESUME_QUEUED')", (ctx["run_id"], term_seq)).fetchone()[0]
+        next_boundary_row = db.execute(
             "SELECT MIN(sequence) FROM events WHERE run_id=? AND sequence>? "
-            "AND kind IN ('QUEUED','RETRY_QUEUED','RESUME_QUEUED')",(ctx["run_id"],term_seq)).fetchone()[0]
-        epoch_end=next_boundary_row if next_boundary_row is not None else (1<<62)
-        canon_ev=db.execute(
+            "AND kind IN ('QUEUED','RETRY_QUEUED','RESUME_QUEUED')", (ctx["run_id"], term_seq)).fetchone()[0]
+        epoch_end = next_boundary_row if next_boundary_row is not None else (1 << 62)
+        canon_ev = db.execute(
             "SELECT sequence,kind,detail_json FROM events WHERE run_id=? AND sequence>? AND sequence<? "
             "AND kind IN ('COMPLETE','FAILED','CANCELLED') ORDER BY sequence LIMIT 1",
-            (ctx["run_id"],epoch_start,epoch_end)).fetchone()
+            (ctx["run_id"], epoch_start, epoch_end)).fetchone()
         if canon_ev is None:
             raise StateConflict("no canonical runTerminal event found in terminal epoch")
-        canon_seq=canon_ev["sequence"]
-        canon_ob=db.execute("SELECT payload_json FROM experience_outbox WHERE event_sequence=?",
-                            (canon_seq,)).fetchone()
-        payload=loads(canon_ob["payload_json"] if canon_ob is not None else orow["payload_json"])
-        ev={"sequence":canon_seq,"kind":canon_ev["kind"],"detail":loads(canon_ev["detail_json"])}
+        canon_seq = canon_ev["sequence"]
+        canon_ob = db.execute("SELECT payload_json FROM experience_outbox WHERE event_sequence=?",
+                              (canon_seq,)).fetchone()
+        payload = loads(canon_ob["payload_json"] if canon_ob is not None else orow["payload_json"])
+        ev = {"sequence": canon_seq, "kind": canon_ev["kind"], "detail": loads(canon_ev["detail_json"])}
 
-        # Materialize any remaining PENDING attempt subjects observed on/before canonical_seq
-        # before reading stored Fact rows for this Experience.
-        now=self.clock()
-        pend_subjs=[r["subject_key"] for r in db.execute(
-            "SELECT subject_key,MIN(event_sequence) AS m FROM experience_outbox WHERE run_id=? "
-            "AND category='ATTEMPT_EVENT' AND state='PENDING' AND event_sequence<=? "
-            "GROUP BY subject_key ORDER BY m",(ctx["run_id"],canon_seq)).fetchall()]
-        for sk in pend_subjs:
-            self._materialize_subject_slices_tx(db,ctx,sk,now,upper_seq=canon_seq)
+        # Ensure every pure expected slice up to canonical_seq exists in Fact table.
+        now = self.clock()
+        for sl in info["slices"]:
+            if sl["boundary_seq"] <= canon_seq:
+                self._persist_fact_version_tx(db, sl["fact"], now)
 
-        # Read persisted Fact version rows and choose version as-of canonical_seq per subject.
-        all_rows=db.execute("SELECT * FROM experience_facts WHERE run_id=? ORDER BY subject_key,version_index",
-                            (ctx["run_id"],)).fetchall()
-        by_subj={}
+        all_rows = db.execute("SELECT * FROM experience_facts WHERE run_id=? ORDER BY subject_key,version_index",
+                              (ctx["run_id"],)).fetchall()
+        by_subj = {}
         for row in all_rows:
-            f=self._stored_fact_from_row(db,row)
-            # Version body span last_event_sequence equals this slice's boundary, so this
-            # filter selects slices completed at or before canonical_seq (never later ones).
-            if f.data["recovery"]["last_event_sequence"]<=canon_seq:
-                by_subj.setdefault(f.data["subject_key"],[]).append(f)
+            f = self._stored_fact_from_row(db, row)
+            if f.data["recovery"]["last_event_sequence"] <= canon_seq:
+                by_subj.setdefault(f.data["subject_key"], []).append(f)
+        chosen_facts = [versions[-1] for _skey, versions in sorted(by_subj.items())]
 
-        task_snapshot=self._replay_dag_tasks_at_tx(db,ctx["run_id"],canon_seq)
-        # Uniform coverage rule (P1-2): every attempt subject of this run with an as-of
-        # version at/before canonical_seq (all task attempts, including historical failed
-        # attempts and reused attempts) plus task-level observation subjects — latest
-        # as-of version per subject, with no epoch/reused_ok mixed filtering.
-        chosen_facts=[versions[-1] for _skey,versions in sorted(by_subj.items())]
-
-        rec_at=payload.get("recorded_at") if not payload.get("historical") else None
-        cursor=payload.get("cursor") if isinstance(payload.get("cursor"),dict) else None
+        task_snapshot = self._replay_dag_tasks_at_tx(db, ctx["run_id"], canon_seq)
+        rec_at = payload.get("recorded_at") if not payload.get("historical") else None
+        cursor = payload.get("cursor") if isinstance(payload.get("cursor"), dict) else None
         if payload.get("historical"):
-            later_any=db.execute(
+            later_any = db.execute(
                 "SELECT 1 FROM events WHERE run_id=? AND sequence>? AND kind IN "
                 "('COMPLETE','FAILED','CANCELLED','QUEUED','RETRY_QUEUED','RESUME_QUEUED') LIMIT 1",
-                (ctx["run_id"],canon_seq)).fetchone()
-            if later_any is None and isinstance(ctx["dr"].get("updated_at"),(int,float)):
-                # Latest historical terminal: updated_at is persisted terminal commit clock.
-                rec_at=float(ctx["dr"]["updated_at"])
+                (ctx["run_id"], canon_seq)).fetchone()
+            if later_any is None and isinstance(ctx["dr"].get("updated_at"), (int, float)):
+                rec_at = float(ctx["dr"]["updated_at"])
             else:
-                cursor=None
-                rec_at=None
-        env_ref,env_rev,env_snap=self._experience_env_sources_tx(db,ctx)
-        pr=self._experience_plan_record_tx(ctx)
-        eff_cfg=pr.get("effective_config") if isinstance(pr,dict) and isinstance(pr.get("effective_config"),dict) else None
-        plan_params=pr.get("parameters") if isinstance(pr,dict) and isinstance(pr.get("parameters"),dict) else None
-        dr_view=dict(ctx["dr"])
-        dr_view["facts"]=payload.get("facts") if isinstance(payload.get("facts"),dict) else None
-        dr_view["cursor"]=cursor
+                cursor = None
+                rec_at = None
+        env_ref, env_rev, env_snap = self._experience_env_sources_tx(db, ctx)
+        pr = self._experience_plan_record_tx(ctx)
+        eff_cfg = pr.get("effective_config") if isinstance(pr, dict) and isinstance(pr.get("effective_config"), dict) else None
+        plan_params = pr.get("parameters") if isinstance(pr, dict) and isinstance(pr.get("parameters"), dict) else None
+        dr_view = dict(ctx["dr"])
+        dr_view["facts"] = payload.get("facts") if isinstance(payload.get("facts"), dict) else None
+        dr_view["cursor"] = cursor
         return ec.experience_from_run_terminal(
-            ev,facts=chosen_facts,run=ctx["rrow"],dag_run=dr_view,plan_spec=ctx["plan_spec"],
-            graph=ctx["graph"],project_id=ctx["pid"],run_id=ctx["run_id"],
-            status=ev["kind"],outcome=ec.RUN_OUTCOME_MAP[ev["kind"]],
-            task_snapshot=task_snapshot,cursor=cursor,
-            run_facts=dr_view["facts"],recorded_at=rec_at,generation=payload.get("run_generation"),
-            environment_ref=env_ref,environment_revision=env_rev,environment_snapshot=env_snap,
-            effective_config=eff_cfg,plan_parameters=plan_params)
+            ev, facts=chosen_facts, run=ctx["rrow"], dag_run=dr_view, plan_spec=ctx["plan_spec"],
+            graph=ctx["graph"], project_id=ctx["pid"], run_id=ctx["run_id"],
+            status=ev["kind"], outcome=ec.RUN_OUTCOME_MAP[ev["kind"]],
+            task_snapshot=task_snapshot, cursor=cursor,
+            run_facts=dr_view["facts"], recorded_at=rec_at, generation=payload.get("run_generation"),
+            environment_ref=env_ref, environment_revision=env_rev, environment_snapshot=env_snap,
+            effective_config=eff_cfg, plan_parameters=plan_params)
 
-    def _persist_run_experience_tx(self,db,rexp,created_at):
-        raw=canonical(rexp.data).decode("utf-8")
-        ed=rexp.experience_digest
-        existing=db.execute("SELECT * FROM experience_ledger WHERE experience_id=?",
-                            (rexp.experience_id,)).fetchone()
+    def _persist_run_experience_tx(self, db, rexp, created_at):
+        raw = canonical(rexp.data).decode("utf-8")
+        ed = rexp.experience_digest
+        existing = db.execute("SELECT * FROM experience_ledger WHERE experience_id=?",
+                              (rexp.experience_id,)).fetchone()
         if existing is not None:
-            if existing["body_json"]!=raw or existing["experience_digest"]!=ed:
+            if existing["body_json"] != raw or existing["experience_digest"] != ed:
                 raise StateConflict("conflicting immutable run experience for terminal event")
-            row=db.execute("SELECT * FROM experience_ledger WHERE experience_id=?",
-                           (rexp.experience_id,)).fetchone()
-            return self._stored_run_experience_from_row(row),False
+            row = db.execute("SELECT * FROM experience_ledger WHERE experience_id=?",
+                             (rexp.experience_id,)).fetchone()
+            return self._stored_run_experience_from_row(row), False
         db.execute(
             "INSERT INTO experience_ledger(experience_id,project_id,run_id,terminal_event_sequence,"
             "plan_digest,status,outcome,body_json,experience_digest,fact_ids_json,created_at,"
             "analysis_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,'PENDING')",
-            (rexp.experience_id,rexp.project_id,rexp.run_id,rexp.data["terminal_event_sequence"],
-             rexp.data["plan_digest"],rexp.status,rexp.outcome,raw,ed,
-             canonical(list(rexp.fact_ids)).decode("utf-8"),created_at))
-        row=db.execute("SELECT * FROM experience_ledger WHERE experience_id=?",
-                       (rexp.experience_id,)).fetchone()
-        return self._stored_run_experience_from_row(row),True
+            (rexp.experience_id, rexp.project_id, rexp.run_id, rexp.data["terminal_event_sequence"],
+             rexp.data["plan_digest"], rexp.status, rexp.outcome, raw, ed,
+             canonical(list(rexp.fact_ids)).decode("utf-8"), created_at))
+        row = db.execute("SELECT * FROM experience_ledger WHERE experience_id=?",
+                         (rexp.experience_id,)).fetchone()
+        return self._stored_run_experience_from_row(row), True
 
-    def _project_run_pending_tx(self,db,run_id,*,project_id=None,subject_key=None,outbox_id=None):
-        """Materialize pending outbox items for ONE run inside a single write tx."""
-        sql="SELECT * FROM experience_outbox WHERE run_id=? AND state='PENDING'"
-        args=[run_id]
+    def _project_run_pending_tx(self, db, run_id, *, project_id=None, subject_key=None, outbox_id=None):
+        sql = "SELECT * FROM experience_outbox WHERE run_id=? AND state='PENDING'"
+        args = [run_id]
         if project_id is not None:
-            sql+=" AND project_id=?"; args.append(project_id)
-        if subject_key is not None:
-            sql+=" AND subject_key=?"; args.append(subject_key)
+            sql += " AND project_id=?"; args.append(project_id)
         if outbox_id is not None:
-            sql+=" AND outbox_id=?"; args.append(outbox_id)
-        sql+=" ORDER BY event_sequence"
-        rows=[dict(r) for r in db.execute(sql,tuple(args)).fetchall()]
+            sql += " AND outbox_id=?"; args.append(outbox_id)
+        if subject_key is not None and outbox_id is None:
+            sql += " AND subject_key=?"; args.append(subject_key)
+        sql += " ORDER BY event_sequence"
+        rows = [dict(r) for r in db.execute(sql, tuple(args)).fetchall()]
         if not rows:
-            return {"processed_outbox":0,"facts_written":0,"experiences_written":0}
-        ctx=self._experience_plan_context_tx(db,run_id)
-        if project_id is not None and ctx["pid"]!=project_id:
+            return {"processed_outbox": 0, "facts_written": 0, "experiences_written": 0}
+        ctx = self._experience_plan_context_tx(db, run_id)
+        if project_id is not None and ctx["pid"] != project_id:
             raise StateConflict("outbox project differs from run project")
-        now=self.clock()
-        facts_written=0;experiences_written=0;done_count=0
+        info = self._expected_run_facts_tx(db, ctx)
+        now = self.clock()
+        done_count, facts_written = self._materialize_pure_run_tx(
+            db, ctx, info, now, subject_filter=(subject_key if subject_key is not None and outbox_id is None else None))
+        experiences_written = 0
 
-        subj_rows={}
-        for r in rows:
-            if r["category"]=="ATTEMPT_EVENT":
-                subj_rows.setdefault(r["subject_key"],[]).append(r["event_sequence"])
-        ordered_subjs=sorted(subj_rows,key=lambda k:(min(subj_rows[k]),k))
-        for skey in ordered_subjs:
-            processed,inserted=self._materialize_subject_slices_tx(db,ctx,skey,now)
-            done_count+=processed
-            facts_written+=inserted
-
-        term_rows=sorted([r for r in rows if r["category"]=="RUN_TERMINAL"],key=lambda r:r["event_sequence"])
+        term_sql = "SELECT * FROM experience_outbox WHERE run_id=? AND category='RUN_TERMINAL' AND state='PENDING'"
+        targs = [run_id]
+        if outbox_id is not None:
+            term_sql += " AND outbox_id=?"; targs.append(outbox_id)
+        elif subject_key is not None:
+            term_sql += " AND subject_key=?"; targs.append(subject_key)
+        term_sql += " ORDER BY event_sequence"
+        term_rows = [dict(r) for r in db.execute(term_sql, tuple(targs)).fetchall()]
         for tr in term_rows:
-            rexp=self._compute_run_experience_tx(db,ctx,tr)
-            created=rexp.data["recorded_at"] if rexp.data["recorded_at"] is not None else float(rexp.data["terminal_event_sequence"])
-            _,inserted=self._persist_run_experience_tx(db,rexp,created)
-            if inserted: experiences_written+=1
-            cur=db.execute(
+            rexp = self._compute_run_experience_tx(db, ctx, info, tr)
+            created = (rexp.data["recorded_at"] if rexp.data["recorded_at"] is not None
+                       else float(rexp.data["terminal_event_sequence"]))
+            _, inserted = self._persist_run_experience_tx(db, rexp, created)
+            if inserted:
+                experiences_written += 1
+            cur = db.execute(
                 "UPDATE experience_outbox SET state='DONE',experience_id=?,fact_id=NULL,processed_at=?,"
                 "attempts=attempts+1,last_error=NULL WHERE outbox_id=? AND state='PENDING'",
-                (rexp.experience_id,now,tr["outbox_id"]))
-            done_count+=cur.rowcount
-        return {"processed_outbox":done_count,"facts_written":facts_written,
-                "experiences_written":experiences_written}
+                (rexp.experience_id, now, tr["outbox_id"]))
+            done_count += cur.rowcount
+        return {"processed_outbox": done_count, "facts_written": facts_written,
+                "experiences_written": experiences_written}
 
     def process_experience_outbox(self,*,run_id=None,project_id=None,limit=500,strict=False):
         """Drain PENDING experience_outbox rows into append-only Fact versions and Experiences.
@@ -3471,60 +3431,67 @@ class StateStore:
             total["pending"]=db.execute(sql,tuple(args)).fetchone()["n"]
         return total
 
-    def compensate_experience_ledger(self,*,project_id=None,limit=2000):
-        """Restart compensation: backfill ALL un-enqueued 06A events (all epochs) and drain.
-
-        Pre-09A multi-epoch runs get an Experience for EVERY epoch's canonical runTerminal
-        event (never filtered out by current runs.state). Historical timestamps/cursors
-        come only from persisted rows (or stay None + unknown_fields); backfill clock is
-        never written into recorded_at/sealed_at. Missing fields stay explicitly UNKNOWN.
-        """
-        require(project_id is None or (isinstance(project_id,str) and bool(project_id)),"invalid project_id")
-        require(type(limit) is int and 1<=limit<=50000,"invalid limit")
-        kinds=sorted(experience_contracts.ATTEMPT_FACT_EVENT_KINDS|experience_contracts.RUN_TERMINAL_EVENT_KINDS)
-        placeholders=",".join("?" for _ in kinds)
-        backfilled=0;skipped=0
-        last_seq=0
+    def _backfill_experience_outbox(self, *, project_id=None, limit=2000):
+        """Backfill all missing outbox rows from committed 06A events (NO drain)."""
+        require(project_id is None or (isinstance(project_id, str) and bool(project_id)), "invalid project_id")
+        require(type(limit) is int and 1 <= limit <= 50000, "invalid limit")
+        kinds = sorted(experience_contracts.ATTEMPT_FACT_EVENT_KINDS | experience_contracts.RUN_TERMINAL_EVENT_KINDS)
+        placeholders = ",".join("?" for _ in kinds)
+        backfilled = 0
+        skipped = 0
+        last_seq = 0
         while True:
-            sql=(f"SELECT e.sequence,e.run_id,e.kind,e.detail_json FROM events e "
-                 f"JOIN dag_runs dr ON dr.run_id=e.run_id "
-                 f"LEFT JOIN experience_outbox o ON o.event_sequence=e.sequence "
-                 f"WHERE o.outbox_id IS NULL AND e.sequence>? AND e.kind IN ({placeholders})")
-            args=[last_seq]+kinds
+            sql = (f"SELECT e.sequence,e.run_id,e.kind,e.detail_json FROM events e "
+                   f"JOIN dag_runs dr ON dr.run_id=e.run_id "
+                   f"LEFT JOIN experience_outbox o ON o.event_sequence=e.sequence "
+                   f"WHERE o.outbox_id IS NULL AND e.sequence>? AND e.kind IN ({placeholders})")
+            args = [last_seq] + kinds
             if project_id is not None:
-                sql+=" AND dr.project_id=?"; args.append(project_id)
-            sql+=" ORDER BY e.sequence LIMIT ?"
-            args.append(min(limit,5000))
+                sql += " AND dr.project_id=?"; args.append(project_id)
+            sql += " ORDER BY e.sequence LIMIT ?"
+            args.append(min(limit, 5000))
             with self._db() as db:
-                candidates=[dict(r) for r in db.execute(sql,tuple(args)).fetchall()]
+                candidates = [dict(r) for r in db.execute(sql, tuple(args)).fetchall()]
             if not candidates:
                 break
-            last_seq=candidates[-1]["sequence"]
+            last_seq = candidates[-1]["sequence"]
             with self._tx() as db:
                 for c in candidates:
                     db.execute("SAVEPOINT exp_backfill")
                     try:
-                        detail=loads(c["detail_json"])
+                        detail = loads(c["detail_json"])
                         if type(detail) is not dict:
                             raise ValueError("event detail must be object")
-                        inserted=self._experience_enqueue_tx(
-                            db,c["sequence"],c["run_id"],c["kind"],detail,
-                            historical=True,project_id=project_id)
-                        if inserted: backfilled+=1
+                        inserted = self._experience_enqueue_tx(
+                            db, c["sequence"], c["run_id"], c["kind"], detail,
+                            historical=True, project_id=project_id)
+                        if inserted:
+                            backfilled += 1
                         db.execute("RELEASE SAVEPOINT exp_backfill")
                     except Exception:
                         db.execute("ROLLBACK TO SAVEPOINT exp_backfill")
                         db.execute("RELEASE SAVEPOINT exp_backfill")
-                        skipped+=1
-        drain=self.process_experience_outbox(project_id=project_id,limit=500)
-        sql_c="SELECT COUNT(*) FROM experience_facts"+(" WHERE project_id=?" if project_id else "")
-        sql_e="SELECT COUNT(*) FROM experience_ledger"+(" WHERE project_id=?" if project_id else "")
-        args=(project_id,) if project_id else ()
+                        skipped += 1
+        return backfilled, skipped
+
+    def compensate_experience_ledger(self, *, project_id=None, limit=2000):
+        """Restart compensation: backfill ALL missing outbox rows first, then drain.
+
+        Pure event projection derives Fact slices only from committed events and
+        task_attempts (never from PENDING outbox subsets); duplicate events canonicalize
+        to first occurrence per slice and never create slices or change spans.
+        """
+        require(type(limit) is int and 1 <= limit <= 50000, "invalid limit")
+        backfilled, skipped = self._backfill_experience_outbox(project_id=project_id, limit=limit)
+        drain = self.process_experience_outbox(project_id=project_id, limit=500)
+        sql_c = "SELECT COUNT(*) FROM experience_facts" + (" WHERE project_id=?" if project_id else "")
+        sql_e = "SELECT COUNT(*) FROM experience_ledger" + (" WHERE project_id=?" if project_id else "")
+        args = (project_id,) if project_id else ()
         with self._db() as db:
-            facts_total=db.execute(sql_c,args).fetchone()[0]
-            exps_total=db.execute(sql_e,args).fetchone()[0]
-        return {"backfilled_outbox":backfilled,"skipped_events":skipped,**drain,
-                "facts_total":facts_total,"experiences_total":exps_total}
+            facts_total = db.execute(sql_c, args).fetchone()[0]
+            exps_total = db.execute(sql_e, args).fetchone()[0]
+        return {"backfilled_outbox": backfilled, "skipped_events": skipped, **drain,
+                "facts_total": facts_total, "experiences_total": exps_total}
 
     @staticmethod
     def _assert_experience_scope(db,project_id,run_id=None):
@@ -3728,342 +3695,428 @@ class StateStore:
                 counts["offline" if offline else "failed"]+=1
         return {"analyzer_configured":True,**counts,"processed":len(rows),"facts_preserved":True}
 
-    def reconcile_experience_events(self,project_id,run_id):
-        """Strict item-by-item reconciliation between 06A runs/events/task_attempts and ledger.
+    def reconcile_experience_events(self, project_id, run_id):
+        """Strict independent event/Fact-version/Experience reconciliation.
 
-        Never relaxes checks for cross-epoch same-kind events or superseded Fact versions:
-        every runTerminal event must have its own DONE outbox row linked to a matching
-        epoch Experience; every settled task_attempts row must have an attempt Fact with
-        matching expected status and settled=True; every Fact row's source_event_sequences
-        must exactly equal its outbox-linked event sequences and resolve to real events
-        of this run/task/attempt; every Experience's fact_ids/fact_digests must resolve
-        directly against retained Fact rows in experience_facts.
+        Expected Fact slices and per-terminal expected Fact ID sets are recomputed
+        PURELY from events + task_attempts (and immutable verified sources), never
+        from outbox PENDING state, outbox links or Experience self-consistency:
+        - Table experience_facts must equal the exact expected Fact version ID set
+          (no missing expected slice versions and no unexpected extra versions).
+        - Every Experience's fact_ids/fact_digests and each task's attempt/observation
+          Fact sequences must equal the exact expected sequences at its canonical
+          terminal sequence (catches self-consistent digest-valid omissions).
+        - Every outbox row must map to its pure expected slice's fact_id (or be PENDING
+          when its slice is legitimately unmaterializable for a RUNNING attempt).
+        - Every settled task_attempts Fact must be backed by a status evidence event
+          sequence inside that Fact version's source_event_sequences.
         """
         self._drain_experience_best_effort(run_id)
-        ec=experience_contracts
+        ec = experience_contracts
         with self._db() as db:
             db.execute("BEGIN")
             try:
-                self._assert_experience_scope(db,project_id,run_id)
-                rrow=self._one(db,"SELECT id,state,plan_id FROM runs WHERE id=?",(run_id,))
-                events=[dict(r) for r in db.execute(
-                    "SELECT sequence,kind,detail_json FROM events WHERE run_id=? ORDER BY sequence",
-                    (run_id,)).fetchall()]
-                ev_by_seq={e["sequence"]:e for e in events}
-                outbox=[dict(r) for r in db.execute(
+                self._assert_experience_scope(db, project_id, run_id)
+                ctx = self._experience_plan_context_tx(db, run_id)
+                info = self._expected_run_facts_tx(db, ctx)
+                rrow = self._one(db, "SELECT id,state,plan_id FROM runs WHERE id=?", (run_id,))
+                run_events = info["run_events"]
+                ev_by_seq = {e["sequence"]: e for e in run_events}
+                outbox = [dict(r) for r in db.execute(
                     "SELECT * FROM experience_outbox WHERE run_id=? ORDER BY event_sequence",
                     (run_id,)).fetchall()]
-                ob_by_seq={o["event_sequence"]:o for o in outbox}
-                fact_rows=db.execute("SELECT * FROM experience_facts WHERE run_id=? "
-                                     "ORDER BY subject_key,version_index",(run_id,)).fetchall()
-                exp_rows=db.execute("SELECT * FROM experience_ledger WHERE run_id=?",
-                                    (run_id,)).fetchall()
-                attempts=[dict(r) for r in db.execute(
+                ob_by_seq = {o["event_sequence"]: o for o in outbox}
+                fact_rows = db.execute("SELECT * FROM experience_facts WHERE run_id=? "
+                                       "ORDER BY subject_key,version_index", (run_id,)).fetchall()
+                exp_rows = db.execute("SELECT * FROM experience_ledger WHERE run_id=?", (run_id,)).fetchall()
+                attempts = [dict(r) for r in db.execute(
                     "SELECT attempt_id,task_id,attempt,status FROM task_attempts WHERE run_id=? "
-                    "ORDER BY attempt,task_id,attempt_id",(run_id,)).fetchall()]
-                replay_by_exp={}
-                for er in exp_rows:
-                    replay_by_exp[er["experience_id"]]={
-                        t["task_id"]:t for t in
-                        self._replay_dag_tasks_at_tx(db,run_id,er["terminal_event_sequence"])}
-                fact_objects={};invalid_facts=0
+                    "ORDER BY attempt,task_id,attempt_id", (run_id,)).fetchall()]
+                table_facts = {}
+                all_table_fids = set()
+                invalid_facts = 0
                 for r in fact_rows:
+                    all_table_fids.add(r["fact_id"])
                     try:
-                        f=self._stored_fact_from_row(db,r)
-                        if f.project_id!=project_id or f.run_id!=run_id or not f.settled:
-                            invalid_facts+=1
-                        fact_objects[f.fact_id]=(f,r["version_index"])
+                        f = self._stored_fact_from_row(db, r)
+                        if f.project_id != project_id or f.run_id != run_id or not f.settled:
+                            invalid_facts += 1
+                        table_facts[f.fact_id] = (f, r["version_index"])
                     except Exception:
-                        invalid_facts+=1
+                        invalid_facts += 1
+                replay_by_exp = {}
+                for er in exp_rows:
+                    replay_by_exp[er["experience_id"]] = {
+                        t["task_id"]: t for t in
+                        self._replay_dag_tasks_at_tx(db, run_id, er["terminal_event_sequence"])}
             finally:
                 db.rollback()
 
-        exps={};invalid_exps=0
+        exps = {}
+        invalid_exps = 0
         for r in exp_rows:
             try:
-                e=self._stored_run_experience_from_row(r)
-                if e["project_id"]!=project_id or e["run_id"]!=run_id: invalid_exps+=1
-                exps[e["experience_id"]]=e
+                e = self._stored_run_experience_from_row(r)
+                if e["project_id"] != project_id or e["run_id"] != run_id:
+                    invalid_exps += 1
+                exps[e["experience_id"]] = e
             except Exception:
-                invalid_exps+=1
+                invalid_exps += 1
 
-        # Epoch helpers derived from immutable requeue/boundary event sequences.
-        reset_seqs=sorted(e["sequence"] for e in events if e["kind"] in ("QUEUED","RETRY_QUEUED","RESUME_QUEUED"))
+        expected_by_fid = {sl["fact"].fact_id: sl for sl in info["slices"]}
+        expected_fids = set(expected_by_fid)
+        missing_expected_fids = sorted(expected_fids - set(table_facts.keys()))
+        unexpected_fids = sorted(all_table_fids - expected_fids)
+
+        # Version order and strictly increasing slice boundaries per subject_key.
+        table_by_subj = {}
+        for fid, (f, v) in table_facts.items():
+            table_by_subj.setdefault(f.data["subject_key"], []).append((v, fid))
+        bad_version_order_subjects = set()
+        for skey, lst in table_by_subj.items():
+            lst.sort(key=lambda x: x[0])
+            v_indices = [v for v, _ in lst]
+            bounds_seq = []
+            for _v, fid in lst:
+                sl = expected_by_fid.get(fid)
+                if sl is not None:
+                    bounds_seq.append(sl["boundary_seq"])
+            if v_indices != list(range(1, len(lst) + 1)) or \
+                    any(a >= b for a, b in zip(bounds_seq, bounds_seq[1:])) or \
+                    len(bounds_seq) != len(lst):
+                bad_version_order_subjects.add(skey)
+
+        reset_seqs = sorted(e["sequence"] for e in run_events if e["kind"] in ("QUEUED", "RETRY_QUEUED", "RESUME_QUEUED"))
         def epoch_bounds(seq):
-            es=max([0]+[r for r in reset_seqs if r<seq])
-            ee=min([r for r in reset_seqs if r>seq] or [1<<62])
-            return es,ee
-        term_seqs_all=[e["sequence"] for e in events if e["kind"] in ec.RUN_TERMINAL_EVENT_KINDS]
+            return (max([0] + [r for r in reset_seqs if r < seq]),
+                    min([r for r in reset_seqs if r > seq] or [1 << 62]))
+        term_seqs_all = [e["sequence"] for e in run_events if e["kind"] in ec.RUN_TERMINAL_EVENT_KINDS]
         def canon_term_seq(seq):
-            es,ee=epoch_bounds(seq)
-            cand=[s for s in term_seqs_all if es<s<ee]
+            es, ee = epoch_bounds(seq)
+            cand = [s for s in term_seqs_all if es < s < ee]
             return min(cand) if cand else None
 
-        # Verify outbox row integrity against events/run/project and index by fact/experience.
-        outbox_mismatch=0;done_missing_target=0
-        outbox_seqs_by_fact={}
-        pending_seqs_by_subject={}
+        outbox_mismatch = 0
+        outbox_slice_link_mismatch = 0
+        done_missing_target = 0
+        outbox_seqs_by_fact = {}
+        pending_seqs_by_subject = {}
         for o in outbox:
-            ev=ev_by_seq.get(o["event_sequence"])
-            if ev is None or ev["kind"]!=o["event_kind"] or o["project_id"]!=project_id or o["run_id"]!=run_id:
-                outbox_mismatch+=1
+            ev = ev_by_seq.get(o["event_sequence"])
+            pure_skey = info["pure_subject_of_seq"].get(o["event_sequence"])
+            if (ev is None or ev["kind"] != o["event_kind"] or o["project_id"] != project_id or
+                    o["run_id"] != run_id or (pure_skey is not None and o["subject_key"] != pure_skey)):
+                outbox_mismatch += 1
             if o["fact_id"]:
-                outbox_seqs_by_fact.setdefault(o["fact_id"],[]).append(o["event_sequence"])
-                f_entry=fact_objects.get(o["fact_id"])
-                if f_entry is None or f_entry[0].data["subject_key"]!=o["subject_key"]:
-                    outbox_mismatch+=1
-            if o["experience_id"]:
-                if o["experience_id"] not in exps:
-                    outbox_mismatch+=1
-            if o["state"]=="PENDING":
-                pending_seqs_by_subject.setdefault(o["subject_key"],[]).append(o["event_sequence"])
-            elif o["state"]=="DONE":
-                if o["category"]=="ATTEMPT_EVENT" and (not o["fact_id"] or o["fact_id"] not in fact_objects):
-                    done_missing_target+=1
-                if o["category"]=="RUN_TERMINAL" and (not o["experience_id"] or o["experience_id"] not in exps):
-                    done_missing_target+=1
+                outbox_seqs_by_fact.setdefault(o["fact_id"], []).append(o["event_sequence"])
+            if o["state"] == "PENDING":
+                pending_seqs_by_subject.setdefault(o["subject_key"], []).append(o["event_sequence"])
 
-        event_links=[]
-        for ev in events:
-            kind=ev["kind"]; seq=ev["sequence"]
-            detail=loads(ev["detail_json"])
-            is_att=kind in ec.ATTEMPT_FACT_EVENT_KINDS and not (
-                kind=="TASK_PAUSED" and not isinstance(detail.get("attempt_id"),str))
-            is_term=kind in ec.RUN_TERMINAL_EVENT_KINDS
+        unexpected_pending = []
+        for o in outbox:
+            o_seq = o["event_sequence"]
+            if o["category"] == "ATTEMPT_EVENT":
+                exp_fid = info["outbox_expected_fid"].get(o_seq)
+                if exp_fid is not None:
+                    if not (o["state"] == "DONE" and o["fact_id"] == exp_fid):
+                        outbox_slice_link_mismatch += 1
+                        if o["state"] == "PENDING":
+                            unexpected_pending.append(o_seq)
+                else:
+                    # Slice legitimately unmaterializable (RUNNING attempt or no evidence):
+                    # outbox must stay PENDING without a fabricated Fact link.
+                    if o["state"] != "PENDING" or o["fact_id"] is not None:
+                        outbox_slice_link_mismatch += 1
+            elif o["category"] == "RUN_TERMINAL":
+                if o["state"] == "PENDING":
+                    unexpected_pending.append(o_seq)
+            if o["state"] == "DONE":
+                if o["category"] == "ATTEMPT_EVENT" and (not o["fact_id"] or o["fact_id"] not in table_facts):
+                    done_missing_target += 1
+                if o["category"] == "RUN_TERMINAL" and (not o["experience_id"] or o["experience_id"] not in exps):
+                    done_missing_target += 1
+
+        event_links = []
+        for ev in run_events:
+            kind, seq, detail = ev["kind"], ev["sequence"], ev["detail"]
+            is_att = kind in ec.ATTEMPT_FACT_EVENT_KINDS and not (
+                kind == "TASK_PAUSED" and not isinstance(detail.get("attempt_id"), str))
+            is_term = kind in ec.RUN_TERMINAL_EVENT_KINDS
             if not (is_att or is_term):
                 continue
-            o=ob_by_seq.get(seq)
-            entry={"sequence":seq,"kind":kind,"category":"ATTEMPT_EVENT" if is_att else "RUN_TERMINAL",
-                   "task_id":(detail.get("task_id") or detail.get("stage_id")) if is_att else None,
-                   "outbox_id":o["outbox_id"] if o else None,
-                   "outbox_state":o["state"] if o else None,
-                   "fact_id":o["fact_id"] if o else None,
-                   "experience_id":o["experience_id"] if o else None,
-                   "deduped_terminal":False,"ok":False}
+            o = ob_by_seq.get(seq)
+            entry = {"sequence": seq, "kind": kind,
+                     "category": "ATTEMPT_EVENT" if is_att else "RUN_TERMINAL",
+                     "task_id": (detail.get("task_id") or detail.get("stage_id")) if is_att else None,
+                     "outbox_id": o["outbox_id"] if o else None,
+                     "outbox_state": o["state"] if o else None,
+                     "fact_id": o["fact_id"] if o else None,
+                     "experience_id": o["experience_id"] if o else None,
+                     "deduped_terminal": False, "ok": False}
             if is_att:
-                fe=fact_objects.get(o["fact_id"]) if (o and o["fact_id"]) else None
-                entry["ok"]=(o is not None and o["state"]=="DONE" and fe is not None and
-                             o["category"]=="ATTEMPT_EVENT")
+                exp_fid = info["outbox_expected_fid"].get(seq)
+                if exp_fid is not None:
+                    entry["ok"] = (o is not None and o["state"] == "DONE" and
+                                   o["fact_id"] == exp_fid and exp_fid in table_facts)
+                else:
+                    entry["ok"] = (o is not None and o["state"] == "PENDING" and o["fact_id"] is None)
             else:
-                if o is not None and o["state"]=="DONE" and o["experience_id"] in exps:
-                    ex=exps[o["experience_id"]]
-                    ct=canon_term_seq(seq)
-                    entry["ok"]=(ex["status"]==kind and ex["terminal_event_sequence"]==ct and
-                                 ct is not None)
-                    entry["deduped_terminal"]=(ex["terminal_event_sequence"]!=seq)
+                if o is not None and o["state"] == "DONE" and o["experience_id"] in exps:
+                    ex = exps[o["experience_id"]]
+                    ct = canon_term_seq(seq)
+                    entry["ok"] = (ex["status"] == kind and ex["terminal_event_sequence"] == ct and ct is not None)
+                    entry["deduped_terminal"] = (ex["terminal_event_sequence"] != seq)
             event_links.append(entry)
 
-        att_ev_links=[e for e in event_links if e["category"]=="ATTEMPT_EVENT"]
-        term_events=[e for e in event_links if e["category"]=="RUN_TERMINAL"]
-        unlinked_attempt_events=[e["sequence"] for e in att_ev_links if not e["ok"]]
+        att_ev_links = [e for e in event_links if e["category"] == "ATTEMPT_EVENT"]
+        term_events = [e for e in event_links if e["category"] == "RUN_TERMINAL"]
+        unlinked_attempt_events = [e["sequence"] for e in att_ev_links if not e["ok"]]
 
-        # Current terminal must be linked at the LATEST terminal event (not any epoch).
-        current_terminal_linked=None
+        current_terminal_linked = None
         if rrow["state"] in ec.RUN_TERMINAL_EVENT_KINDS:
-            last_term_seq=max(term_seqs_all) if term_seqs_all else None
-            le=next((e for e in term_events if e["sequence"]==last_term_seq),None) if last_term_seq is not None else None
-            current_terminal_linked=bool(le and le["ok"] and le["kind"]==rrow["state"])
+            last_term_seq = max(term_seqs_all) if term_seqs_all else None
+            le = next((e for e in term_events if e["sequence"] == last_term_seq), None) if last_term_seq is not None else None
+            current_terminal_linked = bool(le and le["ok"] and le["kind"] == rrow["state"])
 
-        # Fact version rows audited strictly: source sequences == outbox links and real events.
-        fact_links=[];facts_bad_source=0;facts_unreferenced=0
-        for fid in sorted(fact_objects,key=lambda k:(fact_objects[k][0].data["recovery"]["first_event_sequence"],k)):
-            f,_v=fact_objects[fid]
-            fd=f.data
-            src=list(f.source_event_sequences)
-            obs=sorted(outbox_seqs_by_fact.get(fid,[]))
-            bad_seqs=[]
-            for s in set(src)|set(obs):
-                ev=ev_by_seq.get(s)
-                if ev is None:
-                    bad_seqs.append(s); continue
-                o_for_seq=ob_by_seq.get(s)
-                if o_for_seq is not None:
-                    if o_for_seq["fact_id"]!=fid or o_for_seq["state"]!="DONE":
-                        bad_seqs.append(s); continue
-                else:
-                    bad_seqs.append(s); continue
-                evd=loads(ev["detail_json"])
-                ev_tid=evd.get("task_id") or evd.get("stage_id")
-                if fd["subject_kind"]=="ATTEMPT":
-                    ev_aid=evd.get("attempt_id") if isinstance(evd.get("attempt_id"),str) else None
-                    gate_cond=(ev["kind"]=="TASK_FAILED" and (evd.get("origin")=="condition" or
-                              evd.get("condition_error") is True or evd.get("code")=="CONDITION_EVALUATION_ERROR"))
-                    ok_aid=(ev_aid==fd["attempt_id"]) or (
-                        ev_aid is None and (
-                            ((ev["kind"]=="TASK_RECEIPT_INVALID" or
-                              evd.get("origin")=="receipt_verification") and
-                             evd.get("previous_attempt",evd.get("attempt"))==fd["attempt"]) or
-                            (ev["kind"]=="TASK_FAILED" and not gate_cond and
-                             evd.get("attempt")==fd["attempt"])))
-                    if not ok_aid or (ev_tid is not None and ev_tid!=fd["task_id"]):
-                        bad_seqs.append(s)
-                else:
-                    if ev_tid!=fd["task_id"]:
-                        bad_seqs.append(s)
-            span_f=fd["recovery"]["first_event_sequence"]
-            span_l=fd["recovery"]["last_event_sequence"]
-            span_ok=(bool(src) and span_f in src and span_l in src and span_f<=span_l and
-                     (fd["subject_kind"]!="ATTEMPT" or min(src)==span_f))
-            if src!=obs or bad_seqs or not span_ok or fd["project_id"]!=project_id or fd["run_id"]!=run_id:
-                facts_bad_source+=1
+        # Fact rows: canonical body/digest verified and equal to independently computed
+        # pure expected slice Fact; span min/max == source_event_sequences min/max.
+        fact_links = []
+        facts_bad_source = 0
+        facts_unreferenced = 0
+        for fid in sorted(table_facts, key=lambda k: (table_facts[k][0].data["recovery"]["first_event_sequence"], k)):
+            f, v = table_facts[fid]
+            fd = f.body
+            src = list(f.source_event_sequences)
+            obs = sorted(outbox_seqs_by_fact.get(fid, []))
+            exp_sl = expected_by_fid.get(fid)
+            body_ok = (exp_sl is not None and canonical(fd).decode("utf-8") == canonical(exp_sl["fact"].body).decode("utf-8") and
+                       f.fact_digest == exp_sl["fact"].fact_digest and f.fact_id == exp_sl["fact"].fact_id)
+            span_ok = (bool(src) and min(src) == fd["recovery"]["first_event_sequence"] and
+                       max(src) == fd["recovery"]["last_event_sequence"])
+            src_linked_ok = (bool(src) and all(s in obs and ob_by_seq.get(s) is not None and
+                                              ob_by_seq[s]["state"] == "DONE" and ob_by_seq[s]["fact_id"] == fid
+                                              for s in src))
+            order_ok = fd["subject_key"] not in bad_version_order_subjects
+            ok = (body_ok and span_ok and src_linked_ok and order_ok and
+                  fd["project_id"] == project_id and fd["run_id"] == run_id)
+            if not (src_linked_ok and span_ok):
+                facts_bad_source += 1
             if not obs:
-                facts_unreferenced+=1
+                facts_unreferenced += 1
             fact_links.append({
-                "fact_id":fid,"fact_digest":f.fact_digest,"subject_key":fd["subject_key"],
-                "version_index":_v,"task_id":fd["task_id"],"attempt":fd["attempt"],
-                "attempt_id":fd["attempt_id"],"status":fd["status"],"settled":fd["settled"],
-                "policy_skip":fd["policy_skip"],"negative_result":fd["metrics"]["negative_result"],
-                "source_event_sequences":src,"outbox_event_sequences":obs,
-                "recovery_span":[span_f,span_l],"span_ok":bool(span_ok),
-                "bad_source_event_sequences":sorted(set(bad_seqs)),
-                "ok":(src==obs and not bad_seqs and span_ok and bool(obs) and
-                      fd["project_id"]==project_id and fd["run_id"]==run_id),
+                "fact_id": fid, "fact_digest": f.fact_digest, "subject_key": fd["subject_key"],
+                "version_index": v, "task_id": fd["task_id"], "attempt": fd["attempt"],
+                "attempt_id": fd["attempt_id"], "status": fd["status"], "settled": fd["settled"],
+                "policy_skip": fd["policy_skip"], "negative_result": fd["metrics"]["negative_result"],
+                "source_event_sequences": src, "outbox_event_sequences": obs,
+                "linked_outbox_event_sequences": obs,
+                "recovery_span": [fd["recovery"]["first_event_sequence"], fd["recovery"]["last_event_sequence"]],
+                "span_ok": bool(span_ok), "expected_slice_match": bool(body_ok), "version_order_ok": bool(order_ok),
+                "ok": bool(ok),
             })
+        # Unexpected Fact rows not in expected_by_fid are audited by unexpected_fact_ids;
+        # represent them explicitly as failing fact_links entries for visibility.
+        for fid in unexpected_fids:
+            if fid not in {x["fact_id"] for x in fact_links}:
+                fact_links.append({"fact_id": fid, "ok": False, "unexpected_version": True,
+                                   "source_event_sequences": [], "outbox_event_sequences": [],
+                                   "span_ok": False, "expected_slice_match": False})
 
-        # Attempts: status/settled must match expected attempt disposition (with explicit
-        # 06A TASK_RECEIPT_INVALID event proof when 06A leaves task_attempts at SUCCEEDED).
-        invalidated_attempts=set()
-        for ev in events:
-            if ev["kind"] not in ("TASK_RECEIPT_INVALID","TASK_FAILED"): continue
-            d=loads(ev["detail_json"])
-            if not isinstance(d,dict): continue
-            is_inv=(ev["kind"]=="TASK_RECEIPT_INVALID" or d.get("origin")=="receipt_verification" or
-                    d.get("code")=="RECEIPT_VERIFICATION_FAILED")
-            if is_inv:
-                no=d.get("previous_attempt",d.get("attempt"))
-                tid=d.get("task_id") or d.get("stage_id")
+        # Evidence per attempt from canonical events (status evidence, never self-certifying).
+        attempts_by_aid = {a["attempt_id"]: a for a in attempts}
+        evidence_by_aid = {}
+        for ev in run_events:
+            s = ev["sequence"]
+            kind, d = ev["kind"], ev["detail"]
+            for a in attempts:
+                if not ec.event_belongs_to_attempt_subject(kind, d, a["attempt_id"], a["attempt"]):
+                    continue
+                ev_st = ec.evidence_status_for_attempt_event(kind, d, a["attempt_id"], a["attempt"])
+                if _exp_receipt_inv(kind, d):
+                    ev_st = "FAILED"
+                if ev_st is not None:
+                    evidence_by_aid.setdefault(a["attempt_id"], []).append((s, ev_st))
+        invalidated_attempts = set()
+        for ev in run_events:
+            if _exp_receipt_inv(ev["kind"], ev["detail"]):
+                d = ev["detail"]
+                no = d.get("previous_attempt", d.get("attempt"))
+                tid = d.get("task_id") or d.get("stage_id")
                 for a in attempts:
-                    if a["attempt"]==no and a["task_id"]==tid:
+                    if a["attempt"] == no and a["task_id"] == tid:
                         invalidated_attempts.add(a["attempt_id"])
 
-        latest_attempt_fact={}
-        for fid,(f,v) in fact_objects.items():
-            if f.data["subject_kind"]=="ATTEMPT":
-                skey=f.data["subject_key"]
-                if skey not in latest_attempt_fact or v>latest_attempt_fact[skey][1]:
-                    latest_attempt_fact[skey]=(f,v)
+        latest_table_attempt_fact = {}
+        for fid, (f, v) in table_facts.items():
+            if f.data["subject_kind"] == "ATTEMPT":
+                skey = f.data["subject_key"]
+                if skey not in latest_table_attempt_fact or v > latest_table_attempt_fact[skey][1]:
+                    latest_table_attempt_fact[skey] = (f, v)
 
-        attempt_links=[];attempts_without_fact=[]
+        attempt_links = []
+        attempts_without_fact = []
         for a in attempts:
-            skey="attempt:"+a["attempt_id"]
-            entry_f=latest_attempt_fact.get(skey)
-            f=entry_f[0] if entry_f else None
-            exp_status="FAILED" if a["attempt_id"] in invalidated_attempts else a["status"]
-            if a["status"]=="RUNNING":
-                ob_subj=[o for o in outbox if o["subject_key"]==skey]
-                if f is None:
-                    ok=len(ob_subj)>0
-                else:
-                    ok=(f.status==exp_status and f.settled is True and not pending_seqs_by_subject.get(skey))
+            aid = a["attempt_id"]
+            skey = "attempt:" + aid
+            exp_slices = info["by_subject"].get(skey, [])
+            exp_latest_fid = exp_slices[-1]["fact"].fact_id if exp_slices else None
+            entry_f = latest_table_attempt_fact.get(skey)
+            f = entry_f[0] if entry_f else None
+            exp_status = "FAILED" if aid in invalidated_attempts else a["status"]
+            ev_pairs = evidence_by_aid.get(aid, [])
+            status_ev = "OBSERVED" if ev_pairs else "UNKNOWN"
+            if a["status"] == "RUNNING":
+                ok = (f is None and not exp_slices)
+                ev_ok = True
             else:
-                ok=(f is not None and f.status==exp_status and f.settled is True and
-                    not pending_seqs_by_subject.get(skey) and
-                    bool(outbox_seqs_by_fact.get(f.fact_id)))
+                f_src = f.source_event_sequences if f is not None else []
+                ev_ok = any(seq in f_src and st == f.status for seq, st in ev_pairs) if f is not None else False
+                ok = (f is not None and exp_latest_fid is not None and f.fact_id == exp_latest_fid and
+                      f.status == exp_status and f.settled is True and ev_ok and
+                      status_ev == "OBSERVED" and not pending_seqs_by_subject.get(skey))
             if not ok:
-                attempts_without_fact.append(a["attempt_id"])
+                attempts_without_fact.append(aid)
             attempt_links.append({
-                "attempt_id":a["attempt_id"],"task_id":a["task_id"],"attempt":a["attempt"],
-                "attempt_status":a["status"],"expected_fact_status":exp_status if a["status"]!="RUNNING" else "RUNNING_OR_PENDING",
-                "fact_id":f.fact_id if f else None,"fact_status":f.status if f else None,
-                "fact_settled":f.settled if f else None,"ok":bool(ok),
+                "attempt_id": aid, "task_id": a["task_id"], "attempt": a["attempt"],
+                "attempt_status": a["status"],
+                "expected_fact_status": exp_status if a["status"] != "RUNNING" else "RUNNING",
+                "fact_id": f.fact_id if f else None, "fact_status": f.status if f else None,
+                "fact_settled": f.settled if f else None, "status_evidence": status_ev,
+                "evidence_ok": bool(ev_ok), "ok": bool(ok),
             })
 
-        # Experiences verified directly against ALL retained Fact rows in table, plus
-        # task_snapshot and per-task Fact/attempt completeness at terminal.
-        experience_links=[]
-        task_comp_error_total=0
-        for eid in sorted(exps,key=lambda k:exps[k]["terminal_event_sequence"]):
-            e=exps[eid]
-            tseq=e["terminal_event_sequence"]
-            term_ev=ev_by_seq.get(tseq)
-            fids=e["fact_ids"]
-            missing_f=[fid for fid in fids if fid not in fact_objects]
-            digest_mismatch=[fid for fid in fids if fid in fact_objects and
-                             fact_objects[fid][0].fact_digest!=e["fact_digests"].get(fid)]
-            direct_ob=[o for o in outbox if o["experience_id"]==eid and o["event_sequence"]==tseq]
-            ct=canon_term_seq(tseq)
-            comp_errors=[]
-            replay_map=replay_by_exp.get(eid,{})
-            exp_task_ids=set()
-            union_task_fids=set()
+        # Per-terminal exact expected Fact ID set and per-task attempt/observation sequences.
+        def expected_slices_at(tseq):
+            chosen = []
+            for skey in sorted(info["by_subject"]):
+                cands = [sl for sl in info["by_subject"][skey] if sl["boundary_seq"] <= tseq]
+                if cands:
+                    chosen.append(cands[-1])
+            return chosen
+
+        experience_links = []
+        task_comp_error_total = 0
+        all_expected_ref_fids = set()
+        all_actual_ref_fids = set()
+        for eid in sorted(exps, key=lambda k: exps[k]["terminal_event_sequence"]):
+            e = exps[eid]
+            tseq = e["terminal_event_sequence"]
+            term_ev = ev_by_seq.get(tseq)
+            fids = e["fact_ids"]
+            all_actual_ref_fids |= set(fids)
+            exp_slices = expected_slices_at(tseq)
+            exp_ids_set = {sl["fact"].fact_id for sl in exp_slices}
+            exp_digest_map = {sl["fact"].fact_id: sl["fact"].fact_digest for sl in exp_slices}
+            all_expected_ref_fids |= exp_ids_set
+
+            missing_f = [fid for fid in fids if fid not in table_facts]
+            digest_mismatch = [fid for fid in fids if fid in table_facts and
+                               table_facts[fid][0].fact_digest != e["fact_digests"].get(fid)]
+            direct_ob = [o for o in outbox if o["experience_id"] == eid and o["event_sequence"] == tseq]
+            ct = canon_term_seq(tseq)
+            comp_errors = []
+            replay_map = replay_by_exp.get(eid, {})
+            exp_task_ids = set()
+            union_task_fids = set()
+            exp_tasks_seen = set()
             for t in e["tasks"]:
-                tid=t["task_id"]; exp_task_ids.add(tid)
-                tf_set={a["fact_id"] for a in t["attempts"]}|{o["fact_id"] for o in t["observations"]}
-                union_task_fids|=set(t["fact_ids"])
-                if set(t["fact_ids"])!=tf_set:
-                    comp_errors.append("task_fact_ids_partition:"+tid)
-                rs=replay_map.get(tid)
-                if rs is None or t["final_status"]!=rs["status"] or t["receipt_digest"]!=rs["receipt_digest"]:
-                    comp_errors.append("snapshot_mismatch:"+tid)
-                st_fin=t["final_status"]
-                if st_fin=="SUCCEEDED":
-                    if not t["fact_ids"] or not any(
-                            a["status"]=="SUCCEEDED" and
-                            (t["receipt_digest"] is None or a["receipt_digest"]==t["receipt_digest"])
-                            for a in t["attempts"]):
-                        comp_errors.append("succeeded_task_missing_fact:"+tid)
-                elif st_fin in ("FAILED","SKIPPED","BLOCKED","CANCELLED"):
-                    has_match=(any(a["status"]==st_fin for a in t["attempts"]) or
-                               any(o["status"]==st_fin for o in t["observations"]))
-                    if not t["fact_ids"] or not has_match:
-                        comp_errors.append("terminal_task_fact_status_missing:"+tid)
-            if set(replay_map.keys())!=exp_task_ids:
+                tid = t["task_id"]
+                exp_task_ids.add(tid)
+                tf_set = {a["fact_id"] for a in t["attempts"]} | {o["fact_id"] for o in t["observations"]}
+                union_task_fids |= set(t["fact_ids"])
+                if set(t["fact_ids"]) != tf_set:
+                    comp_errors.append("task_fact_ids_partition:" + tid)
+                rs = replay_map.get(tid)
+                if rs is None or t["final_status"] != rs["status"] or t["receipt_digest"] != rs["receipt_digest"]:
+                    comp_errors.append("snapshot_mismatch:" + tid)
+
+                exp_att_slices = sorted(
+                    [sl for sl in exp_slices if sl["subject_kind"] == "ATTEMPT" and sl["task_id"] == tid],
+                    key=lambda sl: (sl["fact"].attempt, sl["fact"].fact_id))
+                exp_att_ids = [sl["fact"].fact_id for sl in exp_att_slices]
+                actual_att_ids = [a["fact_id"] for a in t["attempts"]]
+                if actual_att_ids != exp_att_ids:
+                    comp_errors.append("task_attempts_seq_not_exact:" + tid)
+                exp_obs_ids = sorted([sl["fact"].fact_id for sl in exp_slices
+                                     if sl["subject_kind"] == "TASK" and sl["task_id"] == tid])
+                actual_obs_ids = [o["fact_id"] for o in t["observations"]]
+                if actual_obs_ids != exp_obs_ids:
+                    comp_errors.append("task_obs_seq_not_exact:" + tid)
+
+                st_fin = t["final_status"]
+                if st_fin == "SUCCEEDED" and (not t["fact_ids"] or not any(
+                        a["status"] == "SUCCEEDED" and
+                        (t["receipt_digest"] is None or a["receipt_digest"] == t["receipt_digest"])
+                        for a in t["attempts"])):
+                    comp_errors.append("succeeded_task_missing_fact:" + tid)
+            # Ensure tasks expected by slices but absent from Experience tasks are caught.
+            for sl in exp_slices:
+                exp_tasks_seen.add(sl["task_id"])
+            if exp_tasks_seen != exp_task_ids:
+                comp_errors.append("experience_task_list_not_exact")
+            if set(replay_map.keys()) != exp_task_ids:
                 comp_errors.append("task_set_differs_from_replay")
-            if set(fids)!=union_task_fids:
+            if set(fids) != exp_ids_set:
+                comp_errors.append("fact_ids_not_exact_expected")
+            if e["fact_digests"] != exp_digest_map:
+                comp_errors.append("fact_digests_not_expected")
+            if union_task_fids != set(fids):
                 comp_errors.append("experience_fact_ids_not_partitioned")
-            task_comp_error_total+=len(comp_errors)
-            ok=(term_ev is not None and term_ev["kind"]==e["status"] and not missing_f and
-                not digest_mismatch and not comp_errors and ct==tseq and len(direct_ob)==1 and
-                direct_ob[0]["state"]=="DONE" and e["project_id"]==project_id and e["run_id"]==run_id)
+
+            task_comp_error_total += len(comp_errors)
+            ok = (term_ev is not None and term_ev["kind"] == e["status"] and not missing_f and
+                  not digest_mismatch and not comp_errors and ct == tseq and len(direct_ob) == 1 and
+                  direct_ob[0]["state"] == "DONE" and e["project_id"] == project_id and e["run_id"] == run_id and
+                  set(fids) == exp_ids_set and e["fact_digests"] == exp_digest_map)
             experience_links.append({
-                "experience_id":eid,"experience_digest":e["experience_digest"],
-                "terminal_event_sequence":tseq,"status":e["status"],"outcome":e["outcome"],
-                "fact_ids":list(fids),"analysis_status":e["analysis_status"],
-                "missing_fact_ids":missing_f,"fact_digest_mismatch_ids":digest_mismatch,
-                "task_completeness_errors":comp_errors,
-                "ok":bool(ok),
+                "experience_id": eid, "experience_digest": e["experience_digest"],
+                "terminal_event_sequence": tseq, "status": e["status"], "outcome": e["outcome"],
+                "fact_ids": list(fids), "analysis_status": e["analysis_status"],
+                "missing_fact_ids": missing_f, "fact_digest_mismatch_ids": digest_mismatch,
+                "expected_fact_ids": sorted(exp_ids_set),
+                "task_completeness_errors": comp_errors, "ok": bool(ok),
             })
 
-        unexpected_pending=[]
-        live_running_aids={a["attempt_id"] for a in attempts if a["status"]=="RUNNING"}
-        for o in outbox:
-            if o["state"]!="PENDING": continue
-            if o["attempt_id"] in live_running_aids and o["event_kind"]=="TASK_ATTEMPT_STARTED":
-                continue
-            unexpected_pending.append(o["event_sequence"])
-        pending_outbox=sum(1 for o in outbox if o["state"]=="PENDING")
-        distinct_subj=len({r["subject_key"] for r in fact_rows})
-        latest_count=len({r["subject_key"] for r in fact_rows})
-        ok=(not unlinked_attempt_events and all(e["ok"] for e in term_events) and
-            current_terminal_linked is not False and
-            all(a["ok"] for a in attempt_links) and all(fl["ok"] for fl in fact_links) and
-            all(x["ok"] for x in experience_links) and
-            invalid_facts==0 and invalid_exps==0 and outbox_mismatch==0 and
-            done_missing_target==0 and facts_bad_source==0 and facts_unreferenced==0 and
-            not attempts_without_fact and not unexpected_pending)
+        unreferenced_expected = sorted(all_expected_ref_fids - all_actual_ref_fids)
+        pending_outbox = sum(1 for o in outbox if o["state"] == "PENDING")
+        latest_count = len(table_by_subj)
+        ok = (not unlinked_attempt_events and all(e["ok"] for e in term_events) and
+              current_terminal_linked is not False and
+              all(a["ok"] for a in attempt_links) and all(fl["ok"] for fl in fact_links) and
+              all(x["ok"] for x in experience_links) and
+              not missing_expected_fids and not unexpected_fids and not unreferenced_expected and
+              invalid_facts == 0 and invalid_exps == 0 and outbox_mismatch == 0 and
+              outbox_slice_link_mismatch == 0 and done_missing_target == 0 and
+              facts_bad_source == 0 and facts_unreferenced == 0 and
+              not attempts_without_fact and not unexpected_pending and not bad_version_order_subjects)
         return {
-            "project_id":project_id,"run_id":run_id,"ok":bool(ok),
-            "summary":{
-                "events_total":len(events),"attempt_event_count":len(att_ev_links),
-                "run_terminal_event_count":len(term_events),
-                "run_terminal_linked_count":sum(1 for e in term_events if e["ok"]),
-                "fact_count":latest_count,"fact_version_rows":len(fact_rows),
-                "attempt_fact_count":sum(1 for a in attempt_links if a["fact_id"] is not None),
-                "task_fact_count":sum(1 for fl in fact_links if fl["attempt_id"] is None),
-                "task_attempts_count":len(attempt_links),"run_experience_count":len(experience_links),
-                "outbox_rows":len(outbox),"done_outbox_rows":len(outbox)-pending_outbox,
-                "pending_outbox_count":pending_outbox,
-                "unexpected_pending_outbox_count":len(unexpected_pending),
-                "unlinked_attempt_event_count":len(unlinked_attempt_events),
-                "done_outbox_missing_target_count":done_missing_target,
-                "outbox_event_mismatch_count":outbox_mismatch,
-                "attempts_without_fact_count":len(attempts_without_fact),
-                "facts_bad_source_count":facts_bad_source,"facts_unreferenced_count":facts_unreferenced,
-                "task_completeness_error_count":task_comp_error_total,
-                "invalid_fact_rows":invalid_facts,"invalid_experience_rows":invalid_exps,
-                "distinct_subject_count":distinct_subj,
-                "current_terminal_linked":current_terminal_linked,
+            "project_id": project_id, "run_id": run_id, "ok": bool(ok),
+            "summary": {
+                "events_total": len(run_events), "attempt_event_count": len(att_ev_links),
+                "run_terminal_event_count": len(term_events),
+                "run_terminal_linked_count": sum(1 for e in term_events if e["ok"]),
+                "fact_count": latest_count, "fact_version_rows": len(fact_rows),
+                "expected_fact_version_count": len(expected_by_fid),
+                "missing_expected_fact_count": len(missing_expected_fids),
+                "missing_expected_fact_ids": list(missing_expected_fids),
+                "unexpected_fact_version_count": len(unexpected_fids),
+                "unreferenced_expected_fact_count": len(unreferenced_expected),
+                "outbox_slice_link_mismatch_count": outbox_slice_link_mismatch,
+                "attempt_fact_count": sum(1 for a in attempt_links if a["fact_id"] is not None),
+                "task_fact_count": sum(1 for fl in fact_links if fl.get("attempt_id") is None),
+                "task_attempts_count": len(attempt_links), "run_experience_count": len(experience_links),
+                "outbox_rows": len(outbox), "done_outbox_rows": len(outbox) - pending_outbox,
+                "pending_outbox_count": pending_outbox,
+                "unexpected_pending_outbox_count": len(unexpected_pending),
+                "unlinked_attempt_event_count": len(unlinked_attempt_events),
+                "done_outbox_missing_target_count": done_missing_target,
+                "outbox_event_mismatch_count": outbox_mismatch,
+                "attempts_without_fact_count": len(attempts_without_fact),
+                "facts_bad_source_count": facts_bad_source, "facts_unreferenced_count": facts_unreferenced,
+                "task_completeness_error_count": task_comp_error_total,
+                "invalid_fact_rows": invalid_facts, "invalid_experience_rows": invalid_exps,
+                "distinct_subject_count": latest_count, "current_terminal_linked": current_terminal_linked,
             },
-            "event_links":event_links,"attempt_links":attempt_links,
-            "fact_links":fact_links,"experience_links":experience_links,
+            "event_links": event_links, "attempt_links": attempt_links,
+            "fact_links": fact_links, "experience_links": experience_links,
         }

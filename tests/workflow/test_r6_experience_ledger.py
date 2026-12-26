@@ -2113,5 +2113,374 @@ END""")
                         aC["summary"]["unexpected_pending_outbox_count"] > 0, aC["summary"])
 
 
+class ExperienceRound3PureProjectionTests(unittest.TestCase):
+    """Round-3 public API regressions for pure deterministic event projection."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_review3_T1_mid_window_duplicate_byte_fork_full_versions_and_latest_equal(self):
+        froot = self.root / "T1_dup_window"
+        froot.mkdir()
+        fork = froot / "fork.sqlite3"
+        st = StateStore(fork, clock=lambda: 1000.0, experience_sync=False)
+        pid = st.create_project("p-t1", "translation")["id"]
+        g = {"schema": DAG_SCHEMA,
+             "nodes": [eng_node("a"), eng_node("bad", params={"fail_with": "x"})],
+             "dependencies": {"a": [], "bad": []}}
+        row, _, _ = seed_raw_dag(st, pid, g, "t1-k", run_id="run-t1-fixed")
+        rid = row["id"]
+        gen = st.claim(rid, "w1")
+        run_dag_graph(g, store=st, run_id=rid, owner="w1", generation=gen, run_dir=froot / "runs")
+        self.assertEqual(st.run(rid)["state"], "FAILED")
+        del st
+
+        def run_branch(name, sync_flag):
+            p = froot / (name + ".sqlite3")
+            shutil.copyfile(fork, p)
+            s = StateStore(p, clock=lambda: 1000.0, experience_sync=sync_flag)
+            if sync_flag:
+                s.process_experience_outbox(run_id=rid)
+            with closing(sqlite3.connect(p)) as raw:
+                dj = raw.execute(
+                    "SELECT detail_json FROM events WHERE run_id=? AND kind='TASK_COMMITTED' "
+                    "AND json_extract(detail_json,'$.task_id')='a'", (rid,)).fetchone()[0]
+                raw.execute("INSERT INTO events(run_id,kind,detail_json) VALUES(?,?,?)",
+                            (rid, "TASK_COMMITTED", dj))
+                raw.commit()
+            if sync_flag:
+                s.compensate_experience_ledger(project_id=pid)
+            s.resume_dag_run(rid)
+            g2 = s.claim(rid, "wi")
+            s.mark_dag_receipt_invalid(rid, "wi", g2, "a", "artifact gone")
+            s.mark_remaining_tasks_blocked_for_failed_exit(rid)
+            s.finish_dag_run(rid, "wi", g2, "FAILED", "invalid")
+            if not sync_flag:
+                s = StateStore(p, clock=lambda: 5000.0)
+            fa = sorted(s.experience_facts(pid, run_id=rid, task_id="a", include_history=True),
+                        key=lambda f: f["version_index"])
+            latest_default = s.experience_facts(pid, run_id=rid, task_id="a")
+            audit = s.reconcile_experience_events(pid, rid)
+            with closing(sqlite3.connect(p)) as raw:
+                evs = raw.execute(
+                    "SELECT sequence,run_id,kind,detail_json FROM events ORDER BY sequence").fetchall()
+            return p, fa, latest_default, audit, evs
+
+        _pl, fal, defl, al, evl = run_branch("live", True)
+        _pt, fat, deft, at, evt = run_branch("late", False)
+        self.assertEqual(evl, evt, "raw events tables must be identical after branch")
+        self.assertEqual(fal, fat, "full include_history Fact version dicts must be identical")
+        self.assertEqual([f["fact_digest"] for f in fal], [f["fact_digest"] for f in fat])
+        self.assertEqual(defl, deft, "default latest Fact rows must be identical")
+        self.assertEqual(len(fal), 2, "duplicate events must not create extra slices/versions")
+        self.assertEqual(len(deft), 1)
+        self.assertEqual(deft[0]["fact_id"], fal[-1]["fact_id"])
+        v1, v2 = fal
+        self.assertEqual(v1["status"], "SUCCEEDED")
+        self.assertEqual(v2["status"], "FAILED")
+        self.assertEqual(v1["version_index"], 1)
+        self.assertEqual(v2["version_index"], 2)
+        self.assertEqual(v2["supersedes_fact_id"], v1["fact_id"])
+        self.assertLess(max(v1["source_event_sequences"]), min(v2["source_event_sequences"]))
+        for fv in (v1, v2):
+            src = fv["source_event_sequences"]
+            self.assertEqual(fv["recovery"]["first_event_sequence"], min(src))
+            self.assertEqual(fv["recovery"]["last_event_sequence"], max(src))
+            self.assertEqual(Fact(fv).fact_digest, fv["fact_digest"])
+        self.assertTrue(al["ok"], al)
+        self.assertTrue(at["ok"], at)
+        self.assertTrue(all(fl["span_ok"] for fl in al["fact_links"]))
+
+    def test_review3_T2_abort_default_sync_intermediate_states_until_heal(self):
+        from xmodel_ext.workflow.engine import dag_task_job_id
+        for ast in ("FAILED", "INTERRUPTED", "CANCELLED"):
+            root = self.root / ("T2_" + ast)
+            root.mkdir()
+            st = StateStore(root / "db.sqlite3", clock=lambda: 1000.0)  # default experience_sync=True
+            pid = st.create_project("p-t2", "translation")["id"]
+            g = {"schema": DAG_SCHEMA, "nodes": [eng_node("t")], "dependencies": {"t": []}}
+            row, _, _ = seed_raw_dag(st, pid, g, "t2-" + ast)
+            rid = row["id"]
+            gen = st.claim(rid, "w")
+            lm = st.leases
+            jid = dag_task_job_id(rid, "t")
+            lm.enqueue(jid, pid, kind="cpu", run_id=rid)
+            grant = lm.acquire(jid, owner="w", ttl_seconds=60)
+            att = st.begin_dag_attempt(
+                rid, "w", gen, "t", job_id=jid, lease_generation=grant.generation,
+                lease_id=grant.lease_id, lease_owner="w", input_digest="id1",
+                expires_at=grant.expires_at)
+            aid = att["attempt_id"]
+            # Intermediate 1: RUNNING attempt after begin: no Fact, audit consistent.
+            self.assertEqual(st.experience_facts(pid, run_id=rid, task_id="t", include_history=True), [])
+            self.assertTrue(st.reconcile_experience_events(pid, rid)["ok"])
+            ev_n_before_abort = len(st.run(rid)["events"])
+
+            st.abort_dag_attempt(rid, "w", gen, aid, attempt_status=ast, detail="aborted no task_status")
+            # 06A rule: task_status=None abort appends zero 06A events.
+            self.assertEqual(len(st.run(rid)["events"]), ev_n_before_abort)
+            # Intermediate 2: abort committed (task_attempts non-RUNNING) BEFORE heal event:
+            # auto post-commit drain and read APIs must NOT fabricate a START-only settled Fact.
+            f_before_heal_1 = st.experience_facts(pid, run_id=rid, task_id="t", include_history=True)
+            f_before_heal_2 = st.experience_facts(pid, run_id=rid, task_id="t", include_history=True)
+            self.assertEqual(f_before_heal_1, [])
+            self.assertEqual(f_before_heal_2, [])
+            audit_before = st.reconcile_experience_events(pid, rid)
+            self.assertFalse(audit_before["ok"],
+                             "settled task_attempts lacking evidence-backed Fact must fail audit closed")
+            self.assertEqual(len(audit_before["attempt_links"]), 1)
+            self.assertFalse(audit_before["attempt_links"][0]["ok"])
+            self.assertEqual(audit_before["attempt_links"][0]["status_evidence"], "UNKNOWN")
+
+            st.reconcile_dag_attempts(rid)
+            f_after = st.experience_facts(pid, run_id=rid, task_id="t", include_history=True)
+            audit_after = st.reconcile_experience_events(pid, rid)
+            self.assertEqual(len(f_after), 1,
+                             "heal must produce exactly ONE clean Fact version, no leftover bogus v1")
+            fv = f_after[0]
+            self.assertEqual(fv["version_index"], 1)
+            self.assertEqual(fv["status"], ast)
+            self.assertIs(fv["settled"], True)
+            src = fv["source_event_sequences"]
+            self.assertGreaterEqual(len(src), 2)
+            self.assertEqual(fv["recovery"]["first_event_sequence"], min(src))
+            self.assertEqual(fv["recovery"]["last_event_sequence"], max(src))
+            self.assertTrue(audit_after["ok"], audit_after)
+            self.assertEqual(audit_after["attempt_links"][0]["status_evidence"], "OBSERVED")
+
+    def test_review3_historical_missing_evidence_is_explicit_unknown(self):
+        p = self.root / "missing-ev.sqlite3"
+        st = StateStore(p, clock=lambda: 1000.0, experience_sync=False)
+        pid = st.create_project("me", "translation")["id"]
+        g = {"schema": DAG_SCHEMA, "nodes": [eng_node("t")], "dependencies": {"t": []}}
+        row, _, _ = seed_raw_dag(st, pid, g, "me-k")
+        rid = row["id"]
+        gen = st.claim(rid, "w")
+        from xmodel_ext.workflow.engine import dag_task_job_id
+        lm = st.leases
+        jid = dag_task_job_id(rid, "t")
+        lm.enqueue(jid, pid, kind="cpu", run_id=rid)
+        grant = lm.acquire(jid, owner="w", ttl_seconds=60)
+        att = st.begin_dag_attempt(
+            rid, "w", gen, "t", job_id=jid, lease_generation=grant.generation,
+            lease_id=grant.lease_id, lease_owner="w", input_digest="id1",
+            expires_at=grant.expires_at)
+        aid = att["attempt_id"]
+        # Historical corruption: attempt row settled FAILED with NO status evidence event in events.
+        with closing(sqlite3.connect(p)) as raw:
+            raw.execute("UPDATE task_attempts SET status='FAILED',finished_at=95 WHERE attempt_id=?", (aid,))
+            raw.commit()
+        del st
+
+        up = StateStore(p, clock=lambda: 7777.0)
+        up.compensate_experience_ledger(project_id=pid)
+        facts = [f for f in up.experience_facts(pid, run_id=rid, include_history=True)
+                 if f["attempt_id"] == aid]
+        self.assertEqual(facts, [], "no settled Fact may be fabricated from START alone when evidence missing")
+        audit = up.reconcile_experience_events(pid, rid)
+        self.assertFalse(audit["ok"])
+        me_links = [x for x in audit["attempt_links"] if x["attempt_id"] == aid]
+        self.assertEqual(len(me_links), 1)
+        self.assertEqual(me_links[0]["status_evidence"], "UNKNOWN")
+        self.assertFalse(me_links[0]["evidence_ok"])
+
+    def test_review3_T3_selfconsistent_tamper_and_unexpected_or_missing_fact_rows_fail_audit(self):
+        import copy
+        from xmodel_ext.contracts.experience import RunExperience
+
+        base = self.root / "T3"
+        base.mkdir()
+        db_path = base / "db.sqlite3"
+        st = StateStore(db_path, clock=lambda: 1000.0)
+        pid = st.create_project("p-t3", "translation")["id"]
+        g = {"schema": DAG_SCHEMA, "nodes": [eng_node("bad")], "dependencies": {"bad": []}}
+        row, _, _ = seed_raw_dag(st, pid, g, "t3-k")
+        rid = row["id"]
+        for ow in ("w1", "w2"):
+            gen = st.claim(rid, ow)
+            run_dag_graph(g, store=st, run_id=rid, owner=ow, generation=gen, run_dir=base / "runs" / rid,
+                          handlers={"engineering.cpu_scripted": lambda ctx: (_ for _ in ()).throw(RuntimeError("b"))})
+            if ow == "w1":
+                st.retry_dag_run(rid, task_id="bad")
+        exps = sorted(st.run_experiences(pid, run_id=rid), key=lambda e: e["terminal_event_sequence"])
+        e2 = exps[-1]
+        clean_audit = st.reconcile_experience_events(pid, rid)
+        self.assertTrue(clean_audit["ok"], clean_audit)
+        self.assertEqual(clean_audit["summary"]["unreferenced_expected_fact_count"], 0)
+        self.assertEqual(clean_audit["summary"]["missing_expected_fact_count"], 0)
+
+        core_fields = ("experience_digest", "analysis_status", "analysis", "analysis_error",
+                       "analysis_updated_at", "runnable", "training_authorized",
+                       "training_admission_granted", "adoption_authorized", "adoption_granted", "scope")
+
+        def run_with_mutated_experience(mutate_fn):
+            body = {k: copy.deepcopy(v) for k, v in e2.items() if k not in core_fields}
+            mutate_fn(body)
+            rexp_bad = RunExperience(body)  # normalizer + valid digest self-consistent
+            raw_body = canonical(rexp_bad.data).decode("utf-8")
+            copy_db = base / ("tamper_" + mutate_fn.__name__ + ".sqlite3")
+            shutil.copyfile(db_path, copy_db)
+            with closing(sqlite3.connect(copy_db)) as raw:
+                trig_sql = raw.execute(
+                    "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='experience_ledger_core_guard'"
+                ).fetchone()[0]
+                raw.execute("DROP TRIGGER experience_ledger_core_guard")
+                raw.execute("UPDATE experience_ledger SET body_json=?, experience_digest=?, fact_ids_json=? "
+                            "WHERE experience_id=?",
+                            (raw_body, rexp_bad.experience_digest,
+                             canonical(list(rexp_bad.fact_ids)).decode(), e2["experience_id"]))
+                raw.execute(trig_sql)
+                raw.commit()
+            reader = StateStore(copy_db, clock=lambda: 2000.0, experience_sync=False)
+            got = reader.run_experience(pid, e2["experience_id"])
+            self.assertEqual(got["experience_digest"], rexp_bad.experience_digest)
+            return reader.reconcile_experience_events(pid, rid)
+
+        def drop_attempt1(body):
+            new_tasks = []
+            dropped = None
+            for t in body["tasks"]:
+                t2 = dict(t)
+                if t2["task_id"] == "bad":
+                    dropped = t2["attempts"][0]["fact_id"]
+                    t2["attempts"] = t2["attempts"][1:]
+                    t2["attempt_count"] = len(t2["attempts"])
+                    t2["fact_ids"] = sorted({a["fact_id"] for a in t2["attempts"]} |
+                                            {o["fact_id"] for o in t2["observations"]})
+                new_tasks.append(t2)
+            body["tasks"] = new_tasks
+            body["fact_ids"] = sorted(x for x in body["fact_ids"] if x != dropped)
+            body["fact_digests"] = {k: v for k, v in body["fact_digests"].items() if k != dropped}
+
+        def drop_task_bad(body):
+            dropped_fids = {a["fact_id"] for t in body["tasks"] if t["task_id"] == "bad" for a in t["attempts"]}
+            body["tasks"] = [t for t in body["tasks"] if t["task_id"] != "bad"]
+            body["fact_ids"] = sorted(x for x in body["fact_ids"] if x not in dropped_fids)
+            body["fact_digests"] = {k: v for k, v in body["fact_digests"].items() if k not in dropped_fids}
+
+        a1 = run_with_mutated_experience(drop_attempt1)
+        self.assertFalse(a1["ok"], a1)
+        link = next(x for x in a1["experience_links"] if x["experience_id"] == e2["experience_id"])
+        self.assertFalse(link["ok"])
+        self.assertIn("fact_ids_not_exact_expected", link["task_completeness_errors"])
+        self.assertIn("task_attempts_seq_not_exact:bad", link["task_completeness_errors"])
+        self.assertTrue(all(x["ok"] for x in a1["attempt_links"]))
+        self.assertTrue(all(x["ok"] for x in a1["fact_links"]))
+
+        a2 = run_with_mutated_experience(drop_task_bad)
+        self.assertFalse(a2["ok"], a2)
+        link2 = next(x for x in a2["experience_links"] if x["experience_id"] == e2["experience_id"])
+        self.assertIn("experience_task_list_not_exact", link2["task_completeness_errors"])
+        self.assertIn("fact_ids_not_exact_expected", link2["task_completeness_errors"])
+
+        # Missing expected Fact row from experience_facts table (exact expected Fact ID set check).
+        drop_db = base / "missing_fact_row.sqlite3"
+        shutil.copyfile(db_path, drop_db)
+        victim_fid = clean_audit["experience_links"][-1]["fact_ids"][0]
+        with closing(sqlite3.connect(drop_db)) as raw:
+            raw.execute("DROP TRIGGER experience_facts_no_delete")
+            raw.execute("DELETE FROM experience_facts WHERE fact_id=?", (victim_fid,))
+            raw.commit()
+        a3 = StateStore(drop_db, clock=lambda: 2000.0, experience_sync=False).reconcile_experience_events(pid, rid)
+        self.assertFalse(a3["ok"])
+        self.assertIn(victim_fid, a3["summary"]["missing_expected_fact_ids"])
+        self.assertGreaterEqual(a3["summary"]["missing_expected_fact_count"], 1)
+
+    def test_review3_P2_no_span_override_strict_span_source_and_full_body_digest(self):
+        import inspect
+        self.assertNotIn("span_sequences", inspect.signature(fact_from_attempt_event).parameters)
+        ev_start = {"sequence": 4, "kind": "TASK_ATTEMPT_STARTED",
+                    "detail": {"task_id": "t", "attempt": 1, "attempt_id": "a1"}}
+        att_row = {"attempt_id": "a1", "run_id": "r", "task_id": "t", "attempt": 1,
+                   "status": "FAILED", "started_at": 1.0}
+        # START-only events with post-hoc FAILED task_attempts row: pure builder must stay RUNNING/unsettled.
+        f_start_only = fact_from_attempt_event(ev_start, project_id="p", run_id="r",
+                                               task_attempt=att_row, events=[ev_start])
+        self.assertEqual(f_start_only.status, "RUNNING")
+        self.assertIs(f_start_only.settled, False)
+        self.assertEqual(f_start_only.source_event_sequences, [4])
+
+        # Explicit evidence event produces matching settled status with span == min/max(src).
+        ev_int = {"sequence": 5, "kind": "TASK_INTERRUPTED",
+                  "detail": {"task_id": "t", "attempt": 1, "attempt_id": "a1",
+                             "attempt_status": "INTERRUPTED"}}
+        f_ev = fact_from_attempt_event(ev_int, project_id="p", run_id="r",
+                                       task_attempt=dict(att_row, status="INTERRUPTED"),
+                                       events=[ev_start, ev_int])
+        self.assertEqual(f_ev.status, "INTERRUPTED")
+        self.assertIs(f_ev.settled, True)
+        self.assertEqual(f_ev.body["recovery"]["first_event_sequence"], min(f_ev.source_event_sequences))
+        self.assertEqual(f_ev.body["recovery"]["last_event_sequence"], max(f_ev.source_event_sequences))
+
+        # Full-body fact_digest seals project_id/run_id (never excludes instance IDs).
+        f_other_proj = fact_from_attempt_event(ev_int, project_id="p2", run_id="r",
+                                               task_attempt=dict(att_row, status="INTERRUPTED"),
+                                               events=[ev_start, ev_int])
+        self.assertNotEqual(f_ev.fact_digest, f_other_proj.fact_digest)
+        self.assertEqual(f_ev.fact_digest, digest(f_ev.body))
+
+        # Normalizer rejects span inconsistent with source_event_sequences.
+        bad = f_ev.to_dict()
+        bad["recovery"] = dict(bad["recovery"], first_event_sequence=1)
+        with self.assertRaises(ContractError):
+            Fact(bad)
+
+        # slice_event_sequences referencing sequences outside canonical slice events -> rejected.
+        with self.assertRaises(ContractError):
+            fact_from_attempt_event(ev_int, project_id="p", run_id="r",
+                                    task_attempt=dict(att_row, status="INTERRUPTED"),
+                                    events=[ev_start, ev_int],
+                                    slice_event_sequences=[4, 999])
+
+    def test_review3_startup_backfills_all_outbox_before_first_drain(self):
+        from unittest import mock
+        p = self.root / "boot-order.sqlite3"
+        st = StateStore(p, clock=lambda: 1000.0, experience_sync=False)
+        pid = st.create_project("boot", "translation")["id"]
+        g = {"schema": DAG_SCHEMA, "nodes": [eng_node("n")], "dependencies": {"n": []}}
+        row, _, _ = seed_raw_dag(st, pid, g, "boot-k")
+        rid = row["id"]
+        run_dag_graph(g, store=st, run_id=rid, owner="w", generation=st.claim(rid, "w"),
+                      run_dir=self.root / "runs" / rid)
+        # Simulate pre-09A DB: committed 06A events exist, zero outbox rows.
+        with closing(sqlite3.connect(p)) as raw:
+            raw.execute("DROP TRIGGER experience_outbox_no_delete")
+            raw.execute("DELETE FROM experience_outbox WHERE run_id=?", (rid,))
+            raw.execute("CREATE TRIGGER experience_outbox_no_delete BEFORE DELETE ON experience_outbox "
+                        "BEGIN SELECT RAISE(ABORT,'experience outbox rows are retained'); END")
+            raw.commit()
+        del st
+
+        events_log = []
+        orig_bf = StateStore._backfill_experience_outbox
+        orig_drain = StateStore.process_experience_outbox
+
+        def spy_bf(self, *a, **kw):
+            events_log.append("backfill_start")
+            try:
+                return orig_bf(self, *a, **kw)
+            finally:
+                events_log.append("backfill_end")
+
+        def spy_drain(self, *a, **kw):
+            events_log.append("drain")
+            return orig_drain(self, *a, **kw)
+
+        with mock.patch.object(StateStore, "_backfill_experience_outbox", spy_bf), \
+                mock.patch.object(StateStore, "process_experience_outbox", spy_drain):
+            up = StateStore(p, clock=lambda: 9000.0)
+        names = list(events_log)
+        self.assertIn("backfill_start", names)
+        self.assertIn("drain", names)
+        self.assertGreater(names.index("drain"), names.index("backfill_end"),
+                           "first process_experience_outbox drain must happen AFTER backfill_end")
+        self.assertNotIn("drain", names[names.index("backfill_start"):names.index("backfill_end") + 1],
+                         "zero drains during backfill window")
+        audit = up.reconcile_experience_events(pid, rid)
+        self.assertTrue(audit["ok"], audit)
+        self.assertEqual(audit["summary"]["outbox_slice_link_mismatch_count"], 0)
+
 if __name__ == "__main__":
     unittest.main()

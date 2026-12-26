@@ -10,7 +10,8 @@
 
 ## 验证
 
-- 二次修复后 09A 专项：**35/35 PASS**（新增 6 个延迟切片/字节分叉/审计完备性公开 API 回归）；reviewer 同集 15 文件：**219/219 PASS**，追加 06A API/review API/V100 experience：13/13 PASS，合计 **232/232 PASS**。
+- 第四轮纯确定性投影后 09A 专项：**41/41 PASS**（新增 6 个重复事件/abort 中间态/审计防自洽篡改/启动顺序回归）；reviewer 同集 15 文件：225/225 PASS，追加 06A API/review API/V100 experience：13/13 PASS，合计 **238/238 PASS**。
+- 二次修复后 09A 专项：35/35 PASS；reviewer 同集与追加组合：232/232 PASS。
 - 首次修复后 09A 专项：29/29 PASS；06A/07B/05C/经验相关组合：203/203 PASS。
 - 首轮 reviewer 原始 `repro.py`（A/B/C/C2/D/E/F）与 `envcheck.py` 原样复跑及逐字段断言全部 PASS；删除 Experience/终态 outbox、错接 fact_id、篡改 attempt 状态均使 audit `ok=False`。
 - 事件逐项审计覆盖：混合终态 15 条事件、3 个 attempt Fact、2 个 task Fact、1 个终态 Experience；失败后重试成功与注入重复事件保留 2 个 attempt Fact、2 个终态 Experience，重复终态指向同一经验而不新增记录。
@@ -18,7 +19,7 @@
 
 ## 独立审查
 
-首轮和第二轮独立审查均为 FAIL；二次修复后的 `bc4d59b` 第三轮复审仍为 **FAIL（P0×1、P1×2、P2×1）**。已确认 receipt 借用、attempt 汇总与基本延迟切片修复有效，但“重复事件回放 + 延迟补偿”仍会因 PENDING 子集进入 span 而产生不同版本，启动 backfill 前抢先 drain、无结算事件的 abort  fallback，以及自洽篡改 Experience 漏 attempt 也会通过审计。实现方已转为纯确定性事件投影：body/版本只取决于事件与可证明状态，启动先 backfill 再 drain，审计独立重算精确 Fact 集合。当前 SHA 仍不视为验收通过。
+前三轮独立审查均为 FAIL；第三轮 `bc4d59b` 暴露重复事件回放、启动 backfill 前抢跑、无证据 abort 和自洽篡改审计盲区。第四轮已改为**纯确定性事件投影**：重复事件按内容规范化，Fact body/span/版本不依赖 PENDING 子集；启动先 backfill 再 drain；无状态证据保持 UNKNOWN/PENDING；审计独立重算精确 Fact 与 attempt 集合。Reviewer 第三轮原脚本逐项转绿，同一字节分叉的全量版本与最新行一致，合法重签但漏 attempt 的 Experience 会审计失败。41 项专项和 238 项相关回归通过，待第四轮独立复审。
 
 ## 未证明项
 

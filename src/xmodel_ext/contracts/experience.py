@@ -1224,7 +1224,8 @@ _FACT_BODY_KEYS = (
     "schema_version", "fact_id", "project_id", "run_id", "task_id", "attempt",
     "attempt_id", "subject_kind", "subject_key", "status", "settled", "policy_skip",
     "skip_reason", "reason", "invalidated", "failure", "versions", "parameters",
-    "environment", "resources", "metrics", "recovery", "unknown_fields",
+    "environment", "resources", "metrics", "recovery", "source_event_sequences",
+    "unknown_fields",
 )
 
 
@@ -1353,6 +1354,12 @@ def _normalize_fact_body(obj):
         "last_event_sequence": lseq,
     }
 
+    raw_src = obj["source_event_sequences"]
+    require(isinstance(raw_src, list) and len(raw_src) > 0, "source_event_sequences must be a non-empty list")
+    src_seqs = _f_int_list(raw_src, "source_event_sequences")
+    require(raw_src == src_seqs, "source_event_sequences must be sorted unique integers")
+    require(src_seqs[0] == fseq and src_seqs[-1] == lseq,
+            "recovery first/last event sequence must equal min/max source_event_sequences")
     norm = {
         "schema_version": FACT_SCHEMA_VERSION,
         "project_id": project_id, "run_id": run_id, "task_id": task_id,
@@ -1363,6 +1370,7 @@ def _normalize_fact_body(obj):
         "failure": _norm_failure(obj.get("failure")),
         "versions": versions, "parameters": parameters, "environment": env,
         "resources": resources, "metrics": m, "recovery": recovery,
+        "source_event_sequences": src_seqs,
         "unknown_fields": _f_str_list(obj["unknown_fields"], "unknown_fields"),
     }
     expected_id = digest(norm)
@@ -1376,20 +1384,17 @@ def _normalize_fact_body(obj):
 class Fact:
     """Content-addressed immutable Fact version (`attemptEvent→Fact`).
 
-    `fact_id` is content-addressed identity of the normalized factual body and
-    `fact_digest` is `digest(full canonical body)` including `project_id`/`run_id`/
-    provenance (never excludes instance IDs). `source_event_sequences` is outbox-linkage
-    metadata exposed on `data` and `to_dict()`.
+    `fact_id` is sha256 of the normalized factual core and `fact_digest` is
+    `digest(full canonical body)` (never excludes instance IDs). Body includes
+    `source_event_sequences` (this logical slice's canonical event sequences) and
+    `recovery.first/last_event_sequence` equal to `min/max(source_event_sequences)`.
     """
 
     _body_json: str
-    _source_seqs: tuple
 
-    def __init__(self, record, *, source_event_sequences=None):
+    def __init__(self, record):
         if isinstance(record, Fact):
             body_json = record._body_json
-            src = record._source_seqs if source_event_sequences is None else _f_int_list(
-                source_event_sequences, "source_event_sequences")
         else:
             require(isinstance(record, dict), "fact must be a dict or Fact")
             try:
@@ -1397,7 +1402,6 @@ class Fact:
             except Exception as exc:
                 require(False, f"fact must be finite JSON data: {exc}")
             claimed = obj.pop("fact_digest", None)
-            raw_src = obj.pop("source_event_sequences", [])
             for meta_key in ("version_index", "supersedes_fact_id", "created_at"):
                 obj.pop(meta_key, None)
             for flag in ("runnable", "training_authorized", "adoption_authorized"):
@@ -1408,10 +1412,7 @@ class Fact:
                 _s_sha(claimed, "fact_digest")
                 require(claimed == digest(body), "fact fact_digest mismatch")
             body_json = canonical(body).decode("utf-8")
-            seq_input = source_event_sequences if source_event_sequences is not None else raw_src
-            src = _f_int_list(seq_input, "source_event_sequences")
         object.__setattr__(self, "_body_json", body_json)
-        object.__setattr__(self, "_source_seqs", tuple(src))
 
     @property
     def body(self):
@@ -1419,15 +1420,15 @@ class Fact:
 
     @property
     def data(self):
-        return {**loads(self._body_json), "source_event_sequences": list(self._source_seqs)}
+        return loads(self._body_json)
 
     @property
     def source_event_sequences(self):
-        return list(self._source_seqs)
+        return list(self.data["source_event_sequences"])
 
     @property
     def fact_id(self):
-        return loads(self._body_json)["fact_id"]
+        return self.data["fact_id"]
 
     @property
     def fact_digest(self):
@@ -1507,8 +1508,7 @@ class Fact:
 
     def to_dict(self):
         return {
-            **self.data, "source_event_sequences": list(self._source_seqs),
-            "fact_digest": self.fact_digest,
+            **self.data, "fact_digest": self.fact_digest,
             "runnable": False, "training_authorized": False, "adoption_authorized": False,
         }
 
@@ -1584,13 +1584,160 @@ def _is_receipt_invalidation_event(ev_kind, evd):
                                      evd.get("code") == "RECEIPT_VERIFICATION_FAILED"))
 
 
+def evidence_status_for_attempt_event(kind, detail, attempt_id, attempt_no):
+    """Disposition evidenced by an event row itself (pure, never reads task_attempts).
+
+    Returns SUCCEEDED/FAILED/CANCELLED/INTERRUPTED only when the event explicitly
+    evidences that attempt's settlement; TASK_ATTEMPT_STARTED returns None.
+    """
+    d = detail if isinstance(detail, dict) else {}
+    if kind == "TASK_COMMITTED" and d.get("attempt_id") == attempt_id:
+        return "SUCCEEDED"
+    if kind == "TASK_FAILED" and not _is_gate_condition_event(kind, d) and not _is_receipt_invalidation_event(kind, d):
+        if d.get("attempt_id") == attempt_id:
+            return "FAILED"
+        if not isinstance(d.get("attempt_id"), str) and type(d.get("attempt")) is int and d["attempt"] == attempt_no:
+            return "FAILED"
+    if kind in ("TASK_CANCELLED", "TASK_INTERRUPTED", "TASK_PAUSED") and d.get("attempt_id") == attempt_id:
+        as_ = d.get("attempt_status")
+        if as_ in ("SUCCEEDED", "FAILED", "CANCELLED", "INTERRUPTED"):
+            return as_
+        return "CANCELLED" if kind == "TASK_CANCELLED" else "INTERRUPTED"
+    return None
+
+
+def event_belongs_to_attempt_subject(kind, detail, attempt_id, attempt_no):
+    """Pure predicate whether an event row belongs to attempt:<attempt_id> subject."""
+    d = detail if isinstance(detail, dict) else {}
+    if kind in NON_ATTEMPT_TASK_KINDS or kind in ("TASK_PAUSED",):
+        if kind == "TASK_PAUSED" and isinstance(d.get("attempt_id"), str) and d["attempt_id"] == attempt_id:
+            return True
+        return False
+    ev_aid = d.get("attempt_id") if isinstance(d.get("attempt_id"), str) and d["attempt_id"] else None
+    if ev_aid is not None:
+        return ev_aid == attempt_id
+    if kind == "TASK_RECEIPT_INVALID":
+        return type(d.get("previous_attempt")) is int and d["previous_attempt"] == attempt_no
+    if kind == "TASK_FAILED" and not _is_gate_condition_event(kind, d):
+        return type(d.get("attempt")) is int and d["attempt"] == attempt_no
+    return False
+
+
+def compute_attempt_logical_slices(task_attempt, events_for_attempt, task_id, attempt_id, attempt_no):
+    """Pure deterministic logical Fact slices for one attempt from canonical events.
+
+    Duplicate deliveries are canonicalized by (kind, canonical detail) keeping the
+    minimum sequence in each attempt subject. Slices never depend on outbox PENDING
+    state or projection time:
+      - Requires `task_attempt` non-RUNNING AND a settlement evidence event in canonical
+        events whose evidenced disposition equals `task_attempt.status` (no fallback to
+        task_attempt.status without event evidence).
+      - Slice 1 source sequences = canonical event sequences <= b1; later invalidation
+        slices cover canonical sequences in (prev_b, b_k] (strictly increasing slices).
+    Returns list of {boundary_seq, source_event_sequences, state_event_sequences}.
+    """
+    att = task_attempt if isinstance(task_attempt, dict) else None
+    if att is None or att.get("status") == "RUNNING" or att.get("status") not in SETTLED_FACT_STATUSES:
+        return []
+    raw = []
+    for ev in events_for_attempt or ():
+        if not isinstance(ev, dict):
+            continue
+        evk = ev.get("kind")
+        if evk not in ATTEMPT_FACT_EVENT_KINDS:
+            continue
+        evd = ev.get("detail") if isinstance(ev.get("detail"), dict) else ev
+        if not event_belongs_to_attempt_subject(evk, evd, attempt_id, attempt_no):
+            continue
+        s = ev.get("sequence")
+        s = s if type(s) is int and s >= 0 else 0
+        raw.append((s, evk, _f_json_value(evd, "event.detail")))
+    raw.sort(key=lambda x: (x[0], x[1]))
+    canon = []
+    seen_c = set()
+    for item in raw:
+        ck = (item[1], canonical(item[2]).decode("utf-8"))
+        if ck in seen_c:
+            continue
+        seen_c.add(ck)
+        canon.append(item)
+    att_status = att["status"]
+    b1 = None
+    for s, k, d in canon:
+        if evidence_status_for_attempt_event(k, d, attempt_id, attempt_no) == att_status:
+            b1 = s
+            break
+    if b1 is None:
+        # No settlement evidence event in events -> no Fact slice may be fabricated.
+        return []
+    inv_fail_seqs = {s for s, k, d in canon
+                     if k == "TASK_FAILED" and _is_receipt_invalidation_event(k, d)}
+    bounds = [b1]
+    for s, k, d in canon:
+        if s <= b1:
+            continue
+        if k == "TASK_FAILED" and _is_receipt_invalidation_event(k, d):
+            if s not in bounds:
+                bounds.append(s)
+        elif k == "TASK_RECEIPT_INVALID" and (s + 1) not in inv_fail_seqs:
+            if s not in bounds:
+                bounds.append(s)
+    bounds = sorted(set(bounds))
+    slices = []
+    prev_b = None
+    for b_k in bounds:
+        if prev_b is None:
+            src = [s for s, _, _ in canon if s <= b_k]
+        else:
+            src = [s for s, _, _ in canon if prev_b < s <= b_k]
+        require(bool(src), "logical attempt slice must have non-empty source sequences")
+        prefix = [s for s, _, _ in canon if s <= b_k]
+        slices.append({"boundary_seq": b_k, "source_event_sequences": src,
+                       "state_event_sequences": prefix})
+        prev_b = b_k
+    return slices
+
+
+def compute_task_observation_logical_slice(events_for_group, task_id):
+    """Canonical one-slice projection for a non-attempt task observation group."""
+    raw = []
+    for ev in events_for_group or ():
+        if not isinstance(ev, dict):
+            continue
+        evk = ev.get("kind")
+        if evk not in ATTEMPT_FACT_EVENT_KINDS:
+            continue
+        evd = ev.get("detail") if isinstance(ev.get("detail"), dict) else ev
+        if isinstance(evd.get("attempt_id"), str) and evd["attempt_id"]:
+            continue
+        if evk in ("TASK_ATTEMPT_STARTED", "TASK_COMMITTED", "TASK_PAUSED"):
+            continue
+        s = ev.get("sequence")
+        s = s if type(s) is int and s >= 0 else 0
+        raw.append((s, evk, _f_json_value(evd, "event.detail")))
+    raw.sort(key=lambda x: (x[0], x[1]))
+    canon = []
+    seen_c = set()
+    for item in raw:
+        ck = (item[1], canonical(item[2]).decode("utf-8"))
+        if ck in seen_c:
+            continue
+        seen_c.add(ck)
+        canon.append(item)
+    if not canon:
+        return None
+    src = [s for s, _, _ in canon]
+    return {"boundary_seq": src[-1], "source_event_sequences": src,
+            "state_event_sequences": src}
+
+
 def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, dag_run=None,
                             plan_spec=None, project_id=None, run_id=None, attempt_id=None,
                             attempt=None, lease=None, environment_ref=None,
                             environment_revision=None, environment_snapshot=None,
                             task_row=None, events=None, max_sequence=None, subject_key=None,
                             run=None, plan_parameters=None, plan_effective_config=None,
-                            span_sequences=None):
+                            slice_event_sequences=None):
     """Pure `attemptEvent→Fact` mapping (`attempt_event_to_fact` alias).
 
     Content-addressed Fact version: `fact_id`/`fact_digest` cover only factual content
@@ -1657,7 +1804,6 @@ def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, 
     # Filter and canonically dedupe contributing events by observation content.
     raw_events = list(events) if isinstance(events, (list, tuple)) and events else [event]
     norm_events = []
-    admitted_seqs = []
     seen_content = set()
     for ev in raw_events:
         require(isinstance(ev, dict) and isinstance(ev.get("kind"), str),
@@ -1694,7 +1840,6 @@ def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, 
             if evk in ("TASK_ATTEMPT_STARTED", "TASK_COMMITTED", "TASK_PAUSED") or ev_aid is not None:
                 continue
         content_key = (evk, canonical(evd).decode("utf-8"))
-        admitted_seqs.append(ev_seq)
         if content_key in seen_content:
             continue
         seen_content.add(content_key)
@@ -1765,19 +1910,25 @@ def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, 
         "TASK_INTERRUPTED": "INTERRUPTED", "TASK_BLOCKED": "BLOCKED",
         "TASK_RECEIPT_INVALID": "FAILED", "TASK_PAUSED": "INTERRUPTED",
     }[kind]
-    if subject_kind == "ATTEMPT":
-        status = att_status if att_status in FACT_STATUSES else ev_default_status
-    else:
-        status = ev_default_status
-
     invalidated = False
     last_failed_detail = None
+    last_evidence_status = None
     for _, evk, evd in norm_events:
         if _is_receipt_invalidation_event(evk, evd):
             invalidated = True
         elif evk == "TASK_FAILED" and not _is_gate_condition_event(evk, evd):
             if subject_kind == "ATTEMPT":
                 last_failed_detail = evd
+        if subject_kind == "ATTEMPT":
+            ev_st = evidence_status_for_attempt_event(evk, evd, aid, ano)
+            if ev_st is not None and not _is_receipt_invalidation_event(evk, evd):
+                last_evidence_status = ev_st
+    if subject_kind == "ATTEMPT":
+        # Status must be supported by an evidence event inside this slice; START-only
+        # slices are RUNNING/unsettled and never copy later task_attempts terminal status.
+        status = last_evidence_status or "RUNNING"
+    else:
+        status = ev_default_status
     if invalidated:
         status = "FAILED"
     settled = status in SETTLED_FACT_STATUSES
@@ -2025,13 +2176,16 @@ def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, 
         _f_text_opt(receipt.get("artifact", {}).get("path"))
         if receipt and isinstance(receipt.get("artifact"), dict) else None)
     seqs = [s for s, _, _ in norm_events]
-    if span_sequences is not None:
-        require(isinstance(span_sequences, (list, tuple)) and len(span_sequences) == 2 and
-                all(type(x) is int and x >= 0 for x in span_sequences) and
-                span_sequences[0] <= span_sequences[1], "invalid span_sequences")
-        span_f, span_l = int(span_sequences[0]), int(span_sequences[1])
+    canon_seq_set = set(seqs)
+    if slice_event_sequences is not None:
+        src_list = _f_int_list(slice_event_sequences, "slice_event_sequences")
+        require(src_list and isinstance(slice_event_sequences, list) and
+                list(slice_event_sequences) == src_list, "slice_event_sequences must be sorted unique list")
+        require(all(s in canon_seq_set for s in src_list),
+                "slice_event_sequences must be canonical sequences of slice events")
     else:
-        span_f, span_l = min(seqs), max(seqs)
+        src_list = sorted(set(seqs))
+    span_f, span_l = src_list[0], src_list[-1]
     recovery = {
         "resume_ref": resume_ref, "resume_ref_source": resume_src,
         "artifact_path": artifact_path, "checkpoint": checkpoint,
@@ -2051,11 +2205,11 @@ def fact_from_attempt_event(event, *, task_attempt=None, node=None, graph=None, 
         "invalidated": invalidated, "failure": failure,
         "versions": versions, "parameters": parameters, "environment": environment,
         "resources": resources, "metrics": metrics_sec, "recovery": recovery,
-        "unknown_fields": sorted(unknown),
+        "source_event_sequences": src_list, "unknown_fields": sorted(unknown),
     }
     core["fact_id"] = digest(core)
     body = {k: core[k] for k in _FACT_BODY_KEYS}
-    return Fact(body, source_event_sequences=sorted(set(admitted_seqs)))
+    return Fact(body)
 
 
 attempt_event_to_fact = fact_from_attempt_event
