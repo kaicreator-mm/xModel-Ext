@@ -700,6 +700,7 @@ class PlanSaveInput(StrictBody):
     bindings:dict[str,Any]=Field(default_factory=dict)
     overrides:dict[str,Any]=Field(default_factory=dict)
     preview_digest:str=Field(min_length=64,max_length=64)
+    prior_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
 
 
 class PlanConfirmInput(StrictBody):
@@ -1265,7 +1266,8 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.post("/api/v1/projects/{project_id}/plans")
     def plan_compiler_save(project_id:str,body:PlanSaveInput):
         return service.plan_compiler_save(project_id,body.bindings,body.overrides,
-                                          preview_digest=body.preview_digest)
+                                          preview_digest=body.preview_digest,
+                                          prior_plan_digest=body.prior_plan_digest)
 
     @app.get("/api/v1/projects/{project_id}/plans")
     def plan_compiler_list(project_id:str,limit:int=50,cursor:str|None=None):

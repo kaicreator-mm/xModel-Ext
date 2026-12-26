@@ -1870,8 +1870,10 @@ class ApplicationService:
         return _05c_plan_preview(self,project_id,bindings,overrides,
                                  prior_plan_digest=prior_plan_digest)
 
-    def plan_compiler_save(self,project_id,bindings=None,overrides=None,*,preview_digest=None):
-        return _05c_plan_save(self,project_id,bindings,overrides,preview_digest=preview_digest)
+    def plan_compiler_save(self,project_id,bindings=None,overrides=None,*,preview_digest=None,
+                           prior_plan_digest=None):
+        return _05c_plan_save(self,project_id,bindings,overrides,preview_digest=preview_digest,
+                              prior_plan_digest=prior_plan_digest)
 
     def plan_compiler_confirm(self,project_id,plan_id,*,plan_digest,preflight_digest,
                               confirmed=False,overrides=None,request_key=None):
@@ -2048,13 +2050,14 @@ def _05c_plan_preview(service,project_id,bindings,overrides,*,prior_plan_digest=
     return comp.to_dict()
 
 
-def _05c_plan_save(service,project_id,bindings,overrides,*,preview_digest=None):
+def _05c_plan_save(service,project_id,bindings,overrides,*,preview_digest=None,prior_plan_digest=None):
     from ..contracts.recipe import FieldError
     from .state import StateConflict
     service.store.project(project_id)
     if not _is_hex64(preview_digest):
         raise FieldError("preview_digest","preview_digest must be 64-hex",None,code="INVALID_PLAN_DIGEST")
-    comp=_05c_pure_compile(service,project_id,bindings,overrides)
+    comp=_05c_pure_compile(service,project_id,bindings,overrides,
+                           prior_plan_digest=prior_plan_digest)
     if preview_digest!=comp.plan.digest:
         raise PlanCompilerGateError(
             409,"preview_digest 与当前 bindings/overrides 重算的 plan_digest 不一致（改种子/绑定/快照后须重新预检）",

@@ -588,6 +588,46 @@ class PlanCompilerApiTests(unittest.TestCase):
                            "/runs must re-run live FIT verifier even with valid store confirmation")
         self.assertEqual(self._run_intent_count(), 0)
 
+    def test_save_passthrough_prior_plan_digest_symmetric_preview_save_confirm_run(self):
+        # Initial pinned revision 1 (default content-derived plan_id).
+        p1 = self._preview(self._overrides(0))
+        self._pin(p1, overrides=self._overrides(0))
+        rev1_digest = p1["plan_digest"]
+        self.assertEqual(p1["plan"]["revision"], 1)
+
+        # Preview seed=1 with explicit prior_plan_digest -> revision 2 in rev1 lineage.
+        r_prev2 = self.client.post(self.base + "/plans/preview", json={
+            "bindings": self.bindings, "overrides": self._overrides(1),
+            "prior_plan_digest": rev1_digest})
+        self.assertEqual(r_prev2.status_code, 200, r_prev2.text)
+        p2 = r_prev2.json()
+        self.assertEqual(p2["plan"]["revision"], 2, p2["plan"])
+        self.assertEqual(p2["plan"]["plan_id"], p1["plan"]["plan_id"])
+        self.assertEqual(p2["plan"]["parent_digest"], rev1_digest)
+
+        # Save WITHOUT matching prior_plan_digest mismatches context -> 409 (asymmetry guard).
+        r_asym_save = self.client.post(self.base + "/plans", json={
+            "bindings": self.bindings, "overrides": self._overrides(1),
+            "preview_digest": p2["plan_digest"]})
+        self.assertEqual(r_asym_save.status_code, 409, r_asym_save.text)
+
+        # Positive: PlanSaveInput prior_plan_digest symmetric pass-through pins exact rev2.
+        r_save2 = self.client.post(self.base + "/plans", json={
+            "bindings": self.bindings, "overrides": self._overrides(1),
+            "preview_digest": p2["plan_digest"], "prior_plan_digest": rev1_digest})
+        self.assertEqual(r_save2.status_code, 200, r_save2.text)
+        self.assertEqual(r_save2.json()["plan"]["plan_digest"], p2["plan_digest"])
+        self.assertEqual(r_save2.json()["plan"]["revision"], 2)
+
+        # Pinned rev2 can be explicitly confirmed and submitted by confirmation_id.
+        conf = self._confirm(p2["plan"]["plan_id"], p2["plan_digest"], p2["preflight_digest"],
+                             request_key="cf-sym-rev2")
+        self.assertIs(conf["confirmation_valid"], True)
+        b = self._run(p2["plan"]["plan_id"], p2["plan_digest"], p2["preflight_digest"],
+                      conf["confirmation_id"], "rk-sym-rev2")
+        self.assertEqual(b["state"], "HOLD")
+        self.assertEqual(b["plan_digest"], p2["plan_digest"])
+
     def test_confirm_overrides_drift_rejected(self):
         p = self._preview(self._overrides(0))
         self._pin(p)

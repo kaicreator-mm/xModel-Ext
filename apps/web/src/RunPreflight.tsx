@@ -963,6 +963,7 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
     case "confirm/set":
       return {
         ...state,
+        busy: !action.confirmed && state.busy === "confirm" ? null : state.busy,
         confirmed: action.confirmed && preflightConfirmGate(state).ok,
         ...(action.confirmed ? {} : {confirmation: null}),
       };
@@ -1217,6 +1218,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
   let acPreview: AbortController | null = null;
   let acSubmit: AbortController | null = null;
   let acConfirm: AbortController | null = null;
+  let confirmSeq = 0;
 
   const makeKey = (): string => requestKeyFactory ? requestKeyFactory() : defaultRequestKey();
 
@@ -1261,6 +1263,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
     acConfirm?.abort();
     const ac = new AbortController();
     acConfirm = ac;
+    const myConfirmSeq = ++confirmSeq;
     const unlink = linkExternalSignal(ac, opts?.signal);
     dispatch({type: "confirm/start"});
     try {
@@ -1270,7 +1273,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
         confirmed: true,
         request_key: makeKey(),
       }, {signal: ac.signal});
-      if (disposed || ac.signal.aborted || getState().epoch !== epoch) return false;
+      if (disposed || ac.signal.aborted || myConfirmSeq !== confirmSeq || getState().epoch !== epoch) return false;
       if (!confirmationMatches(state.plan, state.preflight, conf)) {
         dispatch({
           type: "confirm/failure", message: "服务端确认回执与当前计划/预检摘要不一致，已拒绝",
@@ -1281,7 +1284,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
       dispatch({type: "confirm/success", confirmation: conf, epoch});
       return true;
     } catch (err) {
-      if (disposed || ac.signal.aborted || getState().epoch !== epoch) return false;
+      if (disposed || ac.signal.aborted || myConfirmSeq !== confirmSeq || getState().epoch !== epoch) return false;
       const info = errInfo(err);
       const unpinnedOnly = info.reasons.length > 0 &&
         info.reasons.every(r => r === "PLAN_NOT_FOUND_IN_STORE" || r === "PREFLIGHT_NOT_FOUND_IN_STORE");
@@ -1295,6 +1298,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
       return false;
     } finally {
       unlink();
+      if (acConfirm === ac) acConfirm = null;
     }
   }
 
@@ -1386,7 +1390,16 @@ export function createRunPreflightController(options: CreateRunPreflightControll
 
     setConfirmed(confirmed) {
       if (disposed) return;
-      if (confirmed && typeof client.confirmPlan === "function") {
+      if (!confirmed) {
+        // Cancel in-flight server confirmation so a late /confirm response can
+        // never restore confirmed=true after user unchecked. Also release busy.
+        confirmSeq += 1;
+        acConfirm?.abort();
+        acConfirm = null;
+        dispatch({type: "confirm/set", confirmed: false});
+        return;
+      }
+      if (typeof client.confirmPlan === "function") {
         void runConfirm();
         return;
       }
@@ -1474,6 +1487,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
     dispose() {
       if (disposed) return;
       disposed = true;
+      confirmSeq += 1;
       acPreview?.abort();
       acSubmit?.abort();
       acConfirm?.abort();

@@ -34,9 +34,9 @@ import {ToolWorkspace} from "../../../apps/web/src/ToolWorkspace.tsx";
 import {toolClient} from "../../../apps/web/src/api.ts";
 import {
   RunPreflightHttpError, RunPreflightView, createRunPreflightClient, createRunPreflightController,
-  runPreflightInitialState, runPreflightReducer, runSubmitGate,
+  parsePlanPreviewPayload, runPreflightInitialState, runPreflightReducer, runSubmitGate,
 } from "../../../apps/web/src/RunPreflight.tsx";
-import type {Dict, RunPreflightClient, RunPreflightState} from "../../../apps/web/src/RunPreflight.tsx";
+import type {Dict, PlanConfirmationData, RunPreflightClient, RunPreflightState} from "../../../apps/web/src/RunPreflight.tsx";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const srcDir = path.join(rootDir, "src");
@@ -126,6 +126,92 @@ test("P3 project switch resets host draft; asset ref helpers keep project isolat
   const frozen = {project_id: PID, kind: "objective", id: "obj-main", revision: 1, digest: D2};
   assert.deepEqual(objectiveRefFromRecord(frozen, PID), frozen);
   assert.equal(planTaskTypeFromBindings({task_type: "data"}), "data");
+});
+
+test("setConfirmed(false) aborts in-flight confirmPlan and ignores late/out-of-order receipts (TEST DOUBLE)", async () => {
+  // Explicitly labelled TEST DOUBLE: deferred confirmPlan mock that INTENTIONALLY ignores
+  // AbortSignal, so only controller's abort + confirmSeq guards can prevent stale writes.
+  const PID = "proj-confirm-race";
+  const PD = "a".repeat(64), PFD = "b".repeat(64);
+  const payload = parsePlanPreviewPayload({
+    plan: {
+      project_id: PID, plan_id: "plan-race-1", revision: 1, task_type: "fine_tuning",
+      state: "READY", plan_digest: PD, digest: PD, bindings: {}, overrides: {}, parameters: {},
+      graph: null,
+    },
+    preflight: {
+      project_id: PID, plan_id: "plan-race-1", plan_revision: 1, plan_digest: PD,
+      preflight_digest: PFD, digest: PFD, task_type: "fine_tuning", state: "READY",
+      blockers: [], can_confirm: true, environment: {}, binding_report: {},
+      issues: [], field_errors: [],
+    },
+    confirmation: null, confirmation_valid: false,
+  }, PID);
+
+  const pending: Array<{
+    resolve: (c: PlanConfirmationData) => void;
+    signal?: AbortSignal;
+  }> = [];
+  const client: RunPreflightClient = {
+    async previewPlan() { return payload; },
+    async confirmPlan(_pid, _planId, _input, opts) {
+      return new Promise<PlanConfirmationData>((resolve) => {
+        pending.push({resolve, signal: opts?.signal});
+      });
+    },
+    async submitRun() { return {runId: "never", raw: {}}; },
+  };
+
+  let state: RunPreflightState = runPreflightInitialState(PID, {taskType: "fine_tuning"});
+  let seq = 0;
+  const controller = createRunPreflightController({
+    project: PID, client,
+    getState: () => state,
+    dispatch: (a) => { state = runPreflightReducer(state, a); },
+    requestKeyFactory: () => `rk-race-${++seq}`,
+  });
+
+  assert.equal(await controller.preview(), true);
+  const makeReceipt = (cid: string): PlanConfirmationData => ({
+    confirmation_id: cid, project_id: PID, plan_id: "plan-race-1",
+    plan_digest: PD, preflight_digest: PFD, confirmed: true, revoked: false, actor: "HUMAN",
+  });
+
+  // Case 1: check -> uncheck while /confirm in flight -> late response cannot restore true.
+  controller.setConfirmed(true);
+  assert.equal(pending.length, 1);
+  assert.equal(state.busy, "confirm");
+  assert.equal(pending[0]!.signal?.aborted, false);
+
+  controller.setConfirmed(false);
+  assert.equal(state.confirmed, false);
+  assert.equal(state.busy, null, "cancel must release confirm busy state");
+  assert.equal(pending[0]!.signal?.aborted, true, "cancel must abort in-flight confirm signal");
+
+  pending[0]!.resolve(makeReceipt("late-cid-1"));
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(state.confirmed, false, "late /confirm response must not restore confirmed=true");
+  assert.equal(state.confirmation, null);
+  assert.equal(state.busy, null);
+
+  // Case 2: uncheck/recheck -> newer request wins; older late response must not overwrite.
+  controller.setConfirmed(true); // call A (index 1)
+  assert.equal(pending.length, 2);
+  controller.setConfirmed(false); // cancels A
+  controller.setConfirmed(true); // call B (index 2)
+  assert.equal(pending.length, 3);
+
+  pending[2]!.resolve(makeReceipt("fresh-cid-B"));
+  await waitForIdle(() => state);
+  assert.equal(state.confirmed, true);
+  assert.equal(state.confirmation?.confirmation_id, "fresh-cid-B");
+
+  pending[1]!.resolve(makeReceipt("stale-cid-A")); // older response arrives last
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(state.confirmed, true);
+  assert.equal(state.confirmation?.confirmation_id, "fresh-cid-B", "stale response must not overwrite newer confirmation");
+
+  controller.dispose();
 });
 
 // ---------------------------------------------------------------------------
