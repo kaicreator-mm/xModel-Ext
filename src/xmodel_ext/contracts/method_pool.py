@@ -230,3 +230,17 @@ def preflight(method_id,*,teacher="none",teacher_outputs=(),architecture="unknow
           "architecture":architecture,"data_purposes":sorted(set(data_purposes)),"device":device,"parameters":resolved,"state":"BLOCKED_METADATA" if reasons else "CANDIDATE_METADATA_ONLY",
           "reasons":reasons+["NATIVE_ROUTE_AND_RECIPE_NOT_AUTHENTICATED"],"runnable":False,"training_authorized":False}
     return {**body,"preflight_digest":digest(body)}
+
+# R6 04A MethodRevision + Preset -> ranged, conflict-aware, non-executing schema.
+# Lazy imports keep this advisory catalog import cycle-free; catalog() above is unchanged.
+def method_schema(method_revision,preset=None,**options):
+    from .methods import method_schema as _build
+    return _build(method_revision,preset,**options)
+
+def method_draft_from_source(source,**options):
+    from .methods import draft_method_from_source as _draft
+    return _draft(source,**options)
+
+def method_revision_from_draft(draft,**options):
+    from .methods import method_revision_from_draft as _from_draft
+    return _from_draft(draft,**options)

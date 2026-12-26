@@ -97,6 +97,26 @@ def effective_registry():
                        "json":"DISABLED","csv":"DISABLED","parquet":"DISABLED","hub_import":"DISABLED","synthesis":"DISABLED"},
             "acquisition_policy":"NEVER"}
 
+def capability_params(capability_id):
+    """Declared Recipe v1 parameter types for one registered capability."""
+    require(isinstance(capability_id, str) and capability_id in CAPABILITIES, "unknown capability")
+    return {k: v for k, v in CAPABILITIES[capability_id].params}
+
+def recipe_parameter_bindings(capability_ids):
+    """Map Recipe parameter names to consuming capabilities/stage parameter bindings.
+
+    Pure metadata lookup from CAPABILITIES; does not authenticate adapter support.
+    """
+    require(type(capability_ids) in (list, tuple, set, frozenset), "capability_ids must be a collection")
+    result = {}
+    for cap_id in sorted(set(capability_ids), key=str):
+        require(isinstance(cap_id, str) and cap_id in CAPABILITIES, "unknown capability")
+        for name, _ in CAPABILITIES[cap_id].params:
+            result.setdefault(name, []).append({"capability": cap_id, "parameter": name})
+    for rows in result.values():
+        rows.sort(key=lambda b: (b["capability"], b["parameter"]))
+    return result
+
 def parse_port(value):
     fields(value, ("type",), ("role","view"))
     t,r,v=value["type"],value.get("role"),value.get("view")
@@ -593,6 +613,36 @@ class RecipeDefinition:
                     "field_errors":[{"field":None,"reason":str(exc),"range":None,"code":"PARAMETER_RELATIONSHIP"}],
                     "error":None,"parameters":None,"runnable":False,"training_authorized":False}
         return {"config_valid":True,"valid":True,"field_errors":[],"parameters":resolved,
+                "runnable":False,"training_authorized":False}
+
+    def map_method_parameters(self,parameters,*,base_overrides=None,allow_unwired=False):
+        """Project method-form parameters onto this Recipe v1 parameter space.
+
+        Parameters not bound in the Recipe are rejected by default (never silently
+        dropped: they are preserved verbatim in unwired_parameters). Configuration
+        validity never grants run admission; runnable/training_authorized stay False.
+        """
+        value=loads(self.canonical_json)
+        specs=value["parameters"]
+        if type(parameters) is not dict or not all(isinstance(k,str) for k in parameters):
+            raise FieldError("parameters","method parameters must be a string-keyed dict",None,code="INVALID_OVERRIDES")
+        if base_overrides is None:
+            base_overrides={}
+        if type(base_overrides) is not dict or not all(isinstance(k,str) for k in base_overrides):
+            raise FieldError("base_overrides","base_overrides must be a string-keyed dict",None,code="INVALID_OVERRIDES")
+        unwired={k:parameters[k] for k in sorted(parameters) if k not in specs}
+        wired={k:parameters[k] for k in parameters if k in specs}
+        result=self.validate_overrides({**base_overrides,**wired})
+        field_errors=list(result["field_errors"])
+        if unwired and not allow_unwired:
+            for key in unwired:
+                field_errors.append({"field":key,"reason":"parameter is not bound in this Recipe v1 definition",
+                                     "range":None,"code":"UNWIRED_PARAMETER","allowed":sorted(specs)})
+        ok=result["config_valid"] and not (unwired and not allow_unwired) and not field_errors
+        resolved=result["parameters"] if ok else None
+        return {"config_valid":ok,"valid":ok,"field_errors":field_errors,"parameters":resolved,
+                "recipe_parameters":resolved,"unwired_parameters":dict(unwired),
+                "dropped_parameters":[],"recipe_id":value["recipe_id"],"recipe_digest":self.identity,
                 "runnable":False,"training_authorized":False}
 
     def resolve_with_diff(self,overrides=None,*,base_overrides=None):
