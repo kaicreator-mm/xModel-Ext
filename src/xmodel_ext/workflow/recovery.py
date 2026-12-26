@@ -77,3 +77,23 @@ def recovery_handler(*,base_path,registry,project,version_id,output_root,availab
         # Receipt only: the candidate is not a publishable downstream ModelArtifact.
         return StageResult({"receipt":Value(receipt,report)},{**report,"formal_recipe_handler":CAP})
     return execute
+
+
+# ---------------------------------------------------------------------------
+# R6 07B lease / queue recovery entry points (kept separate from depth recovery).
+# Physical-card recovery verifies process liveness, GPU VRAM/processes and systemd
+# unit identity before reclaiming; uncertain state waits and never kills processes.
+# ---------------------------------------------------------------------------
+
+def reconcile_device_leases(manager, *, now=None, auto_requeue=False, tracked_units=()):
+    """Run one verified device-lease reconciliation pass (see DeviceLeaseManager.reconcile)."""
+    from .leases import DeviceLeaseManager
+    require(isinstance(manager,DeviceLeaseManager),"DeviceLeaseManager required")
+    return manager.reconcile(now=now,auto_requeue=auto_requeue,tracked_units=tracked_units)
+
+
+def resume_interrupted_lease_job(manager, job_id, *, verify_cursor=None, now=None):
+    """Requeue an interrupted lease job from its sealed cursor; retry-only when no snapshot."""
+    from .leases import DeviceLeaseManager
+    require(isinstance(manager,DeviceLeaseManager),"DeviceLeaseManager required")
+    return manager.resume(job_id,verify_cursor=verify_cursor,now=now)

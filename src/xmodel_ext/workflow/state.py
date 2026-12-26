@@ -363,6 +363,60 @@ CREATE TABLE IF NOT EXISTS confirmed_selections (
  receipt_json TEXT NOT NULL, PRIMARY KEY(project_id,id),
  FOREIGN KEY(project_id,assessment_id) REFERENCES selection_assessments(project_id,id)
 );
+-- R6 07B device lease and dispatch queue side tables. Physical GPU exclusivity is
+-- global by device_uuid (never scoped by project_id); CPU leases use resource_kind='cpu'
+-- and are excluded from the single-active-GPU-lease index so CPU jobs run in parallel.
+CREATE TABLE IF NOT EXISTS device_lease_counters (
+ device_key TEXT PRIMARY KEY, last_generation INTEGER NOT NULL CHECK(last_generation>=0)
+);
+CREATE TABLE IF NOT EXISTS device_leases (
+ lease_id TEXT PRIMARY KEY,
+ device_uuid TEXT NOT NULL, resource_kind TEXT NOT NULL CHECK(resource_kind IN ('gpu','cpu')),
+ job_id TEXT NOT NULL, run_id TEXT, project_id TEXT NOT NULL REFERENCES projects(id),
+ owner TEXT NOT NULL, generation INTEGER NOT NULL CHECK(generation>=1),
+ state TEXT NOT NULL CHECK(state IN ('ACTIVE','RELEASED','RECLAIMED','REVOKED')),
+ acquired_at REAL NOT NULL, heartbeat_at REAL NOT NULL, expires_at REAL NOT NULL,
+ released_at REAL, ttl_seconds REAL NOT NULL,
+ workload_pid INTEGER, owner_pid INTEGER, unit_name TEXT,
+ resume_ref TEXT, release_reason TEXT, min_free_memory_bytes INTEGER,
+ metadata_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_active_gpu_lease_per_device
+ ON device_leases(device_uuid) WHERE state='ACTIVE' AND resource_kind='gpu';
+CREATE INDEX IF NOT EXISTS device_leases_job ON device_leases(job_id,generation DESC);
+CREATE INDEX IF NOT EXISTS device_leases_active ON device_leases(state,resource_kind,device_uuid);
+CREATE TABLE IF NOT EXISTS job_queue (
+ job_id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(id), run_id TEXT,
+ kind TEXT NOT NULL CHECK(kind IN ('gpu','cpu')), device_uuid TEXT,
+ state TEXT NOT NULL CHECK(state IN ('QUEUED','RUNNING','PAUSED','WAITING_EXTERNAL','INTERRUPTED','SUCCEEDED','FAILED','CANCELLED','BLOCKED')),
+ priority INTEGER NOT NULL DEFAULT 0, created_at REAL NOT NULL,
+ deadline REAL, timezone TEXT, depends_on TEXT NOT NULL DEFAULT '[]',
+ resume_ref TEXT, stop_after TEXT,
+ allow_finish_after_deadline INTEGER NOT NULL DEFAULT 1 CHECK(allow_finish_after_deadline IN (0,1)),
+ confirmed INTEGER NOT NULL DEFAULT 0 CHECK(confirmed IN (0,1)),
+ min_free_memory_bytes INTEGER, unit_name TEXT, tracked_units TEXT NOT NULL DEFAULT '[]',
+ metadata_json TEXT NOT NULL DEFAULT '{}',
+ lease_id TEXT, lease_generation INTEGER NOT NULL DEFAULT 0, owner TEXT,
+ heartbeat_at REAL, expires_at REAL, pid INTEGER, attempt INTEGER NOT NULL DEFAULT 0,
+ cancel_requested INTEGER NOT NULL DEFAULT 0 CHECK(cancel_requested IN (0,1)),
+ started_at REAL, finished_at REAL,
+ wait_reason TEXT, wait_detail TEXT, wait_since REAL, updated_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS job_queue_dispatch ON job_queue(state,kind,device_uuid,priority DESC,created_at);
+CREATE INDEX IF NOT EXISTS job_queue_project ON job_queue(project_id,created_at DESC,job_id DESC);
+CREATE INDEX IF NOT EXISTS job_queue_run ON job_queue(run_id);
+CREATE TABLE IF NOT EXISTS job_receipts (
+ job_id TEXT NOT NULL, attempt INTEGER NOT NULL, stage_id TEXT NOT NULL,
+ receipt_json TEXT NOT NULL, lease_generation INTEGER NOT NULL, digest TEXT NOT NULL,
+ PRIMARY KEY(job_id,attempt,stage_id)
+);
+CREATE TABLE IF NOT EXISTS lease_events (
+ sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+ device_uuid TEXT, job_id TEXT, lease_id TEXT, generation INTEGER,
+ kind TEXT NOT NULL, detail_json TEXT NOT NULL,
+ server_time REAL NOT NULL, server_timezone TEXT NOT NULL, server_time_local TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS lease_events_job ON lease_events(job_id,sequence);
 CREATE UNIQUE INDEX IF NOT EXISTS single_cpu_owner ON runs ((1)) WHERE state='RUNNING';
 """
 
@@ -372,6 +426,7 @@ class StateStore:
         self.path=Path(path)
         self.path.parent.mkdir(parents=True,exist_ok=True)
         self.clock=clock
+        self._leases=None
         self._snapshot_before_r6_upgrade()
         with self._db() as db:
             try:
@@ -388,9 +443,11 @@ class StateStore:
             if old is None: return
             objective=source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='objective_revisions'").fetchone()
             environments=source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='environment_revisions'").fetchone()
+            leases=source.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='device_leases'").fetchone()
             backups=[]
             if objective is None: backups.append(self.path.with_name(self.path.name+".pre-r6"))
             if environments is None: backups.append(self.path.with_name(self.path.name+".pre-r6-environments"))
+            if leases is None: backups.append(self.path.with_name(self.path.name+".pre-r6-leases"))
             for backup in backups:
                 if backup.exists(): continue
                 with closing(sqlite3.connect(backup)) as target:
@@ -621,10 +678,24 @@ class StateStore:
             raise StateConflict("stale worker ownership")
         return row
 
-    def heartbeat(self,run_id,owner,generation,ttl=60):
+    def _verify_queue_lease_generation(self,db,run_id,lease_generation):
+        if type(lease_generation) is not int or lease_generation<1:
+            raise StateConflict("invalid lease generation")
+        rows=db.execute("SELECT job_id,state,lease_generation FROM job_queue WHERE run_id=? OR job_id=?",
+                        (run_id,run_id)).fetchall()
+        if not rows:
+            raise StateConflict("no 07B queue job linked to run for lease generation check")
+        exact=[r for r in rows if r["job_id"]==run_id]
+        chosen=exact or rows
+        if any(r["state"]!="RUNNING" or r["lease_generation"]!=lease_generation for r in chosen):
+            raise StateConflict("stale lease generation cannot write")
+
+    def heartbeat(self,run_id,owner,generation,ttl=60,*,lease_generation=None):
         require(type(ttl) is int and 1<=ttl<=3600,"invalid lease")
         with self._tx() as db:
             self._owned(db,run_id,owner,generation)
+            if lease_generation is not None:
+                self._verify_queue_lease_generation(db,run_id,lease_generation)
             db.execute("UPDATE runs SET expires=? WHERE id=?",(self.clock()+ttl,run_id))
 
     def request_cancel(self,run_id):
@@ -650,9 +721,11 @@ class StateStore:
             self._event(db,run_id,"STAGE_FAILED",{"stage_id":stage_id,"evidence":evidence,
                                                   "evidence_digest":digest(evidence)})
 
-    def stage(self,run_id,owner,generation,stage_id,receipt,*,verify_artifact,expected_plan_id=None):
+    def stage(self,run_id,owner,generation,stage_id,receipt,*,verify_artifact,expected_plan_id=None,
+              lease_generation=None):
         """Internal worker path. Verify durable files first, then transactional receipt.
         No filesystem/DB atomicity claim; reconciliation must reverify on restart.
+        When lease_generation is given, also fence against the 07B queue lease generation.
         """
         require(isinstance(stage_id,str) and bool(stage_id) and type(receipt) is dict,"stage receipt required")
         require(callable(verify_artifact),"verify_artifact server callback required")
@@ -660,6 +733,8 @@ class StateStore:
         encoded=canonical(receipt).decode()
         with self._tx() as db:
             row=self._owned(db,run_id,owner,generation)
+            if lease_generation is not None:
+                self._verify_queue_lease_generation(db,run_id,lease_generation)
             if expected_plan_id is not None:
                 self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
             if row["cancel_requested"]: raise StateConflict("cancel requested")
@@ -731,7 +806,7 @@ class StateStore:
         return True
 
     def finish(self,run_id,owner,generation,state,detail="",*,native_terminal=None,verify_artifact=None,
-               expected_plan_id=None,legacy_fixture=False):
+               expected_plan_id=None,legacy_fixture=False,lease_generation=None):
         """Worker completion/terminal commit; releases owner and lease.
 
         COMPLETE without native_terminal is refused unless legacy_fixture=True
@@ -752,6 +827,8 @@ class StateStore:
             require(verified,"native terminal receipt verification failed")
         with self._tx() as db:
             row=self._owned(db,run_id,owner,generation)
+            if lease_generation is not None:
+                self._verify_queue_lease_generation(db,run_id,lease_generation)
             if expected_plan_id is not None:
                 self._verify_plan_digest(db,row["plan_id"],expected_plan_id)
             if native_terminal is not None:
@@ -932,3 +1009,18 @@ class StateStore:
                              "student":p["student"],"receipt":p["selection"]})==sid]
         require(len(matches)==1 and receipt.namespace=="engineering_fixture","confirmed selection integrity")
         return receipt
+
+    @property
+    def leases(self):
+        """Default 07B DeviceLeaseManager bound to this store and its clock."""
+        if self._leases is None:
+            from .leases import DeviceLeaseManager
+            self._leases=DeviceLeaseManager(self)
+        return self._leases
+
+    def lease_manager(self, **kwargs):
+        """Return DeviceLeaseManager (default cached instance, or configured with kwargs)."""
+        if not kwargs:
+            return self.leases
+        from .leases import DeviceLeaseManager
+        return DeviceLeaseManager(self, **kwargs)
