@@ -1,6 +1,9 @@
 # R6 09B 检索与提取模板 — 实现与验证证据
 
 > **独立审查状态：FAIL（P0=0、P1=10、P2=10，审查对象 `11a085d` / 后继 `6bfd3f1`）。** 原 Python/TS/Chromium 通过数不能覆盖脱敏、硬件新鲜度、objective 相似性、Chat 可恢复性、原子幂等和正式入口不变量。修复与新一轮复审完成前，本文件只记录 Builder 实现和独立负例，不构成 Gate PASS。
+> **勘误与后继状态（09B 修复轮）**：第 3 行的 FAIL 结论对应历史提交 `11a085d`（审查失败记录于 `59e0f6b`）。下方正文中 Phase 1 的测试数（09B Python 25、合并 124、TS 9、Chromium 58、`npm test` 267）与挂载方式（手动 `include_router`、临时 Vite 宿主）均为 Phase 1 历史快照，不是当前状态。
+> **当前权威状态**：09B P1/P2 修复提交 **C1 = `799072b528db89327afda98552667581c833309c`**（分支 `task/i106-r6-local`，已推送并核验 GitHub 远端 SHA 一致）已将 router 内建于 `create_app`、面板内建于 `App.tsx` `templates` 路由，并完成新一轮 C1 隔离工位全量验证。逐项修复映射、精确 C1 验证结果（09B Python 37、合并 136/136、TS 13/13、`npm test` 288/288、`probe_pure` 12/12、probe_service 11/11（#3 测试脚本缺少 try/except 说明见专节）、真实 `App.tsx` Chromium 64/64）与源文件指纹见 **`docs/evidence/r6/09B-review-fix-evidence.md`** 及随证据提交更新的 **`09B-browser-report.json`**。
+> **git 状态勘误（对应 P2-10）**：第 42 行与第 163 行描述的是 Phase 1 构建会话当时的动作（构建者本人未执行 commit/push），并非文件自身的版本状态——本文件本身已随 `11a085d` 提交并推送到 `task/i106-r6-local`；修复轮 C1 亦已提交并推送。详见 `09B-review-fix-evidence.md` 的 git 核验记录。
 
 ## 1. 范围、任务卡与落点
 
@@ -39,7 +42,7 @@
 **明确未写**（遵守「不要改」约束）：
 - 本代理从未对以下文件执行写入：`apps/web/src/App.tsx`、`apps/web/src/ToolWorkspace.tsx`、`apps/web/src/RunWorkbench.tsx`、`apps/web/src/api.ts`、`src/xmodel_ext/workflow/service.py`、`src/xmodel_ext/api/__init__.py`、`src/xmodel_ext/workflow/state.py`。
 - 未修改 08A（`independent.py`、`directional.py`、`data_evolution.py`、`QualityPanel.tsx`）、08B（`candidates.py`、`apps/web/src/models/**`、`selection.py`）或 FIT 相关文件。
-- 会话开始时共享工作区已存在其他代理的未提交修改与后续其他代理的提交（会话起点 HEAD 为 `6243439`，会话结束时共享 HEAD 被其他代理推进至 `1fc0fa2` 等；本代理 `git commit` / `git push` 执行次数均为 **0**）。
+- 【Phase 1 构建会话历史记录】会话开始时共享工作区已存在其他代理的未提交修改与后续提交（会话起点 HEAD 为 `6243439`）；Phase 1 构建者本人当时未执行 `git commit`/`git push`，随后由协调者提交并推送为 `11a085d`（因此本文件实际已在 git 历史与远端分支中）。当前修复轮 C1=`799072b528db89327afda98552667581c833309c` 已提交并推送。
 
 ## 2. 核心语义与硬门禁
 
@@ -160,7 +163,7 @@
 4. **付费外部模型生成样本、真实训练运行准入：NOT_RUN**。09B 的草稿、建议、模板保存和确认均不授予 `runnable`、`training_authorized`、`training_admission_granted`（全为 `False`），不预检、不启动执行；保存模板只写 `RevisionStore` 不可变行。
 5. **治理 Gate 与提交**：
    - `dag.json` 09B 声明 `review: required`。本报告是 Builder 证据，**不是独立审查 PASS**；独立代码审查在本 Builder 上下文中 **NOT_RUN**（协调者已安排在独立上下文进行审查，由独立审查者给出结论）。
-   - 按任务要求**未执行 `git commit` 或 `git push`**（远端 checkpoint / PR / Issue 写入均 **NOT_RUN**）。共享工作区其他代理的提交非本代理所为。
+   - 【勘误后当前状态】Phase 1 构建会话内按当时任务要求未由构建者本人执行 `git commit`/`git push`，但随后协调者已将 Phase 1 提交为 `11a085d` 并推送（远端写入 `NOT_RUN` 仅对 Phase 1 会话时刻成立，对本文件当前的 git 状态不成立）。09B 修复轮 C1 `799072b528db89327afda98552667581c833309c` 已提交并推送至 GitHub `origin/task/i106-r6-local`（经 `ls-remote` 核验一致；未强推、未重写历史），证据文件由紧随的证据提交 C2 入库。
 
 ## 7. 复跑命令（仓库根 `D:\xDev\xModel-Ext\xModel-Ext-i106-r6-k3`）
 

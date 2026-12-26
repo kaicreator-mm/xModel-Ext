@@ -1,9 +1,11 @@
 {
-  "schema": "xmodel-ext-r6-09b-browser-report-v1",
-  "started_at": "2026-12-26T15:43:49.504732+00:00",
-  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final",
-  "formal_component": "ExperienceAdvisorPanel imported from apps/web/src/IterationPanel.tsx; embedded TemplateDesignerPanel from apps/web/src/templates/TemplateDesigner.tsx",
-  "mount_kind": "Vite production bundle in isolated temp mount-dist (apps/web/dist untouched); real create_app(svc) FastAPI + create_experience_advisor_router on uvicorn loopback TCP; real SQLite",
+  "schema": "xmodel-ext-r6-09b-browser-report-v2",
+  "started_at": "2026-12-26T17:34:42.292620+00:00",
+  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final",
+  "formal_component": "ExperienceAdvisorPanel mounted in real apps/web/src/App.tsx route.page==='templates' (re-exported from apps/web/src/templates/index.ts); embedded TemplateDesignerPanel from apps/web/src/templates/TemplateDesigner.tsx",
+  "formal_page_entry": "App.tsx templates block -> #/projects/<pid>/templates (additive alongside 09C TemplateDesignerPanel and ToolWorkspace; 09C home/legacy blocks untouched)",
+  "mount_kind": "Real Vite production build of apps/web served at '/' from stock create_app(svc) (advisor router included by create_app itself, zero manual include_router); real SQLite; uvicorn loopback TCP",
+  "create_app_builtin_advisor_router_verified": true,
   "mock_routes_used": false,
   "playwright_route_calls": 0,
   "gpu_used": false,
@@ -19,22 +21,24 @@
     "1280": {
       "width": 1280,
       "height": 900,
-      "project_id": "e0b9d453729b426f97bf7eefaf1b98b0",
+      "project_id": "6e353cb815a04bdb863bc039c698bf3b",
       "checks": [
         {
-          "name": "open-formal-panel-and-initial-real-search",
+          "name": "open-real-App-templates-page-and-initial-search",
           "status": "PASS",
-          "detail": "匹配 6 条 · 扫描 6 条 · 过滤排除 0 条 · 过期硬件 2 条"
+          "detail": {
+            "hash": "#/projects/6e353cb815a04bdb863bc039c698bf3b/templates",
+            "summary": "匹配 6 条 · 扫描 6 条 · 过滤排除 0 条 · 过期硬件 2 条"
+          }
         },
         {
-          "name": "initial:layout-no-horizontal-overflow",
+          "name": "initial:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 4
+            "checkedCardsAlerts": 4,
+            "alertTextCount": 2,
+            "minAlertTextWidth": 922
           }
         },
         {
@@ -51,14 +55,13 @@
           }
         },
         {
-          "name": "after-plan-scope:layout-no-horizontal-overflow",
+          "name": "after-plan-scope:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 4
+            "checkedCardsAlerts": 4,
+            "alertTextCount": 2,
+            "minAlertTextWidth": 922
           }
         },
         {
@@ -69,14 +72,13 @@
           }
         },
         {
-          "name": "no-similar:layout-no-horizontal-overflow",
+          "name": "no-similar:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 5
+            "checkedCardsAlerts": 5,
+            "alertTextCount": 4,
+            "minAlertTextWidth": 896
           }
         },
         {
@@ -85,63 +87,62 @@
           "detail": null
         },
         {
-          "name": "single-observation:layout-no-horizontal-overflow",
+          "name": "single-observation:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 12
+            "checkedCardsAlerts": 12,
+            "alertTextCount": 9,
+            "minAlertTextWidth": 896
           }
         },
         {
-          "name": "single-observation-not-promoted-and-chat-cites-pos-neg",
+          "name": "single-observation-not-promoted-and-chat-refs-revisionstore-resolvable",
           "status": "PASS",
           "detail": {
             "chat_revision": 2,
             "state": "UNKNOWN",
-            "hypotheses_count": 5
+            "revision_refs": 2
           }
         },
         {
-          "name": "two-replays-suggested:layout-no-horizontal-overflow",
+          "name": "two-replays-suggested:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 12
+            "checkedCardsAlerts": 12,
+            "alertTextCount": 9,
+            "minAlertTextWidth": 896
           }
         },
         {
-          "name": "two-real-plan-replays-promote-suggestion",
+          "name": "two-real-plan-replays-fresh-only-promote-suggestion",
           "status": "PASS",
           "detail": {
-            "run1": "44db455e03c0976edcf206d1eee636d2",
-            "run2": "29480bed2c55dc68c11e15df1c712d8f",
+            "run1": "7ed2ddc024e253d1f4893d09a5828266",
+            "run2": "ae19fa9e3d21c4b79a5308865463f6c6",
             "lr_value": 0.002,
-            "distinct_runs": 2
+            "distinct_runs": 2,
+            "current_value": 0.0005
           }
         },
         {
-          "name": "after-reject:layout-no-horizontal-overflow",
+          "name": "after-reject:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 14
+            "checkedCardsAlerts": 14,
+            "alertTextCount": 11,
+            "minAlertTextWidth": 896
           }
         },
         {
-          "name": "rejection-before-after-diff-in-ui",
+          "name": "rejection-before-after-diff-and-chat-sync-in-ui",
           "status": "PASS",
           "detail": {
-            "decision_id": "dec-3ae37934314708e4b19994e2",
-            "diff_suggestions": 1
+            "decision_id": "dec-993c76326492dc6b0a0e12e0",
+            "chat_revision_before": 4,
+            "chat_revision_after": 6
           }
         },
         {
@@ -150,14 +151,13 @@
           "detail": null
         },
         {
-          "name": "stale-hardware:layout-no-horizontal-overflow",
+          "name": "stale-hardware:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 10
+            "checkedCardsAlerts": 10,
+            "alertTextCount": 7,
+            "minAlertTextWidth": 896
           }
         },
         {
@@ -168,56 +168,55 @@
           }
         },
         {
-          "name": "contrary-evidence:layout-no-horizontal-overflow",
+          "name": "contrary-evidence:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 11
+            "checkedCardsAlerts": 12,
+            "alertTextCount": 11,
+            "minAlertTextWidth": 896
           }
         },
         {
-          "name": "contrary-evidence-blocks-promotion-and-cites-both-sides",
+          "name": "contrary-evidence-same-value-fresh-blocks-promotion",
           "status": "PASS",
           "detail": {
             "contradictions": 1
           }
         },
         {
-          "name": "after-extract:layout-no-horizontal-overflow",
+          "name": "after-extract:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 13
+            "checkedCardsAlerts": 14,
+            "alertTextCount": 13,
+            "minAlertTextWidth": 896
           }
         },
         {
-          "name": "run-to-draft-strips-paths-secrets-and-saves-clean-template",
+          "name": "run-to-draft-strips-paths-secrets-binding-and-saves-clean-template",
           "status": "PASS",
           "detail": {
             "removed_counts": {
-              "secret": 2,
+              "secret": 3,
               "path": 2,
               "script": 1,
-              "sample": 1
+              "sample": 1,
+              "binding": 1
             },
-            "template_id": "tpl-09b-ex-1280"
+            "template_id": "tpl-09b-ex-1280",
+            "chat_refs_count": 1
           }
         },
         {
-          "name": "designer-opened:layout-no-horizontal-overflow",
+          "name": "designer-opened:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 29
+            "checkedCardsAlerts": 30,
+            "alertTextCount": 18,
+            "minAlertTextWidth": 265.9
           }
         },
         {
@@ -229,45 +228,77 @@
           }
         },
         {
-          "name": "browser-fetch-cross-project-isolated",
+          "name": "browser-fetch-cross-project-isolated-and-client-now-accepted-as-ignored",
           "status": "PASS",
           "detail": {
             "extractOtherRunStatus": 404,
             "planOtherStatus": 404,
-            "otherGlobalMatched": 0
+            "otherGlobalMatched": 0,
+            "otherAdvNowStatus": 200
           }
         },
         {
-          "name": "keyboard-tab-focus-reaches-controls",
+          "name": "keyboard-labels-nonempty-and-buttons-labeled",
           "status": "PASS",
-          "detail": [
-            {
-              "tag": "BUTTON",
-              "label": ""
-            },
-            {
-              "tag": "INPUT",
-              "label": "09B目标语言"
-            },
-            {
-              "tag": "INPUT",
-              "label": "09B目标领域"
-            }
-          ]
+          "detail": {
+            "panel_buttons": 32,
+            "tab_focused_sample": [
+              {
+                "tag": "BUTTON",
+                "name": "生成建议并写入 Chat（引用正反例）"
+              },
+              {
+                "tag": "INPUT",
+                "name": "拒绝建议原因"
+              },
+              {
+                "tag": "INPUT",
+                "name": "我确认拒绝所选建议（confirmed=true；仅影响后续建议，不授予也不启动"
+              },
+              {
+                "tag": "INPUT",
+                "name": "09B提取运行ID"
+              }
+            ]
+          }
         },
         {
-          "name": "after-refresh:layout-no-horizontal-overflow",
+          "name": "after-refresh:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 1280,
-            "innerWidth": 1280,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 4
+            "checkedCardsAlerts": 11,
+            "alertTextCount": 10,
+            "minAlertTextWidth": 896
           }
         },
         {
-          "name": "refresh-recovers-persistent-ledger-without-mocks",
+          "name": "refresh-recovers-ledger-rejection-suppression-and-post-reject-chat-draft",
+          "status": "PASS",
+          "detail": {
+            "chat_revision_unchanged": 6,
+            "rejected_suggestions": 1
+          }
+        },
+        {
+          "name": "after-project-switch-away:layout-and-390-text-readability",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 1280,
+            "checkedCardsAlerts": 5,
+            "alertTextCount": 4,
+            "minAlertTextWidth": 896
+          }
+        },
+        {
+          "name": "project-switch-resets-stale-plan-run-filters-advice-and-extract",
+          "status": "PASS",
+          "detail": {
+            "new_project": "7d30991142f14dedafb36a2f5baa7aa9"
+          }
+        },
+        {
+          "name": "project-switch-back-loads-current-project-cleanly",
           "status": "PASS",
           "detail": null
         },
@@ -293,54 +324,85 @@
       "console_expected_404s": [
         {
           "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
-          "url": "http://127.0.0.1:59358/api/v1/projects/afd6312334d645f082ba7d23bd7b0abd/experience-advisor/plans/plan-0d1c94bbdeeffb5939f0/experiences?scope=plan"
+          "url": "http://127.0.0.1:58677/api/v1/projects/7d30991142f14dedafb36a2f5baa7aa9/experience-advisor/plans/plan-dafe910344686173da7c/experiences?scope=plan"
         },
         {
           "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
-          "url": "http://127.0.0.1:59358/api/v1/projects/afd6312334d645f082ba7d23bd7b0abd/experience-advisor/runs/44db455e03c0976edcf206d1eee636d2/extract-template"
+          "url": "http://127.0.0.1:58677/api/v1/projects/7d30991142f14dedafb36a2f5baa7aa9/experience-advisor/runs/7ed2ddc024e253d1f4893d09a5828266/extract-template"
         },
         {
           "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
-          "url": "http://127.0.0.1:59358/api/v1/projects/afd6312334d645f082ba7d23bd7b0abd/experience-advisor/plans/plan-0d1c94bbdeeffb5939f0/experiences"
+          "url": "http://127.0.0.1:58677/api/v1/projects/7d30991142f14dedafb36a2f5baa7aa9/experience-advisor/plans/plan-dafe910344686173da7c/experiences"
         }
       ],
       "request_failures_unexpected": [],
       "request_abort_cancellations": [],
       "http_5xx_responses": [],
       "screenshots": [
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-no-similar-explicit-1280.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-single-observation-1280.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-two-replays-suggested-1280.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-reject-before-after-1280.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-stale-hardware-excluded-1280.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-contradiction-evidence-1280.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-extract-template-1280.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-designer-opened-1280.png"
+        "docs/evidence/r6/09B-advice-suggested-1280.png",
+        "docs/evidence/r6/09B-reject-diff-1280.png",
+        "docs/evidence/r6/09B-contradiction-1280.png",
+        "docs/evidence/r6/09B-extract-template-1280.png",
+        "docs/evidence/r6/09B-designer-opened-1280.png"
+      ],
+      "screenshots_work_temp": [
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-no-similar-explicit-1280.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-single-observation-1280.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-two-replays-suggested-1280.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-reject-before-after-1280.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-stale-hardware-excluded-1280.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-contradiction-evidence-1280.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-extract-template-1280.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-designer-opened-1280.png"
+      ],
+      "archived_screenshots": [
+        {
+          "path": "docs/evidence/r6/09B-advice-suggested-1280.png",
+          "sha256": "f8898e1932aa4011cf94481d130e86e5ee3c2a06d26a2da3c3eb3870fdaf823b"
+        },
+        {
+          "path": "docs/evidence/r6/09B-reject-diff-1280.png",
+          "sha256": "0a5526161f321de6171fea25a92baee586727d89831a9f32aa7c288cbf97a3f1"
+        },
+        {
+          "path": "docs/evidence/r6/09B-contradiction-1280.png",
+          "sha256": "dc4bfd955e51747195b3ecd273b9e616c7d59b6856d075d0d719e401b21e8998"
+        },
+        {
+          "path": "docs/evidence/r6/09B-extract-template-1280.png",
+          "sha256": "51e36c56b775b95f3485108d02a95a1c190e0fadcce310c7e3fb82671f0dc6ad"
+        },
+        {
+          "path": "docs/evidence/r6/09B-designer-opened-1280.png",
+          "sha256": "3d1b3fa2e6cf7b4918c1d19185bca315a88140a8f0fd893d86d8d9a6f9e70f4e"
+        }
       ],
       "facts_captured": 0,
       "status": "PASS",
-      "checks_passed": 29,
-      "checks_total": 29
+      "checks_passed": 32,
+      "checks_total": 32
     },
     "390": {
       "width": 390,
       "height": 844,
-      "project_id": "3e70ab4b828d46f79ee624deacd47d04",
+      "project_id": "afca14f400834e83a5ca1972ac29641a",
       "checks": [
         {
-          "name": "open-formal-panel-and-initial-real-search",
+          "name": "open-real-App-templates-page-and-initial-search",
           "status": "PASS",
-          "detail": "匹配 6 条 · 扫描 6 条 · 过滤排除 0 条 · 过期硬件 2 条"
+          "detail": {
+            "hash": "#/projects/afca14f400834e83a5ca1972ac29641a/templates",
+            "summary": "匹配 6 条 · 扫描 6 条 · 过滤排除 0 条 · 过期硬件 2 条"
+          }
         },
         {
-          "name": "initial:layout-no-horizontal-overflow",
+          "name": "initial:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 4
+            "checkedCardsAlerts": 4,
+            "alertTextCount": 2,
+            "minAlertTextWidth": 272
           }
         },
         {
@@ -357,14 +419,13 @@
           }
         },
         {
-          "name": "after-plan-scope:layout-no-horizontal-overflow",
+          "name": "after-plan-scope:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 4
+            "checkedCardsAlerts": 4,
+            "alertTextCount": 2,
+            "minAlertTextWidth": 272
           }
         },
         {
@@ -375,14 +436,13 @@
           }
         },
         {
-          "name": "no-similar:layout-no-horizontal-overflow",
+          "name": "no-similar:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 5
+            "checkedCardsAlerts": 5,
+            "alertTextCount": 4,
+            "minAlertTextWidth": 238
           }
         },
         {
@@ -391,63 +451,62 @@
           "detail": null
         },
         {
-          "name": "single-observation:layout-no-horizontal-overflow",
+          "name": "single-observation:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 12
+            "checkedCardsAlerts": 12,
+            "alertTextCount": 9,
+            "minAlertTextWidth": 238
           }
         },
         {
-          "name": "single-observation-not-promoted-and-chat-cites-pos-neg",
+          "name": "single-observation-not-promoted-and-chat-refs-revisionstore-resolvable",
           "status": "PASS",
           "detail": {
             "chat_revision": 2,
             "state": "UNKNOWN",
-            "hypotheses_count": 5
+            "revision_refs": 2
           }
         },
         {
-          "name": "two-replays-suggested:layout-no-horizontal-overflow",
+          "name": "two-replays-suggested:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 12
+            "checkedCardsAlerts": 12,
+            "alertTextCount": 9,
+            "minAlertTextWidth": 238
           }
         },
         {
-          "name": "two-real-plan-replays-promote-suggestion",
+          "name": "two-real-plan-replays-fresh-only-promote-suggestion",
           "status": "PASS",
           "detail": {
-            "run1": "292789bc04baf1e53dddafd8fbf543ea",
-            "run2": "88c340797e12fd178ec32ed70e16eedb",
+            "run1": "90dca9d726dcc2b6cb0ee1e22664d66f",
+            "run2": "c887a6062d6135b7eb5f105fe0aacf0d",
             "lr_value": 0.002,
-            "distinct_runs": 2
+            "distinct_runs": 2,
+            "current_value": 0.0005
           }
         },
         {
-          "name": "after-reject:layout-no-horizontal-overflow",
+          "name": "after-reject:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 14
+            "checkedCardsAlerts": 14,
+            "alertTextCount": 11,
+            "minAlertTextWidth": 238
           }
         },
         {
-          "name": "rejection-before-after-diff-in-ui",
+          "name": "rejection-before-after-diff-and-chat-sync-in-ui",
           "status": "PASS",
           "detail": {
-            "decision_id": "dec-fbd53b0422f5840b6f8b85f8",
-            "diff_suggestions": 1
+            "decision_id": "dec-fc968d97b4711450d13b25a4",
+            "chat_revision_before": 4,
+            "chat_revision_after": 6
           }
         },
         {
@@ -456,14 +515,13 @@
           "detail": null
         },
         {
-          "name": "stale-hardware:layout-no-horizontal-overflow",
+          "name": "stale-hardware:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 10
+            "checkedCardsAlerts": 10,
+            "alertTextCount": 7,
+            "minAlertTextWidth": 238
           }
         },
         {
@@ -474,56 +532,55 @@
           }
         },
         {
-          "name": "contrary-evidence:layout-no-horizontal-overflow",
+          "name": "contrary-evidence:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 11
+            "checkedCardsAlerts": 12,
+            "alertTextCount": 11,
+            "minAlertTextWidth": 238
           }
         },
         {
-          "name": "contrary-evidence-blocks-promotion-and-cites-both-sides",
+          "name": "contrary-evidence-same-value-fresh-blocks-promotion",
           "status": "PASS",
           "detail": {
             "contradictions": 1
           }
         },
         {
-          "name": "after-extract:layout-no-horizontal-overflow",
+          "name": "after-extract:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 13
+            "checkedCardsAlerts": 14,
+            "alertTextCount": 13,
+            "minAlertTextWidth": 238
           }
         },
         {
-          "name": "run-to-draft-strips-paths-secrets-and-saves-clean-template",
+          "name": "run-to-draft-strips-paths-secrets-binding-and-saves-clean-template",
           "status": "PASS",
           "detail": {
             "removed_counts": {
-              "secret": 2,
+              "secret": 3,
               "path": 2,
               "script": 1,
-              "sample": 1
+              "sample": 1,
+              "binding": 1
             },
-            "template_id": "tpl-09b-ex-390"
+            "template_id": "tpl-09b-ex-390",
+            "chat_refs_count": 1
           }
         },
         {
-          "name": "designer-opened:layout-no-horizontal-overflow",
+          "name": "designer-opened:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 29
+            "checkedCardsAlerts": 30,
+            "alertTextCount": 18,
+            "minAlertTextWidth": 225.2
           }
         },
         {
@@ -535,45 +592,77 @@
           }
         },
         {
-          "name": "browser-fetch-cross-project-isolated",
+          "name": "browser-fetch-cross-project-isolated-and-client-now-accepted-as-ignored",
           "status": "PASS",
           "detail": {
             "extractOtherRunStatus": 404,
             "planOtherStatus": 404,
-            "otherGlobalMatched": 0
+            "otherGlobalMatched": 0,
+            "otherAdvNowStatus": 200
           }
         },
         {
-          "name": "keyboard-tab-focus-reaches-controls",
+          "name": "keyboard-labels-nonempty-and-buttons-labeled",
           "status": "PASS",
-          "detail": [
-            {
-              "tag": "BUTTON",
-              "label": ""
-            },
-            {
-              "tag": "INPUT",
-              "label": "09B目标语言"
-            },
-            {
-              "tag": "INPUT",
-              "label": "09B目标领域"
-            }
-          ]
+          "detail": {
+            "panel_buttons": 33,
+            "tab_focused_sample": [
+              {
+                "tag": "BUTTON",
+                "name": "生成建议并写入 Chat（引用正反例）"
+              },
+              {
+                "tag": "INPUT",
+                "name": "拒绝建议原因"
+              },
+              {
+                "tag": "INPUT",
+                "name": "我确认拒绝所选建议（confirmed=true；仅影响后续建议，不授予也不启动"
+              },
+              {
+                "tag": "INPUT",
+                "name": "09B提取运行ID"
+              }
+            ]
+          }
         },
         {
-          "name": "after-refresh:layout-no-horizontal-overflow",
+          "name": "after-refresh:layout-and-390-text-readability",
           "status": "PASS",
           "detail": {
             "scrollWidth": 390,
-            "innerWidth": 390,
-            "wideCount": 0,
-            "wide": [],
-            "checkedCount": 4
+            "checkedCardsAlerts": 11,
+            "alertTextCount": 10,
+            "minAlertTextWidth": 238
           }
         },
         {
-          "name": "refresh-recovers-persistent-ledger-without-mocks",
+          "name": "refresh-recovers-ledger-rejection-suppression-and-post-reject-chat-draft",
+          "status": "PASS",
+          "detail": {
+            "chat_revision_unchanged": 6,
+            "rejected_suggestions": 1
+          }
+        },
+        {
+          "name": "after-project-switch-away:layout-and-390-text-readability",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 390,
+            "checkedCardsAlerts": 5,
+            "alertTextCount": 4,
+            "minAlertTextWidth": 238
+          }
+        },
+        {
+          "name": "project-switch-resets-stale-plan-run-filters-advice-and-extract",
+          "status": "PASS",
+          "detail": {
+            "new_project": "d2d6a1542b4e400ba7c3873a15231062"
+          }
+        },
+        {
+          "name": "project-switch-back-loads-current-project-cleanly",
           "status": "PASS",
           "detail": null
         },
@@ -599,47 +688,86 @@
       "console_expected_404s": [
         {
           "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
-          "url": "http://127.0.0.1:59358/api/v1/projects/0064f702910b4d6d9163bdb7754d44ce/experience-advisor/plans/plan-9301d96ae4b3a85db1ca/experiences?scope=plan"
+          "url": "http://127.0.0.1:58677/api/v1/projects/d2d6a1542b4e400ba7c3873a15231062/experience-advisor/plans/plan-cc47ccd1703e75f1f034/experiences?scope=plan"
         },
         {
           "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
-          "url": "http://127.0.0.1:59358/api/v1/projects/0064f702910b4d6d9163bdb7754d44ce/experience-advisor/runs/292789bc04baf1e53dddafd8fbf543ea/extract-template"
+          "url": "http://127.0.0.1:58677/api/v1/projects/d2d6a1542b4e400ba7c3873a15231062/experience-advisor/runs/90dca9d726dcc2b6cb0ee1e22664d66f/extract-template"
         },
         {
           "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
-          "url": "http://127.0.0.1:59358/api/v1/projects/0064f702910b4d6d9163bdb7754d44ce/experience-advisor/plans/plan-9301d96ae4b3a85db1ca/experiences"
+          "url": "http://127.0.0.1:58677/api/v1/projects/d2d6a1542b4e400ba7c3873a15231062/experience-advisor/plans/plan-cc47ccd1703e75f1f034/experiences"
         }
       ],
       "request_failures_unexpected": [],
       "request_abort_cancellations": [],
       "http_5xx_responses": [],
       "screenshots": [
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-no-similar-explicit-390.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-single-observation-390.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-two-replays-suggested-390.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-reject-before-after-390.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-stale-hardware-excluded-390.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-contradiction-evidence-390.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-extract-template-390.png",
-        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-browser-final\\evidence\\09B-designer-opened-390.png"
+        "docs/evidence/r6/09B-advice-suggested-390.png",
+        "docs/evidence/r6/09B-reject-diff-390.png",
+        "docs/evidence/r6/09B-contradiction-390.png",
+        "docs/evidence/r6/09B-extract-template-390.png",
+        "docs/evidence/r6/09B-designer-opened-390.png"
+      ],
+      "screenshots_work_temp": [
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-no-similar-explicit-390.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-single-observation-390.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-two-replays-suggested-390.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-reject-before-after-390.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-stale-hardware-excluded-390.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-contradiction-evidence-390.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-extract-template-390.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09b-c1-browser-final\\evidence\\09B-designer-opened-390.png"
+      ],
+      "archived_screenshots": [
+        {
+          "path": "docs/evidence/r6/09B-advice-suggested-390.png",
+          "sha256": "b51f5577f14cd8cdc084e7e5526cdf78779e2f2386a05768fc90fa209879a5e5"
+        },
+        {
+          "path": "docs/evidence/r6/09B-reject-diff-390.png",
+          "sha256": "3af7aeb97fb9ae0d25f5a8ba746af9d2ff9fd5a6aeff49cf5bb5910c75b80e0a"
+        },
+        {
+          "path": "docs/evidence/r6/09B-contradiction-390.png",
+          "sha256": "304b4a0e08e0c01c44c6dc1df0b1252245654e2228dbb0c14376a349b264dd3e"
+        },
+        {
+          "path": "docs/evidence/r6/09B-extract-template-390.png",
+          "sha256": "387bbe28015c087153018cc056cdde16a841a1cf9b3af0ef0769cabd5222db1f"
+        },
+        {
+          "path": "docs/evidence/r6/09B-designer-opened-390.png",
+          "sha256": "b1bea84a0ab5c53e32cb25bf816b92fdef2cbda1fe2ee5409b3fef51a9f7d15f"
+        }
       ],
       "facts_captured": 0,
       "status": "PASS",
-      "checks_passed": 29,
-      "checks_total": 29
+      "checks_passed": 32,
+      "checks_total": 32
     }
   },
-  "checks_passed_total": 58,
-  "checks_total_total": 58,
+  "checks_passed_total": 64,
+  "checks_total_total": 64,
   "status": "PASS",
-  "finished_at": "2026-12-26T15:44:46.761610+00:00",
+  "finished_at": "2026-12-26T17:35:37.978887+00:00",
   "real_chromium": "C:\\Users\\cc\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe",
+  "git": {
+    "branch": "HEAD",
+    "head_sha": "799072b528db89327afda98552667581c833309c",
+    "origin_task_sha": "799072b528db89327afda98552667581c833309c",
+    "worktree_dirty_at_run": true,
+    "porcelain_line_count": 10,
+    "worktree_dirty_excluding_evidence_dir": false,
+    "non_evidence_porcelain": [],
+    "note": "Runtime git snapshot at browser run time; authoritative commit SHA & push status are recorded in the final evidence summary."
+  },
   "boundaries": {
-    "real_llm": "NOT_RUN（未加载真实 LLM 权重推理，未调用任何外部/付费 LLM；默认确定性离线 advisor + 可选注入 provider 已测）",
-    "real_gpu": "NOT_RUN（环境探针被替换为调用即抛错，environment_probe_calls=0；硬件新鲜度来自 07A 持久化快照与 09A Fact）",
+    "real_llm": "NOT_RUN（未加载真实 LLM 权重推理，未调用任何外部/付费 LLM；默认确定性离线 advisor）",
+    "real_gpu": "NOT_RUN（环境探针被替换为调用即抛错，environment_probe_calls=0；硬件新鲜度来自 07A 持久化 FRESH/STALE 快照与 09A Fact）",
     "gpu_hardware_quality_claim": "NOT_PROVEN（正/反证据为工程 CPU 脚本化回执与 08A 受控 fixture，不代表模型真实质量提升）",
     "human_adoption": "未执行（所有 Decision/Advice 均 adoption=NOT_DETERMINED）",
-    "independent_review": "NOT_RUN（本报告为 Builder 证据；09B DAG review=required 需独立上下文复审）",
-    "commit_push": "NOT_RUN（按任务要求未提交）"
+    "independent_review": "NOT_RUN（本报告为 Builder 自测证据，不构成独立 Review PASS；独立复审由独立上下文执行）",
+    "commit_push_at_run_time": "HEAD=799072b528db89327afda98552667581c833309c origin/task/i106-r6-local=799072b528db89327afda98552667581c833309c worktree_dirty=True head_equals_remote_and_clean=False"
   }
 }
