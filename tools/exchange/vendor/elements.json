@@ -1,0 +1,67 @@
+[
+  {
+    "id": "storage.rclone",
+    "symbol": "rclone",
+    "inputContract": "rclone-request-v1",
+    "outputContract": "rclone-result-v1",
+    "capabilities": [
+      "rclone-argv-plan",
+      "lsjson-parse",
+      "bounded-transfer",
+      "read-only-staging"
+    ],
+    "origin": {
+      "kind": "local",
+      "sourceRef": "kaicreator-mm/domain-elements@31ae40b61fe39d686f549cf43ab23e975c6c569c:packages/exchange/elements.json#storage.rclone"
+    },
+    "summary": "Bounded rclone probe/list/pull/put argv plan and lsjson/transfer result parser / 有界 rclone 参数计划与结果解析，不执行外部程序",
+    "terms": [
+      "rclone",
+      "storage",
+      "exchange",
+      "drive",
+      "remote",
+      "lsjson",
+      "copyto",
+      "probe",
+      "list",
+      "pull",
+      "put",
+      "文件交换",
+      "远端存储",
+      "网盘"
+    ],
+    "avoid": "Executing external programs from manifests, shell=true, free flags, sync/bisync/delete/purge, overwriting conflicts, or treating MD5/mtime as SHA-256. Host must supply executable and staging bindings and verify real SHA-256 readback.",
+    "example": {
+      "operation": "list",
+      "remoteKey": "exchange",
+      "relativePath": "inbox",
+      "executable": "/usr/local/bin/rclone",
+      "remotes": {
+        "exchange": "drive:AgentExchange"
+      }
+    },
+    "expected": {
+      "operation": "list",
+      "executable": "/usr/local/bin/rclone",
+      "argv": [
+        "lsjson",
+        "--hash",
+        "--",
+        "drive:AgentExchange/inbox"
+      ],
+      "shell": false,
+      "timeoutMs": 30000,
+      "maxStdoutBytes": 4194304,
+      "maxStderrBytes": 65536,
+      "limits": {
+        "maxBytes": 104857600,
+        "maxEntries": 100,
+        "maxStdoutBytes": 4194304
+      },
+      "remote": "drive:AgentExchange/inbox",
+      "local": null,
+      "stagingRoot": null
+    }
+  }
+]
