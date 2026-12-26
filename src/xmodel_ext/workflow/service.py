@@ -1861,6 +1861,444 @@ class ApplicationService:
         return _artifact_reload_probe(self,project_id,root,asset_id,prompt,mode=mode,
                                       expected_artifact_digest=expected_artifact_digest)
 
+    # ------------------------------------------------------------------
+    # R6 05C compiler_for_service plan preview / save / confirm / run-intent
+    # wrappers (CPU-only, observation & intent only; never executes GPU).
+    # ------------------------------------------------------------------
+
+    def plan_compiler_preview(self,project_id,bindings=None,overrides=None,*,prior_plan_digest=None):
+        return _05c_plan_preview(self,project_id,bindings,overrides,
+                                 prior_plan_digest=prior_plan_digest)
+
+    def plan_compiler_save(self,project_id,bindings=None,overrides=None,*,preview_digest=None):
+        return _05c_plan_save(self,project_id,bindings,overrides,preview_digest=preview_digest)
+
+    def plan_compiler_confirm(self,project_id,plan_id,*,plan_digest,preflight_digest,
+                              confirmed=False,overrides=None,request_key=None):
+        return _05c_plan_confirm(self,project_id,plan_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmed=confirmed,
+            overrides=overrides,request_key=request_key)
+
+    def plan_compiler_run_submit(self,project_id,plan_id,*,plan_digest,preflight_digest,
+                                 confirmed=False,request_key,confirmation_id=None,
+                                 confirmation_digest=None):
+        return _05c_plan_run_submit(self,project_id,plan_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmed=confirmed,request_key=request_key,
+            confirmation_id=confirmation_id,confirmation_digest=confirmation_digest)
+
+    def plan_compiler_list(self,project_id,*,limit=50,cursor=None):
+        return _05c_plan_list(self,project_id,limit=limit,cursor=cursor)
+
+    def plan_compiler_get(self,project_id,plan_id,*,revision=None):
+        return _05c_plan_get(self,project_id,plan_id,revision=revision)
+
+
+class PlanCompilerGateError(Exception):
+    """05C plan API gate rejection carrying exact HTTP status and machine-readable reasons."""
+
+    def __init__(self,status_code,detail,reasons=(),field_errors=None):
+        clean=[r for r in reasons if isinstance(r,str) and r]
+        body={"detail":str(detail),"reasons":clean,"blockers":list(clean),
+              "code":clean[0] if clean else "PREFLIGHT_NOT_READY",
+              "runnable":False,"training_authorized":False,"autostart":False}
+        if field_errors:
+            body["field_errors"]=[dict(f) for f in field_errors if isinstance(f,dict)]
+        self.status_code=int(status_code)
+        self.body=body
+        super().__init__(str(detail))
+
+
+_PLAN_CONFIRM_SERVER_ACTOR="HUMAN"
+_PLAN_RUN_INTENT_DDL="""
+CREATE TABLE IF NOT EXISTS plan_run_intents(
+ project_id TEXT NOT NULL, request_key TEXT NOT NULL, request_digest TEXT NOT NULL,
+ run_id TEXT NOT NULL, plan_id TEXT NOT NULL, plan_digest TEXT NOT NULL,
+ preflight_digest TEXT NOT NULL, confirmation_id TEXT, state TEXT NOT NULL,
+ body_json TEXT NOT NULL, created_at REAL NOT NULL,
+ PRIMARY KEY(project_id, request_key), UNIQUE(project_id, run_id)
+);
+CREATE TRIGGER IF NOT EXISTS plan_run_intents_no_update BEFORE UPDATE ON plan_run_intents
+BEGIN SELECT RAISE(ABORT,'05C plan run intents are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS plan_run_intents_no_delete BEFORE DELETE ON plan_run_intents
+BEGIN SELECT RAISE(ABORT,'05C plan run intents are append-only'); END;
+"""
+
+
+def _05c_clock_now(service):
+    import time
+    clock=service.__dict__.get("_r6_05c_clock")
+    return float(clock()) if callable(clock) else time.time()
+
+
+def _05c_authority_store(service):
+    store=service.__dict__.get("_r6_05c_plan_authority")
+    if store is None:
+        from .plan_authority import PlanAuthorityStore
+        store=PlanAuthorityStore(service.root/"plan-authority.sqlite3",
+                                 clock=lambda:_05c_clock_now(service))
+        service.__dict__["_r6_05c_plan_authority"]=store
+    return store
+
+
+def _05c_compiler(service):
+    from .plan_compiler import compiler_for_service
+    return compiler_for_service(service,store=_05c_authority_store(service),
+                                clock=lambda:_05c_clock_now(service))
+
+
+def _05c_ensure_run_intents(service):
+    if service.__dict__.get("_r6_05c_run_intent_ready"):
+        return
+    import sqlite3, threading
+    lock=service.__dict__.get("_r6_05c_run_intent_lock")
+    if lock is None:
+        lock=threading.RLock()
+        service.__dict__["_r6_05c_run_intent_lock"]=lock
+    with lock:
+        if service.__dict__.get("_r6_05c_run_intent_ready"):
+            return
+        db=sqlite3.connect(str(service.root/"plan-run-intents.sqlite3"),timeout=10,isolation_level=None)
+        try:
+            db.executescript(_PLAN_RUN_INTENT_DDL)
+        finally:
+            db.close()
+        service.__dict__["_r6_05c_run_intent_ready"]=True
+
+
+@contextmanager
+def _05c_run_intent_db(service,*,write=False):
+    import sqlite3
+    _05c_ensure_run_intents(service)
+    db=sqlite3.connect(str(service.root/"plan-run-intents.sqlite3"),timeout=10,
+                       isolation_level=None)
+    db.row_factory=sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    db.execute("PRAGMA busy_timeout=10000")
+    try:
+        if write:
+            db.execute("BEGIN IMMEDIATE")
+        yield db
+        if write:
+            db.commit()
+    except BaseException:
+        if write:
+            db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def _05c_check_mapping(value,label):
+    from collections.abc import Mapping
+    if value is not None and not isinstance(value,Mapping):
+        raise ValueError(f"{label} must be a JSON object")
+
+
+def _05c_prior_plan(service,store,project_id,bindings,prior_plan_digest=None):
+    if prior_plan_digest is not None:
+        if not _is_hex64(prior_plan_digest):
+            raise ValueError("prior_plan_digest must be 64-hex")
+        try:
+            return store.get_plan(project_id,prior_plan_digest)
+        except KeyError:
+            raise PlanCompilerGateError(404,"prior_plan_digest 不在本项目计划存储中",
+                                        ["PLAN_NOT_FOUND_IN_STORE"])
+    explicit_id=bindings.get("plan_id") if isinstance(bindings,dict) else None
+    try:
+        with store._db() as db:
+            if isinstance(explicit_id,str) and explicit_id.strip():
+                row=db.execute(
+                    "SELECT plan_digest FROM plan_records WHERE project_id=? AND plan_id=? "
+                    "ORDER BY revision DESC, rowid DESC LIMIT 1",
+                    (project_id,explicit_id)).fetchone()
+            else:
+                row=db.execute(
+                    "SELECT plan_digest FROM plan_records WHERE project_id=? "
+                    "ORDER BY rowid DESC LIMIT 1",(project_id,)).fetchone()
+        return store.get_plan(project_id,row["plan_digest"]) if row is not None else None
+    except Exception:
+        return None
+
+
+def _05c_compile_for_project(service,project_id,bindings,overrides,*,prior_plan_digest=None):
+    _05c_check_mapping(bindings,"bindings")
+    _05c_check_mapping(overrides,"overrides")
+    store=_05c_authority_store(service)
+    prior_plan=_05c_prior_plan(service,store,project_id,bindings or {},prior_plan_digest)
+    return _05c_compiler(service).preview(
+        dict(bindings or {}),dict(overrides or {}),project_id=project_id,prior_plan=prior_plan)
+
+
+def _05c_plan_preview(service,project_id,bindings,overrides,*,prior_plan_digest=None):
+    service.store.project(project_id)
+    comp=_05c_compile_for_project(service,project_id,bindings,overrides,
+                                  prior_plan_digest=prior_plan_digest)
+    return comp.to_dict()
+
+
+def _05c_plan_save(service,project_id,bindings,overrides,*,preview_digest=None):
+    from ..contracts.recipe import FieldError
+    service.store.project(project_id)
+    if preview_digest is not None and not _is_hex64(preview_digest):
+        raise FieldError("preview_digest","preview_digest must be 64-hex",None,code="INVALID_PLAN_DIGEST")
+    comp=_05c_compile_for_project(service,project_id,bindings,overrides)
+    if preview_digest is not None and preview_digest!=comp.plan.digest:
+        raise PlanCompilerGateError(
+            409,"preview_digest 与当前 bindings/overrides 重算的 plan_digest 不一致（改种子/绑定/快照后须重新预检）",
+            ["PLAN_DIGEST_MISMATCH"],
+            field_errors=[{"field":"preview_digest",
+                           "reason":"preview_digest does not match current plan_digest",
+                           "code":"PLAN_DIGEST_MISMATCH"}])
+    out=comp.to_dict()
+    out["pinned_revision"]=True
+    return out
+
+
+def _05c_is_state_gate_code(code):
+    return code in {
+        "SNAPSHOT_STALE","PLAN_DIGEST_MISMATCH","PREFLIGHT_DIGEST_MISMATCH","PREFLIGHT_NOT_READY",
+        "OVERRIDES_CHANGED","ENVIRONMENT_CAPABILITY_HOLD","ENVIRONMENT_SNAPSHOT_MISSING",
+        "CONFIRMATION_STORE_CONFLICT","PLAN_NOT_FOUND_IN_STORE","PREFLIGHT_NOT_FOUND_IN_STORE",
+        "PREFLIGHT_PLAN_MISMATCH_OR_STORE_INTEGRITY","PREFLIGHT_INVALID_OR_DIGEST_MISMATCH",
+        "PLAN_INVALID_OR_DIGEST_MISMATCH","PLAN_STORE_INTEGRITY_OR_MISMATCH",
+        "FIT_ADMISSION_REJECTED","FIT_ADMISSION_MISMATCH","FIT_ADMISSION_CHECK_FAILED",
+        "FIT_ADMISSION_REQUIRED","FIT_ADMISSION_UNVERIFIED","MODEL_REQUIRED","MODEL_NOT_FOUND",
+        "BASE_MODEL_MISSING","BASE_MODEL_REQUIRED","WRONG_START_J","PREFLIGHT_REQUIRED",
+    }
+
+
+def _05c_field_error_reasons(exc):
+    code=getattr(exc,"code",None) or "PREFLIGHT_NOT_READY"
+    reasons=[code]
+    if code in {"PREFLIGHT_PLAN_MISMATCH_OR_STORE_INTEGRITY","PREFLIGHT_INVALID_OR_DIGEST_MISMATCH"}:
+        reasons.append("PREFLIGHT_DIGEST_MISMATCH")
+    elif code in {"PLAN_INVALID_OR_DIGEST_MISMATCH","PLAN_STORE_INTEGRITY_OR_MISMATCH","OVERRIDES_CHANGED"}:
+        reasons.append("PLAN_DIGEST_MISMATCH")
+    elif "SNAPSHOT_STALE" in str(exc) and "SNAPSHOT_STALE" not in reasons:
+        reasons.append("SNAPSHOT_STALE")
+    return list(dict.fromkeys(reasons))
+
+
+def _05c_plan_confirm(service,project_id,plan_id,*,plan_digest,preflight_digest,
+                      confirmed=False,overrides=None,request_key=None):
+    from ..contracts.recipe import FieldError
+    service.store.project(project_id)
+    if not _is_hex64(plan_digest) or not _is_hex64(preflight_digest):
+        raise FieldError("plan_digest","plan_digest and preflight_digest must be 64-hex",
+                         None,code="INVALID_PLAN_DIGEST")
+    store=_05c_authority_store(service)
+    try:
+        stored_plan=store.get_plan(project_id,plan_digest)
+    except KeyError:
+        raise PlanCompilerGateError(404,"plan_digest 不在本项目服务端计划存储中（跨项目或未预检）",
+                                    ["PLAN_NOT_FOUND_IN_STORE"])
+    except Exception as exc:
+        raise PlanCompilerGateError(409,"服务端计划记录完整性校验失败",
+                                    ["PLAN_STORE_INTEGRITY_OR_MISMATCH"]) from exc
+    if stored_plan.get("plan_id")!=plan_id:
+        raise PlanCompilerGateError(409,"路径 plan_id 与服务端 plan_digest 对应的计划不一致",
+                                    ["PLAN_ID_MISMATCH","PLAN_DIGEST_MISMATCH"])
+    if confirmed is not True:
+        raise FieldError("confirmed","explicit confirmed=True is required to confirm a plan",
+                         None,code="CONFIRMATION_REQUIRED")
+    if request_key is not None and (not isinstance(request_key,str) or not request_key.strip()
+                                    or len(request_key)>128 or request_key!=request_key.strip()):
+        raise ValueError("invalid request_key")
+    _05c_check_mapping(overrides,"overrides")
+    compiler=_05c_compiler(service)
+    try:
+        receipt=compiler.confirm(project_id=project_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmed=True,actor=_PLAN_CONFIRM_SERVER_ACTOR,
+            overrides=overrides,request_key=request_key)
+    except FieldError as exc:
+        code=getattr(exc,"code",None) or "PREFLIGHT_NOT_READY"
+        if _05c_is_state_gate_code(code):
+            raise PlanCompilerGateError(409,str(exc),_05c_field_error_reasons(exc),
+                                        field_errors=exc.field_errors) from exc
+        raise
+    return {
+        "project_id":project_id,"plan_id":receipt.get("plan_id"),"plan_digest":plan_digest,
+        "preflight_digest":preflight_digest,"confirmed":True,"confirmation_id":receipt["confirmation_id"],
+        "confirmation":dict(receipt),"confirmation_valid":True,"actor":receipt.get("actor"),
+        "issued_at":receipt.get("issued_at"),"expires_at":receipt.get("expires_at"),
+        "runnable":False,"training_authorized":False,"autostart":False,
+        "cuda_context_resident":False,"gpu_allocated":False,
+    }
+
+
+def _05c_run_intent_view(row,replayed):
+    body=loads(row["body_json"])
+    body["replayed"]=bool(replayed)
+    body["run"]={k:v for k,v in body.items() if k!="run"}
+    return body
+
+
+def _05c_plan_run_submit(service,project_id,plan_id,*,plan_digest,preflight_digest,
+                         confirmed=False,request_key,confirmation_id=None,confirmation_digest=None):
+    import sqlite3
+    from .state import StateConflict
+    from ..contracts import canonical,digest
+    service.store.project(project_id)
+    if not isinstance(request_key,str) or not request_key.strip() or request_key!=request_key.strip() \
+            or len(request_key)>128 or "\x00" in request_key:
+        raise ValueError("invalid request_key")
+    if not _is_hex64(plan_digest) or not _is_hex64(preflight_digest):
+        raise PlanCompilerGateError(400,"plan_digest/preflight_digest 必须为 64 位十六进制摘要",
+                                    ["INVALID_PLAN_DIGEST"])
+    request_digest=digest({"scope":"r6-05c-plan-run-intent","project_id":project_id,
+        "plan_id":plan_id,"plan_digest":plan_digest,"preflight_digest":preflight_digest,
+        "confirmed":confirmed,"confirmation_id":confirmation_id})
+    with _05c_run_intent_db(service,write=True) as db:
+        prior=db.execute("SELECT * FROM plan_run_intents WHERE project_id=? AND request_key=?",
+                         (project_id,request_key)).fetchone()
+        if prior is not None:
+            if prior["request_digest"]!=request_digest:
+                raise PlanCompilerGateError(409,"request_key 已绑定到另一计划运行请求（异内容冲突）",
+                                            ["IDEMPOTENCY_KEY_CONFLICT"])
+            return _05c_run_intent_view(prior,replayed=True)
+
+        if confirmed is not True:
+            raise PlanCompilerGateError(409,"计划运行提交必须显式 confirmed=True（确认仅表达意愿，不授予训练权限）",
+                                        ["CONFIRMATION_REQUIRED"])
+        store=_05c_authority_store(service)
+        try:
+            stored_plan=store.get_plan(project_id,plan_digest)
+        except KeyError:
+            raise PlanCompilerGateError(404,"plan_digest 不在本项目服务端计划存储中（跨项目或未预检）",
+                                        ["PLAN_NOT_FOUND_IN_STORE"])
+        except Exception as exc:
+            raise PlanCompilerGateError(409,"服务端计划记录完整性校验失败",
+                                        ["PLAN_STORE_INTEGRITY_OR_MISMATCH"]) from exc
+        if stored_plan.get("plan_id")!=plan_id:
+            raise PlanCompilerGateError(409,"路径 plan_id 与服务端 plan_digest 对应的计划不一致",
+                                        ["PLAN_ID_MISMATCH","PLAN_DIGEST_MISMATCH"])
+        try:
+            store.get_preflight(project_id,preflight_digest,expected_plan_digest=plan_digest)
+        except KeyError:
+            raise PlanCompilerGateError(404,"preflight_digest 不在本项目服务端存储中",
+                                        ["PREFLIGHT_NOT_FOUND_IN_STORE"])
+        except Exception as exc:
+            raise PlanCompilerGateError(409,"preflight_digest 与 plan_digest 不匹配或记录损坏",
+                                        ["PREFLIGHT_DIGEST_MISMATCH"]) from exc
+
+        from ..contracts.recipe import FieldError
+        compiler=_05c_compiler(service)
+        confirm_key="rc-"+digest({"run_confirm":project_id,"request_key":request_key})[:40]
+        try:
+            receipt=compiler.confirm(project_id=project_id,plan_digest=plan_digest,
+                preflight_digest=preflight_digest,confirmed=True,actor=_PLAN_CONFIRM_SERVER_ACTOR,
+                request_key=confirm_key)
+        except FieldError as exc:
+            raise PlanCompilerGateError(409,str(exc),_05c_field_error_reasons(exc),
+                                        field_errors=exc.field_errors) from exc
+        except KeyError as exc:
+            raise PlanCompilerGateError(404,"确认所需的服务端计划/预检记录不存在",
+                                        ["PREFLIGHT_NOT_FOUND_IN_STORE"]) from exc
+
+        vs=compiler.verify_run_submission(project_id=project_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmed=True,
+            confirmation_id=confirmation_id or receipt["confirmation_id"])
+        if not vs.get("ok") or not vs.get("accepted_for_dispatch"):
+            reasons=list(vs.get("reasons") or ["PREFLIGHT_NOT_READY"])
+            raise PlanCompilerGateError(409,"计划运行服务端准入复核未通过（须重新预检并显式确认）",
+                                        reasons)
+
+        now=_05c_clock_now(service)
+        run_id=digest({"r6-05c-plan-run-intent-id":True,"project_id":project_id,
+                       "request_key":request_key})[:32]
+        conf_id=(vs.get("confirmation") or {}).get("confirmation_id") or receipt["confirmation_id"]
+        record={
+            "scope":"R6_05C_PLAN_RUN_INTENT","project_id":project_id,"run_id":run_id,"id":run_id,
+            "plan_id":plan_id,"plan_digest":plan_digest,"preflight_digest":preflight_digest,
+            "confirmation_id":conf_id,"request_key":request_key,"state":"HOLD","status":"HOLD",
+            "preflight_gate_passed":True,"dispatch_state":"HOLD","execution_started":False,
+            "auto_executed":False,"autostart":False,"runnable":False,"training_authorized":False,
+            "run_authorized":False,"execution_authorized":False,"candidate_only":True,
+            "cuda_allocated":False,"cuda_context_resident":False,
+            "hold_reasons":["05C 仅登记通过实时预检/FIT/环境复核的运行意向；未启动执行引擎、未分配 CUDA/GPU。执行前须由 06A/训练准入与设备租约重新核验。"],
+            "created_at":now,
+        }
+        body_json=canonical(record).decode("utf-8")
+        try:
+            db.execute("INSERT INTO plan_run_intents(project_id,request_key,request_digest,run_id,"
+                       "plan_id,plan_digest,preflight_digest,confirmation_id,state,body_json,created_at) "
+                       "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                       (project_id,request_key,request_digest,run_id,plan_id,plan_digest,
+                        preflight_digest,conf_id,"HOLD",body_json,now))
+        except sqlite3.IntegrityError as exc:
+            raise StateConflict("plan run intent persistence conflict") from exc
+        return _05c_run_intent_view({"body_json":body_json},replayed=False)
+
+
+def _05c_plan_list(service,project_id,*,limit=50,cursor=None):
+    service.store.project(project_id)
+    store=_05c_authority_store(service)
+    if type(limit) is not int or not 1<=limit<=200:
+        raise ValueError("limit must be between 1 and 200")
+    after_rowid=0
+    if cursor is not None:
+        try:
+            after_rowid=int(cursor)
+        except (TypeError,ValueError):
+            raise ValueError("invalid cursor")
+        if after_rowid<0:
+            raise ValueError("invalid cursor")
+    with store._db() as db:
+        rows=db.execute(
+            "SELECT rowid AS rid, plan_digest, plan_id, revision FROM plan_records "
+            "WHERE project_id=? AND rowid<? ORDER BY rowid DESC LIMIT ?",
+            (project_id,after_rowid or (1<<62),limit+1)).fetchall()
+    page=rows[:limit]
+    items=[]
+    for r in page:
+        body=store.get_plan(project_id,r["plan_digest"])
+        items.append({"plan_id":r["plan_id"],"plan_digest":r["plan_digest"],
+                      "revision":r["revision"],
+                      "state":_05c_latest_preflight_state(store,project_id,r["plan_digest"]),
+                      "task_type":body.get("task_type"),"project_id":project_id,
+                      "runnable":False,"training_authorized":False})
+    next_cursor=str(page[-1]["rid"]) if len(rows)>limit and page else None
+    return {"items":items,"next":next_cursor,"project_id":project_id,
+            "runnable":False,"training_authorized":False}
+
+
+def _05c_plan_get(service,project_id,plan_id,*,revision=None):
+    service.store.project(project_id)
+    store=_05c_authority_store(service)
+    with store._db() as db:
+        if revision is not None:
+            row=db.execute("SELECT plan_digest, plan_id, revision FROM plan_records "
+                           "WHERE project_id=? AND plan_id=? AND revision=?",
+                           (project_id,plan_id,revision)).fetchone()
+        else:
+            row=db.execute("SELECT plan_digest, plan_id, revision FROM plan_records "
+                           "WHERE project_id=? AND plan_id=? ORDER BY revision DESC, rowid DESC LIMIT 1",
+                           (project_id,plan_id)).fetchone()
+    if row is None:
+        raise KeyError("plan not found")
+    body=store.get_plan(project_id,row["plan_digest"])
+    body["state"]=_05c_latest_preflight_state(store,project_id,row["plan_digest"])
+    body["runnable"]=False
+    body["training_authorized"]=False
+    body["autostart"]=False
+    return {"project_id":project_id,"plan_id":plan_id,"plan_digest":row["plan_digest"],
+            "plan":body,"preflight":_05c_latest_preflight(store,project_id,row["plan_digest"]),
+            "runnable":False,"training_authorized":False,"autostart":False}
+
+
+def _05c_latest_preflight_state(store,project_id,plan_digest):
+    with store._db() as db:
+        row=db.execute("SELECT state FROM preflight_records WHERE project_id=? AND plan_digest=? "
+                       "ORDER BY rowid DESC LIMIT 1",(project_id,plan_digest)).fetchone()
+    return row["state"] if row is not None else "DRAFT"
+
+
+def _05c_latest_preflight(store,project_id,plan_digest):
+    with store._db() as db:
+        row=db.execute("SELECT preflight_digest FROM preflight_records WHERE project_id=? AND plan_digest=? "
+                       "ORDER BY rowid DESC LIMIT 1",(project_id,plan_digest)).fetchone()
+    return store.get_preflight(project_id,row["preflight_digest"]) if row is not None else None
+
 
 PREFLIGHT_VERSION="r45-plan-preflight-v1"
 PREFLIGHT_SCOPE="STUDIO_PLAN_PREFLIGHT"

@@ -1490,7 +1490,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
           {bRows.length ? (
             <Table<BindingReportViewRow>
               rowKey="key" size="small" pagination={false}
-              columns={bindingCols} dataSource={bRows}
+              columns={bindingCols} dataSource={bRows} scroll={{x:560}}
             />
           ) : <Empty description="尚未运行预检：运行预检后展示各类型绑定状态"/>}
         </div>
@@ -1532,7 +1532,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
                 disabled={locked}
                 onChange={e => setJsonText(e.target.value)}
               />
-              <Space>
+              <Space wrap>
                 <Button size="small" disabled={locked} onClick={() => {
                   const ok = actions.applyOverridesJson(jsonText);
                   setJsonError(ok ? null : "附加覆盖未应用：须为合法有限数值 JSON 对象（原输入已保留）");
@@ -1593,7 +1593,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
       <Card size="small" title="3. 实际参数预览（默认 / 预设 / 覆盖 / 实际与消费路径）">
         <div data-testid="parameter-preview">
           {pRows.length ? (
-            <Table<ParamPreviewViewRow> rowKey="name" size="small" pagination={false} columns={paramCols} dataSource={pRows}/>
+            <Table<ParamPreviewViewRow> rowKey="name" size="small" pagination={false} columns={paramCols} dataSource={pRows} scroll={{x:760}}/>
           ) : <Empty description="预检通过后展示后端消费的实际参数"/>}
         </div>
       </Card>
@@ -1614,7 +1614,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
           )}
           <div data-testid="graph-preview">
             {nRows.length ? (
-              <Table<GraphNodeViewRow> rowKey="id" size="small" pagination={false} columns={nodeCols} dataSource={nRows}/>
+              <Table<GraphNodeViewRow> rowKey="id" size="small" pagination={false} columns={nodeCols} dataSource={nRows} scroll={{x:720}}/>
             ) : <Empty description="实例化图在预检后展示"/>}
           </div>
           <Descriptions size="small" column={2} bordered title="成本与资源预估范围（解析估算，非实测峰值）" data-testid="cost-range">
@@ -1641,7 +1641,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
         <Card size="small" title="5. 相对上一计划版本的变更差异">
           <div data-testid="plan-changes">
             <Table<ChangeEntry>
-              rowKey={(r) => r.field} size="small" pagination={false} columns={changeCols} dataSource={changes}
+              rowKey={(r) => r.field} size="small" pagination={false} columns={changeCols} dataSource={changes} scroll={{x:560}}
             />
           </div>
         </Card>

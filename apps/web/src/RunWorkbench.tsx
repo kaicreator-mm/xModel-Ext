@@ -1,9 +1,11 @@
-import {useEffect,useMemo,useReducer,useRef} from "react";import {Alert,Button,Card,Checkbox,Col,Descriptions,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
+import {useEffect,useMemo,useReducer,useRef,useState} from "react";import {Alert,Button,Card,Checkbox,Col,Descriptions,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
 import {StudioHttpError} from "./api.ts";
 import type {
   PairAssessment,ProjectRun,QualityStatus,RunComparison,RunKind,RunPlanPreflight,
   RunArchiveRecord,ArtifactReloadResult,StudioFieldError,StudioTemplateSummary,ToolClient,
 } from "./api.ts";
+import {PLAN_TASK_TYPES,RunPreflightPanel,createRunPreflightClient} from "./RunPreflight.tsx";
+import type {PlanTaskType,RunPreflightClient} from "./RunPreflight.tsx";
 
 type RecordValue=Record<string,unknown>;
 const isObj=(v:unknown):v is RecordValue=>!!v&&typeof v==="object"&&!Array.isArray(v);
@@ -667,7 +669,7 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
 
       {state.kind==="fixture"?<Space direction="vertical" style={{width:"100%",marginTop:8}} size={4}>
         <Space wrap align="center">
-          <Input aria-label="候选选型 ID" style={{width:440}} placeholder="可选 selection_id（64 位；绑定确认选型后启用双向 DEV）" value={state.selectionId}
+          <Input aria-label="候选选型 ID" style={{width:"100%",maxWidth:440}} placeholder="可选 selection_id（64 位；绑定确认选型后启用双向 DEV）" value={state.selectionId}
             disabled={locked} onChange={e=>actions.editSelectionId(e.target.value)}/>
           <Button disabled={locked} loading={state.busy==="selection"} onClick={()=>void actions.assessSelection(4)}>评估工程候选选型</Button>
           {pairOptions.length>0&&<Select aria-label="选型候选组合" virtual={false} style={{minWidth:240}} value={state.selectedPairKey??undefined}
@@ -861,7 +863,7 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
     <Card title="5. 产物注册/归档导出与新进程重载探针（不替换基座）" data-testid="run-archive-card">
       <Alert type="warning" showIcon message="负结果与未评价结果均可归档为候选资产，但绝不替换基座模型（base_replaced=false，adoption_decision=ARCHIVE_ONLY_NO_BASE_REPLACEMENT）。缺产物或字节损坏将被服务端拒绝。"/>
       <Space wrap className="tool-input" style={{marginTop:8}}>
-        <Input aria-label="归档资产根目录" style={{width:360}} placeholder="服务端授权的资产根目录（weight root）" value={state.archiveRoot} disabled={locked}
+        <Input aria-label="归档资产根目录" style={{width:"100%",maxWidth:360}} placeholder="服务端授权的资产根目录（weight root）" value={state.archiveRoot} disabled={locked}
           onChange={e=>actions.editArchiveRoot(e.target.value)}/>
         <Select aria-label="归档分支" virtual={false} style={{minWidth:200}} value={state.archiveArm} disabled={locked}
           onChange={v=>actions.editArchiveArm(v as "teacher"|"reference")}
@@ -884,7 +886,7 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
         </Space>}/>}
       <Typography.Title level={5} style={{marginTop:16}}>新进程重载探针（复用 ArtifactRegistry.reload_probe，selected_model_qualified=false）</Typography.Title>
       <Space wrap className="tool-input">
-        <Input aria-label="重载资产 ID" style={{width:400}} placeholder="归档后的 asset_id（64 位十六进制）" value={state.reloadAssetId} disabled={locked}
+        <Input aria-label="重载资产 ID" style={{width:"100%",maxWidth:400}} placeholder="归档后的 asset_id（64 位十六进制）" value={state.reloadAssetId} disabled={locked}
           onChange={e=>actions.editReloadAssetId(e.target.value)}/>
         <Input aria-label="重载探针 Prompt" style={{width:240}} value={state.reloadPrompt} disabled={locked}
           onChange={e=>actions.editReloadPrompt(e.target.value)}/>
@@ -902,7 +904,10 @@ export function RunWorkbenchView({state,actions,disabled=false}:{state:RunWorkbe
   </Space>;
 }
 
-export function RunWorkbenchPanel({project,tools,disabled=false}:{project:string;tools:RunWorkbenchTools;disabled?:boolean}){
+export function RunWorkbenchPanel({project,tools,disabled=false,preflightClient,preflightFetcher}:{
+  project:string;tools:RunWorkbenchTools;disabled?:boolean;
+  preflightClient?:RunPreflightClient;preflightFetcher?:typeof fetch;
+}){
   const safeSession=useMemo<Pick<Storage,"getItem"|"setItem">|null>(()=>{
     try{
       if(typeof window!=="undefined"&&window.sessionStorage)return window.sessionStorage;
@@ -934,5 +939,211 @@ export function RunWorkbenchPanel({project,tools,disabled=false}:{project:string
     const timer=setInterval(()=>{void tick();},1200);
     return()=>{stop=true;clearInterval(timer);};
   },[state.runId,state.pollEnabled,state.run?.state,controller]);
-  return <RunWorkbenchView state={state} actions={controller} disabled={disabled}/>;
+  return <>
+    <RunPlanPreflightSection project={project} disabled={disabled} client={preflightClient} fetcher={preflightFetcher}/>
+    <RunWorkbenchView state={state} actions={controller} disabled={disabled}/>
+  </>;
+}
+
+// ---------------------------------------------------------------------------
+// R6 05C official plans-page instantiation & preflight section.
+// Reuses RunPreflight.tsx createRunPreflightClient / RunPreflightPanel directly
+// (no rewritten preflight UI). Host bindings editor supplies real resource refs;
+// applying new bindings remounts the panel so prior preflight/confirmation can
+// never be reused for changed bindings. Seed/rank/taskType edits inside the panel
+// invalidate confirmation via RunPreflight's own reducer/gates.
+// ---------------------------------------------------------------------------
+
+export interface PlanAssetRefOption {
+  value:string;
+  label:string;
+  ref:RecordValue;
+}
+
+export interface PlanAssetCandidateCatalog {
+  objective:RecordValue|null;
+  templates:PlanAssetRefOption[];
+  models:PlanAssetRefOption[];
+  environments:PlanAssetRefOption[];
+}
+
+const hex64Value=(v:unknown):v is string=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
+
+function asFiveRef(raw:unknown,kind:string,projectId:string):RecordValue|null{
+  if(!isObj(raw))return null;
+  const refObj=isObj(raw.ref)?raw.ref:raw;
+  const id=refObj.id??refObj.template_id??refObj.model_id;
+  const revision=refObj.revision;
+  const dg=refObj.digest;
+  const refPid=refObj.project_id??projectId;
+  if(typeof id!=="string"||!id||typeof revision!=="number"||!Number.isInteger(revision)||revision<1)return null;
+  if(!hex64Value(dg)||refPid!==projectId)return null;
+  return {project_id:projectId,kind,id,revision,digest:dg};
+}
+
+export function planAssetRefOptions(raw:unknown,kind:"template"|"model"|"environment",projectId:string):PlanAssetRefOption[]{
+  const list=Array.isArray(raw)?raw:(isObj(raw)&&Array.isArray(raw.items)?raw.items:[]);
+  const out:PlanAssetRefOption[]=[];
+  const seen=new Set<string>();
+  for(const item of list){
+    const ref=asFiveRef(item,kind,projectId);
+    if(!ref)continue;
+    const key=String(ref.digest);
+    if(seen.has(key))continue;
+    seen.add(key);
+    const id=String(ref.id);
+    out.push({value:`${id}@${String(ref.revision)}:${key.slice(0,8)}`,label:`${id} (rev ${String(ref.revision)})`,ref});
+  }
+  return out;
+}
+
+export function objectiveRefFromRecord(raw:unknown,projectId:string):RecordValue|null{
+  return asFiveRef(raw,"objective",projectId);
+}
+
+export function planTaskTypeFromBindings(bindings:RecordValue):PlanTaskType|undefined{
+  const t=bindings.task_type;
+  return typeof t==="string"&&(PLAN_TASK_TYPES as readonly string[]).includes(t)?t as PlanTaskType:undefined;
+}
+
+export interface RunPlanPreflightSectionProps {
+  project:string;
+  disabled?:boolean;
+  client?:RunPreflightClient;
+  fetcher?:typeof fetch;
+}
+
+export function RunPlanPreflightSection({project,disabled=false,client,fetcher}:RunPlanPreflightSectionProps){
+  const resolvedClient=useMemo(
+    ()=>client??createRunPreflightClient(fetcher??fetch),
+    [client,fetcher],
+  );
+  const [appliedBindings,setAppliedBindings]=useState<RecordValue>({});
+  const [appliedTaskType,setAppliedTaskType]=useState<PlanTaskType>("fine_tuning");
+  const [formEpoch,setFormEpoch]=useState(0);
+  const [draftText,setDraftText]=useState("{}");
+  const [draftError,setDraftError]=useState<string|null>(null);
+  const [invalidatedNotice,setInvalidatedNotice]=useState<string|null>(null);
+  const [catalog,setCatalog]=useState<PlanAssetCandidateCatalog|null>(null);
+  const [assetLoading,setAssetLoading]=useState(false);
+  const [assetError,setAssetError]=useState<string|null>(null);
+
+  const readDraftObject=():RecordValue|null=>{
+    let parsed:unknown;
+    try{parsed=JSON.parse(draftText.trim()||"{}");}catch{
+      setDraftError("当前 bindings 草稿不是合法 JSON，请先修正 JSON 语法");
+      return null;
+    }
+    if(!isObj(parsed)){
+      setDraftError("当前 bindings 草稿必须是 JSON 对象");
+      return null;
+    }
+    return parsed;
+  };
+
+  const patchDraft=(key:string,value:unknown)=>{
+    const obj=readDraftObject();
+    if(obj===null)return;
+    const next={...obj,[key]:value};
+    setDraftText(JSON.stringify(next,null,2));
+    setDraftError(null);
+  };
+
+  const loadAssets=async()=>{
+    if(!project.trim()||assetLoading)return;
+    setAssetLoading(true);
+    setAssetError(null);
+    const doFetch=fetcher??fetch;
+    const enc=encodeURIComponent(project);
+    const getJson=async(path:string,allowNotOk=false):Promise<unknown>=>{
+      const res=await doFetch(path,{headers:{Accept:"application/json"}});
+      if(!res.ok){
+        if(allowNotOk)return null;
+        throw Error(`HTTP ${res.status} 读取 ${path} 失败`);
+      }
+      return await res.json();
+    };
+    try{
+      const [objRaw,tplRaw,modelRaw,envRaw]=await Promise.all([
+        getJson(`/api/v1/projects/${enc}/objectives/default`,true),
+        getJson(`/api/v1/projects/${enc}/templates?limit=20`),
+        getJson(`/api/v1/projects/${enc}/models`),
+        getJson(`/api/v1/projects/${enc}/environments?limit=20`),
+      ]);
+      setCatalog({
+        objective:objectiveRefFromRecord(objRaw,project),
+        templates:planAssetRefOptions(tplRaw,"template",project),
+        models:planAssetRefOptions(modelRaw,"model",project),
+        environments:planAssetRefOptions(envRaw,"environment",project),
+      });
+    }catch(err){
+      setAssetError(err instanceof Error?err.message:String(err));
+      setCatalog(null);
+    }finally{
+      setAssetLoading(false);
+    }
+  };
+
+  const applyBindings=()=>{
+    const obj=readDraftObject();
+    if(obj===null)return;
+    const hadPrior=formEpoch>0||Object.keys(appliedBindings).length>0;
+    const tt=planTaskTypeFromBindings(obj)??"fine_tuning";
+    setAppliedBindings({...obj});
+    setAppliedTaskType(tt);
+    setFormEpoch(n=>n+1);
+    setDraftError(null);
+    setInvalidatedNotice(hadPrior
+      ?"宿主 bindings 已变更：旧预检、PlanConfirmation 与运行确认状态已全部作废，请重新运行计划预检并再次显式确认。"
+      :null);
+  };
+
+  return <Space direction="vertical" size="middle" style={{display:"flex",marginBottom:16}} data-testid="plan-05c-section">
+    <Card title="05C 正式计划实例化与预检 · compiler_for_service（plans 页正式入口）" size="small">
+      <Alert type="info" showIcon
+        message="bindings + overrides → PlanRevision + Preflight（CPU 预检，不探测/不驻留 CUDA，不授予训练权限）"
+        description="可从下方读取本项目已登记的真实模板/模型/环境引用填入草稿（只读列表，不触发探针），也可直接编辑 bindings JSON（含 objective、views、admissions、budget 等；acceptance 推荐传 {protocol_digest, role} 引用服务端已存评价协议，避免完整 specification 经浏览器浮点序列化后摘要漂移）。缺真实资产、缺 FIT 准入或快照过期时服务端保持 BLOCKED。预检通过仍须显式勾选确认；05C 提交仅按服务端摘要与 live 复核登记 HOLD 运行意向，不启动 GPU、不自动训练（runnable=false、training_authorized=false、autostart=false）。"/>
+      <div style={{marginTop:8}}>
+        <Space wrap style={{marginBottom:8}}>
+          <Button size="small" loading={assetLoading} disabled={disabled} onClick={()=>void loadAssets()}
+            data-testid="plan-05c-load-assets">读取项目真实资产候选（只读）</Button>
+          {catalog&&<Button size="small" disabled={disabled||!catalog.objective}
+            onClick={()=>{if(catalog.objective)patchDraft("objective",catalog.objective);}}
+            aria-label="05C 填入当前冻结目标引用">填入当前冻结目标引用</Button>}
+          {catalog&&<Tag>已读取候选：模板 {catalog.templates.length} · 模型 {catalog.models.length} · 环境 {catalog.environments.length}{catalog.objective?" · 冻结目标可用":" · 目标未冻结"}</Tag>}
+        </Space>
+        {assetError&&<Alert type="error" showIcon style={{marginBottom:8}} message="读取项目资产候选失败（未伪造任何绑定）" description={assetError} data-testid="plan-05c-asset-error"/>}
+        {catalog&&<Space wrap style={{marginBottom:8}}>
+          <Select aria-label="05C 选择真实模板引用" placeholder="选择真实模板 ref 填入草稿" style={{minWidth:240}} value={undefined}
+            virtual={false} disabled={disabled} options={catalog.templates}
+            onChange={(_v,opt)=>{const o=opt as unknown as PlanAssetRefOption|undefined;if(o?.ref)patchDraft("template",o.ref);}}/>
+          <Select aria-label="05C 选择真实模型引用" placeholder="选择真实模型 ref 填入草稿" style={{minWidth:240}} value={undefined}
+            virtual={false} disabled={disabled} options={catalog.models}
+            onChange={(_v,opt)=>{const o=opt as unknown as PlanAssetRefOption|undefined;if(o?.ref)patchDraft("model",o.ref);}}/>
+          <Select aria-label="05C 选择真实环境引用" placeholder="选择真实环境 ref 填入草稿" style={{minWidth:240}} value={undefined}
+            virtual={false} disabled={disabled} options={catalog.environments}
+            onChange={(_v,opt)=>{const o=opt as unknown as PlanAssetRefOption|undefined;if(o?.ref)patchDraft("environment",o.ref);}}/>
+        </Space>}
+        <Typography.Text strong>05C bindings 草稿 JSON（应用后传入 RunPreflightPanel；改绑定须重新预检确认）</Typography.Text>
+        <Input.TextArea aria-label="05C bindings JSON 草稿" rows={6} value={draftText} disabled={disabled}
+          style={{marginTop:4,fontFamily:"monospace"}} onChange={e=>setDraftText(e.target.value)}/>
+        <Space wrap style={{marginTop:8}}>
+          <Button type="primary" disabled={disabled} onClick={applyBindings}
+            data-testid="plan-05c-apply-bindings">应用绑定到 05C 预检表单</Button>
+          <Typography.Text type="secondary">应用绑定后仍需点击子面板“运行计划预检”；未预检或变更后提交按钮保持禁用。</Typography.Text>
+        </Space>
+        {draftError&&<Alert type="error" showIcon style={{marginTop:8}} message={draftError} data-testid="plan-05c-bindings-error"/>}
+        {invalidatedNotice&&<Alert type="warning" showIcon style={{marginTop:8}} message={invalidatedNotice}
+          data-testid="plan-05c-bindings-invalidated"/>}
+      </div>
+    </Card>
+    <RunPreflightPanel
+      key={`${project}:${formEpoch}`}
+      project={project}
+      taskType={appliedTaskType}
+      bindings={appliedBindings}
+      client={resolvedClient}
+      disabled={disabled}
+    />
+  </Space>;
 }

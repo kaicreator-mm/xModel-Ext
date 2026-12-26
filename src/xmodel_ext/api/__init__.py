@@ -689,6 +689,36 @@ class SixDirectionCompareInput(StrictBody):
     namespace:str=Field(default="engineering_fixture",min_length=1,max_length=64)
 
 
+# R6 05C plan compiler L2 request models (strict extra=forbid; no client plan/preflight/actor authority).
+class PlanPreviewInput(StrictBody):
+    bindings:dict[str,Any]=Field(default_factory=dict)
+    overrides:dict[str,Any]=Field(default_factory=dict)
+    prior_plan_digest:str|None=Field(default=None,min_length=64,max_length=64)
+
+
+class PlanSaveInput(StrictBody):
+    bindings:dict[str,Any]=Field(default_factory=dict)
+    overrides:dict[str,Any]=Field(default_factory=dict)
+    preview_digest:str|None=Field(default=None,min_length=64,max_length=64)
+
+
+class PlanConfirmInput(StrictBody):
+    plan_digest:str=Field(min_length=64,max_length=64)
+    preflight_digest:str=Field(min_length=64,max_length=64)
+    confirmed:bool=Field(default=False,strict=True)
+    overrides:dict[str,Any]|None=None
+    request_key:str|None=Field(default=None,min_length=1,max_length=128)
+
+
+class PlanRunSubmitInput(StrictBody):
+    plan_digest:str=Field(min_length=64,max_length=64)
+    preflight_digest:str=Field(min_length=64,max_length=64)
+    confirmed:bool=Field(default=False,strict=True)
+    request_key:str=Field(min_length=1,max_length=128)
+    confirmation_id:str|None=Field(default=None,min_length=1,max_length=128)
+    confirmation_digest:str|None=Field(default=None,min_length=64,max_length=64)
+
+
 def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localhost","[::1]")):
     app=FastAPI(title="xModel-Ext local API",docs_url=None,redoc_url=None,openapi_url=None)
 
@@ -1217,5 +1247,45 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
             expected_artifact_digest=body.expected_artifact_digest,
             expected_plan_digest=body.expected_plan_digest,
             confirmed=body.confirmed,note=body.note)
+
+    # R6 05C plan compiler routes (L2 /plans surface; legacy /runs routes above unchanged).
+    # Never probes CUDA, never trusts client plan/preflight/confirmation bodies or actor,
+    # never starts training or background supervisor; run intents stay HOLD.
+    from ..workflow.service import PlanCompilerGateError
+
+    @app.exception_handler(PlanCompilerGateError)
+    async def plan_compiler_gate_failed(request,exc):
+        return JSONResponse(exc.body,status_code=exc.status_code)
+
+    @app.post("/api/v1/projects/{project_id}/plans/preview")
+    def plan_compiler_preview(project_id:str,body:PlanPreviewInput):
+        return service.plan_compiler_preview(project_id,body.bindings,body.overrides,
+                                             prior_plan_digest=body.prior_plan_digest)
+
+    @app.post("/api/v1/projects/{project_id}/plans")
+    def plan_compiler_save(project_id:str,body:PlanSaveInput):
+        return service.plan_compiler_save(project_id,body.bindings,body.overrides,
+                                          preview_digest=body.preview_digest)
+
+    @app.get("/api/v1/projects/{project_id}/plans")
+    def plan_compiler_list(project_id:str,limit:int=50,cursor:str|None=None):
+        return service.plan_compiler_list(project_id,limit=limit,cursor=cursor)
+
+    @app.get("/api/v1/projects/{project_id}/plans/{plan_id}")
+    def plan_compiler_get(project_id:str,plan_id:str,revision:int|None=None):
+        return service.plan_compiler_get(project_id,plan_id,revision=revision)
+
+    @app.post("/api/v1/projects/{project_id}/plans/{plan_id}/confirm")
+    def plan_compiler_confirm(project_id:str,plan_id:str,body:PlanConfirmInput):
+        return service.plan_compiler_confirm(project_id,plan_id,plan_digest=body.plan_digest,
+            preflight_digest=body.preflight_digest,confirmed=body.confirmed,
+            overrides=body.overrides,request_key=body.request_key)
+
+    @app.post("/api/v1/projects/{project_id}/plans/{plan_id}/runs",status_code=202)
+    def plan_compiler_run_submit(project_id:str,plan_id:str,body:PlanRunSubmitInput):
+        return service.plan_compiler_run_submit(project_id,plan_id,plan_digest=body.plan_digest,
+            preflight_digest=body.preflight_digest,confirmed=body.confirmed,
+            request_key=body.request_key,confirmation_id=body.confirmation_id,
+            confirmation_digest=body.confirmation_digest)
 
     return app
