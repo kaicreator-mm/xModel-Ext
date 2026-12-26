@@ -20,7 +20,9 @@
 - R41 boundary replay：14/14 PASS。
 - template graph + plan compiler + R41 联合：138/138 PASS。
 - 独立 focused 复审：**PASS**，覆盖独立 J 输入、C50 候选、roundtrip、缺候选防护、预算边界、无 holdout/Test 与无外部训练/CUDA。
+- 精确提交 `d688ac8159fd3edebbe80252f9d66ef092bb4310`（tree `61ae91138e22d90a4a47cbceba1fca3b6cb486ff`）在隔离 detached worktree 的干净全量回归：**1091/1091 PASS**（637.102 秒），未包含当时未提交的 06A 文件。
 - 相关旧 supervisor/recovery 与 template API 回归保持通过。
+- 摘要：fixture `e29305409897bd5136311cc2e372fadc092e33ba8e4e646364f3ec6f652ea8a7`；template `56f9a527e66f0c0b6795bcf81c6d6943f44db71aef6f9814d3a3dffea9668056`；graph `f686b0e28ce984510bbbc512dac2a27715879be3d3bea7a6ae5884de7b7a54c5`；DAG `8658e0d24e9a67ead88ae56a599fa9fdfe61e7b822adc59eae0c68b917057e05`。
 
 ## 边界
 
