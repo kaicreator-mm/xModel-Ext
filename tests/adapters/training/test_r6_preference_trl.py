@@ -167,6 +167,19 @@ class PreferenceSpecAndStatusTests(unittest.TestCase):
         with self.assertRaises(PreferenceTrainError):
             PreferenceTrainSpec(method="cpo", **_spec_kwargs(warmup_steps=4, max_steps=4))
 
+    def test_r6_d2_ceiling_holds_for_direct_pair_compiler_callers(self):
+        # Independent review P3: run_d2_comparison compiles its pair directly, so
+        # the engineering ceiling must be enforced inside the pair compiler and
+        # not only in compile_d2_specs.
+        from xmodel_ext.adapters.training.preference_trl import _compile_d2_pair_specs
+        for over in ({"max_steps": 65}, {"max_steps": 64, "effective_batch_size": 9}):
+            with self.subTest(over=over):
+                with self.assertRaises(PreferenceTrainError) as ctx:
+                    _compile_d2_pair_specs(_spec_kwargs(**over))
+                self.assertEqual(ctx.exception.code, "LONG_TRAINING_BUDGET_REFUSED")
+        sft_spec, cpo_spec = _compile_d2_pair_specs(_spec_kwargs(max_steps=64, effective_batch_size=8))
+        self.assertEqual((sft_spec.max_steps, cpo_spec.max_steps), (64, 64))
+
     def test_r41_preference_steps_alias_is_exact_and_conflict_rejected(self):
         spec = compile_preference_spec("cpo", _spec_kwargs(preference_steps=64, max_steps=64))
         self.assertEqual(spec.max_steps, 64)
@@ -241,6 +254,25 @@ class PreferenceTrlCpuEngineTests(unittest.TestCase):
         kw = dict(model_dir=str(self.base_a), tokenizer=self.tok, allow_cpu_fixture=True)
         kw.update(over)
         return kw
+
+    def test_lora_dropout_truthful_module_consumption(self):
+        # SFT consumes non-zero lora_dropout on real nn.Dropout modules (readback verified).
+        view = _mine_view(_fit_rows(6), target=4)
+        sft_spec = compile_preference_spec("chosen_only_sft", _spec_kwargs(
+            max_steps=1, effective_batch_size=2, per_device_train_batch_size=1,
+            lora_dropout=0.1, warmup_steps=0))
+        sft_res = train_preference(
+            view, sft_spec, output_dir=str(self.root / "sft_dropout_01"),
+            **self._train_kwargs())
+        rec = sft_res.receipt
+        self.assertEqual(rec.lora_dropout, 0.1)
+        self.assertEqual(rec.consumption["native_config"]["lora_dropout_modules"], [0.1])
+        self.assertTrue(rec.consumption["consumption_verified"])
+
+        # CPO pins disable_dropout=True: TRL zeroes modules at init -> lora_dropout>0 refused pre-load.
+        with self.assertRaises(PreferenceTrainError) as cm:
+            compile_preference_spec("cpo", _spec_kwargs(lora_dropout=0.1))
+        self.assertEqual(cm.exception.code, "UNCONSUMED_PARAMETER")
 
     def test_j_warm_start_pins_and_06c_verification(self):
         view = _mine_view(_fit_rows(6), target=4)

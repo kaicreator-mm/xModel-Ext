@@ -33,6 +33,7 @@ import {
   graphNodeRows,
   isPreflightCurrent,
   parameterPreviewRows,
+  parseDispatchOptionsJson,
   parsePlanConfirmation,
   parsePlanPreviewPayload,
   parsePlanRevision,
@@ -745,4 +746,69 @@ test("cross-project or unconfirmed client state never reaches submitRun", async 
   const st = h.getState();
   assert.equal(confirmationMatches(null, st.preflight, null), false);
   h.controller.dispose();
+});
+
+test("parseDispatchOptionsJson: explicit native_hf + native_hf.train accepted, mixing/unknown/gpu_training rejected (pure)", () => {
+  const native = parseDispatchOptionsJson(JSON.stringify({
+    execution_mode: "native_hf", handler_bindings: {"training.j_continue": "native_hf.train"},
+  }));
+  if (!native.ok) throw new Error("expected native_hf parse ok: " + native.error);
+  assert.equal(native.execution_mode, "native_hf");
+  assert.deepEqual(native.handler_bindings, {"training.j_continue": "native_hf.train"});
+
+  // Default omitted execution_mode remains CPU engineering only.
+  const cpuDefault = parseDispatchOptionsJson(JSON.stringify({handler_bindings: {"training.j_continue": "engineering.pass"}}));
+  if (!cpuDefault.ok) throw new Error("expected CPU parse ok: " + cpuDefault.error);
+  assert.equal(cpuDefault.execution_mode, undefined);
+
+  const rejected = [
+    {execution_mode: "gpu_training", handler_bindings: {"training.j_continue": "native_hf.train"}},
+    {execution_mode: "unknown_mode", handler_bindings: {"training.j_continue": "native_hf.train"}},
+    {execution_mode: "native_hf", handler_bindings: {"training.j_continue": "engineering.pass"}},
+    {execution_mode: "native_hf", handler_bindings: {"a": "native_hf.train", "b": "engineering.merge"}},
+    {handler_bindings: {"training.j_continue": "native_hf.train"}},
+    {execution_mode: "cpu_engineering", handler_bindings: {"training.j_continue": "native_hf.train"}},
+    {execution_mode: "native_hf", handler_bindings: {"training.j_continue": "evil.module:fn"}},
+    {execution_mode: "native_hf", handler_bindings: {"training.j_continue": "native_hf.train "}},
+    {execution_mode: "native_hf", handler_bindings: {}},
+    {execution_mode: "native_hf"},
+    {approve_gpu: true},
+    {allow_cpu_fixture: true},
+    {probe: true},
+    {facts: {approve_gpu: true}},
+  ];
+  for (const item of rejected) {
+    const r = parseDispatchOptionsJson(JSON.stringify(item));
+    assert.equal(r.ok, false, `expected rejection: ${JSON.stringify(item).slice(0, 80)}`);
+  }
+});
+
+test("createRunPreflightClient.dispatchRun: native_hf body carries execution_mode & bindings, default omits execution_mode (MOCK fetch)", async () => {
+  const bodies: Dict[] = [];
+  const fakeFetch = (async (_url: unknown, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body)) as Dict);
+    return new Response(JSON.stringify({run_id: "hold-1", state: "QUEUED", replayed: false}), {
+      status: 202, headers: {"Content-Type": "application/json"},
+    });
+  }) as typeof fetch;
+  const client = createRunPreflightClient(fakeFetch);
+  await client.dispatchRun!(PID, "plan-x", "hold-1", {
+    confirmed: true, handler_bindings: {"training.j_continue": "engineering.pass"},
+  });
+  await client.dispatchRun!(PID, "plan-x", "hold-1", {
+    confirmed: true, execution_mode: "native_hf",
+    handler_bindings: {"training.j_continue": "native_hf.train"},
+  });
+  assert.equal(bodies.length, 2);
+  assert.equal("execution_mode" in bodies[0]!, false);
+  assert.deepEqual(bodies[1], {
+    confirmed: true, execution_mode: "native_hf",
+    handler_bindings: {"training.j_continue": "native_hf.train"},
+  });
+
+  await assert.rejects(() => client.dispatchRun!(PID, "plan-x", "hold-1", {
+    confirmed: true, execution_mode: "gpu_training" as never,
+    handler_bindings: {"training.j_continue": "native_hf.train"},
+  }));
+  assert.equal(bodies.length, 2, "rejected execution_mode must produce zero fetch requests");
 });

@@ -40,15 +40,21 @@ Documented 03D DataFactoryConfig slot bridge (P2-4):
 
 Never imports torch, never initializes CUDA or holds a CUDA context, never probes
 environments (subprocesses), never downloads or loads model weights, never reads
-protected row bodies, and never performs filesystem or network I/O of its own.
+protected row bodies, and never performs network I/O of its own. ``compile_plan``
+and `_model_info` perform no filesystem I/O; only the explicitly parameterized
+tokenizer identity bridge helpers read local tokenizer metadata files under an
+explicit caller-supplied ``model_dir``.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
 import copy
 from dataclasses import asdict, is_dataclass, replace as dc_replace
+import hashlib
 import inspect
+import json
 import math
+from pathlib import Path
 import re
 import threading
 import time
@@ -92,6 +98,10 @@ __all__ = [
     "compile_plan", "preview_plan", "confirm_plan", "verify_confirmation",
     "verify_preflight", "verify_run_submission", "compiler_for_service",
     "infer_task_type", "binding_requirements", "BINDING_REQUIREMENTS",
+    "TOKENIZER_CANONICAL_ALGORITHM", "TokenizerIdentityMismatchError",
+    "tokenizer_obj_digest_from_files", "tokenizer_manifest_file_aliases",
+    "tokenizer_identity_bridge", "tokenizer_identity_aliases_for_model",
+    "canonicalize_start_ref_tokenizer_pin",
 ]
 
 _PLAN_ID_RE = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
@@ -1077,6 +1087,7 @@ def _model_info_reset(raw_present):
         "structure_digest": None, "config_digest": None, "manifest_digest": None,
         "content_digest": None, "weight_hashes": set(), "base_digest": None,
         "tokenizer_digest": None, "tokenizer_present": False, "invalid_tokenizer": False,
+        "tokenizer_alias_digests": [],
         "parameter_count": None, "model_id": None, "step": None, "checkpoint_label": None,
         "aliases": [], "path": None,
     }
@@ -1113,6 +1124,386 @@ def _tokenizer_from_files(items):
                for f in sorted(tok, key=lambda x: str(x.get("path")))]
     commitment = digest({"tokenizer_files": logical})
     return commitment, len(tok), True
+
+
+# ---------------------------------------------------------------------------
+# Tokenizer canonical identity + controlled 05C / legacy / 06C bridge.
+#
+# Canonical cross-module value: 06C ``native_hf._tokenizer_obj_digest`` (semantic
+# tokenizer identity: vocab + eos/bos/pad token ids + chat_template), computed via
+# 06C's own digest function over a controlled file-derived view so no torch or
+# transformers import is required. Legacy 05C file commitments and df13_arms
+# ``student_ref.tokenizer_digest`` are NEVER blindly equated: they only become
+# equivalent aliases of the canonical digest when bound to the exact same local
+# tokenizer files (sha256 verified on disk). Pure manifest-only aliases are limited
+# to deterministic functions of the same file_items manifest.
+# ---------------------------------------------------------------------------
+
+TOKENIZER_CANONICAL_ALGORITHM = "06C_TOKENIZER_OBJ_DIGEST_SHA256"
+_TOKENIZER_LEGACY_REF_NAMES = frozenset({
+    "special_tokens_map.json", "added_tokens.json", "vocab.json",
+    "merges.txt", "chat_template.jinja",
+})
+
+
+class TokenizerIdentityMismatchError(ValueError):
+    """Raised when a pinned tokenizer identity fails proven-identity verification."""
+
+    code = "WRONG_START_J"
+
+
+def _sha256_file_bytes(p):
+    h = hashlib.sha256()
+    with p.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _is_legacy_ref_tok_path(rel_path):
+    p = str(rel_path)
+    return p.startswith("tokenizer") or p in _TOKENIZER_LEGACY_REF_NAMES
+
+
+def _is_non_weight_model_file(rel_path, item=None):
+    low = str(rel_path).lower()
+    if isinstance(item, Mapping) and item.get("role") == "weights":
+        return False
+    return not low.endswith((".safetensors", ".bin", ".pt", ".pth", ".gguf", ".ckpt"))
+
+
+def tokenizer_manifest_file_aliases(items):
+    """Pure (no-I/O) file-level aliases derivable from the SAME file_items manifest.
+
+    Returns hex64 digests for 05C ``_tokenizer_from_files`` role commitment and the
+    df13_arms ``student_ref.tokenizer_digest`` file-manifest commitment computed over
+    the exact manifest file subset. Does NOT include 06C semantic object digest.
+    """
+    out = set()
+    if not isinstance(items, (list, tuple)) or not items:
+        return out
+    fc, cnt, present = _tokenizer_from_files(items)
+    if present and cnt > 0 and _is_hex64(fc):
+        out.add(fc)
+    entries = []
+    ok = True
+    for f in items:
+        if not isinstance(f, Mapping):
+            continue
+        p = str(f.get("path") or "")
+        if _is_legacy_ref_tok_path(p):
+            if not _is_hex64(f.get("sha256")) or type(f.get("bytes")) is not int:
+                ok = False
+                break
+            entries.append({"path": p, "bytes": f["bytes"], "sha256": f["sha256"]})
+    if entries and ok:
+        entries.sort(key=lambda x: tuple(x["path"].split("/")))
+        lg = digest(entries)
+        if _is_hex64(lg):
+            out.add(lg)
+    return out
+
+
+def _tokenizer_obj_payload_from_dir(mdir):
+    """Reconstruct 06C `_tokenizer_obj_digest` fields from local tokenizer files only.
+
+    Uses only `tokenizers` + JSON/jinja files (never torch/transformers). Returns None
+    when tokenizer.json is absent or not a parseable tokenizers serialization.
+    """
+    from tokenizers import Tokenizer as _HFTokenizer
+
+    tj = mdir / "tokenizer.json"
+    if not tj.is_file():
+        return None
+    try:
+        tkj = _HFTokenizer.from_file(str(tj))
+        vocab = sorted((str(k), int(v)) for k, v in tkj.get_vocab().items())
+    except Exception:
+        return None
+
+    def _read_cfg(name):
+        p = mdir / name
+        if not p.is_file():
+            return {}
+        obj = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(obj, dict):
+            raise ValueError(f"tokenizer json not object: {name}")
+        return obj
+
+    try:
+        tcfg = _read_cfg("tokenizer_config.json")
+        st = _read_cfg("special_tokens_map.json")
+    except Exception:
+        return None
+
+    # Verified transformers 5.24 load precedence: chat_template.jinja file, then
+    # special_tokens_map.json, then tokenizer_config.json.
+    ct_jp = mdir / "chat_template.jinja"
+    if ct_jp.is_file():
+        try:
+            ct = ct_jp.read_text(encoding="utf-8")
+        except Exception:
+            return None
+    elif st.get("chat_template") is not None:
+        ct = st.get("chat_template")
+    elif tcfg.get("chat_template") is not None:
+        ct = tcfg.get("chat_template")
+    else:
+        ct = None
+    if isinstance(ct, list) and all(isinstance(x, Mapping) and "name" in x and "template" in x for x in ct):
+        ct = {str(x["name"]): x["template"] for x in ct}
+
+    def _token_id(key):
+        val = st.get(key) if st.get(key) is not None else tcfg.get(key)
+        if isinstance(val, Mapping):
+            val = val.get("content")
+        if not isinstance(val, str) or not val:
+            return None
+        tid = tkj.token_to_id(val)
+        if tid is None:
+            unk = st.get("unk_token") if st.get("unk_token") is not None else tcfg.get("unk_token")
+            if isinstance(unk, Mapping):
+                unk = unk.get("content")
+            if isinstance(unk, str) and unk:
+                tid = tkj.token_to_id(unk)
+        return int(tid) if type(tid) is int else None
+
+    return {
+        "vocab": vocab,
+        "eos_token_id": _token_id("eos_token"),
+        "bos_token_id": _token_id("bos_token"),
+        "pad_token_id": _token_id("pad_token"),
+        "chat_template": ct,
+    }
+
+
+class _TokenizerDigestShim:
+    """Controlled adapter exposing the exact attributes `_tokenizer_obj_digest` reads."""
+
+    def __init__(self, payload):
+        self._vocab = {k: v for k, v in payload["vocab"]}
+        self.eos_token_id = payload["eos_token_id"]
+        self.bos_token_id = payload["bos_token_id"]
+        self.pad_token_id = payload["pad_token_id"]
+        self.chat_template = payload["chat_template"]
+
+    def get_vocab(self):
+        return dict(self._vocab)
+
+
+def tokenizer_obj_digest_from_files(model_dir):
+    """Canonical 06C `_tokenizer_obj_digest` computed from local tokenizer files.
+
+    Reuses 06C's `_tokenizer_obj_digest` function directly; returns None if the local
+    tokenizer files cannot produce a complete semantic digest.
+    """
+    from ..adapters.training.native_hf import _tokenizer_obj_digest
+
+    try:
+        mdir = Path(model_dir).expanduser().resolve()
+        if not mdir.is_dir():
+            return None
+        payload = _tokenizer_obj_payload_from_dir(mdir)
+        if payload is None:
+            return None
+        return _tokenizer_obj_digest(_TokenizerDigestShim(payload))
+    except Exception:
+        return None
+
+
+def _disk_tokenizer_digests_and_verify(mdir, file_items):
+    """Hash small tokenizer/manifest files on disk and verify manifest consistency.
+
+    Never hashes weight shard bodies. Returns (fc_dg_disk, legacy_dg_disk, verified_bool).
+    """
+    from ..models.inspector import _import_file_role
+
+    entries_by_path = {}
+    for p in sorted(mdir.rglob("*")):
+        if p.is_symlink() or p.is_dir():
+            continue
+        rel = p.relative_to(mdir).as_posix()
+        entries_by_path[rel] = p
+
+    legacy_entries = []
+    for rel, p in entries_by_path.items():
+        if _is_legacy_ref_tok_path(rel):
+            legacy_entries.append({"path": rel, "bytes": p.stat().st_size, "sha256": _sha256_file_bytes(p)})
+    legacy_dg = digest(legacy_entries) if legacy_entries else None
+
+    role_logical = []
+    for rel in sorted(entries_by_path):
+        if _import_file_role(rel) == "tokenizer":
+            p = entries_by_path[rel]
+            role_logical.append({"path": rel, "sha256": _sha256_file_bytes(p), "bytes": p.stat().st_size})
+    fc_disk = digest({"tokenizer_files": role_logical}) if role_logical else None
+
+    items_ok = True
+    if file_items is not None:
+        if not isinstance(file_items, (list, tuple)) or not file_items:
+            items_ok = False
+        else:
+            for f in file_items:
+                if not isinstance(f, Mapping):
+                    items_ok = False
+                    break
+                rel = str(f.get("path") or "")
+                if not rel or rel.startswith("/") or "\\" in rel or ".." in rel.split("/"):
+                    items_ok = False
+                    break
+                if _is_non_weight_model_file(rel, f):
+                    p = mdir / rel
+                    if not p.is_file() or p.is_symlink():
+                        items_ok = False
+                        break
+                    if not _is_hex64(f.get("sha256")) or _sha256_file_bytes(p) != f["sha256"]:
+                        items_ok = False
+                        break
+            if items_ok:
+                m_entries = []
+                for f in file_items:
+                    rel = str(f.get("path"))
+                    if _is_legacy_ref_tok_path(rel):
+                        m_entries.append({"path": rel, "bytes": f.get("bytes"), "sha256": f.get("sha256")})
+                m_entries.sort(key=lambda x: tuple(x["path"].split("/")))
+                legacy_entries_sorted = sorted(legacy_entries, key=lambda x: tuple(x["path"].split("/")))
+                if m_entries != legacy_entries_sorted:
+                    items_ok = False
+    return fc_disk, legacy_dg, bool(items_ok and role_logical)
+
+
+def tokenizer_identity_bridge(*, model_dir=None, file_items=None, tokenizer=None):
+    """Prove which tokenizer digests denote the same tokenizer.
+
+    - ``canonical_tokenizer_digest``: 06C semantic object digest (from verified local
+      files and/or supplied live ``tokenizer`` object).
+    - ``equivalent_tokenizer_digests``: canonical digest plus 05C file commitment and
+      legacy ``student_ref`` file digest ONLY when local file bytes are verified.
+      When local files are unverified/unavailable, no file commitment is aliased.
+    """
+    from ..adapters.training.native_hf import _tokenizer_obj_digest
+
+    mdir = None
+    if model_dir is not None and isinstance(model_dir, (str, Path)):
+        try:
+            cand = Path(model_dir).expanduser().resolve()
+            if cand.is_dir():
+                mdir = cand
+        except Exception:
+            mdir = None
+
+    obj_from_tok = None
+    if tokenizer is not None:
+        try:
+            obj_from_tok = _tokenizer_obj_digest(tokenizer)
+        except Exception:
+            obj_from_tok = None
+    obj_from_disk = tokenizer_obj_digest_from_files(mdir) if mdir is not None else None
+
+    tokenizer_matches_files = True
+    if obj_from_tok is not None and obj_from_disk is not None:
+        tokenizer_matches_files = (obj_from_tok == obj_from_disk)
+
+    canonical = obj_from_tok if obj_from_tok is not None else obj_from_disk
+    verified_local = False
+    fc_disk = legacy_disk = None
+    if mdir is not None:
+        try:
+            fc_disk, legacy_disk, items_ok = _disk_tokenizer_digests_and_verify(mdir, file_items)
+            verified_local = bool(items_ok and (legacy_disk is not None or fc_disk is not None))
+        except Exception:
+            verified_local = False
+        if obj_from_tok is not None and obj_from_disk is None and file_items is None:
+            # Live tokenizer supplied alongside a non-standard local dir with no manifest:
+            # never silently cross-alias unverified file digests to the live object.
+            verified_local = False
+        if not tokenizer_matches_files:
+            verified_local = False
+
+    equiv = set()
+    if _is_hex64(canonical):
+        equiv.add(canonical)
+    fc_out = None
+    legacy_out = legacy_disk if verified_local else None
+    if verified_local:
+        if file_items is not None:
+            fc_out, cnt, present = _tokenizer_from_files(file_items)
+            if present and cnt > 0 and _is_hex64(fc_out):
+                equiv.add(fc_out)
+        if fc_disk is not None and _is_hex64(fc_disk):
+            equiv.add(fc_disk)
+        if legacy_disk is not None and _is_hex64(legacy_disk):
+            equiv.add(legacy_disk)
+    elif fc_disk is not None and obj_from_tok is None:
+        fc_out = fc_disk
+
+    return {
+        "algorithm": TOKENIZER_CANONICAL_ALGORITHM,
+        "canonical_tokenizer_digest": canonical if _is_hex64(canonical) else None,
+        "file_commitment_digest": fc_out if _is_hex64(fc_out) else None,
+        "legacy_student_ref_digest": legacy_out if _is_hex64(legacy_out) else None,
+        "equivalent_tokenizer_digests": sorted(equiv),
+        "verified_local_files": bool(verified_local),
+        "tokenizer_object_matches_files": bool(tokenizer_matches_files),
+        "model_dir": str(mdir) if mdir is not None else None,
+    }
+
+
+def tokenizer_identity_aliases_for_model(*, model_dir=None, file_items=None, tokenizer=None):
+    """Set of proven equivalent tokenizer digests for the explicit local evidence."""
+    return set(tokenizer_identity_bridge(
+        model_dir=model_dir, file_items=file_items, tokenizer=tokenizer)["equivalent_tokenizer_digests"])
+
+
+def canonicalize_start_ref_tokenizer_pin(sr_raw, *, model_dir=None, tokenizer=None,
+                                        file_items=None, project_id=None):
+    """Verify a StartRef tokenizer pin and bridge it to canonical 06C object digest.
+
+    Never mutates immutable input records; returns ``(new_sr_dict, bridge_info)``.
+    Raises TokenizerIdentityMismatchError (code WRONG_START_J) if the pin is not a
+    proven identity of the target tokenizer (or live tokenizer != local files).
+    """
+    if isinstance(sr_raw, StartRef):
+        sr_dict = sr_raw.to_dict()
+    elif isinstance(sr_raw, str):
+        sr_dict = StartRef.parse(sr_raw, project_id=project_id).to_dict()
+    elif isinstance(sr_raw, Mapping):
+        sr_dict = StartRef.from_dict(dict(sr_raw), project_id=project_id or sr_raw.get("project_id")).to_dict()
+    else:
+        raise TokenizerIdentityMismatchError("start_ref must be a StartRef, mapping or canonical string")
+
+    from ..adapters.training.native_hf import _tokenizer_obj_digest
+    if model_dir is not None and tokenizer is not None:
+        obj_live = _tokenizer_obj_digest(tokenizer)
+        obj_disk = tokenizer_obj_digest_from_files(model_dir)
+        if obj_disk is not None and obj_live != obj_disk:
+            raise TokenizerIdentityMismatchError(
+                "WRONG_START_J: live tokenizer object digest disagrees with local model tokenizer files")
+
+    bridge = tokenizer_identity_bridge(
+        model_dir=model_dir, file_items=file_items, tokenizer=tokenizer)
+    pin = sr_dict.get("tokenizer_digest")
+    aliases = set(bridge["equivalent_tokenizer_digests"])
+
+    if model_dir is None and pin is not None and file_items is not None:
+        manifest_aliases = tokenizer_manifest_file_aliases(file_items)
+        if pin in manifest_aliases:
+            info = dict(bridge, bridged_from_tokenizer_digest=pin, mode="manifest_file_aliases_only")
+            return sr_dict, info
+
+    if pin is not None:
+        if pin not in aliases:
+            raise TokenizerIdentityMismatchError(
+                "WRONG_START_J: start_ref tokenizer_digest is not a verified identity of the bound tokenizer")
+        canon = bridge.get("canonical_tokenizer_digest")
+        if _is_hex64(canon) and sr_dict.get("tokenizer_digest") != canon:
+            sr_dict["tokenizer_digest"] = canon
+            # StartRef is content-addressed: drop old digest and re-derive via contract.
+            sr_dict.pop("digest", None)
+            sr_dict = StartRef.from_dict(sr_dict, project_id=sr_dict.get("project_id")).to_dict()
+
+    info = dict(bridge, bridged_from_tokenizer_digest=pin, mode="canonical_object_bridge")
+    return sr_dict, info
 
 
 def _has_real_structure_dims(summary):
@@ -1314,6 +1705,9 @@ def _model_info(raw, project_id, field, bag, *, loader=None, catalog_models=(), 
         tokenizer_digest = tok_from_files
     tokenizer_present = bool(_is_hex64(tokenizer_digest) and (tok_present or explicit_td is not None))
 
+    manifest_tok_aliases = sorted(
+        set(tokenizer_manifest_file_aliases(file_items)) |
+        ({tokenizer_digest} if _is_hex64(tokenizer_digest) else set()))
     structure_summary = None
     if isinstance(d.get("structure"), Mapping) and not is_detail:
         s_in = dict(d["structure"])
@@ -1360,6 +1754,7 @@ def _model_info(raw, project_id, field, bag, *, loader=None, catalog_models=(), 
         "base_digest": d.get("base_digest") if _is_hex64(d.get("base_digest")) else None,
         "tokenizer_digest": tokenizer_digest, "tokenizer_present": tokenizer_present,
         "invalid_tokenizer": invalid_tokenizer, "parameter_count": parameter_count,
+        "tokenizer_alias_digests": manifest_tok_aliases,
         "model_id": model_id, "step": step, "checkpoint_label": checkpoint_label,
         "aliases": aliases, "path": path,
     })
@@ -1987,9 +2382,14 @@ def _compare_start_to_model(sr, model_info, base_model_info, tok_digest, adapter
 
     if sr.tokenizer_digest is not None:
         eff_td = tok_digest or (model_info.get("tokenizer_digest") if model_info else None)
-        if not _is_hex64(eff_td):
+        known_tok = {x for x in ((model_info or {}).get("tokenizer_alias_digests") or ()) if _is_hex64(x)}
+        if _is_hex64(eff_td):
+            known_tok.add(eff_td)
+        if _is_hex64(sr.tokenizer_digest) and sr.tokenizer_digest in known_tok:
+            pass
+        elif not known_tok and not _is_hex64(eff_td):
             unver_reasons.append("start_ref pins tokenizer_digest but no hex64 tokenizer digest bound")
-        elif eff_td != sr.tokenizer_digest:
+        else:
             wrong_reasons.append("start_ref tokenizer_digest differs from bound tokenizer digest")
 
     if sr.adapter is not None:

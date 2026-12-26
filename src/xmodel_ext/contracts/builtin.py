@@ -2,7 +2,22 @@ from dataclasses import replace
 
 from .legacy import digest, loads
 from .recipe import RecipeDefinition
-from .template_graph import template_from_r41
+
+
+def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
+                      protocol=None, parent=None, budget_mode=None):
+    """Enriched R41 template mapping (frozen topology + full params/J/snapshots metadata).
+
+    Delegates to ``workflow.r41_preference.template_from_r41`` lazily to avoid module
+    cycles while keeping installed-package callers independent of repository docs/.
+    """
+    from ..workflow.r41_preference import template_from_r41 as _enriched_template_from_r41
+    kw = {}
+    if budget_mode is not None:
+        kw["budget_mode"] = budget_mode
+    return _enriched_template_from_r41(
+        r41, project_id=project_id, title=title, method_ref=method_ref,
+        protocol=protocol, parent=parent, **kw)
 
 # Exact frozen design witness; validated contracts are not execution admission.
 BUILTIN_TEACHER_LORA_JSON = "{\n  \"schema_version\": 1,\n  \"recipe_id\": \"teacher-assisted-lora\",\n  \"revision\": \"1.1.0\",\n  \"status\": \"DESIGN_EXAMPLE_NOT_EXECUTABLE\",\n  \"title\": \"教师辅助领域 LoRA 特化\",\n  \"objective\": \"domain_specialization\",\n  \"method_refs\": [\n    \"R01\",\n    \"R02\"\n  ],\n  \"inputs\": {\n    \"teacher\": {\n      \"type\": \"ModelRef\",\n      \"role\": \"teacher\"\n    },\n    \"student\": {\n      \"type\": \"ModelRef\",\n      \"role\": \"student\"\n    },\n    \"fit\": {\n      \"type\": \"DatasetManifest\",\n      \"role\": \"FIT\",\n      \"view\": \"FIT_SOURCE_MANIFEST\"\n    },\n    \"dev\": {\n      \"type\": \"DatasetManifest\",\n      \"role\": \"DEV_SELECTION\",\n      \"view\": \"DEV_SELECTION_EVAL_ONLY\"\n    },\n    \"evaluation_protocol\": {\n      \"type\": \"EvaluationProtocol\"\n    },\n    \"selection\": {\n      \"type\": \"SelectionReceipt\"\n    }\n  },\n  \"parameters\": {\n    \"rank\": {\n      \"type\": \"integer\",\n      \"default\": 8,\n      \"minimum\": 1,\n      \"maximum\": 64\n    },\n    \"learning_rate\": {\n      \"type\": \"number\",\n      \"default\": 0.0001,\n      \"exclusiveMinimum\": 0\n    },\n    \"max_steps\": {\n      \"type\": \"integer\",\n      \"minimum\": 1,\n      \"required\": true\n    },\n    \"max_new_tokens\": {\n      \"type\": \"integer\",\n      \"minimum\": 1,\n      \"required\": true\n    }\n  },\n  \"stages\": [\n    {\n      \"id\": \"baseline\",\n      \"capability\": \"evaluation.generate_score\",\n      \"tool_group\": \"METRIC\",\n      \"inputs\": {\n        \"model\": \"input.student\",\n        \"data\": \"input.dev\",\n        \"protocol\": \"input.evaluation_protocol\"\n      },\n      \"outputs\": {\n        \"report\": \"EvaluationReport\"\n      },\n      \"parameters\": {\n        \"max_new_tokens\": \"param.max_new_tokens\"\n      }\n    },\n    {\n      \"id\": \"teacher_baseline\",\n      \"capability\": \"evaluation.generate_score\",\n      \"tool_group\": \"METRIC\",\n      \"inputs\": {\n        \"model\": \"input.teacher\",\n        \"data\": \"input.dev\",\n        \"protocol\": \"input.evaluation_protocol\"\n      },\n      \"outputs\": {\n        \"report\": \"EvaluationReport\"\n      },\n      \"parameters\": {\n        \"max_new_tokens\": \"param.max_new_tokens\"\n      }\n    },\n    {\n      \"id\": \"teacher_qualify\",\n      \"capability\": \"evaluation.teacher_qualification\",\n      \"tool_group\": \"METRIC\",\n      \"inputs\": {\n        \"teacher\": \"stage.teacher_baseline.report\",\n        \"baseline\": \"stage.baseline.report\",\n        \"protocol\": \"input.evaluation_protocol\",\n        \"selection\": \"input.selection\"\n      },\n      \"outputs\": {\n        \"qualification\": \"TeacherQualificationReceipt\"\n      }\n    },\n    {\n      \"id\": \"generate\",\n      \"capability\": \"generation.teacher_response\",\n      \"tool_group\": \"GEN\",\n      \"inputs\": {\n        \"teacher\": \"input.teacher\",\n        \"fit\": \"input.fit\",\n        \"qualification\": \"stage.teacher_qualify.qualification\"\n      },\n      \"outputs\": {\n        \"raw\": \"GeneratedDataset\"\n      },\n      \"parameters\": {\n        \"max_new_tokens\": \"param.max_new_tokens\"\n      },\n      \"input_view\": {\n        \"fit\": \"FIT_PROMPTS_ONLY\"\n      }\n    },\n    {\n      \"id\": \"match\",\n      \"capability\": \"data.match_supervision\",\n      \"tool_group\": \"DATA\",\n      \"inputs\": {\n        \"raw\": \"stage.generate.raw\",\n        \"fit\": \"input.fit\",\n        \"protocol\": \"input.evaluation_protocol\"\n      },\n      \"outputs\": {\n        \"reference\": \"DatasetManifest\",\n        \"teacher\": \"DatasetManifest\",\n        \"budget\": \"MatchedBudgetPlan\"\n      }\n    },\n    {\n      \"id\": \"reference_sft\",\n      \"capability\": \"training.lora_sft\",\n      \"tool_group\": \"SFT\",\n      \"inputs\": {\n        \"student\": \"input.student\",\n        \"data\": \"stage.match.reference\",\n        \"budget\": \"stage.match.budget\"\n      },\n      \"outputs\": {\n        \"model\": \"ModelArtifact\",\n        \"receipt\": \"TrainingReceipt\"\n      },\n      \"parameters\": {\n        \"rank\": \"param.rank\",\n        \"learning_rate\": \"param.learning_rate\",\n        \"max_steps\": \"param.max_steps\"\n      }\n    },\n    {\n      \"id\": \"teacher_sft\",\n      \"capability\": \"training.lora_sft\",\n      \"tool_group\": \"SFT\",\n      \"inputs\": {\n        \"student\": \"input.student\",\n        \"data\": \"stage.match.teacher\",\n        \"budget\": \"stage.match.budget\"\n      },\n      \"outputs\": {\n        \"model\": \"ModelArtifact\",\n        \"receipt\": \"TrainingReceipt\"\n      },\n      \"parameters\": {\n        \"rank\": \"param.rank\",\n        \"learning_rate\": \"param.learning_rate\",\n        \"max_steps\": \"param.max_steps\"\n      }\n    },\n    {\n      \"id\": \"score_reference\",\n      \"capability\": \"evaluation.generate_score\",\n      \"tool_group\": \"METRIC\",\n      \"inputs\": {\n        \"model\": \"stage.reference_sft.model\",\n        \"data\": \"input.dev\",\n        \"protocol\": \"input.evaluation_protocol\"\n      },\n      \"outputs\": {\n        \"report\": \"EvaluationReport\"\n      },\n      \"parameters\": {\n        \"max_new_tokens\": \"param.max_new_tokens\"\n      }\n    },\n    {\n      \"id\": \"score_teacher\",\n      \"capability\": \"evaluation.generate_score\",\n      \"tool_group\": \"METRIC\",\n      \"inputs\": {\n        \"model\": \"stage.teacher_sft.model\",\n        \"data\": \"input.dev\",\n        \"protocol\": \"input.evaluation_protocol\"\n      },\n      \"outputs\": {\n        \"report\": \"EvaluationReport\"\n      },\n      \"parameters\": {\n        \"max_new_tokens\": \"param.max_new_tokens\"\n      }\n    },\n    {\n      \"id\": \"compare\",\n      \"capability\": \"evaluation.compare\",\n      \"tool_group\": \"METRIC\",\n      \"inputs\": {\n        \"base\": \"stage.baseline.report\",\n        \"teacher\": \"stage.teacher_baseline.report\",\n        \"reference\": \"stage.score_reference.report\",\n        \"candidate\": \"stage.score_teacher.report\",\n        \"reference_training\": \"stage.reference_sft.receipt\",\n        \"candidate_training\": \"stage.teacher_sft.receipt\",\n        \"budget\": \"stage.match.budget\"\n      },\n      \"outputs\": {\n        \"report\": \"ComparisonReport\"\n      }\n    },\n    {\n      \"id\": \"export\",\n      \"capability\": \"model.export_reload\",\n      \"tool_group\": \"SFT\",\n      \"inputs\": {\n        \"model\": \"stage.teacher_sft.model\",\n        \"comparison\": \"stage.compare.report\"\n      },\n      \"outputs\": {\n        \"artifact\": \"ModelArtifact\",\n        \"receipt\": \"ExportReceipt\"\n      }\n    }\n  ],\n  \"execution\": {\n    \"gpu_policy\": \"serial_resource_admission\",\n    \"acquisition_policy\": \"NEVER\",\n    \"on_error\": \"stop_affected_dependents\",\n    \"approval\": \"explicit_run\",\n    \"resume\": \"verified_stage_or_native_checkpoint\"\n  },\n  \"notes\": [\n    \"Design only, capability IDs/port schemas proposed. Qualification receipt and FIT prompt view are enforced at runtime, not caller-supplied claims. Model evaluation accepts ModelRef or ModelArtifact.\",\n    \"Matched FIT source groups and budgets before either arm; teacher qualification gates generation. Final independent EVAL/RETENTION outside DEV recipe.\",\n    \"Export research candidate, not release or adoption.\"\n  ]\n}\n"
@@ -26,23 +41,33 @@ def builtin_r41_fixture():
     return loads(BUILTIN_R41_JSON)
 
 
-def builtin_r41_template(project_id="default", *, title=None, method_ref=None, protocol=None, parent=None):
+def builtin_r41_template(project_id="default", *, title=None, method_ref=None, protocol=None, parent=None,
+                         budget_mode="engineering_preview"):
     """Build the non-admitted R41 TemplateRevision from the builtin canonical fixture.
 
-    Slots, nodes, parameters, conditions, execution policy and status come verbatim
-    from ``template_from_r41``. Metadata carries ``base`` (J@3200) and ``adapter``
-    declarations consumed natively by 05C expected-start/adapter verification, plus
-    digest-pinned paused-LR2 (no auto-resume), sampling-pool, FIT-only error-sample
-    (D1/D2) and Q4 merge/regression declarations from frozen r41.json and L2 R41.1.
+    Frozen topology (12 nodes, slots, depends_on, C50/C_select and D2/E1 joins,
+    conditions and execution policy) and status come verbatim from R41. Parameters
+    and node mappings add full R41/D2 hyperparameter refs, snapshots/adapter
+    non-training declarations and J@3200/settings metadata via enriched
+    ``template_from_r41``. Default official path uses small engineering C budget
+    (max_steps=4, warmup_steps=1) and never auto-executes; ``budget_mode=
+    'frozen_research_preview'`` explicitly previews the 800-step research budget
+    with autostart/runnable/training_authorized still False.
     """
     fixture = builtin_r41_fixture()
     base = template_from_r41(
         fixture, project_id=project_id, title=title,
         method_ref=method_ref, protocol=protocol, parent=parent,
+        budget_mode=budget_mode,
     )
     settings = fixture["settings"]
     steps = settings["steps"]
     per_step = settings["per_direction_per_step"]
+    d2_base_node = next(n for n in base.nodes if n["id"] == "D2")
+    d2_param_refs = {
+        k: v[6:] for k, v in d2_base_node["parameters"].items()
+        if isinstance(v, str) and v.startswith("param.")
+    }
     metadata = {
         **base.metadata,
         "fixture_digest": digest(fixture),
@@ -119,9 +144,10 @@ def builtin_r41_template(project_id="default", *, title=None, method_ref=None, p
                 "effective_batch_size": 8,
                 "steps": 64,
                 "model_input": "input.base",
-                "parameter_refs": {
-                    "effective_batch_size": "d2_effective_batch_size",
-                    "preference_steps": "d2_preference_steps",
+                "parameter_refs": d2_param_refs,
+                "additional_parameter_refs": {
+                    k: v for k, v in d2_param_refs.items()
+                    if k not in ("effective_batch_size", "preference_steps")
                 },
             },
         },
@@ -137,5 +163,8 @@ def builtin_r41_template(project_id="default", *, title=None, method_ref=None, p
             "is_ac09_product_support": False,
             "adoption_policy": "HUMAN_DECISION_ONLY",
         },
+    }
+    metadata["non_training_parameters"] = {
+        "snapshots": list(settings["snapshots"]), "adapter": settings["adapter"],
     }
     return replace(base, metadata=metadata)

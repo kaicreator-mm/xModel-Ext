@@ -59,6 +59,16 @@ class ApplicationService:
         self.store=StateStore(root/"workspace.sqlite3")
         from .environments import EnvironmentManager, PersistentEnvironmentRegistry
         self.environments=EnvironmentManager(PersistentEnvironmentRegistry(self.store))
+        # Server-owned native handler configuration and read-only probe injection point.
+        # NEVER populated from HTTP bodies, plan facts or handler_bindings strings.
+        # Default None/empty -> native CUDA handlers fail closed before probe/job/Popen.
+        # native_handler_options: JSON-static per-handler options (digest-bound into
+        # submission.json; secret-like keys are refused). native_handler_callables:
+        # per-handler Python callables (probes, credential providers, reviewers,
+        # loaders) that exist in process memory only and are never serialized.
+        self.native_handler_options={}
+        self.native_handler_callables={}
+        self.queue_idle_probe=None
 
     def asset(self,path):
         require(isinstance(path,str) and bool(path.strip()),"local path required")
@@ -1947,6 +1957,35 @@ class ApplicationService:
             execution_mode=execution_mode,background=background,facts=facts,
             handler_bindings=handler_bindings,credential=credential)
 
+    def native_dag_handlers(self,*,native_bindings=None,launch_fn=None):
+        """Build server-registered native handler callables bound to this service.
+
+        ``native_bindings`` is server-owned per-handler static configuration (never
+        taken from HTTP handler_bindings strings). ``launch_fn`` is an optional
+        server-side launch seam; callables are never accepted from request JSON.
+        """
+        return _build_native_dag_handlers_for_service(
+            self,native_bindings=native_bindings,launch_fn=launch_fn,store=self.store)
+
+    def native_handler_registry_view(self):
+        return {
+            "native_handlers":registered_native_dag_handler_names(),
+            "execution_modes":sorted(_DAG_EXECUTION_MODES),
+            "builtin_native_handlers":sorted(_BUILTIN_NATIVE_HANDLER_NAMES),
+            "server_configuration_required":sorted(_NATIVE_SERVER_CONFIGURATION_KEYS),
+            "in_process_configurators":len(_NATIVE_SERVICE_CONFIGURATORS),
+            "worker_bootstrap_env":_NATIVE_WORKER_CONFIG_ENV,
+            "training_authorized":False,"autostart":False,
+        }
+
+    def configure_native_handlers(self):
+        """Apply in-process server configurators to this service (server bootstrap only).
+
+        Never called from HTTP. Worker subprocesses apply the same configurators plus
+        the server-process-owned bootstrap module when they build their own service.
+        """
+        return _apply_native_service_configurators(self)
+
     def plan_dag_list(self,project_id,*,plan_id=None,plan_digest=None,limit=50,cursor=None):
         return _06a_plan_dag_list(self,project_id,plan_id=plan_id,plan_digest=plan_digest,
                                   limit=limit,cursor=cursor)
@@ -2550,7 +2589,7 @@ def _05c_latest_preflight(store,project_id,plan_digest):
 _DAG_WORKER_KIND="plan_dag"
 _DAG_SCOPE="R6_06A_PLAN_DAG"
 _DAG_ADAPTER="r6-06a-dag-engine-v1"
-_DAG_EXECUTION_MODES=frozenset({"cpu_engineering"})
+_DAG_EXECUTION_MODES=frozenset({"cpu_engineering","native_hf"})
 _DAG_FAULT_KEYS=frozenset({"kill_task","kill_after_task","kill_before_commit","half_write_task",
                            "exit_zero_without_terminal"})
 _REDACT_SUBSTRINGS=("password","secret","private_key","passphrase","api_key","credential","hmac","token")
@@ -2582,26 +2621,533 @@ def _redact_dag_detail(value,depth=0):
     return value
 
 
-def _06a_run_spec(project_id,plan_digest,graph_digest):
+# ---------------------------------------------------------------------------
+# Controlled server-side native DAG handler registry (R6 native + future D1/D2).
+#
+# Only server Python code calls register_native_dag_handler (callable factories).
+# HTTP/browser callers may ONLY reference registered string names via
+# handler_bindings under execution_mode="native_hf". Arbitrary strings, module
+# paths, "module:fn" strings, import paths and callables in JSON are rejected.
+# CPU engineering mode (execution_mode="cpu_engineering") never exposes native
+# handlers and default_cpu_engineering_handlers() stays unchanged.
+# ---------------------------------------------------------------------------
+
+import re as _native_re
+import threading as _native_threading
+
+_NATIVE_HANDLER_NAME_RE=_native_re.compile(r"^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63})+$")
+_BUILTIN_NATIVE_HANDLER_NAMES=frozenset({"native_hf.train"})
+# Privileged inputs that may only arrive through server-owned configuration.
+_NATIVE_SERVER_CONFIGURATION_KEYS=(
+    "approve_gpu","allow_cpu_fixture","queue_idle_probe","queue_idle_receipt","queue_id",
+    "fit_credentials","fit_credential_provider","fit_rows","model_dir","adapter_dir",
+    "effective_config","start_ref","reviewer","student_model_loader","registry",
+    "preference_view_loader","base_loader","live_admission_fn","gpu_admission",
+)
+# Node parameters accepted when compiling an R41 EffectiveConfig for native_hf.train
+# (fixture setting names plus their plan-parameter aliases); anything else is refused.
+_NATIVE_R41_NODE_PARAM_KEYS=frozenset({
+    "rank","alpha","learning_rate","peak_lr","max_steps","steps","warmup_steps",
+    "lr_scheduler_type","decay","max_grad_norm","clip","dropout","weight_decay","max_length",
+    "seed","end_lr","loss_weights","per_direction_per_step","projections","dtype","adapter",
+    "snapshots",
+})
+_NATIVE_DAG_HANDLER_FACTORIES={}
+_NATIVE_DAG_HANDLER_LOCK=_native_threading.RLock()
+
+_HYMT_PASSTHRU_BINDING_KEYS=frozenset({
+    "adapter_dir","resume_from","zero_update","adapter_mode","expected_base_digest",
+    "device_uuid","job_id","owner","capability_snapshot","snapshot_steps",
+    "snapshot_every","stop_after_steps","max_repeats_per_row","stratum_key",
+    "namespace","queue_id","queue_probe_max_age_seconds",
+})
+
+
+class NativeHandlerGateError(ValueError):
+    """Fail-closed native handler pre-gate rejection (no job dir / probe / Popen)."""
+
+    def __init__(self,code,message):
+        self.code=str(code)
+        super().__init__(f"{self.code}: {message}")
+
+
+def _valid_native_handler_name(name):
+    return (isinstance(name,str) and len(name)<=160 and bool(_NATIVE_HANDLER_NAME_RE.fullmatch(name))
+            and not name.startswith("engineering."))
+
+
+def register_native_dag_handler(name,factory,*,replace=False):
+    """Register a server-owned native DAG handler factory (controlled seam for D1/D2).
+
+    ``factory(service, bindings, *, store=None, launch_fn=None) -> handler(ctx)->dict``.
+    Never accepts string module paths or import specs; ``engineering.*`` names are
+    reserved for CPU engineering and can never be registered here.
+    """
+    if not _valid_native_handler_name(name):
+        raise ValueError("invalid native handler name (expected safe dotted name, not engineering.*)")
+    if isinstance(factory,str) or not callable(factory):
+        raise ValueError("native handler factory must be a server callable, never a string path")
+    if type(replace) is not bool:
+        raise ValueError("replace must be bool")
+    with _NATIVE_DAG_HANDLER_LOCK:
+        if name in _NATIVE_DAG_HANDLER_FACTORIES and not replace:
+            raise ValueError("native handler already registered: "+name)
+        _NATIVE_DAG_HANDLER_FACTORIES[name]=factory
+    return name
+
+
+def unregister_native_dag_handler(name):
+    """Remove a dynamically registered native handler (built-ins are protected)."""
+    if name in _BUILTIN_NATIVE_HANDLER_NAMES:
+        raise ValueError("cannot unregister builtin native handler: "+str(name))
+    with _NATIVE_DAG_HANDLER_LOCK:
+        if name not in _NATIVE_DAG_HANDLER_FACTORIES:
+            return False
+        _NATIVE_DAG_HANDLER_FACTORIES.pop(name,None)
+        return True
+
+
+def registered_native_dag_handler_names():
+    with _NATIVE_DAG_HANDLER_LOCK:
+        return sorted(_NATIVE_DAG_HANDLER_FACTORIES)
+
+
+def _native_dag_handler_factory(name):
+    with _NATIVE_DAG_HANDLER_LOCK:
+        fac=_NATIVE_DAG_HANDLER_FACTORIES.get(name)
+    if fac is None:
+        raise ValueError("native handler is not registered: "+str(name))
+    return fac
+
+
+def _make_native_hf_train_handler(service,bindings,*,store=None,launch_fn=None):
+    """Server-owned native_hf.train DAG handler wrapping hymt.make_dag_handler.
+
+    Reuses 06C training/admission logic and 06C subprocess launcher without copying
+    training code. All privileged flags/credentials/probe come from server-owned
+    ``bindings`` (b) or ``service`` attributes, NEVER from task parameters/inputs.
+    Pre-gates run BEFORE hymt's handler body so missing gates create zero native
+    directories, zero job.json files, and never spawn a worker process.
+    """
+    b=dict(bindings or {})
+    if service is None:
+        raise ValueError("native_hf.train handler requires server ApplicationService")
+
+    def _ctx_get(ctx,name,default=None):
+        if isinstance(ctx,dict):
+            return ctx.get(name,default)
+        return getattr(ctx,name,default)
+
+    def handler(ctx):
+        ctx_check=_ctx_get(ctx,"check")
+        if callable(ctx_check):
+            ctx_check()
+        ctx_inputs=_ctx_get(ctx,"inputs",{}) or {}
+        ctx_params=_ctx_get(ctx,"parameters",{}) or {}
+        if not isinstance(ctx_inputs,dict): ctx_inputs=dict(ctx_inputs)
+        if not isinstance(ctx_params,dict): ctx_params=dict(ctx_params)
+
+        # Privileged options strictly server-owned (b), never task params/inputs/facts.
+        allow_cpu_fixture=b.get("allow_cpu_fixture",False) is True
+        approve_gpu=b.get("approve_gpu",False) is True
+        probe_fn=b.get("queue_idle_probe") if callable(b.get("queue_idle_probe")) else None
+        if probe_fn is None:
+            svc_probe=getattr(service,"queue_idle_probe",None)
+            if callable(svc_probe):
+                probe_fn=svc_probe
+
+        # Outermost execution permission gates before touching paths or creating dirs.
+        if not allow_cpu_fixture:
+            if not approve_gpu:
+                raise NativeHandlerGateError("EXPLICIT_GPU_APPROVAL_REQUIRED",
+                    "native CUDA training requires explicit server-side approve_gpu=True")
+            if not callable(probe_fn):
+                raise NativeHandlerGateError("QUEUE_IDLE_PROBE_REQUIRED",
+                    "native CUDA training requires a callable server queue_idle_probe")
+
+        model_dir_raw=b.get("model_dir") if b.get("model_dir") is not None else ctx_inputs.get("model_dir")
+        if not isinstance(model_dir_raw,str) or not model_dir_raw.strip():
+            raise NativeHandlerGateError("MODEL_DIR_REQUIRED","model_dir required for native_hf.train")
+        try:
+            resolved_model=service.asset(model_dir_raw)
+        except Exception as exc:
+            raise NativeHandlerGateError("MODEL_DIR_UNAPPROVED",
+                "model_dir must exist inside server approved_roots") from exc
+        if not resolved_model.is_dir():
+            raise NativeHandlerGateError("MODEL_DIR_UNAPPROVED","model_dir is not a directory")
+
+        fit_credentials=b.get("fit_credentials")
+        credential_provider_used=False
+        if fit_credentials is None and callable(b.get("fit_credential_provider")):
+            # Server-owned in-memory provider (e.g. configured inside the worker process):
+            # credentials are fetched at handler time and only ever travel to the 06C
+            # worker over the parent-owned stdin pipe, never through job.json.
+            try:
+                fit_credentials=b["fit_credential_provider"]()
+            except Exception as exc:
+                raise NativeHandlerGateError("FIT_CREDENTIAL_PROVIDER_FAILED",
+                    "server fit_credential_provider raised "+type(exc).__name__) from exc
+            credential_provider_used=True
+        if not allow_cpu_fixture:
+            if not isinstance(fit_credentials,list) or not fit_credentials:
+                raise NativeHandlerGateError("FIT_CREDENTIALS_REQUIRED",
+                    "native CUDA training requires non-empty server-admitted fit_credentials")
+            if any(not isinstance(x,dict) or not x.get("vid") for x in fit_credentials):
+                raise NativeHandlerGateError("FIT_CREDENTIAL_INVALID",
+                    "each fit_credentials item must be an object carrying vid")
+
+        eff_raw=b.get("effective_config") or ctx_inputs.get("effective_config") or ctx_params.get("effective_config")
+        from ..contracts.studio import EffectiveConfig
+        from .r41_preference import R41_ENGINEERING_MAX_STEPS, compile_r41_effective_config
+        eff_compiled_from_parameters=False
+        if eff_raw is None:
+            # No precompiled config: compile the plan node's R41 settings with the
+            # server-owned device. Browser facts/parameters never choose the device.
+            device=b.get("device")
+            if device is None:
+                raise NativeHandlerGateError("DEVICE_REQUIRED",
+                    "native_hf.train requires a server-owned device to compile node parameters")
+            settings=ctx_params.get("r41_settings") if isinstance(ctx_params.get("r41_settings"),dict) else ctx_params
+            if not isinstance(settings,dict) or not settings:
+                raise NativeHandlerGateError("EFFECTIVE_CONFIG_REQUIRED",
+                    "effective_config or R41 node parameters required for native_hf.train")
+            unknown=sorted(set(settings)-_NATIVE_R41_NODE_PARAM_KEYS)
+            if unknown:
+                raise NativeHandlerGateError("UNKNOWN_NODE_PARAMETER",
+                    "node parameters outside the R41 setting set are refused: "+", ".join(unknown))
+            if not (set(settings)&{"max_steps","steps","rank","learning_rate","peak_lr"}):
+                raise NativeHandlerGateError("EFFECTIVE_CONFIG_REQUIRED",
+                    "node parameters carry no R41 training settings")
+            norm=dict(settings)
+            for param_key,setting_key in (("learning_rate","peak_lr"),("max_steps","steps"),
+                                          ("lr_scheduler_type","decay"),("max_grad_norm","clip")):
+                if param_key in settings:
+                    if setting_key in settings and \
+                            _dag_canonical(settings[setting_key])!=_dag_canonical(settings[param_key]):
+                        raise NativeHandlerGateError("AMBIGUOUS_PARAMETER",
+                            f"node parameters {param_key} and {setting_key} disagree")
+                    norm[setting_key]=settings[param_key]
+            if type(norm.get("steps")) is not int or norm["steps"]<1:
+                raise NativeHandlerGateError("EFFECTIVE_CONFIG_REQUIRED",
+                    "node parameters must carry an explicit integer max_steps")
+            try:
+                eff=compile_r41_effective_config(
+                    norm,device,max_steps=norm["steps"],warmup_steps=norm.get("warmup_steps"),
+                    project_id=b.get("project_id"))
+            except Exception as exc:
+                raise NativeHandlerGateError("EFFECTIVE_CONFIG_COMPILE_FAILED",
+                    "node parameters do not compile to an R41 EffectiveConfig: "+type(exc).__name__) from exc
+            eff_compiled_from_parameters=True
+        else:
+            eff=EffectiveConfig.from_dict(eff_raw.to_dict() if hasattr(eff_raw,"to_dict") else dict(eff_raw))
+        # Small engineering budgets only: the frozen 800-step research run is never
+        # executable through the stock service (server may tighten, not exceed 64).
+        max_steps_cap=b.get("max_engineering_steps",R41_ENGINEERING_MAX_STEPS)
+        if type(max_steps_cap) is not int or not (1<=max_steps_cap<=64):
+            raise NativeHandlerGateError("INVALID_SERVER_OPTION",
+                "max_engineering_steps must be an int in 1..64")
+        steps=eff.parameters.get("max_steps")
+        if isinstance(steps,int) and steps>max_steps_cap:
+            raise NativeHandlerGateError("LONG_TRAINING_BUDGET_REFUSED",
+                f"max_steps={steps} exceeds the server engineering budget cap {max_steps_cap}")
+
+        # Tokenizer identity bridge: verify pinned identity against verified local
+        # tokenizer files and canonicalize to 06C semantic object digest for 06C.
+        sr_raw=b["start_ref"] if "start_ref" in b else ctx_inputs.get("start_ref",ctx_params.get("start_ref"))
+        sr_for_hymt=sr_raw
+        tok_bridge_info=None
+        if sr_raw is not None:
+            from .plan_compiler import canonicalize_start_ref_tokenizer_pin,TokenizerIdentityMismatchError
+            try:
+                sr_for_hymt,bridge_info=canonicalize_start_ref_tokenizer_pin(
+                    sr_raw,model_dir=str(resolved_model),project_id=eff.project_id)
+            except TokenizerIdentityMismatchError as exc:
+                raise NativeHandlerGateError("WRONG_START_J",
+                    "start_ref tokenizer_digest does not match bound model tokenizer") from exc
+            except Exception as exc:
+                raise NativeHandlerGateError("WRONG_START_J",
+                    "start_ref tokenizer pin verification failed: "+type(exc).__name__) from exc
+            tok_bridge_info={
+                "algorithm":bridge_info.get("algorithm"),
+                "original_tokenizer_digest":bridge_info.get("bridged_from_tokenizer_digest"),
+                "canonical_tokenizer_digest":sr_for_hymt.get("tokenizer_digest"),
+                "verified_local_files":bool(bridge_info.get("verified_local_files")),
+            }
+
+        b_hymt={k:b[k] for k in _HYMT_PASSTHRU_BINDING_KEYS if k in b}
+        if eff_compiled_from_parameters:
+            # R41 non-training settings travel explicitly instead of being dropped.
+            non_training=eff.non_training_parameters or {}
+            if "adapter_mode" not in b_hymt and non_training.get("adapter"):
+                b_hymt["adapter_mode"]=non_training["adapter"]
+            if "snapshot_steps" not in b_hymt and non_training.get("snapshots"):
+                b_hymt["snapshot_steps"]=list(non_training["snapshots"])
+        b_hymt["model_dir"]=str(resolved_model)
+        b_hymt["effective_config"]=eff.to_dict()
+        b_hymt["allow_cpu_fixture"]=allow_cpu_fixture
+        b_hymt["approve_gpu"]=approve_gpu
+        if sr_raw is not None:
+            b_hymt["start_ref"]=sr_for_hymt
+        if allow_cpu_fixture:
+            if "fit_rows" in b: b_hymt["fit_rows"]=b["fit_rows"]
+            if fit_credentials is not None: b_hymt["fit_credentials"]=fit_credentials
+            if callable(probe_fn): b_hymt["queue_idle_probe"]=probe_fn
+        else:
+            b_hymt["queue_idle_probe"]=probe_fn
+            b_hymt["fit_credentials"]=fit_credentials
+
+        from .hymt import make_dag_handler
+        inner=make_dag_handler(b_hymt,service=service,
+                               store=store or getattr(service,"store",None),launch_fn=launch_fn)
+        out=inner(ctx)
+        if isinstance(out,dict):
+            out=dict(out)
+            if tok_bridge_info is not None:
+                out["tokenizer_identity_bridge"]=tok_bridge_info
+            if not allow_cpu_fixture:
+                out["fit_credentials_channel"]="STDIN_PIPE_NOT_PERSISTED"
+                out["fit_credential_provider_used"]=credential_provider_used
+        return out
+
+    handler.__name__="native_hf.train"
+    return handler
+
+
+register_native_dag_handler("native_hf.train",_make_native_hf_train_handler)
+
+
+def _make_r41_preference_handler(which):
+    """Builtin factory adapter for the R41 D1/D2 handlers (server-owned bindings only)."""
+    from . import r41_preference
+    maker = r41_preference.make_d1_handler if which == "d1" else r41_preference.make_d2_handler
+
+    def factory(service,bindings,*,store=None,launch_fn=None):
+        return maker(dict(bindings or {}),service=service,
+                     store=store or getattr(service,"store",None))
+    factory.__name__ = "r41_" + which + "_factory"
+    return factory
+
+
+def _register_builtin_r41_preference_handlers():
+    from . import r41_preference
+    for name, which in ((r41_preference.D1_HANDLER_NAME, "d1"),
+                        (r41_preference.D2_HANDLER_NAME, "d2")):
+        if name not in _NATIVE_DAG_HANDLER_FACTORIES:
+            register_native_dag_handler(name, _make_r41_preference_handler(which))
+
+
+_register_builtin_r41_preference_handlers()
+_BUILTIN_NATIVE_HANDLER_NAMES=frozenset(
+    {"native_hf.train", *(name for name in _NATIVE_DAG_HANDLER_FACTORIES if name.startswith("r41."))})
+
+
+# ---------------------------------------------------------------------------
+# Server-owned native configuration for fresh ApplicationService instances.
+#
+# Worker subprocesses build their own ApplicationService from the state root, so
+# server callables (queue probes, credential providers, reviewers, loaders) do not
+# cross the process boundary by themselves. Server Python registers configurators
+# in-process; a worker additionally loads ONE server-process-owned bootstrap module
+# named by the environment variable below. Neither path is reachable from HTTP,
+# worker spec files, submission.json, plan facts or handler_bindings strings.
+# ---------------------------------------------------------------------------
+
+_NATIVE_SERVICE_CONFIGURATORS=[]
+_NATIVE_SERVICE_CONFIGURATOR_LOCK=_native_threading.RLock()
+_NATIVE_WORKER_CONFIG_ENV="XMODEL_EXT_NATIVE_WORKER_CONFIG"
+_NATIVE_WORKER_CONFIG_SPEC_RE=_native_re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*:[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def register_native_service_configurator(fn,*,replace=False):
+    """Register an in-process server configurator ``fn(service)`` (server Python only)."""
+    if isinstance(fn,str) or not callable(fn):
+        raise ValueError("native service configurator must be a server callable, never a string path")
+    if type(replace) is not bool:
+        raise ValueError("replace must be bool")
+    with _NATIVE_SERVICE_CONFIGURATOR_LOCK:
+        for i,existing in enumerate(_NATIVE_SERVICE_CONFIGURATORS):
+            if existing is fn:
+                if replace:
+                    _NATIVE_SERVICE_CONFIGURATORS[i]=fn
+                return
+        _NATIVE_SERVICE_CONFIGURATORS.append(fn)
+
+
+def unregister_native_service_configurators():
+    with _NATIVE_SERVICE_CONFIGURATOR_LOCK:
+        _NATIVE_SERVICE_CONFIGURATORS.clear()
+
+
+def _native_worker_bootstrap_spec():
+    """Validate the server-process-owned worker bootstrap spec (``module:function``)."""
+    spec=os.environ.get(_NATIVE_WORKER_CONFIG_ENV,"").strip()
+    if not spec:
+        return None
+    if len(spec)>200 or not _NATIVE_WORKER_CONFIG_SPEC_RE.fullmatch(spec):
+        raise ValueError(_NATIVE_WORKER_CONFIG_ENV+" must be a 'module:function' import spec")
+    return spec
+
+
+def _apply_native_service_configurators(service,*,worker_bootstrap=False):
+    """Apply server-owned native configuration to a fresh ApplicationService."""
+    with _NATIVE_SERVICE_CONFIGURATOR_LOCK:
+        configurators=list(_NATIVE_SERVICE_CONFIGURATORS)
+    for fn in configurators:
+        fn(service)
+    if worker_bootstrap:
+        spec=_native_worker_bootstrap_spec()
+        if spec is not None:
+            from importlib import import_module
+            module_name,function_name=spec.rsplit(":",1)
+            fn=getattr(import_module(module_name),function_name)
+            if not callable(fn):
+                raise ValueError(_NATIVE_WORKER_CONFIG_ENV+" does not name a callable")
+            fn(service)
+    return service
+
+
+def _native_handler_callables_for(service,name):
+    """Per-handler server callables held in process memory (never serialized)."""
+    raw=getattr(service,"native_handler_callables",None) or {}
+    if not isinstance(raw,dict):
+        raise ValueError("service.native_handler_callables must be a dict keyed by registered native handler name")
+    entry=raw.get(name,{})
+    if not isinstance(entry,dict):
+        raise ValueError("native handler callables entry must be a dict for "+str(name))
+    return dict(entry)
+
+
+import unicodedata as _native_unicodedata
+
+_NATIVE_STATIC_SECRET_KEY_HINTS=(
+    "credential","secret","password","passphrase","privatekey","apikey","hmac",
+    "signature","authorization","accesstoken","refreshtoken","authtoken","cookie",
+)
+
+
+def _normalized_native_static_key(key):
+    """Separator-free, Unicode-folded key text so camelCase / dotted / accented
+    spellings (``PrivateKey``, ``credİential``, ``passwÖrd``) still match hints."""
+    text=_native_unicodedata.normalize("NFKD",str(key)).casefold()
+    return "".join(ch for ch in text if ch.isalnum())
+
+
+def _reject_secret_native_static_keys(key,value,*,path="",depth=0):
+    """Refuse secret-bearing keys anywhere inside options that will be persisted.
+
+    Recurses through dicts and lists of any nesting so a credential wrapped in
+    ``[[{...}]]`` is rejected just like a top-level ``credential`` key.
+    """
+    lowered=_normalized_native_static_key(key)
+    if any(hint in lowered for hint in _NATIVE_STATIC_SECRET_KEY_HINTS):
+        raise ValueError("secret-like key not allowed in persisted native static options: "
+                         +(path+str(key)))
+    if isinstance(value,dict):
+        if depth>=8:
+            raise ValueError("native static options nested too deeply")
+        for k,v in value.items():
+            _reject_secret_native_static_keys(k,v,path=path+str(key)+".",depth=depth+1)
+    elif isinstance(value,(list,tuple)):
+        if depth>=8:
+            raise ValueError("native static options nested too deeply")
+        for item in value:
+            _reject_secret_native_static_keys(key,item,path=path+str(key)+".",depth=depth+1)
+
+
+def _native_static_bindings_for_persist(service):
+    """Extract JSON-safe static server options for digest-bound submission.json.
+
+    Callables (queue_idle_probe / launch_fn) are NEVER serialized; they only come
+    from server-owned ApplicationService attributes at runtime.
+    """
+    raw=getattr(service,"native_handler_options",None)
+    if raw is None: return {}
+    if not isinstance(raw,dict):
+        raise ValueError("service.native_handler_options must be a dict keyed by registered native handler name")
+    clean={}
+    for name,opts in raw.items():
+        if name not in registered_native_dag_handler_names():
+            raise ValueError("native_handler_options references unregistered handler: "+str(name))
+        if opts is None: continue
+        if not isinstance(opts,dict):
+            raise ValueError("native_handler_options entry must be a dict for "+str(name))
+        sub={}
+        for k,v in opts.items():
+            if not isinstance(k,str) or not k or len(k)>120:
+                raise ValueError("native static option keys must be non-empty strings <=120 chars")
+            # Static options are digest-bound into submission.json on disk: credentials
+            # and other secrets must never be supplied here (use in-memory callables).
+            _reject_secret_native_static_keys(k,v)
+            if callable(v):
+                raise ValueError("callable value not allowed in native static options: "+str(k))
+            try:
+                sub[k]=loads(_dag_canonical(v).decode("utf-8"))
+            except Exception as exc:
+                raise ValueError("native static option must be canonical JSON: "+str(k)) from exc
+        clean[name]=sub
+    return clean
+
+
+def _build_native_dag_handlers_for_service(service,*,native_bindings=None,launch_fn=None,
+                                          only_names=None,store=None):
+    names=list(registered_native_dag_handler_names())
+    if only_names is not None:
+        want=set(only_names)
+        names=[n for n in names if n in want]
+    handlers={}
+    for name in names:
+        b_for={}
+        if native_bindings is not None:
+            if not isinstance(native_bindings,dict):
+                raise ValueError("native_bindings must be a JSON object keyed by handler name")
+            cand=native_bindings.get(name)
+            if cand is not None:
+                if not isinstance(cand,dict):
+                    raise ValueError("native handler bindings entry must be an object for "+name)
+                b_for=dict(cand)
+        # In-memory server callables/configuration for this handler (never serialized).
+        # A key must come from static options OR in-memory configuration, never both.
+        for k,v in _native_handler_callables_for(service,name).items():
+            if k in b_for:
+                raise ValueError("native handler option "+name+"."+k+
+                                 " is defined by both static options and in-memory configuration")
+            b_for[k]=v
+        fac=_native_dag_handler_factory(name)
+        h=fac(service,b_for,store=store or getattr(service,"store",None),launch_fn=launch_fn)
+        if not callable(h):
+            raise ValueError("native handler factory did not return callable: "+name)
+        handlers[name]=h
+    return handlers
+
+
+def _06a_run_spec(project_id,plan_digest,graph_digest,namespace="engineering_fixture"):
     from ..contracts import RunSpec
-    return RunSpec.create(project_id,"engineering_fixture",_dag_digest({"r6-06a-recipe":1}),
+    return RunSpec.create(project_id,namespace,_dag_digest({"r6-06a-recipe":1}),
                           {"plan_digest":plan_digest},{"dag.engine":_DAG_ADAPTER},
                           {"plan_digest":plan_digest,"graph_digest":graph_digest,
                            "scope":"R6_06A_DAG"})
 
 
-def _06a_validate_handler_bindings(handler_bindings):
+def _06a_validate_handler_bindings(handler_bindings,execution_mode="cpu_engineering"):
     from .engine import default_cpu_engineering_handlers
     if handler_bindings is None: return {}
     if not isinstance(handler_bindings,dict):
         raise ValueError("handler_bindings must be a JSON object")
-    allowed=set(default_cpu_engineering_handlers())
+    if execution_mode=="native_hf":
+        allowed=set(registered_native_dag_handler_names())
+        err_msg="handler_bindings only allow registered server native handlers: "
+    else:
+        # CPU engineering mode (and any non-native call with default arguments)
+        # stays strictly on the three server CPU engineering handlers.
+        allowed=set(default_cpu_engineering_handlers())
+        err_msg="handler_bindings only allow server CPU engineering handlers: "
     clean={}
     for k,v in handler_bindings.items():
         if not isinstance(k,str) or not k.strip() or len(k)>200:
             raise ValueError("invalid handler_bindings key")
         if not isinstance(v,str) or v not in allowed:
-            raise ValueError("handler_bindings only allow server CPU engineering handlers: "+str(v))
+            raise ValueError(err_msg+str(v))
         clean[k]=v
     return clean
 
@@ -2663,7 +3209,7 @@ def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_d
     _05c_validate_credential_input(credential)
     if execution_mode not in _DAG_EXECUTION_MODES:
         raise PlanCompilerGateError(409,
-            "06A 当前仅开放显式 CPU 工程派发（execution_mode=cpu_engineering）；不自动训练或分配 GPU",
+            "06A 派发 execution_mode 仅支持 cpu_engineering 或显式 native_hf；不支持 gpu_training 别名",
             ["EXECUTION_MODE_NOT_SUPPORTED"])
     if confirmed is not True:
         raise PlanCompilerGateError(409,"显式派发必须 confirmed=True（确认仅表达意愿，不授予训练权限）",
@@ -2672,7 +3218,10 @@ def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_d
         raise ValueError("facts must be a JSON object")
     facts_clean=facts if facts is not None else {}
     _dag_canonical(facts_clean)
-    hb_clean=_06a_validate_handler_bindings(handler_bindings)
+    hb_clean=_06a_validate_handler_bindings(handler_bindings,execution_mode=execution_mode)
+    if execution_mode=="native_hf" and not hb_clean:
+        raise PlanCompilerGateError(409,"native_hf 派发必须显式提供非空 handler_bindings 绑定服务端 native 注册名",
+                                    ["NATIVE_HANDLER_BINDINGS_REQUIRED"])
     if type(background) is not bool:
         raise ValueError("background must be bool")
 
@@ -2709,6 +3258,15 @@ def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_d
         existing=service.store.dag_run(intent["run_id"],required=False)
         pobj=_06a_live_admission(service,intent,full_recheck=existing is None,credential=credential)
 
+    if execution_mode=="native_hf":
+        # Fail closed if bindings reference no node id or capability in this plan.
+        node_ids={str(n.get("id")) for n in (pobj.graph.get("nodes") or []) if isinstance(n,dict)}
+        node_caps={str(n.get("capability")) for n in (pobj.graph.get("nodes") or [])
+                   if isinstance(n,dict) and n.get("capability") is not None}
+        if not (set(hb_clean) & (node_ids | node_caps)):
+            raise PlanCompilerGateError(400,"native_hf handler_bindings 未匹配计划中的任何节点或 capability",
+                                        ["HANDLER_BINDING_TARGET_UNKNOWN"])
+
     return _06a_materialize_dag_run(service,intent,pobj,execution_mode=execution_mode,
         background=background,facts=facts_clean,handler_bindings=hb_clean)
 
@@ -2726,10 +3284,15 @@ def _06a_materialize_dag_run(service,intent,pobj,*,execution_mode,background,fac
     if not (isinstance(run_id,str) and len(run_id)==32 and all(c in "0123456789abcdef" for c in run_id)):
         run_id=_dag_digest({"r6-06a-run-id":True,"intent_run_id":intent["run_id"],
                            "project_id":project_id})[:32]
-    request_digest=_dag_digest({
+    is_native=(execution_mode=="native_hf")
+    native_static=_native_static_bindings_for_persist(service) if is_native else {}
+    req_dg_body={
         "scope":"r6-06a-dispatch-request","project_id":project_id,"plan_digest":plan_digest,
         "public_request_key":intent["request_key"],"execution_mode":execution_mode,
-        "facts":facts,"handler_bindings":handler_bindings})
+        "facts":facts,"handler_bindings":handler_bindings}
+    if is_native:
+        req_dg_body["native_bindings"]=native_static
+    request_digest=_dag_digest(req_dg_body)
     existing=service.store.dag_run(run_id,required=False)
     if existing is not None:
         if existing["request_digest"]!=request_digest or existing["plan_digest"]!=plan_digest:
@@ -2739,7 +3302,8 @@ def _06a_materialize_dag_run(service,intent,pobj,*,execution_mode,background,fac
             service.start_run_supervisor()
         return _dag_run_view(service,run_id,replayed=True)
 
-    run_spec=_06a_run_spec(project_id,plan_digest,graph_digest)
+    run_spec=_06a_run_spec(project_id,plan_digest,graph_digest,
+                          namespace=("application" if is_native else "engineering_fixture"))
     internal_key=_dag_digest({"r6-06a-run-request":True,"project_id":project_id,
                               "public_request_key":intent["request_key"]})
     stage_order=[n["id"] for n in prepared["nodes"]]
@@ -2755,18 +3319,22 @@ def _06a_materialize_dag_run(service,intent,pobj,*,execution_mode,background,fac
     binding={"kind":_DAG_WORKER_KIND,"plan_digest":plan_digest,
              "preflight_digest":intent["preflight_digest"],
              "confirmation_id":intent["confirmation_id"],"handler_bindings":handler_bindings}
+    run_namespace="application" if is_native else "engineering_fixture"
     summary={"version":RUN_SERVICE_VERSION,"project_id":project_id,"kind":_DAG_WORKER_KIND,
              "expected_plan_digest":plan_digest,"run_spec_id":run_spec.identity,
-             "namespace":"engineering_fixture","admission_scope":"R6_06A_LIVE_PLAN_ADMISSION",
-             "cpu_engineering":True,"native_training":False}
+             "namespace":run_namespace,"admission_scope":"R6_06A_LIVE_PLAN_ADMISSION",
+             "cpu_engineering":not is_native,"native_training":bool(is_native)}
+    if is_native:
+        binding["execution_mode"]="native_hf"
+        binding["native_bindings"]=native_static
     sub_body={
         "version":RUN_SERVICE_VERSION,"run_id":run_id,"project_id":project_id,
         "request_key":intent["request_key"],"kind":_DAG_WORKER_KIND,"scope":_DAG_SCOPE,
-        "namespace":"engineering_fixture","expected_plan_digest":plan_digest,
+        "namespace":run_namespace,"expected_plan_digest":plan_digest,
         "plan_digest":plan_digest,"preflight_digest":intent["preflight_digest"],
         "plan_id":run_spec.identity,"summary":summary,"summary_digest":_dag_digest(summary),
         "admission_scope":"R6_06A_LIVE_PLAN_ADMISSION","stage_order":stage_order,
-        "native_training":False,"binding":binding,"binding_digest":_dag_digest(binding),
+        "native_training":bool(is_native),"binding":binding,"binding_digest":_dag_digest(binding),
         "created_at":time.time(),"training_authorized":False,"application_runnable":False,
         "candidate_only":True,
     }
@@ -2788,7 +3356,8 @@ def _06a_materialize_dag_run(service,intent,pobj,*,execution_mode,background,fac
         "public_request_key":intent["request_key"],"request_digest":request_digest,
         "execution_mode":execution_mode,"graph_digest":graph_digest,"graph":graph,
         "facts":facts,"options":{"handler_bindings":handler_bindings,
-                                 "cpu_engineering":True,"training_authorized":False},
+                                 "cpu_engineering":not is_native,"training_authorized":False,
+                                 **({"native_training":True} if is_native else {})},
     }
     try:
         row=service.store.start_dag_run(run_spec,internal_key,meta,tasks,run_id=run_id,
@@ -2947,12 +3516,12 @@ def _dag_run_view(service,run_id,*,base=None,replayed=None):
         "retry_available":"retry" in actions,
         "cancel_available":"cancel" in actions,
         "pause_available":"pause" in actions,
-        "training_status":"NOT_TRAINING_CPU_ENGINEERING",
+        "training_status":("NATIVE_HANDLERS_GATED" if dr.get("execution_mode")=="native_hf" else "NOT_TRAINING_CPU_ENGINEERING"),
         "quality_status":"UNEVALUATED","evaluation_status":"UNEVALUATED",
         "adoption_status":"NOT_DETERMINED","artifact_status":"NOT_RECHECKED",
-        "native_training":False,"training_authorized":False,"application_training_evidence":False,
+        "native_training":(dr.get("execution_mode")=="native_hf"),"training_authorized":False,"application_training_evidence":False,
         "candidate_only":True,"application_runnable":False,"runnable":False,"autostart":False,
-        "cpu_engineering":True,"gpu_allocated":False,"cuda_allocated":False,
+        "cpu_engineering":(dr.get("execution_mode")!="native_hf"),"gpu_allocated":False,"cuda_allocated":False,
         "cuda_context_resident":False,"autostart_enabled":False,
         "delivery_error":None,"verification_scope":"DAG_TASK_RECEIPTS",
         "events":_redact_dag_detail(row["events"]),
@@ -7124,9 +7693,21 @@ def _run_plan_dag_worker(service, store, run_dir, plan, sub, run_id, owner, gene
         elif hook_stage == "after_commit" and faults.get("kill_after_task") == tid:
             _crash_process(137)
 
+    handlers=dict(default_cpu_engineering_handlers())
+    if binding.get("execution_mode")=="native_hf" or dr.get("execution_mode")=="native_hf":
+        # Re-validate allowlist in child worker and rebuild only server-registered
+        # native handler callables from server-owned JSON static options. Callables
+        # (probe / launch_fn) are never deserialized; absent server probe fails closed.
+        clean_hb=_06a_validate_handler_bindings(handler_bindings,execution_mode="native_hf")
+        native_handlers=_build_native_dag_handlers_for_service(
+            service,native_bindings=binding.get("native_bindings") or {},
+            launch_fn=getattr(service,"native_launch_fn",None),only_names=set(clean_hb.values()),
+            store=store)
+        handlers.update(native_handlers)
+
     out = run_dag_graph(
         graph, store=store, run_id=run_id, owner=owner, generation=generation,
-        run_dir=run_dir, handlers=default_cpu_engineering_handlers(),
+        run_dir=run_dir, handlers=handlers,
         handler_bindings=handler_bindings, facts=facts, expected_plan_id=plan.identity,
         lease_ttl=int(lease_ttl), check=check, fault_hook=fault_hook, active=active)
     # run_dag_graph already committed terminal/park state + cursor + events in SQLite.
@@ -7189,6 +7770,9 @@ def _worker_main(argv):
         if plan.identity != plan_id:
             return 66
         service = ApplicationService(root, approved_roots=spec["approved_roots"])
+        # Server-owned native configuration (probes / credential providers / reviewers)
+        # is rebuilt in this worker process; nothing of it comes from spec or submission files.
+        _apply_native_service_configurators(service, worker_bootstrap=True)
     except Exception:
         return 66
 

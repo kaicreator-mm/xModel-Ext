@@ -633,12 +633,13 @@ def make_dag_handler(bindings=None, *, service=None, store=None, launch_fn=None)
             job = {k: common_kwargs[k] for k in job_keys if common_kwargs.get(k) is not None}
             job["effective_config"] = eff.to_dict()
             job["start_ref"] = sr_obj
-            if fit_credentials is not None:
-                job["fit_credentials"] = fit_credentials
+            # Production FIT credentials never enter the job mapping (job.json): they
+            # are handed to the launcher as an in-memory argument.
             if fit_rows is not None:
                 job["fit_rows"] = fit_rows
             job["snapshot_steps"] = list(job.get("snapshot_steps", ()))
             job = loads(canonical(job).decode("utf-8"))
+            launch_credentials = None if allow_cpu_fixture else fit_credentials
             state_root = Path(service.root if service is not None else b["state_root"]).resolve()
             approved_roots = [str(r) for r in (service.approved_roots if service is not None
                                               else b.get("approved_roots", ()))]
@@ -652,13 +653,14 @@ def make_dag_handler(bindings=None, *, service=None, store=None, launch_fn=None)
             if launch_fn is not None:
                 launched = launch_fn(job, state_root=state_root, approved_roots=approved_roots,
                                      work_dir=job_dir, queue_idle_probe=probe_fn, queue_id=qid,
-                                     queue_probe_max_age_seconds=max_age_val)
+                                     queue_probe_max_age_seconds=max_age_val,
+                                     fit_credentials=launch_credentials)
             else:
                 launched = launch_native_hf_worker(
                     job, state_root=state_root, approved_roots=approved_roots,
                     work_dir=job_dir, approve_gpu=bool(b.get("approve_gpu", False)),
                     queue_idle_probe=probe_fn, queue_id=qid,
-                    queue_probe_max_age_seconds=max_age_val)
+                    queue_probe_max_age_seconds=max_age_val, fit_credentials=launch_credentials)
             if not launched["ok"]:
                 raise RuntimeError("native_hf worker subprocess failed: " + launched["status"] +
                                    f"; log={launched['log_path']}")
@@ -720,6 +722,39 @@ FORBIDDEN_JOB_QUEUE_KEYS = frozenset({
     "queue_probe_max_age_seconds",
 })
 
+# Production FIT credentials never enter job.json. The launching parent hands them to
+# the isolated worker over a parent-owned stdin pipe; the worker reads them once with
+# the explicit CLI flag and keeps them in memory only.
+FIT_CREDENTIALS_STDIN_SCHEMA = "xmodel.r6.fit-credentials-stdin.v1"
+MAX_FIT_CREDENTIALS_STDIN_BYTES = 256 * 1024
+
+
+def fit_credentials_stdin_payload(fit_credentials):
+    """Canonical stdin-pipe payload for production FIT credentials (never written to disk)."""
+    if not isinstance(fit_credentials, list) or not fit_credentials or \
+            any(type(item) is not dict or not item for item in fit_credentials):
+        raise ValueError("FIT_CREDENTIALS_INVALID: fit_credentials must be a non-empty list of objects")
+    raw = canonical({"schema": FIT_CREDENTIALS_STDIN_SCHEMA, "fit_credentials": fit_credentials}) + b"\n"
+    if len(raw) > MAX_FIT_CREDENTIALS_STDIN_BYTES:
+        raise ValueError("FIT_CREDENTIALS_TOO_LARGE: fit_credentials stdin payload exceeds 256 KiB")
+    return raw
+
+
+def read_fit_credentials_stdin(stream):
+    """Read and validate the one-shot credential payload from a binary stdin stream."""
+    raw = stream.read(MAX_FIT_CREDENTIALS_STDIN_BYTES + 1)
+    if len(raw) > MAX_FIT_CREDENTIALS_STDIN_BYTES:
+        raise ValueError("FIT_CREDENTIALS_TOO_LARGE: fit_credentials stdin payload exceeds 256 KiB")
+    try:
+        obj = loads(raw.decode("utf-8"))
+    except Exception as exc:
+        raise ValueError("FIT_CREDENTIALS_STDIN_INVALID: credential stdin payload is not JSON") from exc
+    if type(obj) is not dict or set(obj) != {"schema", "fit_credentials"} or \
+            obj.get("schema") != FIT_CREDENTIALS_STDIN_SCHEMA:
+        raise ValueError("FIT_CREDENTIALS_STDIN_INVALID: unexpected credential stdin envelope")
+    fit_credentials_stdin_payload(obj["fit_credentials"])
+    return obj["fit_credentials"]
+
 
 def _job_start_ref_digest(job_dict, eff_project_id):
     from ..contracts.studio import StartRef
@@ -734,7 +769,8 @@ def _job_start_ref_digest(job_dict, eff_project_id):
 
 def launch_native_hf_worker(job, *, state_root, approved_roots=(), work_dir, approve_gpu=False,
                             python_executable=None, timeout=None, extra_env=None,
-                            queue_idle_probe=None, queue_id=None, queue_probe_max_age_seconds=60.0):
+                            queue_idle_probe=None, queue_id=None, queue_probe_max_age_seconds=60.0,
+                            fit_credentials=None):
     """Spawn a controlled ``python -m xmodel_ext.workflow.hymt --job ...`` child process.
 
     For CUDA jobs the parent executes ``queue_idle_probe`` ONCE read-only BEFORE
@@ -743,6 +779,10 @@ def launch_native_hf_worker(job, *, state_root, approved_roots=(), work_dir, app
     are passed via controlled parent argv (``--queue-probe-json`` /
     ``--queue-probe-sha256``). The worker verifies the receipt and never re-queries
     the external scheduler. Never modifies any existing V100 queue.
+
+    Production ``fit_credentials`` are never written to ``job.json``: credentials
+    supplied through the keyword or found in the job mapping travel to the worker
+    over the parent-owned stdin pipe (``--fit-credentials-stdin``) and stay in memory.
     """
     if not isinstance(job, dict):
         raise ValueError("job must be a dict")
@@ -752,6 +792,15 @@ def launch_native_hf_worker(job, *, state_root, approved_roots=(), work_dir, app
     from . import df13_cuda as _dfc_max
     max_age_val = _dfc_max.validate_queue_probe_max_age(queue_probe_max_age_seconds)
     clean_job = loads(canonical(job).decode("utf-8"))
+    inline_credentials = clean_job.pop("fit_credentials", None)
+    if fit_credentials is None:
+        fit_credentials = inline_credentials
+    elif inline_credentials is not None and \
+            canonical(inline_credentials) != canonical(fit_credentials):
+        raise ValueError("AMBIGUOUS_FIT_CREDENTIAL_SOURCE: job fit_credentials disagree with launch argument")
+    credential_payload = None
+    if fit_credentials is not None:
+        credential_payload = fit_credentials_stdin_payload(fit_credentials)
     is_cuda_job = not bool(clean_job.get("allow_cpu_fixture", False))
     receipt = None
     binding = None
@@ -815,6 +864,8 @@ def launch_native_hf_worker(job, *, state_root, approved_roots=(), work_dir, app
             "queue_probe_max_age_seconds": max_age_val,
             "job_file_sha256": hashlib.sha256(job_raw).hexdigest(),
             "job_path": str(job_file),
+            "fit_credentials_channel": ("STDIN_PIPE_NOT_PERSISTED"
+                                        if credential_payload is not None else None),
         }
         ev_path = job_dir / "queue-idle-probe-evidence.json"
         ev_raw = canonical(queue_evidence) + b"\n"
@@ -836,16 +887,31 @@ def launch_native_hf_worker(job, *, state_root, approved_roots=(), work_dir, app
             env[str(k)] = str(v)
 
     log_path = job_dir / "worker.log"
+    if credential_payload is not None:
+        argv.append("--fit-credentials-stdin")
     with log_path.open("xb") as logf:
         try:
             proc = subprocess.Popen(
-                argv, shell=False, stdin=subprocess.DEVNULL, stdout=logf, stderr=subprocess.STDOUT,
+                argv, shell=False,
+                stdin=(subprocess.PIPE if credential_payload is not None else subprocess.DEVNULL),
+                stdout=logf, stderr=subprocess.STDOUT,
                 cwd=str(job_dir), env=env, start_new_session=(os.name != "nt"),
                 creationflags=(getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0))
         except OSError as exc:
             return {"ok": False, "returncode": -1, "status": "LAUNCH_FAILED",
                     "error": type(exc).__name__, "argv": argv, "job_dir": str(job_dir),
                     "log_path": str(log_path), "terminal": None, "queue_idle_evidence": queue_evidence}
+        if credential_payload is not None:
+            # One-shot in-memory handoff; a child that exits before reading simply
+            # reports its own failure through the log/terminal below.
+            try:
+                proc.stdin.write(credential_payload)
+                proc.stdin.flush()
+                proc.stdin.close()
+            except OSError:
+                pass
+            credential_payload = None
+            fit_credentials = None
         try:
             rc = proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -964,6 +1030,9 @@ def _cli_main():
     parser.add_argument("--queue-probe-max-age", "--queue-probe-max-age-seconds", dest="queue_probe_max_age",
                         default=None,
                         help="launcher-controlled queue probe receipt max age seconds in (0, 3600]")
+    parser.add_argument("--fit-credentials-stdin", action="store_true",
+                        help="read production FIT credentials once from the parent-owned stdin pipe "
+                             "(never from job.json on disk)")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--approve-gpu", nargs="?", const=True, default=False,
                          metavar="PLAN_ID")
@@ -1029,6 +1098,12 @@ def _cli_main():
         job["service"] = service
         # Explicit CLI flag is required for CUDA approval even if file claims approve_gpu.
         job["approve_gpu"] = bool(args.approve_gpu is True)
+        if args.fit_credentials_stdin:
+            if job.get("fit_credentials") is not None:
+                raise ValueError(
+                    "AMBIGUOUS_FIT_CREDENTIAL_SOURCE: job.json already carries fit_credentials; "
+                    "use --fit-credentials-stdin or job.json, not both")
+            job["fit_credentials"] = read_fit_credentials_stdin(sys.stdin.buffer)
         if queue_receipt_obj is not None:
             # Passed via controlled file transport, never from job.json; engine verifies binding/TTL/idle.
             job["queue_idle_receipt"] = queue_receipt_obj
@@ -1044,8 +1119,8 @@ def _cli_main():
                          max(1, min(255, int(result["exit_code"]))))
 
     if (args.queue_probe_json is not None or args.queue_probe_sha256 is not None or
-            args.queue_probe_max_age is not None):
-        raise ValueError("--queue-probe-json/--queue-probe-sha256/--queue-probe-max-age require --job worker mode")
+            args.queue_probe_max_age is not None or args.fit_credentials_stdin):
+        raise ValueError("--queue-probe-*/--fit-credentials-stdin require --job worker mode")
     if not args.recipe:
         raise ValueError("either --job or --recipe required")
     cfg = recipe(args.recipe)

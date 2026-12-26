@@ -1449,13 +1449,8 @@ class QueueIdleProbeChainTests(unittest.TestCase):
 
 
 
-class QueueIdleDeltaReviewTests(unittest.TestCase):
-    """Independent delta review P1-1/P1-2/P2-1/P2-2 strict regressions."""
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory(prefix="q-delta-")
-        self.addCleanup(self._tmp.cleanup)
-        self.root = Path(self._tmp.name)
+class _CudaJobCliMixin:
+    """Shared CUDA-job fixture, real CLI runner and queue binding helper (no GPU)."""
 
     def _cuda_job_fixture(self, name="base"):
         mdir = self.root / name
@@ -1466,7 +1461,7 @@ class QueueIdleDeltaReviewTests(unittest.TestCase):
             backend="hymt_hf", project_id=PID)
         return mdir, eff
 
-    def _run_cli(self, job_obj, extra=(), state_name="state"):
+    def _run_cli(self, job_obj, extra=(), state_name="state", stdin_bytes=None):
         state_root = self.root / state_name
         state_root.mkdir(exist_ok=True)
         job_dir = self.root / ("job-" + str(len(list(self.root.glob('job-*')))) + "-" + str(os.getpid()))
@@ -1477,14 +1472,25 @@ class QueueIdleDeltaReviewTests(unittest.TestCase):
                 "--state", str(state_root), "--approved-root", str(self.root), "--approve-gpu"]
         argv.extend(list(extra))
         env = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[3] / "src"))
-        p = subprocess.run(argv, capture_output=True, text=True, timeout=90, shell=False,
-                           env=env, cwd=str(job_dir))
-        return p.returncode, p.stdout + p.stderr
+        as_bytes = stdin_bytes is not None
+        p = subprocess.run(argv, input=(stdin_bytes if as_bytes else None), capture_output=True,
+                           text=not as_bytes, timeout=90, shell=False, env=env, cwd=str(job_dir))
+        out = p.stdout + p.stderr
+        return p.returncode, (out.decode("utf-8", errors="replace") if as_bytes else out)
 
     def _binding_for(self, eff, mdir, out_dir):
         return df13_cuda.queue_idle_probe_binding(
             effective_config_digest=eff.identity, project_id=eff.project_id,
             start_ref_digest=None, model_dir=str(mdir), output_dir=str(out_dir))
+
+
+class QueueIdleDeltaReviewTests(_CudaJobCliMixin, unittest.TestCase):
+    """Independent delta review P1-1/P1-2/P2-1/P2-2 strict regressions."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="q-delta-")
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
 
     def test_p1_1_self_consistent_forged_idle_without_sha_rejected_symmetric(self):
         mdir, eff = self._cuda_job_fixture()
@@ -1544,10 +1550,14 @@ class QueueIdleDeltaReviewTests(unittest.TestCase):
             return {"idle": True, "queue_id": "r42-q"}
 
         def fake_cuda_launch(job, *, state_root, approved_roots, work_dir,
-                             queue_idle_probe=None, queue_id=None, queue_probe_max_age_seconds=60.0):
+                             queue_idle_probe=None, queue_id=None, queue_probe_max_age_seconds=60.0,
+                             fit_credentials=None):
             self.assertTrue(callable(queue_idle_probe))
             self.assertNotIn("queue_idle_probe", job)
             self.assertNotIn("queue_probe_max_age_seconds", job)
+            # Production credentials travel as an in-memory launch argument, never in job.json.
+            self.assertNotIn("fit_credentials", job)
+            self.assertEqual(fit_credentials, [{"vid": "d" * 64}])
             out_dir = Path(job["output_dir"])
             out_dir.mkdir(parents=True)
             shutil.copytree(self.root / "seed-run" / "adapter", out_dir / "adapter")
@@ -1773,6 +1783,163 @@ def _load_ck_base(ck_dir):
     import json
     rs = json.loads((Path(ck_dir) / "run-state.json").read_text(encoding="utf-8"))
     return rs["base_digest"]
+
+
+class FitCredentialsStdinChannelTests(_CudaJobCliMixin, unittest.TestCase):
+    """Production FIT credentials travel parent -> worker over stdin only (never job.json)."""
+
+    SECRET = "STDIN-ONLY-SECRET-MARKER-7f3a9c"
+    CREDS = [{"vid": "a" * 64, "credential": SECRET}]
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(prefix="fit-stdin-")
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+
+    def _files_containing(self, needle):
+        return sorted(str(p) for p in self.root.rglob("*")
+                      if p.is_file() and needle.encode("utf-8") in p.read_bytes())
+
+    def test_stdin_envelope_is_validated_and_bounded(self):
+        import io
+        payload = h.fit_credentials_stdin_payload(self.CREDS)
+        self.assertEqual(h.read_fit_credentials_stdin(io.BytesIO(payload)), self.CREDS)
+        bad_payloads = (
+            b"", b"not-json", b"{}",
+            canonical({"schema": "other", "fit_credentials": self.CREDS}),
+            canonical({"schema": h.FIT_CREDENTIALS_STDIN_SCHEMA, "fit_credentials": []}),
+            canonical({"schema": h.FIT_CREDENTIALS_STDIN_SCHEMA, "fit_credentials": [None]}),
+            canonical({"schema": h.FIT_CREDENTIALS_STDIN_SCHEMA, "fit_credentials": [{}]}),
+            canonical({"schema": h.FIT_CREDENTIALS_STDIN_SCHEMA, "fit_credentials": self.CREDS, "x": 1}),
+        )
+        for bad in bad_payloads:
+            with self.subTest(bad=bad[:48]):
+                with self.assertRaises(ValueError):
+                    h.read_fit_credentials_stdin(io.BytesIO(bad))
+        with self.assertRaisesRegex(ValueError, "FIT_CREDENTIALS_TOO_LARGE"):
+            h.read_fit_credentials_stdin(io.BytesIO(b" " * (h.MAX_FIT_CREDENTIALS_STDIN_BYTES + 1)))
+        for bad in ([], [None], "creds", {"vid": "a"}):
+            with self.subTest(bad=bad):
+                with self.assertRaisesRegex(ValueError, "FIT_CREDENTIALS_INVALID"):
+                    h.fit_credentials_stdin_payload(bad)
+
+    def test_launcher_pipes_credentials_and_never_writes_them(self):
+        mdir, eff = self._cuda_job_fixture()
+        out_dir = self.root / "out-stdin"
+
+        class _Pipe:
+            def __init__(self):
+                self.chunks, self.closed = [], False
+
+            def write(self, data):
+                self.chunks.append(bytes(data))
+                return len(data)
+
+            def flush(self):
+                pass
+
+            def close(self):
+                self.closed = True
+
+        class _Proc:
+            def __init__(self):
+                self.stdin, self.pid = _Pipe(), 424242
+
+            def wait(self, timeout=None):
+                return 1
+
+            def terminate(self):
+                pass
+
+            def kill(self):
+                pass
+
+        captured = {}
+
+        def fake_popen(argv, **kwargs):
+            captured["argv"], captured["kwargs"] = list(argv), kwargs
+            captured["proc"] = _Proc()
+            return captured["proc"]
+
+        with patch.object(h.subprocess, "Popen", side_effect=fake_popen):
+            launched = h.launch_native_hf_worker(
+                {"effective_config": eff.to_dict(), "model_dir": str(mdir), "output_dir": str(out_dir),
+                 "fit_credentials": self.CREDS},
+                state_root=self.root / "st", work_dir=self.root / "wd", approve_gpu=True,
+                queue_idle_probe=lambda: {"idle": True}, timeout=30)
+        self.assertFalse(launched["ok"])
+        self.assertEqual(launched["queue_idle_evidence"]["fit_credentials_channel"],
+                         "STDIN_PIPE_NOT_PERSISTED")
+        self.assertIn("--fit-credentials-stdin", captured["argv"])
+        self.assertIs(captured["kwargs"]["stdin"], h.subprocess.PIPE)
+        self.assertTrue(captured["proc"].stdin.closed)
+        self.assertEqual(b"".join(captured["proc"].stdin.chunks),
+                         h.fit_credentials_stdin_payload(self.CREDS))
+        saved = loads((Path(launched["job_dir"]) / "job.json").read_text(encoding="utf-8"))
+        self.assertNotIn("fit_credentials", saved)
+        self.assertEqual(self._files_containing(self.SECRET), [])
+
+        # Without credentials the launcher keeps stdin closed and writes no channel flag.
+        with patch.object(h.subprocess, "Popen", side_effect=fake_popen):
+            launched_plain = h.launch_native_hf_worker(
+                {"effective_config": eff.to_dict(), "model_dir": str(mdir),
+                 "output_dir": str(self.root / "out-plain")},
+                state_root=self.root / "st", work_dir=self.root / "wd-plain", approve_gpu=True,
+                queue_idle_probe=lambda: {"idle": True}, timeout=30)
+        self.assertNotIn("--fit-credentials-stdin", captured["argv"])
+        self.assertIs(captured["kwargs"]["stdin"], h.subprocess.DEVNULL)
+        self.assertIsNone(launched_plain["queue_idle_evidence"]["fit_credentials_channel"])
+
+    def test_launcher_refuses_disagreeing_credential_sources(self):
+        mdir, eff = self._cuda_job_fixture()
+        job = {"effective_config": eff.to_dict(), "model_dir": str(mdir),
+               "output_dir": str(self.root / "out-dual"), "fit_credentials": self.CREDS}
+        with self.assertRaisesRegex(ValueError, "AMBIGUOUS_FIT_CREDENTIAL_SOURCE"):
+            h.launch_native_hf_worker(
+                job, state_root=self.root / "st", work_dir=self.root / "wd-dual", approve_gpu=True,
+                queue_idle_probe=lambda: {"idle": True},
+                fit_credentials=[{"vid": "b" * 64}])
+        self.assertFalse((self.root / "wd-dual").exists())
+
+    def test_cli_rejects_dual_credential_sources(self):
+        mdir, eff = self._cuda_job_fixture()
+        job = {"effective_config": eff.to_dict(), "model_dir": str(mdir),
+               "output_dir": str(self.root / "out-cli-dual"), "fit_credentials": self.CREDS}
+        rc, out = self._run_cli(job, ["--fit-credentials-stdin"],
+                                stdin_bytes=h.fit_credentials_stdin_payload(self.CREDS))
+        self.assertNotEqual(rc, 0)
+        self.assertIn("AMBIGUOUS_FIT_CREDENTIAL_SOURCE", out)
+        self.assertFalse((self.root / "out-cli-dual").exists())
+
+    def test_cli_reads_credentials_from_stdin_into_engine_without_at_rest_leak(self):
+        mdir, eff = self._cuda_job_fixture("stdin-base")
+        out_dir = self.root / "out-cli-stdin"
+        job = {"effective_config": eff.to_dict(), "model_dir": str(mdir), "output_dir": str(out_dir)}
+        receipt = df13_cuda.run_queue_idle_probe_once(
+            lambda: {"idle": True}, binding=self._binding_for(eff, mdir, out_dir))
+        rfile = self.root / "receipt.json"
+        rraw = canonical(receipt) + b"\n"
+        rfile.write_bytes(rraw)
+        extra = ["--queue-probe-json", str(rfile), "--queue-probe-sha256", hashlib.sha256(rraw).hexdigest()]
+
+        # Without the stdin handoff the production engine demands typed credentials.
+        rc0, out0 = self._run_cli(job, extra, state_name="st0")
+        self.assertNotEqual(rc0, 0)
+        self.assertIn("requires typed fit_credentials", out0)
+
+        # With the stdin handoff the credential reaches the engine in memory; the
+        # typed registry then refuses the unadmitted vid before any model load.
+        rc1, out1 = self._run_cli(job, extra + ["--fit-credentials-stdin"], state_name="st1",
+                                  stdin_bytes=h.fit_credentials_stdin_payload(self.CREDS))
+        self.assertNotEqual(rc1, 0)
+        self.assertNotIn("requires typed fit_credentials", out1)
+        for qerr in ("QUEUE_IDLE_PROBE_REQUIRED", "QUEUE_PROBE_RECEIPT_INVALID",
+                     "QUEUE_PROBE_BINDING_MISMATCH", "QUEUE_PROBE_SHA256_MISMATCH",
+                     "QUEUE_PROBE_STALE", "GPU_QUEUE_NOT_IDLE", "AMBIGUOUS_FIT_CREDENTIAL_SOURCE"):
+            self.assertNotIn(qerr, out1)
+        self.assertNotIn(self.SECRET, out1)
+        self.assertFalse(out_dir.exists(), "refusal must precede output_dir creation")
+        self.assertEqual(self._files_containing(self.SECRET), [])
 
 
 def _digest_of_adapter(path):

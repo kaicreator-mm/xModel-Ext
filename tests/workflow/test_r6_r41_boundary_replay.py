@@ -384,12 +384,21 @@ class R41BuiltinFixtureTests(unittest.TestCase):
         self.assertIsInstance(t, TemplateRevision)
         self.assertEqual(t.status, "PLANNING_FIXTURE_ONLY")
         self.assertEqual(t.project_id, PID)
-        # Graph, slots, parameters, conditions and execution come verbatim from template_from_r41.
-        self.assertEqual(t.nodes, base.nodes)
+        # Frozen slots, conditions, execution, capabilities, inputs, depends_on and joins
+        # come verbatim from template_from_r41; builtin enriches parameter mappings/metadata.
         self.assertEqual(t.slots, base.slots)
-        self.assertEqual(t.parameters, base.parameters)
         self.assertEqual(t.conditions, base.conditions)
         self.assertEqual(t.execution, base.execution)
+        self.assertEqual(t.parameters.keys() >= base.parameters.keys(), True)
+        raw_nodes = {n["id"]: n for n in base.nodes}
+        self.assertEqual({n["id"] for n in t.nodes}, set(raw_nodes))
+        for n in t.nodes:
+            rn = raw_nodes[n["id"]]
+            self.assertEqual(n["capability"], rn["capability"], n["id"])
+            self.assertEqual(n["depends_on"], rn["depends_on"], n["id"])
+            self.assertEqual(n["join"], rn["join"], n["id"])
+            self.assertEqual(n["condition"], rn["condition"], n["id"])
+            self.assertEqual(n["inputs"], rn["inputs"], n["id"])
         self.assertEqual(t.status, base.status)
 
         td = t.to_dict()
@@ -1243,8 +1252,11 @@ class R41PlanCompilerInstantiationTests(unittest.TestCase):
         # while 05C explicitly reports runtime_consumed=False (graph/budget parameters, NOT trainer backend params).
         self.assertEqual(gnodes["D1"]["parameters"],
                          {"max_fit_per_direction": 1000, "target_pairs_per_direction": 256})
-        self.assertEqual(gnodes["D2"]["parameters"],
-                         {"effective_batch_size": 8, "preference_steps": 64})
+        self.assertEqual(gnodes["D2"]["parameters"]["effective_batch_size"], 8)
+        self.assertEqual(gnodes["D2"]["parameters"]["preference_steps"], 64)
+        for shared_pk in ("learning_rate", "warmup_steps", "max_length", "lr_scheduler_type",
+                          "max_grad_norm", "alpha", "dropout", "rank", "seed"):
+            self.assertEqual(gnodes["D2"]["parameters"][shared_pk], params[shared_pk], shared_pk)
         self.assertEqual(params["d1_max_fit_per_direction"], 1000)
         self.assertEqual(params["d1_target_pairs_per_direction"], 256)
         self.assertEqual(params["d2_effective_batch_size"], 8)

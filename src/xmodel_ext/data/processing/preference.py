@@ -826,6 +826,8 @@ def mine_fit_errors(
     student_generator=None,
     student_candidates=None,
     generation_controls=None,
+    forbid_fit_source_digests=None,
+    require_weights_verified=False,
 ):
     """D1: mine confirmed frozen-student errors from separately admitted FIT -> PreferenceView.
 
@@ -853,8 +855,15 @@ def mine_fit_errors(
         _fail("INVALID_MAX_FIT_BUDGET", "max_fit_per_direction must be int in 1..1000")
     if type(target_pairs_per_direction) is not int or target_pairs_per_direction < 1:
         _fail("INVALID_TARGET_BUDGET", "target_pairs_per_direction must be int >= 1")
-    if type(allow_cpu_fixture) is not bool:
-        _fail("INVALID_FIXTURE_FLAG", "allow_cpu_fixture must be bool")
+    if type(allow_cpu_fixture) is not bool or type(require_weights_verified) is not bool:
+        _fail("INVALID_FIXTURE_FLAG", "allow_cpu_fixture and require_weights_verified must be bool")
+    forbid_sources = set()
+    if forbid_fit_source_digests is not None:
+        if not isinstance(forbid_fit_source_digests, (list, tuple, set)):
+            _fail("FORBID_FIT_SOURCE_INVALID", "forbid_fit_source_digests must be a sequence of hex64 digests")
+        for d in forbid_fit_source_digests:
+            _req_hex64(d, "forbid_fit_source_digests")
+            forbid_sources.add(d)
 
     selection_digest = None
     selection_binding_kind = None
@@ -988,6 +997,18 @@ def mine_fit_errors(
         })
         admission_authority = []
 
+    # Same-pool C FIT reuse is refused explicitly before any draw, generation or review.
+    fit_source_identities = {fit_source_digest}
+    for a in loaded_assets:
+        ld = getattr(a, "logical_digest", None)
+        if isinstance(ld, str) and _is_hex64(ld):
+            fit_source_identities.add(ld)
+    overlap_sources = sorted(fit_source_identities & forbid_sources)
+    if overlap_sources:
+        _fail("FIT_POOL_NOT_INDEPENDENT",
+              "D1 mining FIT source is the same pool as C FIT / forbidden source",
+              fit_source_identities=overlap_sources)
+
     # --- Per-row FIT role, split and schema validation (fail closed before any generation) ---
     norm_rows = []
     seen_ids = set()
@@ -1101,9 +1122,18 @@ def mine_fit_errors(
         model_weights_unchanged = True
         if student_model_digest is None:
             student_model_digest = weights_before
+        elif student_model_digest != weights_before:
+            _fail("STUDENT_MODEL_DIGEST_MISMATCH",
+                  "supplied student_model_digest disagrees with actual student_model state digest")
 
     if student_model_digest is None or not _is_hex64(student_model_digest):
         _fail("STUDENT_MODEL_DIGEST_REQUIRED", "student_model_digest must be a hex64 policy identity")
+
+    if require_weights_verified and (
+            student_model is None or tokenizer is None or
+            student_candidates is not None or student_generator is not None):
+        _fail("FROZEN_STUDENT_UNVERIFIED",
+              "require_weights_verified demands in-memory student_model+tokenizer generation")
 
     if student_candidates is not None and student_generator is not None:
         _fail("AMBIGUOUS_STUDENT_INPUT", "pass student_candidates or student_generator, not both")
@@ -1392,6 +1422,7 @@ def mine_fit_errors(
         "data_admission": "ADMITTED" if verified_admission else "UNKNOWN",
         "authorities": admission_authority, "allow_cpu_fixture": allow_cpu_fixture,
         "fixture_only": not verified_admission,
+        "fit_source_identities": sorted(fit_source_identities),
     }
     provenance = {
         "project_id": project_id, "namespace": namespace,

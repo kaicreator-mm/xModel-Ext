@@ -269,7 +269,13 @@ class PreferenceTrainSpec:
             _fail("INVALID_TARGETS", "target_modules must be unique module identifier strings")
         object.__setattr__(self, "target_modules", tm_t)
 
-        object.__setattr__(self, "lora_dropout", _finite_num(self.lora_dropout, "lora_dropout", lo=0.0, hi=0.5))
+        ld = _finite_num(self.lora_dropout, "lora_dropout", lo=0.0, hi=0.5)
+        if self.method != "chosen_only_sft" and ld != 0.0:
+            _fail("UNCONSUMED_PARAMETER",
+                  f"{self.method} pins disable_dropout=True (TRL zeroes dropout modules at trainer init); "
+                  "refusing lora_dropout>0 that would not be consumed",
+                  method=self.method, lora_dropout=ld)
+        object.__setattr__(self, "lora_dropout", ld)
         _int_in(self.max_length, "max_length", 8, 8192)
         _int_in(self.seed, "seed", 0, 2**32 - 1)
         if type(self.allow_sample_repeat) is not bool:
@@ -335,6 +341,369 @@ def compile_preference_spec(method, params=None):
     if unknown:
         _fail("UNKNOWN_PARAMETER", "unknown preference parameters refused (never silently dropped)", unknown=unknown)
     return PreferenceTrainSpec(method=method, **p)
+
+
+# R41 L2 primary D2 budget ceilings: 64 steps, effective batch 8 (512 draws/arm).
+D2_R41_MAX_STEPS = 64
+D2_R41_MAX_DRAWS = 512
+
+# Explicit alias table from R41/template parameter names to PreferenceTrainSpec fields.
+_D2_ALIAS_TO_FIELD = {
+    "preference_steps": "max_steps",
+    "d2_preference_steps": "max_steps",
+    "d2_effective_batch_size": "effective_batch_size",
+    "peak_lr": "learning_rate",
+    "schedule": "lr_scheduler_type",
+    "lr_schedule": "lr_scheduler_type",
+    "decay": "lr_scheduler_type",
+    "clip": "max_grad_norm",
+    "alpha": "lora_alpha",
+    "dropout": "lora_dropout",
+    "targets": "target_modules",
+}
+# R41 C/J continuation settings that are deliberately NOT D2 preference parameters.
+_D2_C_ONLY_SETTING_KEYS = frozenset({
+    "steps", "snapshots", "end_lr", "loss_weights", "per_direction_per_step",
+    "projections", "dtype", "adapter",
+})
+_R41_SETTINGS_KNOWN_KEYS = (
+    _D2_C_ONLY_SETTING_KEYS | {
+        "rank", "alpha", "peak_lr", "learning_rate", "warmup_steps", "decay",
+        "lr_scheduler_type", "clip", "max_grad_norm", "dropout", "lora_dropout",
+        "weight_decay", "seed", "max_length",
+    }
+)
+_D2_CPO_ONLY_KEYS = frozenset({"beta", "cpo_alpha"})
+# simpo_gamma / loss_type are never silently dropped into another objective.
+_D2_REFUSED_PRIMARY_KEYS = frozenset({"simpo_gamma"})
+
+
+def map_d2_parameters(params=None, *, r41_settings=None, sft_overrides=None, cpo_overrides=None):
+    """Map R41/D2 parameters to canonical PreferenceTrainSpec fields (pure, strict).
+
+    - Aliases (preference_steps, alpha, schedule, clip, dropout, targets, etc.) map
+      explicitly; disagreeing aliases at the same layer raise AMBIGUOUS_PARAMETER.
+    - ``r41_settings`` (R41 C/J settings) contributes D2-relevant hyperparameters only;
+      its C/J ``steps=800`` is NEVER read as D2 preference steps.
+    - ``beta``/``cpo_alpha`` are CPO-arm parameters (CPO consumes them; SFT consumes none).
+    - Unknown, unconsumed or conflicting parameters are refused, never dropped.
+    """
+    if params is not None and type(params) is not dict:
+        _fail("INVALID_PARAMETER", "params must be a dict")
+    if sft_overrides is not None and type(sft_overrides) is not dict:
+        _fail("INVALID_PARAMETER", "sft_overrides must be a dict")
+    if cpo_overrides is not None and type(cpo_overrides) is not dict:
+        _fail("INVALID_PARAMETER", "cpo_overrides must be a dict")
+    p_in = dict(params or {})
+    sft_ov_in = dict(sft_overrides or {})
+    cpo_ov_in = dict(cpo_overrides or {})
+
+    if r41_settings is not None:
+        if type(r41_settings) is not dict:
+            _fail("INVALID_PARAMETER", "r41_settings must be a dict")
+        bad_s = sorted(set(r41_settings) - _R41_SETTINGS_KNOWN_KEYS)
+        if bad_s:
+            _fail("UNKNOWN_PARAMETER", "unknown keys in r41_settings", unknown=bad_s)
+
+    refused = sorted(set(p_in) & _D2_REFUSED_PRIMARY_KEYS)
+    if refused:
+        _fail("UNCONSUMED_PARAMETER", "parameter belongs to separate SimPO probe, not primary D2 pair",
+              parameters=refused)
+    allowed_direct = (_SPEC_FIELDS_SET - {"method", "simpo_gamma", "loss_type"}) | set(_D2_ALIAS_TO_FIELD)
+    bad_direct = sorted(set(p_in) - allowed_direct)
+    if bad_direct:
+        _fail("UNKNOWN_PARAMETER", "unknown or non-D2 parameters refused (never silently dropped)",
+              unknown=bad_direct)
+
+    def _layer_to_canon(layer, label):
+        out = {}
+        for k, v in layer.items():
+            if k in _D2_C_ONLY_SETTING_KEYS or k == "steps":
+                # Only reachable for r41_settings layer (already filtered for direct params).
+                continue
+            target = _D2_ALIAS_TO_FIELD.get(k, k)
+            if k == "method":
+                continue
+            if target in out and canonical(out[target]) != canonical(v):
+                _fail("AMBIGUOUS_PARAMETER",
+                      f"conflicting parameter aliases in {label} for {target}",
+                      field=target)
+            out[target] = v
+        return out
+
+    if r41_settings is not None:
+        base_canon = _layer_to_canon(r41_settings, "r41_settings")
+    else:
+        base_canon = {}
+    explicit_canon = _layer_to_canon(p_in, "params")
+    merged = {**base_canon, **explicit_canon}
+
+    # Pull CPO-only objective parameters out of shared pair params into cpo_overrides.
+    cpo_from_shared = {}
+    for k in sorted(_D2_CPO_ONLY_KEYS):
+        if k in merged:
+            cpo_from_shared[k] = merged.pop(k)
+    for k, v in cpo_from_shared.items():
+        if k in cpo_ov_in and canonical(cpo_ov_in[k]) != canonical(v):
+            _fail("AMBIGUOUS_PARAMETER", "conflicting CPO parameter between params and cpo_overrides",
+                  field=k)
+        cpo_ov_in[k] = v
+
+    # label_smoothing is pinned to 0 for primary D2 objectives; loss_type is pinned per arm.
+    if "label_smoothing" in merged:
+        ls = merged["label_smoothing"]
+        if type(ls) not in (int, float) or not math.isfinite(ls):
+            _fail("INVALID_PARAMETER", "label_smoothing must be finite number")
+        if float(ls) != 0.0:
+            _fail("UNSUPPORTED_LOSS_VARIANT", "primary R41 D2 pins label_smoothing=0")
+    if "loss_type" in p_in and p_in["loss_type"] is not None:
+        _fail("UNSUPPORTED_LOSS_TYPE", "loss_type is pinned per method in primary D2 pair")
+    if "loss_type" in merged:
+        merged.pop("loss_type")
+
+    if "allow_sample_repeat" in merged:
+        ar = merged["allow_sample_repeat"]
+        if type(ar) is not bool:
+            _fail("INVALID_PARAMETER", "allow_sample_repeat must be bool")
+        if ar is True:
+            _fail("D2_SAMPLE_REPEAT_REFUSED", "R41 D2 matched arms require zero sample repeat")
+
+    shared = {k: v for k, v in merged.items() if k not in _CPO_SHARED_EXCLUDED_FROM_SFT}
+    if "device" in shared and isinstance(shared["device"], dict):
+        dv = shared["device"]
+        dt = dv.get("device_type")
+        if not isinstance(dt, str) or not dt:
+            _fail("INVALID_PARAMETER", "device dict must carry device_type")
+        shared["device"] = dt if dt != "cuda" or dv.get("index") is None else f"cuda:{dv['index']}"
+    return {
+        "params": shared,
+        "sft_overrides": sft_ov_in,
+        "cpo_overrides": cpo_ov_in,
+        "c_only_settings": {k: _jcopy(v) for k, v in (r41_settings or {}).items()
+                            if k in _D2_C_ONLY_SETTING_KEYS},
+    }
+
+
+def _compile_d2_pair_specs(params, sft_overrides=None, cpo_overrides=None):
+    p = dict(params or {})
+    sft_params = {k: v for k, v in p.items() if k not in _CPO_SHARED_EXCLUDED_FROM_SFT}
+    sft_params.update(sft_overrides or {})
+    cpo_params = {**p, **(cpo_overrides or {})}
+    sft_spec = compile_preference_spec("chosen_only_sft", sft_params)
+    cpo_spec = compile_preference_spec("cpo", cpo_params)
+    mismatched = {k: (getattr(sft_spec, k), getattr(cpo_spec, k))
+                  for k in _MATCHED_FIELDS if getattr(sft_spec, k) != getattr(cpo_spec, k)}
+    if mismatched:
+        _fail("MATCHED_BUDGET_MISMATCH",
+              "chosen_only_sft and cpo must share budget/order/seed/lr/LoRA/max_length",
+              mismatches=mismatched)
+    # Defense in depth: the R41 D2 engineering ceiling is enforced on the compiled
+    # specs themselves, so a direct caller (run_d2_comparison) that skips
+    # compile_d2_specs still cannot obtain an over-budget pair.
+    for spec in (sft_spec, cpo_spec):
+        draws = spec.max_steps * spec.effective_batch_size
+        if spec.max_steps > D2_R41_MAX_STEPS:
+            _fail("LONG_TRAINING_BUDGET_REFUSED",
+                  "D2 max_steps exceeds R41 D2 budget ceiling (800-step J/C budget cannot run in D2)",
+                  max_steps=spec.max_steps, limit=D2_R41_MAX_STEPS)
+        if draws > D2_R41_MAX_DRAWS:
+            _fail("LONG_TRAINING_BUDGET_REFUSED",
+                  "D2 max_steps * effective_batch_size exceeds R41 D2 draw budget",
+                  draws=draws, limit=D2_R41_MAX_DRAWS)
+    return sft_spec, cpo_spec
+
+
+def compile_d2_specs(params=None, *, r41_settings=None, sft_overrides=None, cpo_overrides=None,
+                     max_steps_limit=D2_R41_MAX_STEPS, max_draws_limit=D2_R41_MAX_DRAWS):
+    """Pure D2 spec compiler with alias mapping, conflict and long-budget guards (no I/O)."""
+    if type(max_steps_limit) is not int or not (1 <= max_steps_limit <= D2_R41_MAX_STEPS):
+        _fail("INVALID_PARAMETER", f"max_steps_limit must be int in 1..{D2_R41_MAX_STEPS}")
+    if type(max_draws_limit) is not int or not (1 <= max_draws_limit <= D2_R41_MAX_DRAWS):
+        _fail("INVALID_PARAMETER", f"max_draws_limit must be int in 1..{D2_R41_MAX_DRAWS}")
+
+    mapped = map_d2_parameters(
+        params, r41_settings=r41_settings,
+        sft_overrides=sft_overrides, cpo_overrides=cpo_overrides)
+
+    step_vals = []
+    if "max_steps" in mapped["params"]:
+        step_vals.append(mapped["params"]["max_steps"])
+    bs_vals = []
+    if "effective_batch_size" in mapped["params"]:
+        bs_vals.append(mapped["params"]["effective_batch_size"])
+    for ov in (mapped["sft_overrides"], mapped["cpo_overrides"]):
+        if "preference_steps" in ov and "max_steps" in ov and \
+                canonical(ov["preference_steps"]) != canonical(ov["max_steps"]):
+            _fail("AMBIGUOUS_PARAMETER", "preference_steps and max_steps disagree in overrides")
+        if "max_steps" in ov:
+            step_vals.append(ov["max_steps"])
+        elif "preference_steps" in ov:
+            step_vals.append(ov["preference_steps"])
+        if "effective_batch_size" in ov:
+            bs_vals.append(ov["effective_batch_size"])
+
+    if not step_vals:
+        step_vals = [PreferenceTrainSpec.__dataclass_fields__["max_steps"].default]
+    if not bs_vals:
+        bs_vals = [PreferenceTrainSpec.__dataclass_fields__["effective_batch_size"].default]
+    for ms in step_vals:
+        if type(ms) is not int:
+            _fail("INVALID_PARAMETER", "max_steps must be integer", field="max_steps")
+        if ms > max_steps_limit:
+            _fail("LONG_TRAINING_BUDGET_REFUSED",
+                  "D2 max_steps exceeds R41 D2 budget ceiling (800-step J/C budget cannot run in D2)",
+                  max_steps=ms, limit=max_steps_limit)
+    for bs in bs_vals:
+        if type(bs) is not int or bs < 1:
+            _fail("INVALID_PARAMETER", "effective_batch_size must be positive integer",
+                  field="effective_batch_size")
+    draws_upper = max(step_vals) * max(bs_vals)
+    if draws_upper > max_draws_limit:
+        _fail("LONG_TRAINING_BUDGET_REFUSED",
+              "D2 max_steps * effective_batch_size exceeds R41 D2 draw budget",
+              draws=draws_upper, limit=max_draws_limit)
+
+    # The PreferenceTrainSpec warmup default (4) is invalid for small engineering
+    # step budgets. Only the derived default is clamped to the resolved budget and
+    # reported in `budget`; an explicit warmup_steps is validated unchanged.
+    warmup_derived = not any("warmup_steps" in layer for layer in
+                             (mapped["params"], mapped["sft_overrides"], mapped["cpo_overrides"]))
+    if warmup_derived:
+        mapped["params"]["warmup_steps"] = min(
+            PreferenceTrainSpec.__dataclass_fields__["warmup_steps"].default, max(step_vals) // 10)
+
+    sft_spec, cpo_spec = _compile_d2_pair_specs(
+        mapped["params"], mapped["sft_overrides"], mapped["cpo_overrides"])
+    return {
+        "sft_spec": sft_spec, "cpo_spec": cpo_spec,
+        "params": mapped["params"],
+        "sft_overrides": mapped["sft_overrides"],
+        "cpo_overrides": mapped["cpo_overrides"],
+        "c_only_settings": mapped["c_only_settings"],
+        "budget": {
+            "max_steps": sft_spec.max_steps, "effective_batch_size": sft_spec.effective_batch_size,
+            "draws_per_arm": sft_spec.max_steps * sft_spec.effective_batch_size,
+            "max_steps_limit": max_steps_limit, "max_draws_limit": max_draws_limit,
+            "warmup_steps": sft_spec.warmup_steps, "warmup_steps_derived": warmup_derived,
+        },
+    }
+
+
+def build_preference_queue_binding(preference_spec_digest, *, project_id=None,
+                                   start_ref_digest=None, model_dir=None, output_dir=None):
+    """Canonical job binding for a preference CUDA queue-idle probe receipt."""
+    from ...workflow import df13_cuda
+    return df13_cuda.queue_idle_probe_binding(
+        effective_config_digest=preference_spec_digest, project_id=project_id,
+        start_ref_digest=start_ref_digest, model_dir=model_dir, output_dir=output_dir)
+
+
+def check_preference_cuda_admission(
+        device="cpu", *, approve_gpu=False, queue_idle_probe=None, queue_idle_receipt=None,
+        queue_idle_binding=None, queue_probe_max_age_seconds=60.0, queue_id=None,
+        live_admission_fn=None, gpu_admission=None, dtype="float16"):
+    """Fail-closed device admission gate for preference execution.
+
+    CPU requires ``approve_gpu=False`` and returns CPU admission metadata. CUDA never
+    silently downgrades to CPU: it requires explicit ``approve_gpu=True``, exactly one
+    verified read-only queue-idle probe/receipt, and explicit LIVE_OBSERVED live GPU
+    admission. Even when all three pass, this adapter's TRL execution and receipt
+    contracts are proven CPU-FP32-only, so CUDA training raises ``CUDA_NOT_ADMITTED``
+    with ``state='BLOCKED'`` and ``gpu_status='NOT_RUN'`` (never fabricated).
+    """
+    if type(approve_gpu) is not bool:
+        _fail("INVALID_FLAG_TYPE", "approve_gpu must be bool")
+    raw_device = device
+    if isinstance(device, dict):
+        dt = device.get("device_type")
+        if not isinstance(dt, str):
+            _fail("INVALID_PARAMETER", "device dict must carry device_type")
+        dev = dt if dt != "cuda" or device.get("index") is None else f"cuda:{device['index']}"
+    elif isinstance(device, str) and device.strip():
+        dev = device.strip()
+    else:
+        _fail("INVALID_PARAMETER", "device must be non-empty string or device dict")
+    dev_type = dev.split(":", 1)[0]
+
+    if dev_type == "cpu":
+        if approve_gpu:
+            _fail("GPU_APPROVAL_ON_CPU_ROUTE_REFUSED",
+                  "approve_gpu=True is a GPU execution approval flag and cannot be accepted on CPU route",
+                  device=dev)
+        return {
+            "device": "cpu", "device_type": "cpu", "admission_verified": False,
+            "queue_idle_verified": False, "execution": "CPU_FP32",
+            "gpu_status": "NOT_RUN", "training_authorized": False, "state": "ADMITTED_CPU",
+        }
+    if dev_type != "cuda":
+        _fail("INVALID_PARAMETER", f"unsupported preference device {dev!r}", device=dev)
+
+    if approve_gpu is not True:
+        _fail("EXPLICIT_GPU_APPROVAL_REQUIRED",
+              "CUDA preference request lacks explicit approve_gpu=True; never silently run on CPU",
+              device=dev, state="BLOCKED", gpu_status="NOT_RUN")
+
+    if queue_idle_probe is not None and queue_idle_receipt is not None:
+        _fail("AMBIGUOUS_QUEUE_IDLE_EVIDENCE",
+              "pass either queue_idle_probe or queue_idle_receipt, not both", state="BLOCKED")
+    if queue_idle_probe is None and queue_idle_receipt is None:
+        _fail("QUEUE_IDLE_PROBE_REQUIRED",
+              "CUDA preference requires explicit read-only queue_idle_probe or verified queue_idle_receipt",
+              device=dev, state="BLOCKED")
+
+    from ...workflow import df13_cuda
+    max_age = (df13_cuda.DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS
+               if queue_probe_max_age_seconds is None else queue_probe_max_age_seconds)
+    try:
+        if queue_idle_probe is not None:
+            if not callable(queue_idle_probe):
+                _fail("QUEUE_IDLE_PROBE_REQUIRED", "queue_idle_probe must be a callable")
+            receipt = df13_cuda.run_queue_idle_probe_once(
+                queue_idle_probe, binding=queue_idle_binding or {}, queue_id=queue_id)
+            df13_cuda.verify_queue_idle_receipt(
+                receipt,
+                expected_binding=(queue_idle_binding if queue_idle_binding is not None else receipt["binding"]),
+                max_age_seconds=max_age, require_idle=True)
+        else:
+            df13_cuda.verify_queue_idle_receipt(
+                queue_idle_receipt, expected_binding=queue_idle_binding,
+                max_age_seconds=max_age, require_idle=True)
+            receipt = queue_idle_receipt
+    except PreferenceTrainError:
+        raise
+    except Exception as exc:
+        msg = str(exc)
+        head = msg.split(":", 1)[0].strip() if ":" in msg else ""
+        known = {
+            "GPU_QUEUE_NOT_IDLE", "QUEUE_PROBE_BINDING_MISMATCH", "QUEUE_PROBE_STALE",
+            "QUEUE_PROBE_RECEIPT_INVALID", "QUEUE_PROBE_TTL_INVALID",
+        }
+        code = head if head in known else "QUEUE_IDLE_EVIDENCE_INVALID"
+        _fail(code, msg or code, state="BLOCKED", gpu_status="NOT_RUN")
+
+    adm = gpu_admission
+    if adm is None and live_admission_fn is not None:
+        if not callable(live_admission_fn):
+            _fail("LIVE_GPU_ADMISSION_REQUIRED", "live_admission_fn must be callable", state="BLOCKED")
+        try:
+            adm = live_admission_fn(dtype)
+        except Exception as exc:
+            _fail("LIVE_GPU_ADMISSION_REQUIRED", f"live GPU admission probe refused: {exc}",
+                  state="BLOCKED", gpu_status="NOT_RUN")
+    if not isinstance(adm, dict) or adm.get("source") != "LIVE_OBSERVED" or \
+            adm.get("run_confirmation_allowed") is not True:
+        _fail("LIVE_GPU_ADMISSION_REQUIRED",
+              "CUDA preference requires explicit LIVE_OBSERVED admission with run_confirmation_allowed=True",
+              state="BLOCKED", gpu_status="NOT_RUN")
+
+    # Admission evidence verified, but CUDA TRL training is not implemented/proven here.
+    _fail("CUDA_NOT_ADMITTED",
+          "GPU approval, queue-idle and live admission verified, but preference_trl CUDA execution "
+          "is not implemented or proven (CPU FP32 receipt/loss contract only); keeping BLOCKED",
+          device=dev, state="BLOCKED", admission_verified=True, queue_idle_verified=True,
+          queue_idle_receipt_digest=receipt.get("receipt_digest"), gpu_status="NOT_RUN",
+          backend_spec_code="CUDA_NOT_ADMITTED")
+
 
 
 # ---------------------------------------------------------------------------
@@ -1183,6 +1552,38 @@ def _strict_eq(a, b):
         return False
 
 
+def _set_lora_dropout(policy, dropout):
+    """Apply spec lora_dropout to both active peft_config and real LoRA dropout modules."""
+    import torch
+    p_drop = float(dropout)
+    cfg = getattr(policy, "peft_config", None)
+    entries = list(cfg.values()) if isinstance(cfg, dict) else ([cfg] if cfg is not None else [])
+    for entry in entries:
+        if entry is not None and hasattr(entry, "lora_dropout"):
+            entry.lora_dropout = p_drop
+    found = False
+    for mod in policy.modules():
+        ld = getattr(mod, "lora_dropout", None)
+        if isinstance(ld, torch.nn.ModuleDict):
+            for k in list(ld.keys()):
+                ld[k] = torch.nn.Dropout(p=p_drop)
+                found = True
+    if not found:
+        _fail("LORA_DROPOUT_CONSUMPTION_FAILED", "no LoRA dropout modules found to consume lora_dropout")
+
+
+def _module_lora_dropouts(policy):
+    import torch
+    vals = set()
+    for mod in policy.modules():
+        ld = getattr(mod, "lora_dropout", None)
+        if isinstance(ld, torch.nn.ModuleDict):
+            for sub in ld.values():
+                if hasattr(sub, "p"):
+                    vals.add(float(sub.p))
+    return sorted(vals)
+
+
 def _build_consumption(trainer, spec, method):
     args = trainer.args
     peft_cfg = getattr(trainer.model, "peft_config", None)
@@ -1216,6 +1617,7 @@ def _build_consumption(trainer, spec, method):
         "lora_r": int(peft_cfg.r),
         "lora_alpha": int(peft_cfg.lora_alpha),
         "lora_dropout": float(peft_cfg.lora_dropout),
+        "lora_dropout_modules": [round(float(x), 8) for x in _module_lora_dropouts(trainer.model)],
         "target_modules": sorted(str(x) for x in peft_cfg.target_modules),
     }
     if method == "chosen_only_sft":
@@ -1256,6 +1658,7 @@ def _build_consumption(trainer, spec, method):
         "gradient_checkpointing": False, "remove_unused_columns": False,
         "save_strategy": "no", "eval_strategy": "no",
         "lora_r": spec.rank, "lora_alpha": spec.lora_alpha, "lora_dropout": spec.lora_dropout,
+        "lora_dropout_modules": [round(float(spec.lora_dropout), 8)],
         "target_modules": sorted(spec.target_modules),
     }
     if method == "chosen_only_sft":
@@ -1892,6 +2295,9 @@ def _train_impl(
             start_weights_digest = None
             start_mode_receipt = "base"
 
+        # Apply spec lora_dropout on both base and warm-started policies (PEFT uses Identity when 0).
+        _set_lora_dropout(policy, spec.lora_dropout)
+
         # DPO reference model built from pristine base snapshot (before PEFT wrapping).
         if method == "dpo":
             if reference_model is not None:
@@ -2223,18 +2629,7 @@ def run_d2_comparison(
     if "output_dir" in train_kwargs:
         _fail("AMBIGUOUS_OUTPUT", "do not pass output_dir to run_d2_comparison; pass output_root")
 
-    p = dict(params or {})
-    sft_params = {k: v for k, v in p.items() if k not in _CPO_SHARED_EXCLUDED_FROM_SFT}
-    sft_params.update(sft_overrides or {})
-    cpo_params = {**p, **(cpo_overrides or {})}
-
-    sft_spec = compile_preference_spec("chosen_only_sft", sft_params)
-    cpo_spec = compile_preference_spec("cpo", cpo_params)
-    mismatched = {k: (getattr(sft_spec, k), getattr(cpo_spec, k))
-                  for k in _MATCHED_FIELDS if getattr(sft_spec, k) != getattr(cpo_spec, k)}
-    if mismatched:
-        _fail("MATCHED_BUDGET_MISMATCH", "chosen_only_sft and cpo must share budget/order/seed/lr/LoRA/max_length",
-              mismatches=mismatched)
+    sft_spec, cpo_spec = _compile_d2_pair_specs(params, sft_overrides, cpo_overrides)
     if (view.project_id is not None and sft_spec.project_id is not None and sft_spec.project_id != view.project_id):
         _fail("CROSS_PROJECT_VIEW", "sft_spec project_id differs from view project_id")
 

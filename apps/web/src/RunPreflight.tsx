@@ -18,7 +18,9 @@
  *     POST /api/v1/projects/{pid}/plans           body: {bindings, overrides, preview_digest?, credential?}
  *     POST /api/v1/projects/{pid}/plans/{id}/confirm body: {plan_digest, preflight_digest, confirmed, credential?}
  *     POST /api/v1/projects/{pid}/plans/{id}/runs body: {plan_digest, preflight_digest, confirmed, request_key, confirmation_id, credential?}
- *     POST /api/v1/projects/{pid}/plans/{id}/runs/{rid}/dispatch body: {confirmed, credential?} (explicit CPU engineering)
+ *     POST /api/v1/projects/{pid}/plans/{id}/runs/{rid}/dispatch body: {confirmed, background?, execution_mode?, facts?, handler_bindings?, credential?}
+ *       (default execution_mode stays cpu_engineering; explicit native_hf allows only registered string names in NATIVE_HF_HANDLER_ALLOWLIST;
+ *        browser never accepts approve_gpu / allow_cpu_fixture / probe / extra secrets or arbitrary execution params in dispatch options)
  * - Any edit to taskType / bindings / overrides after preflight immediately invalidates
  *   local `confirmed` and `requestKey` and marks preflight stale via signature mismatch
  *   (including `seed` edits where `seed=0` is preserved). Server rejection with stale /
@@ -124,6 +126,7 @@ export const RUN_PREFLIGHT_BUTTONS = {
   save: "固定当前计划版本",
   submit: "提交计划运行（显式确认）",
   dispatch: "显式派发 06A 运行（CPU 工程）",
+  dispatchNative: "显式派发 06A 运行（native_hf）",
 } as const;
 
 const PLAN_STATES = new Set(["DRAFT", "BLOCKED", "READY", "FIXED"]);
@@ -270,14 +273,103 @@ export const CPU_ENGINEERING_HANDLER_ALLOWLIST = [
   "engineering.pass", "engineering.merge", "engineering.cpu_scripted",
 ] as const;
 
+export const DISPATCH_EXECUTION_MODES = ["cpu_engineering", "native_hf"] as const;
+export type DispatchExecutionMode = typeof DISPATCH_EXECUTION_MODES[number];
+
+/** Browser-exposed native handler registration names (exact strings; never import paths or callables). */
+export const NATIVE_HF_HANDLER_ALLOWLIST = [
+  "native_hf.train",
+  "r41.d1.mine_fit_errors",
+  "r41.d2.preference_pair",
+] as const;
+
 export type DispatchOptionsInput =
-  {facts?: Dict; handler_bindings?: Record<string, string>};
+  {execution_mode?: DispatchExecutionMode; facts?: Dict; handler_bindings?: Record<string, string>};
 
 export type ParseDispatchOptionsResult =
   | ({ok: true} & DispatchOptionsInput)
   | {ok: false; error: string};
 
-/** Parse optional explicit-dispatch CPU options JSON (memory-only; static errors never echo input). */
+const FORBIDDEN_DISPATCH_FACT_KEYS = new Set([
+  "approve_gpu", "allow_cpu_fixture", "probe", "queue_idle_probe", "queue_idle",
+  "credential", "credentials", "fit_credentials", "fit_rows", "signature", "signatures",
+  "hmac", "hmac_key", "secret", "secrets", "password", "passphrase", "private_key",
+  "api_key", "token", "access_token", "refresh_token", "__proto__", "constructor", "prototype",
+]);
+
+const UNSAFE_BINDING_MAP_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function containsForbiddenDispatchFactKey(value: unknown, depth = 0): boolean {
+  if (depth > 30) return true;
+  if (Array.isArray(value)) return value.some(item => containsForbiddenDispatchFactKey(item, depth + 1));
+  if (isObj(value)) {
+    for (const [k, v] of Object.entries(value)) {
+      if (FORBIDDEN_DISPATCH_FACT_KEYS.has(k.toLowerCase())) return true;
+      if (containsForbiddenDispatchFactKey(v, depth + 1)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Validate explicit-dispatch options object (runtime gate for UI parser, controller and HTTP client).
+ * Only execution_mode / facts / handler_bindings are accepted (`signal` only when allowSignal).
+ * Errors are 100% static and NEVER echo user-supplied values.
+ */
+export function validateDispatchOptionsInput(raw: unknown, vopts?: {allowSignal?: boolean}): ParseDispatchOptionsResult {
+  if (!isObj(raw)) {
+    return {ok: false, error: "派发选项必须是 JSON 对象（仅允许 execution_mode、facts 与 handler_bindings）"};
+  }
+  for (const k of Object.keys(raw)) {
+    if (k !== "execution_mode" && k !== "facts" && k !== "handler_bindings" && !(vopts?.allowSignal && k === "signal")) {
+      return {ok: false, error: "派发选项仅允许 execution_mode、facts 与 handler_bindings（拒绝 approve_gpu/allow_cpu_fixture/probe/credential/秘密或任意执行参数）"};
+    }
+  }
+  const out: DispatchOptionsInput = {};
+  if (raw["execution_mode"] !== undefined) {
+    if (typeof raw["execution_mode"] !== "string" ||
+        !(DISPATCH_EXECUTION_MODES as readonly string[]).includes(raw["execution_mode"])) {
+      return {ok: false, error: "execution_mode 仅允许 cpu_engineering（默认）或 native_hf（gpu_training 及其他 execution_mode 均拒绝）"};
+    }
+    out.execution_mode = raw["execution_mode"] as DispatchExecutionMode;
+  }
+  if (raw["facts"] !== undefined) {
+    if (!isObj(raw["facts"]) || containsNonFinite(raw["facts"])) {
+      return {ok: false, error: "facts 必须是有限数值 JSON 对象"};
+    }
+    if (containsForbiddenDispatchFactKey(raw["facts"])) {
+      return {ok: false, error: "facts 不得包含 approve_gpu、allow_cpu_fixture、probe、credential 或秘密字段（仅服务端控制）"};
+    }
+    out.facts = raw["facts"] as Dict;
+  }
+  if (raw["handler_bindings"] !== undefined) {
+    if (!isObj(raw["handler_bindings"])) {
+      return {ok: false, error: "handler_bindings 必须是 {task_id或capability: 字符串注册handler名} 映射"};
+    }
+    const mode = out.execution_mode ?? "cpu_engineering";
+    const allowed = new Set<string>(
+      mode === "native_hf" ? NATIVE_HF_HANDLER_ALLOWLIST : CPU_ENGINEERING_HANDLER_ALLOWLIST,
+    );
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw["handler_bindings"] as Dict)) {
+      if (!k.trim() || k.length > 200 || UNSAFE_BINDING_MAP_KEYS.has(k) || typeof v !== "string" || !allowed.has(v)) {
+        return {ok: false, error: mode === "native_hf"
+          ? `native_hf 模式 handler_bindings 值仅允许字符串注册名（${NATIVE_HF_HANDLER_ALLOWLIST.join(", ")}），禁止混用 engineering handler、import 路径或任意 callable`
+          : `cpu_engineering（默认）模式 handler_bindings 值仅允许 CPU 工程白名单 handler（${CPU_ENGINEERING_HANDLER_ALLOWLIST.join(", ")}），禁止混入 native_hf.train`};
+      }
+      clean[k] = v;
+    }
+    if ((out.execution_mode ?? "cpu_engineering") === "native_hf" && Object.keys(clean).length === 0) {
+      return {ok: false, error: "execution_mode=native_hf 必须显式绑定非空 handler_bindings（如 training.j_continue: native_hf.train）"};
+    }
+    out.handler_bindings = clean;
+  } else if ((out.execution_mode ?? "cpu_engineering") === "native_hf") {
+    return {ok: false, error: "execution_mode=native_hf 必须显式绑定非空 handler_bindings（如 training.j_continue: native_hf.train）"};
+  }
+  return {ok: true, ...out};
+}
+
+/** Parse optional explicit-dispatch options JSON (memory-only; default stays CPU engineering; static errors never echo input). */
 export function parseDispatchOptionsJson(text: string): ParseDispatchOptionsResult {
   const trimmed = (text ?? "").trim();
   if (!trimmed) return {ok: true};
@@ -287,34 +379,7 @@ export function parseDispatchOptionsJson(text: string): ParseDispatchOptionsResu
   } catch {
     return {ok: false, error: "派发选项 JSON 语法错误（输入内容不回显）"};
   }
-  if (!isObj(raw)) return {ok: false, error: "派发选项必须是 JSON 对象（仅允许 facts 与 handler_bindings）"};
-  for (const k of Object.keys(raw)) {
-    if (k !== "facts" && k !== "handler_bindings") {
-      return {ok: false, error: "派发选项仅允许 facts 与 handler_bindings 两个字段（拒绝未知字段）"};
-    }
-  }
-  const out: DispatchOptionsInput = {};
-  if (raw["facts"] !== undefined) {
-    if (!isObj(raw["facts"]) || containsNonFinite(raw["facts"])) {
-      return {ok: false, error: "facts 必须是有限数值 JSON 对象"};
-    }
-    out.facts = raw["facts"] as Dict;
-  }
-  if (raw["handler_bindings"] !== undefined) {
-    if (!isObj(raw["handler_bindings"])) {
-      return {ok: false, error: "handler_bindings 必须是 {task_id或capability: CPU工程handler} 映射"};
-    }
-    const allowed = new Set<string>(CPU_ENGINEERING_HANDLER_ALLOWLIST);
-    const clean: Record<string, string> = {};
-    for (const [k, v] of Object.entries(raw["handler_bindings"] as Dict)) {
-      if (!k.trim() || typeof v !== "string" || !allowed.has(v)) {
-        return {ok: false, error: `handler_bindings 值仅允许 CPU 工程白名单 handler（${CPU_ENGINEERING_HANDLER_ALLOWLIST.join(", ")}）`};
-      }
-      clean[k] = v;
-    }
-    out.handler_bindings = clean;
-  }
-  return {ok: true, ...out};
+  return validateDispatchOptionsInput(raw);
 }
 
 // ---------------------------------------------------------------------------
@@ -1053,8 +1118,8 @@ export type RunPreflightAction =
   | {type: "submit/success"; runId: string | null; epoch: number}
   | {type: "submit/failure"; message: string; reasons: string[]; invalidateConfirmation: boolean; epoch: number}
   | {type: "dispatch/start"}
-  | {type: "dispatch/success"; dispatch: {runId: string; state: string; replayed: boolean}; epoch: number}
-  | {type: "dispatch/failure"; message: string; invalidateConfirmation: boolean; epoch: number}
+  | {type: "dispatch/success"; dispatch: {runId: string; state: string; replayed: boolean}; executionMode?: DispatchExecutionMode; epoch: number}
+  | {type: "dispatch/failure"; message: string; invalidateConfirmation: boolean; notice?: string; epoch: number}
   | {type: "credential/set"; credential: Dict; notice?: string}
   | {type: "credential/clear"; message?: string}
   | {type: "notice/set"; message: string | null}
@@ -1162,12 +1227,16 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
       };
     case "dispatch/start":
       return {...state, busy: "dispatch", error: null};
-    case "dispatch/success":
+    case "dispatch/success": {
       if (action.epoch !== state.epoch) return state;
+      const modeLabel = action.executionMode === "native_hf" ? "native_hf" : "CPU 工程";
       return {
         ...state, busy: null, lastDispatch: action.dispatch, error: null,
-        notice: `已显式派发 06A 运行（CPU 工程）：run_id=${action.dispatch.runId}，state=${action.dispatch.state}，replayed=${String(action.dispatch.replayed)}。training_authorized=false。`,
+        notice: action.executionMode === "native_hf"
+          ? `已显式派发 06A 运行（${modeLabel}）：run_id=${action.dispatch.runId}，state=${action.dispatch.state}，replayed=${String(action.dispatch.replayed)}。原生准入/GPU 审批仍由服务端门复核。`
+          : `已显式派发 06A 运行（${modeLabel}）：run_id=${action.dispatch.runId}，state=${action.dispatch.state}，replayed=${String(action.dispatch.replayed)}。training_authorized=false。`,
       };
+    }
     case "dispatch/failure":
       if (action.epoch !== state.epoch) return state;
       return {
@@ -1175,7 +1244,7 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
         ...(action.invalidateConfirmation ? {
           confirmed: false, confirmation: null, requestKey: null,
           notice: PREFLIGHT_INVALIDATED_NOTICE,
-        } : {notice: "显式派发未通过服务端实时准入复核（未启动训练/GPU，凭证不落盘）。"}),
+        } : {notice: action.notice ?? "显式派发未通过服务端实时准入复核（未启动训练/GPU，凭证不落盘）。"}),
       };
     case "credential/set":
       // Setting/changing credential never persists it; invalidates prior confirmation
@@ -1241,6 +1310,7 @@ export type RunPreflightClient = {
     projectId: string, planId: string, runId: string,
     input: {
       confirmed: boolean; credential?: Dict; background?: boolean;
+      execution_mode?: DispatchExecutionMode;
       facts?: Dict; handler_bindings?: Record<string, string>;
     },
     opts?: {signal?: AbortSignal},
@@ -1407,6 +1477,14 @@ export function createRunPreflightClient(
     },
 
     async dispatchRun(projectId, planId, runId, input, opts) {
+      const checked = validateDispatchOptionsInput({
+        ...(input.execution_mode !== undefined ? {execution_mode: input.execution_mode} : {}),
+        ...(input.facts !== undefined && input.facts !== null ? {facts: input.facts} : {}),
+        ...(input.handler_bindings !== undefined ? {handler_bindings: input.handler_bindings} : {}),
+      });
+      if (!checked.ok) {
+        throw new RunPreflightHttpError(checked.error, 400, {reasons: ["DISPATCH_OPTIONS_REJECTED"]});
+      }
       const body = await request(
         `/projects/${enc(projectId)}/plans/${enc(planId)}/runs/${enc(runId)}/dispatch`,
         {
@@ -1414,6 +1492,7 @@ export function createRunPreflightClient(
           body: JSON.stringify({
             confirmed: input.confirmed === true,
             ...(input.background !== undefined ? {background: input.background === true} : {}),
+            ...(input.execution_mode !== undefined ? {execution_mode: input.execution_mode} : {}),
             ...(input.facts !== undefined && input.facts !== null ? {facts: input.facts} : {}),
             ...(input.handler_bindings ? {handler_bindings: input.handler_bindings} : {}),
             ...(input.credential ? {credential: input.credential} : {}),
@@ -1447,8 +1526,11 @@ export interface RunPreflightActions {
   editTaskType(taskType: PlanTaskType): void;
   applyOverridesJson(text: string): boolean;
   submit(opts?: {signal?: AbortSignal}): Promise<boolean>;
-  /** Explicit 06A dispatch of the submitted HOLD intent (CPU engineering, with memory credential). */
-  dispatch?(opts?: {signal?: AbortSignal; facts?: Dict; handler_bindings?: Record<string, string>}): Promise<boolean>;
+  /** Explicit 06A dispatch of the submitted HOLD intent (default CPU engineering; explicit native_hf via registered name only; memory credential). */
+  dispatch?(opts?: {
+    signal?: AbortSignal; execution_mode?: DispatchExecutionMode;
+    facts?: Dict; handler_bindings?: Record<string, string>;
+  }): Promise<boolean>;
   /** Memory-only credential actions (implemented by createRunPreflightController). */
   setCredentialJson?(text: string): boolean;
   setCredential?(credential: Dict): boolean;
@@ -1771,14 +1853,26 @@ export function createRunPreflightController(options: CreateRunPreflightControll
 
     async dispatch(opts) {
       const state = getState();
+      if (disposed) return false;
+      const checked = validateDispatchOptionsInput(opts ?? {}, {allowSignal: true});
+      if (!checked.ok) {
+        dispatch({
+          type: "dispatch/failure", message: checked.error,
+          invalidateConfirmation: false,
+          notice: "显式派发未通过前端选项门禁（零请求发出，未启动训练/GPU，凭证不落盘）。",
+          epoch: state.epoch,
+        });
+        return false;
+      }
       const gate = dispatchGate(state);
       const hasClient = typeof client.dispatchRun === "function";
-      if (disposed) return false;
       if (!hasClient || !gate.ok || !state.plan || !state.lastRunId) {
         dispatch({
           type: "dispatch/failure",
           message: !hasClient ? "未配置 dispatchRun client 方法" : (gate.reason ?? "派发门禁未通过"),
-          invalidateConfirmation: false, epoch: state.epoch,
+          invalidateConfirmation: false,
+          ...(hasClient ? {notice: "显式派发未通过前端确认/门禁校验（零请求发出，未启动训练/GPU，凭证不落盘）。"} : {}),
+          epoch: state.epoch,
         });
         return false;
       }
@@ -1794,13 +1888,15 @@ export function createRunPreflightController(options: CreateRunPreflightControll
       try {
         const res = await client.dispatchRun!(projectId, planId, holdRunId, {
           confirmed: true, background: true,
-          ...(opts?.facts !== undefined ? {facts: opts.facts} : {}),
-          ...(opts?.handler_bindings !== undefined ? {handler_bindings: opts.handler_bindings} : {}),
+          ...(checked.execution_mode !== undefined ? {execution_mode: checked.execution_mode} : {}),
+          ...(checked.facts !== undefined ? {facts: checked.facts} : {}),
+          ...(checked.handler_bindings !== undefined ? {handler_bindings: checked.handler_bindings} : {}),
           ...(getState().fitCredential ? {credential: getState().fitCredential!} : {}),
         }, {signal: ac.signal});
         if (disposed || ac.signal.aborted || getState().epoch !== epoch) return false;
         dispatch({
           type: "dispatch/success", epoch,
+          ...(checked.execution_mode !== undefined ? {executionMode: checked.execution_mode} : {}),
           dispatch: {runId: res.runId ?? holdRunId, state: res.state ?? "QUEUED", replayed: res.replayed},
         });
         return true;
@@ -1889,6 +1985,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
   const [credText, setCredText] = useState("");
   const [credInputError, setCredInputError] = useState<string | null>(null);
   const [dispatchOptText, setDispatchOptText] = useState("");
+  const [appliedDispatchText, setAppliedDispatchText] = useState("");
   const [dispatchOptError, setDispatchOptError] = useState<string | null>(null);
   const [appliedDispatchOpts, setAppliedDispatchOpts] = useState<DispatchOptionsInput | null>(null);
   // Synchronous project-switch wipe of the DOM-bound draft state (credential never survives project switch).
@@ -1898,6 +1995,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
     setCredText("");
     setCredInputError(null);
     setDispatchOptText("");
+    setAppliedDispatchText("");
     setDispatchOptError(null);
     setAppliedDispatchOpts(null);
   }
@@ -1908,6 +2006,9 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
   const confirmGate = preflightConfirmGate(state);
   const submitGate = runSubmitGate(state);
   const dispatchGateResult = dispatchGate(state);
+  const dispatchOptDirty = dispatchOptText !== appliedDispatchText;
+  const dispatchOptionsBlocked = dispatchOptDirty || dispatchOptError !== null;
+  const effectiveDispatchMode: DispatchExecutionMode = appliedDispatchOpts?.execution_mode ?? "cpu_engineering";
   const pf = state.preflight;
   const plan = state.plan;
   // Non-secret summary ONLY; state.fitCredential itself is never rendered or stringified.
@@ -2295,36 +2396,47 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
           </Checkbox>
           <div style={{padding: "4px 0"}} data-testid="dispatch-options-section">
             <Typography.Text type="secondary" style={{fontSize: 12}}>
-              显式派发 CPU 工程选项 JSON（可选，仅内存；handler_bindings 仅限 engineering.pass / merge / cpu_scripted）
+              {effectiveDispatchMode === "native_hf"
+                ? "显式派发选项 JSON（当前 execution_mode=native_hf；handler_bindings 仅允许字符串注册名 native_hf.train，禁止混用 engineering handler）"
+                : "显式派发选项 JSON（默认 execution_mode=cpu_engineering 保持 CPU 工程；handler_bindings 仅限 engineering.pass / merge / cpu_scripted；可显式指定 native_hf）"}
             </Typography.Text>
             <Input.TextArea
               aria-label="显式派发 CPU 工程选项 JSON（可选）"
               data-testid="dispatch-options-input"
-              rows={2} value={dispatchOptText} disabled={locked}
+              rows={3} value={dispatchOptText} disabled={locked}
               style={{marginTop: 4}}
-              placeholder='例如 {"handler_bindings":{"training.j_continue":"engineering.pass"},"facts":{"capacity":{"min_mobile_rows_per_direction":1600}}}'
+              placeholder='默认 CPU：{"handler_bindings":{"training.j_continue":"engineering.pass"}}；原生：{"execution_mode":"native_hf","handler_bindings":{"training.j_continue":"native_hf.train"}}'
               onChange={e => {setDispatchOptText(e.target.value); setDispatchOptError(null);}}
             />
+            <div>
+              <Typography.Text type="secondary" style={{fontSize: 12}} data-testid="dispatch-options-policy-hint">
+                点击“应用派发选项”后生效（仅内存，切换项目清空）。浏览器只选择服务端注册的字符串 handler 名；approve_gpu、allow_cpu_fixture、probe、额外 credential/秘密与任意执行参数一律拒绝（FIT 凭证仅经上方专用内存凭证框提供）。
+              </Typography.Text>
+            </div>
             <Space wrap style={{marginTop: 4}}>
               <Button size="small" disabled={locked} data-testid="dispatch-options-apply-btn" onClick={() => {
                 const r = parseDispatchOptionsJson(dispatchOptText);
                 if (r.ok) {
-                  setAppliedDispatchOpts({...(r.facts !== undefined ? {facts: r.facts} : {}), ...(r.handler_bindings !== undefined ? {handler_bindings: r.handler_bindings} : {})});
+                  setAppliedDispatchOpts({...(r.execution_mode !== undefined ? {execution_mode: r.execution_mode} : {}), ...(r.facts !== undefined ? {facts: r.facts} : {}), ...(r.handler_bindings !== undefined ? {handler_bindings: r.handler_bindings} : {})});
+                  setAppliedDispatchText(dispatchOptText);
                   setDispatchOptError(null);
                 } else {
                   setDispatchOptError(r.error);
                 }
               }}>应用派发选项</Button>
-              <Button size="small" disabled={locked} onClick={() => {
-                setDispatchOptText(""); setAppliedDispatchOpts(null); setDispatchOptError(null);
+              <Button size="small" disabled={locked} data-testid="dispatch-options-clear-btn" onClick={() => {
+                setDispatchOptText(""); setAppliedDispatchText(""); setAppliedDispatchOpts(null); setDispatchOptError(null);
               }}>清空派发选项</Button>
               {appliedDispatchOpts && (
-                <Tag color="blue" data-testid="dispatch-options-applied-tag" style={{whiteSpace: "normal", height: "auto", overflowWrap: "anywhere", maxWidth: "100%"}}>
-                  已应用派发选项（facts={appliedDispatchOpts.facts ? "有" : "无"} · handler_bindings={appliedDispatchOpts.handler_bindings ? Object.keys(appliedDispatchOpts.handler_bindings).length : 0} 项，仅内存）
+                <Tag color={effectiveDispatchMode === "native_hf" ? "orange" : "blue"} data-testid="dispatch-options-applied-tag" style={{whiteSpace: "normal", height: "auto", overflowWrap: "anywhere", maxWidth: "100%"}}>
+                  已应用派发选项（execution_mode={effectiveDispatchMode} · facts={appliedDispatchOpts.facts ? "有" : "无"} · handler_bindings={appliedDispatchOpts.handler_bindings ? Object.keys(appliedDispatchOpts.handler_bindings).length : 0} 项，仅内存）
                 </Tag>
               )}
             </Space>
             {dispatchOptError && <Alert style={{marginTop: 4}} type="warning" message={dispatchOptError} data-testid="dispatch-options-error"/>}
+            {!dispatchOptError && dispatchOptDirty && (
+              <Alert style={{marginTop: 4}} type="info" message="派发选项草稿已修改但尚未应用；派发已暂时锁定，请应用合法选项或清空派发选项。" data-testid="dispatch-options-dirty-alert"/>
+            )}
           </div>
           {state.busy === "confirm" && (
             <Typography.Text type="secondary" data-testid="server-confirm-loading">正在向服务端请求独立确认回执…</Typography.Text>
@@ -2340,12 +2452,18 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
               {RUN_PREFLIGHT_BUTTONS.submit}
             </Button>
             <Button
-              disabled={locked || !dispatchGateResult.ok || typeof actions.dispatch !== "function"}
+              disabled={locked || !dispatchGateResult.ok || typeof actions.dispatch !== "function" || dispatchOptionsBlocked}
               loading={state.busy === "dispatch"}
-              onClick={() => void actions.dispatch?.({...(appliedDispatchOpts ?? {})})}
+              onClick={() => {
+                if (dispatchOptionsBlocked) {
+                  setDispatchOptError(dispatchOptError ?? "派发选项草稿尚未应用，请先应用合法选项或清空派发选项（零请求）");
+                  return;
+                }
+                void actions.dispatch?.({...(appliedDispatchOpts ?? {})});
+              }}
               data-testid="run-preflight-dispatch-btn"
             >
-              {RUN_PREFLIGHT_BUTTONS.dispatch}
+              {effectiveDispatchMode === "native_hf" ? RUN_PREFLIGHT_BUTTONS.dispatchNative : RUN_PREFLIGHT_BUTTONS.dispatch}
             </Button>
             {state.lastRunId && (
               <Tag color="blue" data-testid="preflight-last-run-id" style={{whiteSpace: "normal", height: "auto", overflowWrap: "anywhere", maxWidth: "100%"}}>

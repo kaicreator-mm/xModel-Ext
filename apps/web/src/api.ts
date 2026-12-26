@@ -1861,7 +1861,7 @@ export interface DagRunActionInput{
 export interface DagDispatchResult{runId:string;state:string;replayed:boolean;raw:Record<string,unknown>}
 /** Request-memory-only explicit 06A dispatch input; optional `credential` is sent only in this POST body. */
 export interface DagHoldDispatchInput{
-  confirmed:boolean;credential?:Record<string,unknown>;background?:boolean;
+  confirmed:boolean;credential?:Record<string,unknown>;background?:boolean;execution_mode?:string;
   facts?:Record<string,unknown>|null;handler_bindings?:Record<string,string>|null;
 }
 export interface DagDirectDispatchInput extends DagHoldDispatchInput{
@@ -2279,6 +2279,26 @@ export function isDagOfflineError(e:unknown):boolean{
   return true;
 }
 
+function validateDagDispatchModeAndBindings(input:{execution_mode?:string;handler_bindings?:Record<string,string>|null}):void{
+  const mode=input.execution_mode??"cpu_engineering";
+  if(mode!=="cpu_engineering"&&mode!=="native_hf")throw Error("execution_mode 仅允许 cpu_engineering 或 native_hf（gpu_training 拒绝）");
+  if(input.handler_bindings===undefined||input.handler_bindings===null){
+    if(mode==="native_hf")throw Error("native_hf 派发必须显式提供非空 handler_bindings");
+    return;
+  }
+  if(typeof input.handler_bindings!=="object"||Array.isArray(input.handler_bindings))
+    throw Error("handler_bindings 必须是字符串注册名映射");
+  const entries=Object.entries(input.handler_bindings);
+  if(mode==="native_hf"&&entries.length===0)throw Error("native_hf 派发必须显式提供非空 handler_bindings");
+  const allowed=mode==="native_hf"
+    ?["native_hf.train","r41.d1.mine_fit_errors","r41.d2.preference_pair"]
+    :["engineering.pass","engineering.merge","engineering.cpu_scripted"];
+  for(const [k,v] of entries){
+    if(!k.trim()||k.length>200||k==="__proto__"||k==="constructor"||k==="prototype"||typeof v!=="string"||!allowed.includes(v))
+      throw Error(`handler_bindings 与 execution_mode=${mode} 不匹配（仅允许 ${allowed.join("/")} 字符串注册名）`);
+  }
+}
+
 export function createDagExecutionClient(fetcher?:typeof fetch):DagExecutionClient{
   const doFetch:typeof fetch=fetcher??((input,init)=>fetch(input,init));
   async function request(path:string,opts:{method?:"GET"|"POST";body?:unknown;signal?:AbortSignal}={}):Promise<unknown>{
@@ -2337,8 +2357,10 @@ export function createDagExecutionClient(fetcher?:typeof fetch):DagExecutionClie
     },
     dagDispatchHold:async(project,planId,runId,input,opts)=>{
       if(!str(project)||!str(planId)||!str(runId))throw Error("dispatch project/planId/runId 不能为空");
+      validateDagDispatchModeAndBindings(input);
       const body:Record<string,unknown>={confirmed:input.confirmed===true};
       if(input.background!==undefined)body.background=input.background===true;
+      if(input.execution_mode!==undefined)body.execution_mode=input.execution_mode;
       if(input.facts!==undefined&&input.facts!==null)body.facts=input.facts;
       if(input.handler_bindings)body.handler_bindings=input.handler_bindings;
       if(input.credential)body.credential=input.credential;
@@ -2349,12 +2371,14 @@ export function createDagExecutionClient(fetcher?:typeof fetch):DagExecutionClie
     },
     dagDispatchPlan:async(project,planId,input,opts)=>{
       if(!str(project)||!str(planId))throw Error("direct dispatch project/planId 不能为空");
+      validateDagDispatchModeAndBindings(input);
       if(!str(input.plan_digest)||!str(input.preflight_digest)||!str(input.confirmation_id)||!str(input.request_key))
         throw Error("直接派发缺少必填摘要或 request_key/confirmation_id");
       const body:Record<string,unknown>={
         plan_digest:input.plan_digest,preflight_digest:input.preflight_digest,
         confirmation_id:input.confirmation_id,request_key:input.request_key,confirmed:input.confirmed===true};
       if(input.background!==undefined)body.background=input.background===true;
+      if(input.execution_mode!==undefined)body.execution_mode=input.execution_mode;
       if(input.facts!==undefined&&input.facts!==null)body.facts=input.facts;
       if(input.handler_bindings)body.handler_bindings=input.handler_bindings;
       if(input.credential)body.credential=input.credential;
