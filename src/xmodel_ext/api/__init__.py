@@ -196,6 +196,21 @@ class TemplateValidateInput(StrictBody):
     strict:bool=True
 
 
+class TemplateSaveInput(StrictBody):
+    template:Any
+    expected_revision:int|None=Field(default=None,ge=0,strict=True)
+
+
+class MethodSaveInput(StrictBody):
+    method_revision:Any
+    expected_revision:int|None=Field(default=None,ge=0,strict=True)
+
+
+class PresetSaveInput(StrictBody):
+    preset:Any
+    expected_revision:int|None=Field(default=None,ge=0,strict=True)
+
+
 class EvalSchemaInput(StrictBody):
     eval_method:Any
     selection_policy:Any=None
@@ -879,6 +894,24 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def template_validate(project_id:str,body:TemplateValidateInput):return service.template_validate(project_id,body.template,body.strict)
     @app.get("/api/v1/projects/{project_id}/templates/r41-preview")
     def r41_template_preview(project_id:str):return service.r41_template_preview(project_id)
+    @app.get("/api/v1/projects/{project_id}/templates")
+    def templates(project_id:str,cursor:str|None=None,limit:int=50,filter:str|None=None):return service.template_list(project_id,cursor,limit,filter)
+    @app.post("/api/v1/projects/{project_id}/templates")
+    def template_save(project_id:str,body:TemplateSaveInput):return service.template_save(project_id,body.template,body.expected_revision)
+    @app.get("/api/v1/projects/{project_id}/templates/{template_id}")
+    def template_get(project_id:str,template_id:str,revision:int|None=None):return service.template_get(project_id,template_id,revision)
+    @app.get("/api/v1/projects/{project_id}/methods")
+    def methods(project_id:str,cursor:str|None=None,limit:int=50,filter:str|None=None):return service.method_list(project_id,cursor,limit,filter)
+    @app.post("/api/v1/projects/{project_id}/methods")
+    def method_save(project_id:str,body:MethodSaveInput):return service.method_save(project_id,body.method_revision,body.expected_revision)
+    @app.get("/api/v1/projects/{project_id}/methods/{method_id}")
+    def method_get(project_id:str,method_id:str,revision:int|None=None):return service.method_get(project_id,method_id,revision)
+    @app.get("/api/v1/projects/{project_id}/presets")
+    def presets(project_id:str,cursor:str|None=None,limit:int=50,filter:str|None=None):return service.preset_list(project_id,cursor,limit,filter)
+    @app.post("/api/v1/projects/{project_id}/presets")
+    def preset_save(project_id:str,body:PresetSaveInput):return service.preset_save(project_id,body.preset,body.expected_revision)
+    @app.get("/api/v1/projects/{project_id}/presets/{preset_id}")
+    def preset_get(project_id:str,preset_id:str,revision:int|None=None):return service.preset_get(project_id,preset_id,revision)
     @app.get("/api/v1/projects/{project_id}/studio/eval-form-contract")
     def eval_form_contract(project_id:str):return service.eval_form_contract(project_id)
     @app.post("/api/v1/projects/{project_id}/studio/eval/schema")

@@ -7,8 +7,7 @@ import {ToolWorkspace} from "./ToolWorkspace.tsx";
 import {EnvironmentPanel} from "./environments/index.ts";
 import {ModelsPage} from "./models/ModelsPage.tsx";
 import {createExchangeHttpClient,ExchangePanel} from "./exchange/index.ts";
-import {MethodStudioPanel} from "./MethodStudioPanel.tsx";
-import {EvaluationStudioPanel} from "./EvaluationStudioPanel.tsx";
+import {TemplateDesignerPanel} from "./templates/index.ts";
 
 const pageLabels:Record<string,string>={
   home:"工作台",models:"模型库",datasets:"数据集",templates:"训练模板",plans:"执行计划",environments:"训练环境",settings:"设置",legacy:"旧版工具",
@@ -156,6 +155,7 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
     {id:"run",label:"显式启动与恢复",status:"pending",dependsOn:["preflight"]},
   ];
   const legacyPage=route.page==="legacy"?route.legacyPage:null;
+  const objectiveRef=current&&objective&&objective.revision>0&&objective.digest?{project_id:current.id,kind:"objective" as const,id:objective.id,revision:objective.revision,digest:objective.digest}:null;
   return <ConfigProvider theme={{token:{colorPrimary:"#176b63",borderRadius:10,fontFamily:"system-ui, sans-serif"}}}>
     <Layout className="shell r6-shell">
       <Layout.Sider width={224} breakpoint="lg" collapsedWidth={64} theme="light">
@@ -221,7 +221,7 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
           </Space>}
           {route.page==="models"&&(current?<ModelsPage key={`${current.id}:${window.location.hash}`} project={current.id} hashRoute={window.location.hash} onLegacy={()=>navigate("legacy",current.id,"models")}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page==="datasets"&&(current?<><ExchangePanel projectId={current.id} client={defaultExchange} direction="zh-my" taskDescription="为手机中缅离线翻译生成候选数据"/><ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page="data" client={tools} factory={factory}/></>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
-          {route.page==="templates"&&(current?<><MethodStudioPanel project={current.id}/><EvaluationStudioPanel project={current.id}/><ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page="recipes" client={tools} factory={factory}/></>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
+          {route.page==="templates"&&(current?<><TemplateDesignerPanel project={current.id} initialTab="template" objectiveRef={objectiveRef} hashRoute={window.location.hash}/><ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page="recipes" client={tools} factory={factory}/></>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page!=="home"&&route.page!=="settings"&&route.page!=="environments"&&route.page!=="legacy"&&route.page!=="models"&&route.page!=="datasets"&&route.page!=="templates"&&(current?<ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page={{plans:"runs"}[route.page]!} client={tools} factory={factory}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page==="environments"&&(current?<EnvironmentPanel project={current.id}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page==="settings"&&<Row gutter={[16,16]}>{[["LLM","手工草案由服务端持久化；本地 LLM 未配置，未执行模型生成"],["GitHub","仅支持登记连接引用，不在浏览器保存令牌"],["存储 / Drive","尚未执行远程同步；文件夹交接与 Drive 回传分开验证"],["环境连接","本地与 SSH 引用由服务端管理，不接受裸密钥表单"]].map(([title,text])=><Col xs={24} md={12} key={title}><Card title={title}><Typography.Text type="secondary">{text}</Typography.Text></Card></Col>)}</Row>}

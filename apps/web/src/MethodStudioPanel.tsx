@@ -27,7 +27,7 @@ export function MethodStudioPanel({project}:{project:string}){
   useEffect(()=>{
     if(!draft)return;
     const methodId=draft.catalog_method_id??draft.method_id;
-    call(project,"studio/method-presets"+(methodId?`?method_id=${encodeURIComponent(methodId)}`:"")).then(setPresets).catch((e:unknown)=>setError(e instanceof Error?e.message:"预设读取失败"));
+    call(project,"studio/method-presets"+(methodId?`?method_id=${encodeURIComponent(methodId)}`:"")).then(result=>setPresets(result.items)).catch((e:unknown)=>setError(e instanceof Error?e.message:"预设读取失败"));
   },[draft,project]);
   async function compile(nextDraft=draft,nextPreset=preset,nextValues:Dict=values){
     if(!nextDraft)return;

@@ -656,6 +656,48 @@ class ApplicationService:
         return {"template":template.to_dict(),"compiled":compile_template(template).to_dict(),
                 "autostart":False,"training_admitted":False,"scope":"PLANNING_FIXTURE_ONLY"}
 
+    def _revision_store(self):
+        if self.__dict__.get("_r6_revision_store") is None:
+            from ..contracts.revisions import RevisionStore
+            self.__dict__["_r6_revision_store"]=RevisionStore(self.root/"r6-revisions.sqlite3")
+        return self.__dict__["_r6_revision_store"]
+
+    def template_save(self,project_id,template,expected_revision=None):
+        self.store.project(project_id)
+        return self._revision_store().save("template",project_id,template,expected_revision=expected_revision).to_dict()
+
+    def template_list(self,project_id,cursor=None,limit=50,filter=None):
+        self.store.project(project_id)
+        return self._revision_store().list("template",project_id,cursor=cursor,limit=limit,filter=filter)
+
+    def template_get(self,project_id,template_id,revision=None):
+        self.store.project(project_id)
+        return self._revision_store().get("template",project_id,template_id,revision=revision)
+
+    def method_save(self,project_id,method_revision,expected_revision=None):
+        self.store.project(project_id)
+        return self._revision_store().save("method",project_id,method_revision,expected_revision=expected_revision).to_dict()
+
+    def method_list(self,project_id,cursor=None,limit=50,filter=None):
+        self.store.project(project_id)
+        return self._revision_store().list("method",project_id,cursor=cursor,limit=limit,filter=filter)
+
+    def method_get(self,project_id,method_id,revision=None):
+        self.store.project(project_id)
+        return self._revision_store().get("method",project_id,method_id,revision=revision)
+
+    def preset_save(self,project_id,preset,expected_revision=None):
+        self.store.project(project_id)
+        return self._revision_store().save("preset",project_id,preset,expected_revision=expected_revision).to_dict()
+
+    def preset_list(self,project_id,cursor=None,limit=50,filter=None):
+        self.store.project(project_id)
+        return self._revision_store().list("preset",project_id,cursor=cursor,limit=limit,filter=filter)
+
+    def preset_get(self,project_id,preset_id,revision=None):
+        self.store.project(project_id)
+        return self._revision_store().get("preset",project_id,preset_id,revision=revision)
+
     def method_source_draft(self,project_id,source,**options):
         self.store.project(project_id)
         from ..contracts.methods import draft_method_from_source
