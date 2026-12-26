@@ -1,6 +1,6 @@
 # R6 06D · 偏好样本与 TRL 证据
 
-> 本文件由 **Builder** 编写（非独立审查自签）。独立审查已启动并给出首轮意见（P1/P2），Builder 已逐项修改代码并补负例回归；**复审结论由独立审查方在精确新 SHA/文件哈希上重新签发，本文件不宣称独立审查 PASS**。未提交 git commit，未改动任何已跟踪共享文件。
+> 本文件由 **Builder** 编写（非独立审查自签）。首轮意见（P1/P2）已逐项修改并补负例；独立复审随后绑定最终提交 `81de5cf5e16000009b842139072743b9f13944e8`，结论 **PASS，P0=0、P1=0**。真实大模型/GPU 范围仍为 NOT_RUN。
 
 ## 1. 冻结主体与精确身份
 
@@ -294,7 +294,7 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 TOKENIZERS_PARALLELISM=false HF_DATASETS
    - 未证明偏好训练相对 chosen-only SFT 在翻译质量上更优；未在真实 DEV_SELECTION 上计算 chrF++、COMET、严重错误率、数字金额/否定保持率、长度偏差或 95% 置信区间；E1 复核、seed 1/2 复验、E2 FP16 合并与 Q4 回归全部 **NOT_RUN**；无模型采用/替换/发布（全部 `adoption="NOT_DETERMINED"`、`training_authorized=False`）。
 7. **序列蒸馏投影的算法语义边界**：本投影是盲审优选文本的序列级硬目标监督（sequence-level hard-target SFT 兼容），不包含 token logits KL、教师隐层/概率蒸馏或跨词表 logits 映射；`train_sequence_kd_projection` 未在 DatasetRegistry 落盘后走 `FullSFTSpec`（仅验证行格式兼容 `SupervisionInput` 的六字段约束），也未在 `adapters/distillation/response.py` 的 registry 流程上端到端运行（该函数路径要求教师 `GeneratedDataset`/资格回执，不适用于 `chosen` 来自 FIT 参考的视图，因此本模块不借用它的 `teacher_digest` 字段）。
 8. **Typed `TYPED_VERSION_REGISTRY` 正向、更多变体与外部依赖**：除报告所述未测的 typed 正向准入外，未覆盖 conversational messages list 格式的 TRL 数据集（本模块显式使用渲染好的纯文本 `prompt` 字符串，不验证多模态/工具调用/多轮说话人角色场景）；未验证 MoE/VLM/seq2seq encoder-decoder 模型（只测 causal decoder-only Llama，代码显式拒绝 `is_encoder_decoder`）。
-9. **全套仓库测试、前端、浏览器、Drive、独立复审终态**：未跑全仓 `tests/run_full_suite.py` 全量、前端 `npm test/build`、Chromium 浏览器旅程、Drive/Gemini 交接；未触碰 V100 上其他队列（包括 LR2 暂停状态），未访问 Test/holdout/密封评测正文，未调用任何付费 API。首轮独立审查的修复由 Builder 自测验证，**最终独立复审 PASS 未签发（待独立审查方）**。
+9. **全套仓库测试、前端、浏览器、Drive**：未跑全仓 `tests/run_full_suite.py` 全量、前端 `npm test/build`、Chromium 浏览器旅程、Drive/Gemini 交接；未触碰 V100 上其他队列（包括 LR2 暂停状态），未访问 Test/holdout/密封评测正文，未调用任何付费 API。**独立复审已绑定 `81de5cf5e16000009b842139072743b9f13944e8` 并 PASS（P0=0、P1=0）**，但真实大模型/GPU、DAG/07B lease/精确 resume 与 04B 后端接线仍为 NOT_RUN。
 
 ## 11. 给集成者的最小调用顺序（供后续接线参考）
 
