@@ -3,7 +3,7 @@
 - **节点**：`R6_NODE_ID=09C`（Issue #140，review policy: `recommended`，review 类型 `concern`）
 - **基线 HEAD**：`6bfd3f1`（`feat(r6): integrate unified model and execution workbench`，共享工位 `D:\xDev\xModel-Ext\xModel-Ext-i106-r6-k3`）。工作期间协调者另行将分支 HEAD 推进至 `59e0f6b`（中间 `a9493b7`；两者均为协调者记录 09B 审查/回归的提交，非 09C 提交）。**09C 全部源码、测试与证据文件均未提交，保留在工作树。**
 - **状态**：独立审查 P1/P2 修复与本地回归已完成，**修复部分未执行 `git commit` / `git push`**（初版 09C 由协调者提交于 `a9e1547`；审查后修复保留在工作树，当前基线 HEAD 为 `30f1e1d`，其中 09B 的 `templates` `ExperienceAdvisorPanel` 正式挂载已由协调者提交于 `799072b` 并由 09C 原样保留、未回退）。
-- **独立审查历史记录：FAIL（P0=0、P1=2、P2=5，审查对象 `a9e1547`）**。跨项目 objective 残留可覆盖新项目目标，`?page=experience` 可劫持后续显式 hash 路由；另发现计划 key、文案、深链和刷新边界问题。修复并重新复审前，本文件不构成 Gate PASS。
+- **独立审查历史记录：FAIL（P0=0、P1=2、P2=5，审查对象 `a9e1547`）**。跨项目 objective 残留可覆盖新项目目标，`?page=experience` 可劫持后续显式 hash 路由；另发现计划 key、文案、深链和刷新边界问题。首轮修复 `a190d0e` 复审又发现 **P1=1、P2=3**：无项目段 hash 规范化会丢失显式 `project` 并静默落到当前他项目，目标重读按钮未真正重读 objective，旧 revision 与加载态展示仍有边界问题。修复并重新复审前，本文件不构成 Gate PASS。
 - **审查修复后自测结论**：全部 P1/P2 项已逐项修复并补齐 tsx 与真实 Chromium 回归（见 §5A/§5）；本地验证全绿（`tsc`、非 09B 测试 287/287、全量 `npm test` 300/300、Python21、01C27、09C88、审查复现 Chromium 68/68），**独立复审仍待审查者执行，本 Builder 不自审宣称审查 PASS**。
 - **独立 Review / 远端验收**：未执行（Builder 不自审宣称 PASS；09C 结果以协调者串行集成与独立验收为准）。
 
