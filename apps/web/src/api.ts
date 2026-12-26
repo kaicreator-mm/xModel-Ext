@@ -171,6 +171,147 @@ export type StudioParameterApplyResult={
   prior_preflight_invalidated:true;prior_preflight_reusable:false;auto_executed:false;auto_execute:false;execution_started:false;training_started:false;
   runnable:false;training_authorized:false;training_admission_granted:false;requires_user_confirmation:true;
 };
+// R6 03D GenerationStudio bridge: candidate-only, offline-first, no paid remote by default.
+export type GenerationStudioTeacherInfo={
+  configured:boolean;kind:string|null;model_id:string|null;subject:string|null;
+  route_digest:string|null;adapter_version?:string|null;reason_code:string|null;
+};
+export type GenerationStudioSourceCandidate={version_id:string;name:string;kind:string;rows:number;namespace:string};
+export type GenerationStudioOverview={
+  scope:"GENERATION_STUDIO_OVERVIEW";project_id:string;namespace:string;
+  local_teacher:GenerationStudioTeacherInfo;
+  remote:{allow_remote:false;configured:false;enabled:false;policy:string};
+  execution:{status:string;planning_and_status:string;pilot_and_batch:string};
+  default_teacher:Record<string,unknown>;source_candidates:GenerationStudioSourceCandidate[];
+  training_authorized:false;data_admission:"UNKNOWN";runnable:false;
+};
+export type GenerationStudioPlanInput={
+  request_key:string;session_id?:string|null;expected_draft_revision?:number|null;expected_draft_digest?:string|null;
+  proposal?:Record<string,unknown>|null;template_id?:string|null;title?:string|null;
+  teacher?:Record<string,unknown>|null;pilot?:Record<string,unknown>|null;
+  review?:Record<string,unknown>|null;batching?:Record<string,unknown>|null;
+  dedup?:Record<string,unknown>|null;repair?:Record<string,unknown>|null;
+  terminology?:Record<string,unknown>[]|null;source_version_id?:string|null;
+};
+export type GenerationStudioTemplateSummary={
+  template_id:string;revision:number;title:string;kind:string;direction:string|null;
+  total_count:number;batch_count:number;pilot:Record<string,unknown>;batching:Record<string,unknown>;
+  teacher:{kind:string|null;provider:string|null;model:string|null;allow_remote:false;bound?:boolean};
+  digest:string;template_digest:string;dag_digest:string;ref:Record<string,unknown>;
+  created_at:string|null;source:Record<string,unknown>|null;
+  training_authorized:false;data_admission:"UNKNOWN";runnable:false;
+};
+export type GenerationStudioTemplateList={
+  scope:"GENERATION_TEMPLATE_LIST";project_id:string;templates:GenerationStudioTemplateSummary[];
+  total_revisions:number;training_authorized:false;data_admission:"UNKNOWN";runnable:false;
+};
+export type GenerationStudioValidation={
+  valid:boolean;validation_scope:"GENERATION_TEMPLATE_DAG";dag_digest:string;
+  diagnostics:Record<string,unknown>[];errors:number;warnings:number;
+  batch_count:number;pilot_batch_count:number;training_authorized:false;runnable:false;
+};
+export type GenerationStudioTemplateDetail={
+  scope:"GENERATION_TEMPLATE_DETAIL";project_id:string;template_id:string;revision:number;
+  digest:string;template_digest:string;dag_digest:string;
+  template:Record<string,unknown>;summary:GenerationStudioTemplateSummary;
+  validation:GenerationStudioValidation;preview:Record<string,unknown>;
+  source:Record<string,unknown>|null;source_version_id:string|null;created_at:string|null;
+  request_key?:string;reused_revision?:boolean;
+  training_authorized:false;data_admission:"UNKNOWN";runnable:false;
+};
+export type GenerationStudioValidateResult={
+  scope:"GENERATION_TEMPLATE_VALIDATION";project_id:string;template_id:string;revision:number;
+  digest:string;template_digest:string;dag_digest:string;valid:boolean;validation:GenerationStudioValidation;
+  preview:Record<string,unknown>;training_authorized:false;data_admission:"UNKNOWN";runnable:false;
+};
+export type GenerationStudioExecuteInput={
+  template_id:string;expected_template_digest:string;run_key:string;request_key:string;
+  mode:"pilot"|"batch";approved:boolean;allow_remote?:boolean;template_revision?:number|null;
+  batch_ids?:string[]|null;instructions?:string|null;repair_mode?:string|null;source_version_id?:string|null;
+};
+export type GenerationStudioRunView={
+  scope:"GENERATION_STUDIO_RUN";project_id:string;run_id:string|null;run_key:string;
+  mode:string|null;state:string;studio_state:string|null;hold:boolean;paused_after_pilot?:boolean;
+  executed:boolean;replayed:boolean;production_deferred:boolean;
+  failed_stage?:string|null;failed_batches?:string[];cancel_reason?:string|null;
+  template_id:string;template_revision:number;template_digest:string;dag_digest:string;
+  attempt:number;pilot:Record<string,unknown>|null;batches:Array<Record<string,unknown>>;
+  review:Record<string,unknown>|null;candidate:Record<string,unknown>|null;version_id:string|null;
+  typed_ref:Record<string,unknown>|null;provenance:Record<string,unknown>|null;
+  local_teacher:GenerationStudioTeacherInfo;attempts:Array<Record<string,unknown>>;
+  batch_attempts:Array<Record<string,unknown>>;candidates:Array<Record<string,unknown>>;
+  source_version_id?:string|null;reason_code?:string;hold_reason?:string;
+  training_authorized:false;data_admission:"UNKNOWN";runnable:false;
+};
+export type GenerationStudioRunList={
+  scope:"GENERATION_STUDIO_RUN_LIST";project_id:string;runs:GenerationStudioRunView[];
+  local_teacher:GenerationStudioTeacherInfo;training_authorized:false;data_admission:"UNKNOWN";runnable:false;
+};
+export type GenerationStudioCandidateVersion={
+  version_id:string;name:string;asset:Record<string,unknown>;tags:string[];
+  scope:"TYPED_DATASET_VERSION";data_admission:"UNKNOWN";training_authorized:false;
+  publication_state?:string;complete?:boolean;published?:boolean;orphaned?:boolean;in_registry?:boolean;
+  attempt_refs?:Array<Record<string,unknown>>;journal_refs?:Array<Record<string,unknown>>;
+  [key:string]:unknown;
+};
+export type GenerationStudioCandidateList={
+  scope:"GENERATION_STUDIO_CANDIDATE_LIST";project_id:string;candidates:GenerationStudioCandidateVersion[];
+  count:number;training_authorized:false;data_admission:"UNKNOWN";runnable:false;
+};
+export type GenerationStudioCandidateDetail=GenerationStudioCandidateVersion&{preview:Record<string,unknown>[]};
+export type GenerationStudioCandidateExport={
+  version_id:string;asset_id:string;kind:string;role:"FIT";view:string;rows:Record<string,unknown>[];
+  jsonl:string;sha256:string;data_admission:"UNKNOWN";training_authorized:false;
+};
+export function parseGenerationStudioTeacherInfo(x:unknown):GenerationStudioTeacherInfo{
+  if(!obj(x)||typeof x.configured!=="boolean"||(x.reason_code!==null&&typeof x.reason_code!=="string"))throw Error("生成教师状态无效");
+  if(x.kind==="hosted"&&x.configured===true)throw Error("托管付费教师不得标记为本地可用");
+  if(x.configured===true&&(!str(x.model_id)||x.kind!=="offline"))throw Error("本地教师身份无效");
+  return x as unknown as GenerationStudioTeacherInfo;
+}
+export function parseGenerationStudioTemplateSummary(x:unknown):GenerationStudioTemplateSummary{
+  if(!obj(x)||!str(x.template_id)||typeof x.revision!=="number"||!hex64(x.digest)||!hex64(x.template_digest)||
+     !hex64(x.dag_digest)||x.digest!==x.template_digest||!obj(x.teacher)||x.teacher.allow_remote!==false||
+     x.training_authorized!==false||x.data_admission!=="UNKNOWN"||x.runnable!==false)
+    throw Error("生成模板摘要范围无效");
+  return x as unknown as GenerationStudioTemplateSummary;
+}
+export function parseGenerationStudioTemplateDetail(x:unknown,projectId?:string,templateId?:string):GenerationStudioTemplateDetail{
+  if(!obj(x)||x.scope!=="GENERATION_TEMPLATE_DETAIL"||!str(x.template_id)||typeof x.revision!=="number"||
+     !hex64(x.digest)||x.template_digest!==x.digest||!hex64(x.dag_digest)||!obj(x.template)||
+     !obj(x.template.teacher)||x.template.teacher.allow_remote!==false||
+     x.template.digest!==x.digest||!obj(x.validation)||x.validation.dag_digest!==x.dag_digest||
+     (projectId!==undefined&&x.project_id!==projectId)||(templateId!==undefined&&x.template_id!==templateId)||
+     x.training_authorized!==false||x.data_admission!=="UNKNOWN"||x.runnable!==false)
+    throw Error("生成模板详情范围或摘要不符");
+  const v=x.validation;
+  if(typeof v.valid!=="boolean"||typeof v.errors!=="number"||!Array.isArray(v.diagnostics))throw Error("生成模板校验报告无效");
+  return {...x,summary:parseGenerationStudioTemplateSummary(x.summary)} as unknown as GenerationStudioTemplateDetail;
+}
+export function parseGenerationStudioRunView(x:unknown,projectId?:string,runId?:string):GenerationStudioRunView{
+  if(!obj(x)||x.scope!=="GENERATION_STUDIO_RUN"||!str(x.run_key)||typeof x.state!=="string"||
+     typeof x.hold!=="boolean"||typeof x.executed!=="boolean"||typeof x.production_deferred!=="boolean"||
+     !hex64(x.template_digest)||!hex64(x.dag_digest)||!str(x.template_id)||!obj(x.local_teacher)||
+     !Array.isArray(x.batches)||!Array.isArray(x.attempts)||!Array.isArray(x.batch_attempts)||!Array.isArray(x.candidates)||
+     (projectId!==undefined&&x.project_id!==projectId)||(runId!==undefined&&x.run_id!==runId)||
+     x.training_authorized!==false||x.data_admission!=="UNKNOWN"||x.runnable!==false)
+    throw Error("生成运行状态范围无效");
+  if((x.hold===true||x.state==="HOLD")&&(x.candidate!==null||x.version_id!==null||x.executed!==false))
+    throw Error("HOLD 状态不得携带已生成候选");
+  if(x.state==="PAUSED_AFTER_PILOT"&&x.production_deferred!==true)
+    throw Error("试产暂停状态不得冒充生产完成");
+  if(x.state==="COMPLETE"&&x.hold===true)throw Error("HOLD 状态不得标记为 COMPLETE");
+  if(x.version_id!==null&&(!hex64(x.version_id)||!obj(x.candidate)||x.candidate.published!==true))
+    throw Error("未发布候选不得携带 version_id");
+  return {...x,local_teacher:parseGenerationStudioTeacherInfo(x.local_teacher)} as unknown as GenerationStudioRunView;
+}
+function parseGenerationStudioCandidateVersion(x:unknown):GenerationStudioCandidateVersion{
+  if(!obj(x)||!hex64(x.version_id)||!str(x.name)||!obj(x.asset)||x.asset.role!=="FIT"||
+     !Array.isArray(x.tags)||x.scope!=="TYPED_DATASET_VERSION"||x.data_admission!=="UNKNOWN"||x.training_authorized!==false)
+    throw Error("生成候选版本范围无效");
+  return x as unknown as GenerationStudioCandidateVersion;
+}
+
 export interface ToolClient {
   localDevPlan(project:string,input:LocalDevInput):Promise<LocalDevPlan>;
   localDevRun(project:string,input:LocalDevInput,planId:string,key:string):Promise<Run>;
@@ -202,6 +343,18 @@ export interface ToolClient {
   datasetAdvance(project:string,plan:string,index:number):Promise<Record<string,unknown>>;
   datasetExport(project:string,plan:string):Promise<Record<string,unknown>>;
   datasetRegistry(project:string,route:string,input?:Record<string,unknown>):Promise<Record<string,unknown>>;
+  generationStudioChatView(project:string,sessionId:string):Promise<ChatView>;
+  generationStudioOverview(project:string):Promise<GenerationStudioOverview>;
+  generationStudioPlan(project:string,input:GenerationStudioPlanInput):Promise<GenerationStudioTemplateDetail>;
+  generationStudioValidate(project:string,template:Record<string,unknown>):Promise<GenerationStudioValidateResult>;
+  generationStudioTemplates(project:string):Promise<GenerationStudioTemplateList>;
+  generationStudioTemplate(project:string,templateId:string,revision?:number):Promise<GenerationStudioTemplateDetail>;
+  generationStudioExecute(project:string,input:GenerationStudioExecuteInput):Promise<GenerationStudioRunView>;
+  generationStudioRuns(project:string):Promise<GenerationStudioRunList>;
+  generationStudioRun(project:string,runId:string):Promise<GenerationStudioRunView>;
+  generationStudioCandidates(project:string):Promise<GenerationStudioCandidateList>;
+  generationStudioCandidate(project:string,versionId:string):Promise<GenerationStudioCandidateDetail>;
+  generationStudioCandidateExport(project:string,versionId:string,view?:"FIT_SUPERVISION"|"FIT_PROMPTS_ONLY"):Promise<GenerationStudioCandidateExport>;
   quality(project:string,input:Record<string,unknown>,save?:boolean):Promise<Record<string,unknown>>;
   intake(project:string,operation:"columns"|"map"|"convert"|"knowledge-search",input:Record<string,unknown>):Promise<Record<string,unknown>>;
   discoverData(project:string,provider:"huggingface"|"opus",query:string,source:string,target:string):Promise<Record<string,unknown>>;
@@ -569,6 +722,86 @@ export function toolClient(fetcher:typeof fetch=fetch):ToolClient{
       const r=record(await request(project(id)+"/datasets"+route,input));
       if(!["FIT_DATASET_REGISTRY","FIT_DATASET_VERSION","FIT_DATASET_DIFF","FIT_DATASET_EXPORT"].includes(String(r.scope))||r.training_authorized!==false||r.data_admission!=="UNKNOWN")throw Error("数据版本范围无效");
       return r;
+    },
+    generationStudioChatView:async(id,sessionId)=>{
+      if(!str(sessionId))throw Error("无效 Chat session_id");
+      return parseChatView(await request(project(id)+"/chats/"+enc(sessionId)+"/messages"));
+    },
+    generationStudioOverview:async id=>{
+      const r=record(await request(project(id)+"/generation-studio/overview"));
+      if(r.scope!=="GENERATION_STUDIO_OVERVIEW"||r.project_id!==id||!obj(r.remote)||r.remote.allow_remote!==false||
+         !Array.isArray(r.source_candidates)||r.training_authorized!==false||r.data_admission!=="UNKNOWN"||r.runnable!==false)
+        throw Error("生成工作室总览范围无效");
+      return {...r,local_teacher:parseGenerationStudioTeacherInfo(r.local_teacher)} as unknown as GenerationStudioOverview;
+    },
+    generationStudioPlan:async(id,input)=>{
+      if(!str(input.request_key))throw Error("生成规划需要 request_key");
+      if((input.session_id!=null)===(input.proposal!=null))throw Error("请选择 Chat 草案或表单 proposal 之一");
+      const r=record(await request(project(id)+"/generation-studio/plan",input));
+      return parseGenerationStudioTemplateDetail(r,id);
+    },
+    generationStudioValidate:async(id,template)=>{
+      if(!obj(template))throw Error("生成模板必须为对象");
+      const r=record(await request(project(id)+"/generation-studio/validate",{template}));
+      if(r.scope!=="GENERATION_TEMPLATE_VALIDATION"||r.project_id!==id||typeof r.valid!=="boolean"||
+         !hex64(r.template_digest)||!hex64(r.dag_digest)||
+         !obj(r.validation)||r.validation.dag_digest!==r.dag_digest||
+         r.training_authorized!==false||r.data_admission!=="UNKNOWN"||r.runnable!==false)
+        throw Error("生成模板校验范围无效");
+      return r as unknown as GenerationStudioValidateResult;
+    },
+    generationStudioTemplates:async id=>{
+      const r=record(await request(project(id)+"/generation-studio/templates"));
+      if(r.scope!=="GENERATION_TEMPLATE_LIST"||r.project_id!==id||!Array.isArray(r.templates)||
+         r.training_authorized!==false||r.data_admission!=="UNKNOWN"||r.runnable!==false)
+        throw Error("生成模板列表范围无效");
+      return {...r,templates:r.templates.map(parseGenerationStudioTemplateSummary)} as unknown as GenerationStudioTemplateList;
+    },
+    generationStudioTemplate:async(id,templateId,revision)=>{
+      if(!str(templateId))throw Error("无效模板 ID");
+      const suffix=revision===undefined?"":"?revision="+enc(String(revision));
+      const r=record(await request(project(id)+"/generation-studio/templates/"+enc(templateId)+suffix));
+      return parseGenerationStudioTemplateDetail(r,id,templateId);
+    },
+    generationStudioExecute:async(id,input)=>{
+      if(!str(input.template_id)||!hex64(input.expected_template_digest)||!str(input.run_key)||!str(input.request_key)||
+         (input.mode!=="pilot"&&input.mode!=="batch"))throw Error("生成执行参数无效");
+      const r=record(await request(project(id)+"/generation-studio/runs",input));
+      return parseGenerationStudioRunView(r,id);
+    },
+    generationStudioRuns:async id=>{
+      const r=record(await request(project(id)+"/generation-studio/runs"));
+      if(r.scope!=="GENERATION_STUDIO_RUN_LIST"||r.project_id!==id||!Array.isArray(r.runs)||!obj(r.local_teacher)||
+         r.training_authorized!==false||r.data_admission!=="UNKNOWN"||r.runnable!==false)
+        throw Error("生成运行列表范围无效");
+      return {...r,runs:r.runs.map(x=>parseGenerationStudioRunView(x,id)),local_teacher:parseGenerationStudioTeacherInfo(r.local_teacher)} as unknown as GenerationStudioRunList;
+    },
+    generationStudioRun:async(id,runId)=>{
+      if(!str(runId))throw Error("无效生成运行 ID");
+      const r=record(await request(project(id)+"/generation-studio/runs/"+enc(runId)));
+      return parseGenerationStudioRunView(r,id,runId);
+    },
+    generationStudioCandidates:async id=>{
+      const r=record(await request(project(id)+"/generation-studio/candidates"));
+      if(r.scope!=="GENERATION_STUDIO_CANDIDATE_LIST"||r.project_id!==id||!Array.isArray(r.candidates)||
+         r.training_authorized!==false||r.data_admission!=="UNKNOWN")
+        throw Error("生成候选列表范围无效");
+      return {...r,candidates:r.candidates.map(parseGenerationStudioCandidateVersion)} as unknown as GenerationStudioCandidateList;
+    },
+    generationStudioCandidate:async(id,versionId)=>{
+      if(!hex64(versionId))throw Error("无效候选版本 ID");
+      const r=record(await request(project(id)+"/generation-studio/candidates/"+enc(versionId)));
+      const v=parseGenerationStudioCandidateVersion(r);
+      if(!Array.isArray(r.preview))throw Error("生成候选预览无效");
+      return {...v,preview:r.preview} as unknown as GenerationStudioCandidateDetail;
+    },
+    generationStudioCandidateExport:async(id,versionId,view="FIT_SUPERVISION")=>{
+      if(!hex64(versionId)||(view!=="FIT_SUPERVISION"&&view!=="FIT_PROMPTS_ONLY"))throw Error("无效候选导出参数");
+      const r=record(await request(project(id)+"/generation-studio/candidates/"+enc(versionId)+"/export?view="+enc(view)));
+      if(r.version_id!==versionId||!hex64(r.asset_id)||r.role!=="FIT"||typeof r.jsonl!=="string"||!hex64(r.sha256)||
+         !Array.isArray(r.rows)||r.data_admission!=="UNKNOWN"||r.training_authorized!==false)
+        throw Error("生成候选导出范围无效");
+      return r as unknown as GenerationStudioCandidateExport;
     },
     quality:async(id,input,save=false)=>{
       const r=record(await request(project(id)+"/data/"+(save?"quality-save":"quality"),input));

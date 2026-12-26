@@ -1,4 +1,5 @@
 """Local application service used by both HTTP and CLI."""
+from contextlib import contextmanager
 from pathlib import Path
 from ..contracts import require, teacher_assisted_lora, RecipeDefinition, loads
 from ..models.registry import register_local, discover_local
@@ -6,12 +7,53 @@ from ..data.inventory import import_jsonl, preview
 from .state import StateStore
 
 
+_STUDIO_LEDGER_DDL = """
+CREATE TABLE IF NOT EXISTS studio_templates(
+ project_id TEXT NOT NULL, template_id TEXT NOT NULL, revision INTEGER NOT NULL,
+ digest TEXT NOT NULL, dag_digest TEXT NOT NULL, content_digest TEXT NOT NULL,
+ template_json TEXT NOT NULL, source_json TEXT NOT NULL, created_at TEXT NOT NULL,
+ PRIMARY KEY(project_id, template_id, revision), UNIQUE(project_id, digest)
+);
+CREATE TABLE IF NOT EXISTS studio_plan_requests(
+ project_id TEXT NOT NULL, request_key TEXT NOT NULL, request_digest TEXT NOT NULL,
+ response_json TEXT NOT NULL, created_at TEXT NOT NULL,
+ PRIMARY KEY(project_id, request_key)
+);
+CREATE TABLE IF NOT EXISTS studio_run_requests(
+ project_id TEXT NOT NULL, request_key TEXT NOT NULL, request_digest TEXT NOT NULL,
+ run_key TEXT NOT NULL, response_json TEXT, created_at TEXT NOT NULL,
+ PRIMARY KEY(project_id, request_key)
+);
+CREATE TABLE IF NOT EXISTS studio_runs_meta(
+ project_id TEXT NOT NULL, run_key TEXT NOT NULL, last_mode TEXT NOT NULL,
+ last_request_key TEXT NOT NULL, updated_at TEXT NOT NULL,
+ PRIMARY KEY(project_id, run_key)
+);
+CREATE TRIGGER IF NOT EXISTS studio_templates_no_update BEFORE UPDATE ON studio_templates
+BEGIN SELECT RAISE(ABORT,'generation studio templates are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS studio_templates_no_delete BEFORE DELETE ON studio_templates
+BEGIN SELECT RAISE(ABORT,'generation studio templates are immutable'); END;
+"""
+
+
+class GenerationStudioRequestError(Exception):
+    """Carries exact persisted HTTP status and JSON body for first and replayed failures."""
+
+    def __init__(self, status_code, body):
+        self.status_code = int(status_code)
+        self.body = dict(body)
+        super().__init__(str(self.body.get("detail", "generation request failed")))
+
+
 class ApplicationService:
-    def __init__(self, state_root, *, approved_roots=(), chat_provider=None):
+    def __init__(self, state_root, *, approved_roots=(), chat_provider=None, teacher_provider=None):
         root=Path(state_root).expanduser().resolve()
         root.mkdir(parents=True,exist_ok=True)
         self.root=root
         self.chat_provider=chat_provider
+        # Optional server-owned local ModelRef teacher provider for R6 03D GenerationStudio.
+        # Never populated from DEEPSEEK_API_KEY; hosted/paid providers are rejected at dispatch.
+        self.teacher_provider=teacher_provider
         self.approved_roots=tuple(Path(p).expanduser().resolve(strict=True) for p in approved_roots)
         require(all(p.is_dir() for p in self.approved_roots),"approved roots must be directories")
         self.store=StateStore(root/"workspace.sqlite3")
@@ -414,6 +456,727 @@ class ApplicationService:
                               provider_for=lambda req:adapter,authorize=authorize,token_bound=bound,
                               expected_plan_id=expected_plan_id,retry=retry,on_start=_on_start)
         return {"run":row,"candidate":asdict(ref) if ref else None,"training_authorized":False}
+
+    # ------------------------------------------------------------------
+    # R6 03D GenerationStudio integration: dataset Chat/form proposal ->
+    # persisted GenerationTemplate -> pilot/batch candidate FIT versions.
+    # Candidate-only, offline-first, project-scoped and request-idempotent.
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _studio_now():
+        from datetime import datetime, timezone
+        return datetime.now(timezone.utc).isoformat()
+
+    @staticmethod
+    def _studio_hex64(value):
+        return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+    @contextmanager
+    def _studio_ledger_db(self, *, write=False):
+        import sqlite3
+        path = self.root / "generation-studio-ledger.sqlite3"
+        db = sqlite3.connect(path, timeout=10, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA busy_timeout=10000")
+        try:
+            if write:
+                db.execute("BEGIN IMMEDIATE")
+            yield db
+            if write:
+                db.commit()
+        except BaseException:
+            if write:
+                db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def _ensure_studio_ledger(self):
+        if not self.__dict__.get("_r6_studio_ledger_ready"):
+            with self._studio_ledger_db(write=True) as db:
+                db.executescript(_STUDIO_LEDGER_DDL)
+            self.__dict__["_r6_studio_ledger_ready"] = True
+
+    def _studio_exec_lock(self):
+        import threading
+        if self.__dict__.get("_r6_studio_exec_lock") is None:
+            self.__dict__["_r6_studio_exec_lock"] = threading.RLock()
+        return self.__dict__["_r6_studio_exec_lock"]
+
+    def _generation_studio_instance(self, project_id):
+        self.store.project(project_id)
+        instances = self.__dict__.setdefault("_r6_generation_studios", {})
+        if project_id not in instances:
+            from ..data.generation.studio import GenerationStudio
+            instances[project_id] = GenerationStudio(
+                self.root / "generation-studio.sqlite3", project_id=project_id,
+                registry=self._dataset_registry(project_id), namespace="application")
+        return instances[project_id]
+
+    @staticmethod
+    def _studio_ro_query(studio, sql, params=()):
+        import sqlite3
+        db = sqlite3.connect(studio.path.as_uri() + "?mode=ro", uri=True, timeout=10)
+        db.row_factory = sqlite3.Row
+        try:
+            return db.execute(sql, params).fetchall()
+        finally:
+            db.close()
+
+    def _studio_run_row_by_key(self, studio, project_id, run_key):
+        rows = self._studio_ro_query(studio, "SELECT * FROM gen_runs WHERE project_id=? AND run_key=?",
+                                     (project_id, run_key))
+        return dict(rows[0]) if rows else None
+
+    def _studio_run_row_by_id(self, studio, project_id, run_id):
+        rows = self._studio_ro_query(studio, "SELECT * FROM gen_runs WHERE project_id=? AND run_id=?",
+                                     (project_id, run_id))
+        if not rows:
+            raise KeyError("generation run not found")
+        return dict(rows[0])
+
+    def _generation_studio_teacher(self):
+        from ..contracts import ModelRef, ProviderModelRef
+        from ..data.generation.studio import teacher_spec_for
+        provider = getattr(self, "teacher_provider", None)
+        base = {"configured": False, "kind": None, "model_id": None, "subject": None,
+                "route_digest": None, "adapter_version": None, "reason_code": None}
+        if provider is None:
+            return None, {**base, "reason_code": "LOCAL_TEACHER_NOT_CONFIGURED"}
+        try:
+            spec = teacher_spec_for(provider)
+        except Exception:
+            return None, {**base, "reason_code": "LOCAL_TEACHER_PROTOCOL_INVALID"}
+        ident = spec.identity
+        if isinstance(ident, ProviderModelRef) or not isinstance(ident, ModelRef) or ident.role != "teacher":
+            return None, {**base, "kind": "hosted" if isinstance(ident, ProviderModelRef) else None,
+                          "model_id": getattr(ident, "model_id", None), "subject": spec.subject,
+                          "route_digest": getattr(provider, "route_digest", None),
+                          "reason_code": "REMOTE_TEACHER_FORBIDDEN"}
+        info = {"configured": True, "kind": "offline", "model_id": ident.model_id, "subject": spec.subject,
+                "route_digest": provider.route_digest, "adapter_version": spec.adapter_version,
+                "identity": {"model_id": ident.model_id, "content_digest": ident.content_digest,
+                             "tokenizer_digest": ident.tokenizer_digest, "role": ident.role},
+                "reason_code": None}
+        return provider, info
+
+    def generation_studio_overview(self, project_id):
+        self.store.project(project_id)
+        from ..data.generation.studio import VERSION, deepseek_teacher_config
+        provider, teacher_info = self._generation_studio_teacher()
+        registry = self._dataset_registry(project_id)
+        sources = [{"version_id": x["version_id"], "name": x["name"], "kind": x["asset"]["kind"],
+                    "rows": x["asset"]["rows"], "namespace": x["asset"]["namespace"]}
+                   for x in registry.list_typed(project_id, 100)
+                   if x["asset"]["role"] == "FIT" and x["asset"]["namespace"] == "application"]
+        return {
+            "scope": "GENERATION_STUDIO_OVERVIEW", "version": VERSION, "project_id": project_id,
+            "namespace": "application", "local_teacher": teacher_info,
+            "remote": {"allow_remote": False, "configured": False, "enabled": False,
+                       "policy": "PAID_REMOTE_DISABLED_BY_DEFAULT"},
+            "execution": {"status": "AVAILABLE" if provider is not None else "HOLD",
+                          "planning_and_status": "SUPPORTED", "pilot_and_batch": "SUPPORTED" if provider is not None else "HOLD"},
+            "default_teacher": deepseek_teacher_config(), "source_candidates": sources,
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    @staticmethod
+    def _studio_content_digest(tpl):
+        from ..contracts import digest
+        skip = {"id", "digest", "ref", "batches", "execution_plan_digest",
+                "runnable", "training_authorized", "autostart", "revision", "parent"}
+        return digest({k: v for k, v in tpl.to_dict().items() if k not in skip})
+
+    def _studio_template_validation(self, tpl):
+        compiled = tpl.compile()
+        diags = []
+        for d in list(compiled.diagnostics or ())[:50]:
+            if hasattr(d, "to_dict"):
+                item = d.to_dict()
+            elif isinstance(d, dict):
+                item = d
+            else:
+                item = {"message": str(d)}
+            diags.append(item)
+        body = compiled.to_dict()
+        return {
+            "valid": bool(compiled.valid), "validation_scope": "GENERATION_TEMPLATE_DAG",
+            "dag_digest": compiled.dag["digest"], "template_revision_digest": body.get("template_digest"),
+            "execution_plan_digest": getattr(tpl, "execution_plan_digest", None),
+            "diagnostics": diags, "errors": len(compiled.errors or ()), "warnings": len(compiled.warnings or ()),
+            "order": list(compiled.order), "levels": body.get("levels"),
+            "batch_count": len(tpl.batches), "pilot_batch_count": len(tpl.pilot_batches),
+            "runnable": False, "training_authorized": False, "autostart": False,
+        }
+
+    def _studio_template_summary(self, tpl, *, created_at=None, source=None):
+        return {
+            "template_id": tpl.template_id, "revision": tpl.revision,
+            "title": tpl.title or tpl.template_id, "kind": tpl.kind, "direction": tpl.direction,
+            "total_count": tpl.total_count, "batch_count": len(tpl.batches), "pilot": tpl.pilot,
+            "batching": tpl.batching,
+            "teacher": {"kind": tpl.teacher.get("kind"), "provider": tpl.teacher.get("provider"),
+                        "model": tpl.teacher.get("model"), "allow_remote": False,
+                        "bound": tpl.teacher.get("bound")},
+            "digest": tpl.digest, "template_digest": tpl.digest,
+            "dag_digest": tpl.compile().dag["digest"], "execution_plan_digest": tpl.execution_plan_digest,
+            "namespace": tpl.namespace, "ref": tpl.ref,
+            "created_at": created_at, "source": source,
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    def _load_studio_template(self, project_id, template_id, revision=None):
+        from ..data.generation.studio import GenerationTemplate
+        self.store.project(project_id)
+        self._ensure_studio_ledger()
+        require(isinstance(template_id, str) and 1 <= len(template_id) <= 64, "invalid template_id")
+        require(revision is None or (type(revision) is int and revision >= 1), "invalid revision")
+        with self._studio_ledger_db() as db:
+            if revision is None:
+                row = db.execute("SELECT * FROM studio_templates WHERE project_id=? AND template_id=? "
+                                 "ORDER BY revision DESC LIMIT 1", (project_id, template_id)).fetchone()
+            else:
+                row = db.execute("SELECT * FROM studio_templates WHERE project_id=? AND template_id=? AND revision=?",
+                                 (project_id, template_id, revision)).fetchone()
+        if row is None:
+            raise KeyError("generation template not found")
+        tpl = GenerationTemplate.from_json(row["template_json"])
+        require(tpl.project_id == project_id and tpl.template_id == row["template_id"]
+                and tpl.revision == row["revision"] and tpl.digest == row["digest"],
+                "stored generation template binding mismatch")
+        return tpl, {"created_at": row["created_at"], "source": loads(row["source_json"])}
+
+    def _studio_template_response(self, project_id, tpl, *, source=None, created_at=None,
+                                  source_version_id=None, extra=None):
+        studio = self._generation_studio_instance(project_id)
+        validation = self._studio_template_validation(tpl)
+        preview_info = studio.preview(tpl, source=source_version_id)
+        return {
+            "scope": "GENERATION_TEMPLATE_DETAIL", "project_id": project_id,
+            "template_id": tpl.template_id, "revision": tpl.revision,
+            "digest": tpl.digest, "template_digest": tpl.digest, "dag_digest": validation["dag_digest"],
+            "ref": tpl.ref, "template": tpl.to_dict(),
+            "summary": self._studio_template_summary(tpl, created_at=created_at, source=source),
+            "validation": validation, "preview": preview_info,
+            "source": source, "source_version_id": source_version_id, "created_at": created_at,
+            **(extra or {}),
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    def _validate_studio_source(self, project_id, tpl, source_version_id):
+        if source_version_id is None:
+            return None
+        require(self._studio_hex64(source_version_id), "invalid source_version_id")
+        asset = self._dataset_registry(project_id).load_typed(project_id, source_version_id)
+        require(asset.role == "FIT" and asset.namespace == "application" and asset.kind == tpl.kind,
+                "source version must be same-kind application FIT candidate")
+        return source_version_id
+
+    def generation_studio_plan(self, project_id, *, request_key, session_id=None, expected_draft_revision=None,
+                               expected_draft_digest=None, proposal=None, template_id=None, title=None,
+                               teacher=None, pilot=None, review=None, batching=None, dedup=None, repair=None,
+                               terminology=None, source_version_id=None):
+        from ..contracts import canonical, digest
+        from .state import StateConflict
+        from ..data.generation.studio import GenerationTemplate
+        self.store.project(project_id)
+        require(type(request_key) is str and 1 <= len(request_key) <= 128 and request_key == request_key.strip(),
+                "invalid request_key")
+        require((session_id is not None) != (proposal is not None),
+                "select exactly one of session_id (Chat draft) or proposal (form)")
+        plan_kwargs = {k: v for k, v in (("template_id", template_id), ("title", title), ("teacher", teacher),
+                                         ("pilot", pilot), ("review", review), ("batching", batching),
+                                         ("dedup", dedup), ("repair", repair), ("terminology", terminology))
+                       if v is not None}
+        if session_id is not None:
+            require(expected_draft_revision is None or (type(expected_draft_revision) is int and expected_draft_revision >= 1),
+                    "invalid expected_draft_revision")
+            draft = self._chat_store().current_draft(project_id, session_id)
+            require(draft.get("intent") in ("data", "generation"), "chat draft intent must be data or generation")
+            require(draft.get("state") == "CONFIRMED",
+                    "chat draft must be CONFIRMED before generation planning; confirm draft in Chat first")
+            if expected_draft_revision is not None:
+                require(draft["revision"] == expected_draft_revision,
+                        "chat draft revision changed; reload draft before planning")
+            if expected_draft_digest is not None:
+                require(draft.get("digest") == expected_draft_digest,
+                        "expected_draft_digest mismatch with current chat draft")
+            draft_input = draft
+            expected_draft_digest_value = draft["digest"]
+            # ChatStore rows must carry explicit expected_draft_digest (and revision binding).
+            plan_kwargs["expected_draft_digest"] = expected_draft_digest_value
+            plan_kwargs["expected_revision"] = draft["revision"]
+            source_desc = {"kind": "CHAT_DRAFT", "session_id": session_id, "draft_revision": draft["revision"],
+                           "draft_digest": draft["digest"], "draft_state": draft["state"],
+                           "proposal_digest": digest(draft["proposal"])}
+        else:
+            require(expected_draft_digest is None, "expected_draft_digest is only valid with session_id")
+            require(type(proposal) is dict, "proposal must be an object")
+            if proposal.get("project_id") is not None:
+                require(proposal["project_id"] == project_id, "proposal project_id differs from path project")
+            draft_input = proposal
+            expected_draft_digest_value = None
+            source_desc = {"kind": "FORM_PROPOSAL", "proposal_digest": digest(proposal)}
+        studio = self._generation_studio_instance(project_id)
+        base_tpl = studio.plan(draft_input, project_id=project_id, **plan_kwargs)
+        require(base_tpl.teacher.get("allow_remote") is False, "template teacher allow_remote must be false")
+        content_digest = self._studio_content_digest(base_tpl)
+        request_digest = digest({"project_id": project_id, "content_digest": content_digest,
+                                 "draft_digest": expected_draft_digest_value,
+                                 "proposal": proposal if session_id is None else None,
+                                 "source_version_id": source_version_id})
+        self._ensure_studio_ledger()
+        now = self._studio_now()
+        with self._studio_ledger_db(write=True) as db:
+            prior = db.execute("SELECT * FROM studio_plan_requests WHERE project_id=? AND request_key=?",
+                               (project_id, request_key)).fetchone()
+            if prior is not None:
+                if prior["request_digest"] != request_digest:
+                    raise StateConflict("plan request key bound to another payload")
+                return loads(prior["response_json"])
+            latest = db.execute("SELECT * FROM studio_templates WHERE project_id=? AND template_id=? "
+                                "ORDER BY revision DESC LIMIT 1",
+                                (project_id, base_tpl.template_id)).fetchone()
+            reused = False
+            if latest is not None and latest["content_digest"] == content_digest:
+                tpl = GenerationTemplate.from_json(latest["template_json"])
+                created_at = latest["created_at"]
+                reused = True
+            else:
+                if latest is None:
+                    revision, parent = 1, None
+                else:
+                    revision = latest["revision"] + 1
+                    parent = {"project_id": project_id, "kind": "template", "id": base_tpl.template_id,
+                              "revision": latest["revision"], "digest": latest["digest"]}
+                tpl = studio.plan(draft_input, project_id=project_id, revision=revision, parent=parent, **plan_kwargs)
+                require(tpl.teacher.get("allow_remote") is False, "template teacher allow_remote must be false")
+                validation = self._studio_template_validation(tpl)
+                require(validation["valid"] is True, "generation template DAG validation failed")
+                created_at = now
+                db.execute("INSERT INTO studio_templates(project_id,template_id,revision,digest,dag_digest,"
+                           "content_digest,template_json,source_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                           (project_id, tpl.template_id, tpl.revision, tpl.digest, validation["dag_digest"],
+                            content_digest, tpl.to_json(), canonical(source_desc).decode(), created_at))
+            self._validate_studio_source(project_id, tpl, source_version_id)
+            response = loads(canonical(self._studio_template_response(
+                project_id, tpl, source=source_desc, created_at=created_at,
+                source_version_id=source_version_id,
+                extra={"request_key": request_key, "reused_revision": reused})).decode())
+            db.execute("INSERT INTO studio_plan_requests VALUES(?,?,?,?,?)",
+                       (project_id, request_key, request_digest, canonical(response).decode(), now))
+        return response
+
+    def generation_studio_templates(self, project_id, *, limit=50):
+        self.store.project(project_id)
+        require(type(limit) is int and 1 <= limit <= 100, "invalid limit")
+        from ..data.generation.studio import GenerationTemplate
+        self._ensure_studio_ledger()
+        with self._studio_ledger_db() as db:
+            rows = db.execute(
+                "SELECT t.* FROM studio_templates t JOIN (SELECT template_id,MAX(revision) AS mr "
+                "FROM studio_templates WHERE project_id=? GROUP BY template_id) m "
+                "ON t.template_id=m.template_id AND t.revision=m.mr WHERE t.project_id=? "
+                "ORDER BY t.created_at DESC,t.template_id DESC LIMIT ?",
+                (project_id, project_id, limit)).fetchall()
+            total = db.execute("SELECT COUNT(*) AS n FROM studio_templates WHERE project_id=?",
+                               (project_id,)).fetchone()["n"]
+        items = []
+        for r in rows:
+            tpl = GenerationTemplate.from_json(r["template_json"])
+            require(tpl.project_id == project_id and tpl.digest == r["digest"], "template digest drift")
+            items.append(self._studio_template_summary(tpl, created_at=r["created_at"], source=loads(r["source_json"])))
+        return {"scope": "GENERATION_TEMPLATE_LIST", "project_id": project_id, "templates": items,
+                "total_revisions": total, "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False}
+
+    def generation_studio_template(self, project_id, template_id, *, revision=None):
+        tpl, meta = self._load_studio_template(project_id, template_id, revision)
+        return self._studio_template_response(project_id, tpl, source=meta["source"], created_at=meta["created_at"])
+
+    def generation_studio_validate(self, project_id, template):
+        from ..data.generation.studio import GenerationTemplate
+        self.store.project(project_id)
+        require(type(template) is dict, "template must be an object")
+        tpl = GenerationTemplate.from_dict(template, verify_digest=True)
+        require(tpl.project_id == project_id, "template project_id differs from path project")
+        require(tpl.teacher.get("allow_remote") is False, "template teacher allow_remote must be false")
+        validation = self._studio_template_validation(tpl)
+        preview_info = self._generation_studio_instance(project_id).preview(tpl)
+        return {"scope": "GENERATION_TEMPLATE_VALIDATION", "project_id": project_id,
+                "template_id": tpl.template_id, "revision": tpl.revision,
+                "digest": tpl.digest, "template_digest": tpl.digest, "dag_digest": validation["dag_digest"],
+                "valid": validation["valid"], "validation": validation, "preview": preview_info,
+                "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False}
+
+    @staticmethod
+    def _studio_public_state(result, mode_hint):
+        raw_state = result.get("state") or "UNKNOWN"
+        if raw_state == "PAUSED_AFTER_PILOT":
+            return "PAUSED_AFTER_PILOT", True
+        if raw_state == "FAILED" and result.get("failed_stage") == "pilot":
+            return "PILOT_FAILED", False
+        return str(raw_state), False
+
+    def _studio_run_view(self, project_id, studio, result, row, *, mode_hint=None, executed=False, teacher_info=None):
+        from ..data.generation.studio import GenerationTemplate
+        from ..contracts import digest
+        run_id = row["run_id"]
+        tpl = GenerationTemplate.from_json(row["template_json"])
+        public_state, deferred = self._studio_public_state(result, mode_hint)
+        attempts = studio.attempts(run_id, project_id=project_id)
+        compact_ba = []
+        for ba in studio.batch_attempts(run_id, project_id=project_id):
+            review = ba.get("review") or {}
+            compact_ba.append({
+                **{k: ba[k] for k in ("batch_attempt_id", "run_id", "batch_id", "seq", "run_attempt",
+                                      "stage", "state", "prompt_digest", "request_digest",
+                                      "result_digest", "created_at") if k in ba},
+                "row_count": len(ba.get("rows") or []),
+                "rejected_count": len(ba.get("rejected_items") or []),
+                "findings_count": len(ba.get("findings") or []),
+                "finding_codes": sorted({f.get("code") for f in (ba.get("findings") or [])[:100]
+                                         if isinstance(f, dict) and isinstance(f.get("code"), str)})[:50],
+                "review": {k: v for k, v in review.items()
+                           if v is None or isinstance(v, (int, float, str, bool))},
+                "provider_evidence_digest": digest(ba.get("provider_evidence") or {}),
+            })
+        return {
+            "scope": "GENERATION_STUDIO_RUN", "project_id": project_id,
+            "run_id": run_id, "run_key": row["run_key"], "mode": mode_hint,
+            "state": public_state, "studio_state": result.get("state"), "hold": False,
+            "paused_after_pilot": result.get("paused_after_pilot", public_state == "PAUSED_AFTER_PILOT"),
+            "executed": bool(executed), "replayed": bool(result.get("replayed", False)),
+            "production_deferred": deferred, "failed_stage": result.get("failed_stage"),
+            "failed_batches": result.get("failed_batches") or [], "cancel_reason": result.get("cancel_reason"),
+            "template_id": tpl.template_id, "template_revision": tpl.revision,
+            "template_digest": tpl.digest, "dag_digest": row["dag_digest"],
+            "execution_plan_digest": result.get("execution_plan_digest") or row.get("execution_plan_digest"),
+            "orchestration": result.get("orchestration"), "namespace": row.get("namespace") or tpl.namespace,
+            "attempt": result.get("attempt", row["current_attempt"]),
+            "pilot": result.get("pilot"), "batches": result.get("batches") or [],
+            "review": result.get("review"), "candidate": result.get("candidate"),
+            "version_id": result.get("version_id"), "typed_ref": result.get("typed_ref"),
+            "provenance": result.get("provenance"),
+            "local_teacher": teacher_info if teacher_info is not None else self._generation_studio_teacher()[1],
+            "attempts": attempts, "batch_attempts": compact_ba,
+            "candidates": studio.candidates(run_id, project_id=project_id),
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    @staticmethod
+    def _studio_error_envelope(exc):
+        from .state import StateConflict
+        if isinstance(exc, StateConflict):
+            status_code, body = 409, {"detail": str(exc)}
+        elif isinstance(exc, KeyError):
+            status_code, body = 404, {"detail": "record not found"}
+        elif isinstance(exc, FileNotFoundError):
+            status_code, body = 404, {"detail": "local asset not found"}
+        elif isinstance(exc, ValueError):
+            body = {"detail": str(exc)}
+            if getattr(exc, "factory_run_id", None) is not None:
+                body["run_id"] = exc.factory_run_id
+            if getattr(exc, "factory_request_key", None) is not None:
+                body["request_key"] = exc.factory_request_key
+            status_code = 400
+        else:
+            status_code = 500
+            body = {"detail": str(exc) if str(exc) else type(exc).__name__}
+        return {"__studio_error__": True, "status_code": status_code, "body": body,
+                "error_type": type(exc).__name__}
+
+    @staticmethod
+    def _raise_studio_error_envelope(envelope):
+        code = envelope.get("status_code", 500)
+        body = envelope.get("body") or {"detail": envelope.get("detail") or "generation request failed previously"}
+        raise GenerationStudioRequestError(code, body)
+
+    def _studio_hold_response(self, project_id, studio, tpl, *, mode, run_key, teacher_info, reason_code,
+                              source_version_id=None):
+        validation = self._studio_template_validation(tpl)
+        return {
+            "scope": "GENERATION_STUDIO_RUN", "project_id": project_id, "run_id": None, "run_key": run_key,
+            "mode": mode, "state": "HOLD", "studio_state": None, "hold": True, "paused_after_pilot": False,
+            "execution_capability": "DISABLED", "hold_reason": reason_code, "reason_code": reason_code,
+            "executed": False, "replayed": False, "production_deferred": False,
+            "failed_stage": None, "failed_batches": [], "cancel_reason": reason_code,
+            "template_id": tpl.template_id, "template_revision": tpl.revision,
+            "template_digest": tpl.digest, "dag_digest": validation["dag_digest"],
+            "attempt": 0, "pilot": None, "batches": [], "review": None, "candidate": None,
+            "version_id": None, "typed_ref": None, "provenance": None, "source_version_id": source_version_id,
+            "local_teacher": teacher_info, "attempts": [], "batch_attempts": [], "candidates": [],
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    def generation_studio_execute(self, project_id, *, template_id, expected_template_digest, run_key,
+                                  request_key, mode, approved=False, allow_remote=False,
+                                  template_revision=None, batch_ids=None, instructions=None,
+                                  repair_mode=None, source_version_id=None):
+        from ..contracts import canonical, digest
+        from .state import StateConflict
+        self.store.project(project_id)
+        require(approved is True, "explicit approval required for generation execution")
+        require(type(allow_remote) is bool, "allow_remote must be bool")
+        require(mode in ("pilot", "batch"), "mode must be pilot or batch")
+        require(type(run_key) is str and 1 <= len(run_key) <= 128 and run_key == run_key.strip(), "invalid run_key")
+        require(type(request_key) is str and 1 <= len(request_key) <= 128 and request_key == request_key.strip(),
+                "invalid request_key")
+        require(self._studio_hex64(expected_template_digest), "expected_template_digest must be sha256 hex")
+        require(batch_ids is None or (type(batch_ids) is list and 1 <= len(batch_ids) <= 80
+                                      and len(set(batch_ids)) == len(batch_ids)
+                                      and all(type(x) is str for x in batch_ids)), "invalid batch_ids")
+        require(not batch_ids or mode == "batch", "batch_ids targeting requires batch mode")
+        require(instructions is None or (type(instructions) is str and len(instructions) <= 2000),
+                "invalid repair instructions")
+        require(repair_mode is None or repair_mode in ("fill_failed", "regenerate_batch"), "invalid repair mode")
+        tpl, _ = self._load_studio_template(project_id, template_id, template_revision)
+        require(tpl.digest == expected_template_digest, "generation template changed; expected digest mismatch")
+        if mode == "pilot":
+            require(tpl.pilot["enabled"], "pilot is disabled in this GenerationTemplate")
+        studio = self._generation_studio_instance(project_id)
+        registry = self._dataset_registry(project_id)
+        existing = self._studio_run_row_by_key(studio, project_id, run_key)
+        bound_source = None
+        if existing is not None:
+            require(existing["template_digest"] == tpl.digest,
+                    "run_key is bound to a different generation template digest")
+            source_store = loads(existing["source_json"])
+            bound_source = (source_store.get("info") or {}).get("version_id")
+            require(source_version_id is None or source_version_id == bound_source,
+                    "source_version_id differs from existing run binding")
+        if batch_ids is not None:
+            require(existing is not None, "targeted batch replay requires an existing run_key")
+        source_arg = self._validate_studio_source(project_id, tpl, source_version_id)
+        request_digest = digest({
+            "project_id": project_id, "template_digest": tpl.digest, "run_key": run_key, "mode": mode,
+            "batch_ids": batch_ids, "instructions": instructions, "repair_mode": repair_mode,
+            "source_version_id": source_version_id, "allow_remote": allow_remote,
+        })
+        self._ensure_studio_ledger()
+        _, teacher_info = self._generation_studio_teacher()
+        with self._studio_exec_lock():
+            now = self._studio_now()
+            reconcile = None
+            with self._studio_ledger_db(write=True) as db:
+                prior = db.execute("SELECT * FROM studio_run_requests WHERE project_id=? AND request_key=?",
+                                   (project_id, request_key)).fetchone()
+                if prior is not None:
+                    if prior["request_digest"] != request_digest or prior["run_key"] != run_key:
+                        raise StateConflict("generation request_key bound to another payload")
+                    if prior["response_json"] is not None:
+                        stored = loads(prior["response_json"])
+                        if isinstance(stored, dict) and stored.get("__studio_error__"):
+                            self._raise_studio_error_envelope(stored)
+                        return stored
+                    # Never re-dispatch a previously claimed request_key with no recorded response.
+                    ex = self._studio_run_row_by_key(studio, project_id, run_key)
+                    if ex is not None and ex["state"] in {"COMPLETE", "FAILED", "CANCELLED", "PAUSED_AFTER_PILOT"}:
+                        reconcile = ex
+                    else:
+                        raise StateConflict("prior generation request was interrupted or is still running; "
+                                            "read run status before submitting a new request_key")
+                else:
+                    db.execute("INSERT INTO studio_run_requests VALUES(?,?,?,?,NULL,?)",
+                               (project_id, request_key, request_digest, run_key, now))
+            if reconcile is not None:
+                result = studio.status(reconcile["run_id"], project_id=project_id)
+                response = self._studio_run_view(project_id, studio, result, reconcile, mode_hint=mode,
+                                                executed=False, teacher_info=teacher_info)
+                response = loads(canonical(response).decode())
+                with self._studio_ledger_db(write=True) as db:
+                    db.execute("UPDATE studio_run_requests SET response_json=? WHERE project_id=? AND request_key=?",
+                               (canonical(response).decode(), project_id, request_key))
+                return response
+            try:
+                if allow_remote:
+                    response = self._studio_hold_response(
+                        project_id, studio, tpl, mode=mode, run_key=run_key, teacher_info=teacher_info,
+                        reason_code="REMOTE_EXECUTION_DISABLED", source_version_id=source_version_id)
+                else:
+                    provider, teacher_info = self._generation_studio_teacher()
+                    if provider is None:
+                        reason = teacher_info.get("reason_code") or "LOCAL_TEACHER_NOT_CONFIGURED"
+                        response = self._studio_hold_response(
+                            project_id, studio, tpl, mode=mode, run_key=run_key, teacher_info=teacher_info,
+                            reason_code=reason, source_version_id=source_version_id)
+                        evidence = {"reason_code": reason, "template_digest": tpl.digest,
+                                    "run_key": run_key, "request_key": request_key}
+                        registry.record_data_experience(
+                            project_id, method="generation_studio", outcome="BLOCKED",
+                            condition=f"{mode} held before dispatch template={tpl.template_id}",
+                            lesson="bind a real local ModelRef teacher provider; paid remote calls stay disabled and nothing was generated",
+                            evidence_digest=digest(evidence), versions=[])
+                    else:
+                        if mode == "pilot":
+                            # Official public pilot-only API; replays return zero new teacher calls.
+                            if existing is None:
+                                result = studio.run_pilot_only(
+                                    tpl, run_key, project_id=project_id, provider=provider, approved=True,
+                                    allow_remote=False, source=source_arg, registry=registry)
+                            else:
+                                result = studio.retry(existing["run_id"], project_id=project_id, provider=provider,
+                                                      approved=True, allow_remote=False, registry=registry,
+                                                      pilot_only=True)
+                        else:
+                            if batch_ids is not None:
+                                result = studio.repair(existing["run_id"], project_id=project_id,
+                                                       batch_ids=batch_ids, instructions=instructions,
+                                                       mode=repair_mode, provider=provider, approved=True,
+                                                       allow_remote=False, registry=registry)
+                            elif existing is None:
+                                result = studio.run(tpl, run_key, project_id=project_id, provider=provider,
+                                                    approved=True, allow_remote=False, source=source_arg,
+                                                    registry=registry, retry=False)
+                            elif existing["state"] == "PAUSED_AFTER_PILOT":
+                                result = studio.resume_after_pilot(
+                                    existing["run_id"], project_id=project_id, provider=provider,
+                                    approved=True, allow_remote=False, registry=registry)
+                            else:
+                                result = studio.retry(existing["run_id"], project_id=project_id, provider=provider,
+                                                      approved=True, allow_remote=False, registry=registry)
+                        executed = not bool(result.get("replayed", False))
+                        run_id = result["run_id"]
+                        row = self._studio_run_row_by_id(studio, project_id, run_id)
+                        response = self._studio_run_view(project_id, studio, result, row, mode_hint=mode,
+                                                        executed=executed, teacher_info=teacher_info)
+                        response["source_version_id"] = source_version_id or bound_source
+                response = loads(canonical(response).decode())
+                with self._studio_ledger_db(write=True) as db:
+                    db.execute("UPDATE studio_run_requests SET response_json=? WHERE project_id=? AND request_key=?",
+                               (canonical(response).decode(), project_id, request_key))
+                    if response.get("run_id") is not None:
+                        db.execute("INSERT INTO studio_runs_meta VALUES(?,?,?,?,?) "
+                                   "ON CONFLICT(project_id,run_key) DO UPDATE SET last_mode=excluded.last_mode,"
+                                   "last_request_key=excluded.last_request_key,updated_at=excluded.updated_at",
+                                   (project_id, run_key, mode, request_key, now))
+                return response
+            except Exception as exc:
+                # Persist exact HTTP status + body against request_key; replay never re-executes.
+                envelope = self._studio_error_envelope(exc)
+                with self._studio_ledger_db(write=True) as db:
+                    db.execute("UPDATE studio_run_requests SET response_json=? WHERE project_id=? AND request_key=?",
+                               (canonical(envelope).decode(), project_id, request_key))
+                raise GenerationStudioRequestError(envelope["status_code"], envelope["body"]) from exc
+
+    def generation_studio_runs(self, project_id, *, limit=20):
+        self.store.project(project_id)
+        require(type(limit) is int and 1 <= limit <= 100, "invalid limit")
+        studio = self._generation_studio_instance(project_id)
+        rows = self._studio_ro_query(studio, "SELECT * FROM gen_runs WHERE project_id=? "
+                                            "ORDER BY created_at DESC,run_key DESC LIMIT ?", (project_id, limit))
+        self._ensure_studio_ledger()
+        views = []
+        for r in rows:
+            with self._studio_ledger_db() as db:
+                meta = db.execute("SELECT last_mode FROM studio_runs_meta WHERE project_id=? AND run_key=?",
+                                  (project_id, r["run_key"])).fetchone()
+            mode_hint = meta["last_mode"] if meta is not None else None
+            result = studio.status(r["run_id"], project_id=project_id)
+            views.append(self._studio_run_view(project_id, studio, result, dict(r),
+                                               mode_hint=mode_hint, executed=False))
+        return {"scope": "GENERATION_STUDIO_RUN_LIST", "project_id": project_id, "runs": views,
+                "local_teacher": self._generation_studio_teacher()[1],
+                "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False}
+
+    def generation_studio_run_detail(self, project_id, run_id):
+        self.store.project(project_id)
+        studio = self._generation_studio_instance(project_id)
+        row = self._studio_run_row_by_id(studio, project_id, run_id)
+        self._ensure_studio_ledger()
+        with self._studio_ledger_db() as db:
+            meta = db.execute("SELECT last_mode FROM studio_runs_meta WHERE project_id=? AND run_key=?",
+                              (project_id, row["run_key"])).fetchone()
+        result = studio.status(run_id, project_id=project_id)
+        return self._studio_run_view(project_id, studio, result, row,
+                                     mode_hint=meta["last_mode"] if meta else None, executed=False)
+
+    def _studio_candidate_link_map(self, project_id, studio):
+        # Reconcile PENDING journal entries via official public API before reading gen_publications.
+        studio.reconcile(project_id=project_id)
+        journals = self._studio_ro_query(
+            studio, "SELECT run_id,state,version_id,attempt_no,updated_at FROM gen_publications WHERE project_id=?",
+            (project_id,))
+        run_keys = {r["run_id"]: r["run_key"] for r in
+                    self._studio_ro_query(studio, "SELECT run_id,run_key FROM gen_runs WHERE project_id=?", (project_id,))}
+        refs_by_vid = {}
+        for run_id, run_key in run_keys.items():
+            for c in studio.candidates(run_id, project_id=project_id):
+                if c.get("version_id"):
+                    refs_by_vid.setdefault(c["version_id"], []).append({
+                        "run_id": run_id, "run_key": run_key, "attempt": c.get("attempt"),
+                        "run_state": c.get("run_state"), "candidate_state": c.get("state"),
+                        "complete": c.get("complete"), "published": c.get("published"),
+                    })
+        journals_by_vid = {}
+        for j in journals:
+            if j["version_id"]:
+                journals_by_vid.setdefault(j["version_id"], []).append(j)
+
+        def meta_for(vid):
+            refs = refs_by_vid.get(vid, [])
+            js = journals_by_vid.get(vid, [])
+            states = sorted({j["state"] for j in js})
+            # Green COMPLETE requires a PUBLISHED journal row AND a matching COMPLETE attempt candidate
+            # on the very same run_id for this exact version_id. Physical registry records are never hidden.
+            linked_complete = any(
+                j["state"] == "PUBLISHED" and any(
+                    r["run_id"] == j["run_id"] and r.get("run_state") == "COMPLETE" and r.get("complete")
+                    for r in refs)
+                for j in js)
+            if linked_complete:
+                publication_state = "PUBLISHED"
+                complete, published, orphaned = True, True, False
+            else:
+                if "ORPHANED" in states or not states:
+                    publication_state = "ORPHANED"
+                elif "PENDING" in states:
+                    publication_state = "PENDING"
+                else:
+                    publication_state = "ABANDONED" if "ABANDONED" in states else "ORPHANED"
+                complete, published, orphaned = False, False, True
+            return {
+                "publication_state": publication_state, "complete": complete,
+                "published": published, "orphaned": orphaned, "in_registry": True,
+                "journal_states": states, "attempt_refs": refs,
+                "journal_refs": [{"run_id": j["run_id"], "run_key": run_keys.get(j["run_id"]),
+                                  "state": j["state"], "publication_state": j["state"],
+                                  "attempt_no": j["attempt_no"], "updated_at": j["updated_at"]} for j in js],
+            }
+
+        return meta_for
+
+    def generation_studio_candidates(self, project_id):
+        self.store.project(project_id)
+        registry = self._dataset_registry(project_id)
+        studio = self._generation_studio_instance(project_id)
+        meta_for = self._studio_candidate_link_map(project_id, studio)
+        items = []
+        for x in registry.list_typed(project_id, 100):
+            if x["asset"]["role"] != "FIT" or "generation-studio" not in (x.get("tags") or ()):
+                continue
+            items.append({**x, **meta_for(x["version_id"])})
+        return {"scope": "GENERATION_STUDIO_CANDIDATE_LIST", "project_id": project_id,
+                "candidates": items, "count": len(items),
+                "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False}
+
+    def generation_studio_candidate(self, project_id, version_id):
+        require(self._studio_hex64(version_id), "invalid version_id")
+        registry = self._dataset_registry(project_id)
+        studio = self._generation_studio_instance(project_id)
+        asset = registry.load_typed(project_id, version_id)
+        require(asset.role == "FIT", "candidate must be FIT")
+        meta_for = self._studio_candidate_link_map(project_id, studio)
+        return {**registry.get_typed(project_id, version_id, limit=10), **meta_for(version_id)}
+
+    def generation_studio_candidate_export(self, project_id, version_id, view="FIT_SUPERVISION"):
+        require(self._studio_hex64(version_id), "invalid version_id")
+        require(view in ("FIT_SUPERVISION", "FIT_PROMPTS_ONLY"), "invalid candidate export view")
+        registry = self._dataset_registry(project_id)
+        asset = registry.load_typed(project_id, version_id)
+        require(asset.role == "FIT", "candidate must be FIT")
+        return registry.export_typed(project_id, version_id, view)
 
     def dataset_register(self,project_id,name,schema,*,path=None,plan_id=None,tags=None,parents=None):
         from ..data.quality import parse_fit

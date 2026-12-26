@@ -272,3 +272,76 @@ def preflight_run(store,registry,executor,teacher,source,config,request_key,*,pr
             pass
         exc.factory_run_id=rid
         raise
+
+
+# ---------------------------------------------------------------------------
+# R6 03D internal generation studio bridge (dataset Chat draft -> GenerationTemplate
+# -> candidate version). Kept separate from the DF11 preflight contract above; no
+# new API authority is granted and paid remote calls are never implied.
+# ---------------------------------------------------------------------------
+
+from ..data.generation.studio import (  # noqa: E402
+    GenerationStudio,
+    GenerationTemplate,
+    OfflineTeacherAdapter,
+    build_generation_template,
+    deepseek_teacher_config,
+    offline_teacher_config,
+    render_batch_prompt,
+    data_factory_config_value_contract,
+    teacher_spec_for,
+)
+
+STUDIO_VERSION="generation-studio-bridge-v1"
+
+
+def generation_template_from_draft(draft, **kwargs):
+    """Compile a dataset Chat draft (01D ChatStore draft or proposal) to GenerationTemplate."""
+    return build_generation_template(draft, **kwargs)
+
+
+def draft_from_factory_config(config):
+    """Project a DF11 DataFactoryConfig into a plain non-Chat generation proposal.
+
+    Preserves ``count`` (no silent clamp), ``namespace`` and ``teacher_subject``. Out-of-range
+    counts fail loudly in ``build_generation_template`` instead of truncating 120 -> 80.
+    Does not fabricate a CONFIRMED ChatStore row.
+    """
+    require(isinstance(config,DataFactoryConfig),"DataFactoryConfig required")
+    s=loads(config.settings_json)
+    require(type(s) is dict and isinstance(s.get("kind"),str) and isinstance(s.get("brief"),str),"invalid factory settings")
+    kind=s["kind"]
+    direction=s.get("direction") if kind=="translation" else None
+    count=s.get("count")
+    require(type(count) is int and count>=1,"factory count must be positive")
+    teacher=deepseek_teacher_config(model="deepseek-flash",max_new_tokens=s.get("max_new_tokens",1024),
+                                    teacher_subject=config.teacher_subject)
+    teacher["bound"]=False
+    return {
+        "project_id":config.project,
+        "template_id":f"factoryGen{kind[:1].upper()}{kind[1:]}",
+        "title":f"{s.get('method','factory')} {kind} 生成模板"[:200],
+        "kind":kind,
+        "namespace":config.namespace,
+        "brief":s["brief"],
+        "direction":direction,
+        "count":count,
+        "scenarios":[{"id":"factoryDemand","description":s["brief"],"direction":direction,"count":count}],
+        "batching":{"batch_size":min(4,count),"max_new_tokens":s.get("max_new_tokens",1024)},
+        "review":{"near_threshold":s.get("near_threshold",.85),"check_language":s.get("check_language",True)},
+        "pilot":{"enabled":True,"count":min(2,count),"batch_size":min(2,count)},
+        "teacher":teacher,
+        "teacher_subject":config.teacher_subject,
+        "metadata":{"factory_settings_digest":digest(s),"teacher_subject":config.teacher_subject},
+    }
+
+
+def execute_generation_template(studio, template, run_key, *, provider=None, registry=None, **kwargs):
+    """Run a GenerationTemplate on a GenerationStudio and verify any published TypedDatasetRef."""
+    require(isinstance(studio,GenerationStudio),"GenerationStudio required")
+    result=studio.run(template,run_key,provider=provider,registry=registry,**kwargs)
+    reg=registry if registry is not None else studio.registry
+    if result.get("typed_ref") is not None and reg is not None:
+        ref=TypedDatasetRef(**result["typed_ref"])
+        require(ref_for(ref.project,reg,ref.version_id)==ref,"published studio candidate ref drift")
+    return result

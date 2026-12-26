@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from urllib.parse import urlsplit
 from ..workflow import ApplicationService, StateConflict
+from ..workflow.service import GenerationStudioRequestError
 from ..contracts.recipe import FieldError
 
 
@@ -321,6 +322,43 @@ class DatasetPair(StrictBody):
 
 class DatasetMerge(DatasetPair):
     tags:list[str]=Field(default_factory=list,max_length=20)
+
+
+class GenerationStudioPlanInput(StrictBody):
+    request_key:str=Field(min_length=1,max_length=128)
+    session_id:str|None=Field(default=None,min_length=1,max_length=128)
+    expected_draft_revision:int|None=Field(default=None,ge=1,strict=True)
+    expected_draft_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    proposal:dict[str,Any]|None=None
+    template_id:str|None=Field(default=None,min_length=1,max_length=64)
+    title:str|None=Field(default=None,max_length=200)
+    teacher:dict[str,Any]|None=None
+    pilot:dict[str,Any]|None=None
+    review:dict[str,Any]|None=None
+    batching:dict[str,Any]|None=None
+    dedup:dict[str,Any]|None=None
+    repair:dict[str,Any]|None=None
+    terminology:list[dict[str,Any]]|None=Field(default=None,max_length=200)
+    source_version_id:str|None=Field(default=None,min_length=64,max_length=64)
+
+
+class GenerationStudioValidateInput(StrictBody):
+    template:dict[str,Any]
+
+
+class GenerationStudioExecuteInput(StrictBody):
+    template_id:str=Field(min_length=1,max_length=64)
+    expected_template_digest:str=Field(min_length=64,max_length=64)
+    run_key:str=Field(min_length=1,max_length=128)
+    request_key:str=Field(min_length=1,max_length=128)
+    mode:str=Field(min_length=1,max_length=16)
+    approved:bool=Field(default=False,strict=True)
+    allow_remote:bool=Field(default=False,strict=True)
+    template_revision:int|None=Field(default=None,ge=1,strict=True)
+    batch_ids:list[str]|None=Field(default=None,min_length=1,max_length=80)
+    instructions:str|None=Field(default=None,max_length=2000)
+    repair_mode:str|None=Field(default=None,max_length=32)
+    source_version_id:str|None=Field(default=None,min_length=64,max_length=64)
 
 
 class DataMap(LocalPath):
@@ -701,6 +739,9 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.exception_handler(StateConflict)
     async def conflict(request,exc):
         return JSONResponse({"detail":str(exc)},status_code=409)
+    @app.exception_handler(GenerationStudioRequestError)
+    async def generation_studio_failed(request,exc):
+        return JSONResponse(exc.body,status_code=exc.status_code)
     from ..data.handoff import HandoffConflict, HandoffDriftError
     @app.exception_handler(HandoffConflict)
     @app.exception_handler(HandoffDriftError)
@@ -986,6 +1027,41 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     @app.get("/api/v1/projects/{project_id}/dataset-factory/experience")
     def factory_experience(project_id:str,method:str|None=None,outcome:str|None=None):
         return service.data_factory_experiences(project_id,method,outcome)
+
+    # R6 03D GenerationStudio: candidate-only, offline-first, project-scoped.
+    # Explicit plan/validate/pilot/batch/status; paid remote stays disabled.
+    @app.get("/api/v1/projects/{project_id}/generation-studio/overview")
+    def generation_studio_overview(project_id:str):return service.generation_studio_overview(project_id)
+    @app.post("/api/v1/projects/{project_id}/generation-studio/plan")
+    def generation_studio_plan(project_id:str,body:GenerationStudioPlanInput):
+        return service.generation_studio_plan(project_id,**body.model_dump())
+    @app.post("/api/v1/projects/{project_id}/generation-studio/validate")
+    def generation_studio_validate(project_id:str,body:GenerationStudioValidateInput):
+        return service.generation_studio_validate(project_id,body.template)
+    @app.get("/api/v1/projects/{project_id}/generation-studio/templates")
+    def generation_studio_templates(project_id:str,limit:int=50):
+        return service.generation_studio_templates(project_id,limit=limit)
+    @app.get("/api/v1/projects/{project_id}/generation-studio/templates/{template_id}")
+    def generation_studio_template(project_id:str,template_id:str,revision:int|None=None):
+        return service.generation_studio_template(project_id,template_id,revision=revision)
+    @app.get("/api/v1/projects/{project_id}/generation-studio/runs")
+    def generation_studio_runs(project_id:str,limit:int=20):
+        return service.generation_studio_runs(project_id,limit=limit)
+    @app.post("/api/v1/projects/{project_id}/generation-studio/runs")
+    def generation_studio_execute(project_id:str,body:GenerationStudioExecuteInput):
+        return service.generation_studio_execute(project_id,**body.model_dump())
+    @app.get("/api/v1/projects/{project_id}/generation-studio/runs/{run_id}")
+    def generation_studio_run_detail(project_id:str,run_id:str):
+        return service.generation_studio_run_detail(project_id,run_id)
+    @app.get("/api/v1/projects/{project_id}/generation-studio/candidates")
+    def generation_studio_candidates(project_id:str):return service.generation_studio_candidates(project_id)
+    @app.get("/api/v1/projects/{project_id}/generation-studio/candidates/{version_id}")
+    def generation_studio_candidate(project_id:str,version_id:str):
+        return service.generation_studio_candidate(project_id,version_id)
+    @app.get("/api/v1/projects/{project_id}/generation-studio/candidates/{version_id}/export")
+    def generation_studio_candidate_export(project_id:str,version_id:str,view:str="FIT_SUPERVISION"):
+        return service.generation_studio_candidate_export(project_id,version_id,view=view)
+
     @app.post("/api/v1/projects/{project_id}/dataset-builder/plan")
     def dataset_plan(project_id:str,body:DatasetPlan):
         return service.dataset_plan(project_id,body.domain,body.brief,body.schema_type,body.direction,body.count,body.batch_size,body.max_tokens)
