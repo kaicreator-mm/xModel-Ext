@@ -26,12 +26,20 @@ import sqlite3
 import tempfile
 import uuid
 from ..contracts import canonical,digest,loads,require,ContractError,DIRECTIONS,ROLES
-from ..contracts.identity import sha256,nonempty
+from ..contracts.identity import sha256,nonempty,namespace as _identity_namespace
 from ..contracts.studio import RevisionRef
 from .sources import SourceSpec,normalize_source
 from .intake import IMPORT_SUFFIXES,MAX_IMPORT_FILE_BYTES,parse_import_data
 from .processing import TextAsset,FIELDS,META,INPUTS,_keys,import_rows,combine,view,write_parquet
+from .processing.directional import DirectionalTextAsset
+from .processing.multilingual import (
+    ADMISSION_SCHEMA,DEFAULT_ROLE_SPLITS,PROTECTED_ROLES,QUALITY_POLICY_VERSION,
+    Admission,MultilingualViewResult,ProjectionSpec,ViewRef,coerce_projection_spec,
+    family_commitment,ml_partition_digest,semantic_commitment,text_commitment,
+    valid_pair_code,
+)
 from .quality import _key
+from .translation_corpus import mapping_digest
 
 VERSION="typed-dataset-registry-v2"
 EXPERIENCE_OUTCOMES={"SCOPED_SUCCESS","NEGATIVE","BLOCKED"}
@@ -188,6 +196,248 @@ def load_startup_training_admission_from_env(registry,*,env=None):
     configure_training_admission(registry,verifier)
     return verifier
 
+
+# ---------------------------------------------------------------------------
+# R6 03C protected-set isolation credentials and startup verifier custody.
+# ---------------------------------------------------------------------------
+
+ISOLATION_CREDENTIAL_SCHEMA="xmodel-ext-protected-isolation-credential-v1"
+ISOLATION_CREDENTIAL_DECISION="APPROVED"
+ENV_ISOLATION_KEY_HEX="XMODEL_EXT_ISOLATION_KEY_HEX"
+ENV_ISOLATION_KEY_FILE="XMODEL_EXT_ISOLATION_KEY_FILE"
+ENV_ISOLATION_AUTHORITIES="XMODEL_EXT_ISOLATION_AUTHORITIES"
+_ISOL_CRED_REQUIRED={"schema","decision","project","role","direction","domain",
+                     "dataset_digest","partition","mapping_digest","semantic_digests",
+                     "family_digests","language_text_digests","direction_text_digests",
+                     "row_count","view_digest","authority","credential_id","key_id"}
+_ML_PROJ_ID_RE=re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
+_ML_MANIFEST_SCHEMA="xmodel-ext-multilingual-view-manifest-v1"
+_ML_UNSET=object()
+
+
+def _sorted_unique_hashes(values,label):
+    require(type(values) in (list,tuple,set,frozenset),label+" must be sequence")
+    out=sorted(set(values))
+    require(all(_is_sha256(x) for x in out),label+" entries must be sha256 hex")
+    return out
+
+
+def _canonical_direction_text_digests(value):
+    require(type(value) is dict,"direction_text_digests must be mapping")
+    out={}
+    for d,sides in value.items():
+        require(valid_pair_code(d) and type(sides) is dict and set(sides)<={"src","tgt"},
+                "direction_text_digests entry invalid")
+        out[d]={"src":_sorted_unique_hashes(sides.get("src",[]),"direction src digests"),
+                "tgt":_sorted_unique_hashes(sides.get("tgt",[]),"direction tgt digests")}
+    return {d:out[d] for d in sorted(out)}
+
+
+class IsolationCredentialVerifier:
+    """Pinned external protected-set isolation credential verifier (HMAC-SHA256).
+
+    Verifies signed commitments over semantic_ids, family_ids, normalized-text
+    hashes and partition/mapping identities. Never issues FIT credentials and
+    never carries protected sentence text. Key is bound once at server startup
+    (never from HTTP payloads or per-call arguments).
+    """
+    def __init__(self,key,*,authorities):
+        require(type(key) is bytes and 32<=len(key)<=1024,"isolation key must be 32..1024 bytes")
+        self._key=key
+        self.authorities=_pinned_authorities(authorities)
+        self.key_id=hash_bytes(key).hexdigest()
+    def __repr__(self):
+        return f"IsolationCredentialVerifier(key_id={self.key_id!r}, authorities={sorted(self.authorities)!r})"
+    def _sign(self,body):
+        try:
+            return hmac.new(self._key,canonical(body),hash_bytes).hexdigest()
+        except (TypeError,ValueError) as exc:
+            raise ContractError("credential is not canonical JSON") from exc
+    def issue(self,*,project,role,direction,dataset_digest,mapping_digest,partition,domain="*",
+              semantic_ids=None,family_ids=None,language_texts=None,direction_texts=None,
+              semantic_digests=None,family_digests=None,language_text_digests=None,
+              direction_text_digests=None,row_count=None,view_digest=None,authority,credential_id,
+              decision=ISOLATION_CREDENTIAL_DECISION):
+        _scope(project)
+        require(role in PROTECTED_ROLES,"protected isolation role must be non-FIT")
+        require(valid_pair_code(direction),"invalid isolation direction")
+        for x in (dataset_digest,mapping_digest):sha256(x)
+        if view_digest is not None:sha256(view_digest)
+        require(isinstance(partition,str) and 0<len(partition.strip())<=256,"invalid partition label")
+        require(isinstance(domain,str) and 0<len(domain.strip())<=120,"invalid domain")
+        require(decision==ISOLATION_CREDENTIAL_DECISION,"isolation decision must be APPROVED")
+        require(isinstance(authority,str) and authority in self.authorities,
+                "issuer authority is not in pinned allowlist")
+        require(isinstance(credential_id,str) and 0<len(credential_id.strip())<=128
+                and credential_id==credential_id.strip(),"invalid credential id")
+
+        if semantic_digests is None:
+            semantic_digests=[semantic_commitment(s) for s in (semantic_ids or ())]
+        if family_digests is None:
+            family_digests=[family_commitment(f) for f in (family_ids or ())]
+        sem_d=_sorted_unique_hashes(semantic_digests,"semantic_digests")
+        fam_d=_sorted_unique_hashes(family_digests,"family_digests")
+
+        if language_text_digests is None:
+            require(language_texts is None or type(language_texts) is dict,
+                    "language_texts must be mapping")
+            lt={}
+            for lang,texts in (language_texts or {}).items():
+                require(isinstance(lang,str) and lang and type(texts) in (list,tuple),"invalid language_texts")
+                lt[lang]=_sorted_unique_hashes([text_commitment(t) for t in texts],"language text digests")
+            language_text_digests=lt
+        else:
+            require(type(language_text_digests) is dict,"language_text_digests must be mapping")
+            language_text_digests={k:_sorted_unique_hashes(v,"language text digests")
+                                  for k,v in language_text_digests.items()}
+
+        if direction_text_digests is None:
+            dt={}
+            for pd,sides in (direction_texts or {}).items():
+                require(valid_pair_code(pd) and type(sides) is dict,"invalid direction_texts entry")
+                s_list=sides.get("src",sides.get("source",[]))
+                t_list=sides.get("tgt",sides.get("target",[]))
+                dt[pd]={"src":_sorted_unique_hashes([text_commitment(t) for t in s_list],"src text digests"),
+                        "tgt":_sorted_unique_hashes([text_commitment(t) for t in t_list],"tgt text digests")}
+            direction_text_digests=dt
+        direction_text_digests=_canonical_direction_text_digests(direction_text_digests)
+
+        if row_count is None:row_count=len(sem_d)
+        require(type(row_count) is int and row_count>=0,"row_count must be non-negative int")
+        body={"schema":ISOLATION_CREDENTIAL_SCHEMA,"decision":decision,"project":project,
+              "role":role,"direction":direction,"domain":domain,"dataset_digest":dataset_digest,
+              "partition":partition,"mapping_digest":mapping_digest,"semantic_digests":sem_d,
+              "family_digests":fam_d,"language_text_digests":language_text_digests,
+              "direction_text_digests":direction_text_digests,"row_count":row_count,
+              "view_digest":view_digest,"authority":authority,"credential_id":credential_id,
+              "key_id":self.key_id}
+        return {**body,"signature":self._sign(body)}
+    def verify(self,credential,*,expected):
+        require(type(credential) is dict and _is_sha256(credential.get("signature")),
+                "external credential signature required")
+        sig=credential["signature"]
+        body={k:v for k,v in credential.items() if k!="signature"}
+        require(hmac.compare_digest(sig,self._sign(body)),"credential signature mismatch")
+        require(set(body)==_ISOL_CRED_REQUIRED,"credential fields mismatch")
+        require(body["schema"]==ISOLATION_CREDENTIAL_SCHEMA
+                and body["decision"]==ISOLATION_CREDENTIAL_DECISION,
+                "credential schema or decision mismatch")
+        require(isinstance(body["role"],str) and body["role"] in PROTECTED_ROLES,
+                "isolation credential role must be protected")
+        require(isinstance(body["authority"],str) and body["authority"] in self.authorities,
+                "credential issuer authority is not in pinned allowlist")
+        require(body["key_id"]==self.key_id,"credential key identity mismatch")
+        require(isinstance(body["credential_id"],str) and 0<len(body["credential_id"].strip())<=128
+                and body["credential_id"]==body["credential_id"].strip(),"invalid credential id")
+        for k in ("dataset_digest","mapping_digest"):require(_is_sha256(body[k]),"invalid credential digest")
+        require(body["view_digest"] is None or _is_sha256(body["view_digest"]),"invalid view_digest")
+        require(valid_pair_code(body["direction"]),"invalid credential direction")
+        require(isinstance(body["partition"],str) and bool(body["partition"])
+                and isinstance(body["domain"],str) and bool(body["domain"]),"invalid partition/domain")
+        require(body["semantic_digests"]==_sorted_unique_hashes(body["semantic_digests"],"sem")
+                and body["family_digests"]==_sorted_unique_hashes(body["family_digests"],"fam"),
+                "noncanonical commitment lists")
+        require(type(body["language_text_digests"]) is dict
+                and all(isinstance(k,str) and v==_sorted_unique_hashes(v,"lang") for k,v in body["language_text_digests"].items()),
+                "noncanonical language_text_digests")
+        require(body["direction_text_digests"]==_canonical_direction_text_digests(body["direction_text_digests"]),
+                "noncanonical direction_text_digests")
+        require(type(body["row_count"]) is int and body["row_count"]>=0,"invalid row_count")
+        require(type(expected) is dict,"credential expected bindings required")
+        for k,v in expected.items():
+            require(body.get(k)==v,"credential binding mismatch: "+k)
+        return body
+
+
+def configure_isolation_admission(registry,verifier):
+    """Bind startup-configured protected isolation verifier (server composition root only)."""
+    require(isinstance(registry,TypedRegistryMixin),"typed registry instance required")
+    require(isinstance(verifier,IsolationCredentialVerifier),"pinned isolation verifier required")
+    registry._isolation_verifier=verifier
+    return registry
+
+
+def load_startup_isolation_admission_from_env(registry,*,env=None):
+    """Load protected isolation key + pinned authorities from startup env/key file only."""
+    require(isinstance(registry,TypedRegistryMixin),"typed registry instance required")
+    e=os.environ if env is None else env
+    require(hasattr(e,"get"),"environment mapping required")
+    key_hex, key_file = e.get(ENV_ISOLATION_KEY_HEX), e.get(ENV_ISOLATION_KEY_FILE)
+    require(bool(key_hex)!=bool(key_file),"exactly one isolation key source (hex or key file) required")
+    if key_hex is not None and key_hex!="":
+        key=_decode_hex_key(key_hex)
+    else:
+        p=Path(key_file)
+        require(p.is_file() and not p.is_symlink() and p.stat().st_size<=4096,"invalid isolation key file")
+        try:text=p.read_text(encoding="ascii")
+        except UnicodeError as exc:raise ContractError("isolation key file must contain ASCII hex") from exc
+        key=_decode_hex_key(text)
+    authorities_raw=e.get(ENV_ISOLATION_AUTHORITIES)
+    require(isinstance(authorities_raw,str) and bool(authorities_raw.strip()),"pinned isolation authorities required")
+    authorities=[a.strip() for a in authorities_raw.split(",")]
+    require(all(authorities),"empty isolation authority entry")
+    verifier=IsolationCredentialVerifier(key,authorities=authorities)
+    configure_isolation_admission(registry,verifier)
+    return verifier
+
+
+def configure_multilingual_admission(registry,*,fit_verifier=None,isolation_verifier=None):
+    """Bind startup-configured FIT and/or protected-isolation verifiers to a registry.
+
+    Composition-root helper only; training/protected verification entry points
+    never accept per-call verifier objects.
+    """
+    require(fit_verifier is not None or isolation_verifier is not None,
+            "at least one verifier required")
+    if fit_verifier is not None:configure_training_admission(registry,fit_verifier)
+    if isolation_verifier is not None:configure_isolation_admission(registry,isolation_verifier)
+    return registry
+
+
+class MultilingualAdmissionError(ContractError):
+    """Raised by require/load training gates when admission is refused."""
+    def __init__(self,message,*,admission=None,reasons=None):
+        super().__init__(message)
+        self.admission=admission
+        self.reasons=list(reasons if reasons is not None else (admission.reasons if admission is not None else ()))
+
+
+def _map_credential_error(exc,*,unconfigured_code):
+    msg=str(exc)
+    if "signature" in msg:
+        return "CREDENTIAL_SIGNATURE_MISMATCH",msg[:160]
+    if "not in pinned allowlist" in msg:
+        return "CREDENTIAL_AUTHORITY_UNPINNED",msg[:160]
+    if "key identity mismatch" in msg:
+        return "CREDENTIAL_KEY_MISMATCH",msg[:160]
+    if "binding mismatch" in msg:
+        return "CREDENTIAL_BINDING_MISMATCH",msg[:160]
+    if "not configured" in msg:
+        return unconfigured_code,msg[:160]
+    if any(s in msg for s in ("fields mismatch","schema or decision","role mismatch","decision",
+                              "canonical","whitelist","pair entry","digest","row_count")):
+        return "CREDENTIAL_FIELDS_INVALID",msg[:160]
+    return "CREDENTIAL_REJECTED",msg[:160]
+
+
+def _ml_iso_commitments_digest(cred_body):
+    return digest({"semantic_digests":cred_body["semantic_digests"],
+                   "family_digests":cred_body["family_digests"],
+                   "language_text_digests":cred_body["language_text_digests"],
+                   "direction_text_digests":cred_body["direction_text_digests"],
+                   "row_count":cred_body["row_count"]})
+
+
+def _ml_subject_from_manifest(m):
+    body={k:v for k,v in m.items() if k!="version_id"}
+    vid=m.get("version_id") or digest(body)
+    require(digest(body)==vid,"view manifest digest mismatch")
+    require(m.get("role")=="FIT" and isinstance(m.get("asset"),dict),"FIT view manifest required")
+    return {"project":m["project_id"],"version_id":vid,"asset_id":m["asset"]["asset_id"],
+            "logical_digest":m["asset"]["logical_digest"],"file_sha256":m["file_sha256"],
+            "mapping_digest":m["mapping_digest"],"role":"FIT"}
+
+
 def _public(vid,m):
     return {"version_id":vid,**m,"scope":"TYPED_DATASET_VERSION",
             "data_admission":"UNKNOWN","training_authorized":False}
@@ -216,6 +466,27 @@ class TypedRegistryMixin:
         CREATE INDEX IF NOT EXISTS typed_experiences_project ON typed_experiences(project);
         CREATE TABLE IF NOT EXISTS typed_ledger_backfill(
           project TEXT PRIMARY KEY, group_version INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS ml_views(
+          project_id TEXT NOT NULL, view_id TEXT NOT NULL, view_revision INTEGER NOT NULL,
+          dataset_digest TEXT NOT NULL, role TEXT NOT NULL, direction TEXT NOT NULL,
+          view_digest TEXT NOT NULL, version_id TEXT NOT NULL, view_json TEXT NOT NULL,
+          manifest_json TEXT NOT NULL, created_at TEXT NOT NULL,
+          PRIMARY KEY(project_id, view_id, view_revision),
+          UNIQUE(project_id, view_digest), UNIQUE(project_id, version_id),
+          CHECK(view_revision>=1));
+        CREATE INDEX IF NOT EXISTS ml_views_project_dataset ON ml_views(project_id,dataset_digest);
+        CREATE TRIGGER IF NOT EXISTS ml_views_no_update BEFORE UPDATE ON ml_views
+          BEGIN SELECT RAISE(ABORT, 'ml_views is immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS ml_views_no_delete BEFORE DELETE ON ml_views
+          BEGIN SELECT RAISE(ABORT, 'ml_views is immutable'); END;
+        CREATE TABLE IF NOT EXISTS ml_partition_ledger(
+          project TEXT NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, role TEXT NOT NULL,
+          view_digest TEXT NOT NULL, PRIMARY KEY(project,kind,key));
+        CREATE INDEX IF NOT EXISTS ml_partition_ledger_role ON ml_partition_ledger(project,role);
+        CREATE TRIGGER IF NOT EXISTS ml_partition_ledger_no_update BEFORE UPDATE ON ml_partition_ledger
+          BEGIN SELECT RAISE(ABORT, 'ml_partition_ledger is immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS ml_partition_ledger_no_delete BEFORE DELETE ON ml_partition_ledger
+          BEGIN SELECT RAISE(ABORT, 'ml_partition_ledger is immutable'); END;
         """)
     def _typed_manifest(self,db,project,vid):
         sha256(vid);_scope(project)
@@ -568,6 +839,1296 @@ class TypedRegistryMixin:
             if (method is None or r["method"]==method) and (outcome is None or r["outcome"]==outcome):
                 result.append({"experience_id":row["id"],**r})
         return result
+
+    # ------------------------------------------------------------------
+    # R6 03C multilingual master revisions, views, isolation and admission.
+    # Candidate publication never grants admission; FIT training entry and
+    # protected isolation entry always re-verify against startup verifiers.
+    # ------------------------------------------------------------------
+
+    def _ml_resolve_dataset_rev(self,project_id,dataset_rev):
+        _check_project_scope(project_id)
+        if isinstance(dataset_rev,DatasetRevision):
+            require(dataset_rev.project_id==project_id,"dataset revision project mismatch")
+            uid,rnum,dg=dataset_rev.id,dataset_rev.revision,dataset_rev.digest
+        elif isinstance(dataset_rev,RevisionRef):
+            require(dataset_rev.kind=="dataset" and dataset_rev.project_id==project_id,
+                    "dataset RevisionRef project/kind mismatch")
+            uid,rnum,dg=dataset_rev.id,dataset_rev.revision,dataset_rev.digest
+        elif isinstance(dataset_rev,str):
+            require(bool(dataset_rev),"dataset id required")
+            return self.get_dataset(project_id,dataset_rev)
+        elif type(dataset_rev) is dict:
+            d=dataset_rev.get("ref") if type(dataset_rev.get("ref")) is dict else dataset_rev
+            require(d.get("kind","dataset")=="dataset","reference kind must be dataset")
+            require(d.get("project_id")==project_id,"dataset reference project mismatch")
+            uid,rnum,dg=d.get("id"),d.get("revision"),d.get("digest")
+            require(isinstance(uid,str) and bool(uid) and type(rnum) is int and _is_sha256(dg),
+                    "invalid dataset reference fields")
+        else:
+            raise ContractError("unsupported datasetRev reference type")
+        rev=self.get_dataset(project_id,uid,revision=rnum)
+        require(rev.digest==dg,"dataset revision digest mismatch with supplied reference")
+        return rev
+
+    def _ml_read_sidecar_records(self,project_id,rev):
+        require(isinstance(rev,DatasetRevision) and rev["bad_row_count"]==0,
+                "master dataset revision contains bad/unparseable rows")
+        files=sorted(rev["files"],key=lambda f:(f.get("shard_index",0),f["file_id"]))
+        require(bool(files),"master dataset revision has no files")
+        records=[]
+        for f in files:
+            raw_p=self._blob_path(f["sha256"],".bin")
+            require(raw_p.is_file() and not raw_p.is_symlink(),"master raw blob missing")
+            require(_sha256_file(raw_p,max_bytes=MAX_BYTES)==f["sha256"],"master raw blob drift")
+            side_p=self._blob_path(f["index_sha256"],".rows.jsonl")
+            require(side_p.is_file() and not side_p.is_symlink(),"master sidecar missing")
+            require(side_p.stat().st_size==f["index_bytes"]
+                    and _sha256_file(side_p,max_bytes=MAX_BYTES)==f["index_sha256"],
+                    "master sidecar drift")
+            with side_p.open("rb") as stream:
+                for line in stream:
+                    if not line.strip():continue
+                    it=loads(line.decode("utf-8"))
+                    require(isinstance(it,dict) and it.get("valid") is True and isinstance(it.get("record"),dict),
+                            "master sidecar record invalid")
+                    records.append(it["record"])
+        return records
+
+    def _ml_load_master_units(self,project_id,rev):
+        from .translation_corpus import _validate_unit
+        records=self._ml_read_sidecar_records(project_id,rev)
+        units,seen=[],set()
+        for r in records:
+            _validate_unit(r)
+            sid=r["semantic_id"]
+            require(sid not in seen,"duplicate semantic_id in master dataset")
+            seen.add(sid)
+            units.append(loads(canonical(r).decode()))
+        units.sort(key=lambda u:u["semantic_id"])
+        return units,digest(units)
+
+    def get_master_units(self,project_id,dataset_rev):
+        """Load validated MT-Corpus master units from a DatasetRevision (not FIT admission)."""
+        rev=self._ml_resolve_dataset_rev(project_id,dataset_rev)
+        units,_=self._ml_load_master_units(project_id,rev)
+        return units
+
+    def register_multilingual_master(self,project_id,source,*,dataset_id=None,name="Multilingual master",
+                                     license=None,expected_revision=0,request_key=None,metadata=None,
+                                     description=None):
+        """Register a validated MT-Corpus snapshot as a 03A DatasetRevision.
+
+        Master rows always remain non-admitted (training_admitted False,
+        training_authorized False); only derived ViewRefs may seek FIT admission.
+        """
+        from .translation_corpus import CorpusSnapshot,read_snapshot
+        _check_project_scope(project_id)
+        if isinstance(source,CorpusSnapshot):
+            units=[loads(x) for x in source.records_json]
+        elif isinstance(source,bytes):
+            units=read_snapshot(source).units
+        elif isinstance(source,(str,Path)):
+            p=Path(source)
+            require(p.is_file() and not p.is_symlink() and p.stat().st_size<=MAX_BYTES,
+                    "bounded master JSONL file required")
+            units=read_snapshot(p.read_bytes()).units
+        elif type(source) in (list,tuple):
+            units=list(source)
+        else:
+            raise ContractError("unsupported master source type")
+        return self._ml_commit_master_revision(
+            project_id,units,dataset_id=dataset_id,name=name,license=license,
+            expected_revision=expected_revision,request_key=request_key,metadata=metadata,
+            description=description,derivation_extra={"derivation_method":"ROOT_IMPORT"})
+
+    def derive_multilingual_master(self,project_id,dataset_rev,additions,*,new_units=(),
+                                   rejected_edges=None,expected_revision=_ML_UNSET,request_key=None,
+                                   dataset_id=None,name=None,metadata=None,
+                                   producer="multilingual-master-derivation",origin="imported",
+                                   verifier=None):
+        """Derive a new immutable master DatasetRevision adding language fields.
+
+        Old revision rows and previously issued ViewRefs remain byte-identical.
+        """
+        from .translation_corpus import derive_multilingual_units
+        require(verifier is None,"per-call verifier is never accepted")
+        base_rev=self._ml_resolve_dataset_rev(project_id,dataset_rev)
+        units,_=self._ml_load_master_units(project_id,base_rev)
+        derived=derive_multilingual_units(units,additions,new_units=new_units,
+                                          rejected_edges=rejected_edges,producer=producer,origin=origin)
+        exp=base_rev.revision if expected_revision is _ML_UNSET else expected_revision
+        old_lang_map={u["semantic_id"]:set(u["expressions"]) for u in units}
+        added_langs=Counter()
+        modified=0
+        for u in derived:
+            delta=set(u["expressions"])-old_lang_map.get(u["semantic_id"],set())
+            if delta:modified+=1
+            for l in delta:added_langs[l]+=1
+        extra={"derivation_method":"ADD_LANGUAGE_FIELDS","base_dataset_digest":base_rev.digest,
+               "base_dataset_revision":base_rev.revision,"added_languages":sorted(added_langs),
+               "added_language_unit_counts":dict(sorted(added_langs.items())),
+               "modified_unit_count":modified}
+        return self._ml_commit_master_revision(
+            project_id,derived,dataset_id=dataset_id or base_rev.id,name=name or base_rev["name"],
+            license=base_rev.get("license"),expected_revision=exp,request_key=request_key,
+            metadata=metadata if metadata is not None else base_rev.get("metadata"),
+            description=base_rev.get("description"),source_override=base_rev.get("source"),
+            derivation_extra=extra)
+
+    append_master_language=derive_multilingual_master
+    revise_multilingual_master=derive_multilingual_master
+
+    def _ml_commit_master_revision(self,project_id,units,*,dataset_id=None,name="Master",license=None,
+                                   expected_revision=None,request_key=None,metadata=None,
+                                   description=None,source_override=None,derivation_extra=None):
+        from .translation_corpus import read_snapshot
+        _check_project_scope(project_id)
+        require(type(units) is list and units,"master units must be a nonempty list")
+        units_sorted=sorted(units,key=lambda u:u["semantic_id"])
+        payload=b"".join(canonical(u)+b"\n" for u in units_sorted)
+        snap=read_snapshot(payload)
+        units_valid=snap.units
+        master_digest=digest(units_valid)
+        uid=dataset_id or ("ml-"+master_digest[:12])
+        require(isinstance(uid,str) and _DATASET_UID_RE.fullmatch(uid) is not None,"invalid dataset_id")
+        require(isinstance(name,str) and 0<len(name.strip())<=120,"invalid master name")
+        if license is not None:
+            require(isinstance(license,str) and 0<len(license.strip())<=128,"invalid license")
+            license=license.strip()
+        if request_key is not None:
+            require(isinstance(request_key,str) and request_key==request_key.strip()
+                    and 0<len(request_key)<=200,"invalid request_key")
+        if expected_revision is not None:
+            require(type(expected_revision) is int and expected_revision>=0,"invalid expected_revision")
+        meta=_safe_metadata(metadata)
+
+        sha=hashlib.sha256(payload).hexdigest()
+        side_items=[{"line":i+1,"line_number":i+1,"index":i,"valid":True,"record":u,"error":None}
+                    for i,u in enumerate(units_valid)]
+        side_payload=b"".join(canonical(it)+b"\n" for it in side_items)
+        index_sha=hashlib.sha256(side_payload).hexdigest()
+        self._write_blob(sha,payload,".bin")
+        self._write_blob(index_sha,side_payload,".rows.jsonl")
+
+        content_key=digest({"scope":"ML_MASTER_CONTENT","master_digest":master_digest})
+        req_payload_digest=digest({"content_key":content_key,"expected_revision":expected_revision,
+                                   "dataset_id":uid,"name":name,"metadata":meta})
+        languages=sorted({lang for u in units_valid for lang in u["expressions"]})
+        field_names=sorted({k for u in units_valid for k in u})
+        fields=[{"name":k,"present":sum(1 for u in units_valid if k in u),
+                 "string_values":sum(1 for u in units_valid if isinstance(u.get(k),str)),"types":{}}
+                for k in field_names]
+        dist={"rows":len(units_valid),"valid_rows":len(units_valid),"bad_rows":0,"skipped_blank_lines":0,
+              "directions":{},"roles":{},"origins":{},"categorical":{},"lengths":{}}
+        master_meta={"schema_version":"1.0.0","master_digest":master_digest,
+                     "snapshot_sha256":snap.file_sha256,"unit_count":len(units_valid),
+                     "languages":languages,"candidate_only":True,"training_admitted":False,
+                     "admission_status":"PENDING_VERIFICATION"}
+        if derivation_extra:master_meta.update(derivation_extra)
+        source_info=source_override if isinstance(source_override,dict) else {
+            "kind":"local","locator":"multilingual-master:"+master_digest,"revision":None}
+
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            replay=self._lookup_request(db,project_id,request_key,req_payload_digest)
+            if replay is not None:return replay
+            dup=db.execute("SELECT record_json FROM dataset_revisions WHERE project_id=? AND id=? "
+                           "AND content_key=? ORDER BY revision DESC LIMIT 1",
+                           (project_id,uid,content_key)).fetchone()
+            if dup is not None:
+                existing=_dataset_revision_from_record(loads(dup["record_json"]))
+                if request_key is not None:
+                    db.execute("INSERT OR IGNORE INTO dataset_requests(project_id,request_key,payload_digest,record_json)"
+                               " VALUES(?,?,?,?)",(project_id,request_key,req_payload_digest,
+                                                   canonical(existing.to_dict()).decode()))
+                return existing
+            cur=db.execute("SELECT revision FROM dataset_current WHERE project_id=? AND id=?",
+                           (project_id,uid)).fetchone()
+            current=cur["revision"] if cur is not None else 0
+            if expected_revision is not None and current!=expected_revision:
+                raise DatasetImportConflict("dataset current revision does not match expected_revision")
+            next_rev=current+1
+            prev_digest=None
+            if current>0:
+                prow=db.execute("SELECT digest FROM dataset_revisions WHERE project_id=? AND id=? AND revision=?",
+                                (project_id,uid,current)).fetchone()
+                prev_digest=prow["digest"] if prow else None
+            rel_name="units.jsonl"
+            fid=_file_id_for(rel_name,sha)
+            entry={"file_id":fid,"path":rel_name,"format":"jsonl","bytes":len(payload),"sha256":sha,
+                   "role":"data","preview_type":"jsonl","previewable":True,
+                   "source":{"kind":"local","locator":"multilingual-master","path":rel_name},
+                   "row_count":len(units_valid),"valid_rows":len(units_valid),"bad_row_count":0,
+                   "shard_index":0}
+            fd=FileRef.build(project_id,uid,next_rev,entry).to_dict()
+            fd["index_sha256"]=index_sha;fd["index_bytes"]=len(side_payload);fd["fields"]=fields
+            blockers=["MULTILINGUAL_MASTER_REQUIRES_VIEW_ADMISSION"]
+            manifest_digest=digest({"scope":"DATASET_FILE_MANIFEST","master_digest":master_digest,
+                                    "files":[{"path":rel_name,"sha256":sha,"index_sha256":index_sha}]})
+            body={
+                "schema":DATASET_REVISION_SCHEMA,"record_type":"DATASET_REVISION",
+                "project_id":project_id,"kind":"dataset","id":uid,"revision":next_rev,
+                "name":name.strip(),"description":description if isinstance(description,str) else None,
+                "role":"FIT","schema_type":"multilingual_master",
+                "source":source_info,"source_kind":"MULTILINGUAL_MASTER","commit":None,
+                "source_revision":None,"requested_revision":None,"preview_digest":None,
+                "manifest_digest":manifest_digest,"license":license,
+                "license_source":"CALLER_DECLARED" if license else None,
+                "license_info":{"value":license,"source":"CALLER_DECLARED" if license else None,"files":[]},
+                "license_files":[],"files":[fd],"file_count":1,"total_bytes":len(payload),
+                "formats":["jsonl"],"shards":[rel_name],"shard_count":1,"selection":{},
+                "rows":len(units_valid),"row_count":len(units_valid),"valid_rows":len(units_valid),
+                "valid_row_count":len(units_valid),"bad_row_count":0,"bad_rows":[],"skipped_blank_lines":0,
+                "fields":fields,"field_names":field_names,"distribution":dist,"distributions":dist,
+                "generation_models":{},"models":[],"prompts":[],"prompt_counts":{},"prompt":None,
+                "prompt_version":None,"mapping":{},"metadata":meta,"quality":{"state":"MASTER_CANDIDATE"},
+                "base_revision":current if current else None,"previous_digest":prev_digest,
+                "state":"REGISTERED","usable":True,"trainable":False,"training_eligible":False,
+                "training_blockers":blockers,"data_admission":"BLOCKED","training_authorized":False,
+                "runnable":False,"download_authorized":False,"acquisition_policy":"NEVER",
+                "multilingual_master":master_meta,
+            }
+            rev_digest=digest(body)
+            ref_dict={"project_id":project_id,"kind":"dataset","id":uid,"revision":next_rev,"digest":rev_digest}
+            record={**body,"digest":rev_digest,"ref":ref_dict}
+            obj=DatasetRevision(RevisionRef(project_id,"dataset",uid,next_rev,rev_digest),record)
+            record_json=canonical(obj.to_dict()).decode()
+            created_at=datetime.now(timezone.utc).isoformat()
+            db.execute("INSERT INTO dataset_revisions(project_id,id,revision,name,content_key,digest,record_json,created_at)"
+                       " VALUES(?,?,?,?,?,?,?,?)",
+                       (project_id,uid,next_rev,obj["name"],content_key,rev_digest,record_json,created_at))
+            if current==0:
+                db.execute("INSERT INTO dataset_current(project_id,id,revision) VALUES(?,?,?)",
+                           (project_id,uid,next_rev))
+            else:
+                changed=db.execute("UPDATE dataset_current SET revision=? WHERE project_id=? AND id=? AND revision=?",
+                                   (next_rev,project_id,uid,current)).rowcount
+                require(changed==1,"concurrent dataset current pointer update")
+            if request_key is not None:
+                db.execute("INSERT INTO dataset_requests(project_id,request_key,payload_digest,record_json)"
+                           " VALUES(?,?,?,?)",(project_id,request_key,req_payload_digest,record_json))
+        rev_dir=Path(self.root)/"revisions"/project_id/f"{uid}-r{next_rev}-{uuid.uuid4().hex[:12]}"
+        rev_dir.mkdir(parents=True,exist_ok=False)
+        (rev_dir/"revision.json").write_bytes(record_json.encode("utf-8"))
+        return obj
+
+    # ---------------- Parquet and ledger internals for ml_views ----------------
+
+    def _ml_write_fit_parquet(self,project_id,asset):
+        dest_dir=Path(self.root)/"ml_views"/project_id
+        require(not dest_dir.is_symlink(),"invalid ml_views directory")
+        dest_dir.mkdir(parents=True,exist_ok=True)
+        with TemporaryDirectory(prefix=".ml-stage-",dir=str(dest_dir)) as tmp:
+            staged=Path(tmp)/"data.parquet"
+            rec=write_parquet(asset,staged)
+            file_sha=rec["file_sha256"]
+            require(staged.stat().st_size<=MAX_BYTES,"ml view parquet exceeds size limit")
+            final=dest_dir/(file_sha+".parquet")
+            require(final.resolve().is_relative_to(Path(self.root).resolve()) and not final.is_symlink(),
+                    "invalid parquet destination")
+            with staged.open("r+b") as f:
+                f.flush();os.fsync(f.fileno())
+            try:os.link(staged,final)
+            except FileExistsError:
+                require(final.is_file() and hash_bytes(final.read_bytes()).hexdigest()==file_sha,
+                        "existing parquet content drift")
+        rel=final.relative_to(Path(self.root)).as_posix()
+        return file_sha,rel
+
+    def _ml_load_fit_asset(self,m):
+        from datasets import Dataset
+        require(isinstance(m,dict) and m.get("storage")=="PARQUET"
+                and isinstance(m.get("parquet_relpath"),str),"FIT parquet manifest required")
+        root=Path(self.root).resolve()
+        p=root/m["parquet_relpath"]
+        require(p.resolve().is_relative_to(root) and not p.is_symlink(),"invalid ml view parquet path")
+        require(p.is_file() and p.stat().st_size<=MAX_BYTES,"ml view parquet missing or too large")
+        require(hash_bytes(p.read_bytes()).hexdigest()==m["file_sha256"],"ml view parquet file hash drift")
+        ds=Dataset.from_parquet(str(p))
+        a=m["asset"]
+        asset=DirectionalTextAsset(a["project"],a["namespace"],a["kind"],a["role"],a["source_digest"],
+                                   tuple(a["parents"]),a["operation_digest"],
+                                   tuple(canonical(r).decode() for r in ds))
+        require(asset.metadata()==a and ds.features.to_dict()==asset.native().features.to_dict(),
+                "ml view parquet logical/schema drift")
+        return asset
+
+    @staticmethod
+    def _ml_ledger_map(db,project_id):
+        return {(r["kind"],r["key"]):r["role"] for r in
+                db.execute("SELECT kind,key,role FROM ml_partition_ledger WHERE project=?",
+                           (project_id,)).fetchall()}
+
+    @staticmethod
+    def _ml_fit_ledger_keys(rows,mapping):
+        keys=set()
+        for m in mapping:
+            keys.add(("SEM",semantic_commitment(m["semantic_id"])))
+            keys.add(("FAM",family_commitment(m["family_id"])))
+        for r in rows:
+            keys.add(("TXT",text_commitment(r["source"])))
+            keys.add(("TXT",text_commitment(r["target"])))
+        return keys
+
+    @staticmethod
+    def _ml_iso_ledger_keys(cred_body):
+        keys=set()
+        for h in cred_body["semantic_digests"]:keys.add(("SEM",h))
+        for h in cred_body["family_digests"]:keys.add(("FAM",h))
+        for vals in cred_body["language_text_digests"].values():
+            for h in vals:keys.add(("TXT",h))
+        for sides in cred_body["direction_text_digests"].values():
+            for h in sides["src"]:keys.add(("TXT",h))
+            for h in sides["tgt"]:keys.add(("TXT",h))
+        return keys
+
+    @staticmethod
+    def _ml_ledger_insert(db,project_id,role,keys,view_digest):
+        for kind,key in sorted(keys):
+            row=db.execute("SELECT role FROM ml_partition_ledger WHERE project=? AND kind=? AND key=?",
+                           (project_id,kind,key)).fetchone()
+            require(row is None or row["role"]==role,"cross-role partition conflict on ledger insert")
+        db.executemany("INSERT OR IGNORE INTO ml_partition_ledger(project,kind,key,role,view_digest)"
+                       " VALUES(?,?,?,?,?)",[(project_id,k,v,role,view_digest) for k,v in sorted(keys)])
+
+    def _ml_view_row(self,db,project_id,view_id,revision=None):
+        if revision is None:
+            return db.execute("SELECT view_json,manifest_json,version_id FROM ml_views "
+                              "WHERE project_id=? AND view_id=? ORDER BY view_revision DESC LIMIT 1",
+                              (project_id,view_id)).fetchone()
+        return db.execute("SELECT view_json,manifest_json,version_id FROM ml_views "
+                          "WHERE project_id=? AND view_id=? AND view_revision=?",
+                          (project_id,view_id,revision)).fetchone()
+
+    def _ml_find_matching_view(self,db,project_id,view_id,vf):
+        rows=db.execute("SELECT view_json,manifest_json,version_id FROM ml_views "
+                        "WHERE project_id=? AND view_id=? ORDER BY view_revision",
+                        (project_id,view_id)).fetchall()
+        for row in rows:
+            vr=ViewRef.from_dict(loads(row["view_json"]))
+            b=vr.body();b.pop("revision",None)
+            c=dict(vf);c.pop("revision",None)
+            if b==c:
+                m=loads(row["manifest_json"])
+                require(digest(m)==row["version_id"],"stored view manifest digest drift")
+                return vr,m,row["version_id"]
+        return None
+
+    def _ml_insert_view_row(self,db,project_id,vr,m,version_id):
+        require(digest(m)==version_id,"manifest digest mismatch on insert")
+        created_at=datetime.now(timezone.utc).isoformat()
+        db.execute("INSERT INTO ml_views(project_id,view_id,view_revision,dataset_digest,role,direction,"
+                   "view_digest,version_id,view_json,manifest_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                   (project_id,vr.id,vr.revision,vr.dataset_digest,vr.role,vr.direction,vr.digest,
+                    version_id,canonical(vr.to_dict()).decode(),canonical(m).decode(),created_at))
+
+    def _ml_manifest_base(self,vr,mapping_digest_value,spec,master_digest,view_name,namespace_value,
+                          history_summary=None):
+        return {
+            "schema":_ML_MANIFEST_SCHEMA,"version":"ml-view-manifest-v1",
+            "project_id":vr.project_id,"view_id":vr.id,"view_revision":vr.revision,
+            "view_ref":vr.to_dict(),"view_digest":vr.digest,
+            "dataset_id":vr.dataset_id,"dataset_revision":vr.dataset_revision,
+            "dataset_digest":vr.dataset_digest,"role":vr.role,"direction":vr.direction,
+            "domain":vr.domain,"sampling":_json_copy(vr.sampling),"partition":vr.partition,
+            "partition_digest":vr.partition_digest,"mapping_digest":mapping_digest_value,
+            "family_namespace":spec.family_namespace,"namespace":namespace_value,"view_name":view_name,
+            "projection_spec":spec.canonical_dict(),"spec_digest":spec.spec_digest,
+            "master_digest":master_digest,"quality_policy_version":QUALITY_POLICY_VERSION,
+            "cross_snapshot_history":history_summary,
+            "training_authorized":False,"data_admission":"UNKNOWN",
+        }
+
+    # ---------------- Public 03C projection, verification, loading API ----------------
+
+    @staticmethod
+    def _ml_pick_dir_cred(single,per_dir,direction,*,multi):
+        if per_dir is not None:
+            if type(per_dir) is dict:
+                if "signature" in per_dir:
+                    return per_dir
+                return per_dir.get(direction)
+            if type(per_dir) in (list,tuple):
+                for item in per_dir:
+                    if isinstance(item,dict) and item.get("direction")==direction:
+                        return item
+                return None
+            raise ContractError("credentials must be mapping or sequence")
+        if single is None:return None
+        require(type(single) is dict,"credential must be mapping")
+        if "signature" in single:
+            if not multi or single.get("direction") in (None,direction):return single
+            if single.get("schema")!=ISOLATION_CREDENTIAL_SCHEMA:return single
+            return None
+            return single.get(direction)
+
+    @staticmethod
+    def _ml_default_view_id(seed_obj):
+        return "v"+digest(seed_obj)[:23]
+
+    def project_multilingual_view(self,project_id,dataset_rev,projection,role,*,
+                                  credential=None,credentials=None,
+                                  isolation_credential=None,protected_credentials=None,
+                                  view_id=None,view_name=None,sampling=None,domain=None,
+                                  partition=None,family_namespace=None,role_splits=None,
+                                  semantic_ids=None,allow_loanwords=None,
+                                  namespace="engineering_fixture",history=None,persist=True,
+                                  verifier=None):
+        """Project ``datasetRev + projection + role`` into ``ViewRef(s) + Admission``.
+
+        - Isolates by semantic_id, family_id and cross-role text commitments BEFORE
+          directional projection; never infers reverse or pivot edges.
+        - FIT views persist candidate Parquet + mapping metadata (candidate-only)
+          and are admitted only by startup-verified external FIT HMAC credentials.
+          Without credentials Admission is PENDING/REJECTED with reasons.
+        - Protected roles never read sidecars, parquet or master body text here:
+          they only verify signed isolation credentials and commitment ledgers.
+        - Never accepts a per-call ``verifier``.
+        """
+        require(verifier is None,"per-call admission verifier is never accepted; bind at startup")
+        _check_project_scope(project_id)
+        require(role in ROLES,"invalid role")
+        require(type(persist) is bool,"persist must be bool")
+        _identity_namespace(namespace)
+        require(view_id is None or (isinstance(view_id,str) and _ML_PROJ_ID_RE.fullmatch(view_id)),
+                "invalid view_id")
+
+        spec=coerce_projection_spec(projection,role=role,domain=domain,sampling=sampling,
+                                    partition=partition,view_name=view_name,role_splits=role_splits,
+                                    semantic_ids=semantic_ids,family_namespace=family_namespace,
+                                    allow_loanwords=allow_loanwords,history=history)
+        require(view_id is None or len(spec.directions)==1,
+                "explicit view_id is only supported for single-direction projection")
+        rev=self._ml_resolve_dataset_rev(project_id,dataset_rev)
+        multi=len(spec.directions)>1
+        view_refs,admissions,gaps,manifests={},{},{},{}
+        direction_rows,direction_mappings={},{}
+        all_q_rej=[]
+        quality_by_d={}
+
+        if role in PROTECTED_ROLES:
+            # NEVER load master sidecars, raw blobs or parquet for protected roles.
+            for d in spec.directions:
+                cred_d=self._ml_pick_dir_cred(isolation_credential,None,d,multi=multi)
+                default_part=",".join((spec.role_splits or DEFAULT_ROLE_SPLITS)[role])
+                part_label=spec.partition or (
+                    cred_d.get("partition") if isinstance(cred_d,dict) and isinstance(cred_d.get("partition"),str)
+                    and cred_d.get("partition").strip() else default_part)
+                dom_label=(spec.domain if spec.domain!="*" else (
+                    cred_d.get("domain") if isinstance(cred_d,dict) and isinstance(cred_d.get("domain"),str)
+                    and cred_d.get("domain").strip() else "*"))
+                part_digest=ml_partition_digest(role,part_label)
+                md_cand=(cred_d.get("mapping_digest") if isinstance(cred_d,dict)
+                         and _is_sha256(cred_d.get("mapping_digest")) else digest("invalid-iso-mapping"))
+                vf={"project_id":project_id,"kind":"dataset_view","id":None,"dataset_id":rev.id,
+                    "dataset_revision":rev.revision,"dataset_digest":rev.digest,"direction":d,
+                    "domain":dom_label,"role":role,"sampling":spec.sampling,"partition":part_label,
+                    "partition_digest":part_digest,"mapping_digest":md_cand}
+                vid_str=view_id or self._ml_default_view_id({**{k:v for k,v in vf.items() if k!="id"},
+                                                             "family_namespace":spec.family_namespace})
+                vf["id"]=vid_str
+                expected={"project":project_id,"role":role,"direction":d,"dataset_digest":rev.digest,
+                          "mapping_digest":md_cand,"partition":part_label,"domain":dom_label}
+                pre_adm,cred_body=self._ml_evaluate_protected(
+                    project_id,role=role,direction=d,dataset_digest=rev.digest,projection_digest=spec.spec_digest,
+                    expected=expected,cred=cred_d)
+                if not pre_adm.admitted or not isinstance(cred_body,dict):
+                    codes=list(pre_adm.reasons) or ["ISOLATION_REJECTED"]
+                    if not codes:codes=["ISOLATION_REJECTED"]
+                    pre_adm=_ml_quick_admission(project_id,role,dataset_digest=rev.digest,
+                                                projection_digest=spec.spec_digest,directions=(d,),
+                                                reasons=codes)
+                    admissions[d]=pre_adm
+                    gaps[d]={"direction":d,"reason":codes[0],"reasons":codes,"missing_languages":[],
+                             "detail":"protected isolation credential verification failed; body not read"}
+                    continue
+                if not persist:
+                    vr=ViewRef.create(**vf,revision=1)
+                    m_tmp=self._ml_manifest_base(vr,md_cand,spec,None,spec.view_name,namespace)
+                    m_tmp.update(self._ml_protected_manifest_fields(cred_body))
+                    manifests[d]={**m_tmp,"version_id":digest(m_tmp)}
+                    view_refs[d]=vr
+                    admissions[d]=Admission.create(
+                        project_id=project_id,role=role,dataset_digest=rev.digest,
+                        projection_digest=spec.spec_digest,directions=(d,),view_digests=(vr.digest,),
+                        admitted=True,checks={**pre_adm.checks,"persisted":False})
+                    continue
+                with self._db() as db:
+                    db.execute("BEGIN IMMEDIATE")
+                    found=self._ml_find_matching_view(db,project_id,vid_str,vf)
+                    if found is not None:
+                        vr,m,version_id=found
+                    else:
+                        row=db.execute("SELECT COALESCE(MAX(view_revision),0) AS m FROM ml_views "
+                                       "WHERE project_id=? AND view_id=?",(project_id,vid_str)).fetchone()
+                        vr=ViewRef.create(**vf,revision=row["m"]+1)
+                        m=self._ml_manifest_base(vr,md_cand,spec,None,spec.view_name,namespace)
+                        m.update(self._ml_protected_manifest_fields(cred_body))
+                        version_id=digest(m)
+                        self._ml_insert_view_row(db,project_id,vr,m,version_id)
+                    self._ml_ledger_insert(db,project_id,role,self._ml_iso_ledger_keys(cred_body),vr.digest)
+                adm_d=self.verify_view_admission(project_id,vr,isolation_credential=cred_d)
+                if not adm_d.admitted:
+                    view_refs.pop(d,None)
+                    admissions[d]=adm_d
+                    manifests[d]={**m,"version_id":version_id}
+                    gaps[d]={"direction":d,"reason":(adm_d.reasons[0] if adm_d.reasons else "ISOLATION_REJECTED"),
+                             "reasons":list(adm_d.reasons),
+                             "missing_languages":[],"detail":"protected isolation failed at commit"}
+                    continue
+                view_refs[d]=vr
+                admissions[d]=adm_d
+                manifests[d]={**m,"version_id":version_id}
+            isolation_summary={
+                "mode":"PROTECTED_COMMITMENTS_ONLY_NO_BODY_READ",
+                "expected_directions":list(spec.directions),
+                "verified_directions":[d for d in spec.directions if d in view_refs],
+                "excluded_count":len(spec.directions)-len(view_refs),
+                "sealed_body_read":False,"includes_reference_text":False,"includes_row_data":False,
+                "training_authorized":False,
+            }
+            return self._ml_assemble_result(
+                project_id,role,rev,spec,view_refs,admissions,gaps,manifests,
+                direction_rows,direction_mappings,[],isolation_summary,quality_by_d)
+
+        # FIT branch: master body load is permitted (candidate master records).
+        from .translation_corpus import project_multilingual_units
+        units,master_digest=self._ml_load_master_units(project_id,rev)
+        out=project_multilingual_units(units,spec=spec,role="FIT",project=project_id,
+                                       namespace=namespace,master_digest=master_digest)
+        with self._db() as db:
+            ledger_map=self._ml_ledger_map(db,project_id)
+        ledger_excluded_total=0
+        for d,dir_out in out["directions"].items():
+            rows,plain_rows,mapping_list=dir_out["rows"],dir_out["plain_rows"],dir_out["mapping"]
+            if not rows:continue
+            keep=[]
+            for idx,(r,m_entry) in enumerate(zip(rows,mapping_list)):
+                keys={("SEM",semantic_commitment(m_entry["semantic_id"])),
+                      ("FAM",family_commitment(m_entry["family_id"])),
+                      ("TXT",text_commitment(r["source"])),("TXT",text_commitment(r["target"]))}
+                if not any(k in ledger_map and ledger_map[k]!="FIT" for k in keys):
+                    keep.append(idx)
+            ledger_excluded_total+=len(rows)-len(keep)
+            if len(keep)!=len(rows):
+                dir_out["rows"]=[rows[i] for i in keep]
+                dir_out["plain_rows"]=[plain_rows[i] for i in keep]
+                dir_out["mapping"]=[mapping_list[i] for i in keep]
+                mapping_list=dir_out["mapping"]
+                diag=dir_out["diag"]
+                diag["rows_count"]=len(keep)
+                diag["mapping_digest"]=mapping_digest(mapping_list) if mapping_list else digest([])
+                diag["semantic_count"]=len({m["semantic_id"] for m in mapping_list})
+                diag["family_count"]=len({m["family_id"] for m in mapping_list})
+                diag["mapping_family_id_count"]=diag["family_count"]
+                diag["scenario_group_count"]=len({r["group"] for r in dir_out["plain_rows"]})
+                diag["available"]=bool(keep)
+                diag["status"]="AVAILABLE" if keep else "MISSING"
+                diag["text_candidate_supported"]=bool(keep)
+                if not keep:
+                    diag["gap"]={"direction":d,"reason":"CROSS_ROLE_ISOLATION_EXCLUDED",
+                                 "missing_languages":[],
+                                 "detail":"all candidates overlap non-FIT durable partition ledger"}
+        iso_summary=dict(out["isolation_summary"])
+        iso_summary["durable_ledger_excluded_count"]=ledger_excluded_total
+        all_q_rej=list(out["quality_rejections"])
+        global_fit_reasons=list(out["global_reasons"])
+
+        for d in spec.directions:
+            dir_out=out["directions"][d]
+            diag=dir_out["diag"]
+            quality_by_d[d]=diag["quality_rejected_count"]
+            rows,mapping_list=dir_out["rows"],dir_out["mapping"]
+            if not diag["available"] or not rows:
+                gap=diag["gap"] or {"direction":d,"reason":"MISSING_ALIGNMENT","missing_languages":[],
+                                    "detail":"direction unavailable after isolation and quality checks"}
+                reasons=list(dict.fromkeys([gap["reason"],*gap.get("quality_reasons",[]),*global_fit_reasons]))
+                adm_d=_ml_quick_admission(project_id,role,dataset_digest=rev.digest,
+                                          projection_digest=spec.spec_digest,directions=(d,),
+                                          reasons=reasons,decision="REJECTED")
+                admissions[d]=adm_d
+                gaps[d]=gap
+                continue
+
+            asset=self._ml_build_directional_asset(project_id,namespace,master_digest,d,spec,rows,mapping_list)
+            md=mapping_digest(mapping_list)
+            part_label=out["partition"];part_digest=out["partition_digest"]
+            vf={"project_id":project_id,"kind":"dataset_view","id":None,"dataset_id":rev.id,
+                "dataset_revision":rev.revision,"dataset_digest":rev.digest,"direction":d,
+                "domain":spec.domain,"role":"FIT","sampling":spec.sampling,"partition":part_label,
+                "partition_digest":part_digest,"mapping_digest":md}
+            vid_str=view_id or self._ml_default_view_id({**{k:v for k,v in vf.items() if k!="id"},
+                                                         "family_namespace":spec.family_namespace,
+                                                         "view_name":spec.view_name})
+            vf["id"]=vid_str
+            if not persist:
+                vr=ViewRef.create(**vf,revision=1)
+                m_tmp=self._ml_manifest_base(vr,md,spec,master_digest,spec.view_name,namespace,
+                                             history_summary=out["history_summary"])
+                m_tmp.update(self._ml_fit_manifest_fields(asset,mapping_list,rows,diag,None,None,"MEMORY_PREVIEW"))
+                m_tmp["mapping_digest"]=md
+                manifests[d]={**m_tmp,"version_id":digest(m_tmp)}
+                view_refs[d]=vr
+                reasons=list(dict.fromkeys(["VIEW_NOT_PERSISTED",*(["FIT_CREDENTIAL_MISSING"] if credential is None and credentials is None else [])]))
+                admissions[d]=_ml_quick_admission(project_id,role,dataset_digest=rev.digest,
+                                                  projection_digest=spec.spec_digest,directions=(d,),
+                                                  reasons=reasons,view_digests=(vr.digest,),
+                                                  decision="PENDING" if reasons==["FIT_CREDENTIAL_MISSING"] else "REJECTED")
+                direction_rows[d]=rows
+                direction_mappings[d]=mapping_list
+                continue
+            with self._db() as db:
+                db.execute("BEGIN IMMEDIATE")
+                found=self._ml_find_matching_view(db,project_id,vid_str,vf)
+                if found is not None:
+                    vr,m,version_id=found
+                else:
+                    row=db.execute("SELECT COALESCE(MAX(view_revision),0) AS m FROM ml_views "
+                                   "WHERE project_id=? AND view_id=?",(project_id,vid_str)).fetchone()
+                    vr=ViewRef.create(**vf,revision=row["m"]+1)
+                    file_sha,pq_rel=self._ml_write_fit_parquet(project_id,asset)
+                    m=self._ml_manifest_base(vr,md,spec,master_digest,spec.view_name,namespace,
+                                             history_summary=out["history_summary"])
+                    m.update(self._ml_fit_manifest_fields(asset,mapping_list,rows,diag,file_sha,pq_rel,"PARQUET"))
+                    m["mapping_digest"]=md
+                    version_id=digest(m)
+                    self._ml_insert_view_row(db,project_id,vr,m,version_id)
+                self._ml_ledger_insert(db,project_id,"FIT",
+                                       self._ml_fit_ledger_keys(asset.rows,m["mapping"]),
+                                       vr.digest)
+            # Re-load exact stored rows so result reflects committed candidate rows.
+            stored_asset=self._ml_load_fit_asset(m)
+            cred_d=self._ml_pick_dir_cred(credential,credentials,d,multi=multi)
+            adm_d=self.verify_multilingual_training_admission(
+                project_id,vr,credential=cred_d,protected_credentials=protected_credentials)
+            view_refs[d]=vr
+            admissions[d]=adm_d
+            manifests[d]={**m,"version_id":version_id}
+            direction_rows[d]=stored_asset.rows
+            direction_mappings[d]=m["mapping"]
+
+        return self._ml_assemble_result(
+            project_id,role,rev,spec,view_refs,admissions,gaps,manifests,
+            direction_rows,direction_mappings,all_q_rej,iso_summary,quality_by_d)
+
+    project_view=project_multilingual_view
+    build_multilingual_view=project_multilingual_view
+
+    @staticmethod
+    def _ml_protected_manifest_fields(cred_body):
+        return {"storage":"METADATA_ONLY","row_count":cred_body["row_count"],
+                "isolation_commitments_digest":_ml_iso_commitments_digest(cred_body),
+                "semantic_commitment_count":len(cred_body["semantic_digests"]),
+                "family_commitment_count":len(cred_body["family_digests"]),
+                "asset":None,"asset_id":None,"file_sha256":None,"mapping":None,
+                "includes_reference_text":False,"includes_row_data":False,"sealed_body_read":False}
+
+    def _ml_build_directional_asset(self,project_id,namespace_value,master_digest,d,spec,rows,mapping_list):
+        op_digest=digest({"method":"ml_multilingual_view_projection_v1","spec_digest":spec.spec_digest,
+                          "direction":d,"master_digest":master_digest,
+                          "mapping_digest":mapping_digest(mapping_list)})
+        return DirectionalTextAsset(project_id,namespace_value,"translation","FIT",master_digest,(),
+                                    op_digest,tuple(canonical(r).decode() for r in rows))
+
+    @staticmethod
+    def _ml_fit_manifest_fields(asset,mapping_list,rows,diag,file_sha,pq_rel,storage):
+        out={"storage":storage,"asset":asset.metadata(),"file_sha256":file_sha,
+             "mapping":mapping_list,"rows_digest":digest(rows),
+             "plain_rows_digest":digest([{k:v for k,v in r.items() if k!="ancestor_families"} for r in rows]),
+             "projection_id":diag.get("projection_id"),"row_count":len(rows),
+             "quality_rejected_count":diag.get("quality_rejected_count",0),
+             "quality_rejection_codes":list(diag.get("quality_rejection_codes",[])),
+             "sealed_body_read":False,"fit_master_body_read":True}
+        if pq_rel is not None:out["parquet_relpath"]=pq_rel
+        return out
+
+    def _ml_assemble_result(self,project_id,role,rev,spec,view_refs,admissions,gaps,manifests,
+                            direction_rows,direction_mappings,quality_rejections,
+                            isolation_summary,quality_by_d):
+        from .translation_corpus import ML_COVERAGE_SCHEMA
+        by_d={}
+        for d in spec.directions:
+            if d in view_refs:
+                vr=view_refs[d]
+                m=manifests[d]
+                maps=direction_mappings.get(d,[])
+                by_d[d]={"direction":d,"status":("AVAILABLE" if role=="FIT" else "ISOLATION_VERIFIED"),
+                         "available":True,"rows":m.get("row_count",0),"rows_count":m.get("row_count",0),
+                         "semantic_count":len({x["semantic_id"] for x in maps}) if maps else None,
+                         "family_count":len({x["family_id"] for x in maps}) if maps else None,
+                         "mapping_digest":vr.mapping_digest,
+                         "quality_rejected_count":quality_by_d.get(d,0),
+                         "projection_id":m.get("projection_id"),"view_digest":vr.digest,
+                         "gap":None}
+            else:
+                by_d[d]={"direction":d,"status":"MISSING","available":False,"rows":0,"rows_count":0,
+                         "semantic_count":0,"family_count":0,
+                         "mapping_digest":digest([]),"quality_rejected_count":quality_by_d.get(d,0),
+                         "projection_id":None,"view_digest":None,"gap":gaps.get(d)}
+        present=[d for d in spec.directions if d in view_refs]
+        missing=[d for d in spec.directions if d not in view_refs]
+        sem_all={x["semantic_id"] for mp in direction_mappings.values() for x in mp}
+        fam_all={x["family_id"] for mp in direction_mappings.values() for x in mp}
+        cov_body={"schema":ML_COVERAGE_SCHEMA,"project_id":project_id,"dataset_digest":rev.digest,
+                  "role":role,"family_namespace":spec.family_namespace,
+                  "expected_directions":list(spec.directions),"present_directions":present,
+                  "missing_directions":missing,"present_count":len(present),
+                  "missing_count":len(missing),"complete":not missing,"by_direction":by_d,
+                  "totals":{"rows":sum(by_d[d]["rows_count"] for d in spec.directions),
+                            "distinct_semantic_ids":(len(sem_all) if role=="FIT" else None),
+                            "distinct_family_ids":(len(fam_all) if role=="FIT" else None),
+                            "quality_rejected":len(quality_rejections)},
+                  "data_admission":"UNKNOWN","training_authorized":False}
+        coverage={**cov_body,"coverage_digest":digest(cov_body)}
+        if len(spec.directions)==1:
+            agg_adm=admissions[spec.directions[0]]
+        else:
+            all_ok=bool(spec.directions) and all(admissions[d].admitted for d in spec.directions)
+            reasons=[]
+            if not all_ok:
+                for d in spec.directions:
+                    for r in admissions[d].reasons:
+                        if r not in reasons:reasons.append(r)
+            vds=tuple(view_refs[d].digest for d in spec.directions if d in view_refs)
+            agg_adm=Admission.create(
+                project_id=project_id,role=role,dataset_digest=rev.digest,
+                projection_digest=spec.spec_digest,directions=spec.directions,view_digests=vds,
+                admitted=all_ok,reasons=reasons,
+                reason_details=[{"code":c,"detail":"aggregate per-direction admission reason"} for c in reasons],
+                checks={"direction_count":len(spec.directions),"admitted_direction_count":sum(
+                    1 for d in spec.directions if admissions[d].admitted),
+                        "sealed_body_read":False,"training_authorized":False})
+        return MultilingualViewResult(
+            project_id=project_id,role=role,dataset_digest=rev.digest,directions=spec.directions,
+            view_refs=view_refs,admissions=admissions,admission=agg_adm,gaps=gaps,coverage=coverage,
+            quality_rejections=tuple(quality_rejections),isolation_summary=isolation_summary,
+            manifests=manifests,direction_rows=direction_rows,direction_mappings=direction_mappings)
+
+    def get_view_ref(self,project_id,view_id,revision=None,*,required=True):
+        _check_project_scope(project_id)
+        require(isinstance(view_id,str) and bool(view_id),"view_id required")
+        if revision is not None:require(type(revision) is int and revision>=1,"invalid view revision")
+        with self._db() as db:
+            row=self._ml_view_row(db,project_id,view_id,revision)
+        if row is None:
+            if required:raise KeyError("ml view not found")
+            return None
+        return ViewRef.from_dict(loads(row["view_json"]))
+
+    def _ml_lookup_stored_view(self,project_id,vr):
+        with self._db() as db:
+            row=self._ml_view_row(db,project_id,vr.id,vr.revision)
+        if row is None:return None,None,"VIEW_NOT_FOUND"
+        m=loads(row["manifest_json"])
+        if digest(m)!=row["version_id"]:return None,None,"VIEW_MANIFEST_DRIFT"
+        if m.get("view_digest")!=vr.digest or loads(row["view_json"])!=vr.to_dict():
+            return m,row["version_id"],"VIEW_DIGEST_MISMATCH"
+        return m,row["version_id"],None
+
+    def get_view_manifest(self,project_id,view_ref_or_id,revision=None):
+        _check_project_scope(project_id)
+        expected_vd=None
+        if isinstance(view_ref_or_id,ViewRef):
+            view_id,rev_num=view_ref_or_id.id,view_ref_or_id.revision
+            expected_vd=view_ref_or_id.digest
+        elif type(view_ref_or_id) is dict:
+            view_id=view_ref_or_id.get("id") or view_ref_or_id.get("view_id")
+            rev_num=view_ref_or_id.get("revision",revision)
+            if _is_sha256(view_ref_or_id.get("digest")):
+                expected_vd=view_ref_or_id["digest"]
+        else:
+            view_id,rev_num=view_ref_or_id,revision
+        require(isinstance(view_id,str) and bool(view_id),"view_id required")
+        with self._db() as db:
+            row=self._ml_view_row(db,project_id,view_id,rev_num)
+        require(row is not None,"ml view not found")
+        m=loads(row["manifest_json"])
+        require(digest(m)==row["version_id"],"ml view manifest drift")
+        if expected_vd is not None:
+            require(m.get("view_digest")==expected_vd and loads(row["view_json"])["digest"]==expected_vd,
+                    "view digest mismatch")
+        return {**m,"version_id":row["version_id"]}
+
+    def _ml_resolve_view_ref_input(self,project_id,view_ref):
+        """Accept ViewRef, full ViewRef dict, RevisionRef or 5-field ref dict.
+
+        Returns ``(stored_or_given_vr_or_None, error_code_or_None)``. Never reads
+        sidecar/parquet bodies (only SQLite ml_views metadata rows).
+        """
+        if isinstance(view_ref,ViewRef):
+            return view_ref,None
+        if isinstance(view_ref,RevisionRef):
+            require(view_ref.kind in ("dataset_view","view"),"reference kind is not a view")
+            if view_ref.project_id!=project_id:return None,"PROJECT_SCOPE_MISMATCH"
+            vd,vid,rnum=view_ref.digest,view_ref.id,view_ref.revision
+        elif type(view_ref) is dict:
+            if "sampling" in view_ref:
+                return ViewRef.from_dict(view_ref),None
+            if not {"id","revision","digest"}<=set(view_ref):
+                raise ContractError("invalid view reference dict fields")
+            if view_ref.get("kind") is not None:
+                require(view_ref.get("kind") in ("dataset_view","view"),"reference kind is not a view")
+            if view_ref.get("project_id") is not None and view_ref["project_id"]!=project_id:
+                return None,"PROJECT_SCOPE_MISMATCH"
+            vid,rnum,vd=view_ref["id"],view_ref["revision"],view_ref["digest"]
+            require(isinstance(vid,str) and type(rnum) is int and _is_sha256(vd),"invalid view ref fields")
+        else:
+            raise ContractError("ViewRef, ViewRef dict or view RevisionRef required")
+        with self._db() as db:
+            row=self._ml_view_row(db,project_id,vid,rnum)
+        if row is None:return None,"VIEW_NOT_FOUND"
+        stored=ViewRef.from_dict(loads(row["view_json"]))
+        if stored.digest!=vd:return stored,"VIEW_DIGEST_MISMATCH"
+        return stored,None
+
+    def get_view_admission_subject(self,project_id,view_ref_or_id,revision=None):
+        """Return exact ``TrainingAdmissionVerifier.issue`` kwargs for an external signer."""
+        m=self.get_view_manifest(project_id,view_ref_or_id,revision)
+        return _ml_subject_from_manifest(m)
+
+    view_admission_subject=get_view_admission_subject
+
+    def _ml_verify_fit_core(self,project_id,vr,m,version_id,*,credential=None,mapping=None,
+                            protected_credentials=None):
+        from .translation_corpus import check_multilingual_candidate,mapping_digest
+        codes,details=[],[]
+
+        def add(code,detail,**extra):
+            if code not in codes:codes.append(code)
+            e={"code":code,"detail":detail,"direction":vr.direction}
+            e.update(extra);details.append(e)
+
+        checks={"hmac_verified":False,"parquet_verified":False,"mapping_verified":False,
+                "master_verified":False,"quality_verified":False,"ledger_clean":False,
+                "isolation_checked":False,"sealed_body_read":False,"training_authorized":False}
+
+        def finish():
+            admitted=not codes
+            return Admission.create(
+                project_id=project_id,role="FIT",dataset_digest=vr.dataset_digest,
+                projection_digest=m["spec_digest"],directions=(vr.direction,),
+                view_digests=(vr.digest,),admitted=admitted,reasons=codes,reason_details=details,
+                checks=checks,authority=(cred_body["authority"] if cred_body else None),
+                credential_id=(cred_body["credential_id"] if cred_body else None))
+
+        cred_body=None
+        if m.get("quality_policy_version")!=QUALITY_POLICY_VERSION:
+            add("QUALITY_POLICY_CHANGED","view quality policy version differs from verifier policy")
+        verifier=getattr(self,"_admission_verifier",None)
+        if not isinstance(verifier,TrainingAdmissionVerifier):
+            add("FIT_VERIFIER_NOT_CONFIGURED","startup training admission verifier is not configured")
+            return finish()
+        if credential is None:
+            add("FIT_CREDENTIAL_MISSING","external FIT admission credential required")
+        else:
+            expected={"project":project_id,"role":"FIT","version_id":version_id,
+                      "manifest_sha256":version_id,"asset_id":m["asset"]["asset_id"],
+                      "logical_digest":m["asset"]["logical_digest"],
+                      "file_sha256":m["file_sha256"],"mapping_digest":m["mapping_digest"]}
+            try:
+                cred_body=verifier.verify(credential,expected=expected)
+                checks["hmac_verified"]=True
+            except ContractError as exc:
+                code,msg=_map_credential_error(exc,unconfigured_code="FIT_VERIFIER_NOT_CONFIGURED")
+                add(code,msg)
+
+        asset=None
+        try:
+            asset=self._ml_load_fit_asset(m)
+            checks["parquet_verified"]=True
+        except Exception as exc:
+            pq_rel=m.get("parquet_relpath") or ""
+            missing=not (Path(self.root)/pq_rel).is_file() if pq_rel else True
+            detail=(str(exc)[:140] if isinstance(exc,ContractError) else type(exc).__name__)
+            add("PHYSICAL_PARQUET_MISSING" if missing else "PHYSICAL_PARQUET_DRIFT",
+                "physical FIT parquet verification failed: "+detail)
+
+        mapping_list=m.get("mapping")
+        md_ok=True
+        try:
+            stored_md=mapping_digest(mapping_list)
+            if stored_md!=m["mapping_digest"] or stored_md!=vr.mapping_digest:
+                md_ok=False
+        except Exception:
+            md_ok=False
+        if mapping is not None:
+            try:
+                caller_md=mapping_digest(mapping)
+            except Exception:
+                caller_md=None
+            if caller_md!=m["mapping_digest"] or caller_md is None:
+                add("MAPPING_DIGEST_MISMATCH","caller-supplied mapping digest mismatch")
+                md_ok=False
+            elif mapping!=mapping_list:
+                add("MAPPING_DIGEST_MISMATCH","caller-supplied mapping entries mismatch stored manifest")
+                md_ok=False
+        if not md_ok:
+            add("MAPPING_DIGEST_MISMATCH","stored mapping digest mismatch")
+        else:
+            checks["mapping_verified"]=True
+
+        units=None;master_digest=m.get("master_digest")
+        try:
+            rev=self.get_dataset(project_id,vr.dataset_id,revision=vr.dataset_revision)
+            require(rev.digest==vr.dataset_digest,"dataset revision digest mismatch")
+            units,loaded_md=self._ml_load_master_units(project_id,rev)
+            require(loaded_md==master_digest,"master content digest mismatch with view manifest")
+            mm=rev.get("multilingual_master") or {}
+            if isinstance(mm,dict) and mm.get("master_digest") is not None:
+                require(mm["master_digest"]==master_digest,"dataset revision master metadata mismatch")
+            checks["master_verified"]=True
+        except Exception as exc:
+            detail=(str(exc)[:140] if isinstance(exc,ContractError) else type(exc).__name__)
+            add("MASTER_OR_DATASET_BINDING_MISMATCH","bound master dataset re-verification failed: "+detail)
+
+        try:
+            spec=ProjectionSpec.from_canonical_dict(m["projection_spec"])
+            require(spec.spec_digest==m["spec_digest"],"projection spec digest mismatch")
+        except ContractError as exc:
+            add("PROJECTION_SPEC_DRIFT",str(exc)[:140])
+            return finish()
+
+        h_info=m.get("cross_snapshot_history")
+        if not isinstance(h_info,dict) or h_info.get("status")=="CONFLICT":
+            add("CROSS_SNAPSHOT_HISTORY_CONFLICT","cross-snapshot history conflict recorded on view")
+        elif h_info.get("status")=="CONSISTENT" and checks["master_verified"]:
+            hs=set(h_info.get("snapshot_sha256") or [])
+            cur_raw=b"".join(canonical(u)+b"\n" for u in units)
+            if not set(spec.history_sha256)<=hs or hash_bytes(cur_raw).hexdigest() not in hs:
+                add("CROSS_SNAPSHOT_HISTORY_CONFLICT","history snapshot hashes do not match bound master/history")
+
+        if asset is not None and checks["master_verified"] and isinstance(mapping_list,list):
+            try:
+                rcodes,rdetails,exp=check_multilingual_candidate(
+                    asset.rows,mapping_list,units=units,spec=spec,direction=vr.direction,
+                    project=project_id,namespace=m["namespace"],master_digest=master_digest,role="FIT")
+                for c in rcodes:
+                    if c not in codes:codes.append(c)
+                details.extend(rdetails)
+                if exp is not None and asset.rows==exp["rows"] and "QUALITY_CHECK_FAILED" not in rcodes:
+                    checks["quality_verified"]=True
+                checks["mapping_verified"]=checks["mapping_verified"] and not any(
+                    c.startswith("MAPPING") for c in rcodes)
+            except ContractError as exc:
+                add("PROJECTION_SPEC_DRIFT",str(exc)[:140])
+
+        if cred_body is not None and "pairs" in cred_body:
+            approved={tuple(p) for p in cred_body["pairs"]}
+            if not isinstance(mapping_list,list) or not mapping_list or not all(
+                    (x["semantic_id"],x["src"],x["tgt"]) in approved for x in mapping_list):
+                add("PAIR_NOT_IN_CREDENTIAL_WHITELIST","projected pair not covered by credential whitelist")
+
+        if cred_body is not None:
+            auth_cf=cred_body["authority"].strip().casefold()
+            gen_producers=set()
+            if units:
+                gen_producers={e["producer"].strip().casefold() for u in units
+                               for exprs in u["expressions"].values() for e in exprs}
+            if auth_cf in gen_producers or auth_cf in {"self","candidate","self-signed","self_sign"}:
+                add("SELF_SIGNED_ADMISSION_FORBIDDEN","admission issuer matches candidate generator or self label")
+
+        if asset is not None:
+            keys=self._ml_fit_ledger_keys(asset.rows,mapping_list if isinstance(mapping_list,list) else [])
+            with self._db() as db:
+                ledger_map=self._ml_ledger_map(db,project_id)
+            missing_k=[k for k in keys if k not in ledger_map]
+            conflict_k=[(k,ledger_map[k]) for k in keys if k in ledger_map and ledger_map[k]!="FIT"]
+            if missing_k:
+                add("MISSING_PARTITION_LEDGER_ENTRY","FIT keys absent from durable partition ledger",count=len(missing_k))
+            if conflict_k:
+                add("CROSS_ROLE_LEDGER_CONFLICT","FIT keys owned by another role in durable ledger",count=len(conflict_k))
+                kinds={k[0] for k,_ in conflict_k}
+                if "SEM" in kinds:add("CROSS_ROLE_SEMANTIC_CONFLICT","semantic_id shared with non-FIT role")
+                if "FAM" in kinds:add("CROSS_ROLE_FAMILY_CONFLICT","family_id shared with non-FIT role")
+                if "TXT" in kinds:add("CROSS_ROLE_TEXT_LEAKAGE","normalized text shared with non-FIT role")
+            checks["ledger_clean"]=not missing_k and not conflict_k
+
+        if protected_credentials is not None:
+            pcs=[protected_credentials] if type(protected_credentials) is dict else protected_credentials
+            if type(pcs) not in (list,tuple):
+                add("CREDENTIAL_FIELDS_INVALID","protected_credentials must be sequence of credentials")
+            else:
+                iso_v=getattr(self,"_isolation_verifier",None)
+                if not isinstance(iso_v,IsolationCredentialVerifier):
+                    add("ISOLATION_VERIFIER_NOT_CONFIGURED","protected isolation verifier not configured")
+                elif asset is not None:
+                    fit_sem_d={semantic_commitment(x["semantic_id"]) for x in (mapping_list or [])}
+                    fit_fam_d={family_commitment(x["family_id"]) for x in (mapping_list or [])}
+                    fit_src_texts={text_commitment(r["source"]) for r in asset.rows}
+                    fit_tgt_texts={text_commitment(r["target"]) for r in asset.rows}
+                    fit_all_text=fit_src_texts|fit_tgt_texts
+                    checks["isolation_checked"]=True
+                    for pc in pcs:
+                        try:
+                            pc_body=iso_v.verify(pc,expected={"project":project_id})
+                        except ContractError as exc:
+                            code,msg=_map_credential_error(exc,unconfigured_code="ISOLATION_VERIFIER_NOT_CONFIGURED")
+                            add(code,"protected isolation credential rejected: "+msg)
+                            continue
+                        if pc_body["semantic_digests"]:
+                            n=len(fit_sem_d & set(pc_body["semantic_digests"]))
+                            if n:add("CROSS_ROLE_SEMANTIC_CONFLICT","semantic overlap with protected credential",count=n)
+                        n=len(fit_fam_d & set(pc_body["family_digests"]))
+                        if n:add("CROSS_ROLE_FAMILY_CONFLICT","family overlap with protected credential",count=n)
+                        lang_hit=any(fit_all_text & set(hs) for hs in pc_body["language_text_digests"].values())
+                        if lang_hit:add("CROSS_ROLE_TEXT_LEAKAGE","normalized text overlap with protected credential")
+                        dt=pc_body["direction_text_digests"]
+                        d=vr.direction;src,tgt=d.split("-",1);rev_d=tgt+"-"+src
+                        if d in dt:
+                            fd=dt[d]
+                            if fit_src_texts & set(fd["src"]) or fit_tgt_texts & set(fd["tgt"]):
+                                add("CROSS_ROLE_TEXT_LEAKAGE","same-direction text overlap with protected set")
+                        if rev_d in dt:
+                            rd=dt[rev_d]
+                            if fit_src_texts & set(rd["tgt"]) or fit_tgt_texts & set(rd["src"]):
+                                add("REVERSE_LEAKAGE","reversed-direction text overlap with protected set")
+
+        return finish()
+
+    def _ml_evaluate_protected(self,project_id,*,role,direction,dataset_digest,projection_digest,
+                               expected,cred,vr=None,view_digest_target=None,
+                               commitment_digest_target=None,row_count_target=None):
+        iso_v=getattr(self,"_isolation_verifier",None)
+        reasons,details=[],[]
+
+        def add(code,detail,**extra):
+            if code not in reasons:reasons.append(code)
+            e={"code":code,"detail":detail}
+            e.update(extra);details.append(e)
+
+        checks={"hmac_verified":False,"ledger_clean":False,"isolation_verified":False,
+                "mapping_commitment_verified":False,"sealed_body_read":False,"training_authorized":False}
+        cred_body=None
+        if not isinstance(iso_v,IsolationCredentialVerifier):
+            add("ISOLATION_VERIFIER_NOT_CONFIGURED","startup protected isolation verifier is not configured")
+        elif cred is None:
+            add("ISOLATION_CREDENTIAL_REQUIRED","protected role admission requires an isolation credential")
+        else:
+            try:
+                cred_body=iso_v.verify(cred,expected=expected)
+                checks["hmac_verified"]=True
+            except ContractError as exc:
+                code,msg=_map_credential_error(exc,unconfigured_code="ISOLATION_VERIFIER_NOT_CONFIGURED")
+                add(code,msg)
+            if cred_body is not None:
+                checks["mapping_commitment_verified"]=True
+                if view_digest_target is not None and cred_body["view_digest"] is not None \
+                        and cred_body["view_digest"]!=view_digest_target:
+                    add("CREDENTIAL_BINDING_MISMATCH","credential view_digest does not match ViewRef")
+                if commitment_digest_target is not None and \
+                        _ml_iso_commitments_digest(cred_body)!=commitment_digest_target:
+                    add("CREDENTIAL_BINDING_MISMATCH","credential commitments differ from registered view")
+                if row_count_target is not None and cred_body["row_count"]!=row_count_target:
+                    add("CREDENTIAL_BINDING_MISMATCH","credential row_count differs from registered view")
+                keys=self._ml_iso_ledger_keys(cred_body)
+                with self._db() as db:
+                    ledger_map=self._ml_ledger_map(db,project_id)
+                conflicts=[(k,ledger_map[k]) for k in keys if k in ledger_map and ledger_map[k]!=role]
+                if conflicts:
+                    add("CROSS_ROLE_LEDGER_CONFLICT","commitment overlaps another role in durable ledger",
+                        count=len(conflicts))
+                    kinds={k[0] for k,_ in conflicts}
+                    if "SEM" in kinds:add("CROSS_ROLE_SEMANTIC_CONFLICT","semantic_id overlaps another role")
+                    if "FAM" in kinds:add("CROSS_ROLE_FAMILY_CONFLICT","family_id overlaps another role")
+                    if "TXT" in kinds:add("CROSS_ROLE_TEXT_LEAKAGE","text commitment overlaps another role")
+                checks["ledger_clean"]=not conflicts
+        admitted=not reasons
+        checks["isolation_verified"]=admitted
+        view_digests=(vr.digest,) if vr is not None else (
+            (cred_body["view_digest"],) if cred_body and cred_body["view_digest"] else ())
+        adm=Admission.create(
+            project_id=project_id,role=role,dataset_digest=dataset_digest,
+            projection_digest=projection_digest,directions=(direction,),view_digests=view_digests,
+            admitted=admitted,reasons=reasons,reason_details=details,checks=checks,
+            authority=(cred_body["authority"] if cred_body else None),
+            credential_id=(cred_body["credential_id"] if cred_body else None))
+        return adm,cred_body
+
+    def verify_view_admission(self,project_id,view_ref,*,credential=None,isolation_credential=None,
+                              mapping=None,protected_credentials=None,verifier=None):
+        """Verify a persisted ViewRef's admission without granting execution authority.
+
+        FIT views run full training-entry FIT verification. Protected roles verify
+        only the isolation credential and commitment ledger, never body files.
+        """
+        require(verifier is None,"per-call verifier is never accepted")
+        _check_project_scope(project_id)
+        vr,ref_err=self._ml_resolve_view_ref_input(project_id,view_ref)
+        if ref_err is not None:
+            return _ml_ref_error_admission(project_id,vr,ref_err)
+        if vr.role=="FIT":
+            return self.verify_multilingual_training_admission(
+                project_id,vr,credential=credential,mapping=mapping,
+                protected_credentials=protected_credentials)
+        iso_cred=isolation_credential if isolation_credential is not None else credential
+        return self.verify_protected_isolation(project_id,vr,
+                                               isolation_credential=iso_cred)
+
+    verify_multilingual_admission=verify_view_admission
+
+    def verify_multilingual_training_admission(self,project_id,view_ref,*,credential=None,mapping=None,
+                                               protected_credentials=None,verifier=None):
+        """Training-entry FIT re-verification (fail-closed Admission receipt).
+
+        Re-checks startup HMAC credential + pinned authority + exact ViewRef and
+        manifest digest, physical parquet hash/schema/logical identity, mapping
+        bijection and exact clean canonical master projection, amount/time/
+        negation/loanword checks, pair whitelist, anti self-signing, durable role
+        partition ledger, and optional protected isolation credentials. Never
+        reads protected view bodies (non-FIT role is refused before any read).
+        """
+        require(verifier is None,"per-call verifier is never accepted; bind at startup")
+        _check_project_scope(project_id)
+        vr,ref_err=self._ml_resolve_view_ref_input(project_id,view_ref)
+        if ref_err is not None:
+            return _ml_ref_error_admission(project_id,vr,ref_err)
+        if vr.project_id!=project_id:
+            return _ml_quick_admission(project_id,vr.role,dataset_digest=vr.dataset_digest,
+                                       projection_digest=digest(vr.to_dict()),directions=vr.directions,
+                                       reasons=["PROJECT_SCOPE_MISMATCH"],view_digests=(vr.digest,))
+        if vr.role!="FIT":
+            return _ml_quick_admission(project_id,vr.role,dataset_digest=vr.dataset_digest,
+                                       projection_digest=digest(vr.to_dict()),directions=vr.directions,
+                                       reasons=["ROLE_NOT_FIT_FOR_TRAINING"],view_digests=(vr.digest,))
+        m,version_id,err=self._ml_lookup_stored_view(project_id,vr)
+        if err is not None:
+            return _ml_quick_admission(project_id,"FIT",dataset_digest=vr.dataset_digest,
+                                       projection_digest=digest(vr.to_dict()),directions=vr.directions,
+                                       reasons=[err],view_digests=(vr.digest,))
+        return self._ml_verify_fit_core(project_id,vr,m,version_id,credential=credential,
+                                        mapping=mapping,protected_credentials=protected_credentials)
+
+    def verify_protected_isolation(self,project_id,view_ref=None,*,isolation_credential=None,
+                                   credential=None,verifier=None):
+        """Verify protected-set isolation using ONLY signed isolation credentials + ledger.
+
+        Never opens master sidecars, raw blobs or parquet files and never emits
+        reference text or row bodies. Also supports ``view_ref=None`` to verify an
+        external protected set's isolation credential against the ledger.
+        """
+        require(verifier is None,"per-call verifier is never accepted")
+        _check_project_scope(project_id)
+        if isolation_credential is None and credential is not None:
+            isolation_credential=credential
+        vr,ref_err=self._ml_resolve_view_ref_input(project_id,view_ref) if view_ref is not None else (None,None)
+        if ref_err is not None:
+            return _ml_ref_error_admission(project_id,vr,ref_err)
+        if vr is not None:
+            if vr.project_id!=project_id:
+                return _ml_quick_admission(project_id,vr.role if vr.role in ROLES else "DEV_SELECTION",
+                                           dataset_digest=vr.dataset_digest,
+                                           projection_digest=digest(vr.to_dict()),directions=vr.directions,
+                                           reasons=["PROJECT_SCOPE_MISMATCH"],view_digests=(vr.digest,))
+            if vr.role not in PROTECTED_ROLES:
+                return _ml_quick_admission(project_id,vr.role,dataset_digest=vr.dataset_digest,
+                                           projection_digest=digest(vr.to_dict()),directions=vr.directions,
+                                           reasons=["ISOLATION_ROLE_REQUIRED"],view_digests=(vr.digest,))
+            m,version_id,err=self._ml_lookup_stored_view(project_id,vr)
+            if err is not None:
+                return _ml_quick_admission(project_id,vr.role,dataset_digest=vr.dataset_digest,
+                                           projection_digest=digest(vr.to_dict()),directions=vr.directions,
+                                           reasons=[err],view_digests=(vr.digest,))
+            if m.get("storage")!="METADATA_ONLY":
+                return _ml_quick_admission(project_id,vr.role,dataset_digest=vr.dataset_digest,
+                                           projection_digest=m["spec_digest"],directions=vr.directions,
+                                           reasons=["VIEW_STORAGE_INVALID"],view_digests=(vr.digest,))
+            expected={"project":project_id,"role":vr.role,"direction":vr.direction,
+                      "dataset_digest":vr.dataset_digest,"mapping_digest":vr.mapping_digest,
+                      "partition":vr.partition,"domain":vr.domain}
+            adm,_=self._ml_evaluate_protected(
+                project_id,role=vr.role,direction=vr.direction,dataset_digest=vr.dataset_digest,
+                projection_digest=m["spec_digest"],expected=expected,cred=isolation_credential,
+                vr=vr,view_digest_target=vr.digest,
+                commitment_digest_target=m.get("isolation_commitments_digest"),
+                row_count_target=m.get("row_count"))
+            return adm
+
+        cred=isolation_credential if isinstance(isolation_credential,dict) else {}
+        d=cred.get("direction") if valid_pair_code(cred.get("direction")) else None
+        role=cred.get("role") if cred.get("role") in PROTECTED_ROLES else "INDEPENDENT_EVAL"
+        ds_digest=cred.get("dataset_digest") if _is_sha256(cred.get("dataset_digest")) else digest("no-dataset")
+        proj_digest=digest({"external_isolation":True,"direction":d,"mapping_digest":cred.get("mapping_digest")})
+        directions=(d,) if d is not None else ("zh-my",)
+        if isolation_credential is None:
+            return _ml_quick_admission(project_id,role,dataset_digest=ds_digest,
+                                       projection_digest=proj_digest,directions=directions,
+                                       reasons=["ISOLATION_CREDENTIAL_REQUIRED"])
+        if d is None:
+            return _ml_quick_admission(project_id,role,dataset_digest=ds_digest,
+                                       projection_digest=proj_digest,directions=directions,
+                                       reasons=["CREDENTIAL_FIELDS_INVALID"])
+        expected={"project":project_id}
+        adm,_=self._ml_evaluate_protected(
+            project_id,role=cred["role"] if cred.get("role") in PROTECTED_ROLES else role,
+            direction=d,dataset_digest=ds_digest,projection_digest=proj_digest,
+            expected=expected,cred=isolation_credential)
+        return adm
+
+    def require_view_admission(self,project_id,view_ref,*,credential=None,isolation_credential=None,
+                               mapping=None,protected_credentials=None,verifier=None):
+        """Raise ContractError (MultilingualAdmissionError) unless view admission passes."""
+        adm=self.verify_view_admission(project_id,view_ref,credential=credential,
+                                       isolation_credential=isolation_credential,mapping=mapping,
+                                       protected_credentials=protected_credentials,verifier=verifier)
+        if not adm.admitted:
+            raise MultilingualAdmissionError("view admission refused: "+", ".join(adm.reasons),admission=adm)
+        return adm
+
+    def load_multilingual_for_training(self,project_id,view_ref,*,credential=None,mapping=None,
+                                       protected_credentials=None,verifier=None):
+        """Load a FIT view for training only after full training-entry FIT re-verification."""
+        require(verifier is None,"per-call verifier is never accepted")
+        adm=self.verify_multilingual_training_admission(
+            project_id,view_ref,credential=credential,mapping=mapping,
+            protected_credentials=protected_credentials)
+        if not adm.admitted:
+            raise MultilingualAdmissionError("FIT view refused at training entry: "+", ".join(adm.reasons),
+                                             admission=adm)
+        vr,ref_err=self._ml_resolve_view_ref_input(project_id,view_ref)
+        require(ref_err is None and vr is not None,"view ref changed during training verification")
+        m,version_id,err=self._ml_lookup_stored_view(project_id,vr)
+        require(err is None,"view disappeared during training verification")
+        asset=self._ml_load_fit_asset(m)
+        vn=m.get("view_name") or "FIT_SUPERVISION"
+        if vn=="FIT_PROMPTS_ONLY":
+            consumer=[{k:r[k] for k in ("id","group","role","origin","direction","source")}
+                      for r in asset.rows]
+        else:
+            consumer=asset.rows
+        return {"asset":asset,"rows":asset.rows,"consumer_rows":consumer,"view_name":vn,
+                "view_ref":vr,"admission":adm.to_dict(),
+                "version_id":version_id,"data_admission":"ADMITTED","training_authorized":False}
+
+    load_view_for_training=load_multilingual_for_training
+
+
+def _ml_ref_error_admission(project_id,vr,err):
+    if vr is None:
+        return _ml_quick_admission(project_id,"FIT",dataset_digest=digest("unresolved-view"),
+                                   projection_digest=digest("unresolved-view"),
+                                   directions=("zh-my",),reasons=[err],decision="REJECTED")
+    return _ml_quick_admission(project_id,vr.role,dataset_digest=vr.dataset_digest,
+                               projection_digest=digest(vr.to_dict()),directions=vr.directions,
+                               reasons=[err],view_digests=(vr.digest,),decision="REJECTED")
+
+
+def _ml_quick_admission(project_id,role,*,dataset_digest,projection_digest,directions,reasons,
+                        reason_details=None,view_digests=(),decision=None,checks=None):
+    codes=list(dict.fromkeys(r for r in reasons if isinstance(r,str) and r.strip()))
+    if not codes:codes=["ADMISSION_REJECTED"]
+    if decision is None:
+        decision=("PENDING" if role=="FIT" and codes==["FIT_CREDENTIAL_MISSING"] else "REJECTED")
+    details=reason_details if reason_details is not None else [
+        {"code":c,"detail":"admission gate rejected: "+c} for c in codes]
+    c={"sealed_body_read":False,"training_authorized":False}
+    if checks:c.update(checks)
+    c["training_authorized"]=False
+    return Admission.create(project_id=project_id,role=role,dataset_digest=dataset_digest,
+                            projection_digest=projection_digest,directions=directions,
+                            view_digests=view_digests,admitted=False,decision=decision,
+                            data_admission="UNKNOWN",reasons=codes,reason_details=details,
+                            checks=c)
 
 
 # ---------------------------------------------------------------------------
@@ -1281,21 +2842,29 @@ class DatasetImportMixin:
 
         hash_mismatch = []
         missing_remote = []
-        if expected_remote_files and not has_sel:
-            for rf in expected_remote_files:
-                rname = rf.get("path")
+        if expected_remote_files:
+            remote_by_path = {rf.get("path"): rf for rf in expected_remote_files
+                              if isinstance(rf, dict) and isinstance(rf.get("path"), str)}
+            # R6 P2: selection must NOT skip remote LFS sha256/size verification for
+            # selected remote-expected files (unselected remote files stay out of scope).
+            scope_names = (sorted(remote_by_path) if not has_sel
+                           else sorted(n for n in sel_set if n in remote_by_path))
+            for rname in scope_names:
+                rf = remote_by_path[rname]
                 if rname not in found:
-                    missing_remote.append(rname)
-                    if _SHARD_RE.match(rname.split("/")[-1]):
-                        missing_shards.add(rname.split("/")[-1])
-                else:
-                    rp = found[rname]
-                    if rp.stat().st_size <= MAX_IMPORT_FILE_BYTES:
-                        rsha = _sha256_file(rp)
-                        if rf.get("bytes") is not None and rp.stat().st_size != rf["bytes"]:
-                            hash_mismatch.append(rname)
-                        elif rf.get("sha256") and rsha != rf["sha256"]:
-                            hash_mismatch.append(rname)
+                    if not has_sel:
+                        missing_remote.append(rname)
+                        if _SHARD_RE.match(rname.split("/")[-1]):
+                            missing_shards.add(rname.split("/")[-1])
+                    # Selected missing local files are already recorded in missing_files.
+                    continue
+                rp = found[rname]
+                if rp.stat().st_size <= MAX_IMPORT_FILE_BYTES:
+                    rsha = _sha256_file(rp)
+                    if rf.get("bytes") is not None and rp.stat().st_size != rf["bytes"]:
+                        hash_mismatch.append(rname)
+                    elif rf.get("sha256") and rsha != rf["sha256"]:
+                        hash_mismatch.append(rname)
 
         files = []
         raw_blobs = {}

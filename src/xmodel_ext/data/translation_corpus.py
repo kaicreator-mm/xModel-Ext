@@ -9,8 +9,11 @@ from hashlib import sha256
 import re
 import unicodedata
 
-from ..contracts import canonical, digest, loads, require, ContractError, DIRECTIONS
+from ..contracts import canonical, digest, loads, require, ContractError, DIRECTIONS, ROLES
 from ..contracts.directional import DirectionSetContract
+from .processing.multilingual import (
+    DEFAULT_ROLE_SPLITS, Admission, ViewRef, check_pair_quality, check_translation_quality,
+)
 
 _ID = re.compile(r"[a-zA-Z0-9_.:-]+")
 _LANG = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})*")
@@ -941,6 +944,671 @@ def directional_coverage(snapshot, *, contract, family_namespace, history=None):
     """Return direction coverage stats (counts/digests only) under explicit contract."""
     return project_direction_candidates(snapshot, contract=contract,
                                         family_namespace=family_namespace, history=history).coverage
+
+
+# ---------------------------------------------------------------------------
+# R6 03C multilingual master derivation, semantic/family isolation before
+# projection, amount/time/negation/loanword-aware candidate projection.
+#
+# Everything below is candidate-side only: it never mutates an input snapshot or
+# unit, never marks pending alignments checked, never infers reverse or pivot
+# directions, and never grants training admission (training_authorized=False).
+# ---------------------------------------------------------------------------
+
+ML_MASTER_DERIVATION_SCHEMA = "xmodel-ext-multilingual-master-derivation-v1"
+ML_COVERAGE_SCHEMA = "xmodel-ext-multilingual-coverage-v1"
+
+
+def _auto_expr_id(sid, lang, text, used_ids):
+    base = "e" + sha256(f"{sid}\x00{lang}\x00{text}".encode("utf-8")).hexdigest()[:20]
+    eid = base
+    n = 0
+    while eid in used_ids:
+        n += 1
+        eid = f"{base}_{n}"
+    used_ids.add(eid)
+    return eid
+
+
+def _normalize_addition_expr(item, *, sid, lang, kind, default_origin, default_producer,
+                             used_ids):
+    require(_matches(_LANG, lang), "invalid language code in master addition")
+    if isinstance(item, str):
+        require(_text(item), "addition expression text must be non-empty")
+        require(kind == "text", "dialogue additions require explicit speakers per turn")
+        e = {"id": _auto_expr_id(sid, lang, item, used_ids), "text": item,
+             "sha256": _hash(item), "origin": default_origin, "producer": default_producer,
+             "parents": [], "speakers": []}
+    elif type(item) is dict:
+        require(set(item) <= _EXPRESSION and _text(item.get("text")),
+                "addition expression fields mismatch")
+        text = item["text"]
+        eid = item.get("id")
+        if eid is None:
+            eid = _auto_expr_id(sid, lang, text, used_ids)
+        else:
+            require(_matches(_ID, eid), "invalid addition expression id")
+            require(eid not in used_ids, "duplicate addition expression id")
+            used_ids.add(eid)
+        e = {
+            "id": eid, "text": text, "sha256": item.get("sha256", _hash(text)),
+            "origin": item.get("origin", default_origin),
+            "producer": item.get("producer", default_producer),
+            "parents": list(item.get("parents", [])),
+            "speakers": list(item.get("speakers", [])),
+        }
+    else:
+        raise ContractError("addition expression must be string or mapping")
+    require(set(e) == _EXPRESSION, "addition expression fields mismatch")
+    return e
+
+
+def _normalize_addition_edge(item, sid):
+    if type(item) in (list, tuple):
+        require(len(item) in (2, 3, 4), "alignment tuple must be (src, tgt[, status[, evidence]])")
+        src, tgt = item[0], item[1]
+        status = item[2] if len(item) >= 3 else "pending"
+        evidence = (item[3] if len(item) >= 4
+                    else f"declared {status} edge for derived master {sid}")
+        return {"src": src, "tgt": tgt, "status": status, "evidence": evidence}
+    require(type(item) is dict and set(item) <= _EDGE and {"src", "tgt"} <= set(item),
+            "alignment addition fields mismatch")
+    status = item.get("status", "pending")
+    return {"src": item["src"], "tgt": item["tgt"], "status": status,
+            "evidence": item.get("evidence", f"declared {status} edge for derived master {sid}")}
+
+
+def derive_multilingual_units(units, additions, *, new_units=(),
+                              rejected_edges=None, producer="multilingual-master-derivation",
+                              origin="imported"):
+    """Add language fields / expressions to master units without mutating originals.
+
+    - Existing expressions (text, sha256, origin, parents, speakers) and non-rejected
+      alignments are preserved verbatim; existing expression IDs are never reused.
+    - New alignments default to ``pending`` unless explicit ``status='checked'``
+      and ``evidence`` are supplied; nothing inherits ``checked`` from other directions.
+    - ``rejected_edges`` items are ``(semantic_id, src, tgt)`` tuples or dicts and mark
+      existing alignment edges ``rejected`` (history preserved, never projected).
+    """
+    require(type(units) in (list, tuple), "master units list required")
+    require(type(additions) is dict, "additions must map semantic_id to field additions")
+    require(origin in ("imported", "generated", "revised", "native") and _text(producer),
+            "invalid default addition origin/producer")
+    by_sem = {}
+    order = []
+    for unit in units:
+        _validate_unit(unit)
+        sid = unit["semantic_id"]
+        require(sid not in by_sem, "duplicate semantic_id in master units")
+        by_sem[sid] = unit
+        order.append(sid)
+    for sid in additions:
+        require(sid in by_sem, "addition references unknown semantic_id: " + str(sid))
+
+    rejected_map = {}
+    for item in rejected_edges or ():
+        if type(item) in (list, tuple):
+            require(len(item) == 3, "rejected_edges tuple must be (semantic_id, src, tgt)")
+            sid, src, tgt = item
+        else:
+            require(type(item) is dict and set(item) == {"semantic_id", "src", "tgt"},
+                    "rejected_edges dict fields mismatch")
+            sid, src, tgt = item["semantic_id"], item["src"], item["tgt"]
+        rejected_map.setdefault(sid, set()).add((src, tgt))
+
+    result = []
+    for sid in order:
+        orig = by_sem[sid]
+        u = loads(canonical(orig).decode())
+        spec = additions.get(sid)
+        if spec is not None:
+            require(type(spec) is dict, "addition spec must be dict")
+            for k in spec:
+                require(k in ("expressions", "alignments") or _matches(_LANG, k),
+                        "unsupported addition key: " + str(k))
+            expr_part = dict(spec.get("expressions") or {})
+            for k, v in spec.items():
+                if k not in ("expressions", "alignments"):
+                    require(k not in expr_part, "duplicate language entry in addition")
+                    expr_part[k] = v
+            used_ids = set(eid for lang_exprs in orig["expressions"].values() for e in lang_exprs
+                           for eid in [e["id"]])
+            batch_ids = set()
+            for lang, items in expr_part.items():
+                require(_matches(_LANG, lang) and type(items) in (list, tuple) and items,
+                        "addition language expressions must be nonempty list")
+                new_list = []
+                for item in items:
+                    e = _normalize_addition_expr(
+                        item, sid=sid, lang=lang, kind=u["kind"],
+                        default_origin=origin, default_producer=producer, used_ids=used_ids)
+                    require(e["id"] not in batch_ids,
+                            "duplicate addition expression id")
+                    batch_ids.add(e["id"])
+                    new_list.append(e)
+                u["expressions"].setdefault(lang, []).extend(new_list)
+            if "alignments" in spec:
+                edges = spec["alignments"]
+                require(type(edges) in (list, tuple), "addition alignments must be list")
+                for edge in edges:
+                    u["alignments"].append(_normalize_addition_edge(edge, sid))
+        for (rsrc, rtgt) in rejected_map.get(sid, set()):
+            matches = [e for e in u["alignments"] if e["src"] == rsrc and e["tgt"] == rtgt]
+            require(len(matches) == 1, "rejected_edges references missing alignment edge")
+            matches[0]["status"] = "rejected"
+        _validate_unit(u)
+        # Prove original expressions and non-rejected edges remain untouched.
+        for lang, old_exprs in orig["expressions"].items():
+            require(u["expressions"][lang][:len(old_exprs)] == old_exprs,
+                    "original expression modified by multilingual derivation")
+        orig_edges = {(e["src"], e["tgt"]): e for e in orig["alignments"]}
+        for e in u["alignments"]:
+            key = (e["src"], e["tgt"])
+            if key in orig_edges:
+                if key not in rejected_map.get(sid, set()):
+                    require(e == orig_edges[key], "original alignment edge modified")
+        result.append(u)
+
+    for extra in new_units or ():
+        _validate_unit(extra)
+        require(extra["semantic_id"] not in by_sem, "new_units semantic_id already in master")
+        by_sem[extra["semantic_id"]] = extra
+        result.append(loads(canonical(extra).decode()))
+    return result
+
+
+def derive_multilingual_snapshot(snapshot, additions, **kwargs):
+    """Derive a new validated ``CorpusSnapshot`` adding language fields to ``snapshot``."""
+    require(isinstance(snapshot, CorpusSnapshot), "CorpusSnapshot required")
+    derived = derive_multilingual_units(snapshot.units, additions, **kwargs)
+    raw = b"".join(canonical(u) + b"\n" for u in derived)
+    return read_snapshot(raw)
+
+
+@dataclass(frozen=True, slots=True)
+class RoleIsolation:
+    """Semantic/family/text-isolated master units for one role before projection."""
+
+    role: str
+    partition: str
+    units: tuple
+    by_id_json: tuple
+    exclusions: tuple
+    summary_json: str
+
+    @property
+    def by_id(self):
+        return loads(self.by_id_json)
+
+
+def _canonical_json_str(obj):
+    return canonical(obj).decode("utf-8")
+
+
+def isolate_role_master(units, *, role, role_splits=None, semantic_ids=None):
+    """Isolate master units for ``role`` by semantic_id, family_id and normalized text.
+
+    Runs BEFORE any directional projection so no direction can inherit a unit
+    whose semantic identity, scenario family or sentence text is shared with a
+    different role's partition. Foreign-split semantic_ids requested via
+    ``semantic_ids`` are excluded and reported, never imported across roles.
+    """
+    from .processing.multilingual import (
+        DEFAULT_ROLE_SPLITS, _normalize_role_splits, ml_partition_digest,
+    )
+
+    require(role in ROLES, "invalid isolation role")
+    require(type(units) in (list, tuple), "units list required")
+    rs = _normalize_role_splits(role_splits or DEFAULT_ROLE_SPLITS)
+    require(role in rs, "role_splits must define requested role %r" % role)
+    split_role = {s: r for r, splits in rs.items() for s in splits}
+    by_sem = {}
+    for u in units:
+        _validate_unit(u)
+        sid = u["semantic_id"]
+        require(sid not in by_sem, "duplicate semantic_id in master units")
+        by_sem[sid] = u
+
+    home_role = {sid: split_role.get(u["split"]) for sid, u in by_sem.items()}
+    foreign_units = [u for sid, u in by_sem.items()
+                     if home_role[sid] is not None and home_role[sid] != role]
+    foreign_sem = {u["semantic_id"] for u in foreign_units}
+    foreign_fam = {u["family_id"] for u in foreign_units}
+    foreign_text = {}
+    for u in foreign_units:
+        for lang, exprs in u["expressions"].items():
+            s = foreign_text.setdefault(lang, set())
+            for e in exprs:
+                s.add(_normalized(e["text"]))
+
+    pool = [u for u in units if home_role[u["semantic_id"]] == role]
+    exclusions = []
+    if semantic_ids is not None:
+        req = list(semantic_ids)
+        req_set = set(req)
+        for sid in req:
+            if sid in by_sem and home_role[sid] != role:
+                u = by_sem[sid]
+                exclusions.append({"semantic_id": sid, "family_id": u["family_id"],
+                                   "reasons": ["SEMANTIC_CROSS_ROLE"]})
+            elif sid not in by_sem:
+                exclusions.append({"semantic_id": sid, "family_id": None,
+                                   "reasons": ["SEMANTIC_NOT_IN_MASTER"]})
+        pool = [u for u in pool if u["semantic_id"] in req_set]
+
+    clean, clean_by_id = [], []
+    for u in pool:
+        reasons = []
+        if u["semantic_id"] in foreign_sem:
+            reasons.append("SEMANTIC_CROSS_ROLE")
+        if u["family_id"] in foreign_fam:
+            reasons.append("FAMILY_CROSS_ROLE")
+        text_hit = False
+        for lang, exprs in u["expressions"].items():
+            fset = foreign_text.get(lang, set())
+            if any(_normalized(e["text"]) in fset for e in exprs):
+                text_hit = True
+                break
+        if text_hit:
+            reasons.append("CROSS_ROLE_TEXT_LEAKAGE")
+        if reasons:
+            exclusions.append({"semantic_id": u["semantic_id"],
+                               "family_id": u["family_id"], "reasons": reasons})
+        else:
+            clean.append(u)
+            clean_by_id.append((u["semantic_id"], _validate_unit(u)))
+
+    partition = ",".join(rs[role])
+    ex_counts = Counter(r for ex in exclusions for r in ex["reasons"])
+    by_id_map = {sid: bid for sid, bid in clean_by_id}
+    summary = {
+        "role": role, "role_splits": {r: list(v) for r, v in sorted(rs.items())},
+        "partition": partition, "partition_digest": ml_partition_digest(role, partition),
+        "input_units": len(units), "role_candidate_units": len(pool),
+        "isolated_units": len(clean), "excluded_count": len(exclusions),
+        "exclusions": exclusions,
+        "exclusion_reason_counts": dict(sorted(ex_counts.items())),
+        "semantic_namespace_digest": digest([u["semantic_id"] for u in clean]),
+        "family_namespace_digest": digest([u["family_id"] for u in clean]),
+        "isolation_order": "SEMANTIC_ID_AND_FAMILY_AND_TEXT_BEFORE_DIRECTION_PROJECTION",
+        "training_authorized": False, "data_admission": "UNKNOWN",
+    }
+    by_id_serial = {sid: {eid: [lang, e] for eid, (lang, e) in bid.items()}
+                    for sid, bid in by_id_map.items()}
+    return RoleIsolation(role, partition, tuple(clean), _canonical_json_str(by_id_serial),
+                         tuple(loads(_canonical_json_str(exclusions))), _canonical_json_str(summary))
+
+
+def _ml_row_ancestor(project, namespace, group):
+    return digest({"project": project, "namespace": namespace, "mt_family": group})
+
+
+def project_multilingual_units(units, *, spec, role, project=None,
+                               namespace="engineering_fixture", master_digest=None,
+                               family_namespace=None):
+    """Project clean FIT directional rows from semantic/family-isolated master units.
+
+    Non-FIT roles never materialize body rows here: they return per-direction
+    ``PROTECTED_ROLE_ISOLATION_ONLY`` gaps. Missing languages and missing/rejected
+    directions are explicit gaps; quality-failing pairs are excluded and reported
+    with codes only (never raw sentence text in rejection records).
+    """
+    from .processing.multilingual import (
+        PROTECTED_ROLES, ProjectionSpec, check_pair_quality, coerce_projection_spec,
+        ml_partition_digest, valid_pair_code,
+    )
+
+    require(role in ROLES, "invalid projection role")
+    if not isinstance(spec, ProjectionSpec):
+        spec = coerce_projection_spec(spec, role=role)
+    require(_matches(_ID, spec.family_namespace) and _text(spec.family_namespace),
+            "invalid family namespace")
+    fns = family_namespace or spec.family_namespace
+    require(_matches(_ID, fns), "invalid family namespace")
+    master_digest = master_digest or digest(list(units))
+
+    global_reasons = []
+    history_summary = {"schema": "mt-corpus-cross-snapshot-history-v1", "status": "NOT_REQUESTED",
+                       "training_authorized": False}
+    if role == "FIT":
+        cur_raw = b"".join(canonical(u) + b"\n" for u in units)
+        cur_snap = CorpusSnapshot(sha256(cur_raw).hexdigest(),
+                                  tuple(canonical(u).decode() for u in units))
+        if spec.history:
+            try:
+                h = check_cross_snapshot_history([*spec.history, cur_snap])
+                history_summary = h
+            except ContractError:
+                global_reasons.append("CROSS_SNAPSHOT_HISTORY_CONFLICT")
+                history_summary = {"schema": "mt-corpus-cross-snapshot-history-v1",
+                                   "status": "CONFLICT", "training_authorized": False}
+        else:
+            history_summary = {"schema": "mt-corpus-cross-snapshot-history-v1",
+                               "status": "CURRENT_SNAPSHOT_ISOLATED_BEFORE_PROJECTION",
+                               "training_authorized": False}
+
+    iso = isolate_role_master(units, role=role, role_splits=spec.role_splits,
+                              semantic_ids=spec.semantic_ids)
+    partition_label = spec.partition or iso.partition
+    partition_digest = ml_partition_digest(role, partition_label)
+    iso_summary = loads(iso.summary_json)
+    iso_summary["partition"] = partition_label
+    iso_summary["partition_digest"] = partition_digest
+    if spec.domain != "*":
+        domain_excluded = [u["semantic_id"] for u in iso.units if u["domain"] != spec.domain]
+        iso_summary["domain_filtered_out_count"] = len(domain_excluded)
+    else:
+        iso_summary["domain_filtered_out_count"] = 0
+
+    master_languages = sorted({lang for u in units for lang in u["expressions"]})
+    domain_units = [u for u in iso.units if spec.domain == "*" or u["domain"] == spec.domain]
+    by_id_map = {u["semantic_id"]: _validate_unit(u) for u in domain_units}
+    available_languages = sorted({lang for u in domain_units for lang in u["expressions"]})
+
+    directions_out = {}
+    all_quality_rejections = []
+    origin = "ml-master-v1:" + master_digest
+    for direction in spec.directions:
+        require(valid_pair_code(direction), "invalid direction code")
+        src, tgt = direction.split("-", 1)
+        dir_q_rej = []
+        rows_plain, mapping_list, full_rows = [], [], []
+        non_text_checked = 0
+        checked_text_before_quality = 0
+        all_status, elig_status = Counter(), Counter()
+        outside_families = set()
+        missing_lang_units = 0
+
+        if role != "FIT":
+            gap = {"direction": direction, "reason": "PROTECTED_ROLE_ISOLATION_ONLY",
+                   "missing_languages": [], "outside_partition_family_count": 0,
+                   "detail": ("protected roles verify signed isolation credentials only; "
+                              "master body rows are never projected for protected roles")}
+            diag = {"direction": direction, "rows_count": 0, "quality_rejected_count": 0,
+                    "mapping_digest": mapping_digest([]), "rows_digest": digest([]),
+                    "projection_id": None, "available": False, "status": "MISSING",
+                    "gap": gap, "missing_language_unit_count": 0,
+                    "eligible_alignment_status_counts": {}, "all_alignment_status_counts": {}}
+            directions_out[direction] = {"rows": [], "plain_rows": [], "mapping": [], "diag": diag}
+            continue
+
+        for u in domain_units:
+            by_id = by_id_map[u["semantic_id"]]
+            has_src = any(l == src for l in u["expressions"])
+            has_tgt = any(l == tgt for l in u["expressions"])
+            if not (has_src and has_tgt):
+                missing_lang_units += 1
+                continue
+            fit_state_ok = u["state"] == "candidate" and not u["flags"]
+            orig_split_ok = all(s["original_split"] not in _HELD_OUT_ORIGINAL_SPLITS
+                                for s in u["sources"])
+            eligible = fit_state_ok and orig_split_ok
+            matched_edge = False
+            for edge in u["alignments"]:
+                sl, se = by_id[edge["src"]]
+                tl, te = by_id[edge["tgt"]]
+                if (sl, tl) != (src, tgt):
+                    continue
+                matched_edge = True
+                all_status[edge["status"]] += 1
+                if not eligible:
+                    continue
+                elig_status[edge["status"]] += 1
+                if edge["status"] != "checked":
+                    continue
+                if u["kind"] != "text" or se["speakers"] or te["speakers"]:
+                    non_text_checked += 1
+                    continue
+                checked_text_before_quality += 1
+                q = check_pair_quality(se["text"], te["text"], source_language=src,
+                                       target_language=tgt, constraints=u["constraints"],
+                                       allow_loanwords=spec.allow_loanwords)
+                row_id = digest([fns, u["semantic_id"], edge["src"], edge["tgt"],
+                                 se["sha256"], te["sha256"]])
+                if not q["ok"]:
+                    qrec = {"row_id": row_id, "semantic_id": u["semantic_id"],
+                            "family_id": u["family_id"], "direction": direction,
+                            "codes": list(q["codes"]),
+                            "groups": sorted({i["group"] for i in q["issues"]})}
+                    dir_q_rej.append(qrec)
+                    all_quality_rejections.append(qrec)
+                    continue
+                group = digest([fns, u["family_id"]])
+                r_plain = {"id": row_id, "group": group, "role": role, "origin": origin,
+                           "direction": direction, "source": se["text"], "target": te["text"]}
+                m_entry = {
+                    "row_id": row_id, "semantic_id": u["semantic_id"],
+                    "family_id": u["family_id"], "src": edge["src"], "tgt": edge["tgt"],
+                    "kind": u["kind"], "source_speakers": se["speakers"],
+                    "target_speakers": te["speakers"], "src_sha256": se["sha256"],
+                    "tgt_sha256": te["sha256"], "alignment_evidence": edge["evidence"],
+                }
+                rows_plain.append(r_plain)
+                mapping_list.append(m_entry)
+                if project is not None:
+                    full_rows.append({**r_plain, "ancestor_families": [
+                        _ml_row_ancestor(project, namespace, group)]})
+                else:
+                    full_rows.append(dict(r_plain))
+            if not eligible and matched_edge:
+                outside_families.add(u["family_id"])
+
+        # Deterministic canonical row order (by row_id) and deterministic sampling.
+        order_map = {r["id"]: (i, r, m) for i, (r, m) in enumerate(zip(rows_plain, mapping_list))}
+        sorted_ids = sorted(order_map)
+        if spec.sampling["method"] == "all":
+            chosen_ids = sorted_ids
+        elif spec.sampling["method"] == "take":
+            chosen_ids = sorted_ids[:spec.sampling["count"]]
+        else:  # seeded
+            seed = spec.sampling["seed"]
+            ranked = sorted(sorted_ids, key=lambda rid: digest([seed, rid]))
+            chosen_ids = sorted(ranked[:spec.sampling["count"]])
+        full_by_plain_id = {r["id"]: fr for r, fr in zip(rows_plain, full_rows)}
+        rows_plain = [order_map[rid][1] for rid in chosen_ids]
+        mapping_list = [order_map[rid][2] for rid in chosen_ids]
+        full_rows = [full_by_plain_id[rid] for rid in chosen_ids]
+
+        outside_family_count = len(outside_families)
+        gap = None
+        if not rows_plain:
+            if dir_q_rej and checked_text_before_quality == len(dir_q_rej):
+                qreasons = sorted({c for r in dir_q_rej for c in r["codes"]})
+                gap = {"direction": direction, "reason": "QUALITY_CHECK_REJECTED",
+                       "quality_reasons": qreasons, "quality_rejected_count": len(dir_q_rej),
+                       "missing_languages": [], "outside_partition_family_count": outside_family_count,
+                       "detail": ("all %d checked text candidates failed amount/time/negation/loanword "
+                                  "checks: %s" % (len(dir_q_rej), ", ".join(qreasons)))}
+            elif non_text_checked > 0 and checked_text_before_quality == 0:
+                gap = {"direction": direction, "reason": "UNSUPPORTED_DIALOGUE_KIND",
+                       "missing_languages": [], "outside_partition_family_count": outside_family_count,
+                       "detail": ("direction %s has dialogue/speaker checked alignments; text-only "
+                                  "views require kind='text' (role-aware dialogue consumer required)" % direction)}
+            elif sum(elig_status.values()) > 0:
+                st_counts = {s: elig_status[s] for s in sorted(elig_status)}
+                gap = {"direction": direction, "reason": "UNCHECKED_ALIGNMENT",
+                       "status_counts": st_counts, "missing_languages": [],
+                       "outside_partition_family_count": outside_family_count,
+                       "detail": ("direction %s has only non-checked alignment statuses %s in eligible "
+                                  "isolated FIT units; reverse or pivot is never substituted" % (direction, st_counts))}
+            elif sum(all_status.values()) > 0 or outside_family_count > 0:
+                st_counts = {s: all_status[s] for s in sorted(all_status)}
+                gap = {"direction": direction, "reason": "OUTSIDE_FIT_CANDIDATE_PARTITION",
+                       "status_counts": st_counts, "missing_languages": [],
+                       "outside_partition_family_count": outside_family_count,
+                       "detail": ("direction %s alignments exist only on units outside eligible FIT "
+                                  "partition (state/flags/original_split); count=%d" % (direction, st_counts))}
+            else:
+                gap = {"direction": direction, "reason": "MISSING_ALIGNMENT",
+                       "missing_languages": [], "outside_partition_family_count": outside_family_count,
+                       "detail": ("no direct checked alignment %s->%s on isolated FIT units; reverse "
+                                  "edge or pivot through another language is never substituted"
+                                  % (src, tgt))}
+
+        missing_langs = [l for l in (src, tgt) if l not in available_languages]
+        if missing_langs:
+            scope = ("MASTER" if any(l not in master_languages for l in missing_langs)
+                     else "ROLE_PARTITION")
+            gap = {"direction": direction, "reason": "MISSING_LANGUAGE",
+                   "missing_languages": missing_langs, "language_scope": scope,
+                   "outside_partition_family_count": outside_family_count,
+                   "detail": ("direction %s missing required language(s) %s in %s; never fabricate "
+                              "missing language fields" % (direction, ", ".join(missing_langs), scope))}
+
+        md = mapping_digest(mapping_list) if mapping_list else digest([])
+        # mapping_digest requires non-empty row_ids list; use digest([]) for empty above.
+        sem_ids = {m["semantic_id"] for m in mapping_list}
+        fam_ids = {m["family_id"] for m in mapping_list}
+        proj_id = None
+        if full_rows or rows_plain:
+            cproj = CandidateProjection(
+                master_digest, fns, src, tgt,
+                tuple(canonical(r).decode() for r in rows_plain),
+                tuple(canonical(m).decode() for m in mapping_list))
+            proj_id = cproj.manifest["projection_id"]
+        diag = {
+            "direction": direction, "rows_count": len(rows_plain),
+            "semantic_count": len(sem_ids), "family_count": len(fam_ids),
+            "mapping_family_id_count": len(fam_ids),
+            "scenario_group_count": len({r["group"] for r in rows_plain}),
+            "mapping_digest": md, "rows_digest": digest(rows_plain),
+            "projection_id": proj_id, "available": bool(rows_plain and gap is None),
+            "status": "AVAILABLE" if (rows_plain and gap is None) else "MISSING",
+            "text_candidate_supported": bool(rows_plain),
+            "quality_rejected_count": len(dir_q_rej),
+            "quality_rejection_codes": sorted({c for r in dir_q_rej for c in r["codes"]}),
+            "missing_language_unit_count": missing_lang_units,
+            "non_text_checked_count": non_text_checked,
+            "outside_partition_family_count": outside_family_count,
+            "eligible_alignment_status_counts": {s: elig_status[s] for s in sorted(elig_status)},
+            "all_alignment_status_counts": {s: all_status[s] for s in sorted(all_status)},
+            "sampling": spec.sampling, "gap": gap,
+        }
+        directions_out[direction] = {"rows": full_rows, "plain_rows": rows_plain,
+                                     "mapping": mapping_list, "diag": diag}
+
+    by_dir_cov = {d: directions_out[d]["diag"] for d in spec.directions}
+    present = [d for d in spec.directions if by_dir_cov[d]["available"]]
+    missing = [d for d in spec.directions if d not in set(present)]
+    tot_sem = {m["semantic_id"] for d in spec.directions for m in directions_out[d]["mapping"]}
+    tot_fam = {m["family_id"] for d in spec.directions for m in directions_out[d]["mapping"]}
+    tot_grp = {r["group"] for d in spec.directions for r in directions_out[d]["plain_rows"]}
+    cov_body = {
+        "schema": ML_COVERAGE_SCHEMA, "role": role, "family_namespace": fns,
+        "master_digest": master_digest, "partition": partition_label,
+        "partition_digest": partition_digest, "spec_digest": spec.spec_digest,
+        "expected_directions": list(spec.directions), "present_directions": present,
+        "missing_directions": missing, "present_count": len(present),
+        "missing_count": len(missing), "complete": not missing,
+        "by_direction": by_dir_cov,
+        "totals": {"rows": sum(by_dir_cov[d]["rows_count"] for d in spec.directions),
+                   "distinct_semantic_ids": len(tot_sem), "distinct_family_ids": len(tot_fam),
+                   "distinct_scenario_groups": len(tot_grp),
+                   "quality_rejected": len(all_quality_rejections)},
+        "cross_snapshot_history": history_summary,
+        "global_reasons": list(dict.fromkeys(global_reasons)),
+        "data_admission": "UNKNOWN", "training_authorized": False,
+    }
+    coverage = {**cov_body, "coverage_digest": digest(cov_body)}
+    return {
+        "spec_digest": spec.spec_digest, "role": role, "master_digest": master_digest,
+        "partition": partition_label, "partition_digest": partition_digest,
+        "directions": directions_out, "quality_rejections": all_quality_rejections,
+        "isolation_summary": iso_summary, "global_reasons": list(dict.fromkeys(global_reasons)),
+        "coverage": coverage, "family_namespace": fns,
+        "history_summary": history_summary,
+    }
+
+
+def check_multilingual_candidate(rows, mapping, *, units, spec, direction, project, namespace,
+                                 master_digest, role="FIT"):
+    """Re-verify FIT candidate rows + mapping against isolated master units.
+
+    Non-throwing: returns ``(reason_codes, reason_details, expected)`` where
+    ``reason_codes`` is empty iff rows, mapping and quality match the exact clean
+    canonical projection for ``direction`` and ``spec``.
+    """
+    from .processing.multilingual import ProjectionSpec, check_pair_quality, valid_pair_code
+
+    codes, details = [], []
+
+    def add(code, detail):
+        if code not in codes:
+            codes.append(code)
+        details.append({"code": code, "detail": detail, "direction": direction})
+
+    require(valid_pair_code(direction), "invalid direction for candidate check")
+    src, tgt = direction.split("-", 1)
+    if role != "FIT":
+        add("ROLE_NOT_FIT_FOR_TRAINING", "candidate verification role must be FIT")
+        return codes, details, None
+    out = project_multilingual_units(units, spec=spec, role=role, project=project,
+                                     namespace=namespace, master_digest=master_digest)
+    for gc in out["global_reasons"]:
+        add(gc, "cross-snapshot history or master partition conflict detected")
+    exp = out["directions"][direction]
+    exp_rows, exp_map = exp["rows"], exp["mapping"]
+
+    if not isinstance(rows, list) or rows != exp_rows:
+        add("ROW_PROJECTION_MISMATCH",
+            "stored rows differ from canonical clean isolated master projection")
+    if not isinstance(mapping, list):
+        add("MAPPING_INVALID", "mapping must be a list")
+    else:
+        try:
+            plain_rows = [{k: v for k, v in r.items() if k != "ancestor_families"}
+                          for r in rows] if isinstance(rows, list) else []
+            _validate_mapping(plain_rows, mapping, family_namespace=out["family_namespace"],
+                              source_language=src, target_language=tgt)
+            if mapping_digest(mapping) != mapping_digest(exp_map) or mapping != exp_map:
+                add("MAPPING_DIGEST_MISMATCH", "mapping entries differ from verified master projection")
+        except ContractError as exc:
+            add("MAPPING_NOT_BIJECTIVE", "mapping bijection or field check failed: " + str(exc)[:120])
+    if isinstance(rows, list):
+        for r in rows:
+            if not isinstance(r, dict) or not isinstance(r.get("source"), str) or not isinstance(r.get("target"), str):
+                add("ROW_PROJECTION_MISMATCH", "row fields malformed")
+                continue
+            if r.get("direction") != direction or r.get("role") != "FIT":
+                add("ROW_PROJECTION_MISMATCH", "row direction or role binding mismatch")
+            m_entry = next((m for m in mapping if m.get("row_id") == r.get("id")), None) if isinstance(mapping, list) else None
+            if m_entry is not None:
+                exp_anc = _ml_row_ancestor(project, namespace, r.get("group"))
+                if r.get("ancestor_families") != [exp_anc]:
+                    add("ROW_PROJECTION_MISMATCH", "row ancestor family binding mismatch")
+            u_match = next((u for u in units if m_entry and u["semantic_id"] == m_entry.get("semantic_id")), None)
+            q = check_pair_quality(r["source"], r["target"], source_language=src, target_language=tgt,
+                                   constraints=(u_match or {}).get("constraints") or {},
+                                   allow_loanwords=spec.allow_loanwords)
+            for qc in q["codes"]:
+                add(qc, "training re-verification quality check failed: " + qc)
+            if not q["ok"]:
+                add("QUALITY_CHECK_FAILED", "row failed training-entry quality re-verification")
+    return codes, details, exp
+
+
+def project_multilingual_view(registry, project_id, dataset_rev, projection, role, **kwargs):
+    """Module-level convenience for ``registry.project_multilingual_view``.
+
+    Returns ``MultilingualViewResult`` (unpackable as ``(ViewRef, Admission)``).
+    """
+    require(hasattr(registry, "project_multilingual_view"),
+            "typed dataset registry with 03C support required")
+    return registry.project_multilingual_view(project_id, dataset_rev, projection, role, **kwargs)
+
+
+def verify_multilingual_admission(registry, project_id, view_ref, **kwargs):
+    """Module-level delegation to ``registry.verify_view_admission``."""
+    require(hasattr(registry, "verify_view_admission"),
+            "typed dataset registry with 03C support required")
+    return registry.verify_view_admission(project_id, view_ref, **kwargs)
+
+
+def verify_multilingual_training_admission(registry, project_id, view_ref, **kwargs):
+    """Module-level delegation to ``registry.verify_multilingual_training_admission``."""
+    require(hasattr(registry, "verify_multilingual_training_admission"),
+            "typed dataset registry with 03C support required")
+    return registry.verify_multilingual_training_admission(project_id, view_ref, **kwargs)
 
 
 def main(argv=None):

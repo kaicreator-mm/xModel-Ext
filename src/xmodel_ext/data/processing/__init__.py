@@ -300,3 +300,12 @@ from .directional import (  # noqa: E402
     read_directional_parquet, reopen_directional_arrow, reopen_directional_parquet,
     write_directional_arrow, write_directional_parquet,
 )
+
+# R6 03C multilingual view value objects and quality checks (pure; no admission grant).
+from .multilingual import (  # noqa: E402
+    ADMISSION_SCHEMA, DEFAULT_ROLE_SPLITS, PROTECTED_ROLES, QUALITY_POLICY_VERSION,
+    VIEW_KIND, Admission, MultilingualViewResult, ProjectionSpec, ViewRef,
+    canonicalize_currency, check_pair_quality, check_translation_quality,
+    coerce_projection_spec, family_commitment, has_negation, ml_partition_digest,
+    semantic_commitment, text_commitment,
+)
