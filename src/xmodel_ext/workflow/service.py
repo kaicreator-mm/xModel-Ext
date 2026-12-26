@@ -632,7 +632,10 @@ class ApplicationService:
 
     def eval_save_protocol(self,project_id,eval_method,selection_policy=None,**options):
         self.store.project(project_id)
-        return self._evaluation_store().save_protocol(eval_method,selection_policy,**options)
+        from ..evaluation.protocol import eval_method_from_draft,selection_policy_from_draft
+        method=eval_method_from_draft(eval_method,project_id=project_id)
+        policy=selection_policy_from_draft(selection_policy,project_id=project_id) if selection_policy is not None else None
+        return self._evaluation_store().save_protocol(method,policy,**options)
 
     def eval_protocols(self,project_id,cursor=None,limit=50):
         self.store.project(project_id)

@@ -47,9 +47,9 @@ export function EvaluationStudioPanel({project}:{project:string}){
     }catch(e){setError(e instanceof Error?e.message:"协议保存失败")}
     finally{setBusy(false)}
   }
-  const metrics=schema?.eval_method?.metrics??schema?.method?.metrics??schema?.metrics??[];
-  const directions=schema?.eval_method?.directions??schema?.method?.directions??schema?.directions??[];
-  const constraints=schema?.selection_policy?.hard_constraints??schema?.policy?.hard_constraints??schema?.hard_constraints??[];
+  const metrics=schema?.values?.metrics??[];
+  const directions=schema?.values?.directions??[];
+  const constraints=schema?.values?.hard_constraints??[];
   const protocolDigest=schema?.protocol_digest??draft?.protocol_digest;
   return <Card title="评测方式 · 协议与选择策略" extra={protocolDigest?<Tag>{String(protocolDigest).slice(0,16)}</Tag>:null}>
     <Space direction="vertical" className="page-stack">
@@ -63,7 +63,7 @@ export function EvaluationStudioPanel({project}:{project:string}){
       {saved&&<Alert type="success" message={`协议 revision ${saved.revision} 已保存，digest ${saved.digest}；未替换任何模型。`}/>} 
       {schema&&<><Table size="small" rowKey={(row:Dict,index?:number)=>String(index)} pagination={false} dataSource={metrics} columns={[{title:"指标",dataIndex:"name"},{title:"方向",dataIndex:"direction"},{title:"配置",render:(_:unknown,row:Dict)=><pre>{JSON.stringify(row)}</pre>}]}/>
         <Typography.Text>必需方向：{directions.join("、")||"未声明"}</Typography.Text>
-        <details open><summary>硬约束、排序、回退与协议摘要</summary><pre className="result-json">{JSON.stringify({constraints,ranking:schema?.selection_policy?.ranking??schema?.policy?.ranking,fallback:schema?.selection_policy?.fallback??schema?.policy?.fallback,protocolDigest},null,2)}</pre></details>
+        <details open><summary>硬约束、排序、回退与协议摘要</summary><pre className="result-json">{JSON.stringify({constraints,ranking:schema?.values?.ranking,fallback:schema?.values?.fallback,protocolDigest},null,2)}</pre></details>
       </>}
     </Space>
   </Card>;

@@ -33,6 +33,9 @@ class R6EvaluationApiTests(unittest.TestCase):
         reopened = TestClient(create_app(reopened_service, allowed_hosts=("testserver",)))
         self.assertEqual(reopened.get(self.base + "/eval/protocols").json()["items"][0]["digest"], saved.json()["digest"])
         self.assertEqual(self.client.get(self.base + "/eval-form-contract").status_code, 200)
+        other = self.client.post("/api/v1/projects", json={"name": "Other", "domain": "other"}).json()["id"]
+        cross = self.client.post(f"/api/v1/projects/{other}/studio/eval/protocols", json={"eval_method": draft.json(), "selection_policy": draft.json()})
+        self.assertEqual(cross.status_code, 400, cross.text)
 
 
 if __name__ == "__main__":

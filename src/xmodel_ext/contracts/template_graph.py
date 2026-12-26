@@ -2785,6 +2785,10 @@ def _compile_impl(template, *, methods=None, presets=None, protocol=None, protoc
         diags.append(_diag("EXECUTION_AUTHORITY_FORBIDDEN",
                           "execution acquisition_policy/on_error must remain NEVER / stop_affected_dependents",
                           node=None, field="execution"))
+    if ex.get("adoption_policy") != "HUMAN_DECISION_ONLY":
+        diags.append(_diag("EXECUTION_AUTHORITY_FORBIDDEN",
+                          "execution adoption_policy must remain HUMAN_DECISION_ONLY",
+                          node=None, field="execution.adoption_policy"))
     for n_item in t.notes:
         if not isinstance(n_item, str):
             diags.append(_diag("INVALID_FIELD", "notes entries must be strings", node=None, field="notes"))

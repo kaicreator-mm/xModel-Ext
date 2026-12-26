@@ -30,6 +30,11 @@ class R6TemplateApiTests(unittest.TestCase):
         self.assertEqual(invalid.status_code, 200, invalid.text)
         self.assertFalse(invalid.json()["valid"])
         self.assertTrue(any("C50" in str(item) for item in invalid.json()["diagnostics"]))
+        automatic = copy.deepcopy(preview.json()["template"])
+        automatic["execution"]["adoption_policy"] = "AUTO_REPLACE"
+        rejected = self.client.post(self.base + "/validate", json={"template": automatic, "strict": True})
+        self.assertFalse(rejected.json()["valid"])
+        self.assertTrue(any(item["code"] == "EXECUTION_AUTHORITY_FORBIDDEN" for item in rejected.json()["diagnostics"]))
 
 
 if __name__ == "__main__":
