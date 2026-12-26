@@ -19,7 +19,7 @@
 
 ## 独立审查
 
-前三轮独立审查均为 FAIL；第三轮 `bc4d59b` 暴露重复事件回放、启动 backfill 前抢跑、无证据 abort 和自洽篡改审计盲区。第四轮已改为**纯确定性事件投影**：重复事件按内容规范化，Fact body/span/版本不依赖 PENDING 子集；启动先 backfill 再 drain；无状态证据保持 UNKNOWN/PENDING；审计独立重算精确 Fact 与 attempt 集合。Reviewer 第三轮原脚本逐项转绿，同一字节分叉的全量版本与最新行一致，合法重签但漏 attempt 的 Experience 会审计失败。41 项专项和 238 项相关回归通过，待第四轮独立复审。
+前三轮独立审查均为 FAIL；第四轮纯确定性事件投影后，绑定 **`3852c9d09309a5e854006ca939cf2a1e8ba5ff5b` 的最终独立复审：PASS，P0=0、P1=0、P2=0**。重复事件即时/延迟全版本、abort 中间态、合法重签漏 attempt、启动 backfill、full-body digest 与 LeaseHeartbeat 并发均在干净 exact-commit 快照上通过；41 项专项和 238 项相关回归由审查者独立复跑通过。`concern` 无可执行定义，保持 NOT_RUN，不冒称 gate PASS；最终新 HEAD 仍需在总交付审查中确认。
 
 ## 未证明项
 

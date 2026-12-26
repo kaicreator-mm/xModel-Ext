@@ -1,9 +1,9 @@
 # R6 06E · 生成计划与回传集成工程证据
 
 - 任务：06E 生成计划与回传集成（L3：`GenerationPlan+ReturnManifest→DatasetRevision`；内外生成共用执行页；下载提示词、选回传目录、核对字段差异、发起修复、回链详情；外部等待释放显卡/执行槽；错交接 ID、跨项目、过期草案、重启接续负例）。
-- 审查与提交状态：基线提交 `740e640f329fb273100e742988445bbf7c192ab0` 的独立审查 **PASS（P0=0、P1=0、P2=9）**；其上的小范围 Hardening（#1/#3/#4/#6/#8 修复 + #2/#5/#7 记录）见文首 **§0 Hardening 增补**（绑定后续文件 SHA-256，**尚未提交**）；commit / push / PR = **NOT_RUN**（按要求提交前报告、不提交）。
+- 审查与提交状态：基线 `740e640` 独立审查 PASS；Hardening 已提交为 `77b8f4b11db5e378fc472efc500df2c9c8a60022`，原审查者对该 delta 复核 **PASS 维持（P0=0、P1=0）**。默认确认、桥接错误信封、W1/W2/W3 恢复、重复行与数量钳制均关闭；真实 Drive/Gemini 与统一挂载仍为独立后续边界。
 
-## 0. 独立审查绑定与小范围 Hardening 增补（提交前报告 · 未提交）
+## 0. 独立审查绑定与小范围 Hardening 增补（`77b8f4b` 已提交并复核 PASS）
 
 - **独立审查基线**：提交 `740e640f329fb273100e742988445bbf7c192ab0`（`feat(r6): integrate generation return exchange`）上的独立审查结论为 **PASS（P0=0、P1=0、P2=9）**。审查基线版本对应本文件下方原 §1 表中的 13 个源/测试文件 SHA-256 与 `740e640` 内提交内容。
 - **后续 Hardening 主体身份（本轮新增、未提交）**：分支 `task/i106-r6-local`，hardening 验证时仓库 `HEAD=3852c9d09309a5e854006ca939cf2a1e8ba5ff5b`（共享工作区分支上有其他并行提交，**这些未提交 hardening 不在该 HEAD commit 内**；精确主体由下表 13 个文件的 SHA-256 与 git blob SHA-1 绑定）。
