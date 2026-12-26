@@ -44,7 +44,7 @@ def advise_goal(domain,goals,*,inspection,backend,teacher="deepseek-flash",teach
             route={"qwen3":"native_dense_depth","qwen3_moe":"native_expert_prune"}.get(arch)
             if route is None:reason.append("NATIVE_ARCHITECTURE_UNSUPPORTED")
         elif method=="ptq":
-            route="x86_dynamic_int8" if arch=="qwen3" and backend.get("cpu_engine")=="x86" else None
+            route="x86_dynamic_int8" if arch=="qwen3" and backend.get("cpu_engine") in {"x86","onednn"} else None
             if route is None:reason.append("NATIVE_QUANT_BACKEND_UNAVAILABLE")
         elif method=="lora_sft":
             route="native_peft_cpu"
