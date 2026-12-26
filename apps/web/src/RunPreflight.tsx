@@ -567,7 +567,7 @@ export interface RunPreflightState {
   preflightSignature: string | null;
   confirmed: boolean;
   requestKey: string | null;
-  busy: "preview" | "save" | "submit" | null;
+  busy: "preview" | "save" | "confirm" | "submit" | null;
   error: string | null;
   fieldErrors: PreflightFieldError[];
   notice: string | null;
@@ -803,7 +803,7 @@ export function extractServerReasons(errBody: unknown): string[] {
 const STALE_OR_MISMATCH_CODES = new Set([
   "SNAPSHOT_STALE", "PLAN_DIGEST_MISMATCH", "PREFLIGHT_DIGEST_MISMATCH",
   "PREFLIGHT_NOT_READY", "CONFIRMATION_REQUIRED", "ENVIRONMENT_CAPABILITY_HOLD",
-  "OVERRIDES_CHANGED", "CONFIRMATION_EXPIRED", "FIT_ADMISSION_REJECTED", "FIT_ADMISSION_UNVERIFIED",
+  "OVERRIDES_CHANGED", "CONFIRMATION_EXPIRED", "CONFIRMATION_REVOKED", "FIT_ADMISSION_REJECTED", "FIT_ADMISSION_UNVERIFIED",
 ]);
 
 export function reasonsRequireRecompute(reasons: string[]): boolean {
@@ -897,6 +897,9 @@ export type RunPreflightAction =
   | {type: "preview/success"; payload: PlanPreviewPayload; signature: string; requestKey: string; epoch: number}
   | {type: "preview/failure"; message: string; fieldErrors: PreflightFieldError[]; epoch: number}
   | {type: "confirm/set"; confirmed: boolean}
+  | {type: "confirm/start"}
+  | {type: "confirm/success"; confirmation: PlanConfirmationData; epoch: number}
+  | {type: "confirm/failure"; message: string; invalidateConfirmation: boolean; epoch: number}
   | {type: "submit/start"}
   | {type: "submit/success"; runId: string | null; epoch: number}
   | {type: "submit/failure"; message: string; reasons: string[]; invalidateConfirmation: boolean; epoch: number}
@@ -958,7 +961,35 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
         error: action.message, fieldErrors: action.fieldErrors, notice: null,
       };
     case "confirm/set":
-      return {...state, confirmed: action.confirmed && preflightConfirmGate(state).ok};
+      return {
+        ...state,
+        confirmed: action.confirmed && preflightConfirmGate(state).ok,
+        ...(action.confirmed ? {} : {confirmation: null}),
+      };
+    case "confirm/start":
+      return {...state, busy: "confirm", confirmed: false, confirmation: null, error: null};
+    case "confirm/success": {
+      if (action.epoch !== state.epoch) return state;
+      if (!confirmationMatches(state.plan, state.preflight, action.confirmation)) {
+        return {
+          ...state, busy: null, confirmed: false, confirmation: null,
+          error: "服务端确认回执与当前计划/预检摘要不一致，已拒绝",
+        };
+      }
+      return {
+        ...state, busy: null, confirmed: true, confirmation: action.confirmation,
+        error: null, fieldErrors: [],
+        notice: "服务端已签发当前预检的独立确认回执（confirmation_id 已绑定，不授予训练权限）；可提交运行意向。",
+      };
+    }
+    case "confirm/failure":
+      if (action.epoch !== state.epoch) return state;
+      return {
+        ...state, busy: null, confirmed: false, confirmation: null, error: action.message,
+        ...(action.invalidateConfirmation ? {
+          requestKey: null, notice: PREFLIGHT_INVALIDATED_NOTICE,
+        } : {}),
+      };
     case "submit/start":
       return {...state, busy: "submit", error: null};
     case "submit/success":
@@ -996,10 +1027,18 @@ export type RunPreflightClient = {
     projectId: string, input: {bindings: Dict; overrides: Dict; preview_digest?: string},
     opts?: {signal?: AbortSignal},
   ): Promise<Dict>;
+  confirmPlan?(
+    projectId: string, planId: string,
+    input: {
+      plan_digest: string; preflight_digest: string; confirmed: boolean; request_key?: string;
+    },
+    opts?: {signal?: AbortSignal},
+  ): Promise<PlanConfirmationData>;
   submitRun(
     projectId: string, planId: string,
     input: {
       plan_digest: string; preflight_digest: string; confirmed: boolean; request_key: string;
+      confirmation_id?: string;
     },
     opts?: {signal?: AbortSignal},
   ): Promise<{runId: string | null; raw: Dict}>;
@@ -1099,6 +1138,40 @@ export function createRunPreflightClient(
       return body;
     },
 
+    async confirmPlan(projectId, planId, input, opts) {
+      const body = await request(`/projects/${enc(projectId)}/plans/${enc(planId)}/confirm`, {
+        method: "POST",
+        body: JSON.stringify({
+          plan_digest: input.plan_digest, preflight_digest: input.preflight_digest,
+          confirmed: input.confirmed,
+          ...(input.request_key ? {request_key: input.request_key} : {}),
+        }),
+        signal: opts?.signal,
+      });
+      try {
+        if (isObj(body) && body["confirmation_valid"] === false) {
+          throw new RunPreflightParseError("服务端确认回执 confirmation_valid=false，已拒绝");
+        }
+        const rawConf = isObj(body) && isObj(body["confirmation"]) ? body["confirmation"] : body;
+        const conf = parsePlanConfirmation(rawConf);
+        if (conf.project_id !== projectId) {
+          throw new RunPreflightParseError(`拒绝跨项目确认回执（${conf.project_id} != ${projectId}）`);
+        }
+        if (isObj(body) && body["plan_digest"] !== undefined && body["plan_digest"] !== conf.plan_digest) {
+          throw new RunPreflightParseError("确认响应顶层 plan_digest 与回执不一致");
+        }
+        if (isObj(body) && body["preflight_digest"] !== undefined && body["preflight_digest"] !== conf.preflight_digest) {
+          throw new RunPreflightParseError("确认响应顶层 preflight_digest 与回执不一致");
+        }
+        return conf;
+      } catch (err) {
+        if (err instanceof RunPreflightParseError) {
+          throw new RunPreflightHttpError(err.message, 200, {body});
+        }
+        throw err;
+      }
+    },
+
     async submitRun(projectId, planId, input, opts) {
       const body = await request(`/projects/${enc(projectId)}/plans/${enc(planId)}/runs`, {
         method: "POST", body: JSON.stringify(input), signal: opts?.signal,
@@ -1120,6 +1193,7 @@ export function createRunPreflightClient(
 export interface RunPreflightActions {
   preview(opts?: {signal?: AbortSignal}): Promise<boolean>;
   save(opts?: {signal?: AbortSignal}): Promise<boolean>;
+  confirm?(opts?: {signal?: AbortSignal}): Promise<boolean>;
   setConfirmed(confirmed: boolean): void;
   editOverride(key: string, value: unknown): void;
   editTaskType(taskType: PlanTaskType): void;
@@ -1142,6 +1216,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
   let seq = 0;
   let acPreview: AbortController | null = null;
   let acSubmit: AbortController | null = null;
+  let acConfirm: AbortController | null = null;
 
   const makeKey = (): string => requestKeyFactory ? requestKeyFactory() : defaultRequestKey();
 
@@ -1162,6 +1237,65 @@ export function createRunPreflightController(options: CreateRunPreflightControll
       return {message: code ? `${code}: ${err.message}` : err.message, fieldErrors: [], reasons: code ? [code] : []};
     }
     return {message: String(err ?? "未知错误"), fieldErrors: [], reasons: []};
+  }
+
+  async function runConfirm(opts?: {signal?: AbortSignal}): Promise<boolean> {
+    const state = getState();
+    if (disposed) return false;
+    if (typeof client.confirmPlan !== "function") {
+      const ok = preflightConfirmGate(state).ok;
+      dispatch({type: "confirm/set", confirmed: true});
+      return ok;
+    }
+    if (state.busy !== null) return false;
+    const projectId = options.project ?? state.projectId;
+    const gate = preflightConfirmGate(state);
+    if (!gate.ok || !state.plan || !state.preflight) {
+      dispatch({
+        type: "confirm/failure", message: gate.reason ?? "当前预检不可确认",
+        invalidateConfirmation: false, epoch: state.epoch,
+      });
+      return false;
+    }
+    const epoch = state.epoch;
+    acConfirm?.abort();
+    const ac = new AbortController();
+    acConfirm = ac;
+    const unlink = linkExternalSignal(ac, opts?.signal);
+    dispatch({type: "confirm/start"});
+    try {
+      const conf = await client.confirmPlan(projectId, state.plan.plan_id, {
+        plan_digest: state.plan.plan_digest,
+        preflight_digest: state.preflight.preflight_digest,
+        confirmed: true,
+        request_key: makeKey(),
+      }, {signal: ac.signal});
+      if (disposed || ac.signal.aborted || getState().epoch !== epoch) return false;
+      if (!confirmationMatches(state.plan, state.preflight, conf)) {
+        dispatch({
+          type: "confirm/failure", message: "服务端确认回执与当前计划/预检摘要不一致，已拒绝",
+          invalidateConfirmation: true, epoch,
+        });
+        return false;
+      }
+      dispatch({type: "confirm/success", confirmation: conf, epoch});
+      return true;
+    } catch (err) {
+      if (disposed || ac.signal.aborted || getState().epoch !== epoch) return false;
+      const info = errInfo(err);
+      const unpinnedOnly = info.reasons.length > 0 &&
+        info.reasons.every(r => r === "PLAN_NOT_FOUND_IN_STORE" || r === "PREFLIGHT_NOT_FOUND_IN_STORE");
+      const invalidate = !unpinnedOnly && (
+        reasonsRequireRecompute(info.reasons) || info.reasons.some(r => r.includes("CONFIRMATION_"))
+      );
+      dispatch({
+        type: "confirm/failure", message: info.message,
+        invalidateConfirmation: invalidate, epoch,
+      });
+      return false;
+    } finally {
+      unlink();
+    }
   }
 
   return {
@@ -1251,7 +1385,12 @@ export function createRunPreflightController(options: CreateRunPreflightControll
     },
 
     setConfirmed(confirmed) {
-      if (!disposed) dispatch({type: "confirm/set", confirmed});
+      if (disposed) return;
+      if (confirmed && typeof client.confirmPlan === "function") {
+        void runConfirm();
+        return;
+      }
+      dispatch({type: "confirm/set", confirmed});
     },
 
     editOverride(key, value) {
@@ -1283,10 +1422,16 @@ export function createRunPreflightController(options: CreateRunPreflightControll
       return true;
     },
 
+    async confirm(opts) {
+      return runConfirm(opts);
+    },
+
     async submit(opts) {
       const state = getState();
       const gate = runSubmitGate(state);
-      if (!gate.ok || !state.plan || !state.preflight || !state.requestKey) {
+      const serverConfOk = typeof client.confirmPlan !== "function" ||
+        (!!state.confirmation && confirmationMatches(state.plan, state.preflight, state.confirmation));
+      if (!gate.ok || !state.plan || !state.preflight || !state.requestKey || !serverConfOk) {
         dispatch({
           type: "submit/failure", message: gate.reason ?? "提交门禁未通过",
           reasons: ["SUBMIT_GATE_BLOCKED"], invalidateConfirmation: false, epoch: state.epoch,
@@ -1306,6 +1451,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
           preflight_digest: state.preflight.preflight_digest,
           confirmed: true,
           request_key: state.requestKey,
+          ...(state.confirmation?.confirmation_id ? {confirmation_id: state.confirmation.confirmation_id} : {}),
         };
         const res = await client.submitRun(projectId, state.plan.plan_id, input, {signal: ac.signal});
         if (disposed || ac.signal.aborted || getState().epoch !== epoch) return false;
@@ -1330,8 +1476,10 @@ export function createRunPreflightController(options: CreateRunPreflightControll
       disposed = true;
       acPreview?.abort();
       acSubmit?.abort();
+      acConfirm?.abort();
       acPreview = null;
       acSubmit = null;
+      acConfirm = null;
     },
   };
 }
@@ -1657,6 +1805,9 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
           >
             我已核对当前实际参数与实例化图，显式确认当前预检（仅表达执行意愿，不授予训练权限）
           </Checkbox>
+          {state.busy === "confirm" && (
+            <Typography.Text type="secondary" data-testid="server-confirm-loading">正在向服务端请求独立确认回执…</Typography.Text>
+          )}
           <Space wrap>
             <Button
               type="primary" danger
@@ -1673,7 +1824,7 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
             <Typography.Text type="secondary" data-testid="submit-gate-reason">{submitGate.reason}</Typography.Text>
           )}
           {state.confirmation && confirmationMatches(state.plan, state.preflight, state.confirmation) && (
-            <Tag color="blue" data-testid="server-confirmation-tag">
+            <Tag color="blue" data-testid="server-confirmation-tag" style={{whiteSpace:"normal",height:"auto",overflowWrap:"anywhere"}}>
               服务端确认记录：{state.confirmation.confirmation_id.slice(0, 12)}…（仍须提交时复核准入与租约）
             </Tag>
           )}

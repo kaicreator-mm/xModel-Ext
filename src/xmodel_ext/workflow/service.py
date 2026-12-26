@@ -1880,11 +1880,10 @@ class ApplicationService:
             overrides=overrides,request_key=request_key)
 
     def plan_compiler_run_submit(self,project_id,plan_id,*,plan_digest,preflight_digest,
-                                 confirmed=False,request_key,confirmation_id=None,
-                                 confirmation_digest=None):
+                                 confirmed=False,request_key,confirmation_id):
         return _05c_plan_run_submit(self,project_id,plan_id,plan_digest=plan_digest,
             preflight_digest=preflight_digest,confirmed=confirmed,request_key=request_key,
-            confirmation_id=confirmation_id,confirmation_digest=confirmation_digest)
+            confirmation_id=confirmation_id)
 
     def plan_compiler_list(self,project_id,*,limit=50,cursor=None):
         return _05c_plan_list(self,project_id,limit=limit,cursor=cursor)
@@ -1995,60 +1994,87 @@ def _05c_check_mapping(value,label):
 
 
 def _05c_prior_plan(service,store,project_id,bindings,prior_plan_digest=None):
+    """Load prior plan ONLY from explicit same-project digest or explicit same plan_id lineage.
+
+    Never guesses a project-wide latest plan row (different templates/lineages must not
+    share revision lineage). With neither hint returns None; revision CAS for explicit
+    plan_id is enforced by PlanAuthorityStore uniqueness on (project_id, plan_id, revision).
+    """
+    explicit_id=bindings.get("plan_id") if isinstance(bindings,dict) else None
+    explicit_id=explicit_id if isinstance(explicit_id,str) and explicit_id.strip() else None
     if prior_plan_digest is not None:
         if not _is_hex64(prior_plan_digest):
             raise ValueError("prior_plan_digest must be 64-hex")
         try:
-            return store.get_plan(project_id,prior_plan_digest)
+            prior=store.get_plan(project_id,prior_plan_digest)
         except KeyError:
-            raise PlanCompilerGateError(404,"prior_plan_digest 不在本项目计划存储中",
+            raise PlanCompilerGateError(404,"prior_plan_digest 不在本项目已固定计划存储中",
                                         ["PLAN_NOT_FOUND_IN_STORE"])
-    explicit_id=bindings.get("plan_id") if isinstance(bindings,dict) else None
-    try:
-        with store._db() as db:
-            if isinstance(explicit_id,str) and explicit_id.strip():
+        if explicit_id is not None and prior.get("plan_id")!=explicit_id:
+            raise ValueError("prior_plan_digest plan_id differs from explicit bindings.plan_id")
+        return prior
+    if explicit_id is not None:
+        try:
+            with store._db() as db:
                 row=db.execute(
                     "SELECT plan_digest FROM plan_records WHERE project_id=? AND plan_id=? "
                     "ORDER BY revision DESC, rowid DESC LIMIT 1",
                     (project_id,explicit_id)).fetchone()
-            else:
-                row=db.execute(
-                    "SELECT plan_digest FROM plan_records WHERE project_id=? "
-                    "ORDER BY rowid DESC LIMIT 1",(project_id,)).fetchone()
-        return store.get_plan(project_id,row["plan_digest"]) if row is not None else None
-    except Exception:
-        return None
+            return store.get_plan(project_id,row["plan_digest"]) if row is not None else None
+        except KeyError:
+            return None
+    return None
 
 
-def _05c_compile_for_project(service,project_id,bindings,overrides,*,prior_plan_digest=None):
+def _05c_pure_compile(service,project_id,bindings,overrides,*,prior_plan_digest=None):
+    """Stateless compile_plan preview: NEVER writes plan_records/preflight_records."""
+    from .plan_compiler import compile_plan
     _05c_check_mapping(bindings,"bindings")
     _05c_check_mapping(overrides,"overrides")
     store=_05c_authority_store(service)
     prior_plan=_05c_prior_plan(service,store,project_id,bindings or {},prior_plan_digest)
-    return _05c_compiler(service).preview(
-        dict(bindings or {}),dict(overrides or {}),project_id=project_id,prior_plan=prior_plan)
+    pc=_05c_compiler(service)
+    return compile_plan(
+        project_id,dict(bindings or {}),dict(overrides or {}),
+        now=_05c_clock_now(service),prior_plan=prior_plan,
+        catalog=pc.catalog,loaders=pc.loaders,
+        fit_admission_verifier=pc.fit_admission_verifier,credential=pc.credential)
 
 
 def _05c_plan_preview(service,project_id,bindings,overrides,*,prior_plan_digest=None):
     service.store.project(project_id)
-    comp=_05c_compile_for_project(service,project_id,bindings,overrides,
-                                  prior_plan_digest=prior_plan_digest)
+    comp=_05c_pure_compile(service,project_id,bindings,overrides,
+                           prior_plan_digest=prior_plan_digest)
     return comp.to_dict()
 
 
 def _05c_plan_save(service,project_id,bindings,overrides,*,preview_digest=None):
     from ..contracts.recipe import FieldError
+    from .state import StateConflict
     service.store.project(project_id)
-    if preview_digest is not None and not _is_hex64(preview_digest):
+    if not _is_hex64(preview_digest):
         raise FieldError("preview_digest","preview_digest must be 64-hex",None,code="INVALID_PLAN_DIGEST")
-    comp=_05c_compile_for_project(service,project_id,bindings,overrides)
-    if preview_digest is not None and preview_digest!=comp.plan.digest:
+    comp=_05c_pure_compile(service,project_id,bindings,overrides)
+    if preview_digest!=comp.plan.digest:
         raise PlanCompilerGateError(
             409,"preview_digest 与当前 bindings/overrides 重算的 plan_digest 不一致（改种子/绑定/快照后须重新预检）",
             ["PLAN_DIGEST_MISMATCH"],
             field_errors=[{"field":"preview_digest",
                            "reason":"preview_digest does not match current plan_digest",
                            "code":"PLAN_DIGEST_MISMATCH"}])
+    store=_05c_authority_store(service)
+    evidence={"fit_admission":{
+        k:{"admitted":v.get("admitted"),"receipt_digest":v.get("receipt_digest")}
+        for k,v in comp.preflight.fit_admission.items() if isinstance(v,dict)
+    }}
+    try:
+        store.save_plan(project_id,comp.plan.to_storage_dict(),plan_digest=comp.plan.digest,
+                        expected_plan_digest=None)
+        store.save_preflight(project_id,comp.preflight.to_storage_dict(),
+            preflight_digest=comp.preflight.preflight_digest,plan_digest=comp.preflight.plan_digest,
+            state=comp.preflight.state,blockers=list(comp.preflight.blockers),verifier_evidence=evidence)
+    except StateConflict as exc:
+        raise PlanCompilerGateError(409,str(exc),["PLAN_REVISION_CONFLICT"]) from exc
     out=comp.to_dict()
     out["pinned_revision"]=True
     return out
@@ -2079,25 +2105,39 @@ def _05c_field_error_reasons(exc):
     return list(dict.fromkeys(reasons))
 
 
-def _05c_plan_confirm(service,project_id,plan_id,*,plan_digest,preflight_digest,
-                      confirmed=False,overrides=None,request_key=None):
-    from ..contracts.recipe import FieldError
-    service.store.project(project_id)
-    if not _is_hex64(plan_digest) or not _is_hex64(preflight_digest):
-        raise FieldError("plan_digest","plan_digest and preflight_digest must be 64-hex",
-                         None,code="INVALID_PLAN_DIGEST")
-    store=_05c_authority_store(service)
+def _05c_load_stored_plan_preflight(store,project_id,plan_id,plan_digest,preflight_digest):
     try:
         stored_plan=store.get_plan(project_id,plan_digest)
     except KeyError:
-        raise PlanCompilerGateError(404,"plan_digest 不在本项目服务端计划存储中（跨项目或未预检）",
-                                    ["PLAN_NOT_FOUND_IN_STORE"])
+        raise PlanCompilerGateError(404,
+            "plan_digest 不在本项目已固定计划存储中（预览未固定不可确认/运行，请先 POST /plans 固定）",
+            ["PLAN_NOT_FOUND_IN_STORE"])
     except Exception as exc:
         raise PlanCompilerGateError(409,"服务端计划记录完整性校验失败",
                                     ["PLAN_STORE_INTEGRITY_OR_MISMATCH"]) from exc
     if stored_plan.get("plan_id")!=plan_id:
         raise PlanCompilerGateError(409,"路径 plan_id 与服务端 plan_digest 对应的计划不一致",
                                     ["PLAN_ID_MISMATCH","PLAN_DIGEST_MISMATCH"])
+    try:
+        store.get_preflight(project_id,preflight_digest,expected_plan_digest=plan_digest)
+    except KeyError:
+        raise PlanCompilerGateError(404,"preflight_digest 不在本项目已固定预检存储中",
+                                    ["PREFLIGHT_NOT_FOUND_IN_STORE"])
+    except Exception as exc:
+        raise PlanCompilerGateError(409,"preflight_digest 与 plan_digest 不匹配或记录损坏",
+                                    ["PREFLIGHT_DIGEST_MISMATCH"]) from exc
+
+
+def _05c_plan_confirm(service,project_id,plan_id,*,plan_digest,preflight_digest,
+                      confirmed=False,overrides=None,request_key=None):
+    from ..contracts.recipe import FieldError
+    from .state import StateConflict
+    service.store.project(project_id)
+    if not _is_hex64(plan_digest) or not _is_hex64(preflight_digest):
+        raise FieldError("plan_digest","plan_digest and preflight_digest must be 64-hex",
+                         None,code="INVALID_PLAN_DIGEST")
+    store=_05c_authority_store(service)
+    _05c_load_stored_plan_preflight(store,project_id,plan_id,plan_digest,preflight_digest)
     if confirmed is not True:
         raise FieldError("confirmed","explicit confirmed=True is required to confirm a plan",
                          None,code="CONFIRMATION_REQUIRED")
@@ -2116,11 +2156,39 @@ def _05c_plan_confirm(service,project_id,plan_id,*,plan_digest,preflight_digest,
             raise PlanCompilerGateError(409,str(exc),_05c_field_error_reasons(exc),
                                         field_errors=exc.field_errors) from exc
         raise
+
+    # PlanAuthorityStore.issue_confirmation request_key replay does not filter revoked/expired
+    # prior receipts, so ALWAYS read back via get_confirmation(now) and never hardcode validity.
+    cid=receipt.get("confirmation_id") if isinstance(receipt,dict) else None
+    current_now=_05c_clock_now(service)
+    current_conf=None
+    if isinstance(cid,str) and cid:
+        try:
+            current_conf=store.get_confirmation(
+                project_id,confirmation_id=cid,plan_digest=plan_digest,
+                preflight_digest=preflight_digest,expected_plan_digest=plan_digest,
+                expected_preflight_digest=preflight_digest,now=current_now)
+        except Exception:
+            current_conf=None
+    if (current_conf is None or current_conf.get("revoked") is True
+            or current_conf.get("confirmed") is not True
+            or current_conf.get("project_id")!=project_id
+            or current_conf.get("plan_digest")!=plan_digest
+            or current_conf.get("preflight_digest")!=preflight_digest
+            or not isinstance(current_conf.get("expires_at"),(int,float))
+            or float(current_conf["expires_at"])<=current_now):
+        raise StateConflict("confirmation 已撤销或已过期；失效 request_key 重放拒绝（请使用新 request_key 重新确认）")
+    conf_valid=bool(
+        current_conf["confirmation_id"]==cid and current_conf["project_id"]==project_id
+        and current_conf["plan_digest"]==plan_digest
+        and current_conf["preflight_digest"]==preflight_digest
+        and current_conf.get("confirmed") is True and current_conf.get("revoked") is False
+        and float(current_conf["expires_at"])>current_now)
     return {
-        "project_id":project_id,"plan_id":receipt.get("plan_id"),"plan_digest":plan_digest,
-        "preflight_digest":preflight_digest,"confirmed":True,"confirmation_id":receipt["confirmation_id"],
-        "confirmation":dict(receipt),"confirmation_valid":True,"actor":receipt.get("actor"),
-        "issued_at":receipt.get("issued_at"),"expires_at":receipt.get("expires_at"),
+        "project_id":project_id,"plan_id":current_conf.get("plan_id"),"plan_digest":plan_digest,
+        "preflight_digest":preflight_digest,"confirmed":True,"confirmation_id":current_conf["confirmation_id"],
+        "confirmation":dict(current_conf),"confirmation_valid":conf_valid,"actor":current_conf.get("actor"),
+        "issued_at":current_conf.get("issued_at"),"expires_at":current_conf.get("expires_at"),
         "runnable":False,"training_authorized":False,"autostart":False,
         "cuda_context_resident":False,"gpu_allocated":False,
     }
@@ -2133,8 +2201,27 @@ def _05c_run_intent_view(row,replayed):
     return body
 
 
+def _05c_current_valid_confirmation(store,service,project_id,plan_digest,preflight_digest,confirmation_id):
+    current_now=_05c_clock_now(service)
+    try:
+        conf_row=store.get_confirmation(
+            project_id,confirmation_id=confirmation_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,expected_plan_digest=plan_digest,
+            expected_preflight_digest=preflight_digest,now=current_now)
+    except Exception:
+        conf_row=None
+    if (conf_row is None or conf_row.get("revoked") is not False
+            or conf_row.get("confirmed") is not True
+            or conf_row.get("confirmation_id")!=confirmation_id
+            or not isinstance(conf_row.get("expires_at"),(int,float))
+            or float(conf_row["expires_at"])<=current_now):
+        raise PlanCompilerGateError(409,"confirmation_id 当前无效（不存在、跨项目、已撤销、已过期或摘要/计划不匹配）",
+                                    ["CONFIRMATION_REQUIRED"])
+    return conf_row
+
+
 def _05c_plan_run_submit(service,project_id,plan_id,*,plan_digest,preflight_digest,
-                         confirmed=False,request_key,confirmation_id=None,confirmation_digest=None):
+                         confirmed=False,request_key,confirmation_id):
     import sqlite3
     from .state import StateConflict
     from ..contracts import canonical,digest
@@ -2145,89 +2232,79 @@ def _05c_plan_run_submit(service,project_id,plan_id,*,plan_digest,preflight_dige
     if not _is_hex64(plan_digest) or not _is_hex64(preflight_digest):
         raise PlanCompilerGateError(400,"plan_digest/preflight_digest 必须为 64 位十六进制摘要",
                                     ["INVALID_PLAN_DIGEST"])
+    if not isinstance(confirmation_id,str) or not confirmation_id.strip() \
+            or confirmation_id!=confirmation_id.strip() or len(confirmation_id)>128:
+        raise PlanCompilerGateError(400,"必须提供有效的显式 confirmation_id（/runs 不自行签发确认）",
+                                    ["CONFIRMATION_REQUIRED"])
+    if confirmed is not True:
+        raise PlanCompilerGateError(409,"计划运行提交必须显式 confirmed=True（确认仅表达意愿，不授予训练权限）",
+                                    ["CONFIRMATION_REQUIRED"])
     request_digest=digest({"scope":"r6-05c-plan-run-intent","project_id":project_id,
         "plan_id":plan_id,"plan_digest":plan_digest,"preflight_digest":preflight_digest,
         "confirmed":confirmed,"confirmation_id":confirmation_id})
-    with _05c_run_intent_db(service,write=True) as db:
+    store=_05c_authority_store(service)
+
+    # Idempotent replay returns existing HOLD intent ONLY while its confirmation is still
+    # currently valid; revoked/expired confirmation refuses replay (fail-closed like /confirm).
+    with _05c_run_intent_db(service) as db:
         prior=db.execute("SELECT * FROM plan_run_intents WHERE project_id=? AND request_key=?",
                          (project_id,request_key)).fetchone()
-        if prior is not None:
-            if prior["request_digest"]!=request_digest:
+    if prior is not None:
+        if prior["request_digest"]!=request_digest:
+            raise PlanCompilerGateError(409,"request_key 已绑定到另一计划运行请求（异内容冲突）",
+                                        ["IDEMPOTENCY_KEY_CONFLICT"])
+        _05c_current_valid_confirmation(store,service,project_id,plan_digest,preflight_digest,confirmation_id)
+        return _05c_run_intent_view(prior,replayed=True)
+
+    _05c_load_stored_plan_preflight(store,project_id,plan_id,plan_digest,preflight_digest)
+    _05c_current_valid_confirmation(store,service,project_id,plan_digest,preflight_digest,confirmation_id)
+
+    compiler=_05c_compiler(service)
+    vs=compiler.verify_run_submission(project_id=project_id,plan_digest=plan_digest,
+        preflight_digest=preflight_digest,confirmed=True,confirmation_id=confirmation_id)
+    if not vs.get("ok") or not vs.get("accepted_for_dispatch") \
+            or (vs.get("confirmation") or {}).get("confirmation_id")!=confirmation_id:
+        reasons=list(vs.get("reasons") or ["PREFLIGHT_NOT_READY"])
+        if not reasons:
+            reasons=["CONFIRMATION_REQUIRED"]
+        raise PlanCompilerGateError(409,"计划运行服务端准入复核未通过（须重新预检并显式确认）",
+                                    reasons)
+
+    now=_05c_clock_now(service)
+    run_id=digest({"r6-05c-plan-run-intent-id":True,"project_id":project_id,
+                   "request_key":request_key})[:32]
+    record={
+        "scope":"R6_05C_PLAN_RUN_INTENT","project_id":project_id,"run_id":run_id,"id":run_id,
+        "plan_id":plan_id,"plan_digest":plan_digest,"preflight_digest":preflight_digest,
+        "confirmation_id":confirmation_id,"request_key":request_key,"state":"HOLD","status":"HOLD",
+        "preflight_gate_passed":True,"dispatch_state":"HOLD","execution_started":False,
+        "auto_executed":False,"autostart":False,"runnable":False,"training_authorized":False,
+        "run_authorized":False,"execution_authorized":False,"candidate_only":True,
+        "cuda_allocated":False,"cuda_context_resident":False,
+        "hold_reasons":["05C 仅登记通过实时预检/FIT/环境复核的运行意向；未启动执行引擎、未分配 CUDA/GPU。执行前须由 06A/训练准入与设备租约重新核验。"],
+        "created_at":now,
+    }
+    body_json=canonical(record).decode("utf-8")
+    with _05c_run_intent_db(service,write=True) as db:
+        # Atomic double-check under BEGIN IMMEDIATE handles concurrent requests with same key.
+        concurrent=db.execute("SELECT * FROM plan_run_intents WHERE project_id=? AND request_key=?",
+                              (project_id,request_key)).fetchone()
+        if concurrent is not None:
+            if concurrent["request_digest"]!=request_digest:
                 raise PlanCompilerGateError(409,"request_key 已绑定到另一计划运行请求（异内容冲突）",
                                             ["IDEMPOTENCY_KEY_CONFLICT"])
-            return _05c_run_intent_view(prior,replayed=True)
-
-        if confirmed is not True:
-            raise PlanCompilerGateError(409,"计划运行提交必须显式 confirmed=True（确认仅表达意愿，不授予训练权限）",
-                                        ["CONFIRMATION_REQUIRED"])
-        store=_05c_authority_store(service)
-        try:
-            stored_plan=store.get_plan(project_id,plan_digest)
-        except KeyError:
-            raise PlanCompilerGateError(404,"plan_digest 不在本项目服务端计划存储中（跨项目或未预检）",
-                                        ["PLAN_NOT_FOUND_IN_STORE"])
-        except Exception as exc:
-            raise PlanCompilerGateError(409,"服务端计划记录完整性校验失败",
-                                        ["PLAN_STORE_INTEGRITY_OR_MISMATCH"]) from exc
-        if stored_plan.get("plan_id")!=plan_id:
-            raise PlanCompilerGateError(409,"路径 plan_id 与服务端 plan_digest 对应的计划不一致",
-                                        ["PLAN_ID_MISMATCH","PLAN_DIGEST_MISMATCH"])
-        try:
-            store.get_preflight(project_id,preflight_digest,expected_plan_digest=plan_digest)
-        except KeyError:
-            raise PlanCompilerGateError(404,"preflight_digest 不在本项目服务端存储中",
-                                        ["PREFLIGHT_NOT_FOUND_IN_STORE"])
-        except Exception as exc:
-            raise PlanCompilerGateError(409,"preflight_digest 与 plan_digest 不匹配或记录损坏",
-                                        ["PREFLIGHT_DIGEST_MISMATCH"]) from exc
-
-        from ..contracts.recipe import FieldError
-        compiler=_05c_compiler(service)
-        confirm_key="rc-"+digest({"run_confirm":project_id,"request_key":request_key})[:40]
-        try:
-            receipt=compiler.confirm(project_id=project_id,plan_digest=plan_digest,
-                preflight_digest=preflight_digest,confirmed=True,actor=_PLAN_CONFIRM_SERVER_ACTOR,
-                request_key=confirm_key)
-        except FieldError as exc:
-            raise PlanCompilerGateError(409,str(exc),_05c_field_error_reasons(exc),
-                                        field_errors=exc.field_errors) from exc
-        except KeyError as exc:
-            raise PlanCompilerGateError(404,"确认所需的服务端计划/预检记录不存在",
-                                        ["PREFLIGHT_NOT_FOUND_IN_STORE"]) from exc
-
-        vs=compiler.verify_run_submission(project_id=project_id,plan_digest=plan_digest,
-            preflight_digest=preflight_digest,confirmed=True,
-            confirmation_id=confirmation_id or receipt["confirmation_id"])
-        if not vs.get("ok") or not vs.get("accepted_for_dispatch"):
-            reasons=list(vs.get("reasons") or ["PREFLIGHT_NOT_READY"])
-            raise PlanCompilerGateError(409,"计划运行服务端准入复核未通过（须重新预检并显式确认）",
-                                        reasons)
-
-        now=_05c_clock_now(service)
-        run_id=digest({"r6-05c-plan-run-intent-id":True,"project_id":project_id,
-                       "request_key":request_key})[:32]
-        conf_id=(vs.get("confirmation") or {}).get("confirmation_id") or receipt["confirmation_id"]
-        record={
-            "scope":"R6_05C_PLAN_RUN_INTENT","project_id":project_id,"run_id":run_id,"id":run_id,
-            "plan_id":plan_id,"plan_digest":plan_digest,"preflight_digest":preflight_digest,
-            "confirmation_id":conf_id,"request_key":request_key,"state":"HOLD","status":"HOLD",
-            "preflight_gate_passed":True,"dispatch_state":"HOLD","execution_started":False,
-            "auto_executed":False,"autostart":False,"runnable":False,"training_authorized":False,
-            "run_authorized":False,"execution_authorized":False,"candidate_only":True,
-            "cuda_allocated":False,"cuda_context_resident":False,
-            "hold_reasons":["05C 仅登记通过实时预检/FIT/环境复核的运行意向；未启动执行引擎、未分配 CUDA/GPU。执行前须由 06A/训练准入与设备租约重新核验。"],
-            "created_at":now,
-        }
-        body_json=canonical(record).decode("utf-8")
+            _05c_current_valid_confirmation(store,service,project_id,plan_digest,
+                                            preflight_digest,confirmation_id)
+            return _05c_run_intent_view(concurrent,replayed=True)
         try:
             db.execute("INSERT INTO plan_run_intents(project_id,request_key,request_digest,run_id,"
                        "plan_id,plan_digest,preflight_digest,confirmation_id,state,body_json,created_at) "
                        "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                        (project_id,request_key,request_digest,run_id,plan_id,plan_digest,
-                        preflight_digest,conf_id,"HOLD",body_json,now))
+                        preflight_digest,confirmation_id,"HOLD",body_json,now))
         except sqlite3.IntegrityError as exc:
             raise StateConflict("plan run intent persistence conflict") from exc
-        return _05c_run_intent_view({"body_json":body_json},replayed=False)
+    return _05c_run_intent_view({"body_json":body_json},replayed=False)
 
 
 def _05c_plan_list(service,project_id,*,limit=50,cursor=None):

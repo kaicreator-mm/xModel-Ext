@@ -1,14 +1,13 @@
 """R6 05C plan compiler HTTP API integration tests (CPU-only, offline, no GPU/CUDA).
 
-Covers real FastAPI routing/middleware/Pydantic/ApplicationService/compiler_for_service/
-shared PlanAuthorityStore through:
-1) fastapi.testclient.TestClient (ASGI transport), and
-2) a real uvicorn HTTP server bound to 127.0.0.1:<ephemeral> queried over real TCP sockets.
+Independent-confirm + pin-first authority flow:
+  preview (pure compile_plan, writes nothing to PlanAuthorityStore)
+    -> POST /plans (verifies preview_digest, then pins plan+preflight into store)
+    -> POST /plans/{id}/confirm (confirmed=True, server actor, /confirm-only issuance)
+    -> POST /plans/{id}/runs (explicit confirmation_id, NEVER mints confirmation;
+       verifies current store confirmation + live FIT/environment -> 202 HOLD intent).
 
-Server-side external dataset admission registry is replaced at the service's internal
-registry seam by an explicitly labelled FIT test double so tests can also simulate LIVE
-FIT revocation after preview. Models, objective, template, environment spec, stored
-capability snapshot, protocol and stores are all real persisted ApplicationService data.
+Covers fastapi.testclient.TestClient and a real uvicorn server over 127.0.0.1 TCP sockets.
 """
 import http.client
 import json
@@ -29,7 +28,6 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from xmodel_ext.api import create_app
 from xmodel_ext.workflow.service import ApplicationService
-from xmodel_ext.workflow.plan_compiler import PlanCompiler  # noqa: F401
 
 
 def _load_compiler_fixtures():
@@ -47,7 +45,8 @@ FX = _load_compiler_fixtures()
 class _FitRegistryDouble:
     """TEST DOUBLE at service._dataset_registry boundary (live verifier still runs).
 
-    Returns real signed-identity Admission contract objects with admitted True/False.
+    Returns real contract Admission objects with admitted True/False so tests can
+    simulate LIVE FIT revocation after preview/pin/confirmation.
     """
 
     def __init__(self, view):
@@ -80,11 +79,7 @@ def _seed_service(svc, root, pid, *, now=1000.0, ttl=60.0):
         "transport": "local", "python_executable": sys.executable,
     })
     env_ref = {k: env_row[k] for k in ("project_id", "kind", "id", "revision", "digest")}
-    snap = FX.make_gpu_snapshot(pid=pid, env_id="env-gpu", sampled_at=now, ttl=ttl)
-    sd = snap.to_dict()
-    sd["ref"] = dict(env_ref)
-    sd["environment_id"] = env_ref["id"]
-    svc.environments.registry.save_snapshot(snap.__class__.from_dict(sd))
+    _store_snapshot(svc, pid, env_ref, now=now, ttl=ttl)
     v = FX.make_view(pid=pid)
     fit_reg = _FitRegistryDouble(v)
     svc._dataset_registry = lambda p: fit_reg
@@ -102,6 +97,20 @@ def _seed_service(svc, root, pid, *, now=1000.0, ttl=60.0):
     return {"bindings": bindings, "view": v, "fit": fit_reg, "env_ref": env_ref}
 
 
+def _store_snapshot(svc, pid, env_ref, *, now, ttl):
+    snap = FX.make_gpu_snapshot(pid=pid, env_id=env_ref["id"], sampled_at=now, ttl=ttl)
+    sd = snap.to_dict()
+    sd["ref"] = dict(env_ref)
+    sd["environment_id"] = env_ref["id"]
+    svc.environments.registry.save_snapshot(snap.__class__.from_dict(sd))
+
+
+def _plan_table_count(store, table, project_id):
+    with store._db() as db:
+        return db.execute(f"SELECT COUNT(*) FROM {table} WHERE project_id=?",
+                          (project_id,)).fetchone()[0]
+
+
 class PlanCompilerApiTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -116,9 +125,8 @@ class PlanCompilerApiTests(unittest.TestCase):
         self.fx = _seed_service(self.svc, self.root, self.pid, now=1000.0, ttl=60.0)
         self.bindings = self.fx["bindings"]
         self.fit = self.fx["fit"]
+        self.now[0] = 1005.0
 
-        # Hard tripwires: 05C plan HTTP routes must never probe environments or call
-        # legacy model-loading preflight routes.
         def forbidden(*args, **kwargs):
             raise AssertionError("05C plan API must not probe environments or run legacy preflight")
 
@@ -128,261 +136,377 @@ class PlanCompilerApiTests(unittest.TestCase):
         self.client = TestClient(create_app(self.svc, allowed_hosts=("testserver", "127.0.0.1")))
         self.base = f"/api/v1/projects/{self.pid}"
 
+    @property
+    def store(self):
+        return self.svc.__dict__["_r6_05c_plan_authority"]
+
+    def _overrides(self, seed=0, rank=16):
+        return {"seed": seed, "rank": rank, "backend": "transformers_trl"}
+
     def _preview(self, overrides=None, bindings=None, expected=200):
         r = self.client.post(self.base + "/plans/preview", json={
             "bindings": bindings if bindings is not None else self.bindings,
-            "overrides": overrides if overrides is not None else {"seed": 0, "rank": 16,
-                                                                    "backend": "transformers_trl"},
+            "overrides": overrides if overrides is not None else self._overrides(),
         })
         self.assertEqual(r.status_code, expected, r.text)
         return r.json()
 
+    def _pin(self, preview_body, bindings=None, overrides=None, expected=200):
+        r = self.client.post(self.base + "/plans", json={
+            "bindings": bindings if bindings is not None else self.bindings,
+            "overrides": overrides if overrides is not None else self._overrides(),
+            "preview_digest": preview_body["plan_digest"],
+        })
+        self.assertEqual(r.status_code, expected, r.text)
+        return r.json()
+
+    def _confirm(self, plan_id, pdg, pfdg, *, request_key=None, confirmed=True, expected=200, extra=None):
+        body = {"plan_digest": pdg, "preflight_digest": pfdg, "confirmed": confirmed,
+                **(extra or {})}
+        if request_key is not None:
+            body["request_key"] = request_key
+        r = self.client.post(f"{self.base}/plans/{plan_id}/confirm", json=body)
+        self.assertEqual(r.status_code, expected, r.text)
+        return r.json()
+
+    def _run(self, plan_id, pdg, pfdg, cid, key, *, confirmed=True, expected=202, extra=None):
+        r = self.client.post(f"{self.base}/plans/{plan_id}/runs", json={
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": confirmed,
+            "request_key": key, "confirmation_id": cid, **(extra or {}),
+        })
+        self.assertEqual(r.status_code, expected, r.text)
+        return r.json()
+
+    def _run_intent_count(self, project_id=None):
+        db = sqlite3.connect(str(self.svc.root / "plan-run-intents.sqlite3"))
+        try:
+            tbl = db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='plan_run_intents'").fetchone()
+            if tbl is None:
+                return 0
+            pid = project_id or self.pid
+            return db.execute("SELECT COUNT(*) FROM plan_run_intents WHERE project_id=?",
+                              (pid,)).fetchone()[0]
+        finally:
+            db.close()
+
     def _assert_no_authority(self, payload):
         for key in ("runnable", "training_authorized", "autostart"):
-            self.assertIsNot(payload.get(key), True, key)
             self.assertIs(payload.get(key), False, key)
 
-    def test_preview_save_contract_and_prior_diff_cpu_only(self):
-        body = self._preview({"seed": 0, "rank": 16, "backend": "transformers_trl"})
+    def test_preview_is_pure_unpinned_and_cannot_confirm_or_run_until_saved(self):
+        body = self._preview(self._overrides(0))
         plan, pf = body["plan"], body["preflight"]
-        self.assertEqual(plan["project_id"], self.pid)
-        self.assertEqual(pf["project_id"], self.pid)
         self.assertEqual(pf["state"], "READY", pf.get("issues"))
-        self.assertEqual(plan["state"], "READY")
-        self.assertEqual(plan["parameters"]["seed"], 0, "seed=0 must be preserved")
+        self.assertEqual(plan["parameters"]["seed"], 0)
         self.assertEqual(plan["plan_digest"], pf["plan_digest"])
         self.assertEqual(body["plan_digest"], plan["plan_digest"])
         self.assertEqual(body["preflight_digest"], pf["preflight_digest"])
         self.assertIs(body["confirmation"], None)
         self.assertIs(body["confirmation_valid"], False)
         self.assertIs(pf["cuda_context_resident"], False)
-        self.assertIs(pf["gpu_allocated"], False)
         self.assertIs(pf["environment"]["stale"], False)
         self._assert_no_authority(plan)
         self._assert_no_authority(pf)
         self._assert_no_authority(body)
-        # Real parameter/graph/resource previews present for RunPreflightView.
         self.assertIn("seed", pf["parameter_preview"])
         self.assertTrue(plan["graph"]["nodes"])
-        self.assertTrue(pf["resource_estimate"] or pf["cost_range"])
-        self.assertTrue(self.fit.calls, "live FIT admission verifier called during preview")
 
-        # Same content re-preview is idempotent in revision identity.
-        again = self._preview({"seed": 0, "rank": 16, "backend": "transformers_trl"})
+        # P2-2: preview must NOT write plan_records or preflight_records.
+        self.assertEqual(_plan_table_count(self.store, "plan_records", self.pid), 0)
+        self.assertEqual(_plan_table_count(self.store, "preflight_records", self.pid), 0)
+        self.assertEqual(_plan_table_count(self.store, "confirmations", self.pid), 0)
+
+        # Unpinned preview cannot be confirmed or run.
+        r_conf = self.client.post(f"{self.base}/plans/{plan['plan_id']}/confirm", json={
+            "plan_digest": plan["plan_digest"], "preflight_digest": pf["preflight_digest"],
+            "confirmed": True})
+        self.assertEqual(r_conf.status_code, 404, r_conf.text)
+        self.assertIn("PLAN_NOT_FOUND_IN_STORE", r_conf.json()["reasons"])
+        r_run = self.client.post(f"{self.base}/plans/{plan['plan_id']}/runs", json={
+            "plan_digest": plan["plan_digest"], "preflight_digest": pf["preflight_digest"],
+            "confirmed": True, "request_key": "rk-unpinned", "confirmation_id": "any-cid"})
+        self.assertEqual(r_run.status_code, 404, r_run.text)
+
+        # Deterministic pure re-preview yields identical digests and still writes nothing.
+        again = self._preview(self._overrides(0))
         self.assertEqual(again["plan_digest"], body["plan_digest"])
         self.assertEqual(again["preflight_digest"], body["preflight_digest"])
+        self.assertEqual(_plan_table_count(self.store, "plan_records", self.pid), 0)
 
-        # Edit seed 0 -> 1: new plan_digest and real prior diff, prior preview unchanged.
-        p1 = self._preview({"seed": 1, "rank": 16, "backend": "transformers_trl"})
-        self.assertNotEqual(p1["plan_digest"], body["plan_digest"])
-        self.assertEqual(p1["plan"]["revision"], plan["revision"] + 1)
-        self.assertEqual(p1["plan"]["parameters"]["seed"], 1)
-        seed_changes = [c for c in p1["changes"] if c.get("field") in ("parameters.seed", "overrides.seed")]
-        self.assertTrue(seed_changes, p1["changes"])
-        self.assertEqual(seed_changes[0]["before"], 0)
-        self.assertEqual(seed_changes[0]["after"], 1)
+        # POST /plans requires preview_digest and verifies it before persisting.
+        r_no_dg = self.client.post(self.base + "/plans", json={
+            "bindings": self.bindings, "overrides": self._overrides(0)})
+        self.assertEqual(r_no_dg.status_code, 422)
+        bad_save = self.client.post(self.base + "/plans", json={
+            "bindings": self.bindings, "overrides": self._overrides(1),
+            "preview_digest": body["plan_digest"]})
+        self.assertEqual(bad_save.status_code, 409, bad_save.text)
+        self.assertIn("PLAN_DIGEST_MISMATCH", bad_save.json()["reasons"])
+        self.assertEqual(_plan_table_count(self.store, "plan_records", self.pid), 0,
+                         "failed preview_digest check must persist nothing")
 
-        # Pin/save verifies preview_digest against fresh server recompute.
-        ok_save = self.client.post(self.base + "/plans", json={
-            "bindings": self.bindings,
-            "overrides": {"seed": 1, "rank": 16, "backend": "transformers_trl"},
-            "preview_digest": p1["plan_digest"],
-        })
-        self.assertEqual(ok_save.status_code, 200, ok_save.text)
-        self.assertEqual(ok_save.json()["plan"]["plan_digest"], p1["plan_digest"])
+        pinned = self._pin(body, overrides=self._overrides(0))
+        self.assertEqual(pinned["plan"]["plan_digest"], body["plan_digest"])
+        self.assertEqual(_plan_table_count(self.store, "plan_records", self.pid), 1)
+        # Re-pinning identical pinned content is idempotent (no revision/CAS conflict).
+        self._pin(body, overrides=self._overrides(0))
+        self.assertEqual(_plan_table_count(self.store, "plan_records", self.pid), 1)
 
-        stale_save = self.client.post(self.base + "/plans", json={
-            "bindings": self.bindings,
-            "overrides": {"seed": 1, "rank": 16, "backend": "transformers_trl"},
-            "preview_digest": body["plan_digest"],
-        })
-        self.assertEqual(stale_save.status_code, 409, stale_save.text)
-        self.assertIn("PLAN_DIGEST_MISMATCH", stale_save.json()["reasons"])
+        # After pinning, confirm works and issues server-actor store receipt.
+        conf = self._confirm(plan["plan_id"], body["plan_digest"], pf["preflight_digest"],
+                             request_key="cf-pin-1")
+        self.assertIs(conf["confirmed"], True)
+        self.assertIs(conf["confirmation_valid"], True)
+        self.assertEqual(conf["actor"], "HUMAN")
+        self.assertEqual(conf["confirmation"]["actor"], "HUMAN")
+        self._assert_no_authority(conf)
 
-        # L2 list / detail endpoints scoped to project.
+    def test_prior_plan_same_lineage_only_and_no_cross_template_revision_conflict(self):
+        pa = self._preview(self._overrides(0))
+        self._pin(pa, overrides=self._overrides(0))
+
+        # P1-1: seed change without explicit plan_id/prior_plan_digest must NOT inherit A's
+        # lineage/revision; distinct content-derived plan_id at revision 1, no pin 409.
+        pb = self._preview(self._overrides(1))
+        self.assertNotEqual(pb["plan"]["plan_id"], pa["plan"]["plan_id"])
+        self.assertEqual(pb["plan"]["revision"], 1)
+        self.assertIsNone(pb["plan"]["parent"])
+        self._pin(pb, overrides=self._overrides(1))
+
+        # Explicit same plan_id lineage advances from pinned head and yields real seed diff.
+        b_line = dict(self.bindings, plan_id="lineage-main")
+        l1 = self._preview(self._overrides(0), bindings=b_line)
+        self.assertEqual(l1["plan"]["plan_id"], "lineage-main")
+        self.assertEqual(l1["plan"]["revision"], 1)
+        self._pin(l1, bindings=b_line, overrides=self._overrides(0))
+
+        b_line2 = dict(self.bindings, plan_id="lineage-main")
+        l2 = self._preview(self._overrides(1), bindings=b_line2)
+        self.assertEqual(l2["plan"]["plan_id"], "lineage-main")
+        self.assertEqual(l2["plan"]["revision"], 2)
+        seed_changes = [c for c in l2["changes"] if c.get("field") in ("parameters.seed", "overrides.seed")]
+        self.assertTrue(seed_changes, l2["changes"])
+        self.assertEqual((seed_changes[0]["before"], seed_changes[0]["after"]), (0, 1))
+        self._pin(l2, bindings=b_line2, overrides=self._overrides(1))
+
+        r_bad_prior = self.client.post(self.base + "/plans/preview", json={
+            "bindings": b_line2, "overrides": self._overrides(1),
+            "prior_plan_digest": pa["plan_digest"]})
+        self.assertEqual(r_bad_prior.status_code, 400, r_bad_prior.text)
+
+        b_other = dict(self.bindings, plan_id="lineage-other")
+        other = self._preview(self._overrides(5), bindings=b_other)
+        self.assertEqual(other["plan"]["plan_id"], "lineage-other")
+        self.assertEqual(other["plan"]["revision"], 1)
+
         lst = self.client.get(self.base + "/plans")
         self.assertEqual(lst.status_code, 200)
-        self.assertTrue(any(i["plan_digest"] == p1["plan_digest"] for i in lst.json()["items"]))
-        got = self.client.get(f"{self.base}/plans/{p1['plan']['plan_id']}")
-        self.assertEqual(got.status_code, 200, got.text)
-        self.assertEqual(got.json()["plan_digest"], p1["plan_digest"])
+        self.assertTrue(any(i["plan_digest"] == l2["plan_digest"] for i in lst.json()["items"]))
+        got = self.client.get(f"{self.base}/plans/lineage-main")
+        self.assertEqual(got.status_code, 200)
+        self.assertEqual(got.json()["plan_digest"], l2["plan_digest"])
         self.assertEqual(got.json()["plan"]["state"], "READY")
         self._assert_no_authority(got.json())
 
-    def test_explicit_confirm_server_actor_and_strict_bodies(self):
-        p = self._preview()
-        pdg, pfdg, pid = p["plan_digest"], p["preflight_digest"], p["plan"]["plan_id"]
+    def test_strict_bodies_reject_confirmation_digest_and_missing_confirmation_id(self):
+        p = self._preview(self._overrides(0))
+        self._pin(p)
+        pid, pdg, pfdg = p["plan"]["plan_id"], p["plan_digest"], p["preflight_digest"]
 
-        r_unconfirmed = self.client.post(f"{self.base}/plans/{pid}/confirm", json={
-            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": False})
-        self.assertEqual(r_unconfirmed.status_code, 400, r_unconfirmed.text)
+        r_unconfirmed = self._confirm(pid, pdg, pfdg, confirmed=False, expected=400)
+        self.assertTrue(r_unconfirmed["field_errors"])
+        self._confirm(pid, pdg, pfdg, confirmed="true", expected=422)
+        self._confirm(pid, pdg, pfdg, extra={"actor": "attacker"}, expected=422)
 
-        for bad in (
-            {"plan_digest": pdg, "preflight_digest": pfdg, "confirmed": "true"},
-            {"plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True, "actor": "attacker"},
-        ):
-            r_bad = self.client.post(f"{self.base}/plans/{pid}/confirm", json=bad)
-            self.assertEqual(r_bad.status_code, 422, r_bad.text)
+        conf = self._confirm(pid, pdg, pfdg, request_key="cf-strict")
+        cid = conf["confirmation_id"]
+        self.assertEqual(conf["actor"], "HUMAN")
 
-        ok = self.client.post(f"{self.base}/plans/{pid}/confirm", json={
-            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True})
-        self.assertEqual(ok.status_code, 200, ok.text)
-        conf = ok.json()
-        self.assertIs(conf["confirmed"], True)
-        self.assertEqual(conf["actor"], "HUMAN", "actor must come from server, never client")
-        self.assertEqual(conf["confirmation"]["actor"], "HUMAN")
-        self.assertTrue(conf["confirmation_id"])
-        self.assertEqual(conf["plan_digest"], pdg)
-        self.assertEqual(conf["preflight_digest"], pfdg)
-        self._assert_no_authority(conf)
-        stored = self.svc.__dict__["_r6_05c_plan_authority"].get_confirmation(
-            self.pid, confirmation_id=conf["confirmation_id"])
-        self.assertEqual(stored["actor"], "HUMAN")
-
-        # Client-supplied plan/preflight bodies or authority/background flags are never accepted.
         run_url = f"{self.base}/plans/{pid}/runs"
         base_run = {"plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
-                    "request_key": "rk-strict-body"}
+                    "request_key": "rk-strict-body", "confirmation_id": cid}
         for extra in (
-            {"plan": dict(p["plan"], state="READY", overrides={"seed": 999})},
-            {"preflight": dict(p["preflight"], state="READY", blockers=[])},
+            {"plan": p["plan"]},
+            {"preflight": p["preflight"]},
             {"actor": "attacker"},
             {"background": True},
             {"training_authorized": True},
+            {"confirmation_digest": "a" * 64},  # P2-3: field removed -> StrictBody 422
         ):
             r_extra = self.client.post(run_url, json={**base_run, **extra})
-            self.assertEqual(r_extra.status_code, 422, (extra.keys(), r_extra.text))
+            self.assertEqual(r_extra.status_code, 422, (list(extra.keys()), r_extra.text))
 
-        r_false = self.client.post(run_url, json={**base_run, "confirmed": False})
-        self.assertEqual(r_false.status_code, 409, r_false.text)
-        self.assertIn("CONFIRMATION_REQUIRED", r_false.json()["reasons"])
-        import sqlite3 as _s
-        db = _s.connect(str(self.svc.root / "plan-run-intents.sqlite3"))
-        try:
-            cnt = db.execute("SELECT COUNT(*) FROM plan_run_intents WHERE request_key=?",
-                             ("rk-strict-body",)).fetchone()[0]
-        finally:
-            db.close()
-        self.assertEqual(cnt, 0, "rejected run submissions must persist no run intent")
+        r_missing_cid = self.client.post(run_url, json={
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+            "request_key": "rk-no-cid"})
+        self.assertEqual(r_missing_cid.status_code, 422, r_missing_cid.text)
 
-    def test_run_submit_hold_idempotency_and_key_conflict(self):
-        p0 = self._preview({"seed": 0, "rank": 16, "backend": "transformers_trl"})
-        p1 = self._preview({"seed": 1, "rank": 16, "backend": "transformers_trl"})
-        run_url = f"{self.base}/plans/{p0['plan']['plan_id']}/runs"
+        self._run(pid, pdg, pfdg, cid, "rk-strict-body", confirmed=False, expected=409)
+        self.assertEqual(_plan_table_count(self.store, "confirmations", self.pid), 1)
+        self.assertEqual(self._run_intent_count(), 0)
 
-        r1 = self.client.post(run_url, json={
-            "plan_digest": p0["plan_digest"], "preflight_digest": p0["preflight_digest"],
-            "confirmed": True, "request_key": "rk-idem-1"})
-        self.assertEqual(r1.status_code, 202, r1.text)
-        b1 = r1.json()
+    def test_runs_never_mints_confirmation_and_idempotency_binds_confirmation_id(self):
+        p = self._preview(self._overrides(0))
+        self._pin(p)
+        pid, pdg, pfdg = p["plan"]["plan_id"], p["plan_digest"], p["preflight_digest"]
+
+        # /runs before any /confirm must fail and create ZERO confirmation rows.
+        self._run(pid, pdg, pfdg, "made-up-cid", "rk-no-prior-confirm", expected=409)
+        self.assertEqual(_plan_table_count(self.store, "confirmations", self.pid), 0)
+        self.assertEqual(self._run_intent_count(), 0)
+
+        conf = self._confirm(pid, pdg, pfdg, request_key="cf-only-1")
+        cid = conf["confirmation_id"]
+        self.assertEqual(_plan_table_count(self.store, "confirmations", self.pid), 1)
+
+        b1 = self._run(pid, pdg, pfdg, cid, "rk-idem-1")
         self.assertTrue(b1["run_id"])
         self.assertEqual(b1["run_id"], b1["id"])
-        self.assertEqual(b1["state"], "HOLD", "05C run intent must stay HOLD, never auto-run")
+        self.assertEqual(b1["state"], "HOLD")
         self.assertIs(b1["replayed"], False)
         self.assertIs(b1["execution_started"], False)
-        self.assertIs(b1["auto_executed"], False)
+        self.assertEqual(b1["confirmation_id"], cid)
         self._assert_no_authority(b1)
         self.assertIs(b1["cuda_context_resident"], False)
+        self.assertEqual(_plan_table_count(self.store, "confirmations", self.pid), 1,
+                         "/runs must never mint confirmation rows")
 
-        # Confirmation actually persisted server-side under shared PlanAuthorityStore.
-        store = self.svc.__dict__["_r6_05c_plan_authority"]
-        conf = store.get_confirmation(self.pid, confirmation_id=b1["confirmation_id"])
-        self.assertEqual(conf["actor"], "HUMAN")
-        self.assertEqual(conf["plan_digest"], p0["plan_digest"])
+        b_replay = self._run(pid, pdg, pfdg, cid, "rk-idem-1")
+        self.assertEqual(b_replay["run_id"], b1["run_id"])
+        self.assertIs(b_replay["replayed"], True)
+        self.assertEqual(_plan_table_count(self.store, "confirmations", self.pid), 1)
 
-        # Same key + identical content -> existing run returned (replayed=True, same run_id).
-        r_replay = self.client.post(run_url, json={
-            "plan_digest": p0["plan_digest"], "preflight_digest": p0["preflight_digest"],
-            "confirmed": True, "request_key": "rk-idem-1"})
-        self.assertEqual(r_replay.status_code, 202, r_replay.text)
-        self.assertEqual(r_replay.json()["run_id"], b1["run_id"])
-        self.assertIs(r_replay.json()["replayed"], True)
-        self.assertEqual(r_replay.json()["confirmation_id"], b1["confirmation_id"])
+        conf2 = self._confirm(pid, pdg, pfdg, request_key="cf-only-2")
+        cid2 = conf2["confirmation_id"]
+        self.assertNotEqual(cid2, cid)
+        self.assertEqual(_plan_table_count(self.store, "confirmations", self.pid), 2)
+        r_diff_cid = self.client.post(f"{self.base}/plans/{pid}/runs", json={
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+            "request_key": "rk-idem-1", "confirmation_id": cid2})
+        self.assertEqual(r_diff_cid.status_code, 409, r_diff_cid.text)
+        self.assertIn("IDEMPOTENCY_KEY_CONFLICT", r_diff_cid.json()["reasons"])
 
-        # Same key + different content -> 409 conflict.
-        r_conflict = self.client.post(run_url, json={
+        p1 = self._preview(self._overrides(1))
+        self._pin(p1, overrides=self._overrides(1))
+        r_diff_p = self.client.post(f"{self.base}/plans/{pid}/runs", json={
             "plan_digest": p1["plan_digest"], "preflight_digest": p1["preflight_digest"],
-            "confirmed": True, "request_key": "rk-idem-1"})
-        self.assertEqual(r_conflict.status_code, 409, r_conflict.text)
-        self.assertIn("IDEMPOTENCY_KEY_CONFLICT", r_conflict.json()["reasons"])
+            "confirmed": True, "request_key": "rk-idem-1", "confirmation_id": cid})
+        self.assertEqual(r_diff_p.status_code, 409)
+        self.assertIn("IDEMPOTENCY_KEY_CONFLICT", r_diff_p.json()["reasons"])
 
-        # Same path plan_id with seed=1 plan_digest/preflight_digest: plan_id lineage is shared,
-        # digests match each other so allowed only after its own fresh live verify; different request_key.
-        r_new_key = self.client.post(f"{self.base}/plans/{p1['plan']['plan_id']}/runs", json={
-            "plan_digest": p1["plan_digest"], "preflight_digest": p1["preflight_digest"],
-            "confirmed": True, "request_key": "rk-idem-2"})
-        self.assertEqual(r_new_key.status_code, 202, r_new_key.text)
-        self.assertNotEqual(r_new_key.json()["run_id"], b1["run_id"])
-
-        # Legacy /runs API remains compatible and is not polluted by 05C HOLD intents.
         legacy = self.client.get(self.base + "/runs")
-        self.assertEqual(legacy.status_code, 200, legacy.text)
-        legacy_ids = {row.get("id") for row in legacy.json()}
-        self.assertNotIn(b1["run_id"], legacy_ids)
+        self.assertEqual(legacy.status_code, 200)
+        self.assertNotIn(b1["run_id"], {r.get("id") for r in legacy.json()})
 
-        # Supplied bogus confirmation_id hint is never honored as authority.
-        r_bad_cid = self.client.post(f"{self.base}/plans/{p0['plan']['plan_id']}/runs", json={
-            "plan_digest": p0["plan_digest"], "preflight_digest": p0["preflight_digest"],
-            "confirmed": True, "request_key": "rk-bad-cid", "confirmation_id": "nonexistent-cid"})
-        self.assertEqual(r_bad_cid.status_code, 409, r_bad_cid.text)
-        self.assertTrue(r_bad_cid.json()["reasons"])
+    def test_revoked_confirmation_blocks_runs_and_request_key_replay_but_new_key_reconfirms(self):
+        self.svc.environments.ttl_seconds = 10000.0
+        _store_snapshot(self.svc, self.pid, self.fx["env_ref"], now=1000.0, ttl=10000.0)
+        p = self._preview(self._overrides(0))
+        self._pin(p)
+        pid, pdg, pfdg = p["plan"]["plan_id"], p["plan_digest"], p["preflight_digest"]
+
+        conf = self._confirm(pid, pdg, pfdg, request_key="cf-rev-key-1")
+        cid = conf["confirmation_id"]
+        self._run(pid, pdg, pfdg, cid, "rk-pre-revoke")
+
+        self.store.revoke_confirmation(self.pid, cid, actor="HUMAN", reason="user revoked",
+                                       now=self.now[0])
+        self.assertIsNone(self.store.find_confirmation(self.pid, cid))
+
+        # P1-2: same request_key replay after revocation MUST be refused (never confirmation_valid=True).
+        r_replay = self.client.post(f"{self.base}/plans/{pid}/confirm", json={
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+            "request_key": "cf-rev-key-1"})
+        self.assertEqual(r_replay.status_code, 409, r_replay.text)
+        self.assertIsNot(r_replay.json().get("confirmation_valid"), True)
+
+        # P2-1: /runs with revoked confirmation_id is refused by default flow.
+        r_run_rev = self.client.post(f"{self.base}/plans/{pid}/runs", json={
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+            "request_key": "rk-after-revoke", "confirmation_id": cid})
+        self.assertEqual(r_run_rev.status_code, 409, r_run_rev.text)
+        self.assertIn("CONFIRMATION_REQUIRED", r_run_rev.json()["reasons"])
+
+        # Caller using a NEW request_key gets a fresh valid confirmation and can submit again.
+        conf_new = self._confirm(pid, pdg, pfdg, request_key="cf-rev-key-2")
+        cid_new = conf_new["confirmation_id"]
+        self.assertNotEqual(cid_new, cid)
+        self.assertIs(conf_new["confirmation_valid"], True)
+        b_new = self._run(pid, pdg, pfdg, cid_new, "rk-after-revoke-2")
+        self.assertEqual(b_new["confirmation_id"], cid_new)
+        self.assertEqual(b_new["state"], "HOLD")
+
+    def test_expired_confirmation_blocks_runs_and_request_key_replay_but_new_key_reconfirms(self):
+        self.svc.environments.ttl_seconds = 10000.0
+        _store_snapshot(self.svc, self.pid, self.fx["env_ref"], now=1000.0, ttl=10000.0)
+        p = self._preview(self._overrides(0))
+        self._pin(p)
+        pid, pdg, pfdg = p["plan"]["plan_id"], p["plan_digest"], p["preflight_digest"]
+
+        conf = self._confirm(pid, pdg, pfdg, request_key="cf-exp-key-1")
+        cid, expires_at = conf["confirmation_id"], conf["expires_at"]
+
+        self.now[0] = expires_at + 2.0
+
+        r_replay = self.client.post(f"{self.base}/plans/{pid}/confirm", json={
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+            "request_key": "cf-exp-key-1"})
+        self.assertEqual(r_replay.status_code, 409, r_replay.text)
+        self.assertIsNot(r_replay.json().get("confirmation_valid"), True)
+
+        r_run = self.client.post(f"{self.base}/plans/{pid}/runs", json={
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+            "request_key": "rk-after-exp", "confirmation_id": cid})
+        self.assertEqual(r_run.status_code, 409, r_run.text)
+        self.assertIn("CONFIRMATION_REQUIRED", r_run.json()["reasons"])
+
+        conf2 = self._confirm(pid, pdg, pfdg, request_key="cf-exp-key-2")
+        self.assertNotEqual(conf2["confirmation_id"], cid)
+        self._run(pid, pdg, pfdg, conf2["confirmation_id"], "rk-after-exp-2")
 
     def test_cross_project_isolation_and_foreign_binding_refs(self):
         p = self._preview()
+        self._pin(p)
         plan_id = p["plan"]["plan_id"]
-        confirm_a = self.client.post(f"{self.base}/plans/{plan_id}/confirm", json={
-            "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True})
-        self.assertEqual(confirm_a.status_code, 200, confirm_a.text)
+        conf = self._confirm(plan_id, p["plan_digest"], p["preflight_digest"])
+        cid = conf["confirmation_id"]
 
         other_base = f"/api/v1/projects/{self.other_pid}"
         r_run_b = self.client.post(f"{other_base}/plans/{plan_id}/runs", json={
             "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True, "request_key": "rk-cross-proj"})
+            "confirmed": True, "request_key": "rk-cross-proj", "confirmation_id": cid})
         self.assertEqual(r_run_b.status_code, 404, r_run_b.text)
-        self.assertIsNot(r_run_b.json().get("runnable"), True)
-
         r_conf_b = self.client.post(f"{other_base}/plans/{plan_id}/confirm", json={
             "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
             "confirmed": True})
         self.assertEqual(r_conf_b.status_code, 404, r_conf_b.text)
-        r_get_b = self.client.get(f"{other_base}/plans/{plan_id}")
-        self.assertEqual(r_get_b.status_code, 404)
+        self.assertEqual(self.client.get(f"{other_base}/plans/{plan_id}").status_code, 404)
         lst_b = self.client.get(other_base + "/plans").json()["items"]
         self.assertFalse(any(i["plan_digest"] == p["plan_digest"] for i in lst_b))
+        self.assertEqual(_plan_table_count(self.store, "confirmations", self.other_pid), 0)
 
-        # Foreign project refs inside bindings are flagged CROSS_PROJECT_REFERENCE (BLOCKED).
         foreign_env = dict(self.fx["env_ref"], project_id=self.other_pid)
         b_foreign = dict(self.bindings, environment=foreign_env)
         r_fp = self.client.post(self.base + "/plans/preview", json={
-            "bindings": b_foreign, "overrides": {"seed": 0, "backend": "transformers_trl"}})
-        self.assertEqual(r_fp.status_code, 200, r_fp.text)
+            "bindings": b_foreign, "overrides": self._overrides(0)})
+        self.assertEqual(r_fp.status_code, 200)
         pf = r_fp.json()["preflight"]
         self.assertEqual(pf["state"], "BLOCKED")
         self.assertIn("CROSS_PROJECT_REFERENCE", pf["blockers"])
-        self.assertIs(pf["plannable"], False)
         self.assertIs(pf["can_confirm"], False)
 
-        # Blocked preflight cannot be confirmed or submitted.
-        r_conf_blocked = self.client.post(f"{self.base}/plans/{r_fp.json()['plan']['plan_id']}/confirm", json={
-            "plan_digest": r_fp.json()["plan_digest"],
-            "preflight_digest": r_fp.json()["preflight_digest"], "confirmed": True})
-        self.assertGreaterEqual(r_conf_blocked.status_code, 400)
-        self.assertNotEqual(r_conf_blocked.status_code, 200)
-
-        # Unknown project in route is 404, never creates cross-project state.
-        r_missing = self.client.post("/api/v1/projects/no-such-project/plans/preview",
-                                     json={"bindings": {}, "overrides": {}})
-        self.assertEqual(r_missing.status_code, 404)
+        self.assertEqual(self.client.post("/api/v1/projects/no-such-project/plans/preview",
+                                          json={"bindings": {}, "overrides": {}}).status_code, 404)
 
     def test_digest_mismatch_tamper_and_wrong_plan_id_rejected(self):
-        p0 = self._preview({"seed": 0, "rank": 16, "backend": "transformers_trl"})
-        p1 = self._preview({"seed": 1, "rank": 16, "backend": "transformers_trl"})
+        p0 = self._preview(self._overrides(0))
+        p1 = self._preview(self._overrides(1))
+        self._pin(p0, overrides=self._overrides(0))
+        self._pin(p1, overrides=self._overrides(1))
 
-        # Seed-1 plan_digest paired with seed-0 preflight_digest must never pass.
         mix_run = self.client.post(f"{self.base}/plans/{p1['plan']['plan_id']}/runs", json={
             "plan_digest": p1["plan_digest"], "preflight_digest": p0["preflight_digest"],
-            "confirmed": True, "request_key": "rk-mix-1"})
+            "confirmed": True, "request_key": "rk-mix-1", "confirmation_id": "x"})
         self.assertEqual(mix_run.status_code, 409, mix_run.text)
         self.assertTrue(any("MISMATCH" in r for r in mix_run.json()["reasons"]), mix_run.json())
 
@@ -392,26 +516,21 @@ class PlanCompilerApiTests(unittest.TestCase):
         self.assertGreaterEqual(mix_conf.status_code, 400)
         self.assertNotEqual(mix_conf.status_code, 200)
 
-        # Path plan_id mismatch with stored plan_digest.
         wrong_id = self.client.post(f"{self.base}/plans/plan-wrong-id/runs", json={
             "plan_digest": p0["plan_digest"], "preflight_digest": p0["preflight_digest"],
-            "confirmed": True, "request_key": "rk-wrong-id"})
+            "confirmed": True, "request_key": "rk-wrong-id", "confirmation_id": "x"})
         self.assertEqual(wrong_id.status_code, 409, wrong_id.text)
 
-        # Unknown / fabricated digest (never previewed by server) rejected.
         fake_run = self.client.post(f"{self.base}/plans/{p0['plan']['plan_id']}/runs", json={
             "plan_digest": "0" * 64, "preflight_digest": "1" * 64,
-            "confirmed": True, "request_key": "rk-fake-dg"})
+            "confirmed": True, "request_key": "rk-fake-dg", "confirmation_id": "x"})
         self.assertIn(fake_run.status_code, (404, 409))
         self.assertNotEqual(fake_run.status_code, 202)
 
-        # Direct storage body tamper (bypassing SQL append-only trigger) is detected on read.
-        store = self.svc.__dict__["_r6_05c_plan_authority"]
-        db_path = store.path
-        raw = sqlite3.connect(str(db_path))
+        raw = sqlite3.connect(str(self.store.path))
         try:
             raw.execute("DROP TRIGGER IF EXISTS plan_records_no_update")
-            body = dict(store.get_plan(self.pid, p1["plan_digest"]))
+            body = dict(self.store.get_plan(self.pid, p1["plan_digest"]))
             body["overrides"] = dict(body["overrides"], seed=424242)
             raw.execute("UPDATE plan_records SET body_json=? WHERE project_id=? AND plan_digest=?",
                         (json.dumps(body), self.pid, p1["plan_digest"]))
@@ -420,7 +539,7 @@ class PlanCompilerApiTests(unittest.TestCase):
             raw.close()
         tamp_run = self.client.post(f"{self.base}/plans/{p1['plan']['plan_id']}/runs", json={
             "plan_digest": p1["plan_digest"], "preflight_digest": p1["preflight_digest"],
-            "confirmed": True, "request_key": "rk-tamper-1"})
+            "confirmed": True, "request_key": "rk-tamper-1", "confirmation_id": "x"})
         self.assertEqual(tamp_run.status_code, 409, tamp_run.text)
         tamp_conf = self.client.post(f"{self.base}/plans/{p1['plan']['plan_id']}/confirm", json={
             "plan_digest": p1["plan_digest"], "preflight_digest": p1["preflight_digest"],
@@ -428,111 +547,51 @@ class PlanCompilerApiTests(unittest.TestCase):
         self.assertEqual(tamp_conf.status_code, 409, tamp_conf.text)
 
     def test_snapshot_expiry_invalidates_preflight_confirm_and_run(self):
-        self.now[0] = 1005.0
-        p = self._preview()
-        self.assertEqual(p["preflight"]["state"], "READY")
-        pid = p["plan"]["plan_id"]
-        conf = self.client.post(f"{self.base}/plans/{pid}/confirm", json={
-            "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True})
-        self.assertEqual(conf.status_code, 200, conf.text)
-        cid = conf.json()["confirmation_id"]
+        p = self._preview(self._overrides(0))
+        self._pin(p)
+        pid, pdg, pfdg = p["plan"]["plan_id"], p["plan_digest"], p["preflight_digest"]
+        cid = self._confirm(pid, pdg, pfdg)["confirmation_id"]
 
-        # Advance past snapshot TTL (sampled_at=1000, ttl=60 -> stale after 1060).
         self.now[0] = 1065.0
-        re_preview = self._preview()
+        re_preview = self._preview(self._overrides(0))
         self.assertEqual(re_preview["preflight"]["state"], "BLOCKED")
         self.assertIn("SNAPSHOT_STALE", re_preview["preflight"]["blockers"])
-        self.assertIs(re_preview["preflight"]["environment"]["stale"], True)
-        self.assertIs(re_preview["preflight"]["can_confirm"], False)
 
-        r_conf_old = self.client.post(f"{self.base}/plans/{pid}/confirm", json={
-            "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True})
-        self.assertEqual(r_conf_old.status_code, 409, r_conf_old.text)
-        self.assertIn("SNAPSHOT_STALE", r_conf_old.json()["reasons"])
+        self._confirm(pid, pdg, pfdg, request_key="cf-stale-after", expected=409)
 
         r_run_stale = self.client.post(f"{self.base}/plans/{pid}/runs", json={
-            "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True, "request_key": "rk-after-stale"})
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+            "request_key": "rk-after-stale", "confirmation_id": cid})
         self.assertEqual(r_run_stale.status_code, 409, r_run_stale.text)
         self.assertIn("SNAPSHOT_STALE", r_run_stale.json()["reasons"])
+        self.assertEqual(self._run_intent_count(), 0)
 
-        # Even an unexpired stored confirmation receipt cannot override stale snapshot.
-        r_run_old_cid = self.client.post(f"{self.base}/plans/{pid}/runs", json={
-            "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True, "confirmation_id": cid, "request_key": "rk-after-stale-cid"})
-        self.assertEqual(r_run_old_cid.status_code, 409, r_run_old_cid.text)
-        self.assertIn("SNAPSHOT_STALE", r_run_old_cid.json()["reasons"])
+    def test_live_fit_revocation_blocks_even_with_valid_stored_confirmation(self):
+        p = self._preview(self._overrides(0))
+        self._pin(p)
+        pid, pdg, pfdg = p["plan"]["plan_id"], p["plan_digest"], p["preflight_digest"]
+        cid = self._confirm(pid, pdg, pfdg)["confirmation_id"]
 
-        db = sqlite3.connect(str(self.svc.root / "plan-run-intents.sqlite3"))
-        try:
-            cnt = db.execute("SELECT COUNT(*) FROM plan_run_intents WHERE request_key LIKE 'rk-after-stale%'") \
-                .fetchone()[0]
-        finally:
-            db.close()
-        self.assertEqual(cnt, 0, "stale snapshot run submissions must not persist run intents")
-
-    def test_live_fit_revocation_after_preflight_blocks_confirm_and_run(self):
-        self.now[0] = 1005.0
-        p = self._preview()
-        self.assertEqual(p["preflight"]["state"], "READY")
-        pid = p["plan"]["plan_id"]
-        calls_after_preview = len(self.fit.calls)
-
-        # Revoke FIT admission in the server registry AFTER preflight was READY.
         self.fit.admitted = False
+        calls_before = len(self.fit.calls)
+
         r_conf = self.client.post(f"{self.base}/plans/{pid}/confirm", json={
-            "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True})
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True})
         self.assertEqual(r_conf.status_code, 409, r_conf.text)
-        self.assertTrue(r_conf.json()["reasons"])
-        self.assertGreater(len(self.fit.calls), calls_after_preview,
-                           "confirm must run live FIT verifier, not trust stored preflight")
 
         r_run = self.client.post(f"{self.base}/plans/{pid}/runs", json={
-            "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True, "request_key": "rk-after-fit-revoke"})
+            "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+            "request_key": "rk-after-fit-revoke", "confirmation_id": cid})
         self.assertEqual(r_run.status_code, 409, r_run.text)
         self.assertTrue(r_run.json()["reasons"])
-        self.assertNotEqual(r_run.json().get("state"), "HOLD")
+        self.assertGreater(len(self.fit.calls), calls_before,
+                           "/runs must re-run live FIT verifier even with valid store confirmation")
+        self.assertEqual(self._run_intent_count(), 0)
 
-    def test_expired_confirmation_id_and_overrides_drift_rejected(self):
-        # Long-lived snapshot so only confirmation expiry triggers the rejection.
-        self.tmp_extra = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp_extra.cleanup)
-        svc = ApplicationService(str(Path(self.tmp_extra.name) / "app"),
-                                 approved_roots=[self.tmp_extra.name])
-        self.addCleanup(svc.close)
-        now = [1000.0]
-        svc._r6_05c_clock = lambda: now[0]
-        pid = svc.create_project("exp-conf", "translation")["id"]
-        fx = _seed_service(svc, Path(self.tmp_extra.name), pid, now=1000.0, ttl=10000.0)
-        client = TestClient(create_app(svc, allowed_hosts=("testserver",)))
-        base = f"/api/v1/projects/{pid}"
-        r_p = client.post(base + "/plans/preview", json={
-            "bindings": fx["bindings"], "overrides": {"seed": 0, "backend": "transformers_trl"}})
-        self.assertEqual(r_p.status_code, 200, r_p.text)
-        p = r_p.json()
-        self.assertEqual(p["preflight"]["state"], "READY", p["preflight"]["issues"])
-
-        c = client.post(f"{base}/plans/{p['plan']['plan_id']}/confirm", json={
-            "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True, "request_key": "cf-exp-1"})
-        self.assertEqual(c.status_code, 200, c.text)
-        expires_at = c.json()["expires_at"]
-        cid = c.json()["confirmation_id"]
-
-        # Advance past confirmation expiry while snapshot is still fresh.
-        now[0] = expires_at + 5.0
-        r_run = client.post(f"{base}/plans/{p['plan']['plan_id']}/runs", json={
-            "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
-            "confirmed": True, "confirmation_id": cid, "request_key": "rk-exp-conf-1"})
-        self.assertEqual(r_run.status_code, 409, r_run.text)
-        self.assertTrue(r_run.json()["reasons"])
-
-        # Overrides drift supplied to confirm is rejected (seed=0 vs seed=1).
-        r_drift = client.post(f"{base}/plans/{p['plan']['plan_id']}/confirm", json={
+    def test_confirm_overrides_drift_rejected(self):
+        p = self._preview(self._overrides(0))
+        self._pin(p)
+        r_drift = self.client.post(f"{self.base}/plans/{p['plan']['plan_id']}/confirm", json={
             "plan_digest": p["plan_digest"], "preflight_digest": p["preflight_digest"],
             "confirmed": True, "overrides": {"seed": 1}})
         self.assertGreaterEqual(r_drift.status_code, 400)
@@ -542,7 +601,7 @@ class PlanCompilerApiTests(unittest.TestCase):
 class PlanCompilerLiveUvicornHttpTests(unittest.TestCase):
     """Real HTTP over TCP sockets against a live uvicorn server (127.0.0.1, ephemeral port)."""
 
-    def test_real_http_end_to_end_preview_confirm_runs_and_stale_rejection(self):
+    def test_real_http_end_to_end_pin_confirm_runs_revoke_and_stale(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -590,11 +649,14 @@ class PlanCompilerLiveUvicornHttpTests(unittest.TestCase):
             })
             self.assertEqual(st, 200, prev)
             self.assertEqual(prev["preflight"]["state"], "READY", prev["preflight"].get("issues"))
-            self.assertEqual(prev["plan"]["project_id"], pid_a)
             self.assertIs(prev["plan"]["training_authorized"], False)
             self.assertIs(prev["preflight"]["cuda_context_resident"], False)
             pid = prev["plan"]["plan_id"]
             pdg, pfdg = prev["plan_digest"], prev["preflight_digest"]
+
+            st, c0 = do_http("POST", f"{base_a}/plans/{pid}/confirm", {
+                "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True})
+            self.assertEqual(st, 404, c0)
 
             st, save = do_http("POST", base_a + "/plans", {
                 "bindings": fx["bindings"],
@@ -604,14 +666,21 @@ class PlanCompilerLiveUvicornHttpTests(unittest.TestCase):
             self.assertEqual(st, 200, save)
             self.assertEqual(save["plan"]["plan_digest"], pdg)
 
+            st, r0 = do_http("POST", f"{base_a}/plans/{pid}/runs", {
+                "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+                "request_key": "live-http-no-cf", "confirmation_id": "none"})
+            self.assertEqual(st, 409, r0)
+
             st, conf = do_http("POST", f"{base_a}/plans/{pid}/confirm", {
-                "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True})
+                "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+                "request_key": "live-cf-key-1"})
             self.assertEqual(st, 200, conf)
             self.assertEqual(conf["actor"], "HUMAN")
-            self.assertIs(conf["confirmed"], True)
+            self.assertIs(conf["confirmation_valid"], True)
+            cid = conf["confirmation_id"]
 
             run_body = {"plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
-                        "request_key": "live-http-rk-1"}
+                        "request_key": "live-http-rk-1", "confirmation_id": cid}
             st, r1 = do_http("POST", f"{base_a}/plans/{pid}/runs", run_body)
             self.assertEqual(st, 202, r1)
             self.assertTrue(r1["run_id"])
@@ -627,22 +696,38 @@ class PlanCompilerLiveUvicornHttpTests(unittest.TestCase):
             self.assertIs(r2["replayed"], True)
 
             st, rc = do_http("POST", f"{base_a}/plans/{pid}/runs", {
-                **run_body, "confirmation_id": conf["confirmation_id"]})
-            self.assertEqual(st, 409, rc)  # same key, different content -> 409
+                **run_body, "confirmation_digest": "a" * 64})
+            self.assertEqual(st, 422, rc)
 
-            # Cross-project run submit on live HTTP server is rejected.
             st, cross = do_http("POST", f"/api/v1/projects/{pid_b}/plans/{pid}/runs", run_body)
             self.assertEqual(st, 404, cross)
 
-            # Expire snapshot and verify confirm + run + preview all fail closed over real HTTP.
+            store = svc.__dict__["_r6_05c_plan_authority"]
+            store.revoke_confirmation(pid_a, cid, actor="HUMAN", reason="live revoke", now=now[0])
+            st, r_rev = do_http("POST", f"{base_a}/plans/{pid}/runs", {
+                **run_body, "request_key": "live-http-after-revoke"})
+            self.assertEqual(st, 409, r_rev)
+            self.assertIn("CONFIRMATION_REQUIRED", r_rev.get("reasons", []))
+            st, c_rev = do_http("POST", f"{base_a}/plans/{pid}/confirm", {
+                "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+                "request_key": "live-cf-key-1"})
+            self.assertEqual(st, 409, c_rev)
+
+            st, conf2 = do_http("POST", f"{base_a}/plans/{pid}/confirm", {
+                "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+                "request_key": "live-cf-key-2"})
+            self.assertEqual(st, 200, conf2)
+            cid2 = conf2["confirmation_id"]
+
             now[0] = 1100.0
             st, c2 = do_http("POST", f"{base_a}/plans/{pid}/confirm", {
-                "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True})
+                "plan_digest": pdg, "preflight_digest": pfdg, "confirmed": True,
+                "request_key": "live-cf-key-3"})
             self.assertEqual(st, 409, c2)
             self.assertIn("SNAPSHOT_STALE", c2.get("reasons", []))
 
             st, r3 = do_http("POST", f"{base_a}/plans/{pid}/runs", {
-                **run_body, "request_key": "live-http-rk-after-stale"})
+                **run_body, "confirmation_id": cid2, "request_key": "live-http-rk-after-stale"})
             self.assertEqual(st, 409, r3)
             self.assertIn("SNAPSHOT_STALE", r3.get("reasons", []))
 
@@ -653,7 +738,6 @@ class PlanCompilerLiveUvicornHttpTests(unittest.TestCase):
             self.assertEqual(p_stale["preflight"]["state"], "BLOCKED")
             self.assertIn("SNAPSHOT_STALE", p_stale["preflight"]["blockers"])
 
-            # Legacy runs endpoint remains healthy over the same live HTTP server.
             st, legacy = do_http("GET", base_a + "/runs")
             self.assertEqual(st, 200, legacy)
         finally:

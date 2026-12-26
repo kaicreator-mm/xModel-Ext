@@ -940,7 +940,7 @@ export function RunWorkbenchPanel({project,tools,disabled=false,preflightClient,
     return()=>{stop=true;clearInterval(timer);};
   },[state.runId,state.pollEnabled,state.run?.state,controller]);
   return <>
-    <RunPlanPreflightSection project={project} disabled={disabled} client={preflightClient} fetcher={preflightFetcher}/>
+    <RunPlanPreflightSection key={project} project={project} disabled={disabled} client={preflightClient} fetcher={preflightFetcher}/>
     <RunWorkbenchView state={state} actions={controller} disabled={disabled}/>
   </>;
 }
@@ -1013,6 +1013,10 @@ export interface RunPlanPreflightSectionProps {
   fetcher?:typeof fetch;
 }
 
+export function planDraftForProject(prevProject:string,nextProject:string,currentDraft:string):string{
+  return prevProject!==nextProject?"{}":currentDraft;
+}
+
 export function RunPlanPreflightSection({project,disabled=false,client,fetcher}:RunPlanPreflightSectionProps){
   const resolvedClient=useMemo(
     ()=>client??createRunPreflightClient(fetcher??fetch),
@@ -1027,6 +1031,24 @@ export function RunPlanPreflightSection({project,disabled=false,client,fetcher}:
   const [catalog,setCatalog]=useState<PlanAssetCandidateCatalog|null>(null);
   const [assetLoading,setAssetLoading]=useState(false);
   const [assetError,setAssetError]=useState<string|null>(null);
+
+  // P3: switching project resets host draft, applied bindings, asset candidates and
+  // panel epoch synchronously before children render (never leaks A's bindings to B).
+  const projectRef=useRef(project);
+  projectRef.current=project;
+  const [draftProject,setDraftProject]=useState(project);
+  if(draftProject!==project){
+    setDraftProject(project);
+    setAppliedBindings({});
+    setAppliedTaskType("fine_tuning");
+    setFormEpoch(n=>n+1);
+    setDraftText(planDraftForProject(draftProject,project,draftText));
+    setDraftError(null);
+    setInvalidatedNotice(null);
+    setCatalog(null);
+    setAssetLoading(false);
+    setAssetError(null);
+  }
 
   const readDraftObject=():RecordValue|null=>{
     let parsed:unknown;
@@ -1070,6 +1092,7 @@ export function RunPlanPreflightSection({project,disabled=false,client,fetcher}:
         getJson(`/api/v1/projects/${enc}/models`),
         getJson(`/api/v1/projects/${enc}/environments?limit=20`),
       ]);
+      if(projectRef.current!==project)return;
       setCatalog({
         objective:objectiveRefFromRecord(objRaw,project),
         templates:planAssetRefOptions(tplRaw,"template",project),
@@ -1102,7 +1125,7 @@ export function RunPlanPreflightSection({project,disabled=false,client,fetcher}:
     <Card title="05C 正式计划实例化与预检 · compiler_for_service（plans 页正式入口）" size="small">
       <Alert type="info" showIcon
         message="bindings + overrides → PlanRevision + Preflight（CPU 预检，不探测/不驻留 CUDA，不授予训练权限）"
-        description="可从下方读取本项目已登记的真实模板/模型/环境引用填入草稿（只读列表，不触发探针），也可直接编辑 bindings JSON（含 objective、views、admissions、budget 等；acceptance 推荐传 {protocol_digest, role} 引用服务端已存评价协议，避免完整 specification 经浏览器浮点序列化后摘要漂移）。缺真实资产、缺 FIT 准入或快照过期时服务端保持 BLOCKED。预检通过仍须显式勾选确认；05C 提交仅按服务端摘要与 live 复核登记 HOLD 运行意向，不启动 GPU、不自动训练（runnable=false、training_authorized=false、autostart=false）。"/>
+        description="流程：1) 运行计划预检（纯预览，未写入可信存储，未固定不可确认/运行）→ 2) 点击“固定当前计划版本”（POST /plans 校验 preview_digest 后固定）→ 3) 勾选显式确认（调用 /confirm 由服务端独立签发 confirmation_id 回执）→ 4) 提交计划运行（携带 confirmation_id，服务端复核有效确认与 live FIT/环境）。可从下方读取本项目真实模板/模型/环境引用填入草稿（只读列表，不触发探针），或直接编辑 bindings JSON（acceptance 推荐传 {protocol_digest, role} 引用服务端已存评价协议，避免完整 specification 经浏览器浮点序列化后摘要漂移）。切换项目会自动清空草稿与确认状态；05C 提交仅登记 HOLD 运行意向，不启动 GPU、不自动训练（runnable=false、training_authorized=false、autostart=false）。"/>
       <div style={{marginTop:8}}>
         <Space wrap style={{marginBottom:8}}>
           <Button size="small" loading={assetLoading} disabled={disabled} onClick={()=>void loadAssets()}

@@ -699,7 +699,7 @@ class PlanPreviewInput(StrictBody):
 class PlanSaveInput(StrictBody):
     bindings:dict[str,Any]=Field(default_factory=dict)
     overrides:dict[str,Any]=Field(default_factory=dict)
-    preview_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    preview_digest:str=Field(min_length=64,max_length=64)
 
 
 class PlanConfirmInput(StrictBody):
@@ -715,8 +715,7 @@ class PlanRunSubmitInput(StrictBody):
     preflight_digest:str=Field(min_length=64,max_length=64)
     confirmed:bool=Field(default=False,strict=True)
     request_key:str=Field(min_length=1,max_length=128)
-    confirmation_id:str|None=Field(default=None,min_length=1,max_length=128)
-    confirmation_digest:str|None=Field(default=None,min_length=64,max_length=64)
+    confirmation_id:str=Field(min_length=1,max_length=128)
 
 
 def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localhost","[::1]")):
@@ -1249,8 +1248,9 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
             confirmed=body.confirmed,note=body.note)
 
     # R6 05C plan compiler routes (L2 /plans surface; legacy /runs routes above unchanged).
-    # Never probes CUDA, never trusts client plan/preflight/confirmation bodies or actor,
-    # never starts training or background supervisor; run intents stay HOLD.
+    # Pure unpinned preview; pin via POST /plans(preview_digest); independent prior confirm
+    # via POST /plans/{id}/confirm; POST /runs never mints confirmation, never probes CUDA,
+    # never starts training or background supervisor (run intents stay HOLD).
     from ..workflow.service import PlanCompilerGateError
 
     @app.exception_handler(PlanCompilerGateError)
@@ -1285,7 +1285,6 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def plan_compiler_run_submit(project_id:str,plan_id:str,body:PlanRunSubmitInput):
         return service.plan_compiler_run_submit(project_id,plan_id,plan_digest=body.plan_digest,
             preflight_digest=body.preflight_digest,confirmed=body.confirmed,
-            request_key=body.request_key,confirmation_id=body.confirmation_id,
-            confirmation_digest=body.confirmation_digest)
+            request_key=body.request_key,confirmation_id=body.confirmation_id)
 
     return app
