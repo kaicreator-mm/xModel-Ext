@@ -8,7 +8,7 @@ const text=(v:unknown)=>v==null?"—":typeof v==="string"?v:JSON.stringify(v);
 const familyLabels:Record<string,string>={distillation:"蒸馏",fine_tuning:"微调",pruning:"剪枝",quantization:"量化"};
 const Json=({value}:{value:unknown})=><pre className="result-json">{JSON.stringify(value,null,2)}</pre>;
 export function ExperienceTable({records}:{records:RecordValue[]}){
- return <Table size="small" rowKey="experience_id" dataSource={records} pagination={{pageSize:5}} columns={[
+ return <Table size="small" rowKey="experience_id" dataSource={records} pagination={{pageSize:5}} scroll={{x:640}} columns={[
   {title:"方法",render:(_,r)=>text(r.methods)},{title:"结果",render:(_,r)=><Tag>{text(r.outcome)}</Tag>},
   {title:"条件 / 经验",render:(_,r)=><><div>{text(r.condition)}</div><Typography.Text type="secondary">{text(r.lesson)}</Typography.Text></>},
   {title:"证据",render:(_,r)=><details><summary>来源</summary><Json value={{commit:r.source_commit,path:r.source_path,witness:r.witness_id,artifacts:r.artifact_digests}}/></details>}
