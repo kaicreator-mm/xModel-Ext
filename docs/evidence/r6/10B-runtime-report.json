@@ -1,0 +1,813 @@
+{
+  "schema": "xmodel.r6.10b-vertical-non-gpu-runtime.v1",
+  "head_sha": "a190d0e-archive-tree",
+  "transport": "real uvicorn loopback TCP sockets via httpx trust_env=False",
+  "cuda_env": "",
+  "torch_cuda_available": false,
+  "torch_cuda_device_count": 0,
+  "checks": [],
+  "phases": {
+    "import_and_fit_admission": {
+      "state": "PASS",
+      "wall_s": 51.093,
+      "detail": {
+        "tiny_local_model": {
+          "id": "ui-import-tiny-45b79e2f6b69",
+          "revision": 1,
+          "digest": "c9cf14d2e66925822301333cd98c7853b07dd3b3f4f20dbbb1627a0dbad7602a",
+          "manifest_digest": "18128085a0dfe1fd3cb982ab02ad5f64a6e07c8a0fe8bdb99b7ea33a903bc7ce",
+          "license": "apache-2.0"
+        },
+        "hf_url_offline": {
+          "http_status": 200,
+          "state": "REMOTE_METADATA_ONLY",
+          "usable": false,
+          "errors": [
+            "NO_WEIGHTS",
+            "WEIGHTS_NOT_LOCAL"
+          ],
+          "acquisition_policy": "NEVER",
+          "download_authorized": false
+        },
+        "dataset_preview": {
+          "preview_digest": "78e3732fa9d49c3b4f873fb1ed6e33481ff195f03566983a54084842d7ba6311",
+          "state": "PREVIEW_READY",
+          "usable": true,
+          "role": "FIT",
+          "errors": [],
+          "warnings": [
+            "LICENSE_UNDECLARED"
+          ]
+        },
+        "dataset_commit_status": 422,
+        "real_hymt_1_8b_import": {
+          "model_revision": {
+            "id": "hy-mt3-1-8b-39ca16ecd9df",
+            "revision": 1,
+            "digest": "1f3b231233a0d32bfd1e727eb7587a8402c5209f3c5de709c1de2fa0b5d7ba0f",
+            "manifest_digest": "69bcc49f15e188381b5fc383df56bb260628157bcb5600c80ace64f857a2b9d1",
+            "artifact_kind": "BASE_WEIGHTS"
+          },
+          "ref": {
+            "project_id": "e0f222043282473bb81d41ddaf74bdec",
+            "kind": "model",
+            "id": "hy-mt3-1-8b-39ca16ecd9df",
+            "revision": 1,
+            "digest": "1f3b231233a0d32bfd1e727eb7587a8402c5209f3c5de709c1de2fa0b5d7ba0f"
+          },
+          "file_count": 7,
+          "total_bytes": 3591897869,
+          "model_safetensors_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+          "weight_dtypes": [
+            "BF16"
+          ],
+          "tensor_count": 354,
+          "license": null,
+          "license_source": null,
+          "warnings": [
+            "LICENSE_UNDECLARED"
+          ]
+        },
+        "real_hymt_1_8b_detail_keys": [
+          "card",
+          "data",
+          "detail_digest",
+          "evaluation",
+          "export",
+          "files",
+          "issues",
+          "layers",
+          "lineage",
+          "links",
+          "native_load",
+          "project_id",
+          "ref",
+          "runnable",
+          "schema",
+          "training",
+          "training_authorized",
+          "trial",
+          "version",
+          "versions"
+        ],
+        "upstream_sha256_pin_crosscheck_18b": {
+          "checked_files": 1,
+          "mismatches": [],
+          "pins_total_all_18_files_verified_in_separate_pass": true
+        },
+        "real_hymt_7b_import": {
+          "model_revision": {
+            "id": "hy-mt3-7b-a4aa6eafa37d",
+            "revision": 1,
+            "digest": "efea6a74aeddfbf0047e599af56510f45133ad7a674f8763a1e7b68e2fe271d6",
+            "manifest_digest": "b322dd84facf20b33a6419d076e758b6edac5117fd9cd08f98eb07dbfd98c552"
+          },
+          "ref": {
+            "project_id": "e0f222043282473bb81d41ddaf74bdec",
+            "kind": "model",
+            "id": "hy-mt3-7b-a4aa6eafa37d",
+            "revision": 1,
+            "digest": "efea6a74aeddfbf0047e599af56510f45133ad7a674f8763a1e7b68e2fe271d6"
+          },
+          "shard_count": 4,
+          "total_bytes": 15025636387,
+          "weight_dtypes": [
+            "BF16"
+          ],
+          "warnings": [
+            "LICENSE_UNDECLARED"
+          ],
+          "license": null
+        },
+        "real_7b_missing_shard_negative": {
+          "missing_shards": [
+            "model-00004-of-00004.safetensors"
+          ],
+          "errors": [
+            "MISSING_SHARDS"
+          ],
+          "commit_rejected_status": 400,
+          "source_files_modified": false
+        },
+        "j_adapter_import": {
+          "artifact_kind": "ADAPTER",
+          "usable": true,
+          "warnings": [
+            "CONFIG_MISSING",
+            "LICENSE_UNDECLARED"
+          ],
+          "license": null,
+          "model_revision": {
+            "id": "adapter-372e52c58055",
+            "revision": 1,
+            "digest": "6371eae02330ace1b1e320c274805c1ae459ac78e3f44f5bc395316466333ce7",
+            "manifest_digest": "cac7d423612e479be7e35b0f10477ea0eb0541b4d312438065d99786f5207b59"
+          },
+          "ref": {
+            "project_id": "e0f222043282473bb81d41ddaf74bdec",
+            "kind": "model",
+            "id": "adapter-372e52c58055",
+            "revision": 1,
+            "digest": "6371eae02330ace1b1e320c274805c1ae459ac78e3f44f5bc395316466333ce7"
+          }
+        },
+        "model_list_count_after_imports": 4,
+        "code_clue_not_in_models_list": true,
+        "typed_fit_admission_on_r44_copy": {
+          "typed_version_count": 10,
+          "partition_kind_counts": {
+            "FAMILY": 38,
+            "ROW": 76,
+            "TEXT": 74
+          },
+          "without_startup_verifier": {
+            "error_type": "ContractError",
+            "code": null,
+            "message": "training admission verifier is not configured at startup"
+          },
+          "refusals_with_test_verifier": [
+            {
+              "vid_prefix": "415659ae2bc4",
+              "project": "df13",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            },
+            {
+              "vid_prefix": "399a1a0c080b",
+              "project": "df13",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            },
+            {
+              "vid_prefix": "4d44c4a84e98",
+              "project": "df13",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            },
+            {
+              "vid_prefix": "9c6722893e29",
+              "project": "df13",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            },
+            {
+              "vid_prefix": "ec3b18057187",
+              "project": "e68c1fb6d1944ce3a36582a18f3579a3",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            },
+            {
+              "vid_prefix": "00d5e8637889",
+              "project": "e68c1fb6d1944ce3a36582a18f3579a3",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            },
+            {
+              "vid_prefix": "39cfb12a117a",
+              "project": "e68c1fb6d1944ce3a36582a18f3579a3",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            },
+            {
+              "vid_prefix": "34d511d7ad6d",
+              "project": "e68c1fb6d1944ce3a36582a18f3579a3",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            },
+            {
+              "vid_prefix": "7f010c203fba",
+              "project": "e68c1fb6d1944ce3a36582a18f3579a3",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            },
+            {
+              "vid_prefix": "088823af27e4",
+              "project": "e68c1fb6d1944ce3a36582a18f3579a3",
+              "admitted": false,
+              "error_type": "ContractError",
+              "code": null,
+              "message": "corpus projection provenance required (missing mapping provenance)"
+            }
+          ],
+          "refused_count": 10,
+          "prod_cuda_preflight_fit_gate": {
+            "error_type": "ContractError",
+            "code": null,
+            "message": "training admission verifier is not configured at startup"
+          },
+          "prod_cuda_preflight_output_dir_created": false
+        },
+        "mine_fit_errors_unadmitted": {
+          "code": "FIT_ADMISSION_REQUIRED",
+          "reviewer_calls": 0
+        }
+      }
+    },
+    "j_start_pins_and_parameter_preflight": {
+      "state": "PASS",
+      "wall_s": 36.147,
+      "detail": {
+        "base_digest": "93467e6ec8c6169af49e4d290578040f05f6d5ef374e1fdb3678059ee2fe7509",
+        "j_adapter_dir_digest": "9a09f6517b07a4547606d3399c503569f6d5fb3b766ed8f47070fb2e25fe745d",
+        "j_weights_sha256": "dd1491c928e71dd6a4074639b48f4a7058c3a3c13e02bc63ba51f64fefd3f1d8",
+        "j_global_step_embedded": null,
+        "j_r": 32,
+        "j_alpha": 64,
+        "j_targets": [
+          "down_proj",
+          "gate_proj",
+          "k_proj",
+          "o_proj",
+          "q_proj",
+          "up_proj",
+          "v_proj"
+        ],
+        "parent_step_from_startref": 3200,
+        "fit_provenance_in_preflight": {
+          "source": "CPU_FIXTURE_INLINE_FIT",
+          "verified_admission": false,
+          "fixture_only": true
+        },
+        "preflight_only_no_output_dir_created": true,
+        "tokenizer_digests": {
+          "05c_from_files": "e8043cb40b6b82e1eeb2cdc214e1af45d058a65f74651b03addb2aa565be35d2",
+          "legacy_student_ref": "5721d98d30f35159aad49010658ba50d74011ddfd5138ae022bc7ef1be8ec940",
+          "06c_obj": "711982e1f5b1be6f9e4251d8b3c69736bdb4705b39b5f5dcbf200ccc5bb1bc70"
+        },
+        "startref_tokenizer_digest_preflight_matrix": {
+          "05c_file_digest": {
+            "accepted": false,
+            "error_type": "StartRefVerificationError",
+            "code": "WRONG_START_J",
+            "message": "WRONG_START_J: StartRef tokenizer_digest disagrees with actual tokenizer"
+          },
+          "legacy_student_ref_tok_digest": {
+            "accepted": false,
+            "error_type": "StartRefVerificationError",
+            "code": "WRONG_START_J",
+            "message": "WRONG_START_J: StartRef tokenizer_digest disagrees with actual tokenizer"
+          },
+          "06c_obj_digest": {
+            "accepted": true
+          }
+        },
+        "startref_06c_tokenizer_digest_in_05c_compare_errors": [
+          "WRONG_START_J"
+        ],
+        "lora_rank_16_vs_j_rank_32": {
+          "accepted": false,
+          "code": "ADAPTER_CONFIG_MISMATCH",
+          "message": "ADAPTER_CONFIG_MISMATCH: warm start adapter r/lora_alpha/target_modules must match EffectiveConfig LoRA parameters"
+        },
+        "wrong_base_digest": {
+          "accepted": false,
+          "code": "WRONG_BASE"
+        },
+        "external_j_checkpoint_exact_resume": {
+          "refused": true,
+          "error_type": "SnapshotCorruptionError",
+          "code": "SNAPSHOT_CORRUPT",
+          "output_dir_created": false
+        }
+      }
+    },
+    "engine_and_handler_binding_boundaries": {
+      "state": "PASS",
+      "wall_s": 0.394,
+      "detail": {
+        "preview_http_status": 200,
+        "native_template_preflight_state": "BLOCKED",
+        "native_template_preflight_blockers": [
+          "ACCEPTANCE_REQUIRED",
+          "ENVIRONMENT_NOT_PROBED",
+          "ENVIRONMENT_REQUIRED",
+          "FIT_VIEW_REQUIRED",
+          "INVALID_PORT",
+          "MISSING_REQUIRED_INPUT",
+          "MODEL_REQUIRED",
+          "OBJECTIVE_REQUIRED",
+          "TASK_TYPE_CAPABILITY_MISMATCH",
+          "VIEW_REQUIRED"
+        ],
+        "default_cpu_engineering_handlers": [
+          "engineering.cpu_scripted",
+          "engineering.merge",
+          "engineering.pass"
+        ],
+        "validate_handler_binding_rejection": "handler_bindings only allow server CPU engineering handlers: native_hf.train"
+      }
+    },
+    "recovery_and_run_lifecycle_real_tcp_restart": {
+      "state": "PASS",
+      "wall_s": 7.452,
+      "detail": {
+        "old_server_socket_closed_after_restart": true,
+        "server1_and_service_closed_reopened_on_same_sqlite": true,
+        "interrupted_before_resume": "INTERRUPTED",
+        "recovered_run": {
+          "run_id": "c0b44c834eea940e67f4f3cb29b15417",
+          "final_state": "COMPLETE",
+          "training_status": "NOT_TRAINING_CPU_ENGINEERING",
+          "native_training": false,
+          "gpu_allocated": false,
+          "training_authorized": false,
+          "task_a_attempts": 1,
+          "task_b_attempts": [
+            [
+              1,
+              "INTERRUPTED"
+            ],
+            [
+              2,
+              "SUCCEEDED"
+            ]
+          ],
+          "b_job_ids_differ": true,
+          "orphan_artifact_count_excluded": 1,
+          "09a_fact_map_b_and_a": {
+            "a@1": "SUCCEEDED",
+            "b@1": "INTERRUPTED",
+            "b@2": "SUCCEEDED"
+          },
+          "09a_terminal_experiences": [
+            "SUCCEEDED"
+          ],
+          "09a_reconcile_ok": true
+        },
+        "fail_retry_run": {
+          "run_id": "35b2c6cc052f3d89e2c0617dd8359a39",
+          "failed_then_complete": "FAILED->COMPLETE",
+          "flaky_error_type": "DagTaskFailed",
+          "terminal_experience_outcomes": [
+            "FAILED",
+            "SUCCEEDED"
+          ],
+          "distinct_terminal_experience_ids": 2,
+          "flaky_attempts": {
+            "1": "FAILED",
+            "2": "SUCCEEDED"
+          },
+          "keep_fact_count": 1
+        },
+        "cancel_run": {
+          "run_id": "757130e721ca7c78ba1088a221e31bb0",
+          "state": "CANCELLED",
+          "after_second_cancel_state": "CANCELLED",
+          "terminal_experience_outcomes": [
+            "CANCELLED"
+          ]
+        }
+      }
+    },
+    "experience_reuse_09a_09b_to_next_template": {
+      "state": "PASS",
+      "wall_s": 4.162,
+      "detail": {
+        "single_run_not_promoted": {
+          "state": "UNKNOWN",
+          "suggestions_len": 0,
+          "hypotheses_len": 1
+        },
+        "two_distinct_runs_promoted_suggested": {
+          "state": "SUGGESTED",
+          "lr_value": 0.002,
+          "distinct_run_count": 2,
+          "source_run_ids_match": true,
+          "adoption": "NOT_DETERMINED",
+          "real_llm": "NOT_RUN"
+        },
+        "counterexamples_present": true,
+        "search": {
+          "global_items": 13,
+          "neg_plan_items": 1,
+          "no_similar_hardware_no_similar_flag": true
+        },
+        "reject_flow": {
+          "after_suggestions": 0,
+          "facts_unchanged": true,
+          "idempotent_replay": true,
+          "chat_after_sync_present": true
+        },
+        "template_extraction_and_next_plan": {
+          "saved_template_revision": 1,
+          "replayed_extraction_no_new_revision": true,
+          "extracted_node_learning_rates": [
+            0.002
+          ],
+          "next_plan_id": "plan-36452d38de1c34364f75",
+          "next_plan_preflight_state": "READY",
+          "next_plan_autostart": false,
+          "next_plan_learning_rates": [
+            0.002
+          ],
+          "next_plan_nodes_carry_extracted_learning_rate": true
+        },
+        "round2_review_probes_observed": {
+          "extraction_same_chat_request_key_different_run_session_persist": {
+            "http_status": 409,
+            "body_keys": [
+              "detail"
+            ],
+            "replayed": null,
+            "code": null,
+            "detail_preview": "{\"detail\": {\"code\": \"REQUEST_KEY_CONFLICT\", \"message\": \"extraction idempotency key bound to different request\"}}"
+          },
+          "objective_domain_mismatch_fallback": {
+            "domain_fallback_present_in_json": true,
+            "OBJECTIVE_DOMAIN_FALLBACK_in_reason_codes": true,
+            "reason_codes": [
+              "MULTI_RUN_POSITIVE_VERIFIED",
+              "OBJECTIVE_DOMAIN_FALLBACK",
+              "COUNTEREXAMPLES_CITED"
+            ],
+            "no_similar_experience": false,
+            "notice": "检索到 2 条 FRESH 硬件快照上的正向事实；部分参数由 ≥2 个独立运行复验支持形成建议（已引用正例与反例来源）。 本次使用了明示的目标领域降级（domain_fallback）：目标领域无精确匹配，已降级到同模型/语言/部署兼容的其他领域事实，须人工核对领域差异。建议可拒绝、可追溯，应用须显式确认与新预检；不自动执行、不授予训练或模型采纳权限。",
+            "fallback_substrings": [
+              "\"domain_fallback_used\": true",
+              "\"domain_fallback_used\": true",
+              "\"domain_fallback_used\": true",
+              "\"domain_fallback\": true"
+            ]
+          }
+        }
+      }
+    },
+    "comparison_08a_real_http_service": {
+      "state": "PASS",
+      "wall_s": 0.627,
+      "detail": {
+        "predictions_source": "REAL_CPU_INFERENCE_ONLY_BASE_VS_BASE_PLUS_J3200_ADAPTER_ON_DEV_SELECTION_CANDIDATE_ROWS",
+        "evaluation_id": "ie-e09b425a4dc849dc91760b4b",
+        "protocol_digest": "9e6ea36fd3d98c248536f642c9210da22924beb6a26b72a5d24bd14a5fde65b6",
+        "decision": "RETAIN_BASELINE",
+        "outcome": "PENDING_REVIEW",
+        "comparable": true,
+        "reasons": [
+          "COMET_NOT_MEASURED",
+          "HARD_CONSTRAINT_FAILED:min_completion_floor",
+          "NO_PROMOTABLE_CANDIDATE",
+          "SEMANTIC_PENDING_REVIEW"
+        ],
+        "denominators": {
+          "my-zh": {
+            "expected_n": 2,
+            "consistent_n": true
+          },
+          "zh-my": {
+            "expected_n": 2,
+            "consistent_n": true
+          }
+        },
+        "scorecards_summary": [
+          {
+            "label": "hy-mt3-1.8b-base",
+            "model_digest": "93467e6ec8c6169a…",
+            "status": "SCORED",
+            "directions": {
+              "my-zh": {
+                "n": 2,
+                "chrfpp": 73.45116035667573
+              },
+              "zh-my": {
+                "n": 2,
+                "chrfpp": 0.0
+              }
+            }
+          },
+          {
+            "label": "hy-mt3-1.8b-plus-J@3200-lora",
+            "model_digest": "9a09f6517b07a454…",
+            "status": "SCORED",
+            "directions": {
+              "my-zh": {
+                "n": 2,
+                "chrfpp": 100.0
+              },
+              "zh-my": {
+                "n": 2,
+                "chrfpp": 0.0
+              }
+            }
+          }
+        ],
+        "real_comet": "NOT_RUN",
+        "contains_controlled_fixture_evidence": true,
+        "no_text_leak_in_public_result": true,
+        "idempotent_replay_no_duplicate_row": true,
+        "negatives": {
+          "holdout_path": {
+            "status": 409,
+            "body_code": null,
+            "detail": "request_key already used with different 08A evaluation payload"
+          },
+          "fit_role_status": 400,
+          "severe_labels_on_non_fixture_status": 400,
+          "reference_set_mismatch_preflight_reasons": [
+            "REFERENCE_SET_MISMATCH"
+          ]
+        }
+      }
+    },
+    "historical_df13_receipt_and_parameter_audit": {
+      "state": "PASS",
+      "wall_s": 1.4,
+      "detail": {
+        "historical_run_id": "9fad96a726df4a9fa52dbe953a9477c7",
+        "historical_origin": "R4.5.1 run from 2026-12-24 (copied read-only for 10B audit, NOT new a190d0e training)",
+        "submission_flags": {
+          "namespace": "engineering_fixture",
+          "native_training": true,
+          "training_authorized": false,
+          "admission_scope": "DF13_CANDIDATE_FIXTURE_CONFIRMED",
+          "application_runnable": false,
+          "candidate_only": true
+        },
+        "native_terminal_receipt_sha256_and_bytes_verified": true,
+        "native_terminal": {
+          "status": "COMPLETE",
+          "step": 2,
+          "supervised_tokens": 80
+        },
+        "stages": [
+          {
+            "stage_id": "reference_sft",
+            "receipt_file_found_by_sha256": true,
+            "stage_file_sha256_matches_terminal": true,
+            "native_step": 2,
+            "native_tokens": 59,
+            "stage_supervised_tokens": 59,
+            "receipt_actual_updates": 2,
+            "receipt_actual_tokens": 59,
+            "artifact_digest": "5c6da763a0dabf4857a1f874a925c1ddc9446ced76517af4186e80def28ff392",
+            "updates": [
+              1,
+              2
+            ],
+            "adapter_reload_inspect": {
+              "dir_digest": "5c6da763a0dabf4857a1f874a925c1ddc9446ced76517af4186e80def28ff392",
+              "r": 8,
+              "lora_alpha": 16,
+              "target_modules": [
+                "down_proj",
+                "gate_proj",
+                "k_proj",
+                "o_proj",
+                "q_proj",
+                "up_proj",
+                "v_proj"
+              ],
+              "tensor_count": 448
+            }
+          },
+          {
+            "stage_id": "teacher_sft",
+            "receipt_file_found_by_sha256": true,
+            "stage_file_sha256_matches_terminal": true,
+            "native_step": 2,
+            "native_tokens": 80,
+            "stage_supervised_tokens": 80,
+            "receipt_actual_updates": 2,
+            "receipt_actual_tokens": 80,
+            "artifact_digest": "21623b6e79200bb3aafa212529d7f9a5dc8a1f85894c20f56c9476641a2e63a1",
+            "updates": [
+              1,
+              2
+            ],
+            "adapter_reload_inspect": {
+              "dir_digest": "21623b6e79200bb3aafa212529d7f9a5dc8a1f85894c20f56c9476641a2e63a1",
+              "r": 8,
+              "lora_alpha": 16,
+              "target_modules": [
+                "down_proj",
+                "gate_proj",
+                "k_proj",
+                "o_proj",
+                "q_proj",
+                "up_proj",
+                "v_proj"
+              ],
+              "tensor_count": 448
+            }
+          }
+        ],
+        "stage_sum_actual_tokens": 139,
+        "stage_sum_actual_updates": 4,
+        "run_terminal_vs_stage_sum": {
+          "terminal_step": 2,
+          "stage_sum_updates": 4,
+          "terminal_supervised_tokens": 80,
+          "stage_sum_actual_tokens": 139
+        },
+        "checkpoint_verification_on_a190d0e": {
+          "load_checkpoint_ok": true,
+          "manifest_digest": "8098b2ba9f21178b038aa153dac48c1c282fbd6e0411b355917c980daa6f9412"
+        },
+        "submitted_build_parameters": {
+          "learning_rate": 0.0001,
+          "max_steps": 2,
+          "rank": 8,
+          "seed": 42,
+          "max_length": 128,
+          "dtype": "float32",
+          "route": "trl-peft-cuda-fp32-v1",
+          "max_new_tokens": 256,
+          "namespace": "engineering_fixture",
+          "stage_order": [
+            "reference_sft",
+            "teacher_sft"
+          ]
+        },
+        "comparison_from_ledger": {
+          "adoption": "NOT_DETERMINED",
+          "comparable": true,
+          "development_gate_passed": false,
+          "development_gate_reasons": [
+            "CANDIDATE_OUTPUTS_INCOMPLETE",
+            "CORPUS_CHRFPP_NOT_IMPROVED",
+            "SEMANTIC_PENDING_REVIEW",
+            "SENTENCE_MEAN_NOT_IMPROVED"
+          ]
+        },
+        "a190d0e_service_on_copied_db": {
+          "http_statuses": {
+            "workspace": 200,
+            "runs_list": 200,
+            "run_detail": 200,
+            "run_comparison": 200,
+            "historical_run_found_in_service": true
+          },
+          "comparison_summary": {
+            "comparable": true,
+            "base_replaced": false,
+            "adoption_decision": "ARCHIVE_ONLY_NO_BASE_REPLACEMENT",
+            "adoption_status": "ARCHIVED_NEGATIVE",
+            "evaluation_status": "EVALUATED",
+            "artifact_status": "MISSING_OR_CHANGED",
+            "top_keys": [
+              "admission_scope",
+              "adoption_decision",
+              "adoption_status",
+              "application_runnable",
+              "archives",
+              "arms",
+              "artifact_status",
+              "base_replaced",
+              "candidate",
+              "candidate_only",
+              "comparable",
+              "comparison_receipt_digest",
+              "comparison_source",
+              "digests",
+              "direction_contract_digest",
+              "direction_coverage_complete",
+              "directions",
+              "evaluated_directions",
+              "evaluation_status",
+              "expected_directions",
+              "export_stage",
+              "kind",
+              "ledger_sha256",
+              "logs",
+              "missing_directions"
+            ]
+          },
+          "open_error": null
+        }
+      }
+    }
+  },
+  "boundaries": {
+    "training_started": false,
+    "gpu_training_started": false,
+    "gpu_inference_started": false,
+    "optimizer_steps": 0,
+    "paid_api": "NOT_RUN",
+    "external_mt_pruning_scripts": "NOT_RUN",
+    "holdout_or_test_read": false,
+    "independent_eval_body_read": false,
+    "external_queue_modified": false,
+    "quality_claim": "NONE",
+    "release_claim": "NONE",
+    "mobile_claim": "NONE"
+  },
+  "environment_or_gpu_probe_calls": 0,
+  "nvidia_smi_read_only_end": "11329 MiB, 4816 MiB, 63 %",
+  "probe_guard_ok": true,
+  "failed_phases": [],
+  "state": "PASS",
+  "source_sha256": {
+    "src/xmodel_ext/api/__init__.py": "b3a2ef3f460a4895572322e7b0112e30ba65145ac1db95fcc802613f6c1a0ac5",
+    "src/xmodel_ext/workflow/service.py": "7f76102bbc8f83533eb58e02653c694976e4eb6adc69900198869b380cba0ee3",
+    "src/xmodel_ext/workflow/engine.py": "606003a4320579d4281539469c0e4bf212108de4daaef0331a5c96ad926527e9",
+    "src/xmodel_ext/adapters/training/native_hf.py": "7c034a8188caf85ae3bc911f2ab22c62c3d00054169e82ad4e12c19a7c7d953e",
+    "src/xmodel_ext/adapters/training/preference_trl.py": "b545b4aa55fa8de20399736e62bb2881823f63e5a89bc85373f03dbe138bf8d3",
+    "src/xmodel_ext/contracts/template_graph.py": "43e16e811487a51af795021b6fe7b8fa14c71e79a14e848ca8812aa158b061ae",
+    "src/xmodel_ext/contracts/advisor_r6.py": "70c466f2644656f3e788bb553a9335092bb033034d0ed38dc2dd508f1a4b899e",
+    "src/xmodel_ext/workflow/experience_advisor.py": "083fd007bfecf3393655c0557c04becc74b541732fc91bc1de4e9964e221b35b"
+  },
+  "source_identity_verification": {
+    "remote_archive_tree_path_tag": "<REDACTED_ABS_PATH>",
+    "git_commit": "a190d0e0fb274f8440b07761d987426a81550bbe",
+    "git_tree_sha": "153ea56ec5b14f3cbbcb3326a9442f46b9931ea9",
+    "archive_files_sha256_combined_401": "6ee487c2aaa7046d770267d2a0bd4a4f8f4bdf0ab1dc8ffe02207d5f7184db35",
+    "all_8_core_backend_source_sha256_match_local_archive_tree": true,
+    "files": {
+      "src/xmodel_ext/api/__init__.py": {
+        "matches_exact_local_a190d0e_tree": true,
+        "sha256": "b3a2ef3f460a4895572322e7b0112e30ba65145ac1db95fcc802613f6c1a0ac5"
+      },
+      "src/xmodel_ext/workflow/service.py": {
+        "matches_exact_local_a190d0e_tree": true,
+        "sha256": "7f76102bbc8f83533eb58e02653c694976e4eb6adc69900198869b380cba0ee3"
+      },
+      "src/xmodel_ext/workflow/engine.py": {
+        "matches_exact_local_a190d0e_tree": true,
+        "sha256": "606003a4320579d4281539469c0e4bf212108de4daaef0331a5c96ad926527e9"
+      },
+      "src/xmodel_ext/adapters/training/native_hf.py": {
+        "matches_exact_local_a190d0e_tree": true,
+        "sha256": "7c034a8188caf85ae3bc911f2ab22c62c3d00054169e82ad4e12c19a7c7d953e"
+      },
+      "src/xmodel_ext/adapters/training/preference_trl.py": {
+        "matches_exact_local_a190d0e_tree": true,
+        "sha256": "b545b4aa55fa8de20399736e62bb2881823f63e5a89bc85373f03dbe138bf8d3"
+      },
+      "src/xmodel_ext/contracts/template_graph.py": {
+        "matches_exact_local_a190d0e_tree": true,
+        "sha256": "43e16e811487a51af795021b6fe7b8fa14c71e79a14e848ca8812aa158b061ae"
+      },
+      "src/xmodel_ext/contracts/advisor_r6.py": {
+        "matches_exact_local_a190d0e_tree": true,
+        "sha256": "70c466f2644656f3e788bb553a9335092bb033034d0ed38dc2dd508f1a4b899e"
+      },
+      "src/xmodel_ext/workflow/experience_advisor.py": {
+        "matches_exact_local_a190d0e_tree": true,
+        "sha256": "083fd007bfecf3393655c0557c04becc74b541732fc91bc1de4e9964e221b35b"
+      }
+    }
+  },
+  "transport_and_binding_notes": {
+    "browser_runtime_mounted_on_same_stock_create_app": true,
+    "dist_js_sha256_local_and_remote_exact_match": true,
+    "companion_unit_test_run_on_v100_same_archive_tree": "7/7 PASS (0 SKIP) in 16.064s, rc=0, with XMODEL_10B_BASE_MODEL and XMODEL_10B_J_ADAPTER set",
+    "browser_server_env_probe_calls_during_entire_browser_server_lifetime": 0
+  }
+}
