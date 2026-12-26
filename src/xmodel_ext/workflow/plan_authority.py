@@ -59,6 +59,9 @@ CREATE TABLE IF NOT EXISTS plan_records(
 );
 CREATE INDEX IF NOT EXISTS plan_records_plan_id_idx
  ON plan_records(project_id, plan_id);
+CREATE UNIQUE INDEX IF NOT EXISTS plan_records_plan_rev_uniq
+ ON plan_records(project_id, plan_id, revision)
+ WHERE plan_id IS NOT NULL AND revision IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS preflight_records(
  project_id TEXT NOT NULL,
@@ -547,6 +550,13 @@ class PlanAuthorityStore:
                                           expected_digest, replay=True)
                 return prior_body
 
+            if plan_id is not None and revision is not None:
+                dup_rev = db.execute(
+                    "SELECT plan_digest FROM plan_records WHERE project_id=? AND plan_id=? AND revision=?",
+                    (project_id, plan_id, revision)).fetchone()
+                if dup_rev is not None and dup_rev["plan_digest"] != plan_digest:
+                    raise StateConflict(
+                        "plan_id+revision already bound to a different plan_digest")
             self._check_plan_head_cas(db, project_id, plan_id, plan_digest,
                                       expected_digest, replay=False)
             record_digest = digest({
@@ -555,11 +565,14 @@ class PlanAuthorityStore:
                 "body_json": body_json, "storage_digest": storage_digest,
                 "request_key": request_key, "created_at": now,
             })
-            db.execute(
-                "INSERT INTO plan_records(project_id,plan_digest,plan_id,revision,body_json,"
-                "storage_digest,record_digest,request_key,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-                (project_id, plan_digest, plan_id, revision, body_json, storage_digest,
-                 record_digest, request_key, now))
+            try:
+                db.execute(
+                    "INSERT INTO plan_records(project_id,plan_digest,plan_id,revision,body_json,"
+                    "storage_digest,record_digest,request_key,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (project_id, plan_digest, plan_id, revision, body_json, storage_digest,
+                     record_digest, request_key, now))
+            except sqlite3.IntegrityError as exc:
+                raise StateConflict("plan identity uniqueness constraint conflict") from exc
             return loads(body_json)
 
     @staticmethod
