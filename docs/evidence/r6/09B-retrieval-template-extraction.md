@@ -5,6 +5,8 @@
 > **当前权威状态**：09B P1/P2 修复提交 **C1 = `799072b528db89327afda98552667581c833309c`**（分支 `task/i106-r6-local`，已推送并核验 GitHub 远端 SHA 一致）已将 router 内建于 `create_app`、面板内建于 `App.tsx` `templates` 路由，并完成新一轮 C1 隔离工位全量验证。逐项修复映射、精确 C1 验证结果（09B Python 37、合并 136/136、TS 13/13、`npm test` 288/288、`probe_pure` 12/12、probe_service 11/11（#3 测试脚本缺少 try/except 说明见专节）、真实 `App.tsx` Chromium 64/64）与源文件指纹见 **`docs/evidence/r6/09B-review-fix-evidence.md`** 及随证据提交更新的 **`09B-browser-report.json`**。
 > **git 状态勘误（对应 P2-10）**：第 42 行与第 163 行描述的是 Phase 1 构建会话当时的动作（构建者本人未执行 commit/push），并非文件自身的版本状态——本文件本身已随 `11a085d` 提交并推送到 `task/i106-r6-local`；修复轮 C1 亦已提交并推送。详见 `09B-review-fix-evidence.md` 的 git 核验记录。
 
+> **第二轮独立复审：CHANGES_REQUIRED（P0=0、P1=2、P2=6，审查对象 C2=`30f1e1d`）。** 默认跨领域降级与“无相似项”矛盾，提取幂等键漏绑 session/persist；另有摘要墙钟、拒绝崩溃一致性、预校验和 refs/元数据边界。修复完成并再次复审前，C1/C2 的 Builder 全绿不构成 Gate PASS。
+
 ## 1. 范围、任务卡与落点
 
 - 任务卡：`docs/implementation/0.1.0/R6/L3.md` §09B（`09B 检索与提取模板`），`dag.json` 节点 `09B`（`depends_on: ["09A","05B","08A","01D"]`，资源标签 `LLM`，`review: required`）。
