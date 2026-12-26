@@ -420,7 +420,8 @@ def _protocol_metric_values(summary, group, by_id, metric_specs, CHRF_cls):
 def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
           route_digest, controls=None, severe_labels=None, domain_rules=None,
           blind_read=None, family_resamples=1000, family_seed=0,
-          direction_contract=None):
+          direction_contract=None, comet_scores=None, comet_info=None,
+          run_timing=None, extended=False):
     """Score every expected row. Missing/failed outputs count as incomplete.
 
     Adds per-direction sentence-mean chrF++ alongside corpus chrF++ (fixed row
@@ -441,6 +442,13 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
     enforced, and the report additionally records per-direction ``metric_values``,
     ``domain_metrics``, expected/missing directions and domain coverage. Unmeasured
     metrics (e.g. COMET) are recorded as None, never 0.
+
+    08A optional ``extended`` / ``comet_scores`` / ``run_timing`` add full-denominator
+    COMET, explicit EOS/truncation counts and separated phase timings. They are
+    omitted entirely when not requested so legacy schema-1 reports are unchanged.
+    COMET for a slice is ``None`` unless every row in that slice has a finite score
+    (never partial-slice mean, never 0-filled). ``real_local_comet`` is only True
+    when ``comet_info["provenance"] == "LOCAL_COMET_OFFLINE"``.
     """
     from sacrebleu.metrics import CHRF
     protocol_binding = None
@@ -516,6 +524,19 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
     rules = {} if domain_rules is None else domain_rules
     require(type(rules) is dict and all(isinstance(k, str) and callable(v) for k,v in rules.items()),
             "invalid domain rules")
+    ext_mode = bool(extended or comet_scores is not None or comet_info is not None
+                    or run_timing is not None)
+    comet_by_id = None
+    comet_meta = {}
+    if comet_scores is not None:
+        require(type(comet_scores) is dict and set(comet_scores) <= set(refs),
+                "comet_scores keys must be a subset of reference ids")
+        for cid, cv in comet_scores.items():
+            require(cv is None or _finite(cv), "comet_scores values must be finite numbers or None")
+        comet_by_id = dict(comet_scores)
+    if comet_info is not None:
+        require(type(comet_info) is dict, "comet_info must be an object")
+        comet_meta = dict(comet_info)
     blind_block = _blind_read_block(blind_read, any(v != "UNKNOWN" for v in severe_labels.values()))
     metric = _chrfpp_metric()
     result, details = {}, []
@@ -551,6 +572,11 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
             raw.append(o["text"]); strict.append(o["text"] if valid else ""); targets.append(r["target"])
             details.append({"id":r["id"], "group":r["group"], "direction":direction,
                             "status":status, "text":o["text"], "severity":label, "flags":row_flags})
+            if ext_mode:
+                details[-1]["eos_reached"] = _eos_reached_flag(o)
+                details[-1]["domain"] = (r.get("domain").strip()
+                                         if isinstance(r.get("domain"), str) and r.get("domain").strip()
+                                         else "UNSPECIFIED")
         raw_score = metric.corpus_score(raw,[targets]).score
         strict_score = metric.corpus_score(strict,[targets]).score
         char = CHRF(char_order=6, word_order=0, beta=2, lowercase=False)
@@ -580,6 +606,9 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
                          "generated_tokens":sum(tokens) if tokens else None,"tokens_n":len(tokens),
                          "peak_vram_bytes":max(peaks) if peaks else None,"peak_n":len(peaks)},
             **_semantic_fields(n, complete, severe, disputed, adjudicated)}
+        if ext_mode:
+            result[direction].update(_extended_slice_fields(
+                group, by_id, comet_by_id, comet_meta, controls.get("max_new_tokens")))
     report = {"schema":1,"namespace":manifest.namespace,"role":manifest.role,
               "protocol_digest":protocol.protocol_digest,"model_digest":model_digest,
               "manifest_digest":manifest.manifest_digest,"route_digest":route_digest,
@@ -607,6 +636,9 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
             for dom in sorted(slices):
                 sg = slices[dom]
                 ds = _slice_summary(metric, char, sg, by_id, severe_labels, flags_by_id)
+                if ext_mode:
+                    ds.update(_extended_slice_fields(
+                        sg, by_id, comet_by_id, comet_meta, controls.get("max_new_tokens")))
                 ds["metric_values"] = _protocol_metric_values(ds, sg, by_id, specs, CHRF)
                 domain_metrics_out[d][dom] = ds
             unassigned_out[d] = domain_metrics_out[d].get("UNSPECIFIED", {}).get("n", 0)
@@ -627,6 +659,33 @@ def score(manifest, rows, source_digest, protocol, model_digest, outputs, *,
                       missing_domains=missing_domains_out,
                       unassigned_domain_counts=unassigned_out,
                       domain_coverage_complete=bool(domain_cov))
+    if ext_mode:
+        n_all = len(rows)
+        by_id_all = by_id
+        eos_obs = sum(int(_eos_evidence_present(o)) for o in
+                      (by_id_all.get(r["id"], {}) for r in rows))
+        eos_cnt = sum(int(_eos_reached_flag(o)) for o in
+                      (by_id_all.get(r["id"], {}) for r in rows))
+        comet_statuses = sorted({result[d]["comet_status"] for d in result})
+        report["eos_summary"] = {
+            "n": n_all, "eos_count": eos_cnt, "eos_observed_n": eos_obs,
+            "eos_rate": (eos_cnt / n_all if eos_obs == n_all and n_all else None),
+        }
+        report["comet_summary"] = {
+            "status": (comet_statuses[0] if len(comet_statuses) == 1 else "MIXED")
+                      if comet_statuses else "NOT_MEASURED",
+            "provenance": (comet_meta.get("provenance") if comet_by_id is not None
+                           else "NOT_MEASURED") or "DECLARED_NOT_AUTHENTICATED",
+            "model": comet_meta.get("model"),
+            "asset_digest": comet_meta.get("asset_digest"),
+            "version": comet_meta.get("version"),
+            "real_local_comet": bool(
+                comet_by_id is not None
+                and comet_meta.get("provenance") == "LOCAL_COMET_OFFLINE"
+                and comet_meta.get("real_local_comet", True)),
+        }
+        report["performance"] = _run_performance_block(
+            rows, by_id, result, run_timing)
     if direction_contract is not None:
         missing_dirs = sorted(set(direction_contract.directions) - set(result))
         report.update(direction_contract_digest=direction_contract.contract_digest,
@@ -935,3 +994,494 @@ def compare(base, teacher, reference, candidate, reference_training, candidate_t
               "actual_controls":[reference_actual_controls,candidate_actual_controls],
               "authenticity":"DECLARED_NOT_AUTHENTICATED","scientific_adoption":"NOT_DETERMINED"}
     return ComparisonReport(ns,record_identity(budget),digest(report),not reasons),report
+
+
+# ---------------------------------------------------------------------------
+# 08A strict full-denominator EOS / truncation / local COMET and batch (#100) checks.
+# ---------------------------------------------------------------------------
+
+DEFAULT_BATCH_SIZES = (1, 4, 8)
+ALLOWED_BENCHMARK_BATCH_SIZES = (1, 4, 8, 16)
+
+
+def _eos_evidence_present(o):
+    return isinstance(o, dict) and (
+        type(o.get("eos_reached")) is bool
+        or isinstance(o.get("finish_reason"), str)
+        or o.get("status") in ("EOS", "LENGTH"))
+
+
+def _eos_reached_flag(o):
+    if not isinstance(o, dict):
+        return False
+    if type(o.get("eos_reached")) is bool:
+        return o["eos_reached"]
+    if o.get("finish_reason") in ("stop", "eos"):
+        return True
+    return o.get("status") == "EOS"
+
+
+def _extended_slice_fields(group, by_id, comet_by_id, comet_meta, max_new_tokens):
+    """Full-denominator COMET and explicit EOS/truncation fields for one slice."""
+    n = len(group)
+    eos_obs = eos_cnt = trunc = 0
+    for r in group:
+        o = by_id.get(r["id"], {"id": r["id"], "status": "MISSING"})
+        eos_obs += int(_eos_evidence_present(o))
+        eos_cnt += int(_eos_reached_flag(o))
+        truncated = (o.get("status") == "LENGTH" or o.get("truncated") is True
+                     or o.get("finish_reason") == "length"
+                     or (type(max_new_tokens) is int and _finite(o.get("generated_tokens"))
+                         and o["generated_tokens"] >= max_new_tokens and not _eos_reached_flag(o)))
+        trunc += int(truncated)
+    if comet_by_id is None:
+        comet_val, comet_obs, cstatus, cprov = None, 0, "NOT_MEASURED", "NOT_MEASURED"
+    else:
+        vals = [comet_by_id[r["id"]] for r in group if _finite(comet_by_id.get(r["id"]))]
+        comet_obs = len(vals)
+        cstatus = ("MEASURED" if comet_obs == n and n > 0
+                   else ("PARTIAL" if comet_obs else "NOT_MEASURED"))
+        comet_val = (sum(vals) / n) if cstatus == "MEASURED" else None
+        cprov = str(comet_meta.get("provenance") or "DECLARED_NOT_AUTHENTICATED")
+    has_comet = comet_by_id is not None
+    return {
+        "comet": comet_val, "comet_status": cstatus,
+        "comet_observed_n": comet_obs, "comet_missing_count": (n - comet_obs),
+        "comet_provenance": cprov,
+        "comet_model": comet_meta.get("model") if has_comet else None,
+        "comet_asset_digest": comet_meta.get("asset_digest") if has_comet else None,
+        "comet_version": comet_meta.get("version") if has_comet else None,
+        "real_local_comet": bool(cstatus == "MEASURED" and cprov == "LOCAL_COMET_OFFLINE"
+                                 and comet_meta.get("real_local_comet", True)),
+        "eos_count": eos_cnt, "eos_observed_n": eos_obs,
+        "eos_rate": (eos_cnt / n if eos_obs == n and n > 0 else None),
+        "truncation_count": trunc, "truncation_rate": (trunc / n if n else None),
+    }
+
+
+def _run_performance_block(rows, by_id, result, run_timing):
+    n_all = len(rows)
+    res = [result[d]["resources"] for d in result]
+    lat_sum = sum(r["latency_ms_total"] for r in res if _finite(r["latency_ms_total"]))
+    lat_n = sum(r["latency_n"] for r in res)
+    tok_sum = sum(r["generated_tokens"] for r in res if _finite(r["generated_tokens"]))
+    tok_n = sum(r["tokens_n"] for r in res)
+    row_peaks = [by_id[r["id"]]["peak_vram_bytes"] for r in rows
+                 if r["id"] in by_id and by_id[r["id"]].get("peak_vram_bytes") is not None]
+    timing = dict(run_timing or {})
+    for k in ("load_ms", "generation_ms", "persist_ms", "score_ms", "end_to_end_ms"):
+        v = timing.get(k)
+        require(v is None or (_finite(v) and v >= 0), "invalid timing value: " + k)
+    e2e = float(timing["end_to_end_ms"]) if _finite(timing.get("end_to_end_ms")) else None
+    gen_ms = float(timing["generation_ms"]) if _finite(timing.get("generation_ms")) else None
+    peak = timing.get("peak_vram_bytes")
+    if not _finite(peak):
+        peak = max(row_peaks) if (len(row_peaks) == n_all and row_peaks) else None
+    if not _finite(peak) and n_all and all(r.get("peak_n") == n_all and _finite(r.get("peak_vram_bytes")) for r in res):
+        peak = max(r["peak_vram_bytes"] for r in res)
+    prov = timing.get("provenance") or "UNDECLARED"
+    return {
+        "n": n_all,
+        "load_ms": float(timing["load_ms"]) if _finite(timing.get("load_ms")) else None,
+        "generation_ms": gen_ms,
+        "persist_ms": float(timing["persist_ms"]) if _finite(timing.get("persist_ms")) else None,
+        "score_ms": float(timing["score_ms"]) if _finite(timing.get("score_ms")) else None,
+        "end_to_end_ms": e2e,
+        "latency_ms_mean": (lat_sum / lat_n if lat_n == n_all and n_all else None),
+        "generated_tokens_mean": (tok_sum / tok_n if tok_n == n_all and n_all else None),
+        "generated_tokens_total": tok_sum if tok_n == n_all else None,
+        "sentences_per_s": (n_all / (e2e / 1000.0) if e2e and e2e > 0 else None),
+        "tokens_per_s": (tok_sum / (gen_ms / 1000.0)
+                         if gen_ms and gen_ms > 0 and tok_n == n_all else None),
+        "peak_vram_bytes": float(peak) if _finite(peak) else None,
+        "peak_vram_n": len(row_peaks),
+        "provenance": prov, "device": timing.get("device", "UNKNOWN"),
+        "real_gpu": bool(timing.get("real_gpu") is True
+                         and prov not in ("CONTROLLED_FIXTURE_CLOCK", "CONTROLLED_LOCAL_FIXTURE")),
+    }
+
+
+def _batch_decoding_fields(controls):
+    keys = ("max_new_tokens", "do_sample", "repetition_penalty", "eos_token_id",
+            "temperature", "top_p", "top_k", "num_beams")
+    return {k: controls.get(k) for k in keys if k in controls}
+
+
+def _normalize_chunk_result(raw, chunk_rows, ctx, controls):
+    """Normalize one generate_fn response; return (by_id, meta, anomalies)."""
+    meta = {}
+    items = raw
+    if isinstance(raw, dict):
+        if raw.get("error"):
+            return {}, {}, ["BATCH_RUNNER_ERROR"]
+        items = raw.get("items")
+        meta = {k: raw[k] for k in ("actual_controls", "load_ms", "peak_vram_bytes") if k in raw}
+    if not isinstance(items, list):
+        return {}, {}, ["BATCH_RETURN_NOT_LIST"]
+    expected = {r["id"] for r in chunk_rows}
+    by_id = {}
+    codes = []
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            codes.append("BATCH_ITEM_INVALID")
+            continue
+        iid = item["id"]
+        if iid not in expected or iid in by_id:
+            codes.append("BATCH_ITEM_ID_UNEXPECTED_OR_DUPLICATE")
+            continue
+        if not isinstance(item.get("text"), str):
+            codes.append("BATCH_ITEM_TEXT_INVALID")
+            continue
+        by_id[iid] = item
+    if set(by_id) != expected:
+        codes.append("BATCH_ITEMS_MISSING")
+    if "actual_controls" in meta:
+        ac = meta["actual_controls"]
+        req_keys = ("max_new_tokens", "do_sample", "repetition_penalty")
+        if (not isinstance(ac, dict) or any(k not in ac for k in req_keys)
+                or any(ac[k] != controls.get(k) for k in ac if k in controls)):
+            codes.append("DECODING_CONTROL_DRIFT")
+    max_new = ctx["max_new_tokens"]
+    out = {}
+    for r in chunk_rows:
+        iid = r["id"]
+        item = by_id.get(iid)
+        if item is None:
+            out[iid] = {"id": iid, "text": "", "status": "FAILED", "eos_reached": False,
+                        "finish_reason": "error", "error_code": "MISSING_BATCH_ITEM_OUTPUT"}
+            continue
+        text = item["text"]
+        st = item.get("status")
+        eos_flag = (item["eos_reached"] if type(item.get("eos_reached")) is bool
+                    else (item.get("finish_reason") in ("stop", "eos")
+                          if isinstance(item.get("finish_reason"), str)
+                          else (True if st == "EOS" else (False if st == "LENGTH" else None))))
+        gt = item.get("generated_tokens")
+        if gt is not None and not (_finite(gt) and gt >= 0):
+            gt = None
+        budget_hit = (gt is not None and gt >= max_new)
+        if gt is not None and gt > max_new:
+            codes.append("BATCH_BUDGET_EXCEEDED")
+        if st not in STATUSES:
+            if st is not None:
+                codes.append("BATCH_ITEM_STATUS_INVALID")
+            st = "EOS" if eos_flag is True else ("LENGTH" if budget_hit else "FAILED")
+        elif st == "LENGTH":
+            eos_flag = False
+        elif st in ("COMPLETE", "EOS") and eos_flag is False and budget_hit:
+            st = "LENGTH"
+        rec = {"id": iid, "text": text, "status": st}
+        if eos_flag is not None:
+            rec["eos_reached"] = bool(eos_flag)
+        if gt is not None:
+            rec["generated_tokens"] = gt
+        for rk in ("latency_ms", "peak_vram_bytes"):
+            if item.get(rk) is not None:
+                require(_finite(item[rk]) and item[rk] >= 0, "invalid batch resource measurement")
+                rec[rk] = item[rk]
+        if isinstance(item.get("finish_reason"), str):
+            rec["finish_reason"] = item["finish_reason"]
+        out[iid] = rec
+    return out, meta, sorted(set(codes))
+
+
+def _valid_checkpoint_output(out, expected_id):
+    """Strict per-item output schema gate before trusting a resumed checkpoint entry."""
+    if not isinstance(out, dict) or out.get("id") != expected_id:
+        return False
+    if not isinstance(out.get("text"), str) or out.get("status") not in STATUSES:
+        return False
+    if "eos_reached" in out and type(out["eos_reached"]) is not bool:
+        return False
+    for rk in ("generated_tokens", "latency_ms", "peak_vram_bytes"):
+        if out.get(rk) is not None and not (_finite(out[rk]) and out[rk] >= 0):
+            return False
+    return True
+
+
+def generate_batched(rows, batch_size, generate_fn, *, controls, checkpoint=None,
+                     on_checkpoint=None, clock=None,
+                     timing_provenance="MONOTONIC_WALL_CLOCK", load_ms=None,
+                     fallback_batch_size=1):
+    """Run length/budget-bucketed batched generation with per-sample EOS and batch-1 fallback.
+
+    ``generate_fn(chunk_rows, context)`` receives left-padding / attention-mask /
+    per-sample EOS context and returns a list of item dicts or
+    ``{"items": [...], "actual_controls": {...}, ...}``. Batch-level exceptions,
+    malformed returns, decoding-control drift, or budget violations on batch>1
+    discard that chunk's partial output and retry every item in it at batch size 1.
+    Missing/failed outputs stay in the fixed ``rows`` denominator.
+
+    ``checkpoint`` maps row id -> ``{"row_digest", "output"}``; entries are only
+    resumed when ``row_digest`` matches the exact row and decoding ``controls``.
+    Raw text stays in the in-memory result for server-side scoring only.
+    """
+    import time
+    require(type(batch_size) is int and batch_size >= 1, "batch_size must be a positive integer")
+    require(isinstance(controls, dict) and type(controls.get("max_new_tokens")) is int
+            and controls["max_new_tokens"] >= 1, "explicit max_new_tokens controls required")
+    require(type(fallback_batch_size) is int and fallback_batch_size == 1,
+            "batch anomaly fallback must be 1")
+    require(callable(generate_fn), "generate_fn callable required")
+    require(type(rows) is list and bool(rows), "rows required")
+    row_ids = [r["id"] for r in rows]
+    require(len(set(row_ids)) == len(row_ids), "duplicate row ids in batch input")
+    clk = clock or time.perf_counter
+    t_start = clk()
+    row_digest_map = {r["id"]: digest({"row": r, "controls": controls}) for r in rows}
+    completed = {}
+    resumed_ids = []
+    if checkpoint is not None:
+        require(type(checkpoint) is dict, "checkpoint must be a dict")
+        for rid, entry in checkpoint.items():
+            if rid not in row_digest_map or not isinstance(entry, dict):
+                continue
+            if entry.get("row_digest") == row_digest_map[rid] and _valid_checkpoint_output(entry.get("output"), rid):
+                completed[rid] = dict(entry["output"])
+                resumed_ids.append(rid)
+    execution = {
+        "requested_batch_size": batch_size, "fallback_batch_size": fallback_batch_size,
+        "fallback_applied": False, "batch_anomaly_count": 0, "batch_anomalies": [],
+        "batch_1_failure_count": 0, "retried_item_ids": [], "resumed_item_count": len(resumed_ids),
+        "resumed_ids": sorted(resumed_ids), "attempted_item_count": 0,
+        "padding_side": "left", "attention_mask": True, "per_sample_eos": True,
+        "truncation_policy": "STOP_AT_EOS_OR_MAX_NEW_TOKENS",
+        "controls_digest": digest(controls), "actual_controls_match": True,
+        "repetition_penalty": controls.get("repetition_penalty"),
+        "max_new_tokens": controls.get("max_new_tokens"),
+        "eos_token_id": controls.get("eos_token_id"),
+        "buckets": [], "batch_size_histogram": {},
+    }
+    generation_ms = 0.0
+    persist_ms = 0.0
+
+    pending = [r for r in rows if r["id"] not in completed]
+    groups = {}
+    for r in pending:
+        band = len(str(r.get("source", ""))) // 64
+        groups.setdefault((controls["max_new_tokens"], band), []).append(r)
+    chunks = []
+    for key in sorted(groups):
+        ordered = sorted(groups[key], key=lambda r: (len(str(r.get("source", ""))), r["id"]))
+        for i in range(0, len(ordered), batch_size):
+            chunks.append((key[0], key[1], ordered[i:i + batch_size]))
+
+    def _ctx(size, part, fallback):
+        return {"batch_size": size, "configured_batch_size": batch_size, "fallback": fallback,
+                "padding_side": "left", "attention_mask": True, "per_sample_eos": True,
+                "max_new_tokens": controls["max_new_tokens"],
+                "eos_token_id": controls.get("eos_token_id"),
+                "do_sample": controls.get("do_sample", False),
+                "repetition_penalty": controls.get("repetition_penalty", 1.0),
+                "num_beams": controls.get("num_beams", 1), "seed": controls.get("seed"),
+                "sample_ids": [r["id"] for r in part]}
+
+    def _one(part, size, fallback):
+        nonlocal generation_ms
+        ctx = _ctx(size, part, fallback)
+        t0 = clk()
+        try:
+            raw = generate_fn(part, ctx)
+            generation_ms += (clk() - t0) * 1000.0
+        except Exception as exc:
+            generation_ms += (clk() - t0) * 1000.0
+            return {}, {}, ["BATCH_EXCEPTION:" + type(exc).__name__]
+        norm, meta, codes = _normalize_chunk_result(raw, part, ctx, controls)
+        return norm, meta, codes
+
+    def _checkpoint_call():
+        nonlocal persist_ms
+        snapshot = {i: {"row_digest": row_digest_map[i], "output": dict(completed[i])}
+                    for i in sorted(completed)}
+        if on_checkpoint is not None:
+            tp0 = clk()
+            on_checkpoint(snapshot)
+            persist_ms += (clk() - tp0) * 1000.0
+        return snapshot
+
+    for budget, band, part in chunks:
+        execution["buckets"].append({"output_budget": budget, "length_band": band, "size": len(part)})
+        norm, meta, codes = _one(part, len(part), False)
+        execution["attempted_item_count"] += len(part)
+        execution["batch_size_histogram"][str(len(part))] = (
+            execution["batch_size_histogram"].get(str(len(part)), 0) + len(part))
+        if codes:
+            execution["batch_anomalies"].append({
+                "batch_size": len(part), "item_ids": [r["id"] for r in part],
+                "reasons": codes, "action": "RETRY_BATCH_SIZE_1" if len(part) > 1
+                else "RECORD_AT_FIXED_DENOMINATOR",
+            })
+            execution["batch_anomaly_count"] += 1
+            if "DECODING_CONTROL_DRIFT" in codes and len(part) == 1:
+                execution["actual_controls_match"] = False
+            if len(part) > 1:
+                execution["fallback_applied"] = True
+                norm = {}
+                for single in part:
+                    iid = single["id"]
+                    s_norm, s_meta, s_codes = _one([single], 1, True)
+                    execution["attempted_item_count"] += 1
+                    execution["batch_size_histogram"]["1"] = (
+                        execution["batch_size_histogram"].get("1", 0) + 1)
+                    execution["retried_item_ids"].append(iid)
+                    if s_codes:
+                        execution["batch_anomaly_count"] += 1
+                        execution["batch_anomalies"].append({
+                            "batch_size": 1, "item_ids": [iid], "reasons": s_codes,
+                            "action": "RECORD_AT_FIXED_DENOMINATOR",
+                        })
+                        if "DECODING_CONTROL_DRIFT" in s_codes:
+                            execution["actual_controls_match"] = False
+                    rec = dict(s_norm.get(iid) or {
+                        "id": iid, "text": "", "status": "FAILED", "eos_reached": False,
+                        "finish_reason": "error", "error_code": "BATCH_1_RETRY_FAILED"})
+                    norm[iid] = rec
+        else:
+            if meta.get("load_ms") is not None and load_ms is None and _finite(meta["load_ms"]):
+                load_ms = float(meta["load_ms"])
+        for r in part:
+            completed[r["id"]] = norm[r["id"]]
+        _checkpoint_call()
+
+    end_ms = (clk() - t_start) * 1000.0
+    outputs = [completed[rid] for rid in row_ids]
+    timing = {
+        "load_ms": float(load_ms) if _finite(load_ms) else None,
+        "generation_ms": float(generation_ms),
+        "persist_ms": (float(persist_ms) if on_checkpoint is not None else None),
+        "end_to_end_ms": float(end_ms), "provenance": timing_provenance,
+    }
+    snapshot = {i: {"row_digest": row_digest_map[i], "output": dict(completed[i])}
+                for i in sorted(completed)}
+    return {"outputs": outputs, "execution": execution, "timing": timing, "checkpoint": snapshot}
+
+
+def check_batch_equivalence(base, cand, *, chrfpp_tolerance=1e-9, comet_tolerance=1e-6):
+    """Compare a batched run against batch 1 on denominator, EOS, cap, controls, metrics, facts.
+
+    Inputs carry ``report`` (extended ``score()`` report dict) and ``execution``
+    (``generate_batched`` execution block). Only aggregate deltas and row ids are
+    returned — never reference or hypothesis text. Unmeasured COMET is reported as
+    ``comet_status='NOT_MEASURED'`` (never 0) and only fails parity if asymmetric.
+    """
+    br, cr = base["report"], cand["report"]
+    require(type(br) is dict and type(cr) is dict and "directions" in br and "directions" in cr,
+            "batch reports required")
+    require(type(chrfpp_tolerance) in (int, float) and chrfpp_tolerance >= 0
+            and type(comet_tolerance) in (int, float) and comet_tolerance >= 0,
+            "invalid batch tolerance")
+    b_dirs, c_dirs = br["directions"], cr["directions"]
+    reasons = []
+    b_rows = {r["id"]: r for r in br.get("rows", []) if isinstance(r, dict) and "id" in r}
+    c_rows = {r["id"]: r for r in cr.get("rows", []) if isinstance(r, dict) and "id" in r}
+    denom_match = (bool(b_dirs) and set(b_dirs) == set(c_dirs)
+                   and all(d in c_dirs and type(b_dirs[d].get("n")) is int and b_dirs[d]["n"] > 0
+                           and b_dirs[d].get("n") == c_dirs[d].get("n") for d in b_dirs)
+                   and set(b_rows) == set(c_rows))
+    if not denom_match:
+        reasons.append("BATCH_DENOMINATOR_MISMATCH")
+
+    cap_delta_dir, eos_delta_dir, chrfpp_delta_dir, sent_delta_dir, comet_delta_dir = {}, {}, {}, {}, {}
+    cap_changed_ids, eos_changed_ids, text_changed_ids, flag_changed_ids = set(), set(), set(), set()
+    all_rules = sorted({k for r in list(b_rows.values()) + list(c_rows.values())
+                        for k in (r.get("flags") or {})})
+    for d in sorted(set(b_dirs) | set(c_dirs)):
+        bd, cd = b_dirs.get(d), c_dirs.get(d)
+        if not (isinstance(bd, dict) and isinstance(cd, dict)):
+            continue
+        cap_delta_dir[d] = cd["length_cap_count"] - bd["length_cap_count"]
+        b_eos, c_eos = bd.get("eos_count"), cd.get("eos_count")
+        eos_delta_dir[d] = (c_eos - b_eos) if (_finite(b_eos) and _finite(c_eos)) else None
+        chrfpp_delta_dir[d] = cd["strict_chrfpp"] - bd["strict_chrfpp"]
+        bs, cs = bd.get("strict_chrfpp_sentence_mean"), cd.get("strict_chrfpp_sentence_mean")
+        sent_delta_dir[d] = (cs - bs) if (_finite(bs) and _finite(cs)) else None
+        bc, cc = bd.get("comet"), cd.get("comet")
+        comet_delta_dir[d] = (cc - bc) if (_finite(bc) and _finite(cc)) else None
+        for rid in sorted(rid for rid in b_rows if b_rows[rid]["direction"] == d and rid in c_rows):
+            rb, rc = b_rows[rid], c_rows[rid]
+            if (rb["status"] == "LENGTH") != (rc["status"] == "LENGTH"):
+                cap_changed_ids.add(rid)
+            if bool(rb.get("eos_reached")) != bool(rc.get("eos_reached")):
+                eos_changed_ids.add(rid)
+            if rb.get("text") != rc.get("text"):
+                text_changed_ids.add(rid)
+            if (rb.get("flags") or {}) != (rc.get("flags") or {}):
+                flag_changed_ids.add(rid)
+    fact_flag_diffs = {}
+    for rule in all_rules:
+        fact_flag_diffs[rule] = {
+            d: (c_dirs[d].get("domain_flags") or {}).get(rule, 0)
+               - (b_dirs[d].get("domain_flags") or {}).get(rule, 0)
+            for d in sorted(b_dirs) if d in c_dirs
+        }
+
+    cap_match = bool(denom_match and all(v == 0 for v in cap_delta_dir.values()) and not cap_changed_ids)
+    eos_observed_ok = bool(b_dirs) and set(b_dirs) == set(c_dirs) and all(
+        b_dirs[d].get("eos_rate") is not None and c_dirs[d].get("eos_rate") is not None for d in b_dirs)
+    eos_match = bool(denom_match and eos_observed_ok
+                     and all(v == 0 for v in eos_delta_dir.values() if v is not None)
+                     and not eos_changed_ids)
+    if not eos_observed_ok:
+        reasons.append("BATCH_EOS_UNOBSERVED")
+    elif not eos_match:
+        reasons.append("BATCH_EOS_DIFF")
+    if not cap_match and denom_match:
+        reasons.append("BATCH_TRUNCATION_DIFF")
+
+    b_exec, c_exec = base.get("execution") or {}, cand.get("execution") or {}
+    rep_match = bool(denom_match and b_exec.get("controls_digest") == c_exec.get("controls_digest")
+                     and b_exec.get("repetition_penalty") == c_exec.get("repetition_penalty")
+                     and b_exec.get("actual_controls_match", True) is not False
+                     and c_exec.get("actual_controls_match", True) is not False)
+    if not rep_match and denom_match:
+        reasons.append("BATCH_REPETITION_PENALTY_OR_CONTROLS_DIFF")
+
+    chrfpp_match = bool(denom_match and all(abs(v) <= chrfpp_tolerance for v in chrfpp_delta_dir.values()))
+    if denom_match and not chrfpp_match:
+        reasons.append("BATCH_CHRFPP_DRIFT")
+
+    b_has_comet = bool(b_dirs) and all(_finite(b_dirs[d].get("comet")) for d in b_dirs)
+    c_has_comet = bool(c_dirs) and all(_finite(c_dirs[d].get("comet")) for d in c_dirs)
+    if not b_has_comet and not c_has_comet:
+        comet_status, comet_match = "NOT_MEASURED", None
+    elif b_has_comet != c_has_comet:
+        comet_status, comet_match = "ASYMMETRIC", False
+        if denom_match:
+            reasons.append("BATCH_COMET_MEASUREMENT_ASYMMETRY")
+    else:
+        comet_status = "MEASURED"
+        comet_match = bool(denom_match and all(
+            v is not None and abs(v) <= comet_tolerance for v in comet_delta_dir.values()))
+        if denom_match and not comet_match:
+            reasons.append("BATCH_COMET_DRIFT")
+
+    facts_checked = bool(all_rules)
+    facts_match = (all(v == 0 for per_d in fact_flag_diffs.values() for v in per_d.values())
+                   and not flag_changed_ids) if facts_checked else None
+    if denom_match and facts_checked and not facts_match:
+        reasons.append("BATCH_FACT_FLAG_DIFF")
+
+    equivalent = bool(denom_match and cap_match and eos_match and rep_match
+                      and chrfpp_match and comet_match is not False and facts_match is not False)
+    n_ref = next((b_dirs[d]["n"] for d in sorted(b_dirs)
+                  if type(b_dirs[d].get("n")) is int), None)
+    return {
+        "batch_size": (c_exec.get("requested_batch_size") or c_exec.get("configured_batch_size")),
+        "reference_batch_size": 1, "n": n_ref, "denominator_match": bool(denom_match),
+        "equivalent": equivalent, "reasons": sorted(set(reasons)),
+        "eos": {"match": eos_match, "delta_by_direction": eos_delta_dir,
+                "changed_count": len(eos_changed_ids), "changed_ids": sorted(eos_changed_ids)},
+        "truncation": {"match": cap_match, "delta_count_by_direction": cap_delta_dir,
+                       "changed_count": len(cap_changed_ids), "changed_ids": sorted(cap_changed_ids)},
+        "repetition_penalty": {"match": rep_match,
+                               "baseline": b_exec.get("repetition_penalty"),
+                               "candidate": c_exec.get("repetition_penalty")},
+        "chrfpp": {"match": chrfpp_match, "delta_by_direction": chrfpp_delta_dir,
+                   "sentence_mean_delta_by_direction": sent_delta_dir},
+        "comet": {"status": comet_status, "match": comet_match, "delta_by_direction": comet_delta_dir},
+        "facts": {"checked": facts_checked, "match": facts_match,
+                  "domain_flag_diffs": fact_flag_diffs, "changed_row_count": len(flag_changed_ids)},
+        "output_diff_count": len(text_changed_ids), "changed_output_ids": sorted(text_changed_ids),
+        "output_exact_match": bool(denom_match and not text_changed_ids),
+        "includes_reference_text": False, "includes_output_text": False,
+    }

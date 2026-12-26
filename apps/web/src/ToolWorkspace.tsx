@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {QualityPanel} from "./QualityPanel.tsx";
+import {IndependentEvaluationPanel} from "./QualityPanel.tsx";
 import {IterationPanel} from "./IterationPanel.tsx";
 import {DatasetRegistryPanel} from "./DatasetRegistryPanel.tsx";
 import {MethodPanel,ArtifactPanel,ExperiencePanel,ExperienceTable,DatasetStudioPanel,StudioConfigPanel} from "./StudioPanels.tsx";
@@ -136,6 +137,7 @@ export function ToolWorkspace({project,page,client,factory}:{project:string;page
   const candidateName=(id:string)=>assessment?.candidates_status.find(c=>c.id===id)?.model_id??id;
   return <Space direction="vertical" size="middle" style={{display:"flex"}}>
     {error&&<Alert type="error" showIcon message={error} description="检查已授权目录、原生运行环境及输入后重试。"/>}
+    {page==="models"&&<div style={{marginTop:4}}><Typography.Link href={"?source=library#/legacy/evaluation/"+encodeURIComponent(project)}>前往 08A 独立评测与选优（模型库与计划节点共用评测服务）→</Typography.Link></div>}
     {page==="models"&&<Card title="本地模型发现">
       <Alert type="info" message="仅检查本地文件和元数据；不自动下载，不代表模型可运行。"/>
       <Space.Compact block className="tool-input"><Input aria-label="模型目录" value={path} onChange={e=>setPath(e.target.value)} placeholder="服务端已授权模型目录"/>
@@ -167,6 +169,7 @@ export function ToolWorkspace({project,page,client,factory}:{project:string;page
         {key:"native",label:"实际加载",children:"未执行；不可视为已通过运行资格"}]}/>
         <details><summary>实际预检信息及限制</summary><Json value={localCheck}/></details></>}
     </Card>}
+    {page==="evaluation"&&<IndependentEvaluationPanel key={"indep-eval-"+project} project={project}/>}
     {page==="evaluation"&&<Card title="真实模型 · DEV 诊断">
       <Alert type="warning" showIcon message="非盲合成开发数据诊断" description="可比较本地教师或 DeepSeek Flash 与本地学生，仅使用已暴露合成 DEV。远程请求须在服务端启用，可能产生费用；预检不发送请求。不会训练、下载模型或授予应用选型资格。"/>
       <Space direction="vertical" style={{width:"100%",marginTop:12}}>

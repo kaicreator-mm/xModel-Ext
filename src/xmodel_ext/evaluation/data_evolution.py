@@ -95,3 +95,126 @@ def compare_data_arms(budget,baseline_training,candidate_training,baseline_dev,c
     if direction_contract is not None:
         result["direction_contract_digest"]=direction_contract.contract_digest
     return {**result,"report_id":digest(result)}
+
+
+def select_data_evolution_models(arms, protocol, *, baseline=None, evaluation_service=None,
+                                 project_id="default", dataset=None, retention_dataset=None,
+                                 budget=None, controls=None, persist=False, **options):
+    """08A bridge: route data-evolution candidate arms through shared modelRefs+protocol selection.
+
+    Model-library comparison and node/data-evolution selection use the exact same
+    ``IndependentEvaluationService`` (or pure ``evaluate_model_refs``). Each arm may
+    carry ``training`` (TrainingReceipt) to bind ``model_digest`` to its actual
+    artifact_digest. RETENTION (``retention_dataset``) is scored separately and is
+    report-only; this bridge NEVER emits FIT feedback requests and never authorizes
+    training or automatic model replacement.
+
+    ``baseline`` may be an arm label/id (e.g. ``"J"`` or ``"C0"``), model_digest or index;
+    default prefers ``"J"`` when present (net gain vs J; pass ``baseline="C0"`` for the
+    data-gain control comparison).
+    """
+    from ..contracts.recipe import FieldError
+    from .independent import evaluate_model_refs, resolve_protocol
+    require(type(arms) in (list, tuple) and bool(arms), "non-empty data-evolution arms required")
+    pd = resolve_protocol(protocol, options.get("selection_policy"),
+                          project_id=project_id,
+                          protocol_store=(evaluation_service.protocol_store if evaluation_service is not None else None))
+    options.pop("selection_policy", None)
+    mrefs = []
+    lineage = []
+    lineage_reasons = []
+    for i, arm in enumerate(arms):
+        require(type(arm) is dict or isinstance(arm, Scored), "arm must be dict or Scored")
+        tr = arm.get("training") if type(arm) is dict else None
+        if tr is not None:
+            require(isinstance(tr, TrainingReceipt), "arm training receipt must be TrainingReceipt")
+        if isinstance(arm, Scored):
+            m = {"kind": "score_receipt_ref", "scored": arm, "label": "arm-" + str(i)}
+        else:
+            base_ref = arm.get("modelRef") or arm.get("model_ref")
+            m = dict(base_ref) if type(base_ref) is dict else {}
+            for k, v in arm.items():
+                if k in ("modelRef", "model_ref", "training"):
+                    continue
+                m[k] = v
+        label = (arm.get("label") or arm.get("arm_id") or arm.get("id")) if type(arm) is dict else None
+        label = label or m.get("label") or m.get("id") or ("arm-" + str(i))
+        m["label"] = str(label)
+        if tr is not None:
+            explicit_md = m.get("model_digest") or m.get("artifact_digest")
+            if explicit_md is not None and explicit_md != tr.artifact_digest:
+                lineage_reasons.append("MODEL_RECEIPT_MISMATCH:" + m["label"])
+            m["model_digest"] = tr.artifact_digest
+            if budget is not None and isinstance(budget, MatchedBudgetPlan):
+                if tr.budget_digest != record_identity(budget):
+                    lineage_reasons.append("BUDGET_DIGEST_MISMATCH:" + m["label"])
+                if controls is not None and digest(controls) != budget.parameters_digest:
+                    lineage_reasons.append("BUDGET_CONTROLS_MISMATCH")
+        lineage.append({"label": m["label"], "model_digest": m.get("model_digest") or m.get("artifact_digest"),
+                        "has_training_receipt": tr is not None,
+                        "training_artifact_digest": tr.artifact_digest if tr is not None else None})
+        mrefs.append(m)
+    if baseline is None:
+        baseline = next((l["label"] for l in lineage if l["label"] == "J"), None)
+
+    common_opts = dict(options)
+    common_opts.update(dataset=dataset, baseline=baseline)
+    if evaluation_service is not None:
+        result = evaluation_service.evaluate(project_id, model_refs=mrefs, protocol=pd,
+                                             persist=persist, **common_opts)
+    else:
+        result = evaluate_model_refs(mrefs, pd, **common_opts)
+
+    if lineage_reasons:
+        dec = dict(result["decision"])
+        body = {k: v for k, v in dec.items() if k != "decision_digest"}
+        body.update(outcome="INCOMPARABLE", decision="RETAIN_BASELINE", comparable=False,
+                    metric_recommended=False, recommended_model_digest=None,
+                    recommended_model_ref=None,
+                    retained_model_digest=result["baseline_model_digest"],
+                    retained_model_ref=result["baseline_model_ref"])
+        body["reasons"] = sorted(set(body.get("reasons", []) + lineage_reasons + ["LINEAGE_MISMATCH"]))
+        dec = {**body, "decision_digest": digest(body)}
+        comparisons = []
+        for pv in result["comparisons"]:
+            pv2 = dict(pv)
+            pv2.update(outcome="INCOMPARABLE", decision="RETAIN_BASELINE", comparable=False, gate_passed=False)
+            pv2["directions"] = {d: {**cell, "deltas": {k: None for k in (cell.get("deltas") or {})},
+                                     "comparable": False}
+                                 for d, cell in (pv.get("directions") or {}).items()}
+            comparisons.append(pv2)
+        result = {**result, "decision": dec, "comparisons": comparisons}
+
+    retention_out = None
+    if retention_dataset is not None:
+        ret_res = (evaluation_service.evaluate(project_id, model_refs=mrefs, protocol=pd,
+                                               dataset=retention_dataset, benchmark=False,
+                                               fixture_comet=options.get("fixture_comet"), persist=persist)
+                   if evaluation_service is not None else
+                   evaluate_model_refs(mrefs, pd, dataset=retention_dataset, baseline=baseline,
+                                       project_id=project_id, benchmark=False,
+                                       fixture_comet=options.get("fixture_comet")))
+        ret_deltas = []
+        for pv in ret_res["comparisons"]:
+            dirs = {}
+            for d, cell in (pv.get("directions") or {}).items():
+                dc = cell["deltas"].get("chrfpp")
+                dirs[d] = {"delta_chrfpp": dc, "regressed": bool(dc is not None and dc < 0),
+                           "semantic_status": cell.get("candidate_semantic_status")}
+            ret_deltas.append({"candidate_model_digest": pv["candidate_model_digest"],
+                               "candidate_label": pv["candidate_label"], "by_direction": dirs,
+                               "regressed": any(v["regressed"] for v in dirs.values())})
+        retention_out = {"role": "RETENTION", "separate_from_selection": True,
+                         "adoption": "NOT_DETERMINED", "scorecards": ret_res["scorecards"],
+                         "candidate_regressions": ret_deltas,
+                         "never_feeds_fit_requests": True}
+
+    bridge_body = {
+        **result, "adoption": "NOT_DETERMINED", "training_authorized": False,
+        "auto_promote": False, "model_replaced": False,
+        "feedback": {"state": "HOLD", "reason": "08A_INDEPENDENT_SELECTION_NO_AUTO_FIT_FEEDBACK",
+                     "requests": []},
+        "arm_lineage": lineage, "lineage_reasons": sorted(set(lineage_reasons)),
+        "retention": retention_out, "selection_protocol_digest_verified": pd.protocol_digest == result["protocol_digest"],
+    }
+    return bridge_body
