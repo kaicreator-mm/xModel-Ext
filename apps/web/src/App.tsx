@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from "react";
 import {Alert,Button,Card,Col,ConfigProvider,Descriptions,Empty,Form,Input,Layout,Menu,Row,Select,Space,Spin,Tag,Typography} from "antd";
-import {httpClient,factoryClient,toolClient,type ObjectiveRecord,type ProjectInput,type Workspace,type WorkspaceClient,type FactoryClient,type ToolClient} from "./api.ts";
+import {httpClient,factoryClient,toolClient,type ChatView,type ObjectiveRecord,type ProjectInput,type Workspace,type WorkspaceClient,type FactoryClient,type ToolClient} from "./api.ts";
 import {ElementChat,ElementDag,ElementList,type DeMessage,type DeTask} from "./elements/index.tsx";
 import {parseStudioRoute,studioHash,studioPages,type StudioRoute} from "./route.ts";
 import {ToolWorkspace} from "./ToolWorkspace.tsx";
+import {EnvironmentPanel} from "./environments/index.ts";
 
 const pageLabels:Record<string,string>={
   home:"工作台",models:"模型库",datasets:"数据集",templates:"训练模板",plans:"执行计划",environments:"训练环境",settings:"设置",legacy:"旧版工具",
@@ -23,14 +24,6 @@ const defaultTools=toolClient();
 const defaultFactory=factoryClient();
 const initialRoute=()=>typeof window==="undefined"?{page:"home",project:null,legacyPage:"projects"} as StudioRoute:parseStudioRoute(window.location.hash,window.location.search);
 
-function readMessages(project:string|null):DeMessage[]{
-  if(!project||typeof window==="undefined")return [];
-  try{
-    const value=JSON.parse(window.localStorage.getItem(`xmodel.r6.chat.${project}`)??"[]");
-    return Array.isArray(value)?value.filter(x=>x&&typeof x.id==="string"&&["user","assistant","system"].includes(x.role)&&typeof x.text==="string").slice(-200):[];
-  }catch{return []}
-}
-
 export function App({client=defaultClient,tools=defaultTools,factory=defaultFactory}:{client?:WorkspaceClient;tools?:ToolClient;factory?:FactoryClient}){
   const [route,setRoute]=useState<StudioRoute>(initialRoute);
   const [workspace,setWorkspace]=useState<Workspace|null>(null);
@@ -40,7 +33,9 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
   const [creating,setCreating]=useState(false);
   const [saving,setSaving]=useState(false);
   const [objective,setObjective]=useState<ObjectiveRecord|null>(null);
-  const [messages,setMessages]=useState<DeMessage[]>(()=>readMessages(route.project));
+  const [messages,setMessages]=useState<DeMessage[]>([]);
+  const [draft,setDraft]=useState<ChatView["draft"]>(null);
+  const [proposalText,setProposalText]=useState("{}");
   const [form]=Form.useForm<ProjectInput>();
   const latest=useRef(0);
   const [revision,reload]=useState(0);
@@ -53,7 +48,7 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
   useEffect(()=>{
     const listener=()=>{
       const next=parseStudioRoute(window.location.hash,window.location.search);
-      setRoute(next);setSelected(next.project);setMessages(readMessages(next.project));
+      setRoute(next);setSelected(next.project);setMessages([]);setDraft(null);
     };
     window.addEventListener("hashchange",listener);
     return()=>window.removeEventListener("hashchange",listener);
@@ -84,7 +79,15 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
     }).catch((e:unknown)=>{if(!abort.signal.aborted)setError(e instanceof Error?e.message:"目标读取失败")});
     return()=>abort.abort();
   },[current?.id,client]);
-  useEffect(()=>{setMessages(readMessages(selected))},[selected]);
+  useEffect(()=>{
+    if(!selected||!client.chatView){setMessages([]);setDraft(null);return}
+    const abort=new AbortController();
+    client.chatView(selected,"objective",abort.signal).then(value=>{
+      if(abort.signal.aborted)return;
+      setMessages(value.messages);setDraft(value.draft);setProposalText(JSON.stringify(value.draft?.proposal??{},null,2));
+    }).catch(()=>{if(!abort.signal.aborted){setMessages([]);setDraft(null)}});
+    return()=>abort.abort();
+  },[selected,client]);
 
   async function create(values:ProjectInput){
     if(!workspace||loading||creating)return;
@@ -109,16 +112,33 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
   function editObjective(patch:Partial<ObjectiveRecord["objective"]>){
     setObjective(old=>old?{...old,objective:{...old.objective,...patch}}:old);
   }
+  function applyChat(value:ChatView){
+    setMessages(value.messages);setDraft(value.draft);setProposalText(JSON.stringify(value.draft?.proposal??{},null,2));
+  }
   async function sendDraft(text:string,{signal}:{signal:AbortSignal}):Promise<DeMessage[]>{
-    if(!current||signal.aborted)throw Error("请先选择项目");
-    const stamp=Date.now();
-    const batch:DeMessage[]=[
-      {id:`user-${stamp}`,role:"user",text},
-      {id:`system-${stamp}`,role:"system",text:"目标草案已保存在当前浏览器。服务端 LLM 尚未配置，未生成、提交或执行训练计划。"},
-    ];
-    const next=[...messages,...batch].slice(-200);
-    setMessages(next);window.localStorage.setItem(`xmodel.r6.chat.${current.id}`,JSON.stringify(next));
-    return batch;
+    if(!current||!client.sendChat||signal.aborted)throw Error("请先选择项目");
+    const refs=objective&&objective.revision>0&&objective.digest?[{project_id:current.id,kind:"objective",id:objective.id,revision:objective.revision,digest:objective.digest}]:[];
+    const before=new Set(messages.map(message=>message.id));
+    const value=await client.sendChat(current.id,"objective",{intent:"objective",refs,text,request_key:crypto.randomUUID()});
+    applyChat(value);
+    return value.messages.filter(message=>!before.has(message.id));
+  }
+  async function editDraft(){
+    if(!current||!draft||!client.editDraft||saving)return;
+    setSaving(true);setError(null);
+    try{
+      const proposal=JSON.parse(proposalText);
+      if(!proposal||typeof proposal!=="object"||Array.isArray(proposal))throw Error("草案必须是 JSON 对象");
+      applyChat(await client.editDraft(current.id,"objective",{expected_revision:draft.revision,proposal}));
+    }catch(e){setError(e instanceof Error?e.message:"草案编辑失败")}
+    finally{setSaving(false)}
+  }
+  async function confirmDraft(){
+    if(!current||!draft||!client.confirmDraft||saving)return;
+    setSaving(true);setError(null);
+    try{applyChat(await client.confirmDraft(current.id,"objective",{expected_revision:draft.revision}))}
+    catch(e){setError(e instanceof Error?e.message:"草案确认失败")}
+    finally{setSaving(false)}
   }
 
   const projectRows=(workspace?.projects??[]).map(project=>({id:project.id,name:project.name,domain:project.domain,state:project.id===selected?"当前":"可打开"}));
@@ -171,7 +191,14 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
                 {!workspace?.resources.length&&!loading?<Empty description="暂无设备快照；不会推断 GPU 可用"/>:null}
               </Card></Col>
             </Row>
-            <Card title="从目标开始 · 可接续草案"><ElementChat title="目标对话" messages={messages} onSend={current?sendDraft:undefined}/></Card>
+            <Card title="从目标开始 · 可接续草案"><ElementChat title="目标对话" messages={messages} onSend={current&&client.sendChat?sendDraft:undefined}/>
+              {draft&&<div className="draft-editor"><Space direction="vertical" className="page-stack">
+                <Typography.Text type="secondary">草案 revision {draft.revision} · {draft.state} · {draft.source} · 确认不产生执行授权</Typography.Text>
+                <Input.TextArea aria-label="草案 JSON" rows={5} value={proposalText} onChange={e=>setProposalText(e.target.value)}/>
+                <Space wrap><Button loading={saving} onClick={editDraft} disabled={!client.editDraft}>保存草案新版本</Button>
+                  <Button loading={saving} onClick={confirmDraft} disabled={!client.confirmDraft||draft.state==="CONFIRMED"}>确认草案（不执行）</Button></Space>
+              </Space></div>}
+            </Card>
             <Row gutter={[16,16]}>
               <Col xs={24} xl={12}><ElementList title="最近项目" columns={["name","domain","state"]} labels={{name:"项目",domain:"领域",state:"状态"}} rows={projectRows} onOpen={id=>{setSelected(id);navigate("home",id)}}/></Col>
               <Col xs={24} xl={12}><ElementDag title="下一步（流程概览，非运行记录）" tasks={tasks} onSelect={id=>{if(id==="assets")navigate("models");if(id==="preflight")navigate("templates");if(id==="run")navigate("plans")}}/></Col>
@@ -186,8 +213,8 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
             </Row>
           </Space>}
           {route.page!=="home"&&route.page!=="settings"&&route.page!=="environments"&&route.page!=="legacy"&&(current?<ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page={{models:"models",datasets:"data",templates:"recipes",plans:"runs"}[route.page]!} client={tools} factory={factory}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
-          {route.page==="environments"&&<Row gutter={[16,16]}>{(workspace?.resources??[]).map((resource,index)=><Col xs={24} md={12} key={index}><Card title={resource.device}><Tag>{resource.state}</Tag><Typography.Paragraph>{resource.detail}</Typography.Paragraph><Typography.Text type="secondary">实时探测、设备 UUID 租约和 ETA 由 07A–07C 接入；当前不补造数据。</Typography.Text></Card></Col>)}</Row>}
-          {route.page==="settings"&&<Row gutter={[16,16]}>{[["LLM","未配置；Chat 仅保存明确标注的本地草案"],["GitHub","仅支持登记连接引用，不在浏览器保存令牌"],["存储 / Drive","尚未执行远程同步；文件夹交接与 Drive 回传分开验证"],["环境连接","本地与 SSH 引用由服务端管理，不接受裸密钥表单"]].map(([title,text])=><Col xs={24} md={12} key={title}><Card title={title}><Typography.Text type="secondary">{text}</Typography.Text></Card></Col>)}</Row>}
+          {route.page==="environments"&&(current?<EnvironmentPanel project={current.id}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
+          {route.page==="settings"&&<Row gutter={[16,16]}>{[["LLM","手工草案由服务端持久化；本地 LLM 未配置，未执行模型生成"],["GitHub","仅支持登记连接引用，不在浏览器保存令牌"],["存储 / Drive","尚未执行远程同步；文件夹交接与 Drive 回传分开验证"],["环境连接","本地与 SSH 引用由服务端管理，不接受裸密钥表单"]].map(([title,text])=><Col xs={24} md={12} key={title}><Card title={title}><Typography.Text type="secondary">{text}</Typography.Text></Card></Col>)}</Row>}
           {route.page==="legacy"&&(current?<><Alert type="info" message={`旧版入口：${legacyPage}`} description="保留原有项目、对象和返回路径；这些视图不自动获得新的执行或质量资格。"/><ToolWorkspace key={`${current.id}:${legacyPage}`} project={current.id} page={legacyPage!} client={tools} factory={factory}/></>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           <Typography.Paragraph type="secondary" className="footer">工程状态、真实设备结果、数据准入、模型质量和部署结论分别记录；未知不补零，未运行不标成功。</Typography.Paragraph>
         </Layout.Content>

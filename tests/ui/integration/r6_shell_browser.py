@@ -49,10 +49,17 @@ def main() -> int:
         message = page.get_by_label("消息")
         message.fill("为手机做中缅离线翻译")
         message.press("Control+Enter")
-        page.get_by_text("目标草案已保存在当前浏览器", exact=False).wait_for()
+        page.get_by_text("手工草案已保存", exact=False).wait_for()
         check("local-draft-not-llm", page.get_by_text("未生成、提交或执行训练计划", exact=False).count() == 1)
+        page.get_by_role("button", name="保存草案新版本").click()
+        page.get_by_text("草案 revision 2", exact=False).wait_for()
+        page.get_by_role("button", name="确认草案（不执行）").click()
+        page.get_by_text("草案 revision 3", exact=False).wait_for()
+        chat = page.request.get(args.url + f"/api/v1/projects/{project_id}/chats/objective/messages").json()
+        check("draft-confirm-not-execute", chat["draft"]["state"] == "CONFIRMED" and not chat["execution_started"] and not chat["training_authorized"])
         page.reload(wait_until="networkidle")
         check("draft-survives-refresh", page.get_by_text("为手机做中缅离线翻译", exact=True).count() == 1)
+        check("confirmed-draft-survives-refresh", page.get_by_text("草案 revision 3", exact=False).count() == 1)
 
         for name in ("模型库", "数据集", "训练模板", "执行计划", "训练环境"):
             page.get_by_role("menuitem", name=name).click()

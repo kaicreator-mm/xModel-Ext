@@ -7,13 +7,16 @@ from .state import StateStore
 
 
 class ApplicationService:
-    def __init__(self, state_root, *, approved_roots=()):
+    def __init__(self, state_root, *, approved_roots=(), chat_provider=None):
         root=Path(state_root).expanduser().resolve()
         root.mkdir(parents=True,exist_ok=True)
         self.root=root
+        self.chat_provider=chat_provider
         self.approved_roots=tuple(Path(p).expanduser().resolve(strict=True) for p in approved_roots)
         require(all(p.is_dir() for p in self.approved_roots),"approved roots must be directories")
         self.store=StateStore(root/"workspace.sqlite3")
+        from .environments import EnvironmentManager, PersistentEnvironmentRegistry
+        self.environments=EnvironmentManager(PersistentEnvironmentRegistry(self.store))
 
     def asset(self,path):
         require(isinstance(path,str) and bool(path.strip()),"local path required")
@@ -55,6 +58,60 @@ class ApplicationService:
         self.store.project(project_id)
         return [item.to_dict() for item in self.store.objective_revisions(project_id,objective_id)]
 
+    def _chat_store(self):
+        if self.__dict__.get("_r6_chat_store") is None:
+            from .extension_sdk import ChatStore
+            self.__dict__["_r6_chat_store"]=ChatStore(self.root/"chat.sqlite3")
+        return self.__dict__["_r6_chat_store"]
+
+    def chat_view(self,project_id,session_id):
+        self.store.project(project_id)
+        try:
+            messages=self._chat_store().messages(project_id,session_id)
+            draft=self._chat_store().current_draft(project_id,session_id)
+        except KeyError:
+            return {"project_id":project_id,"session_id":session_id,"messages":[],"draft":None,"warning":None,
+                    "execution_started":False,"training_authorized":False}
+        return {"project_id":project_id,"session_id":session_id,"messages":messages,"draft":draft,"warning":None,
+                "execution_started":False,"training_authorized":False}
+
+    def chat_post(self,project_id,session_id,intent,refs,text,request_key):
+        self.store.project(project_id)
+        return self._chat_store().post_message(project_id,session_id,intent,refs,text,request_key,provider=self.chat_provider)
+
+    def chat_import(self,project_id,session_id,intent,refs,proposal,text,request_key):
+        self.store.project(project_id)
+        return self._chat_store().import_draft(project_id,session_id,intent,refs,proposal,text,request_key)
+
+    def chat_edit(self,project_id,session_id,expected_revision,proposal):
+        self.store.project(project_id)
+        return self._chat_store().edit_draft(project_id,session_id,expected_revision,proposal)
+
+    def chat_confirm(self,project_id,session_id,expected_revision):
+        self.store.project(project_id)
+        return self._chat_store().confirm_draft(project_id,session_id,expected_revision)
+
+    def environment_list(self,project_id,*,cursor=None,limit=50,filter=None,transport=None):
+        self.store.project(project_id)
+        return self.environments.list_environments(project_id,cursor=cursor,limit=limit,filter=filter,transport=transport)
+
+    def environment_register(self,project_id,payload,*,expected_revision=None):
+        self.store.project(project_id)
+        if payload.get("name") is None:payload={**payload,"name":payload["id"]}
+        return self.environments.register_environment(project_id,payload,expected_revision=expected_revision).to_dict()
+
+    def environment_get(self,project_id,environment_id,*,revision=None):
+        self.store.project(project_id)
+        return self.environments.get_environment(project_id,environment_id,revision=revision).to_dict()
+
+    def environment_probe(self,project_id,environment_id,ref_payload=None):
+        self.store.project(project_id)
+        return self.environments.probe_for_route(project_id,environment_id,ref_payload).to_dict()
+
+    def environment_snapshot(self,project_id,environment_id,*,revision=None):
+        self.store.project(project_id)
+        return self.environments.get_snapshot_by_id(project_id,environment_id,revision=revision).to_dict()
+
     def model_scan(self,project_id,path):
         self.store.project(project_id)
         return discover_local(self.asset(path))
@@ -76,6 +133,50 @@ class ApplicationService:
         self.store.project(project_id)
         from ..data.registry import DatasetRegistry
         return DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates")
+
+    def _model_import_registry(self):
+        if self.__dict__.get("_r6_model_imports") is None:
+            from ..models.registry import ModelImportRegistry
+            self.__dict__["_r6_model_imports"]=ModelImportRegistry(self.root/"model-import",approved_roots=self.approved_roots)
+        return self.__dict__["_r6_model_imports"]
+
+    def import_preview(self,project_id,kind,source,**options):
+        self.store.project(project_id)
+        if kind=="model":
+            return self._model_import_registry().preview(source,project_id=project_id,kind=kind,**options).to_dict()
+        if kind=="dataset":
+            return self._dataset_registry(project_id).preview(source,project_id=project_id,kind=kind,**options).to_dict()
+        raise ValueError("unsupported import kind")
+
+    def import_commit(self,project_id,kind,preview_digest,**options):
+        self.store.project(project_id)
+        if kind=="model":
+            return self._model_import_registry().commit(project_id=project_id,preview_digest=preview_digest,kind=kind,**options).to_dict()
+        if kind=="dataset":
+            return self._dataset_registry(project_id).commit(project_id=project_id,preview_digest=preview_digest,kind=kind,**options).to_dict()
+        raise ValueError("unsupported import kind")
+
+    def model_revisions(self,project_id):
+        self.store.project(project_id)
+        return [item.to_dict() for item in self._model_import_registry().list_models(project_id)]
+
+    def model_revision(self,project_id,model_id,revision=None):
+        self.store.project(project_id)
+        registry=self._model_import_registry()
+        return {"model":registry.get_model(project_id,model_id,revision=revision).to_dict(),
+                "versions":[item.to_dict() for item in registry.model_revisions(project_id,model_id)]}
+
+    def dataset_revision_list(self,project_id,*,cursor=None,limit=50,filter=None):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).list_datasets(project_id,limit=limit,cursor=cursor,filter=filter)
+
+    def dataset_revision_detail(self,project_id,dataset_id,revision=None):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).get_dataset_detail(project_id,dataset_id,revision=revision)
+
+    def dataset_file_preview(self,project_id,dataset_id,file_id,*,revision=None,offset=0,limit=50):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).preview_file(project_id,dataset_id,file_id,revision=revision,offset=offset,limit=limit)
 
     def data_factory_methods(self,project_id):
         self.store.project(project_id)

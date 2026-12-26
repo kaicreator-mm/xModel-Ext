@@ -9,11 +9,17 @@ export type ProjectInput = { name: string; domain: string };
 export type ObjectiveValue={languages:string[];domain:string;deployment:string;quality_priorities:string[];comparator:Record<string,unknown>|null};
 export type ObjectiveRecord={project_id:string;kind:"objective";id:string;revision:number;digest:string|null;state:string;objective:ObjectiveValue};
 export type ObjectiveInput=ObjectiveValue&{expected_revision?:number};
+export type ChatDraft={project_id:string;id:string;session_id:string;revision:number;parent_digest:string|null;digest:string;intent:string;proposal:Record<string,unknown>;refs:Record<string,unknown>[];state:string;source:string;created_at:string};
+export type ChatView={project_id:string;session_id:string;messages:{id:string;role:"user"|"assistant"|"system";text:string;created_at?:string}[];draft:ChatDraft|null;warning:string|null;execution_started:false;training_authorized:false;diff?:{before:Record<string,unknown>;after:Record<string,unknown>;changed:boolean}};
 export interface WorkspaceClient {
   workspace(signal?: AbortSignal): Promise<Workspace>;
   createProject(input: ProjectInput): Promise<Project>;
   objective?(project:string,id?:string,signal?:AbortSignal):Promise<ObjectiveRecord>;
   saveObjective?(project:string,id:string,input:ObjectiveInput):Promise<ObjectiveRecord>;
+  chatView?(project:string,session:string,signal?:AbortSignal):Promise<ChatView>;
+  sendChat?(project:string,session:string,input:{intent:string;refs:Record<string,unknown>[];text:string;request_key:string}):Promise<ChatView>;
+  editDraft?(project:string,session:string,input:{expected_revision:number;proposal:Record<string,unknown>}):Promise<ChatView>;
+  confirmDraft?(project:string,session:string,input:{expected_revision:number}):Promise<ChatView>;
 }
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const str = (x: unknown): x is string => typeof x === "string" && !!x.trim();
@@ -45,6 +51,14 @@ export function parseObjective(x:unknown):ObjectiveRecord{
       !x.objective.quality_priorities.every(str))throw Error("服务返回的目标格式不正确");
   return x as ObjectiveRecord;
 }
+export function parseChatView(x:unknown):ChatView{
+  if(!obj(x)||!str(x.project_id)||!str(x.session_id)||!Array.isArray(x.messages)||x.execution_started!==false||x.training_authorized!==false)
+    throw Error("服务返回的 Chat 格式不正确");
+  if(!x.messages.every(m=>obj(m)&&str(m.id)&&["user","assistant","system"].includes(String(m.role))&&typeof m.text==="string"))
+    throw Error("服务返回的消息格式不正确");
+  if(x.draft!==null&&(!obj(x.draft)||typeof x.draft.revision!=="number"||!obj(x.draft.proposal)))throw Error("服务返回的草案格式不正确");
+  return x as ChatView;
+}
 export function httpClient(fetcher: typeof fetch = fetch): WorkspaceClient {
   async function request(path: string, init: RequestInit={}):Promise<unknown>{
     const res=await fetcher("/api/v1"+path,{...init,headers:{"Accept":"application/json",...init.headers}});
@@ -58,6 +72,13 @@ export function httpClient(fetcher: typeof fetch = fetch): WorkspaceClient {
       headers:{"Content-Type":"application/json"},body:JSON.stringify(input)})),
     objective:async(project,id="default",signal)=>parseObjective(await request(`/projects/${encodeURIComponent(project)}/objectives/${encodeURIComponent(id)}`,{signal})),
     saveObjective:async(project,id,input)=>parseObjective(await request(`/projects/${encodeURIComponent(project)}/objectives/${encodeURIComponent(id)}`,{method:"PUT",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(input)})),
+    chatView:async(project,session,signal)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/chats/${encodeURIComponent(session)}/messages`,{signal})),
+    sendChat:async(project,session,input)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/chats/${encodeURIComponent(session)}/messages`,{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(input)})),
+    editDraft:async(project,session,input)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/drafts/${encodeURIComponent(session)}/edit`,{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(input)})),
+    confirmDraft:async(project,session,input)=>parseChatView(await request(`/projects/${encodeURIComponent(project)}/drafts/${encodeURIComponent(session)}/confirm`,{method:"POST",
       headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}))
   };
 }

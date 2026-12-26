@@ -26,6 +26,76 @@ class ObjectiveInput(StrictBody):
     expected_revision:int|None=Field(default=None,ge=1,strict=True)
 
 
+class ChatMessageInput(StrictBody):
+    intent:str=Field(min_length=1,max_length=32)
+    refs:list[dict[str,Any]]=Field(default_factory=list,max_length=32)
+    text:str=Field(min_length=1,max_length=20000)
+    request_key:str=Field(min_length=1,max_length=128)
+
+
+class ChatImportInput(ChatMessageInput):
+    proposal:dict[str,Any]
+
+
+class DraftEditInput(StrictBody):
+    expected_revision:int=Field(ge=1,strict=True)
+    proposal:dict[str,Any]
+
+
+class DraftConfirmInput(StrictBody):
+    expected_revision:int=Field(ge=1,strict=True)
+
+
+class EnvironmentInput(StrictBody):
+    project_id:str=Field(min_length=1,max_length=128)
+    id:str=Field(min_length=1,max_length=64)
+    name:str|None=Field(default=None,max_length=80)
+    transport:str
+    ssh:dict[str,Any]|None=None
+    python_executable:str|None=Field(default=None,max_length=4096)
+    storage_paths:list[dict[str,Any]]=Field(default_factory=list)
+    cache_paths:list[dict[str,Any]]=Field(default_factory=list)
+    expected_revision:int|None=Field(default=None,ge=1,strict=True)
+
+
+class EnvironmentProbeInput(StrictBody):
+    ref:dict[str,Any]|None=None
+
+
+class ImportPreviewInput(StrictBody):
+    kind:str="dataset"
+    source:Any
+    revision:str|None=Field(default=None,max_length=256)
+    selection:dict[str,Any]|None=None
+    license:str|None=Field(default=None,max_length=128)
+    path:str|None=Field(default=None,max_length=4096)
+    description:str|None=Field(default=None,max_length=4096)
+    prompt:str|None=Field(default=None,max_length=8192)
+    mapping:dict[str,Any]|None=None
+    metadata:dict[str,Any]|None=None
+    name:str|None=Field(default=None,max_length=120)
+    role:str="FIT"
+    schema_type:str|None=Field(default=None,max_length=64)
+    dataset_id:str|None=Field(default=None,max_length=64)
+    artifact_kind:str|None=None
+    persist:bool=True
+
+
+class ImportCommitInput(StrictBody):
+    kind:str="dataset"
+    preview_digest:str=Field(min_length=64,max_length=64)
+    selection:dict[str,Any]|None=None
+    request_key:str|None=Field(default=None,max_length=200)
+    expected_revision:int|None=Field(default=None,ge=0,strict=True)
+    dataset_id:str|None=Field(default=None,max_length=64)
+    name:str|None=Field(default=None,max_length=120)
+    license:str|None=Field(default=None,max_length=128)
+    metadata:dict[str,Any]|None=None
+    description:str|None=Field(default=None,max_length=4096)
+    prompt:str|None=Field(default=None,max_length=8192)
+    mapping:dict[str,Any]|None=None
+
+
 class LocalPath(StrictBody):
     path:str=Field(min_length=1,max_length=4096)
 
@@ -493,6 +563,53 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.save_objective(project_id,payload,objective_id=objective_id,expected_revision=body.expected_revision)
     @app.get("/api/v1/projects/{project_id}/objectives/{objective_id}/revisions")
     def objective_revisions(project_id:str,objective_id:str):return service.objective_revisions(project_id,objective_id)
+    @app.post("/api/v1/projects/{project_id}/imports/preview")
+    def import_preview(project_id:str,body:ImportPreviewInput):
+        data=body.model_dump(exclude={"kind","source"})
+        if body.kind=="model":
+            allowed={"revision","selection","license","path","artifact_kind","persist"}
+            data={k:v for k,v in data.items() if k in allowed}
+        else:
+            data.pop("artifact_kind",None)
+        return service.import_preview(project_id,body.kind,body.source,**data)
+    @app.post("/api/v1/projects/{project_id}/imports/commit")
+    def import_commit(project_id:str,body:ImportCommitInput):
+        data=body.model_dump(exclude={"kind","preview_digest"})
+        if body.kind=="model":
+            data={"selection":data["selection"],"request_key":data["request_key"],
+                  "expected_revision":data["expected_revision"],"id":data["dataset_id"],"license":data["license"]}
+        else:
+            if data.get("dataset_id") is None:data.pop("dataset_id",None)
+        return service.import_commit(project_id,body.kind,body.preview_digest,**data)
+    @app.get("/api/v1/projects/{project_id}/chats/{session_id}/messages")
+    def chat_messages(project_id:str,session_id:str):return service.chat_view(project_id,session_id)
+    @app.post("/api/v1/projects/{project_id}/chats/{session_id}/messages")
+    def chat_post(project_id:str,session_id:str,body:ChatMessageInput):
+        return service.chat_post(project_id,session_id,body.intent,body.refs,body.text,body.request_key)
+    @app.post("/api/v1/projects/{project_id}/chats/{session_id}/import")
+    def chat_import(project_id:str,session_id:str,body:ChatImportInput):
+        return service.chat_import(project_id,session_id,body.intent,body.refs,body.proposal,body.text,body.request_key)
+    @app.post("/api/v1/projects/{project_id}/drafts/{session_id}/edit")
+    def chat_edit(project_id:str,session_id:str,body:DraftEditInput):
+        return service.chat_edit(project_id,session_id,body.expected_revision,body.proposal)
+    @app.post("/api/v1/projects/{project_id}/drafts/{session_id}/confirm")
+    def chat_confirm(project_id:str,session_id:str,body:DraftConfirmInput):
+        return service.chat_confirm(project_id,session_id,body.expected_revision)
+    @app.get("/api/v1/projects/{project_id}/environments")
+    def environments(project_id:str,cursor:str|None=None,limit:int=50,filter:str|None=None,transport:str|None=None):
+        return service.environment_list(project_id,cursor=cursor,limit=limit,filter=filter,transport=transport)
+    @app.post("/api/v1/projects/{project_id}/environments")
+    def environment_register(project_id:str,body:EnvironmentInput):
+        return service.environment_register(project_id,body.model_dump(exclude={"expected_revision"}),expected_revision=body.expected_revision)
+    @app.get("/api/v1/projects/{project_id}/environments/{environment_id}")
+    def environment_get(project_id:str,environment_id:str,revision:int|None=None):
+        return service.environment_get(project_id,environment_id,revision=revision)
+    @app.post("/api/v1/projects/{project_id}/environments/{environment_id}/probe")
+    def environment_probe(project_id:str,environment_id:str,body:EnvironmentProbeInput):
+        return service.environment_probe(project_id,environment_id,body.ref)
+    @app.get("/api/v1/projects/{project_id}/environments/{environment_id}/snapshot")
+    def environment_snapshot(project_id:str,environment_id:str,revision:int|None=None):
+        return service.environment_snapshot(project_id,environment_id,revision=revision)
     @app.post("/api/v1/projects/{project_id}/models/scan")
     def scan(project_id:str,body:LocalPath):return service.model_scan(project_id,body.path)
     @app.post("/api/v1/projects/{project_id}/models/inspect")
@@ -502,9 +619,19 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         return service.model_structure(project_id,body.path,body.available_bytes)
     @app.post("/api/v1/projects/{project_id}/models/preflight")
     def model_preflight(project_id:str,body:ModelPreflight):return service.model_preflight(project_id,body.path,body.role)
+    @app.get("/api/v1/projects/{project_id}/models")
+    def models(project_id:str):return {"items":service.model_revisions(project_id)}
+    @app.get("/api/v1/projects/{project_id}/models/{model_id}")
+    def model_revision(project_id:str,model_id:str,revision:int|None=None):
+        return service.model_revision(project_id,model_id,revision=revision)
     @app.get("/api/v1/projects/{project_id}/datasets")
-    def dataset_versions(project_id:str):
+    def dataset_versions(project_id:str,studio:bool=False,cursor:str|None=None,limit:int=50,filter:str|None=None):
+        if studio:return service.dataset_revision_list(project_id,cursor=cursor,limit=limit,filter=filter)
         return service._dataset_registry(project_id).list(project_id)
+    @app.get("/api/v1/projects/{project_id}/datasets/{dataset_id}/files/{file_id}")
+    def dataset_file(project_id:str,dataset_id:str,file_id:str,request:Request,revision:int|None=None,offset:int=0,limit:int=50):
+        if "path" in request.query_params:raise ValueError("file preview accepts IDs, not paths")
+        return service.dataset_file_preview(project_id,dataset_id,file_id,revision=revision,offset=offset,limit=limit)
     @app.post("/api/v1/projects/{project_id}/datasets/register")
     def dataset_register(project_id:str,body:DatasetRegister):
         return service.dataset_register(project_id,body.name,body.schema_type,path=body.path,plan_id=body.plan_id,tags=body.tags,parents=body.parents)
@@ -515,8 +642,9 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
     def dataset_merge(project_id:str,body:DatasetMerge):
         return service._dataset_registry(project_id).merge(project_id,body.left,body.right,tags=body.tags)
     @app.get("/api/v1/projects/{project_id}/datasets/{version_id}")
-    def dataset_version(project_id:str,version_id:str):
-        return service._dataset_registry(project_id).get(project_id,version_id)
+    def dataset_version(project_id:str,version_id:str,revision:int|None=None):
+        try:return service.dataset_revision_detail(project_id,version_id,revision=revision)
+        except KeyError:return service._dataset_registry(project_id).get(project_id,version_id)
     @app.get("/api/v1/projects/{project_id}/datasets/{version_id}/export")
     def dataset_version_export(project_id:str,version_id:str,view:str="full"):
         return service._dataset_registry(project_id).export(project_id,version_id,view)
