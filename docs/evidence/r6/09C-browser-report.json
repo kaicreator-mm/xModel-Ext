@@ -1,0 +1,659 @@
+{
+  "schema": "xmodel.r6.09c-home-legacy-continuation-browser.v1",
+  "state": "PASS",
+  "base_url_host": "127.0.0.1",
+  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-browser-r5",
+  "build": {
+    "command": [
+      "C:\\Users\\cc\\AppData\\Local\\fnm_multishells\\29012_1798302991167\\node.EXE",
+      "D:\\xDev\\xModel-Ext\\xModel-Ext-i106-r6-k3\\apps\\web\\node_modules\\vite\\bin\\vite.js",
+      "build",
+      "--outDir",
+      "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-browser-r5\\dist",
+      "--emptyOutDir"
+    ],
+    "dist": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-browser-r5\\dist",
+    "index_sha256": "54da7b0ecbe1eae25985442de5b681b1d048028344ebc0e5031233aa78fa8dd7"
+  },
+  "source_sha256": {
+    "apps/web/src/App.tsx": "dd9d9472fdfcbef293f1127a1ef38be21f3470347381164914e170127f96d2f9",
+    "apps/web/src/ToolWorkspace.tsx": "81c27e54e47b2118b493879ade7dc1300b8c77bd7fe384c3b6dec0e8ba47b33a",
+    "apps/web/src/route.ts": "4d3f6fc6dca018ab6d69f26d4dce2793b5665ada4a195ff93d087b95940c628a",
+    "apps/web/src/home/routeContinuation.ts": "9e14f4e2a90d1a605da170dc8ba14913caa09071d0d561b1dae68f49ec7ddf88",
+    "apps/web/src/home/objectiveSummary.ts": "27e81a42b896ab3f56710700b2eff7cd46d420dfde0a56047793d91ed6b57791",
+    "apps/web/src/home/summaryClient.ts": "c20c7b2dcdbb2e7df0912413caf10f6e05c96305e707667ca1955cc4ba04cd53",
+    "apps/web/src/home/ObjectiveSummaryDashboard.tsx": "1044fb1fb308930e082fb59c17fbc226a2fabe58ecdb9d111cf34ee25a8b0572",
+    "apps/web/src/home/LegacyContinuationBar.tsx": "9f9b2c953767a48acfc8717071f0639581e3bb78cda83ed0c022e7334e013d3a"
+  },
+  "widths": {
+    "1280": {
+      "checks": [
+        {
+          "name": "multi-project-new-route-does-not-force-project",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "home-no-project-selected_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "ui-created-project-id-valid",
+          "pass": true,
+          "detail": "4d5b68620a044d42a7a1a8b78a71ce72"
+        },
+        {
+          "name": "new-project-honest-no-adopted-model",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "09b-experience-button-disabled-no-link",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "new-project-next-actions-content",
+          "pass": true,
+          "detail": "完善并保存目标版本\n当前目标为草稿（revision=0）；保存后形成不可变目标版本供计划绑定与经验检索引用。\n登记并探测训练环境（确认 GPU 状态）\n未登记训练环境（GPU UNKNOWN）。尚未登记/探测训练环境，GPU 能力未观测；可先到训练环境页登记并探测设备能力。\n导入第一个基础模型\n模型库尚无已登记版本。无模型也可浏览与建草案，或先导入基础模型作为基座。\n查看基线保留理由与发起对照\n"
+        },
+        {
+          "name": "new-project-home_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "next-action-focuses-objective-editor",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "draft-confirmed-or-saved-without-execution",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "refresh-objective-persisted-and-draft-survives",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "modern-models-page_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "cross-jump-models-data-home-roundtrip",
+          "pass": true,
+          "detail": "http://127.0.0.1:50382/#/projects/4d5b68620a044d42a7a1a8b78a71ce72/home"
+        },
+        {
+          "name": "legacy-seed-experience-library-real-200",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-experience-09c-bar-within-viewport",
+          "pass": true,
+          "detail": {
+            "x": 248,
+            "y": -394.859375,
+            "width": 1008,
+            "height": 46
+          }
+        },
+        {
+          "name": "return-from-legacy-experience-to-home",
+          "pass": true,
+          "detail": "http://127.0.0.1:50382/#/projects/4d5b68620a044d42a7a1a8b78a71ce72/home"
+        },
+        {
+          "name": "existing-project-adopted-model-present-not-none",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "retain-baseline-shown-no-recommended-adoption",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-complete-and-unknown-not-marked-success",
+          "pass": true,
+          "detail": "工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-run-complete-09c · 训练执行记录 COMPLETE · 旧工程运行记录\n打开该运行\n旧/未确认状态 UNKNOWN（不标成功）\n质量未评\n未决定采纳\nlegacy-run-unknown-09c · 训练执行记录 UNKNOWN · 旧工程运行记录\n打开该运行\n等待外部回传 WAITING_EXTERNAL\n质量未评\n未决定采纳\n412586ec10b8948913b6c497… · 非实训（CPU 工程验证）\n打开该运行"
+        },
+        {
+          "name": "plan-preflight-ready-separated-from-waiting-run",
+          "pass": true,
+          "detail": "plan-30459b79478a6cf9a55…\nr1\n预检 READY\n任务类型 data · 最近运行：等待外部回传 WAITING_EXTERNAL\n打开计划图\n最近运行详情\n计划内经验（修复中）"
+        },
+        {
+          "name": "blockers-external-handoff-and-stale-gpu-shown",
+          "pass": true,
+          "detail": "提示\n目标尚未保存为持久版本\n当前目标为 DRAFT（revision=0）。可先浏览/建草案，正式计划绑定目标前建议保存目标版本。\n去完善目标\n注意\n环境「V100环境09C」GPU 快照已过期\nSTALE · 采样能力 UNKNOWN；需重新探测后再用于 GPU 计划。\n去环境页处理\n未知状态\n运行 legacy-run… 状态未知/未确认（UNKNOWN）\n旧记录或缺少终态字段的运行不按成功处理，请打开运行详情核对原始回执。\n核对原始记录\n阻塞\n运行 412586ec10… 等待外部交接回传\n待处理交接 1 个 · 外部等待期间已封存游标；请进入运行处理 06E 交接或恢复动作。\n打开运"
+        },
+        {
+          "name": "workspace-gpu-unknown-shown-verbatim",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "existing-project-b-home_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "adopted-detail-href-has-returnto",
+          "pass": true,
+          "detail": "#/projects/6f0bf6156c8f4831a72c401c9d1535d1/models/m-cand-6f0bf6-ce00ea7df524?revision=1&digest=7168f38be06cded6d212631232d8e55f930c9761593b0f9c1ab44bf2d4ff9a05&returnTo=%23%2Fprojects%2F6f0bf6156c8f4831a72c401c9d1535d1%2Fhome"
+        },
+        {
+          "name": "comparison-link-opens-real-08a-persisted-decision",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "blocker-run-link-loads-06e-and-07c-panels",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "refresh-existing-project-persists-adoption-and-baseline",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "c-models-unadopted-honest-and-fresh-gpu-with-07c-monitor",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-c-home_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "legacy-run-id-prefilled-into-form",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-returnTo-href-safe",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-returnTo-navigates-back-home",
+          "pass": true,
+          "detail": "http://127.0.0.1:50382/?page=runs&project=6f0bf6156c8f4831a72c401c9d1535d1&runId=legacy-run-unknown-09c#/projects/6f0bf6156c8f4831a72c401c9d1535d1/home"
+        },
+        {
+          "name": "data-role-filter-preserved-in-select",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "deeplink-dataset-card-within-viewport",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "old-page-query-link-opens-legacy-evaluation",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "retired-datasets-hash-alias-routed-to-data",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "retired-experience-link-lands-on-working-page-with-09b-notice",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "cross-project-deep-link-run-404-not-shown",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "missing-project-link-no-silent-substitution",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-selector-recovers-from-missing-project-link",
+          "pass": true,
+          "detail": "http://127.0.0.1:50382/#/projects/6f0bf6156c8f4831a72c401c9d1535d1/home"
+        },
+        {
+          "name": "zero-09b-advisor-network-requests",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-http-4xx-5xx",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-request-failures",
+          "pass": true,
+          "detail": []
+        }
+      ],
+      "screenshots": [
+        "09C-home-new-project-1280.png",
+        "09C-home-existing-project-1280.png"
+      ],
+      "console_errors_unexpected": [],
+      "page_errors": [],
+      "http_errors_unexpected": [],
+      "request_failures_unexpected": [],
+      "advisor_requests": [],
+      "measured_scroll_widths": [
+        {
+          "tag": "home-no-project-selected",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "new-project-home",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "modern-models-page",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "legacy-artifacts-page-recorded",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "existing-project-b-home",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "project-c-home",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        }
+      ],
+      "project_a_id": "4d5b68620a044d42a7a1a8b78a71ce72",
+      "expected_negative_http": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/0746081005fc44ddb2393912898eefca/runs/412586ec10b8948913b6c4970db46a44",
+          "status": 404
+        }
+      ],
+      "console_errors_expected_negative": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "state": "PASS",
+      "passed_count": 44,
+      "total_count": 44
+    },
+    "390": {
+      "checks": [
+        {
+          "name": "multi-project-new-route-does-not-force-project",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "home-no-project-selected_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "ui-created-project-id-valid",
+          "pass": true,
+          "detail": "39467a55dc664df597d577d3ac930ac9"
+        },
+        {
+          "name": "new-project-honest-no-adopted-model",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "09b-experience-button-disabled-no-link",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "new-project-next-actions-content",
+          "pass": true,
+          "detail": "完善并保存目标版本\n当前目标为草稿（revision=0）；保存后形成不可变目标版本供计划绑定与经验检索引用。\n登记并探测训练环境（确认 GPU 状态）\n未登记训练环境（GPU UNKNOWN）。尚未登记/探测训练环境，GPU 能力未观测；可先到训练环境页登记并探测设备能力。\n导入第一个基础模型\n模型库尚无已登记版本。无模型也可浏览与建草案，或先导入基础模型作为基座。\n查看基线保留理由与发起对照\n"
+        },
+        {
+          "name": "new-project-home_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "next-action-focuses-objective-editor",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "draft-confirmed-or-saved-without-execution",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "refresh-objective-persisted-and-draft-survives",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "modern-models-page_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "cross-jump-models-data-home-roundtrip",
+          "pass": true,
+          "detail": "http://127.0.0.1:50382/#/projects/39467a55dc664df597d577d3ac930ac9/home"
+        },
+        {
+          "name": "legacy-seed-experience-library-real-200",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-experience-09c-bar-within-viewport",
+          "pass": true,
+          "detail": {
+            "x": 16,
+            "y": -608.859375,
+            "width": 358,
+            "height": 76
+          }
+        },
+        {
+          "name": "return-from-legacy-experience-to-home",
+          "pass": true,
+          "detail": "http://127.0.0.1:50382/#/projects/39467a55dc664df597d577d3ac930ac9/home"
+        },
+        {
+          "name": "existing-project-adopted-model-present-not-none",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "retain-baseline-shown-no-recommended-adoption",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-complete-and-unknown-not-marked-success",
+          "pass": true,
+          "detail": "工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-run-complete-09c · 训练执行记录 COMPLETE · 旧工程运行记录\n打开该运行\n旧/未确认状态 UNKNOWN（不标成功）\n质量未评\n未决定采纳\nlegacy-run-unknown-09c · 训练执行记录 UNKNOWN · 旧工程运行记录\n打开该运行\n等待外部回传 WAITING_EXTERNAL\n质量未评\n未决定采纳\n412586ec10b8948913b6c497… · 非实训（CPU 工程验证）\n打开该运行"
+        },
+        {
+          "name": "plan-preflight-ready-separated-from-waiting-run",
+          "pass": true,
+          "detail": "plan-30459b79478a6cf9a55…\nr1\n预检 READY\n任务类型 data · 最近运行：等待外部回传 WAITING_EXTERNAL\n打开计划图\n最近运行详情\n计划内经验（修复中）"
+        },
+        {
+          "name": "blockers-external-handoff-and-stale-gpu-shown",
+          "pass": true,
+          "detail": "提示\n目标尚未保存为持久版本\n当前目标为 DRAFT（revision=0）。可先浏览/建草案，正式计划绑定目标前建议保存目标版本。\n去完善目标\n注意\n环境「V100环境09C」GPU 快照已过期\nSTALE · 采样能力 UNKNOWN；需重新探测后再用于 GPU 计划。\n去环境页处理\n未知状态\n运行 legacy-run… 状态未知/未确认（UNKNOWN）\n旧记录或缺少终态字段的运行不按成功处理，请打开运行详情核对原始回执。\n核对原始记录\n阻塞\n运行 412586ec10… 等待外部交接回传\n待处理交接 1 个 · 外部等待期间已封存游标；请进入运行处理 06E 交接或恢复动作。\n打开运"
+        },
+        {
+          "name": "workspace-gpu-unknown-shown-verbatim",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "existing-project-b-home_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "adopted-detail-href-has-returnto",
+          "pass": true,
+          "detail": "#/projects/6f0bf6156c8f4831a72c401c9d1535d1/models/m-cand-6f0bf6-ce00ea7df524?revision=1&digest=7168f38be06cded6d212631232d8e55f930c9761593b0f9c1ab44bf2d4ff9a05&returnTo=%23%2Fprojects%2F6f0bf6156c8f4831a72c401c9d1535d1%2Fhome"
+        },
+        {
+          "name": "comparison-link-opens-real-08a-persisted-decision",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "blocker-run-link-loads-06e-and-07c-panels",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "refresh-existing-project-persists-adoption-and-baseline",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "c-models-unadopted-honest-and-fresh-gpu-with-07c-monitor",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-c-home_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "legacy-run-id-prefilled-into-form",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-returnTo-href-safe",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-returnTo-navigates-back-home",
+          "pass": true,
+          "detail": "http://127.0.0.1:50382/?page=runs&project=6f0bf6156c8f4831a72c401c9d1535d1&runId=legacy-run-unknown-09c#/projects/6f0bf6156c8f4831a72c401c9d1535d1/home"
+        },
+        {
+          "name": "data-role-filter-preserved-in-select",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "deeplink-dataset-card-within-viewport",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "old-page-query-link-opens-legacy-evaluation",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "retired-datasets-hash-alias-routed-to-data",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "retired-experience-link-lands-on-working-page-with-09b-notice",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "cross-project-deep-link-run-404-not-shown",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "missing-project-link-no-silent-substitution",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-selector-recovers-from-missing-project-link",
+          "pass": true,
+          "detail": "http://127.0.0.1:50382/#/projects/6f0bf6156c8f4831a72c401c9d1535d1/home"
+        },
+        {
+          "name": "zero-09b-advisor-network-requests",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-http-4xx-5xx",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-request-failures",
+          "pass": true,
+          "detail": []
+        }
+      ],
+      "screenshots": [
+        "09C-home-new-project-390.png",
+        "09C-home-existing-project-390.png"
+      ],
+      "console_errors_unexpected": [],
+      "page_errors": [],
+      "http_errors_unexpected": [],
+      "request_failures_unexpected": [],
+      "advisor_requests": [],
+      "measured_scroll_widths": [
+        {
+          "tag": "home-no-project-selected",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "new-project-home",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "modern-models-page",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "legacy-artifacts-page-recorded",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "existing-project-b-home",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "project-c-home",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        }
+      ],
+      "project_a_id": "39467a55dc664df597d577d3ac930ac9",
+      "expected_negative_http": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/0746081005fc44ddb2393912898eefca/runs/412586ec10b8948913b6c4970db46a44",
+          "status": 404
+        }
+      ],
+      "console_errors_expected_negative": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "state": "PASS",
+      "passed_count": 44,
+      "total_count": 44
+    }
+  },
+  "seed": {
+    "project_b": "6f0bf6156c8f4831a72c401c9d1535d1",
+    "project_c": "0746081005fc44ddb2393912898eefca",
+    "adopted_model_id": "m-cand-6f0bf6-ce00ea7df524",
+    "adopted_model_model_id": "m-cand-6f0bf6",
+    "base_model_id": "mt-base-6f0bf6-5f4412762565",
+    "c_model_id": "c-model-074608-6e2bbfecf330",
+    "evaluation_id": "ie-ec2abdf445a445f992d1665e",
+    "evaluation_decision": "RETAIN_BASELINE",
+    "dag_plan_id": "plan-30459b79478a6cf9a554",
+    "dag_run_id": "412586ec10b8948913b6c4970db46a44",
+    "dag_run_state": "WAITING_EXTERNAL",
+    "fit_version_id": "adfa04356b0958cdf181af1c7a1ad0b8ce273bd70fd82687bd21959b1caeff0e",
+    "legacy_unknown_run_id": "legacy-run-unknown-09c",
+    "legacy_complete_run_id": "legacy-run-complete-09c",
+    "legacy_unknown_rows_inserted_via_sqlite": true
+  },
+  "boundaries_not_proven": [
+    "09B 经验检索/建议/模板提取未通过独立审查、修复中；按协调者指令 09C 未挂载 09B 组件与 router，首页标修复中禁用且不链 404。",
+    "09A 运行事实账本在服务端 SQLite 持久化，但统一 create_app 未开放 09A 事实/经验 HTTP 查询接口；首页不展示推测的经验计数。",
+    "未运行真实 GPU 训练/推理、真实 COMET 或真实 Gemini/Drive 网络回传；08A 对照使用服务端 no_gain 协议场景（显式标含工程夹具证据、real_comet/real_gpu=NOT_RUN）。",
+    "手工采纳为 08B 记录的人工决定（mobile_usable=false、quality_qualified=false、base_replaced=false），不代表模型质量或手机部署达标。",
+    "旧 /legacy/artifacts 页内既有 StudioPanels ExperienceTable/ArtifactPanel 在 390px 可能存在横向溢出（10D 已记录的既有缺陷）；09C 验证自身接续条/卡片不撑宽并记录实测值。"
+  ],
+  "started_at": "2026-12-26T16:36:49Z"
+}

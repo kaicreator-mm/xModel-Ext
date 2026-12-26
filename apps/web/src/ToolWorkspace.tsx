@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {QualityPanel} from "./QualityPanel.tsx";
 import {IndependentEvaluationPanel} from "./QualityPanel.tsx";
 import {IterationPanel} from "./IterationPanel.tsx";
@@ -8,6 +8,8 @@ import {RunWorkbenchPanel} from "./RunWorkbench.tsx";
 import {SixDirectionPanel} from "./SixDirectionPanel.tsx";
 import {Alert,Button,Card,Checkbox,Col,Descriptions,Divider,Empty,Input,InputNumber,Progress,Row,Select,Space,Table,Tag,Typography} from "antd";
 import type {FixturePlan,PlanInput,Run,StageResult,ToolClient,PairAssessment,PairConfirmation,LocalPreflight,LocalDevPlan,LocalDevInput,FactoryClient} from "./api.ts";
+import {extractDeepLinkContext} from "./home/routeContinuation.ts";
+import {LegacyContinuationBar} from "./home/LegacyContinuationBar.tsx";
 
 const stagesByPage:Record<string,string[]>={
   generation:["generate","teacher_qualify","match"],
@@ -17,7 +19,23 @@ const stagesByPage:Record<string,string[]>={
 const terminal=new Set(["COMPLETE","FAILED","CANCELLED","PAUSED","INTERRUPTED","RECOVERY_REQUIRED"]);
 function Json({value}:{value:unknown}){return <pre className="result-json">{JSON.stringify(value,null,2)}</pre>}
 function text(x:unknown){return typeof x==="string"?x:JSON.stringify(x)??"未知"}
-export function ToolWorkspace({project,page,client,factory}:{project:string;page:string;client:ToolClient;factory:FactoryClient}){
+export function ToolWorkspace({project,page,client,factory,locationOverride}:{project:string;page:string;client:ToolClient;factory:FactoryClient;locationOverride?:{hash?:string;search?:string}}){
+  const readLoc=()=>locationOverride
+    ? {hash:locationOverride.hash??"",search:locationOverride.search??""}
+    : typeof window!=="undefined"
+      ? {hash:window.location.hash,search:window.location.search}
+      : {hash:"",search:""};
+  const [locState,setLocState]=useState<{hash:string;search:string}>(readLoc);
+  useEffect(()=>{
+    setLocState(readLoc());
+    if(locationOverride||typeof window==="undefined")return;
+    const onLoc=()=>setLocState({hash:window.location.hash,search:window.location.search});
+    window.addEventListener("hashchange",onLoc);
+    window.addEventListener("popstate",onLoc);
+    return()=>{window.removeEventListener("hashchange",onLoc);window.removeEventListener("popstate",onLoc)};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[locationOverride?.hash,locationOverride?.search]);
+  const dlCtx=useMemo(()=>extractDeepLinkContext(locState.hash,locState.search),[locState.hash,locState.search]);
   const [path,setPath]=useState("");
   const [qualitySchema,setQualitySchema]=useState("translation");
   const [intakePath,setIntakePath]=useState("");
@@ -103,6 +121,12 @@ export function ToolWorkspace({project,page,client,factory}:{project:string;page
   const alive=useRef(true);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
   useEffect(()=>{setAsset(null);setPath("");setRole(undefined);setSearchQuery("");setSearchResult(null);setDiscovery(null);setResult(null);setError(null)},[page]);
+  useEffect(()=>{
+    if(dlCtx.role&&["FIT","DEV_SELECTION","INDEPENDENT_EVAL","RETENTION"].includes(dlCtx.role))setRole(dlCtx.role);
+  },[dlCtx.role,page]);
+  useEffect(()=>{
+    if(dlCtx.runId&&["runs","generation","evaluation","artifacts"].includes(page))setRunId(dlCtx.runId);
+  },[dlCtx.runId,page]);
   function remember(value:Run){setRun(value);setRunId(value.id);sessionStorage.setItem("xmodel.run."+project,value.id)}
   useEffect(()=>{
     if(!runId || !run || terminal.has(run.state))return;
@@ -136,6 +160,7 @@ export function ToolWorkspace({project,page,client,factory}:{project:string;page
   const chosen=options.find(p=>p.teacher+":"+p.student===pair);
   const candidateName=(id:string)=>assessment?.candidates_status.find(c=>c.id===id)?.model_id??id;
   return <Space direction="vertical" size="middle" style={{display:"flex"}}>
+    <div style={{width:"100%",minWidth:0,maxWidth:"100%"}}><LegacyContinuationBar project={project} page={page} ctx={dlCtx}/></div>
     {error&&<Alert type="error" showIcon message={error} description="检查已授权目录、原生运行环境及输入后重试。"/>}
     {page==="models"&&<div style={{marginTop:4}}><Typography.Link href={"?source=library#/legacy/evaluation/"+encodeURIComponent(project)}>前往 08A 独立评测与选优（模型库与计划节点共用评测服务）→</Typography.Link></div>}
     {page==="models"&&<Card title="本地模型发现">
@@ -169,7 +194,7 @@ export function ToolWorkspace({project,page,client,factory}:{project:string;page
         {key:"native",label:"实际加载",children:"未执行；不可视为已通过运行资格"}]}/>
         <details><summary>实际预检信息及限制</summary><Json value={localCheck}/></details></>}
     </Card>}
-    {page==="evaluation"&&<IndependentEvaluationPanel key={"indep-eval-"+project} project={project}/>}
+    {page==="evaluation"&&<IndependentEvaluationPanel key={"indep-eval-"+project+":"+dlCtx.mergedSearch} project={project} initialSearch={dlCtx.mergedSearch}/>}
     {page==="evaluation"&&<Card title="真实模型 · DEV 诊断">
       <Alert type="warning" showIcon message="非盲合成开发数据诊断" description="可比较本地教师或 DeepSeek Flash 与本地学生，仅使用已暴露合成 DEV。远程请求须在服务端启用，可能产生费用；预检不发送请求。不会训练、下载模型或授予应用选型资格。"/>
       <Space direction="vertical" style={{width:"100%",marginTop:12}}>

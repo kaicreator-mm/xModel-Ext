@@ -1,8 +1,10 @@
 import {useEffect,useRef,useState} from "react";
-import {Alert,Button,Card,Col,ConfigProvider,Descriptions,Empty,Form,Input,Layout,Menu,Row,Select,Space,Spin,Tag,Typography} from "antd";
+import {Alert,Button,Card,Col,ConfigProvider,Empty,Form,Input,Layout,Menu,Row,Select,Space,Spin,Tag,Typography} from "antd";
 import {httpClient,factoryClient,toolClient,type ChatView,type ObjectiveRecord,type ProjectInput,type Workspace,type WorkspaceClient,type FactoryClient,type ToolClient} from "./api.ts";
 import {ElementChat,ElementDag,ElementList,type DeMessage,type DeTask} from "./elements/index.tsx";
-import {parseStudioRoute,studioHash,studioPages,type StudioRoute} from "./route.ts";
+import {studioHash,studioPages,type StudioRoute} from "./route.ts";
+import {parseStudioRouteWithLegacy} from "./home/routeContinuation.ts";
+import {ObjectiveSummaryDashboard} from "./home/ObjectiveSummaryDashboard.tsx";
 import {ToolWorkspace} from "./ToolWorkspace.tsx";
 import {EnvironmentPanel} from "./environments/index.ts";
 import {ModelsPage} from "./models/ModelsPage.tsx";
@@ -26,7 +28,7 @@ const defaultClient=httpClient();
 const defaultTools=toolClient();
 const defaultFactory=factoryClient();
 const defaultExchange=createExchangeHttpClient();
-const initialRoute=()=>typeof window==="undefined"?{page:"home",project:null,legacyPage:"projects"} as StudioRoute:parseStudioRoute(window.location.hash,window.location.search);
+const initialRoute=()=>typeof window==="undefined"?{page:"home",project:null,legacyPage:"projects"} as StudioRoute:parseStudioRouteWithLegacy(window.location.hash,window.location.search);
 
 export function App({client=defaultClient,tools=defaultTools,factory=defaultFactory}:{client?:WorkspaceClient;tools?:ToolClient;factory?:FactoryClient}){
   const [route,setRoute]=useState<StudioRoute>(initialRoute);
@@ -47,15 +49,22 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
   function navigate(page:StudioRoute["page"],project=selected,legacyPage=route.legacyPage){
     const next={page,project,legacyPage};
     setRoute(next);
-    if(typeof window!=="undefined")window.location.hash=studioHash(next);
+    if(typeof window!=="undefined"){
+      const targetHash=studioHash(next);
+      // Strip stale legacy search params (e.g. ?page=runs&runId=old) so they never hijack
+      // the new destination, then let native location.hash push history and fire hashchange.
+      if(window.location.search)window.history.replaceState(null,"",window.location.pathname+window.location.hash);
+      if(window.location.hash!==targetHash)window.location.hash=targetHash;
+    }
   }
   useEffect(()=>{
     const listener=()=>{
-      const next=parseStudioRoute(window.location.hash,window.location.search);
-      setRoute(next);setSelected(next.project);setMessages([]);setDraft(null);
+      const next=parseStudioRouteWithLegacy(window.location.hash,window.location.search);
+      setRoute(next);setSelected(prev=>next.project??prev);
     };
     window.addEventListener("hashchange",listener);
-    return()=>window.removeEventListener("hashchange",listener);
+    window.addEventListener("popstate",listener);
+    return()=>{window.removeEventListener("hashchange",listener);window.removeEventListener("popstate",listener)};
   },[]);
   useEffect(()=>{
     const epoch=++latest.current;
@@ -74,7 +83,8 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
     }).finally(()=>{if(epoch===latest.current&&!abort.signal.aborted)setLoading(false)});
     return()=>abort.abort();
   },[client,revision]);
-  const current=workspace?.projects.find(p=>p.id===selected)??null;
+  const missingRouteProject=route.project&&workspace&&!workspace.projects.some(p=>p.id===route.project)?route.project:null;
+  const current=missingRouteProject?null:(workspace?.projects.find(p=>p.id===selected)??null);
   useEffect(()=>{
     if(!current||!client.objective){setObjective(null);return}
     const abort=new AbortController();
@@ -82,16 +92,17 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
       if(!abort.signal.aborted)setObjective(value);
     }).catch((e:unknown)=>{if(!abort.signal.aborted)setError(e instanceof Error?e.message:"目标读取失败")});
     return()=>abort.abort();
-  },[current?.id,client]);
+  },[current?.id,client,revision]);
   useEffect(()=>{
-    if(!selected||!client.chatView){setMessages([]);setDraft(null);return}
+    if(!current||!client.chatView){setMessages([]);setDraft(null);return}
     const abort=new AbortController();
-    client.chatView(selected,"objective",abort.signal).then(value=>{
+    setMessages([]);setDraft(null);
+    client.chatView(current.id,"objective",abort.signal).then(value=>{
       if(abort.signal.aborted)return;
       setMessages(value.messages);setDraft(value.draft);setProposalText(JSON.stringify(value.draft?.proposal??{},null,2));
     }).catch(()=>{if(!abort.signal.aborted){setMessages([]);setDraft(null)}});
     return()=>abort.abort();
-  },[selected,client]);
+  },[current?.id,client]);
 
   async function create(values:ProjectInput){
     if(!workspace||loading||creating)return;
@@ -128,6 +139,13 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
     const value=await client.sendChat(current.id,"objective",{intent:"objective",refs,text,request_key:requestKey},signal);
     applyChat(value);
     return value.messages.filter(message=>!before.has(message.id));
+  }
+  function focusObjectiveEditor(){
+    if(typeof document==="undefined")return;
+    const el=document.getElementById("home-objective-editor");
+    if(el&&typeof el.scrollIntoView==="function")el.scrollIntoView({block:"start",behavior:"smooth"});
+    const input=document.querySelector<HTMLInputElement>('input[aria-label="目标领域"]');
+    if(input)input.focus();
   }
   async function editDraft(){
     if(!current||!draft||!client.editDraft||saving)return;
@@ -180,10 +198,14 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
             <Typography.Paragraph type="secondary">{pageDescriptions[route.page]}</Typography.Paragraph></div>
           {error&&<Alert type="error" showIcon message={error} description="核对本地服务和当前输入后重试；未完成的操作不会被视为成功。" action={<Button size="small" onClick={()=>reload(n=>n+1)}>重试</Button>}/>}
           {loading&&<div role="status" className="loading"><Spin/> 正在读取实际服务状态</div>}
-          {route.page==="home"&&<Space direction="vertical" size="middle" className="page-stack">
-            <Row gutter={[16,16]}>
-              <Col xs={24} xl={15}><Card title="项目与目标" extra={<Tag>{objective?.state??"未读取"}</Tag>}>
-                {current?<Space direction="vertical" className="page-stack">
+          {route.page==="home"&&<div style={{display:"grid",gridTemplateColumns:"minmax(0, 1fr)",gap:16,width:"100%",minWidth:0}}>
+            {missingRouteProject&&<Alert type="warning" showIcon message={`链接指向的项目不存在或不可见：${missingRouteProject}`}
+              description="已保留原链接中的项目标识，未静默切换为其他项目冒充。请在顶部选择已有项目，或在下方创建新项目。"/>}
+            {current?<ObjectiveSummaryDashboard project={current} objective={objective} workspaceResources={workspace?.resources??[]}
+              onNavigatePage={p=>navigate(p)} onFocusObjective={focusObjectiveEditor} refreshNonce={revision}/>:null}
+            <Card title="项目与目标（编辑并持久化目标版本）" extra={<Tag>{objective?.state??"未读取"}</Tag>}>
+              <div id="home-objective-editor">
+                {current?<Space direction="vertical" className="page-stack" style={{maxWidth:720}}>
                   <Typography.Text strong>{current.name}</Typography.Text>
                   {objective?<><div><Typography.Text type="secondary">语言（逗号分隔）</Typography.Text><Input aria-label="目标语言" value={objective.objective.languages.join(",")} onChange={e=>editObjective({languages:e.target.value.split(",").map(x=>x.trim()).filter(Boolean)})}/></div>
                     <div><Typography.Text type="secondary">领域</Typography.Text><Input aria-label="目标领域" value={objective.objective.domain} onChange={e=>editObjective({domain:e.target.value})}/></div>
@@ -192,12 +214,9 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
                     <Space wrap><Button type="primary" loading={saving} disabled={!client.saveObjective} onClick={saveObjective}>保存新目标版本</Button>
                       <Typography.Text type="secondary">revision {objective.revision} · {objective.digest??"尚未持久化"}</Typography.Text></Space>
                   </>:<Empty description="目标尚未读取；可刷新重试"/>}
-                </Space>:<Empty description="请先创建或选择项目"/>}
-              </Card></Col>
-              <Col xs={24} xl={9}><Card title="当前环境与阻塞"><Descriptions column={1} size="small" items={(workspace?.resources??[]).map((resource,index)=>({key:index,label:resource.device,children:<><Tag>{resource.state}</Tag>{resource.detail}</>}))}/>
-                {!workspace?.resources.length&&!loading?<Empty description="暂无设备快照；不会推断 GPU 可用"/>:null}
-              </Card></Col>
-            </Row>
+                </Space>:<Empty description="请先创建或选择项目；首启无模型也能浏览与创建草案"/>}
+              </div>
+            </Card>
             <Card title="从目标开始 · 可接续草案"><ElementChat title="目标对话" messages={messages} onSend={current&&client.sendChat?sendDraft:undefined}/>
               {draft&&<div className="draft-editor"><Space direction="vertical" className="page-stack">
                 <Typography.Text type="secondary">草案 revision {draft.revision} · {draft.state} · {draft.source} · 确认不产生执行授权</Typography.Text>
@@ -216,10 +235,19 @@ export function App({client=defaultClient,tools=defaultTools,factory=defaultFact
                 <Form.Item name="domain" label="特化领域" rules={[{required:true,whitespace:true},{max:120}]}><Input placeholder="例如：手机中缅离线翻译" maxLength={120}/></Form.Item>
                 <Button type="primary" htmlType="submit" loading={creating} block>创建并进入工作台</Button>
               </Form></Card></Col>
-              <Col xs={24} xl={12}><Card title="旧版与恢复入口"><Space direction="vertical"><Button onClick={()=>navigate("legacy",selected,"generation")}>教师生成旧入口</Button><Button onClick={()=>navigate("legacy",selected,"evaluation")}>评价与对比旧入口</Button><Button onClick={()=>navigate("legacy",selected,"artifacts")}>产物与经验旧入口</Button></Space></Card></Col>
+              <Col xs={24} xl={12}><Card title="旧版与恢复入口"><Space direction="vertical" style={{display:"flex"}}><Button onClick={()=>navigate("legacy",selected,"generation")}>教师生成旧入口</Button><Button onClick={()=>navigate("legacy",selected,"evaluation")}>评价与对比旧入口</Button><Button onClick={()=>navigate("legacy",selected,"artifacts")}>产物与经验旧入口</Button></Space></Card></Col>
             </Row>
-          </Space>}
-          {route.page==="models"&&(current?<ModelsPage key={`${current.id}:${window.location.hash}`} project={current.id} hashRoute={window.location.hash} onLegacy={()=>navigate("legacy",current.id,"models")}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
+          </div>}
+          {route.page==="models"&&(current?<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:12,minWidth:0,width:"100%"}}>
+            <div data-testid="models-cross-bar" style={{padding:"8px 12px",background:"#fff",border:"1px solid #dfe7e8",borderRadius:10,minWidth:0}}>
+              <Space wrap size={[8,4]}>
+                <Button size="small" type="link" href={`#/projects/${encodeURIComponent(current.id)}/home`} data-testid="models-cross-home">返回工作台首页</Button>
+                <Button size="small" type="link" href={`#/projects/${encodeURIComponent(current.id)}/datasets`} data-testid="models-cross-datasets">现代数据集</Button>
+                <Button size="small" type="link" href={`#/legacy/artifacts/${encodeURIComponent(current.id)}`} data-testid="models-cross-legacy-exp">旧版内置经验库（非运行事实）</Button>
+              </Space>
+            </div>
+            <ModelsPage key={`${current.id}:${window.location.hash}`} project={current.id} hashRoute={window.location.hash} onLegacy={()=>navigate("legacy",current.id,"models")}/>
+          </div>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page==="datasets"&&(current?<><ExchangePanel projectId={current.id} client={defaultExchange} direction="zh-my" taskDescription="为手机中缅离线翻译生成候选数据"/><ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page="data" client={tools} factory={factory}/></>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page==="templates"&&(current?<><TemplateDesignerPanel project={current.id} initialTab="template" objectiveRef={objectiveRef} hashRoute={window.location.hash}/><ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page="recipes" client={tools} factory={factory}/></>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
           {route.page!=="home"&&route.page!=="settings"&&route.page!=="environments"&&route.page!=="legacy"&&route.page!=="models"&&route.page!=="datasets"&&route.page!=="templates"&&(current?<ToolWorkspace key={`${current.id}:${route.page}`} project={current.id} page={{plans:"runs"}[route.page]!} client={tools} factory={factory}/>:<Card><Empty description="请先创建或选择项目"/><Button onClick={()=>navigate("home")}>返回工作台</Button></Card>)}
