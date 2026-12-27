@@ -142,6 +142,15 @@ def _sha256_file(path):
     return h.hexdigest()
 
 
+def _git_blob_sha1(path):
+    # Git blob object id of the file content: sha1(b"blob <size>\0" + bytes).
+    size=path.stat().st_size
+    h=hashlib.sha1(b"blob "+str(size).encode("ascii")+b"\0")
+    with path.open("rb") as stream:
+        for block in iter(lambda:stream.read(1024*1024),b""):h.update(block)
+    return h.hexdigest()
+
+
 def _file_manifest(root):
     # Identical entry format/order to adapters.training._files (used by student_ref).
     entries=[]
@@ -685,17 +694,25 @@ def _check_gguf_import_file(path):
 
 
 def inspect_model_import(path,*,allowed_root=None,license_name=None,license_source=None,
-                         selection=None,expected_remote_files=None,artifact_kind=None):
+                         selection=None,expected_remote_files=None,artifact_kind=None,
+                         remote_subdir=None,extra_link_roots=()):
     """Inspect local/staged/cached model files for SourceSpec -> Preview.
 
     Returns deterministic logical file references (path, bytes, sha256, role),
     shard completeness, locked license, structural header summary and usability.
     No timestamps or absolute root paths enter manifest_digest.
+    ``remote_subdir`` re-bases ``expected_remote_files`` (repository-relative) onto the
+    scanned sub-directory so a narrowed source is verified against the same manifest.
+    ``extra_link_roots`` are additional directories (e.g. the Hub cache's shared
+    ``blobs/`` store) that cache symlinks may legitimately point into.
     """
     root=Path(path).expanduser().resolve(strict=True)
     require(root.is_dir(),"import source must be an existing directory")
     bound=Path(allowed_root).expanduser().resolve(strict=True) if allowed_root is not None else root
     require(root.is_relative_to(bound),"directory outside allowed root")
+    link_roots=(bound,)+tuple(Path(r).expanduser().resolve() for r in extra_link_roots if r is not None)
+    def _link_ok(target):
+        return any(target.is_relative_to(r) for r in link_roots)
 
     normalized_selection={}
     if selection is not None:
@@ -738,7 +755,7 @@ def inspect_model_import(path,*,allowed_root=None,license_name=None,license_sour
                     missing_files.append(rel)
                     errors.update(("BROKEN_SYMLINK","INCOMPLETE_TRANSFER"))
                     continue
-                if not target.is_relative_to(bound) or not target.is_file():
+                if not _link_ok(target) or not target.is_file():
                     unsafe_paths.append(rel)
                     errors.add("ASSET_ESCAPES_ROOT")
                     continue
@@ -749,7 +766,7 @@ def inspect_model_import(path,*,allowed_root=None,license_name=None,license_sour
                     missing_files.append(rel)
                     errors.add("FILE_UNREADABLE")
                     continue
-                if not target.is_relative_to(bound) or not target.is_file():
+                if not _link_ok(target) or not target.is_file():
                     unsafe_paths.append(rel)
                     errors.add("ASSET_ESCAPES_ROOT")
                     continue
@@ -802,11 +819,16 @@ def inspect_model_import(path,*,allowed_root=None,license_name=None,license_sour
     # (Any -XXXXX-of-YYYYY file explicitly declares a multi-shard set of total length.)
     required_shards|=pattern_expected
 
-    # Remote metadata cross-check (expected bytes and LFS sha256 digests).
+    # Remote metadata cross-check (expected bytes, LFS sha256 digests and git blob ids).
     if expected_remote_files is not None:
+        prefix = (remote_subdir.strip("/") + "/") if isinstance(remote_subdir, str) and remote_subdir.strip("/") else ""
         local_by_path={f["path"]:f for f in all_files}
         for rf in expected_remote_files:
             rpath=_safe_rel_posix(rf["path"])
+            if prefix:
+                if not rpath.startswith(prefix):
+                    continue
+                rpath=rpath[len(prefix):]
             lf=local_by_path.get(rpath)
             if lf is None:
                 if _is_sharded_weight(rpath):
@@ -816,8 +838,18 @@ def inspect_model_import(path,*,allowed_root=None,license_name=None,license_sour
             if type(rbytes) is int and rbytes>=0 and lf["bytes"]!=rbytes:
                 errors.add("REMOTE_SIZE_MISMATCH")
             rsha=rf.get("sha256")
-            if isinstance(rsha,str) and len(rsha)==64 and lf["sha256"]!=rsha:
+            has_sha=isinstance(rsha,str) and len(rsha)==64
+            if has_sha and lf["sha256"]!=rsha:
                 errors.add("REMOTE_DIGEST_MISMATCH")
+            rblob=rf.get("blob_sha1")
+            if not has_sha and isinstance(rblob,str) and len(rblob)==40:
+                # Non-LFS files have no sha256 upstream; their git blob id is what proves a
+                # small file (config, tokenizer, merges) arrived intact.
+                try:
+                    if _git_blob_sha1(root / rpath)!=rblob.lower():
+                        errors.add("REMOTE_DIGEST_MISMATCH")
+                except OSError:
+                    errors.add("FILE_UNREADABLE")
 
     # Apply explicit selection of logical files.
     selected_missing=[]

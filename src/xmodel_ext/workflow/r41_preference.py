@@ -431,7 +431,11 @@ def compile_r41_effective_config(settings_or_fixture, device="cpu", *, max_steps
         "gradient_accumulation_steps": 2 * pdir,
         "per_direction_per_step": pdir,
         "loss_weights": dict(settings.get("loss_weights") or {}),
-        "dtype": settings.get("dtype", "fp16"),
+        # Canonical loop dtype: the native HF loop refuses a parameters.dtype that differs
+        # from config.model_loading.dtype (CONFIG_TARGET_MISMATCH); the frozen R41 spelling
+        # "fp16" means the same as "float16".
+        "dtype": {"fp16": "float16", "float16": "float16"}.get(settings.get("dtype", "fp16"),
+                                                               settings.get("dtype", "fp16")),
     }
     trace = {}
     for k, v in params.items():

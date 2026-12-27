@@ -1014,11 +1014,17 @@ def run_dag_graph(graph, *, store, run_id, owner, generation, run_dir,
                     else:
                         hname, hfn = _resolve_task_handler(node, handlers, hb)
                         if hfn is None:
-                            store.note_dag_task_wait(
-                                run_id, owner, generation, nid, "NO_CPU_HANDLER",
-                                "no server CPU engineering handler bound; training/GPU not auto-started",
-                                expected_plan_id=runs_plan_id)
-                            outcomes[nid] = {"status": "PENDING", "code": "NO_CPU_HANDLER"}
+                            # P1-02: a ready task without any bound handler fails fast with an
+                            # auditable event; its dependents BLOCK through the normal gate and
+                            # the run ends FAILED instead of parking forever in NO_CPU_HANDLER.
+                            store.fail_dag_gate_error(
+                                run_id, owner, generation, nid, "NoHandlerBound",
+                                "NO_CPU_HANDLER: no server handler bound for capability " +
+                                str(node.get("capability") or nid) + "; training/GPU not auto-started",
+                                expected_plan_id=runs_plan_id, code="NO_CPU_HANDLER", origin="handler")
+                            by_id[nid].update({"status": "FAILED"})
+                            outcomes[nid] = {"status": "FAILED", "code": "NO_CPU_HANDLER"}
+                            changed = True
                             continue
                         if lease_loss_counts.get(nid, 0) >= 3:
                             store.note_dag_task_wait(run_id, owner, generation, nid,

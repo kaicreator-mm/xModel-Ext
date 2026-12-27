@@ -6,7 +6,9 @@
  * Boundaries:
  *  - nothing here trains, downloads, admits or overwrites; `training_authorized`
  *    and `download_authorized` are always false and the parsers reject anything
- *    else;
+ *    else; a preview never downloads — a remote source is copied to the local
+ *    cache only by an explicit user-confirmed POST imports/acquire (i106, see
+ *    ../acquisition) and the page keeps polling that record until it settles;
  *  - a blocked (bad-row) source can be registered for inspection only after an
  *    explicit acknowledgement; blocked revisions render a 禁训 banner;
  *  - deep links carry exact `revision` (and optional `file`); a refresh re-reads
@@ -16,6 +18,16 @@
  */
 import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {Alert, Button, Card, Checkbox, Descriptions, Empty, Input, Select, Space, Spin, Table, Tag, Typography} from "antd";
+import {
+  AcquisitionRecordsCard,
+  AcquireSection,
+  InlineAcquisitionNote,
+  PreviewGuidance,
+  RemoteStatusView,
+  PREVIEW_STATE_LABELS,
+  useAcquisitionTracking,
+} from "../acquisition/index.ts";
+import type {AssetAcquisitionClient} from "../acquisition/index.ts";
 import {createDatasetHttpClient, DATASET_FILE_PREVIEW_LIMIT, type DatasetClient, type DatasetDetailQuery, DatasetHttpError} from "./client.ts";
 import {
   EMPTY_IMPORT_FORM,
@@ -193,17 +205,22 @@ export function HistorySection({detail}: {detail: DatasetDetail}) {
   </Card>;
 }
 
-export function ImportPreviewView({preview}: {preview: DatasetPreview}) {
+export function ImportPreviewView({preview, acquire, inlineNote}: {preview: DatasetPreview; acquire?: ReactNode; inlineNote?: ReactNode}) {
   const view = admissionView(preview);
   const decision = importDecision(preview);
+  const previewStateLabel = PREVIEW_STATE_LABELS[preview.state];
   return <Card size="small" title={`导入预览 · ${preview.name}`} data-testid="datasets-preview-card"
-    extra={<Space size={4} wrap><Tag>{preview.state}</Tag><Tag color={preview.usable ? "green" : "red"}>usable={String(preview.usable)}</Tag><Tag color={view.level}>trainable={String(preview.trainable)}</Tag></Space>}>
+    extra={<Space size={4} wrap><Tag>{preview.state}</Tag>
+      {previewStateLabel && <Tag color="blue" data-testid="datasets-preview-state-label">{previewStateLabel}</Tag>}
+      <Tag color={preview.usable ? "green" : "red"}>usable={String(preview.usable)}</Tag><Tag color={view.level}>trainable={String(preview.trainable)}</Tag></Space>}>
     <Space direction="vertical" size="small" style={{width: "100%"}}>
       <Alert type={decision.canCommit ? "info" : "warning"} showIcon data-testid="datasets-import-decision"
         message={decision.canCommit ? "该预览可登记为不可变候选版本（登记 ≠ 准入 ≠ 训练）" : "该预览不可登记"}
         description={decision.reasons.length ? <ul style={{margin: 0, paddingLeft: 18}}>{decision.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
           : "登记后生成新的 DatasetRevision；原始字节按内容寻址保存，不覆盖任何已有版本。"}/>
       <AdmissionBanner rev={preview} testId="datasets-preview-admission"/>
+      <RemoteStatusView remote={preview.remote}/>
+      <PreviewGuidance missing={preview.missing} nextActions={preview.next_actions}/>
       <Descriptions size="small" column={{xs: 1, sm: 2, md: 3}} items={[
         {key: "dsid", label: "数据集 ID（登记目标）", children: <Typography.Text code copyable style={{wordBreak: "break-all"}} data-testid="datasets-preview-dataset-id">{preview.datasetId}</Typography.Text>},
         {key: "rows", label: "总行数", children: formatInt(preview.rowCount)},
@@ -232,6 +249,8 @@ export function ImportPreviewView({preview}: {preview: DatasetPreview}) {
           {title: "坏行", dataIndex: "badRowCount", render: (v: number | null) => v === null ? "UNKNOWN" : <Typography.Text type={v ? "danger" : undefined}>{formatInt(v)}</Typography.Text>},
           {title: "解析错误", dataIndex: "parseError", render: (v: string | null) => v ?? "—"},
         ]}/>}
+      {inlineNote}
+      {acquire}
       <FieldsSection fields={preview.fields} distribution={preview.distribution}/>
     </Space>
   </Card>;
@@ -290,6 +309,19 @@ export function DatasetListPanel({projectId, client, onNavigate = defaultNavigat
   // in-flight preview and vice versa (a shared counter left the page stuck loading).
   const listEpoch = useRef(0);
   const actionEpoch = useRef(0);
+  // i106: acquisition adapter over DatasetClient + shared tracking hook: loads
+  // 获取记录 on mount, resumes polling ACQUIRING records, re-runs this preview
+  // once a matching record becomes LOCALIZED (bytes then verify as local).
+  const acquisitionClient = useMemo<AssetAcquisitionClient>(() => ({
+    acquire: (pid, body, opts) => client.acquire(pid, body, opts),
+    acquisitions: (pid, opts) => client.acquisitions(pid, opts),
+    acquisition: (pid, id, opts) => client.acquisition(pid, id, opts),
+  }), [client]);
+  const acq = useAcquisitionTracking({
+    client: acquisitionClient, projectId, kind: "dataset",
+    previewDigest: preview?.previewDigest ?? null,
+    onLocalized: () => { void runPreview(); },
+  });
 
   useEffect(() => {
     const current = ++listEpoch.current;
@@ -366,13 +398,27 @@ export function DatasetListPanel({projectId, client, onNavigate = defaultNavigat
   }
 
   const gate = commitGate(preview, ackBlocked);
+  const activeRecord = preview ? acq.recordForPreview(preview.previewDigest) : null;
+  const inlineNote = preview && !preview.acquisition?.available && activeRecord
+    ? <InlineAcquisitionNote record={activeRecord}/> : null;
+  const acquireNode = preview?.acquisition
+    ? <AcquireSection
+        acquisition={preview.acquisition}
+        files={preview.files.map(file => ({path: file.name, bytes: file.bytes}))}
+        record={activeRecord}
+        submitting={acq.submitting}
+        actionError={acq.actionError}
+        onDismissActionError={acq.clearActionError}
+        submitAcquire={() => acq.submitAcquire(preview.previewDigest)}
+        testIdPrefix="datasets-acquire"/>
+    : null;
   const shown = filter.trim()
     ? items.filter(item => item.name.toLowerCase().includes(filter.trim().toLowerCase()) || item.id.toLowerCase().includes(filter.trim().toLowerCase()))
     : items;
 
   return <Space direction="vertical" size="middle" className="page-stack" data-testid="datasets-page">
     <Card title="数据集导入 · SourceSpec → 预览 → 显式登记不可变版本" extra={<Tag>preview → commit</Tag>}>
-      <Alert type="info" message="支持本地 JSONL / CSV / Parquet / TXT（服务端已授权路径）；不下载、不覆盖原始文件；登记不等于准入或训练授权。" data-testid="datasets-import-note"/>
+      <Alert type="info" message="支持本地 JSONL / CSV / Parquet / TXT（服务端已授权路径）与远端 HF / GitHub 数据集；预览不会下载任何文件，只有你确认后才会获取到本地缓存；登记不等于准入或训练授权。" data-testid="datasets-import-note"/>
       <Space direction="vertical" className="page-stack" style={{marginTop: 12}} size="small">
         <Input aria-label="数据来源路径" data-testid="datasets-import-path" value={form.path} maxLength={IMPORT_LIMITS.path} disabled={busy !== null}
           onChange={e => update("path", e.target.value)} placeholder="服务端已授权的数据文件或目录（单文件 ≤ 64 MiB，≤ 200000 行）"/>
@@ -403,8 +449,10 @@ export function DatasetListPanel({projectId, client, onNavigate = defaultNavigat
         {preview && !gate.canCommit && <Typography.Text type="secondary" data-testid="datasets-commit-blocked-reason">{gate.reasons.join("；")}</Typography.Text>}
       </Space>
       {busy === "preview" && <div role="status" className="loading" data-testid="datasets-preview-loading"><Spin size="small"/> 正在解析来源并生成预览…</div>}
-      {preview && <div style={{marginTop: 12, minWidth: 0}}><ImportPreviewView preview={preview}/></div>}
+      {preview && <div style={{marginTop: 12, minWidth: 0}}><ImportPreviewView preview={preview} acquire={acquireNode} inlineNote={inlineNote}/></div>}
     </Card>
+
+    <AcquisitionRecordsCard records={acq.records} loading={acq.recordsLoading} error={acq.recordsError} onReload={acq.reloadRecords}/>
 
     <Card title={`数据集版本列表（${shown.length} / ${items.length}）`} data-testid="datasets-list-card"
       extra={<Space><Input aria-label="筛选数据集" data-testid="datasets-filter" allowClear value={filter} onChange={e => setFilter(e.target.value)} placeholder="按名称或 ID 筛选" style={{width: 200}}/>

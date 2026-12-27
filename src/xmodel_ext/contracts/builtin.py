@@ -109,8 +109,20 @@ def builtin_r41_template(project_id="default", *, title=None, method_ref=None, p
                 "reference_input": "A1.report",
                 "candidate_inputs": ["C25.report", "C50.report"],
                 "conditional_candidates": ["C50"],
+                # P1-03: C0 is the matched history-only control (L2 R41.1 "C25 对照 C0 估计数据增益").
+                # It is consumed for attribution only and is never a candidate.
+                "control_inputs": ["C0.report"],
+                "comparison_only": ["C0"],
                 "retained_baseline": "J@3200",
                 "rule": "J_or_safe_winner_include_C50_if_run",
+                "attributions": [
+                    {"label": "data_gain", "candidate": "C25", "control": "C0",
+                     "meaning": "data-increment gain of the mobile mix over the matched history-only control"},
+                    {"label": "net_gain", "candidate": "C25", "baseline": "J@3200",
+                     "meaning": "net gain against the retained J baseline evaluated by A1"},
+                    {"label": "dose_gain", "candidate": "C50", "control": "C25",
+                     "meaning": "conditional further-training gain, only when C50 ran"},
+                ],
             },
             "e1": {
                 "reference_input": "C_select.decision",

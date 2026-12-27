@@ -46,7 +46,8 @@ class GenerationStudioRequestError(Exception):
 
 
 class ApplicationService:
-    def __init__(self, state_root, *, approved_roots=(), chat_provider=None, teacher_provider=None):
+    def __init__(self, state_root, *, approved_roots=(), chat_provider=None, teacher_provider=None,
+                 asset_sources=None):
         root=Path(state_root).expanduser().resolve()
         root.mkdir(parents=True,exist_ok=True)
         self.root=root
@@ -59,6 +60,12 @@ class ApplicationService:
         self.store=StateStore(root/"workspace.sqlite3")
         from .environments import EnvironmentManager, PersistentEnvironmentRegistry
         self.environments=EnvironmentManager(PersistentEnvironmentRegistry(self.store))
+        # Server-owned remote asset switches (Hugging Face / GitHub metadata, confirmed
+        # acquisition, byte budget). Never populated from HTTP bodies. The acquisition
+        # cache is application-owned and is the only directory a download may write to.
+        from ..data.acquisition import AssetSources
+        self.asset_sources=AssetSources.from_value(asset_sources)
+        self.remote_cache_root=root/"remote-cache"
         # Server-owned native handler configuration and read-only probe injection point.
         # NEVER populated from HTTP bodies, plan facts or handler_bindings strings.
         # Default None/empty -> native CUDA handlers fail closed before probe/job/Popen.
@@ -190,19 +197,107 @@ class ApplicationService:
             return candidate_asset(p)
         return self.asset(path)
 
+    def _remote_asset_options(self, *, kind):
+        """Server-owned remote-source wiring for one registry kind.
+
+        With metadata disabled (or offline mode) the registry is built exactly as before
+        R6 delta: no provider, no cache roots, so every existing offline contract holds.
+        """
+        from ..data.hub import hf_metadata_provider, github_metadata_provider
+        sources = self.asset_sources
+        if not (sources.hf_metadata or sources.github_metadata or sources.acquire):
+            return {}
+        self.remote_cache_root.mkdir(parents=True, exist_ok=True)
+        opts = {"cache_roots": [self.remote_cache_root], "max_acquire_bytes": sources.max_acquire_bytes}
+        if sources.hf_metadata:
+            opts["provider"] = hf_metadata_provider(kind)
+        if sources.github_metadata:
+            opts["github_provider"] = github_metadata_provider()
+        return opts
+
     def _dataset_registry(self,project_id):
         self.store.project(project_id)
         registries=self.__dict__.setdefault("_r6_dataset_registries",{})
         if project_id not in registries:
             from ..data.registry import DatasetRegistry
-            registries[project_id]=DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates")
+            registries[project_id]=DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates",
+                                                   **self._remote_asset_options(kind="dataset"))
         return registries[project_id]
+
+    def candidate_model_service(self):
+        """Shared 08B CandidateModelService (real adapter registration / merge / quantize)."""
+        svc=self.__dict__.get("_candidate_model_service_08b")
+        if svc is None:
+            from ..models.registry.candidates import CandidateModelService
+            registry=self._model_import_registry()
+            approved=tuple(Path(p).resolve() for p in registry.approved_roots)+tuple(
+                Path(p).resolve() for p in registry.cache_roots)
+            output_root=(Path(self.root)/"candidate-assets").resolve()
+            if approved and not any(output_root.is_relative_to(root) for root in approved):
+                output_root=Path(approved[0])/"candidate-assets"
+            def _project_ok(project_id):
+                try:
+                    self.store.project(project_id)
+                except KeyError:
+                    return False
+                return True
+            svc=CandidateModelService(registry,output_root,authorize_project=_project_ok)
+            self.__dict__["_candidate_model_service_08b"]=svc
+        return svc
 
     def _model_import_registry(self):
         if self.__dict__.get("_r6_model_imports") is None:
             from ..models.registry import ModelImportRegistry
-            self.__dict__["_r6_model_imports"]=ModelImportRegistry(self.root/"model-import",approved_roots=self.approved_roots)
+            self.__dict__["_r6_model_imports"]=ModelImportRegistry(
+                self.root/"model-import",approved_roots=self.approved_roots,
+                **self._remote_asset_options(kind="model"))
         return self.__dict__["_r6_model_imports"]
+
+    def _asset_acquirer(self):
+        from ..data.acquisition import AssetAcquirer
+        if self.__dict__.get("_r6_asset_acquirer") is None:
+            self.remote_cache_root.mkdir(parents=True, exist_ok=True)
+            self.__dict__["_r6_asset_acquirer"]=AssetAcquirer(
+                self.root/"asset-acquisition", cache_root=self.remote_cache_root, sources=self.asset_sources)
+        return self.__dict__["_r6_asset_acquirer"]
+
+    def import_acquire(self, project_id, kind, preview_digest, *, confirm, request_key):
+        """Start the confirmed acquisition of a persisted metadata preview (P1-01).
+
+        Loads the preview the user saw (file list + sizes), re-checks ownership, and hands
+        it to the acquirer. Nothing is transferred unless ``confirm`` is exactly True.
+        """
+        self.store.project(project_id)
+        if kind not in ("model", "dataset"):
+            raise ValueError("unsupported import kind")
+        if kind == "model":
+            registry = self._model_import_registry()
+        else:
+            registry = self._dataset_registry(project_id)
+        pv = registry._load_preview(preview_digest, None, project_id)
+        rec = pv if isinstance(pv, dict) else pv.to_dict()
+        source = dict(rec["source"])
+        role = rec.get("role") or "FIT"
+        name = rec.get("name")
+        license_ = rec.get("license") if rec.get("license_source") == "CALLER_DECLARED" else None
+
+        def re_preview():
+            if kind == "model":
+                return registry.preview(source, project_id=project_id, kind="model", license=license_,
+                                        selection=rec.get("selection") or None).to_dict()
+            return registry.preview(source, project_id=project_id, kind="dataset", role=role, name=name,
+                                    license=license_).to_dict()
+
+        return self._asset_acquirer().acquire(project_id=project_id, kind=kind, preview=pv, confirm=confirm,
+                                              request_key=request_key, re_preview=re_preview)
+
+    def import_acquisition(self, project_id, acquisition_id):
+        self.store.project(project_id)
+        return self._asset_acquirer().get(project_id, acquisition_id)
+
+    def import_acquisitions(self, project_id, *, limit=50):
+        self.store.project(project_id)
+        return {"items": self._asset_acquirer().list(project_id, limit=limit)}
 
     def import_preview(self,project_id,kind,source,**options):
         self.store.project(project_id)
@@ -1928,6 +2023,12 @@ class ApplicationService:
     # wrappers (CPU-only, observation & intent only; never executes GPU).
     # ------------------------------------------------------------------
 
+    def execution_coverage(self,project_id,graph,*,preflight=None,execution_mode="native_hf",
+                           handler_bindings=None,facts=None):
+        """P1-02 full execution-path preflight for a template/plan graph (read-only)."""
+        return _05c_coverage(self,graph,preflight=preflight,execution_mode=execution_mode,
+                             handler_bindings=handler_bindings,facts=facts)
+
     def plan_compiler_preview(self,project_id,bindings=None,overrides=None,*,prior_plan_digest=None,
                               credential=None):
         return _05c_plan_preview(self,project_id,bindings,overrides,
@@ -2055,13 +2156,15 @@ class ApplicationService:
 class PlanCompilerGateError(Exception):
     """05C plan API gate rejection carrying exact HTTP status and machine-readable reasons."""
 
-    def __init__(self,status_code,detail,reasons=(),field_errors=None):
+    def __init__(self,status_code,detail,reasons=(),field_errors=None,extra=None):
         clean=[r for r in reasons if isinstance(r,str) and r]
         body={"detail":str(detail),"reasons":clean,"blockers":list(clean),
               "code":clean[0] if clean else "PREFLIGHT_NOT_READY",
               "runnable":False,"training_authorized":False,"autostart":False}
         if field_errors:
             body["field_errors"]=[dict(f) for f in field_errors if isinstance(f,dict)]
+        if isinstance(extra,dict) and extra:
+            body.update(extra)
         self.status_code=int(status_code)
         self.body=body
         super().__init__(str(detail))
@@ -2225,11 +2328,19 @@ def _05c_pure_compile(service,project_id,bindings,overrides,*,prior_plan_digest=
         fit_admission_verifier=pc.fit_admission_verifier,credential=pc.credential)
 
 
+def _05c_with_execution_coverage(service,out):
+    """Attach the P1-02 execution-path coverage to a plan preview/save/get body."""
+    plan=out.get("plan") if isinstance(out,dict) else None
+    if isinstance(plan,dict) and isinstance(plan.get("graph"),dict) and plan["graph"].get("nodes"):
+        out["execution_coverage"]=_05c_coverage(service,plan["graph"],preflight=out.get("preflight"))
+    return out
+
+
 def _05c_plan_preview(service,project_id,bindings,overrides,*,prior_plan_digest=None,credential=None):
     service.store.project(project_id)
     comp=_05c_pure_compile(service,project_id,bindings,overrides,
                            prior_plan_digest=prior_plan_digest,credential=credential)
-    return comp.to_dict()
+    return _05c_with_execution_coverage(service,comp.to_dict())
 
 
 def _05c_plan_save(service,project_id,bindings,overrides,*,preview_digest=None,prior_plan_digest=None,
@@ -2263,7 +2374,7 @@ def _05c_plan_save(service,project_id,bindings,overrides,*,preview_digest=None,p
         raise PlanCompilerGateError(409,str(exc),["PLAN_REVISION_CONFLICT"]) from exc
     out=comp.to_dict()
     out["pinned_revision"]=True
-    return out
+    return _05c_with_execution_coverage(service,out)
 
 
 def _05c_is_state_gate_code(code):
@@ -2572,9 +2683,10 @@ def _05c_plan_get(service,project_id,plan_id,*,revision=None):
     body["runnable"]=False
     body["training_authorized"]=False
     body["autostart"]=False
-    return {"project_id":project_id,"plan_id":plan_id,"plan_digest":row["plan_digest"],
+    return _05c_with_execution_coverage(service,{"project_id":project_id,"plan_id":plan_id,
+            "plan_digest":row["plan_digest"],
             "plan":body,"preflight":_05c_latest_preflight(store,project_id,row["plan_digest"]),
-            "runnable":False,"training_authorized":False,"autostart":False}
+            "runnable":False,"training_authorized":False,"autostart":False})
 
 
 def _05c_latest_preflight_state(store,project_id,plan_digest):
@@ -2995,8 +3107,18 @@ def _register_builtin_r41_preference_handlers():
 
 
 _register_builtin_r41_preference_handlers()
+# R6 delta P1-02: real default handlers named after their template capabilities, so a
+# node resolves them without explicit bindings (node id -> capability binding -> capability).
+# Registered through THIS module's registry functions on purpose: the worker runs this
+# module twice (package import + ``__main__``), and each copy owns its own registry.
+from .handlers import EXECUTION_FACTORIES as _EXECUTION_HANDLER_FACTORIES
+for _name,_factory in _EXECUTION_HANDLER_FACTORIES:
+    if _name not in _NATIVE_DAG_HANDLER_FACTORIES:
+        register_native_dag_handler(_name,_factory)
+_EXECUTION_HANDLER_NAMES=tuple(name for name,_ in _EXECUTION_HANDLER_FACTORIES)
 _BUILTIN_NATIVE_HANDLER_NAMES=frozenset(
-    {"native_hf.train", *(name for name in _NATIVE_DAG_HANDLER_FACTORIES if name.startswith("r41."))})
+    {"native_hf.train", *(name for name in _NATIVE_DAG_HANDLER_FACTORIES if name.startswith("r41.")),
+     *_EXECUTION_HANDLER_NAMES})
 
 
 # ---------------------------------------------------------------------------
@@ -3277,9 +3399,6 @@ def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_d
     facts_clean=facts if facts is not None else {}
     _dag_canonical(facts_clean)
     hb_clean=_06a_validate_handler_bindings(handler_bindings,execution_mode=execution_mode)
-    if execution_mode=="native_hf" and not hb_clean:
-        raise PlanCompilerGateError(409,"native_hf 派发必须显式提供非空 handler_bindings 绑定服务端 native 注册名",
-                                    ["NATIVE_HANDLER_BINDINGS_REQUIRED"])
     if type(background) is not bool:
         raise ValueError("background must be bool")
 
@@ -3316,17 +3435,125 @@ def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_d
         existing=service.store.dag_run(intent["run_id"],required=False)
         pobj=_06a_live_admission(service,intent,full_recheck=existing is None,credential=credential)
 
-    if execution_mode=="native_hf":
-        # Fail closed if bindings reference no node id or capability in this plan.
-        node_ids={str(n.get("id")) for n in (pobj.graph.get("nodes") or []) if isinstance(n,dict)}
-        node_caps={str(n.get("capability")) for n in (pobj.graph.get("nodes") or [])
-                   if isinstance(n,dict) and n.get("capability") is not None}
-        if not (set(hb_clean) & (node_ids | node_caps)):
-            raise PlanCompilerGateError(400,"native_hf handler_bindings 未匹配计划中的任何节点或 capability",
-                                        ["HANDLER_BINDING_TARGET_UNKNOWN"])
+    # Every explicit binding must name a node id or capability of THIS plan (no any-intersection).
+    node_ids={str(n.get("id")) for n in (pobj.graph.get("nodes") or []) if isinstance(n,dict)}
+    node_caps={str(n.get("capability")) for n in (pobj.graph.get("nodes") or [])
+               if isinstance(n,dict) and n.get("capability") is not None}
+    unknown=sorted(k for k in hb_clean if k not in node_ids and k not in node_caps)
+    if unknown:
+        raise PlanCompilerGateError(400,"handler_bindings 引用了计划中不存在的节点或 capability: "+", ".join(unknown),
+                                    ["HANDLER_BINDING_TARGET_UNKNOWN"])
+    _06a_execution_coverage(service,pobj,intent,execution_mode=execution_mode,handler_bindings=hb_clean,
+                            facts=facts_clean)
 
     return _06a_materialize_dag_run(service,intent,pobj,execution_mode=execution_mode,
         background=background,facts=facts_clean,handler_bindings=hb_clean)
+
+
+def _06a_available_handlers(execution_mode):
+    from .coverage import handler_names_for_mode
+    if execution_mode=="native_hf":
+        return handler_names_for_mode("native_hf",registered_native_dag_handler_names())
+    return handler_names_for_mode("cpu_engineering")
+
+
+def _06a_native_policy(service):
+    """Server-owned training device policy aggregated over all native handler options."""
+    opts=getattr(service,"native_handler_options",None) or {}
+    if not isinstance(opts,dict):
+        return {"cpu_fixture":False,"approve_gpu":False}
+    cpu=any(isinstance(o,dict) and o.get("allow_cpu_fixture") is True for o in opts.values())
+    gpu=any(isinstance(o,dict) and o.get("approve_gpu") is True for o in opts.values())
+    return {"cpu_fixture":bool(cpu),"approve_gpu":bool(gpu)}
+
+
+def _06a_worker_state(service):
+    probe=getattr(service,"execution_worker_probe",None)
+    if not callable(probe):
+        return None
+    try:
+        state=probe()
+    except Exception as exc:
+        return {"state":"OFFLINE","detail":type(exc).__name__}
+    if isinstance(state,dict):
+        return {"state":"OFFLINE" if state.get("state")=="OFFLINE" else "ONLINE","detail":state.get("detail")}
+    return None
+
+
+def _06a_environment(service,store,intent,preflight):
+    """Evaluated capability snapshot for the plan's bound environment (read-only, never probes)."""
+    env=(preflight or {}).get("environment") if isinstance(preflight,dict) else None
+    if isinstance(env,dict) and ("cuda_available" in env or "gpu" in env):
+        return env
+    ref=None
+    try:
+        plan=store.get_plan(intent["project_id"],intent["plan_digest"])
+        ref=(plan.get("bindings") or {}).get("environment") if isinstance(plan,dict) else None
+    except Exception:
+        ref=None
+    if isinstance(env,dict) and env.get("id") and env.get("project_id"):
+        ref=ref or env
+    if not isinstance(ref,dict) or not ref.get("id"):
+        return env if isinstance(env,dict) else {}
+    try:
+        snap=service.environments.get_snapshot(ref)
+    except Exception:
+        return env if isinstance(env,dict) else {}
+    return snap.to_dict() if hasattr(snap,"to_dict") else dict(snap)
+
+
+def _05c_coverage(service,graph,*,preflight=None,execution_mode="native_hf",handler_bindings=None,facts=None):
+    """Execution-path coverage of one graph under the server's handlers and policy (pure read)."""
+    from .coverage import coverage, COVERAGE_SCHEMA
+    pf=dict(preflight) if isinstance(preflight,dict) else {}
+    if pf:
+        pf["environment"]=_06a_environment(service,_05c_authority_store(service),
+                                           {"project_id":pf.get("project_id"),"plan_digest":pf.get("plan_digest")},pf)
+    try:
+        return coverage(graph,execution_mode=execution_mode,handler_bindings=handler_bindings,
+                        available_handlers=_06a_available_handlers(execution_mode),
+                        preflight=pf or None,facts=facts,policy=_06a_native_policy(service),
+                        worker=_06a_worker_state(service))
+    except Exception as exc:
+        return {"schema":COVERAGE_SCHEMA,"execution_mode":execution_mode,"status":"UNKNOWN","startable":False,
+                "template_savable":None,"plan_creatable":None,"plan_startable":False,"required":[],"optional":[],
+                "nodes":[],"missing":[],"waiting":[],"placeholder_nodes":[],
+                "error":type(exc).__name__+": "+str(exc)[:160],"training_authorized":False,"gpu_allocated":False}
+
+
+def _06a_execution_coverage(service,pobj,intent,*,execution_mode,handler_bindings,facts):
+    """P1-02: whole required-subgraph preflight before any Run is materialized.
+
+    A plan whose mandatory path lacks a usable handler is refused (409 with per-node
+    reasons and resolutions) instead of starting and parking forever in NO_CPU_HANDLER;
+    a plan waiting on resources (device not granted, GPU environment missing, worker
+    offline) is refused with the same per-node detail.
+    """
+    from .coverage import coverage
+    store=_05c_authority_store(service)
+    try:
+        pf=store.get_preflight(intent["project_id"],intent["preflight_digest"],
+                               expected_plan_digest=intent["plan_digest"])
+    except Exception:
+        pf=None
+    preflight=pf.to_dict() if hasattr(pf,"to_dict") else (dict(pf) if isinstance(pf,dict) else {})
+    preflight=dict(preflight)
+    preflight["environment"]=_06a_environment(service,store,intent,preflight)
+    cov=_05c_coverage(service,pobj.graph,preflight=preflight,execution_mode=execution_mode,
+                      handler_bindings=handler_bindings,facts=facts)
+    if cov["status"]!="READY":
+        missing=[m["node_id"]+":"+str(m["capability"] or "") for m in cov["missing"]]
+        waiting=[w["node_id"]+":"+",".join(w["reasons"]) for w in cov["waiting"]]
+        if cov["status"]=="MISSING_IMPLEMENTATION":
+            code="EXECUTION_COVERAGE_INCOMPLETE"
+            detail="执行路径覆盖不完整：必需节点缺少可用 handler（"+", ".join(missing)+"）；计划未启动，不会进入 NO_CPU_HANDLER 等待"
+            reasons=[code,"MISSING_IMPLEMENTATION"]+missing
+        else:
+            code="EXECUTION_WAITING_RESOURCE"
+            detail="执行路径尚有节点等待资源（"+", ".join(waiting)+"）；请按节点说明处理后重试"
+            reasons=[code,"WAITING_RESOURCE"]+waiting
+        raise PlanCompilerGateError(409,detail,reasons,extra={"execution_coverage":cov})
+    return cov
 
 
 def _06a_materialize_dag_run(service,intent,pobj,*,execution_mode,background,facts,handler_bindings):
@@ -7774,9 +8001,12 @@ def _run_plan_dag_worker(service, store, run_dir, plan, sub, run_id, owner, gene
         # native handler callables from server-owned JSON static options. Callables
         # (probe / launch_fn) are never deserialized; absent server probe fails closed.
         clean_hb=_06a_validate_handler_bindings(handler_bindings,execution_mode="native_hf")
+        # Registered native handlers are available by capability default; explicit
+        # bindings only override per node (the dispatch coverage gate already verified
+        # that every required node resolves to one of them).
         native_handlers=_build_native_dag_handlers_for_service(
             service,native_bindings=binding.get("native_bindings") or {},
-            launch_fn=getattr(service,"native_launch_fn",None),only_names=set(clean_hb.values()),
+            launch_fn=getattr(service,"native_launch_fn",None),only_names=None,
             store=store)
         handlers.update(native_handlers)
 

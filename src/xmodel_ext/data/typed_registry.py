@@ -2359,7 +2359,12 @@ def _query_hf_dataset_meta(provider, locator, revision):
         except TypeError:
             info = provider(locator, revision=revision)
     except Exception as exc:
-        return {"error": type(exc).__name__, "commit": None, "license": None, "files": [], "restricted": False}
+        from .hub import RemoteSourceError
+        if isinstance(exc, RemoteSourceError):
+            return {"error": exc.code, "commit": None, "license": None, "files": [], "restricted": False,
+                    "http_status": exc.http_status, "reason": exc.code}
+        return {"error": type(exc).__name__, "commit": None, "license": None, "files": [], "restricted": False,
+                "http_status": None, "reason": None}
     sha = _field(info, "sha")
     commit = sha.lower() if isinstance(sha, str) and _HEX40.fullmatch(sha) else None
     card = _field(info, "card_data") or _field(info, "cardData")
@@ -2380,12 +2385,43 @@ def _query_hf_dataset_meta(provider, locator, revision):
             if type(size) is not int or size < 0:
                 size = _field(lfs, "size")
             size = size if type(size) is int and size >= 0 else None
-            oid = _field(lfs, "oid")
+            # Hub JSON names the LFS digest "oid"; the huggingface_hub object names it "sha256".
+            oid = _field(lfs, "oid") or _field(lfs, "sha256")
             fsha = oid.lower() if isinstance(oid, str) and _SHA256_HEX.fullmatch(oid.lower()) else None
-            files.append({"path": name, "bytes": size, "sha256": fsha})
+            blob = _field(s, "blob_id") or _field(s, "blobId")
+            blob = blob.lower() if isinstance(blob, str) and _HEX40.fullmatch(blob.lower()) else None
+            files.append({"path": name, "bytes": size, "sha256": fsha, "blob_sha1": blob})
         files.sort(key=lambda x: x["path"])
     restricted = bool(_field(info, "gated")) or bool(_field(info, "private"))
-    return {"commit": commit, "license": lic, "files": files, "restricted": restricted, "error": None}
+    return {"commit": commit, "license": lic, "files": files, "restricted": restricted, "error": None,
+            "http_status": None, "reason": None}
+
+
+_REMOTE_ERROR_CODES = {404: "REMOTE_NOT_FOUND", 401: "REMOTE_NOT_FOUND_OR_PRIVATE", 403: "REMOTE_RESTRICTED"}
+
+
+def _remote_status(meta, provider="huggingface"):
+    if meta is None:
+        return {"provider": None, "reachable": None, "http_status": None, "restricted": None,
+                "error": "PROVIDER_NOT_CONFIGURED", "reason": "METADATA_PROVIDER_NOT_CONFIGURED"}
+    error = meta.get("error")
+    return {"provider": provider, "reachable": error is None, "http_status": meta.get("http_status"),
+            "restricted": bool(meta.get("restricted")), "error": error,
+            "reason": meta.get("reason") or (None if error is None else "REMOTE_METADATA_UNAVAILABLE")}
+
+
+def _remote_error_code(meta):
+    if meta is None or meta.get("error") is None:
+        return None
+    reason = meta.get("reason")
+    if reason in ("REMOTE_NOT_FOUND", "REMOTE_RESTRICTED"):
+        return reason
+    return _REMOTE_ERROR_CODES.get(meta.get("http_status"), "REMOTE_UNAVAILABLE")
+
+
+def _acquisition_options(state, usable, commit, files, total_bytes, budget, expected_files=None):
+    from .hub import acquisition_options
+    return acquisition_options(state, usable, commit, files, total_bytes, budget, expected_files)
 
 
 @dataclass(frozen=True, slots=True)
@@ -2765,8 +2801,11 @@ class DatasetImportMixin:
 
     def _inspect_data_tree(self, scan_root, allowed_real_root, *, spec, commit_sha, sel_norm,
                            expected_remote_files, role, license_arg, fallback_license=None,
-                           collect_blobs=False):
+                           collect_blobs=False, remote_subdir=None, extra_link_roots=()):
         scan_root = Path(scan_root)
+        # Cache symlinks may point into allowed_real_root or the Hub cache's shared blobs/ store.
+        link_roots = (Path(allowed_real_root).resolve(),) + tuple(
+            Path(r).resolve() for r in extra_link_roots if r is not None)
         is_single_file = scan_root.is_file()
         incomplete = set()
         found = {}
@@ -2801,7 +2840,7 @@ class DatasetImportMixin:
                     except OSError:
                         incomplete.add(rel)
                         continue
-                    if not real.is_relative_to(Path(allowed_real_root)) or not real.is_file():
+                    if not any(real.is_relative_to(r) for r in link_roots) or not real.is_file():
                         incomplete.add(rel)
                         continue
                     found[rel] = real
@@ -2852,12 +2891,23 @@ class DatasetImportMixin:
         hash_mismatch = []
         missing_remote = []
         if expected_remote_files:
-            remote_by_path = {rf.get("path"): rf for rf in expected_remote_files
-                              if isinstance(rf, dict) and isinstance(rf.get("path"), str)}
+            # ``remote_subdir`` re-bases repository-relative remote paths onto a narrowed scan root.
+            prefix = ((remote_subdir or "").strip("/") + "/") if isinstance(remote_subdir, str) and remote_subdir.strip("/") else ""
+            remote_by_path = {}
+            for rf in expected_remote_files:
+                if not (isinstance(rf, dict) and isinstance(rf.get("path"), str)):
+                    continue
+                rpath = rf["path"]
+                if prefix:
+                    if not rpath.startswith(prefix):
+                        continue
+                    rpath = rpath[len(prefix):]
+                remote_by_path[rpath] = rf
             # R6 P2: selection must NOT skip remote LFS sha256/size verification for
             # selected remote-expected files (unselected remote files stay out of scope).
             scope_names = (sorted(remote_by_path) if not has_sel
                            else sorted(n for n in sel_set if n in remote_by_path))
+            from .hub import git_blob_sha1_file
             for rname in scope_names:
                 rf = remote_by_path[rname]
                 if rname not in found:
@@ -2874,6 +2924,10 @@ class DatasetImportMixin:
                         hash_mismatch.append(rname)
                     elif rf.get("sha256") and rsha != rf["sha256"]:
                         hash_mismatch.append(rname)
+                    elif (not rf.get("sha256")) and isinstance(rf.get("blob_sha1"), str) and len(rf["blob_sha1"]) == 40:
+                        # Non-LFS small file: its git blob id is the upstream integrity proof.
+                        if git_blob_sha1_file(rp) != rf["blob_sha1"].lower():
+                            hash_mismatch.append(rname)
 
         files = []
         raw_blobs = {}
@@ -3112,27 +3166,41 @@ class DatasetImportMixin:
                     repo_dir = cr / _hf_dataset_folder(spec.locator)
                     snap = repo_dir / "snapshots" / target_commit
                     if snap.is_dir() and not snap.is_symlink():
-                        locations.append((repo_dir.resolve(), snap.resolve(), label))
+                        locations.append((repo_dir.resolve(), snap.resolve(), label, cr.resolve()))
 
             fallback_lic = meta_license if meta_license is not None else locked_hf_license
             remote_files = meta["files"] if meta and meta["files"] else None
+            if remote_files is None and target_commit is not None:
+                # Remote unreachable: verify against the manifest an earlier acquisition pinned.
+                from .hub import load_expected_manifest
+                for cr, _label in search_caches:
+                    remote_files = load_expected_manifest(cr, _hf_dataset_folder(spec.locator), target_commit)
+                    if remote_files:
+                        break
             if locations:
-                repo_root, snap_path, label = locations[0]
+                repo_root, snap_path, label, cache_root = locations[0]
+                scan_root = snap_path
+                if spec.subdir:
+                    scan_root = (snap_path / spec.subdir).resolve()
+                    require(scan_root.is_dir() and scan_root.is_relative_to(snap_path),
+                            "source subdirectory not found in the cached revision")
                 self._check_approved_local(snap_path, approved_list, cache_list, remote_cache_list,
                                           extra_roots=[repo_root])
                 rep, raw_blobs, side_blobs = self._inspect_data_tree(
-                    snap_path, repo_root, spec=spec, commit_sha=target_commit, sel_norm=sel_norm,
+                    scan_root, repo_root, spec=spec, commit_sha=target_commit, sel_norm=sel_norm,
                     expected_remote_files=remote_files, role=role, license_arg=license_name,
-                    fallback_license=fallback_lic, collect_blobs=collect_blobs)
+                    fallback_license=fallback_lic, collect_blobs=collect_blobs, remote_subdir=spec.subdir,
+                    extra_link_roots=[cache_root / "blobs"])
                 extra_w = {"GATED_OR_RESTRICTED_ACCESS"} if meta and meta.get("restricted") else set()
                 rep["warnings"] = sorted(set(rep["warnings"]) | extra_w)
                 rep["source_kind"] = label
                 ctx["locked_hf_license"] = rep["license"] if rep["license_source"] == "HF_CARD" else None
-                ctx.update({"resolved_path": str(snap_path), "scanned": True,
+                ctx.update({"resolved_path": str(scan_root), "scanned": True,
                             "cache_repo_root": str(repo_root), "moving_ref": moving_ref,
                             "ref_name": ref_name,
                             "ref_file_sha": _read_cache_ref(repo_root, ref_name) if (moving_ref and ref_name) else None,
-                            "license_arg": license_name, "expected_remote_files": remote_files})
+                            "license_arg": license_name, "expected_remote_files": remote_files,
+                            "remote": _remote_status(meta)})
                 return rep, ctx, raw_blobs, side_blobs
 
             # Not in local cache: metadata-only preview, never downloads.
@@ -3170,8 +3238,10 @@ class DatasetImportMixin:
                                                 for f in files], "license": lic, "role": role,
                                       "selection": sel_norm})
             blockers = ["REMOTE_FILES_NOT_LOCAL"]
+            remote_error = _remote_error_code(meta)
             report = {
-                "source_kind": "HF_METADATA" if meta else "HF_CACHE_MISS", "commit": commit_sha,
+                "source_kind": "HF_METADATA" if remote_meta_files or (meta and meta.get("error") is None) else "HF_CACHE_MISS",
+                "commit": commit_sha,
                 "license": lic, "license_source": lic_src,
                 "license_info": {"value": lic, "source": lic_src, "files": []},
                 "license_files": [], "card_description": None,
@@ -3188,20 +3258,100 @@ class DatasetImportMixin:
                 "usable": False, "trainable": False, "training_blockers": blockers,
                 "quality": {"state": "UNUSABLE", "rows": 0, "valid_rows": 0, "bad_row_count": 0,
                             "bad_row_ratio": 0.0, "training_blockers": blockers, "parse_errors": {}},
-                "errors": ["DATA_FILES_NOT_LOCAL"], "warnings": sorted(warnings),
+                "errors": ["DATA_FILES_NOT_LOCAL"] + ([remote_error] if remote_error else []),
+                "warnings": sorted(warnings),
                 "state": "REMOTE_METADATA_ONLY", "availability": "REMOTE_METADATA_ONLY",
             }
-            ctx.update({"moving_ref": moving_ref, "ref_name": ref_name, "license_arg": license_name})
+            ctx.update({"moving_ref": moving_ref, "ref_name": ref_name, "license_arg": license_name,
+                        "expected_remote_files": (meta["files"] if meta and meta["files"] else None),
+                        "remote": _remote_status(meta)})
             return report, ctx, {}, {}
 
         if spec.kind == "github" and override_path is None:
-            commit_sha = spec.revision.lower() if spec.revision and _HEX40.fullmatch(spec.revision) else None
-            lic = _clean_license(license_name) if license_name is not None else None
+            from .hub import github_cache_folder, load_expected_manifest, query_github_meta
+            gh_prov = provider if provider is not None else getattr(self, "github_provider", None)
+            meta = query_github_meta(gh_prov, spec.locator, spec.revision, suffixes={s.lstrip(".") for s in IMPORT_SUFFIXES})
+            is_release = bool(meta and meta.get("release"))
+            commit_sha = (meta.get("commit") if meta else None) or (
+                spec.revision.lower() if spec.revision and _HEX40.fullmatch(spec.revision) else None)
+            search_caches = [(p, "GITHUB_CACHE") for p in cache_list] + [(p, "REMOTE_CACHE") for p in remote_cache_list]
+            lic = _clean_license(license_name) if license_name is not None else (_clean_license(meta["license"]) if meta else None)
+            lic_src = ("CALLER_DECLARED" if license_name is not None else
+                       ("REPO_LICENSE" if lic is not None else None))
+
+            # Files acquired earlier for this exact commit: scan them like any local dataset.
+            if commit_sha is not None:
+                for cr, label in search_caches:
+                    snap = cr / github_cache_folder(spec.locator) / ("releases" if is_release else "snapshots") / commit_sha
+                    if not (snap.is_dir() and not snap.is_symlink()):
+                        continue
+                    self._check_approved_local(snap, approved_list, cache_list, remote_cache_list, extra_roots=[snap])
+                    remote_files = meta["files"] if meta and meta["files"] else load_expected_manifest(
+                        cr, github_cache_folder(spec.locator), commit_sha, release=is_release)
+                    rep, raw_blobs, side_blobs = self._inspect_data_tree(
+                        snap, snap, spec=spec, commit_sha=commit_sha, sel_norm=sel_norm,
+                        expected_remote_files=remote_files, role=role, license_arg=license_name,
+                        fallback_license=lic, collect_blobs=collect_blobs)
+                    rep["source_kind"] = "GITHUB_RELEASE_CACHE" if is_release else "GITHUB_CACHE"
+                    ctx.update({"resolved_path": str(snap), "scanned": True, "cache_repo_root": str(snap),
+                                "license_arg": license_name, "expected_remote_files": remote_files,
+                                "remote": _remote_status(meta, "github")})
+                    return rep, ctx, raw_blobs, side_blobs
+
+            remote_files = (meta["files"] if meta and meta["files"] else [])
+            if remote_files:
+                # Metadata is known but no byte is local: list the importable files so the user
+                # can confirm acquisition. Never downloads here.
+                sel_set = set(sel_norm.get("files") or ())
+                if sel_set:
+                    remote_files = [f for f in remote_files if f["path"] in sel_set]
+                files = []
+                for i, rf in enumerate(remote_files):
+                    fmt = Path(rf["path"]).suffix.lower().lstrip(".")
+                    fid = "f" + digest({"remote": rf["path"], "commit": commit_sha})[:24]
+                    files.append({"file_id": fid, "id": fid, "name": rf["path"], "path": rf["path"],
+                                  "format": fmt, "preview_type": fmt, "previewable": True,
+                                  "bytes": rf["bytes"] or 0, "sha256": rf["sha256"], "role": "data",
+                                  "shard_index": i, "shard_count": len(remote_files), "row_count": 0, "rows": 0,
+                                  "valid_rows": 0, "bad_row_count": 0, "cached": False, "parse_error": None,
+                                  "source": {"kind": spec.kind, "locator": spec.locator,
+                                             "revision": commit_sha, "path": rf["path"]}})
+                blockers = ["REMOTE_FILES_NOT_LOCAL"]
+                report = {
+                    "source_kind": "GITHUB_RELEASE_METADATA" if is_release else "GITHUB_METADATA",
+                    "commit": commit_sha, "license": lic, "license_source": lic_src,
+                    "license_info": {"value": lic, "source": lic_src, "files": []},
+                    "license_files": [], "card_description": None,
+                    "files": files, "total_bytes": sum(f["bytes"] for f in files),
+                    "formats": sorted({f["format"] for f in files}),
+                    "shards": [f["path"] for f in files], "shard_count": len(files),
+                    "missing_shards": [], "missing_files": [], "incomplete_files": [],
+                    "rows": 0, "valid_rows": 0, "bad_row_count": 0, "bad_rows": [],
+                    "skipped_blank_lines": 0, "fields": [],
+                    "distribution": {"rows": 0, "valid_rows": 0, "bad_rows": 0, "skipped_blank_lines": 0,
+                                     "directions": {}, "roles": {}, "origins": {}, "categorical": {}, "lengths": {}},
+                    "generation_models": {}, "models": [], "prompts": [], "prompt_counts": {},
+                    "role_violation": False,
+                    "manifest_digest": digest({"scope": "DATASET_REMOTE_MANIFEST", "commit": commit_sha,
+                                               "files": [{"path": f["path"], "bytes": f["bytes"], "sha256": f["sha256"]}
+                                                         for f in files], "license": lic, "role": role,
+                                               "selection": sel_norm, "release": is_release}),
+                    "usable": False, "trainable": False, "training_blockers": blockers,
+                    "quality": {"state": "UNUSABLE", "rows": 0, "valid_rows": 0, "bad_row_count": 0,
+                                "bad_row_ratio": 0.0, "training_blockers": blockers, "parse_errors": {}},
+                    "errors": ["DATA_FILES_NOT_LOCAL"], "warnings": sorted({"REMOTE_FILES_NOT_CACHED"} | (set() if lic else {"LICENSE_UNDECLARED"})),
+                    "state": "REMOTE_METADATA_ONLY", "availability": "REMOTE_METADATA_ONLY",
+                }
+                ctx.update({"license_arg": license_name, "expected_remote_files": remote_files,
+                            "remote": {**_remote_status(meta, "github"), "release": (meta or {}).get("release"),
+                                       "truncated": bool((meta or {}).get("truncated"))}})
+                return report, ctx, {}, {}
+
             blockers = ["SOURCE_BYTES_NOT_LOCAL"]
             report = {
                 "source_kind": "GITHUB_REMOTE", "commit": commit_sha,
-                "license": lic, "license_source": "CALLER_DECLARED" if lic else None,
-                "license_info": {"value": lic, "source": "CALLER_DECLARED" if lic else None, "files": []},
+                "license": lic, "license_source": lic_src,
+                "license_info": {"value": lic, "source": lic_src, "files": []},
                 "license_files": [], "card_description": None, "files": [],
                 "total_bytes": 0, "formats": [], "shards": [], "shard_count": 0,
                 "missing_shards": [], "missing_files": [], "incomplete_files": [],
@@ -3216,10 +3366,12 @@ class DatasetImportMixin:
                 "usable": False, "trainable": False, "training_blockers": blockers,
                 "quality": {"state": "UNUSABLE", "rows": 0, "valid_rows": 0, "bad_row_count": 0,
                             "bad_row_ratio": 0.0, "training_blockers": blockers, "parse_errors": {}},
-                "errors": ["DATA_FILES_NOT_LOCAL"],
+                "errors": ["DATA_FILES_NOT_LOCAL"] + ([_remote_error_code(meta)] if _remote_error_code(meta) else []),
                 "warnings": sorted({"REMOTE_FILES_NOT_CACHED"} | (set() if lic else {"LICENSE_UNDECLARED"})),
                 "state": "SOURCE_NOT_LOCAL", "availability": "SOURCE_BYTES_NOT_LOCAL",
             }
+            ctx.update({"license_arg": license_name, "remote": _remote_status(meta, "github"),
+                        "expected_remote_files": None})
             return report, ctx, {}, {}
 
         raw_target = override_path if override_path is not None else spec.locator
@@ -3303,6 +3455,14 @@ class DatasetImportMixin:
             "training_blockers": list(blockers),
             "state": rep["state"], "availability": rep["availability"],
             "errors": rep["errors"], "warnings": rep["warnings"],
+            # What the remote answered and whether the user may explicitly acquire this
+            # asset. A preview still downloads nothing and grants no runnable authority.
+            "remote": ctx.get("remote"),
+            "acquisition": _acquisition_options(rep["state"], bool(rep["usable"]), rep.get("commit"),
+                                                rep["files"], rep["total_bytes"],
+                                                getattr(self, "max_acquire_bytes", None), ctx.get("expected_remote_files")),
+            "missing": list(rep.get("missing") or []),
+            "next_actions": list(rep.get("next_actions") or []),
             "runnable": False, "training_authorized": False,
             "data_admission": "BLOCKED" if blockers else "UNKNOWN",
             "download_authorized": False, "acquisition_policy": "NEVER",
@@ -3339,7 +3499,7 @@ class DatasetImportMixin:
         if isinstance(source, dict) and override_path is None and source.get("kind") != "local":
             if isinstance(source.get("path"), str):
                 override_path = source["path"]
-        spec = normalize_source(source, kind=source_kind_hint, revision=revision)
+        spec = normalize_source(source, kind=source_kind_hint, revision=revision, asset_type="dataset")
         sel_norm = _canonical_dataset_selection(selection)
         pv, _, _ = self._build_preview(
             spec, project_id, sel_norm=sel_norm, license_name=license, role=role,

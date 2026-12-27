@@ -175,26 +175,44 @@ def _clean_url_segments(path):
     return segs
 
 
+ASSET_TYPES = frozenset({"model", "dataset"})
+_HF_URL_TYPE_PREFIX = {"datasets": "dataset"}   # https://huggingface.co/datasets/<id>
+_HF_URL_UNSUPPORTED = ("spaces", "collections")
+
+
+def _check_subdir(subdir):
+    require(isinstance(subdir, str) and subdir and len(subdir) <= 512, "invalid source subdirectory")
+    for part in subdir.split("/"):
+        _check_part(part)
+
+
 @dataclass(frozen=True, slots=True)
 class SourceSpec:
     """Canonical source identity: kind in {huggingface, github, local}, locator, revision.
 
     Never carries credentials or query strings. Construct via normalize_source
     for raw HF IDs, URLs and paths; from_dict accepts SourceSpec dicts and raw maps.
+    ``subdir`` narrows a remote repository source to one directory (the path part of a
+    ``/tree/<rev>/<dir>`` URL). It is omitted from ``to_dict`` while None so every
+    source that predates it keeps its exact digest.
     """
     kind: str
     locator: str
     revision: str | None = None
+    subdir: str | None = None
 
     def __post_init__(self):
         require(self.kind in SOURCE_KINDS, "unsupported source kind")
         require(isinstance(self.locator, str) and bool(self.locator), "source locator required")
         if self.kind == "local":
             require(Path(self.locator).is_absolute(), "local source locator must be absolute")
+            require(self.subdir is None, "local source cannot carry a subdirectory")
         elif self.kind == "huggingface":
             _check_hf_locator(self.locator)
         else:
             _check_repo_pair(self.locator, "github")
+        if self.subdir is not None:
+            _check_subdir(self.subdir)
         _check_revision(self.revision)
 
     @property
@@ -210,7 +228,10 @@ class SourceSpec:
         return self.locator
 
     def to_dict(self):
-        return {"kind": self.kind, "locator": self.locator, "revision": self.revision}
+        body = {"kind": self.kind, "locator": self.locator, "revision": self.revision}
+        if self.subdir is not None:
+            body["subdir"] = self.subdir
+        return body
 
     @classmethod
     def from_dict(cls, value):
@@ -224,7 +245,7 @@ def _remote_revision(segments):
     return segments[1]
 
 
-def _parse_remote_url(text, kind_hint):
+def _parse_remote_url(text, kind_hint, asset_type=None):
     parts = urlsplit(text)
     require(parts.scheme.lower() in ("http", "https"), "only http(s) remote URLs supported")
     require(parts.username is None and parts.password is None, "credentials in source URL not allowed")
@@ -240,17 +261,41 @@ def _parse_remote_url(text, kind_hint):
     require(kind_hint is None or kind_hint == url_kind, "source kind conflicts with URL host")
 
     url_rev = None
+    subdir = None
     if url_kind == "huggingface":
-        require(len(segs) >= 2 and segs[0] not in ("datasets", "spaces", "collections"),
-                "expected HF model repository URL")
-        name = segs[1][:-4] if segs[1].endswith(".git") else segs[1]
-        locator = segs[0] + "/" + name
+        # The URL path declares the asset type: /datasets/<id> is a dataset and a bare
+        # /<id> is a model. The registry knows which it imports, so the two must agree;
+        # a dataset URL handed to the model import (or vice versa) is a type mismatch.
+        require(segs and segs[0] not in _HF_URL_UNSUPPORTED,
+                "HF spaces and collections are not importable " + (asset_type or "asset") + "s")
+        if segs and segs[0] in _HF_URL_TYPE_PREFIX:
+            url_asset = _HF_URL_TYPE_PREFIX[segs[0]]
+            segs = segs[1:]
+        else:
+            url_asset = "model"
+        require(asset_type is None or asset_type == url_asset,
+                "expected HF " + (asset_type or url_asset) + " repository URL, got a " + url_asset + " URL")
+        require(segs, "expected HF " + url_asset + " repository URL")
+        first = segs[0][:-4] if segs[0].endswith(".git") else segs[0]
+        if len(segs) >= 2 and segs[1] not in ("tree", "resolve", "blob", "raw"):
+            second = segs[1][:-4] if segs[1].endswith(".git") else segs[1]
+            locator = first + "/" + second
+            rem = segs[2:]
+        else:
+            # Single-segment repository (no namespace): the next segment, if any, is a subpath.
+            locator = first
+            rem = segs[1:]
         _check_hf_locator(locator)
-        rem = segs[2:]
         if rem:
             require(rem[0] in ("tree", "resolve", "blob", "raw"), "unsupported HF URL subpath")
             require(len(rem) >= 2, "missing revision in HF URL")
             url_rev = _remote_revision(rem)
+            tail = rem[3:] if (len(rem) >= 4 and rem[1] == "refs") else rem[2:]
+            if rem[0] == "tree":
+                subdir = "/".join(tail) or None
+            else:
+                # resolve/blob/raw address one file; the importable unit is its folder.
+                subdir = "/".join(tail[:-1]) or None
     else:
         require(len(segs) >= 2 and segs[0] not in ("topics", "features", "orgs", "settings", "marketplace"),
                 "expected GitHub repository URL")
@@ -262,12 +307,16 @@ def _parse_remote_url(text, kind_hint):
             if rem[0] in ("tree", "commit", "commits", "blob", "raw"):
                 require(len(rem) >= 2, "missing revision in GitHub URL")
                 url_rev = _remote_revision(rem)
+                tail = rem[3:] if (len(rem) >= 4 and rem[1] == "refs") else rem[2:]
+                subdir = ("/".join(tail) or None) if rem[0] == "tree" else ("/".join(tail[:-1]) or None)
             elif rem[0] == "releases" and len(rem) >= 3 and rem[1] == "tag":
                 url_rev = rem[2]
             else:
                 require(False, "unsupported GitHub URL subpath")
     _check_revision(url_rev)
-    return SourceSpec(url_kind, locator, url_rev)
+    if subdir is not None:
+        _check_subdir(subdir)
+    return SourceSpec(url_kind, locator, url_rev, subdir)
 
 
 def _single_revision(candidates):
@@ -278,27 +327,55 @@ def _single_revision(candidates):
     return present[0] if present else None
 
 
-def normalize_source(source, *, kind=None, revision=None):
+def _asset_type_hint(asset_type, declared=None):
+    """Resolve the imported asset type from the caller and an optional source-map declaration."""
+    if isinstance(declared, str):
+        declared = declared.strip().lower()
+        if declared not in ASSET_TYPES:
+            declared = None
+    elif declared is not None:
+        declared = None
+    if declared is not None:
+        require(asset_type is None or asset_type == declared,
+                "asset_type conflicts with the type declared by the source")
+        asset_type = declared
+    if asset_type is None:
+        return None
+    require(isinstance(asset_type, str) and asset_type.strip().lower() in ASSET_TYPES,
+            "asset_type must be model or dataset")
+    return asset_type.strip().lower()
+
+
+def normalize_source(source, *, kind=None, revision=None, asset_type=None):
     """Normalize HF ID, HF/GitHub URL, local path or SourceSpec/dict to SourceSpec.
 
     Explicit kind="model"/"dataset" (L2 entity kind) is ignored as a provider hint.
+    ``asset_type`` ("model" | "dataset") is the asset the caller imports: it is checked
+    against the type a Hugging Face URL declares (/datasets/ prefix or bare path).
     Explicit revision must agree with any revision embedded in the source URL.
     """
     kind_hint = _kind_hint(kind)
     _check_revision(revision)
+    asset_type = _asset_type_hint(asset_type)
     extra_revs = []
 
     if isinstance(source, SourceSpec):
         if kind_hint is not None:
             require(source.kind == kind_hint, "source kind override conflicts with SourceSpec")
         return SourceSpec(source.kind, source.locator,
-                          _single_revision([source.revision, revision]))
+                          _single_revision([source.revision, revision]), source.subdir)
 
     if isinstance(source, dict):
         value = source
         dict_kind = value.get("kind") if value.get("kind") is not None else value.get("provider")
         if dict_kind is None:
             dict_kind = value.get("type")
+        # {"type": "dataset", "url": ...} names the imported asset, not the provider.
+        declared_asset = value.get("asset_type")
+        if declared_asset is None and dict_kind in ASSET_TYPES:
+            declared_asset = dict_kind
+            dict_kind = None
+        asset_type = _asset_type_hint(asset_type, declared_asset)
         dk = _kind_hint(dict_kind)
         if kind_hint is not None and dk is not None:
             require(kind_hint == dk, "source kind conflicts with dict kind")
@@ -310,11 +387,19 @@ def normalize_source(source, *, kind=None, revision=None):
             if value.get(k) is not None:
                 extra_revs.append(value[k])
                 break
+        dict_sub = value.get("subdir") if value.get("subdir") is not None else value.get("subpath")
         if isinstance(raw, dict) or isinstance(raw, SourceSpec):
-            nested = normalize_source(raw, kind=kind_hint)
+            nested = normalize_source(raw, kind=kind_hint, asset_type=asset_type)
             return SourceSpec(nested.kind, nested.locator,
-                              _single_revision([nested.revision, revision, *extra_revs]))
+                              _single_revision([nested.revision, revision, *extra_revs]),
+                              nested.subdir if dict_sub is None else dict_sub)
         source = raw
+        if dict_sub is not None:
+            extra_sub = dict_sub
+        else:
+            extra_sub = None
+    else:
+        extra_sub = None
 
     if isinstance(source, os.PathLike):
         text = os.fspath(source)
@@ -344,9 +429,12 @@ def normalize_source(source, *, kind=None, revision=None):
         return SourceSpec("local", locator, _single_revision([revision, *extra_revs]))
 
     if text.lower().startswith(("http://", "https://")):
-        spec = _parse_remote_url(text, kind_hint)
+        spec = _parse_remote_url(text, kind_hint, asset_type)
+        if extra_sub is not None:
+            require(spec.subdir is None or spec.subdir == extra_sub, "conflicting source subdirectories")
         return SourceSpec(spec.kind, spec.locator,
-                          _single_revision([spec.revision, revision, *extra_revs]))
+                          _single_revision([spec.revision, revision, *extra_revs]),
+                          spec.subdir if extra_sub is None else extra_sub)
 
     resolved_kind = kind_hint
     if resolved_kind is None:
@@ -373,7 +461,9 @@ def normalize_source(source, *, kind=None, revision=None):
         _check_hf_locator(locator)
     else:
         _check_repo_pair(locator, "github")
-    return SourceSpec(resolved_kind, locator, _single_revision([at_rev, revision, *extra_revs]))
+    if extra_sub is not None:
+        _check_subdir(extra_sub)
+    return SourceSpec(resolved_kind, locator, _single_revision([at_rev, revision, *extra_revs]), extra_sub)
 
 
 parse_source = normalize_source

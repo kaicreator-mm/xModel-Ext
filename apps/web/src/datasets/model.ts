@@ -11,6 +11,11 @@
  *    UNKNOWN; they are never defaulted to 0 / "none" (未知不补零).
  */
 import {
+  parseAcquisitionOptions,
+  parseRemoteStatus,
+  lenientStringList,
+} from "../acquisition/parse.ts";
+import {
   DATASET_DETAIL_SCOPE,
   DATASET_FILE_SCOPE,
   DATASET_LIST_SCOPE,
@@ -304,6 +309,12 @@ export function parseDatasetPreview(raw: unknown, ctx: {projectId: string}): Dat
     missingFiles: strList(item.missing_files ?? [], "missing_files"),
     missingShards: strList(item.missing_shards ?? [], "missing_shards"),
     files: list(item.files ?? [], "files").map(parsePreviewFile),
+    // i106: absent on previews persisted before acquisition existed — null / []
+    // keeps those previews renderable; never fail on a missing optional block.
+    remote: parseRemoteStatus(item.remote),
+    acquisition: parseAcquisitionOptions(item.acquisition),
+    missing: lenientStringList(item.missing ?? []),
+    next_actions: lenientStringList(item.next_actions ?? []),
   };
 }
 

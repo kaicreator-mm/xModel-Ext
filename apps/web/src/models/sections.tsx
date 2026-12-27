@@ -276,6 +276,34 @@ export function TrainingSectionView({
       <Card title="训练参数与产出记录" extra={<Tag>{training.state}</Tag>}>
         <Space direction="vertical" size="small" style={{display: "flex"}}>
           {training.reasons.length > 0 && <Typography.Text type="secondary">{training.reasons.join(" · ")}</Typography.Text>}
+          {training.producing.length > 0 && (
+            <Card size="small" type="inner" title="训练来源（登记与血缘记录的产出运行）" data-testid="training-source">
+              <Descriptions size="small" column={{xs: 1, md: 2}} items={training.producing.map((p, idx) => ({
+                key: `ts-${idx}`,
+                label: p.transform ?? "变换未记录",
+                children: (
+                  <span data-testid={`training-source-run-${idx}`} style={{wordBreak: "break-all"}}>
+                    run_id=<Typography.Text code>{p.run_id ?? "未记录"}</Typography.Text>
+                    {p.task_id ? <> · task=<Typography.Text code>{p.task_id}</Typography.Text></> : null}
+                  </span>
+                ),
+              }))}/>
+              {training.producing.some(p => p.source?.run_id) && (
+                <Descriptions size="small" column={{xs: 1, md: 1}} style={{marginTop: 6}} data-testid="training-source-dag"
+                  items={training.producing.filter(p => p.source?.run_id).map((p, idx) => ({
+                    key: `dag-${idx}`,
+                    label: "训练运行（xModel-Ext 执行计划）",
+                    children: (
+                      <span data-testid={`training-source-dag-run-${idx}`} style={{wordBreak: "break-all"}}>
+                        run_id=<Typography.Text code>{p.source!.run_id}</Typography.Text>
+                        {p.source!.winner ? <> · 获胜 <Typography.Text code>{p.source!.winner}</Typography.Text></> : null}
+                        {p.source!.selection ? <> · 选择节点 <Typography.Text code>{p.source!.selection}</Typography.Text></> : null}
+                      </span>
+                    ),
+                  }))}/>
+              )}
+            </Card>
+          )}
           {training.hyperparameters ? (
             <Card size="small" type="inner" title={`训练超参数（来源：${training.hyperparameters_source ?? "未知"}）`}>
               <Table

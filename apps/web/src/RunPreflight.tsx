@@ -42,6 +42,8 @@ import {
 import type {ColumnsType} from "antd/es/table";
 import {ElementDag} from "./elements/index.tsx";
 import type {DeTask} from "./elements/index.tsx";
+import {ExecutionCoveragePanel, coverageFromErrorBody, parseExecutionCoverage} from "./executionCoverage.tsx";
+import type {ExecutionCoverage} from "./executionCoverage.tsx";
 
 export type Dict = Record<string, unknown>;
 
@@ -478,6 +480,8 @@ export interface ChangeEntry {
 export interface PlanPreviewPayload {
   plan: PlanRevisionData;
   preflight: PreflightData;
+  /** R6 delta P1-02: server-side per-node execution coverage (null when the server sends none). */
+  execution_coverage: ExecutionCoverage | null;
   confirmation: PlanConfirmationData | null;
   confirmation_valid: boolean;
   confirmation_reasons: string[];
@@ -752,6 +756,7 @@ export function parsePlanPreviewPayload(value: unknown, expectedProjectId?: stri
     changes,
     plan_digest: plan.plan_digest,
     preflight_digest: preflight.preflight_digest,
+    execution_coverage: parseExecutionCoverage(value["execution_coverage"]),
   };
 }
 
@@ -768,6 +773,9 @@ export interface RunPreflightState {
   preflight: PreflightData | null;
   confirmation: PlanConfirmationData | null;
   preflightSignature: string | null;
+  execution_coverage: ExecutionCoverage | null;
+  /** Coverage returned by a refused dispatch (409 EXECUTION_COVERAGE_INCOMPLETE / EXECUTION_WAITING_RESOURCE). */
+  dispatchCoverage: ExecutionCoverage | null;
   confirmed: boolean;
   requestKey: string | null;
   busy: "preview" | "save" | "confirm" | "submit" | "dispatch" | null;
@@ -789,6 +797,7 @@ export function runPreflightInitialState(
     projectId, taskType: init?.taskType ?? "fine_tuning",
     bindings: {...(init?.bindings ?? {})}, overrides: {...(init?.overrides ?? {})},
     plan: null, preflight: null, confirmation: null, preflightSignature: null,
+    execution_coverage: null, dispatchCoverage: null,
     confirmed: false, requestKey: null, busy: null, error: null, fieldErrors: [],
     notice: null, lastRunId: null, lastDispatch: null,
     fitCredential: init?.credential ? {...init.credential} : null, epoch: 0,
@@ -1119,7 +1128,8 @@ export type RunPreflightAction =
   | {type: "submit/failure"; message: string; reasons: string[]; invalidateConfirmation: boolean; epoch: number}
   | {type: "dispatch/start"}
   | {type: "dispatch/success"; dispatch: {runId: string; state: string; replayed: boolean}; executionMode?: DispatchExecutionMode; epoch: number}
-  | {type: "dispatch/failure"; message: string; invalidateConfirmation: boolean; notice?: string; epoch: number}
+  | {type: "dispatch/failure"; message: string; invalidateConfirmation: boolean; notice?: string;
+     coverage?: ExecutionCoverage | null; epoch: number}
   | {type: "credential/set"; credential: Dict; notice?: string}
   | {type: "credential/clear"; message?: string}
   | {type: "notice/set"; message: string | null}
@@ -1165,6 +1175,7 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
         plan: p.plan, preflight: p.preflight,
         confirmation: hasValidServerConf ? p.confirmation : null,
         preflightSignature: action.signature,
+        execution_coverage: p.execution_coverage, dispatchCoverage: null,
         confirmed: hasValidServerConf, requestKey: action.requestKey,
         busy: null, error: null, fieldErrors: [],
         notice: p.preflight.state === "READY"
@@ -1176,6 +1187,7 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
       if (action.epoch !== state.epoch) return state;
       return {
         ...state, plan: null, preflight: null, confirmation: null, preflightSignature: null,
+        execution_coverage: null, dispatchCoverage: null,
         confirmed: false, requestKey: null, busy: null,
         error: action.message, fieldErrors: action.fieldErrors, notice: null,
       };
@@ -1226,12 +1238,12 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
         } : {}),
       };
     case "dispatch/start":
-      return {...state, busy: "dispatch", error: null};
+      return {...state, busy: "dispatch", error: null, dispatchCoverage: null};
     case "dispatch/success": {
       if (action.epoch !== state.epoch) return state;
       const modeLabel = action.executionMode === "native_hf" ? "native_hf" : "CPU 工程";
       return {
-        ...state, busy: null, lastDispatch: action.dispatch, error: null,
+        ...state, busy: null, lastDispatch: action.dispatch, error: null, dispatchCoverage: null,
         notice: action.executionMode === "native_hf"
           ? `已显式派发 06A 运行（${modeLabel}）：run_id=${action.dispatch.runId}，state=${action.dispatch.state}，replayed=${String(action.dispatch.replayed)}。原生准入/GPU 审批仍由服务端门复核。`
           : `已显式派发 06A 运行（${modeLabel}）：run_id=${action.dispatch.runId}，state=${action.dispatch.state}，replayed=${String(action.dispatch.replayed)}。training_authorized=false。`,
@@ -1241,6 +1253,7 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
       if (action.epoch !== state.epoch) return state;
       return {
         ...state, busy: null, error: action.message,
+        dispatchCoverage: action.coverage ?? null,
         ...(action.invalidateConfirmation ? {
           confirmed: false, confirmation: null, requestKey: null,
           notice: PREFLIGHT_INVALIDATED_NOTICE,
@@ -1737,6 +1750,7 @@ export function createRunPreflightController(options: CreateRunPreflightControll
             confirmation_reasons: [], requires_recompute: false, diff: savedPlan.diff,
             changes: extractChangesFromPlan(savedPlan, next.preflight),
             plan_digest: savedPlan.plan_digest, preflight_digest: next.preflight.preflight_digest,
+            execution_coverage: parseExecutionCoverage(res["execution_coverage"]) ?? next.execution_coverage,
           };
           dispatch({
             type: "preview/success", payload,
@@ -1906,6 +1920,8 @@ export function createRunPreflightController(options: CreateRunPreflightControll
         dispatch({
           type: "dispatch/failure", message: info.message,
           invalidateConfirmation: reasonsRequireRecompute(info.reasons), epoch,
+          // The refused dispatch carries the exact per-node coverage for the requested mode.
+          coverage: err instanceof RunPreflightHttpError ? coverageFromErrorBody(err.body) : null,
         });
         return false;
       } finally {
@@ -2098,6 +2114,8 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
             data-testid="run-preflight-error"
           />
         )}
+        <ExecutionCoveragePanel coverage={state.dispatchCoverage} testId="dispatch-execution-coverage"
+          title="派发被拒绝：执行路径覆盖（按本次派发模式逐节点复核）"/>
         {(state.fieldErrors.length > 0 || (pf && pf.field_errors.length > 0)) && (
           <div style={{marginTop: 8}} data-testid="run-preflight-field-errors">
             <ul aria-label="预检字段错误列表" style={{margin: 0, paddingLeft: 20, color: "#cf1322"}}>
@@ -2326,6 +2344,9 @@ export function RunPreflightView({state, actions, disabled = false}: RunPrefligh
           </div>
         ) : <Empty description="暂无预检报告"/>}
       </Card>
+
+      <ExecutionCoveragePanel coverage={state.execution_coverage}
+        title="2b. 执行路径覆盖（逐节点 handler / 缺少的能力 / 解决方式；一项 handler 匹配不代表计划可执行）"/>
 
       <Card size="small" title="3. 实际参数预览（默认 / 预设 / 覆盖 / 实际与消费路径）">
         <div data-testid="parameter-preview">

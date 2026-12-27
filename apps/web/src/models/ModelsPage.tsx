@@ -1,6 +1,17 @@
 import {useEffect,useMemo,useState} from "react";
 import {Alert,Button,Card,Empty,Input,Space,Spin,Tag,Typography} from "antd";
-import {createModelDetailHttpClient,ModelDetailPanel,ModelSummaryList,modelDetailHash,parseModelDetailRoute,type ModelSummary} from "./index.ts";
+import {
+  AcquisitionRecordsCard,
+  AcquireSection,
+  createAssetAcquisitionClient,
+  InlineAcquisitionNote,
+  PREVIEW_STATE_LABELS,
+  PreviewGuidance,
+  RemoteStatusView,
+  useAcquisitionTracking,
+} from "../acquisition/index.ts";
+import type {AssetAcquisitionClient} from "../acquisition/index.ts";
+import {createModelDetailHttpClient,ModelDetailPanel,ModelSummaryList,modelDetailHash,parseModelDetailRoute,parseModelImportPreview,type ModelSummary} from "./index.ts";
 import {CandidateModelsPanel} from "./CandidateModelsPanel.tsx";
 import {IndependentEvaluationPanel} from "../QualityPanel.tsx";
 
@@ -48,10 +59,30 @@ export function ModelsPage({project,hashRoute,onLegacy}:{project:string;hashRout
     }catch(e){setError(e instanceof Error?e.message:"模型导入登记失败")}
     finally{setBusy(false)}
   }
+  // i106: acquisition client from the models client (standalone fallback), the
+  // shared tracking hook loads 获取记录 on mount, resumes polling ACQUIRING
+  // records and re-runs this preview once a matching record LOCALIZED.
+  const parsedPreview=useMemo(()=>{
+    if(!preview)return null;
+    try{return parseModelImportPreview(preview)}catch{return null}
+  },[preview]);
+  const acqClient=useMemo<AssetAcquisitionClient>(()=>{
+    const {acquire,acquisitions,acquisition}=client;
+    return acquire&&acquisitions&&acquisition
+      ? {acquire:(p,b,o)=>acquire(p,b,o),acquisitions:(p,o)=>acquisitions(p,o),acquisition:(p,id,o)=>acquisition(p,id,o)}
+      : createAssetAcquisitionClient();
+  },[client]);
+  const acq=useAcquisitionTracking({
+    client:acqClient,projectId:project,kind:"model",
+    previewDigest:parsedPreview?.preview_digest??null,
+    enabled:!detailRoute,
+    onLocalized:()=>{void previewImport()},
+  });
   if(detailRoute)return <ModelDetailPanel projectId={project} hashRoute={hashRoute} client={client} onNavigate={href=>{window.location.hash=href}}/>;
+  const inlineRecord=parsedPreview&&!parsedPreview.acquisition?.available?acq.recordForPreview(parsedPreview.preview_digest):null;
   return <Space direction="vertical" size="middle" className="page-stack">
-    <Card title="独立模型导入" extra={<Tag>preview → commit</Tag>}>
-      <Alert type="info" message="支持 HF ID / HF 链接 / GitHub 线索 / 本地与已有缓存；不自动下载，不把代码仓登记为可用权重。"/>
+    <Card title="独立模型导入" extra={<Tag>preview → acquire → commit</Tag>}>
+      <Alert type="info" message="支持 HF ID / HF 链接 / GitHub 线索 / 本地与已有缓存；预览不会下载任何文件，只有你确认后才会获取到本地缓存；不把代码仓登记为可用权重。"/>
       <Space direction="vertical" className="page-stack" style={{marginTop:12}}>
         <Input aria-label="模型来源" value={source} onChange={e=>{setSource(e.target.value);setPreview(null)}} placeholder="org/model、HF/GitHub URL 或已授权模型目录"/>
         <Input aria-label="来源 revision（可选）" value={revision} onChange={e=>{setRevision(e.target.value);setPreview(null)}} placeholder="精确 commit 或已锁定 ref"/>
@@ -59,8 +90,31 @@ export function ModelsPage({project,hashRoute,onLegacy}:{project:string;hashRout
           <Button disabled={!preview||busy} loading={busy} onClick={commitImport}>校验并登记不可变版本</Button>
           <Button onClick={onLegacy}>旧版模型工具</Button></Space>
       </Space>
-      {preview&&<details open style={{marginTop:12}}><summary>预览：{String(preview.state)} · usable={String(preview.usable)}</summary><pre className="result-json">{JSON.stringify(preview,null,2)}</pre></details>}
+      {preview&&parsedPreview&&<div style={{marginTop:12,minWidth:0,maxWidth:"100%"}} data-testid="models-preview">
+        <Space direction="vertical" size="small" style={{width:"100%",minWidth:0}}>
+          <Space wrap data-testid="models-preview-states">
+            <Tag color="blue">{PREVIEW_STATE_LABELS[parsedPreview.state]??parsedPreview.state}</Tag>
+            <Tag>{`state=${parsedPreview.state}`}</Tag>
+            <Tag color={parsedPreview.usable?"green":"red"}>usable={String(parsedPreview.usable)}</Tag>
+          </Space>
+          <RemoteStatusView remote={parsedPreview.remote}/>
+          <PreviewGuidance missing={parsedPreview.missing} nextActions={parsedPreview.next_actions}/>
+          {inlineRecord&&<InlineAcquisitionNote record={inlineRecord}/>}
+          {parsedPreview.acquisition&&<AcquireSection
+            acquisition={parsedPreview.acquisition}
+            files={parsedPreview.files}
+            record={acq.recordForPreview(parsedPreview.preview_digest)}
+            submitting={acq.submitting}
+            actionError={acq.actionError}
+            onDismissActionError={acq.clearActionError}
+            submitAcquire={()=>acq.submitAcquire(parsedPreview.preview_digest)}
+            testIdPrefix="models-acquire"/>}
+          <details open><summary>预览：{parsedPreview.state} · usable={String(parsedPreview.usable)}</summary><pre className="result-json">{JSON.stringify(preview,null,2)}</pre></details>
+        </Space>
+      </div>}
+      {preview&&!parsedPreview&&<details open style={{marginTop:12}}><summary>预览 JSON</summary><pre className="result-json">{JSON.stringify(preview,null,2)}</pre></details>}
     </Card>
+    {!detailRoute&&<AcquisitionRecordsCard records={acq.records} loading={acq.recordsLoading} error={acq.recordsError} onReload={acq.reloadRecords}/>}
     {error&&<Alert type="error" showIcon message={error} action={<Button size="small" onClick={()=>setReload(n=>n+1)}>重试</Button>}/>}
     {loading?<Spin/>:items.length||preview?null:<Empty description="尚无模型版本；先导入或打开旧版模型工具"/>}
     <ModelSummaryList items={items} loading={loading} onOpen={ref=>{window.location.hash=modelDetailHash({projectId:project,id:ref.id,kind:ref.kind,revision:ref.revision,digest:ref.digest})}}/>

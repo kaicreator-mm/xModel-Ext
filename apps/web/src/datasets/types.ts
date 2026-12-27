@@ -5,8 +5,12 @@
  * (`DatasetImportPreview`, `DatasetRevision.to_dict`, `get_dataset_detail`,
  * `preview_file`, `list_datasets`). Every payload is a candidate snapshot:
  * `training_authorized` is always false and `download_authorized` is always
- * false on previews / file pages; the UI must never upgrade either.
+ * false on previews / file pages; the UI must never upgrade either. A preview
+ * also never downloads: acquisition to the local cache happens only after an
+ * explicit user-confirmed POST imports/acquire (see ../acquisition).
  */
+import type {AssetAcquisitionOptions, AssetRemoteStatus} from "../acquisition/types.ts";
+
 
 export const DATASET_PREVIEW_SCHEMA = "xmodel-ext-dataset-preview-v1";
 export const DATASET_REVISION_SCHEMA = "xmodel-ext-dataset-revision-v1";
@@ -109,6 +113,14 @@ export type DatasetPreview = {
   totalBytes: number | null;
   sourceLocator: string | null;
   sourceRevision: string | null;
+  /** What the remote answered (or why it could not); null when absent/older preview. */
+  remote: AssetRemoteStatus | null;
+  /** Whether the user may explicitly acquire this remote asset to local cache. */
+  acquisition: AssetAcquisitionOptions | null;
+  /** e.g. ["model_weights","model_config"] on GitHub clue previews. */
+  missing: string[];
+  /** Chinese guidance sentences produced by the server. */
+  next_actions: string[];
 };
 
 export type DatasetPreviewFile = {

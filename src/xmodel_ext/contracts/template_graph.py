@@ -123,6 +123,9 @@ TEMPLATE_CAPABILITIES = MappingProxyType({x.capability_id: x for x in (
     cap("selection.winner", "EV01", {
         "reference": port(("EvaluationReport", "SelectionDecision", "ComparisonReport")),
         "candidate": port(("EvaluationReport", "SelectionDecision", "ComparisonReport")),
+        # Comparison-only controls (e.g. the R41 C0 matched-history arm): they feed the
+        # attribution record and can never be selected.
+        "control": port("EvaluationReport"),
         "protocol": port("EvaluationProtocol"),
     }, {"decision": port("SelectionDecision")}),
     cap("model.batch_equivalence", "T01", {
@@ -2680,6 +2683,35 @@ def _build_pair_graph_and_checks(exp_nodes, exp_base, data_cands, ctrl_cands, ba
                             "PREMATURE_SELECTION", f"selection has {len(non_proto_parents)} candidate inputs < min_candidates {min_c}",
                             node=nid, field="min_candidates")))
             n["candidates"] = list(cands) if type(cands) in (list, tuple) else cands
+            # Comparison-only controls (P1-03): listed in node metadata, must be upstream
+            # ancestors, and must never also be declared as candidates.
+            base_raw = base_nodes.get(exp_base[nid]) if isinstance(base_nodes, dict) else None
+            meta_n = n.get("metadata") if isinstance(n.get("metadata"), dict) else None
+            if meta_n is None and isinstance(base_raw, dict):
+                meta_n = base_raw.get("metadata") if isinstance(base_raw.get("metadata"), dict) else None
+            comp_only = meta_n.get("comparison_only") if isinstance(meta_n, dict) else None
+            if comp_only is not None:
+                if type(comp_only) not in (list, tuple) or not all(isinstance(x, str) for x in comp_only):
+                    static_once((nid, "comparison_only_bad"), lambda nid=nid: diags.append(_diag(
+                        "COMPARISON_ONLY_INVALID", "metadata.comparison_only must be a list of template node ids",
+                        node=nid, field="metadata.comparison_only")))
+                else:
+                    # Controls must be DIRECT dependencies: only direct parents reach the node's
+                    # runtime inputs. (An indirect ancestor such as C0 -> C25 -> C_select is not enough.)
+                    direct_bases_c = {exp_base[p] for p in parents if p in exp_base}
+                    missing_co = sorted({c for c in comp_only if c not in base_nodes or c not in direct_bases_c})
+                    if missing_co:
+                        static_once((nid, "comparison_only_missing", tuple(missing_co)), lambda nid=nid, mc=missing_co: diags.append(_diag(
+                            "COMPARISON_ONLY_NOT_UPSTREAM",
+                            f"comparison-only controls must be upstream dependencies of the selection: {', '.join(mc)}",
+                            node=nid, field="metadata.comparison_only", missing_controls=mc)))
+                    overlap = sorted(set(comp_only) & set(cands or ()))
+                    if overlap:
+                        static_once((nid, "comparison_only_candidate", tuple(overlap)), lambda nid=nid, ov=overlap: diags.append(_diag(
+                            "COMPARISON_ONLY_IS_CANDIDATE",
+                            f"comparison-only controls can never be candidates: {', '.join(ov)}",
+                            node=nid, field="metadata.comparison_only", overlapping=ov)))
+                    n["metadata"] = {**(meta_n or {}), "comparison_only": [str(x) for x in comp_only]}
 
     # Build graph adjacency outputs and edge list.
     dep_out = {eid: sorted(dependencies[eid]) for eid in sorted(exp_nodes)}
@@ -3347,9 +3379,12 @@ def dag_to_template(dag, *, revision=None, template_id=None, title=None):
             else:
                 inputs[pn] = items[0]
         depends_on = []
+        # Comparison-only controls stay required across the roundtrip: they reach the node
+        # through a data binding (control port), which would otherwise be rebuilt as conditional.
+        control_ids = set((n.get("metadata") or {}).get("comparison_only") or []) if isinstance(n.get("metadata"), dict) else set()
         for p in dag.get("dependencies", {}).get(nid, []):
-            if (p, nid) not in data_pairs:
-                is_cond = p in n.get("conditional_parents", [])
+            if (p, nid) not in data_pairs or p in control_ids:
+                is_cond = p in n.get("conditional_parents", []) and p not in control_ids
                 depends_on.append({"node": p, "conditional": True} if is_cond else p)
         nd = {
             "id": nid, "kind": n["kind"], "inputs": inputs,
@@ -3358,6 +3393,8 @@ def dag_to_template(dag, *, revision=None, template_id=None, title=None):
             "condition": n.get("condition"), "join": n.get("join", ALL_SUCCESS),
             "retry": n.get("retry"), "method": n.get("method_ref"), "preset": n.get("preset_ref"),
         }
+        if isinstance(n.get("metadata"), dict) and n["metadata"]:
+            nd["metadata"] = dict(n["metadata"])
         if n.get("capability") is not None:
             nd["capability"] = n["capability"]
         if n.get("human") is not None:
@@ -3404,6 +3441,11 @@ def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
     independently rather than chaining C_smoke/C0/C25 weights, C_select wires both
     C25 and conditional C50 reports into its candidate port, and D1/D2 L2 budget
     bounds are bound to template parameters.
+
+    P1-03 delta: L2 R41.1 states "C25 对照 C0 估计数据增益，对照 J 判断净收益". The
+    frozen fixture only orders C0 before C25, so this mapping additionally feeds
+    ``C0.report`` into C_select as a comparison-only ``control`` (C0 is never a
+    candidate). Without that edge no data-gain attribution can be produced at all.
     """
     require(type(r41) is dict, "r41 dict required")
     raw_tid = str(r41.get("id") or "R41")
@@ -3455,6 +3497,7 @@ def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
                      {"reference": "A1.report",
                       "candidate": [{"ref": "C25.report", "conditional": False},
                                     {"ref": "C50.report", "conditional": True}],
+                      "control": "C0.report",
                       "protocol": "input.protocol"}, None),
         "D1": ("data.mine_fit_errors", "capability",
                {"selection": "C_select.decision", "fit": "input.fit"}, "D_branch_triggered"),
@@ -3466,6 +3509,10 @@ def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
     }
     skippable_deps = {"C_select": {"C50"}, "E1": {"D2"}}
     candidates_map = {"C_select": ["C25", "C50"], "E1": ["D2"]}
+    # Comparison-only arms: their reports feed attribution, never the candidate port.
+    comparison_only = {"C_select": ["C0"]}
+    # Extra required edges the mapping adds on top of the fixture's depends_on.
+    added_deps = {"C_select": ["C0"]}
     budget_params = {
         "D1": {"max_fit_per_direction": "param.d1_max_fit_per_direction",
                "target_pairs_per_direction": "param.d1_target_pairs_per_direction"},
@@ -3485,6 +3532,10 @@ def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
                 deps.append({"node": d, "conditional": True})
             else:
                 deps.append(d)
+        # C0 shares C25's condition, so whenever C25 ran C0 did too: a required, non-skippable edge.
+        for d in added_deps.get(rid, ()):
+            if d not in deps and d not in {x["node"] if isinstance(x, dict) else x for x in deps}:
+                deps.append(d)
         nd = {
             "id": rid, "kind": kind, "capability": cap_id, "scope": rn.get("scope", ""),
             "inputs": inputs, "depends_on": deps, "condition": cond,
@@ -3495,14 +3546,18 @@ def template_from_r41(r41, *, project_id="default", title=None, method_ref=None,
         if rid == "C_select":
             nd["input_ports"] = {
                 "candidate": {"type": ["EvaluationReport", "SelectionDecision", "ComparisonReport"],
-                              "required": False, "multiple": True}
+                              "required": False, "multiple": True},
+                "control": {"type": ["EvaluationReport"], "required": False},
             }
         if rid == "E1":
             nd["input_ports"] = {
-                "candidate": {"type": ["EvaluationReport", "SelectionDecision", "ComparisonReport"], "required": False}
+                "candidate": {"type": ["EvaluationReport", "SelectionDecision", "ComparisonReport"], "required": False},
+                "control": {"type": ["EvaluationReport"], "required": False},
             }
         if rid in candidates_map:
             nd["candidates"] = candidates_map[rid]
+        if rid in comparison_only:
+            nd["metadata"] = {"comparison_only": list(comparison_only[rid])}
         if method_ref is not None and cap_id in {"training.j_continue", "training.preference_pair"}:
             nd["method"] = method_ref
         nodes_out.append(nd)

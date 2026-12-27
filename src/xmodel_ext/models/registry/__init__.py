@@ -318,11 +318,81 @@ def _parse_siblings(info):
                 size = _field(lfs, "size")
             if type(size) is not int or size < 0:
                 size = None
-            oid = _field(lfs, "oid")
+            # Hub JSON names the LFS digest "oid"; the huggingface_hub BlobLfsInfo object
+            # names it "sha256". Read both or real weight files silently lose verification.
+            oid = _field(lfs, "oid") or _field(lfs, "sha256")
             sha = oid.lower() if isinstance(oid, str) and HEX64.fullmatch(oid.lower()) else None
-            files.append({"path": name, "bytes": size, "sha256": sha, "role": _role_for_name(name)})
+            # Non-LFS files carry a git blob id; it is what verifies a small broken transfer.
+            blob = _field(s, "blob_id") or _field(s, "blobId")
+            blob = blob.lower() if isinstance(blob, str) and HEX40.fullmatch(blob.lower()) else None
+            files.append({"path": name, "bytes": size, "sha256": sha, "blob_sha1": blob,
+                          "role": _role_for_name(name)})
         files.sort(key=lambda x: x["path"])
     return files
+
+
+def _remote_status(meta, provider="huggingface"):
+    """Provider outcome for the preview body: what was asked, what answered, what it means."""
+    if meta is None:
+        return {"provider": None, "reachable": None, "http_status": None, "restricted": None,
+                "error": "PROVIDER_NOT_CONFIGURED", "reason": "METADATA_PROVIDER_NOT_CONFIGURED"}
+    error = meta.get("error")
+    return {"provider": provider, "reachable": error is None, "http_status": meta.get("http_status"),
+            "restricted": bool(meta.get("restricted")), "error": error,
+            "reason": meta.get("reason") or (None if error is None else "REMOTE_METADATA_UNAVAILABLE")}
+
+
+_REMOTE_ERROR_CODES = {404: "REMOTE_NOT_FOUND", 401: "REMOTE_NOT_FOUND_OR_PRIVATE", 403: "REMOTE_RESTRICTED"}
+
+
+def _remote_error_code(meta):
+    if meta is None or meta.get("error") is None:
+        return None
+    reason = meta.get("reason")
+    if reason in ("REMOTE_NOT_FOUND", "REMOTE_RESTRICTED"):
+        return reason
+    status = meta.get("http_status")
+    return _REMOTE_ERROR_CODES.get(status, "REMOTE_UNAVAILABLE")
+
+
+def _query_github_meta(provider, locator, revision):
+    """GitHub repository/release metadata for a model preview (read-only, bounded)."""
+    from ...data.hub import query_github_meta
+    meta = query_github_meta(provider, locator, revision)
+    if meta is None:
+        return None
+    for f in meta["files"]:
+        f["role"] = _role_for_name(f["path"])
+    return meta
+
+
+def _github_next_actions(spec):
+    base = "https://github.com/" + spec.locator
+    return [
+        "如果权重发布在 GitHub Release，请打开 " + base + "/releases 页面，把 Release 地址（" + base
+        + "/releases/tag/<标签>）作为来源重新预览，确认后获取其附件。",
+        "如果仓库目录里已有权重文件，用本地路径导入该目录（登记为本地模型）。",
+        "否则请到 Hugging Face 找到对应模型仓库，用 HF ID 或链接导入。",
+        "可以把当前仓库登记为代码线索，仅保留来源引用，不作为可训练模型。",
+    ]
+
+
+def _github_missing(weight_files, files):
+    """What a GitHub source lacks to be a usable model, so the preview can say it plainly."""
+    names = {f["path"].rsplit("/", 1)[-1].lower() for f in files}
+    missing = []
+    if not weight_files:
+        missing.append("model_weights")
+    if not any(n in ("config.json", "configuration.json") for n in names):
+        missing.append("model_config")
+    if not any(n.startswith(("tokenizer", "vocab", "merges", "spiece")) for n in names):
+        missing.append("tokenizer_files")
+    return missing
+
+
+def _acquisition_options(state, usable, commit, files, total_bytes, budget, expected_files=None):
+    from ...data.hub import acquisition_options
+    return acquisition_options(state, usable, commit, files, total_bytes, budget, expected_files)
 
 
 def _query_hf_metadata(provider, model_id, revision):
@@ -335,7 +405,12 @@ def _query_hf_metadata(provider, model_id, revision):
         except TypeError:
             info = provider(model_id, revision=revision)
     except Exception as exc:
-        return {"error": type(exc).__name__, "commit": None, "license": None, "files": []}
+        from ...data.hub import RemoteSourceError
+        if isinstance(exc, RemoteSourceError):
+            return {"error": exc.code, "commit": None, "license": None, "files": [], "restricted": False,
+                    "http_status": exc.http_status, "reason": exc.code}
+        return {"error": type(exc).__name__, "commit": None, "license": None, "files": [], "restricted": False,
+                "http_status": getattr(exc, "status_code", None), "reason": None}
     sha = _field(info, "sha")
     commit = sha.lower() if isinstance(sha, str) and HEX40.fullmatch(sha) else None
     card = _field(info, "card_data") or _field(info, "cardData")
@@ -574,7 +649,8 @@ class ModelImportRegistry:
     and atomically publishes its receipt alongside the DB transaction.
     """
 
-    def __init__(self, root, *, approved_roots=(), cache_roots=(), remote_cache_roots=(), provider=None):
+    def __init__(self, root, *, approved_roots=(), cache_roots=(), remote_cache_roots=(), provider=None,
+                 github_provider=None, max_acquire_bytes=None):
         self.root = Path(root).expanduser().resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.db_path = self.root / "model-imports.sqlite3"
@@ -582,6 +658,11 @@ class ModelImportRegistry:
         self.cache_roots = self._resolve_roots(cache_roots, must_exist=False)
         self.remote_cache_roots = self._resolve_roots(remote_cache_roots, must_exist=False)
         self.provider = provider
+        self.github_provider = github_provider
+        # Server-owned byte budget shown on previews; the acquisition itself re-checks it.
+        from ...data.acquisition import DEFAULT_MAX_ACQUIRE_BYTES
+        self.max_acquire_bytes = max_acquire_bytes if type(max_acquire_bytes) is int and max_acquire_bytes > 0 \
+            else DEFAULT_MAX_ACQUIRE_BYTES
         self.staging_root = self.root / "staging"
         self.published_root = self.root / "revisions"
         with self._connect() as db:
@@ -638,13 +719,14 @@ class ModelImportRegistry:
         if isinstance(source, dict) and override_path is None and source.get("kind") != "local":
             if isinstance(source.get("path"), str):
                 override_path = source["path"]
-        spec = normalize_source(source, kind=source_kind_hint, revision=revision)
+        spec = normalize_source(source, kind=source_kind_hint, revision=revision, asset_type="model")
         sel_norm = _canonical_selection(selection)
         prov = provider if provider is not None else self.provider
 
         if spec.kind == "github":
             result = self._preview_github(spec, project_id, override_path, selection, license,
-                                        artifact_kind, approved_roots, persist)
+                                        artifact_kind, approved_roots, cache_roots, remote_cache_roots,
+                                        self.github_provider, persist)
         elif spec.kind == "huggingface":
             result = self._preview_hf(spec, project_id, override_path, selection, license,
                                     artifact_kind, approved_roots, prov, cache_roots,
@@ -660,32 +742,120 @@ class ModelImportRegistry:
         return result
 
     def _preview_github(self, spec, project_id, override_path, selection, license,
-                        artifact_kind, approved_roots, persist):
-        scanned = override_path is not None
-        resolved_path = None
-        if scanned:
+                        artifact_kind, approved_roots, cache_roots, remote_cache_roots, provider, persist):
+        from ...data.hub import github_cache_folder, load_expected_manifest
+        from ..inspector import inspect_model_import
+        # 1) Explicit server-approved checkout: still a code clue only (02A contract).
+        if override_path is not None:
             local_dir = Path(override_path).expanduser().resolve(strict=True)
             require(local_dir.is_dir(), "GitHub checkout path must be a directory")
             self._check_approved(local_dir, approved_roots)
-            resolved_path = str(local_dir)
             rep = self._inspect_local_dir(local_dir, local_dir, license, None, selection, artifact_kind)
             warnings = sorted(set(rep["warnings"]) | {"CODE_REPOSITORY_CLUE_ONLY"})
             rep = dict(rep, warnings=warnings, usable=False)
-        else:
-            lic = _clean_license_value(license)
-            warnings = ["CODE_REPOSITORY_CLUE_ONLY"] + (["LICENSE_UNDECLARED"] if lic is None else [])
-            rep = _empty_inspection_report(artifact_kind or "BASE_WEIGHTS", lic,
-                                           warnings=sorted(warnings))
-            rep["selection"] = _canonical_selection(selection)
-        commit_sha = spec.revision.lower() if spec.revision and HEX40.fullmatch(spec.revision) else None
-        ctx = {"resolved_path": resolved_path, "scanned": scanned, "cache_repo_root": None,
-               "moving_ref": False, "ref_name": None, "license_arg": license,
-               "license_source_arg": "CALLER_DECLARED" if license else None,
-               "expected_remote_files": None, "extra_warnings": ["CODE_REPOSITORY_CLUE_ONLY"]}
+            commit_sha = spec.revision.lower() if spec.revision and HEX40.fullmatch(spec.revision) else None
+            ctx = {"resolved_path": str(local_dir), "scanned": True, "cache_repo_root": None,
+                   "moving_ref": False, "ref_name": None, "license_arg": license,
+                   "license_source_arg": "CALLER_DECLARED" if license else None,
+                   "expected_remote_files": None, "extra_warnings": ["CODE_REPOSITORY_CLUE_ONLY"],
+                   "remote": None}
+            return self._make_preview(
+                spec, project_id, rep, source_kind_label="GITHUB", commit_sha=commit_sha,
+                revision_locked=commit_sha, clue_only=True, usable=False, state="CODE_CLUE_ONLY",
+                availability="CODE_REPOSITORY_CLUE", context=ctx, persist=persist)
+
+        meta = _query_github_meta(provider, spec.locator, spec.revision)
+        is_release = bool(meta and meta.get("release"))
+        commit_sha = (meta.get("commit") if meta else None) or (
+            spec.revision.lower() if spec.revision and HEX40.fullmatch(spec.revision) else None)
+        remote_files = meta["files"] if meta else None
+        lic_arg = license if license is not None else (meta.get("license") if meta else None)
+        lic_src_arg = "CALLER_DECLARED" if license is not None else (
+            "REPO_LICENSE" if meta and meta.get("license") is not None else None)
+        search_caches = [p for p, _label in self._cache_search_plan(cache_roots, remote_cache_roots)]
+        folder = github_cache_folder(spec.locator)
+
+        # 2) Files acquired earlier for this exact commit: a normal local scan, so a
+        #    repository that does carry weights becomes a registrable model.
+        if commit_sha is not None:
+            for cr in search_caches:
+                if remote_files is None:
+                    remote_files = load_expected_manifest(cr, folder, commit_sha, release=is_release)
+                snap = cr / folder / ("releases" if is_release else "snapshots") / commit_sha
+                if snap.is_dir() and not snap.is_symlink():
+                    self._check_approved(snap, approved_roots)
+                    rep = inspect_model_import(
+                        snap, allowed_root=snap, license_name=lic_arg, license_source=lic_src_arg,
+                        selection=selection, expected_remote_files=remote_files, artifact_kind=artifact_kind)
+                    ctx = {"resolved_path": str(snap), "scanned": True, "cache_repo_root": str(snap),
+                           "moving_ref": False, "ref_name": None, "license_arg": lic_arg,
+                           "license_source_arg": lic_src_arg, "expected_remote_files": remote_files,
+                           "extra_warnings": [], "remote": _remote_status(meta, "github")}
+                    usable = rep["usable"]
+                    return self._make_preview(
+                        spec, project_id, rep, source_kind_label="GITHUB_RELEASE_CACHE" if is_release else "GITHUB_CACHE",
+                        commit_sha=commit_sha, revision_locked=commit_sha, clue_only=False, usable=usable,
+                        state="PREVIEW_READY" if usable else "PREVIEW_BLOCKED",
+                        availability="LOCAL_FILES_VERIFIED" if usable else "INCOMPLETE_OR_UNUSABLE",
+                        context=ctx, persist=persist)
+
+        # 3) Remote metadata (or nothing): clue-only until the user acquires the files.
+        remote_status = _remote_status(meta, "github")
+        remote_error = _remote_error_code(meta)
+        if remote_files:
+            files = _json_copy(remote_files)
+            weight_files = [f["path"] for f in files if f["role"] == "weights"]
+            total = sum(f["bytes"] or 0 for f in files)
+            lic = _clean_license_value(lic_arg)
+            lic_info = {"value": lic, "source": lic_src_arg if lic else None, "files": []}
+            missing = _github_missing(weight_files, files)
+            next_actions = _github_next_actions(spec)
+            has_weights = bool(weight_files)
+            warnings = sorted((set() if lic else {"LICENSE_UNDECLARED"})
+                              | (set() if has_weights else {"CODE_REPOSITORY_CLUE_ONLY"})
+                              | ({"GATED_OR_RESTRICTED_ACCESS"} if meta and meta.get("restricted") else set()))
+            rep = {"files": files, "total_bytes": total, "weight_files": weight_files,
+                   "weight_bytes": sum(f["bytes"] or 0 for f in files if f["role"] == "weights"),
+                   "formats": sorted({p.rsplit(".", 1)[-1].lower() for p in weight_files}),
+                   "shards": weight_files, "shard_count": len(weight_files),
+                   "expected_shard_count": len(weight_files), "missing_shards": [],
+                   "missing_files": [], "index_status": "NOT_PRESENT", "config_digest": None,
+                   "model_type": None, "architectures": [], "artifact_kind": artifact_kind or "BASE_WEIGHTS",
+                   "license": lic, "license_source": lic_src_arg if lic else None, "license_info": lic_info,
+                   "header_summary": None, "errors": ["WEIGHTS_NOT_LOCAL"] + ([] if has_weights else ["NO_WEIGHTS"]),
+                   "warnings": warnings, "selection": _canonical_selection(selection), "usable": False,
+                   "missing": missing, "next_actions": next_actions,
+                   "manifest_digest": digest({"scope": "REMOTE_METADATA", "commit": commit_sha,
+                                              "files": files, "license": lic, "release": is_release})}
+            state = "REMOTE_METADATA_ONLY" if has_weights else "CODE_CLUE_ONLY"
+            ctx = {"resolved_path": None, "scanned": False, "cache_repo_root": None, "moving_ref": False,
+                   "ref_name": None, "license_arg": lic_arg, "license_source_arg": lic_src_arg,
+                   "expected_remote_files": remote_files, "extra_warnings": [],
+                   "remote": {**remote_status, "release": (meta or {}).get("release"),
+                              "truncated": bool((meta or {}).get("truncated"))}}
+            return self._make_preview(
+                spec, project_id, rep, source_kind_label="GITHUB_RELEASE_METADATA" if is_release else "GITHUB_METADATA",
+                commit_sha=commit_sha, revision_locked=commit_sha, clue_only=not has_weights, usable=False,
+                state=state, availability="REMOTE_METADATA_ONLY" if has_weights else "CODE_REPOSITORY_CLUE",
+                context=ctx, persist=persist)
+
+        lic = _clean_license_value(lic_arg)
+        warnings = sorted({"CODE_REPOSITORY_CLUE_ONLY"} | (set() if lic else {"LICENSE_UNDECLARED"}))
+        errors = ["NO_WEIGHTS", "WEIGHTS_NOT_LOCAL"] + ([remote_error] if remote_error else [])
+        rep = _empty_inspection_report(artifact_kind or "BASE_WEIGHTS", lic, errors=errors, warnings=warnings)
+        rep["selection"] = _canonical_selection(selection)
+        rep["missing"] = ["model_weights", "model_config"]
+        rep["next_actions"] = _github_next_actions(spec)
+        rep["manifest_digest"] = digest({"scope": "CACHE_MISS", "commit": commit_sha,
+                                         "source": spec.to_dict(), "license": lic})
+        ctx = {"resolved_path": None, "scanned": False, "cache_repo_root": None, "moving_ref": False,
+               "ref_name": None, "license_arg": lic_arg, "license_source_arg": lic_src_arg,
+               "expected_remote_files": None, "extra_warnings": ["CODE_REPOSITORY_CLUE_ONLY"],
+               "remote": remote_status}
         return self._make_preview(
-            spec, project_id, rep, source_kind_label="GITHUB", commit_sha=commit_sha,
-            revision_locked=commit_sha, clue_only=True, usable=False, state="CODE_CLUE_ONLY",
-            availability="CODE_REPOSITORY_CLUE", context=ctx, persist=persist)
+            spec, project_id, rep, source_kind_label="GITHUB_METADATA" if meta else "GITHUB",
+            commit_sha=commit_sha, revision_locked=commit_sha, clue_only=True, usable=False,
+            state="CODE_CLUE_ONLY", availability="CODE_REPOSITORY_CLUE", context=ctx, persist=persist)
 
     def _inspect_local_dir(self, local_dir, allowed_root, license_arg, license_src_arg, selection, artifact_kind):
         from ..inspector import inspect_model_import
@@ -772,28 +942,44 @@ class ModelImportRegistry:
                 repo_dir = cr / folder
                 snap = repo_dir / "snapshots" / target_commit
                 if snap.is_dir() and not snap.is_symlink() and REVISION.fullmatch(target_commit):
-                    locations.append((repo_dir.resolve(), snap.resolve(), label))
+                    locations.append((repo_dir.resolve(), snap.resolve(), label, cr.resolve()))
 
         lic_arg = license if license is not None else meta_license
         lic_src_arg = ("CALLER_DECLARED" if license is not None else
                        "HF_CARD" if meta_license is not None else None)
+        if remote_files is None and target_commit is not None:
+            # The remote is unreachable but an earlier acquisition pinned the manifest next
+            # to the cache: keep verifying the bytes against it, so integrity never depends
+            # on the network being up at preview time.
+            from ...data.hub import load_expected_manifest
+            for cr, _label in search_caches:
+                remote_files = load_expected_manifest(cr, folder, target_commit)
+                if remote_files:
+                    break
 
         if locations:
-            repo_root, snap_path, origin_label = locations[0]
+            repo_root, snap_path, origin_label, cache_root = locations[0]
+            scan_root = snap_path
+            if spec.subdir:
+                scan_root = (snap_path / spec.subdir).resolve()
+                require(scan_root.is_dir() and scan_root.is_relative_to(snap_path),
+                        "source subdirectory not found in the cached revision")
             self._check_approved(snap_path, approved_roots)
             from ..inspector import inspect_model_import
             rep = inspect_model_import(
-                snap_path, allowed_root=repo_root, license_name=lic_arg,
+                scan_root, allowed_root=repo_root, license_name=lic_arg,
                 license_source=lic_src_arg, selection=selection,
-                expected_remote_files=remote_files, artifact_kind=artifact_kind)
-            ctx = {"resolved_path": str(snap_path), "scanned": True,
-                   "cache_repo_root": str(repo_root), "moving_ref": moving_ref,
+                expected_remote_files=remote_files, artifact_kind=artifact_kind,
+                remote_subdir=spec.subdir, extra_link_roots=[cache_root / "blobs"])
+            ctx = {"resolved_path": str(scan_root), "scanned": True,
+                   "cache_repo_root": str(repo_root), "cache_root": str(cache_root), "moving_ref": moving_ref,
                    "ref_name": ref_name,
                    "ref_file_sha": (_read_cache_ref(repo_root, ref_name)
                                     if (moving_ref and ref_name) else None), "license_arg": lic_arg,
                    "license_source_arg": lic_src_arg, "expected_remote_files": remote_files,
                    "extra_warnings": sorted(extra_warnings),
-                   "alt_locations": [str(s) for _, s, _ in locations[1:]]}
+                   "alt_locations": [str(loc[1]) for loc in locations[1:]],
+                   "remote": _remote_status(meta)}
             usable = rep["usable"]
             return self._make_preview(
                 spec, project_id, rep, source_kind_label=origin_label, commit_sha=target_commit,
@@ -804,6 +990,7 @@ class ModelImportRegistry:
 
         # Not present in existing local/remote cache: metadata-only preview, never download.
         commit_sha = target_commit
+        remote_error = _remote_error_code(meta)
         if remote_files is not None:
             files = _json_copy(remote_files)
             weight_files = [f["path"] for f in files if f["role"] == "weights"]
@@ -814,7 +1001,8 @@ class ModelImportRegistry:
             lic_info = {"value": lic, "source": lic_src_arg if lic else None, "files": []}
             warnings = sorted((set() if lic else {"LICENSE_UNDECLARED"})
                               | {"REMOTE_WEIGHTS_NOT_CACHED"} | extra_warnings)
-            errors = sorted({"WEIGHTS_NOT_LOCAL"} | ({"NO_WEIGHTS"} if not weight_files else set()))
+            errors = sorted({"WEIGHTS_NOT_LOCAL"} | ({"NO_WEIGHTS"} if not weight_files else set())
+                            | ({remote_error} if remote_error else set()))
             rep = {"files": files, "total_bytes": sum(f["bytes"] or 0 for f in files),
                    "weight_files": weight_files,
                    "weight_bytes": sum(f["bytes"] or 0 for f in files if f["role"] == "weights"),
@@ -834,17 +1022,18 @@ class ModelImportRegistry:
             lic = _clean_license_value(license)
             warnings = sorted({"NOT_FOUND_IN_EXISTING_CACHE"} | (set() if lic else {"LICENSE_UNDECLARED"})
                               | extra_warnings)
+            errors = ["NO_WEIGHTS", "WEIGHTS_NOT_LOCAL"] + ([remote_error] if remote_error else [])
             rep = _empty_inspection_report(artifact_kind or "BASE_WEIGHTS", lic,
-                                           errors=["NO_WEIGHTS", "WEIGHTS_NOT_LOCAL"], warnings=warnings)
+                                           errors=errors, warnings=warnings)
             rep["selection"] = _canonical_selection(selection)
             rep["manifest_digest"] = digest({"scope": "CACHE_MISS", "commit": commit_sha,
                                              "source": spec.to_dict(), "license": lic})
         ctx = {"resolved_path": None, "scanned": False, "cache_repo_root": None,
                "moving_ref": moving_ref, "ref_name": ref_name, "license_arg": lic_arg,
                "license_source_arg": lic_src_arg, "expected_remote_files": remote_files,
-               "extra_warnings": sorted(extra_warnings)}
+               "extra_warnings": sorted(extra_warnings), "remote": _remote_status(meta)}
         return self._make_preview(
-            spec, project_id, rep, source_kind_label="HF_METADATA" if meta else "HF_CACHE_MISS",
+            spec, project_id, rep, source_kind_label="HF_METADATA" if remote_files is not None else "HF_CACHE_MISS",
             commit_sha=commit_sha, revision_locked=commit_sha, clue_only=False, usable=False,
             state="REMOTE_METADATA_ONLY", availability="REMOTE_METADATA_ONLY",
             context=ctx, persist=persist, extra_warnings=())
@@ -888,6 +1077,7 @@ class ModelImportRegistry:
                       revision_locked, clue_only, usable, state, availability, context,
                       persist, extra_warnings=()):
         warnings = sorted(set(rep["warnings"]) | set(extra_warnings))
+        total_bytes = rep["total_bytes"]
         body = {
             "schema": PREVIEW_SCHEMA, "version": MODEL_IMPORT_VERSION,
             "project_id": project_id, "kind": "model",
@@ -897,7 +1087,7 @@ class ModelImportRegistry:
             "license": rep["license"], "license_source": rep["license_source"],
             "license_info": rep["license_info"],
             "files": rep["files"], "file_count": len(rep["files"]),
-            "total_bytes": rep["total_bytes"], "weight_bytes": rep["weight_bytes"],
+            "total_bytes": total_bytes, "weight_bytes": rep["weight_bytes"],
             "weight_files": rep["weight_files"], "formats": rep["formats"],
             "shards": rep["shards"], "shard_count": rep["shard_count"],
             "expected_shard_count": rep["expected_shard_count"],
@@ -911,6 +1101,14 @@ class ModelImportRegistry:
             "clue_only": bool(clue_only), "usable": bool(usable),
             "state": state, "availability": availability,
             "errors": list(rep["errors"]), "warnings": warnings,
+            # What the remote answered (or why it could not), and whether the user may
+            # explicitly acquire this asset. Neither field changes the contract below:
+            # a preview never downloads and never grants runnable/training authority.
+            "remote": context.get("remote"),
+            "acquisition": _acquisition_options(state, usable, commit_sha, rep["files"], total_bytes,
+                                                self.max_acquire_bytes, context.get("expected_remote_files")),
+            "missing": list(rep.get("missing") or []),
+            "next_actions": list(rep.get("next_actions") or []),
             "runnable": False, "training_authorized": False,
             "download_authorized": False, "acquisition_policy": "NEVER",
         }
@@ -1005,11 +1203,14 @@ class ModelImportRegistry:
         self._check_approved(local_dir, ctx.get("approved_roots"))
         allowed_root = ctx.get("cache_repo_root") or str(local_dir)
         from ..inspector import inspect_model_import
+        cache_root = ctx.get("cache_root")
         live = inspect_model_import(
             local_dir, allowed_root=allowed_root, license_name=ctx.get("license_arg"),
             license_source=ctx.get("license_source_arg"), selection=pv["selection"] or None,
             expected_remote_files=ctx.get("expected_remote_files"),
-            artifact_kind=pv["artifact_kind"])
+            artifact_kind=pv["artifact_kind"],
+            remote_subdir=(pv.get("source") or {}).get("subdir"),
+            extra_link_roots=[Path(cache_root) / "blobs"] if cache_root else ())
         return live, local_dir
 
     def commit(self, preview=None, project_id=None, *, preview_digest=None, kind="model", selection=None,

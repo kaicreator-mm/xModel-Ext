@@ -41,6 +41,7 @@ import {
   type ModelSummary,
   type MoeInfo,
   type NonLayerGroup,
+  type ProducingSource,
   type ProducingTransform,
   type QuantizationInfo,
   type RejectedEdge,
@@ -54,6 +55,8 @@ import {
   type VersionItem,
   type VersionsInfo,
 } from "./types.ts";
+import {lenientStringList, parseAcquisitionOptions, parsePreviewFiles, parseRemoteStatus} from "../acquisition/parse.ts";
+import type {ModelImportPreview} from "./types.ts";
 import {isSafeInternalHref, modelDetailHash} from "./route.ts";
 
 export class ModelDetailParseError extends Error {
@@ -595,6 +598,15 @@ function parseLineage(x: unknown, expectedRef: ModelRef, expectedProject: string
   };
 }
 
+function parseProducingSource(raw: unknown, label: string): ProducingSource | null {
+  if (raw === undefined || raw === null) return null;
+  const r = obj(raw, label);
+  return {
+    run_id: strOrNull(r.run_id, `${label}.run_id`), winner: strOrNull(r.winner, `${label}.winner`),
+    selection: strOrNull(r.selection, `${label}.selection`),
+  };
+}
+
 function parseTraining(x: unknown): TrainingInfo {
   const o = obj(x, "training");
   if (o.runnable !== false || o.training_authorized !== false) fail("training must not grant runnable/training_authorized");
@@ -621,6 +633,7 @@ function parseTraining(x: unknown): TrainingInfo {
       parent_ref: r.parent_ref === null ? null : parseModelRef(r.parent_ref, "producing.parent_ref"),
       run_id: strOrNull(r.run_id, "producing.run_id"), task_id: strOrNull(r.task_id, "producing.task_id"),
       recipe_digest: hex64OrNull(r.recipe_digest, "producing.recipe_digest"),
+      source: parseProducingSource(r.source, `producing[${i}].source`),
     };
   });
   return {
@@ -1217,4 +1230,42 @@ export function linkButtonDecision(link: LinkStatus, hasHandler: boolean, hasCon
     return {mode: "callback", effectiveEnabled: true, disabledReason: null};
   }
   return {mode: "disabled", effectiveEnabled: false, disabledReason: "链接缺少受控地址且不是可执行回调动作"};
+}
+
+// ---------------------------------------------------------------------------
+// i106: model import preview snapshot (remote status + acquisition options)
+// ---------------------------------------------------------------------------
+
+/**
+ * Typed view of the raw model import preview JSON the page renders. Lenient by
+ * design: `remote` / `acquisition` / `missing` / `next_actions` were added after
+ * the original preview schema, so absent blocks parse to null / [] instead of
+ * failing (older persisted previews must keep rendering). Identity facts
+ * (preview_digest, state) are required — a response without them is rejected.
+ */
+export function parseModelImportPreview(raw: unknown): ModelImportPreview {
+  const item = obj(raw, "model import preview");
+  const digest = item.preview_digest;
+  const state = item.state;
+  if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest)) fail("model preview_preview_digest must be a 64-hex digest");
+  if (typeof state !== "string" || !state) fail("model preview state must be a non-empty string");
+  const files = parsePreviewFiles(item.files);
+  const errorsSource = Array.isArray(item.errors) ? item.errors : [];
+  return {
+    preview_digest: digest,
+    state,
+    usable: typeof item.usable === "boolean" ? item.usable : null,
+    commit: typeof item.commit === "string" ? item.commit : null,
+    files,
+    file_count: typeof item.file_count === "number" && Number.isSafeInteger(item.file_count) && item.file_count >= 0
+      ? item.file_count : files.length,
+    total_bytes: typeof item.total_bytes === "number" && Number.isSafeInteger(item.total_bytes) && item.total_bytes >= 0
+      ? item.total_bytes : null,
+    errors: lenientStringList(errorsSource),
+    warnings: lenientStringList(Array.isArray(item.warnings) ? item.warnings : []),
+    remote: parseRemoteStatus(item.remote),
+    acquisition: parseAcquisitionOptions(item.acquisition),
+    missing: lenientStringList(Array.isArray(item.missing) ? item.missing : []),
+    next_actions: lenientStringList(Array.isArray(item.next_actions) ? item.next_actions : []),
+  };
 }

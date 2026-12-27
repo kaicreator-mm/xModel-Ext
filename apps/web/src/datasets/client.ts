@@ -7,10 +7,18 @@
  *   GET  /api/v1/projects/{pid}/datasets/{id}/files/{fileId}[?revision=N&offset=&limit=]
  *   POST /api/v1/projects/{pid}/imports/preview   {kind:"dataset", source, role:"FIT", ...}
  *   POST /api/v1/projects/{pid}/imports/commit    {kind:"dataset", preview_digest, request_key}
+ *   POST /api/v1/projects/{pid}/imports/acquire   {kind:"dataset", preview_digest, confirm: true, request_key}
+ *   GET  /api/v1/projects/{pid}/imports/acquisitions?limit=50
+ *   GET  /api/v1/projects/{pid}/imports/acquisitions/{acquisition_id}
  *
  * File previews are requested by IDs only — never by `path` (the server rejects
  * path query params with 400). Every response is strictly parsed in model.ts.
  */
+import {
+  buildAcquireBody,
+  createAssetAcquisitionClient,
+} from "../acquisition/client.ts";
+import type {AssetAcquireBody, AssetAcquisition} from "../acquisition/types.ts";
 import {
   parseDatasetDetail,
   parseDatasetFilePreview,
@@ -41,6 +49,12 @@ export interface DatasetClient {
   commit(projectId: string, body: {preview_digest: string; request_key: string}, opts?: {signal?: AbortSignal}): Promise<DatasetRevision>;
   detail(projectId: string, query: DatasetDetailQuery, opts?: {signal?: AbortSignal}): Promise<DatasetDetail>;
   filePreview(projectId: string, query: DatasetDetailQuery, offset: number, limit: number, opts?: {signal?: AbortSignal}): Promise<DatasetFilePreview>;
+  /** i106: user-confirmed acquisition of a persisted remote preview (confirm: true). */
+  acquire(projectId: string, body: AssetAcquireBody, opts?: {signal?: AbortSignal}): Promise<AssetAcquisition>;
+  /** i106: persisted acquisition records, newest first. */
+  acquisitions(projectId: string, opts?: {signal?: AbortSignal; limit?: number}): Promise<AssetAcquisition[]>;
+  /** i106: poll one acquisition record while it is ACQUIRING. */
+  acquisition(projectId: string, acquisitionId: string, opts?: {signal?: AbortSignal}): Promise<AssetAcquisition>;
 }
 
 export class DatasetHttpError extends Error {
@@ -63,6 +77,7 @@ function validLimit(limit: number): number {
 
 export function createDatasetHttpClient(fetcher?: typeof fetch, baseUrl = ""): DatasetClient {
   const base = baseUrl.replace(/\/+$/, "");
+  const acquisitionClient = createAssetAcquisitionClient(fetcher ?? fetch, base);
 
   async function request(path: string, init: {method: "GET" | "POST"; body?: unknown; signal?: AbortSignal}): Promise<unknown> {
     const headers: Record<string, string> = {Accept: "application/json"};
@@ -142,6 +157,17 @@ export function createDatasetHttpClient(fetcher?: typeof fetch, baseUrl = ""): D
         projectId, datasetId: query.id, fileId: query.fileId,
         ...(query.revision ? {expectedRevision: query.revision} : {}),
       });
+    },
+    async acquire(projectId, body, opts) {
+      // Body passes through buildAcquireBody so `confirm` must be exactly true.
+      const normalized = buildAcquireBody(body.kind, body.preview_digest, body.request_key);
+      return acquisitionClient.acquire(projectId, normalized, opts);
+    },
+    async acquisitions(projectId, opts) {
+      return acquisitionClient.acquisitions(projectId, opts);
+    },
+    async acquisition(projectId, acquisitionId, opts) {
+      return acquisitionClient.acquisition(projectId, acquisitionId, opts);
     },
   };
 }

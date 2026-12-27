@@ -51,12 +51,18 @@ def _summary(rows):
             "row_provenance":{k:{"count":len(v),"digest":digest(v),"sample":v[:10]} for k,v in sources.items()}}
 
 class DatasetRegistry(TypedRegistryMixin,DatasetImportMixin):
-    def __init__(self,db_path,root,*,approved_roots=None,cache_roots=None,remote_cache_roots=None,provider=None):
+    def __init__(self,db_path,root,*,approved_roots=None,cache_roots=None,remote_cache_roots=None,provider=None,
+                github_provider=None,max_acquire_bytes=None):
         self.db_path=Path(db_path);self.root=Path(root)
         self.approved_roots=tuple(Path(p).expanduser().resolve() for p in (approved_roots or ()))
         self.cache_roots=tuple(Path(p).expanduser().resolve() for p in (cache_roots or ()))
         self.remote_cache_roots=tuple(Path(p).expanduser().resolve() for p in (remote_cache_roots or ()))
         self.provider=provider
+        self.github_provider=github_provider
+        # Server-owned byte budget shown on previews; the acquisition itself re-checks it.
+        from .acquisition import DEFAULT_MAX_ACQUIRE_BYTES
+        self.max_acquire_bytes=(max_acquire_bytes if type(max_acquire_bytes) is int and max_acquire_bytes>0
+                                else DEFAULT_MAX_ACQUIRE_BYTES)
         self.root.mkdir(parents=True,exist_ok=True)
         with self._db() as db:
             db.execute("CREATE TABLE IF NOT EXISTS versions(id TEXT PRIMARY KEY,project TEXT NOT NULL,manifest TEXT NOT NULL)")

@@ -20,6 +20,7 @@ export {
   parseModelSummary,
   summaryFromModelRevisionSnapshot,
   parseStructureComparison,
+  parseModelImportPreview,
   formatInt,
   formatBytes,
   shortDigest,
@@ -37,6 +38,7 @@ export {
   linkButtonDecision,
 } from "./model.ts";
 export type {ParseModelDetailOptions, ModelSummaryFilter, LinkButtonDecision} from "./model.ts";
+export type {AssetAcquireBody, AssetAcquisition, AssetAcquisitionOptions, AssetRemoteStatus} from "../acquisition/types.ts";
 export {
   createModelDetailHttpClient,
   resolvePanelTarget,

@@ -954,11 +954,12 @@ class R41AndCrossVersionTests(unittest.TestCase):
         by_id = {n["id"]: n for n in c.dag["nodes"]}
         self.assertEqual(by_id["C_select"]["join"], "success_or_explicit_policy_skip")
         self.assertEqual(by_id["C_select"]["conditional_parents"], ["C50"])
-        self.assertEqual(by_id["C_select"]["required_parents"], sorted(["C25", "A1"]))
+        self.assertEqual(by_id["C_select"]["required_parents"], sorted(["C25", "A1", "C0"]))
         self.assertEqual(by_id["E1"]["join"], "success_or_explicit_policy_skip")
         self.assertEqual(by_id["E1"]["conditional_parents"], ["D2"])
         self.assertEqual(by_id["E1"]["required_parents"], ["C_select"])
-        self.assertEqual(c.dag["dependencies"]["C_select"], sorted(["C25", "A1", "C50"]))
+        # P1-03: + the comparison-only C0 control (required edge added by the mapping).
+        self.assertEqual(c.dag["dependencies"]["C_select"], sorted(["C25", "A1", "C50", "C0"]))
         self.assertEqual(c.dag["dependencies"]["E1"], sorted(["C_select", "D2"]))
         self.assertFalse(c.dag["runnable"])
         self.assertFalse(c.dag["training_authorized"])
@@ -1019,7 +1020,9 @@ class R41AndCrossVersionTests(unittest.TestCase):
         self.assertTrue(c_dep_only.valid, c_dep_only.diagnostics)
         self.assertIn("C50", c_dep_only.dag["dependencies"]["C_select"])
         by_id_dep = {n["id"]: n for n in c_dep_only.dag["nodes"]}
-        self.assertEqual(by_id_dep["C_select"]["conditional_parents"], ["C50"])
+        # P1-03: C0 reaches C_select through the control binding too, so editing depends_on
+        # alone can bypass neither C50 nor the C0 control (both remain data dependencies).
+        self.assertEqual(by_id_dep["C_select"]["conditional_parents"], ["C0", "C50"])
 
         # E1 drops D2 dependency and binding -> premature winner confirmation without D2 barrier
         mut3 = copy.deepcopy(base)

@@ -166,8 +166,12 @@ class R6NativeExecutionIntegrationTests(unittest.TestCase):
     def test_01_cpu_engineering_mode_and_defaults_unchanged(self):
         self.assertEqual(sorted(default_cpu_engineering_handlers()),
                          ["engineering.cpu_scripted", "engineering.merge", "engineering.pass"])
-        self.assertEqual(registered_native_dag_handler_names(), [
-            "native_hf.train", "r41.d1.mine_fit_errors", "r41.d2.preference_pair"])
+        # R6 delta P1-02: the registry additionally holds the real default handlers named
+        # after their template capabilities; the CPU engineering default map is unchanged.
+        from xmodel_ext.workflow.handlers import EXECUTION_HANDLER_NAMES
+        self.assertEqual(registered_native_dag_handler_names(), sorted([
+            "native_hf.train", "r41.d1.mine_fit_errors", "r41.d2.preference_pair",
+            *EXECUTION_HANDLER_NAMES]))
         with self.assertRaises(ValueError):
             _06a_validate_handler_bindings({"training.j_continue": "native_hf.train"})
         self.assertEqual(
@@ -510,7 +514,9 @@ class R6NativeExecutionIntegrationTests(unittest.TestCase):
 
     def test_08_builtin_r41_handlers_secret_guard_and_in_memory_callables(self):
         from xmodel_ext.workflow import service as svcmod
-        builtins = {"native_hf.train", "r41.d1.mine_fit_errors", "r41.d2.preference_pair"}
+        from xmodel_ext.workflow.handlers import EXECUTION_HANDLER_NAMES
+        builtins = {"native_hf.train", "r41.d1.mine_fit_errors", "r41.d2.preference_pair",
+                    *EXECUTION_HANDLER_NAMES}
         self.assertEqual(set(registered_native_dag_handler_names()), builtins)
         self.assertEqual(set(svcmod._BUILTIN_NATIVE_HANDLER_NAMES), builtins)
         for name in builtins:

@@ -2483,6 +2483,11 @@ class CandidateModelService:
                         "transform": PRODUCING_LABELS[prec], "transform_digest": transform_digest,
                         "run_id": run_id, "task_id": f"{run_id}-{key.lower()}", "recipe_digest": recipe_digest,
                     }
+                    if isinstance(cand_norm.get("metadata"), dict) and cand_norm["metadata"]:
+                        # Caller-declared provenance (e.g. the R6 DAG run / winner / selection that
+                        # produced the candidate) travels on the published revision so the model
+                        # detail can show the real training source, not only the transform run id.
+                        producing["source"] = _json_copy(cand_norm["metadata"])
                     lic_val = rep.get("license")
                     lic_src_val = rep.get("license_source")
                     rev_body = {

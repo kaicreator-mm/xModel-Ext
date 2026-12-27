@@ -48,6 +48,8 @@ export {
   DATASET_FILE_PREVIEW_MAX_LIMIT,
 } from "./client.ts";
 export type {DatasetClient, DatasetDetailQuery} from "./client.ts";
+// i106 acquisition contracts shared with ../acquisition (re-exported for convenience).
+export type {AssetAcquireBody, AssetAcquisition, AssetAcquisitionOptions, AssetRemoteStatus} from "../acquisition/types.ts";
 export {
   DatasetsPage,
   DatasetListPanel,

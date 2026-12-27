@@ -421,6 +421,9 @@ class R41BuiltinFixtureTests(unittest.TestCase):
 
         # depends_on and join preserved verbatim from frozen r41.json for all 12 nodes.
         deps = {rn["id"]: set(rn["depends_on"]) for rn in doc["nodes"]}
+        # P1-03: the mapping adds the comparison-only C0 control to C_select (L2 R41.1
+        # "C25 对照 C0 估计数据增益"); every other edge is verbatim from r41.json.
+        deps["C_select"].add("C0")
         joins = {rn["id"]: rn["join"] for rn in doc["nodes"]}
         self.assertEqual(set(c.dag["dependencies"]), set(R41_NODE_IDS))
         for nid in R41_NODE_IDS:
@@ -430,7 +433,7 @@ class R41BuiltinFixtureTests(unittest.TestCase):
         by_id = {n["id"]: n for n in c.dag["nodes"]}
         self.assertEqual(by_id["C_select"]["join"], "success_or_explicit_policy_skip")
         self.assertEqual(by_id["C_select"]["conditional_parents"], ["C50"])
-        self.assertEqual(by_id["C_select"]["required_parents"], ["A1", "C25"])
+        self.assertEqual(by_id["C_select"]["required_parents"], ["A1", "C0", "C25"])
         self.assertEqual(by_id["E1"]["join"], "success_or_explicit_policy_skip")
         self.assertEqual(by_id["E1"]["conditional_parents"], ["D2"])
         self.assertEqual(by_id["E1"]["required_parents"], ["C_select"])
@@ -610,9 +613,13 @@ class R41BuiltinFixtureTests(unittest.TestCase):
         self.assertEqual(cs["inputs"]["reference"], "A1.report")
         self.assertEqual(cs["input_ports"]["candidate"]["multiple"], True)
         self.assertEqual(cs["input_ports"]["candidate"]["required"], False)
-        self.assertEqual(cs["required_parents"], ["A1", "C25"])
+        self.assertEqual(cs["required_parents"], ["A1", "C0", "C25"])
         self.assertEqual(cs["conditional_parents"], ["C50"])
-        self.assertEqual(cs["depends_on"], ["A1", "C25", "C50"])
+        self.assertEqual(cs["depends_on"], ["A1", "C0", "C25", "C50"])
+        # P1-03: C0.report is wired as a comparison-only control, never a candidate.
+        self.assertEqual(cs["inputs"]["control"], "C0.report")
+        self.assertEqual(cs["metadata"]["comparison_only"], ["C0"])
+        self.assertNotIn("C0", cs["candidates"])
         cand_edges = {(e["source"], e["target"]): e for e in c.dag["edges"] if e["kind"] == "data"}
         e25 = cand_edges[("C25.report", "C_select.candidate")]
         e50 = cand_edges[("C50.report", "C_select.candidate")]
@@ -1246,7 +1253,7 @@ class R41PlanCompilerInstantiationTests(unittest.TestCase):
         # C50 report is an actual instantiated candidate input of C_select alongside C25.
         self.assertEqual(gnodes["C_select"]["inputs"]["candidate"], ["C25.report", "C50.report"])
         self.assertEqual(gnodes["C_select"]["bound_inputs"]["candidate"], ["C25.report", "C50.report"])
-        self.assertEqual(gnodes["C_select"]["required_parents"], ["A1", "C25"])
+        self.assertEqual(gnodes["C_select"]["required_parents"], ["A1", "C0", "C25"])
 
         # D1/D2 numeric budgets are resolved in instantiated graph node parameters and pinned in plan.parameters,
         # while 05C explicitly reports runtime_consumed=False (graph/budget parameters, NOT trainer backend params).

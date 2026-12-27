@@ -98,6 +98,14 @@ class ImportCommitInput(StrictBody):
     mapping:dict[str,Any]|None=None
 
 
+class ImportAcquireInput(StrictBody):
+    # P1-01: explicit, confirmed acquisition of a persisted metadata preview.
+    kind:str="dataset"
+    preview_digest:str=Field(min_length=64,max_length=64)
+    confirm:bool=Field(default=False,strict=True)
+    request_key:str=Field(min_length=1,max_length=200)
+
+
 class DatasetViewInput(StrictBody):
     dataset_rev:Any
     projection:Any
@@ -856,6 +864,12 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         body={"detail":str(exc),"code":getattr(exc,"code",None),"details":getattr(exc,"details",None),
               "repair_prompt":getattr(exc,"repair_prompt",None)}
         return JSONResponse(body,status_code=409)
+    from ..data.acquisition import AcquisitionBlocked, AcquisitionConflict
+    @app.exception_handler(AcquisitionBlocked)
+    @app.exception_handler(AcquisitionConflict)
+    async def acquisition_refused(request,exc):
+        return JSONResponse({"detail":str(exc),"code":getattr(exc,"code",None),
+                             "training_authorized":False},status_code=409)
 
     @app.get("/api/v1/workspace")
     def workspace(): return service.workspace()
@@ -887,6 +901,16 @@ def create_app(service:ApplicationService, *, allowed_hosts=("127.0.0.1","localh
         else:
             if data.get("dataset_id") is None:data.pop("dataset_id",None)
         return service.import_commit(project_id,body.kind,body.preview_digest,**data)
+    @app.post("/api/v1/projects/{project_id}/imports/acquire",status_code=202)
+    def import_acquire(project_id:str,body:ImportAcquireInput):
+        return service.import_acquire(project_id,body.kind,body.preview_digest,
+                                      confirm=body.confirm,request_key=body.request_key)
+    @app.get("/api/v1/projects/{project_id}/imports/acquisitions")
+    def import_acquisitions(project_id:str,limit:int=50):
+        return service.import_acquisitions(project_id,limit=max(1,min(limit,200)))
+    @app.get("/api/v1/projects/{project_id}/imports/acquisitions/{acquisition_id}")
+    def import_acquisition(project_id:str,acquisition_id:str):
+        return service.import_acquisition(project_id,acquisition_id)
     @app.post("/api/v1/projects/{project_id}/handoffs/prompts")
     def handoff_prompt(project_id:str,body:HandoffPromptInput):
         options=body.model_dump(exclude={"mode","schema_value"},by_alias=True)

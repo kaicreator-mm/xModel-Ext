@@ -2216,6 +2216,14 @@ def _archive_receipt_valid(a):
         return False
 
 
+def _producing_source(raw):
+    """Caller-declared provenance carried on a candidate-published revision (bounded strings only)."""
+    if not isinstance(raw, dict):
+        return None
+    out = {k: _str_or_none(raw.get(k), 128) for k in ("run_id", "winner", "selection", "task_id") if raw.get(k) is not None}
+    return out or None
+
+
 def _build_training_block(entry, pool, lineage, evidence, pid):
     targs = pool.local_json(entry, "training_args.json", 1024 * 1024)
     hyper = _json_safe(targs) if isinstance(targs, dict) and targs else None
@@ -2230,6 +2238,24 @@ def _build_training_block(entry, pool, lineage, evidence, pid):
             producing.append({
                 "transform": e["transform"], "parent_ref": to_node.get("ref") if e["resolved"] else None,
                 "run_id": e["run_id"], "task_id": e["task_id"], "recipe_digest": e["recipe_digest"],
+            })
+
+    if not producing:
+        # R6 delta D04: a revision published by the 08B candidate registry carries its
+        # producing transform on the revision record itself (producing_transform with the
+        # candidate-lineage run_id). The registry-only detail path (service.model_revision)
+        # passes no explicit edges, so surface that recorded fact instead of rendering an
+        # empty training provenance; a candidate-published revision must not look untrained.
+        pt = entry.raw.get("producing_transform") if isinstance(entry.raw, dict) else None
+        if isinstance(pt, dict) and (pt.get("run_id") or pt.get("transform") or pt.get("recipe_digest")):
+            ip = lineage.get("immediate_parent") or {}
+            producing.append({
+                "transform": _str_or_none(pt.get("transform"), 64),
+                "parent_ref": ip.get("ref") if ip.get("state") == "RESOLVED" else None,
+                "run_id": _str_or_none(pt.get("run_id"), 128),
+                "task_id": _str_or_none(pt.get("task_id"), 128),
+                "recipe_digest": _hex64_or_none(pt.get("recipe_digest")),
+                "source": _producing_source(pt.get("source")),
             })
 
     raw_items = []

@@ -505,8 +505,10 @@ def parse_r41_hymt_settings(settings, *, profile="1.8b", device="V100", project_
         "profile": profile, "rank": settings.get("rank", 32), "alpha": settings.get("alpha", 64),
         "dtype": dtype, "seed": settings.get("seed", 0), "max_steps": settings.get("steps", 4),
         "learning_rate": settings.get("peak_lr", 1e-5), "warmup_steps": settings.get("warmup_steps", 0),
-        "lr_scheduler_type": schedule, "max_grad_norm": settings.get("clip", 1),
-        "dropout": settings.get("dropout", 0), "weight_decay": settings.get("weight_decay", 0),
+        "lr_scheduler_type": schedule, "max_grad_norm": float(settings.get("clip", 1)),
+        # Floats, not ints: the consumption verifier compares these with the values the
+        # PEFT config actually consumed (0.0), and 0 != 0.0 under its exact-type check.
+        "dropout": float(settings.get("dropout", 0)), "weight_decay": float(settings.get("weight_decay", 0)),
         "gradient_accumulation_steps": 2 * pdir, "per_direction_per_step": pdir,
         "loss_weights": settings.get("loss_weights", {"zh-my": 0.75, "my-zh": 0.25}),
         "loss_weighting": "mean_of_sentence_means", "max_length": max_length or settings.get("max_length", 512),

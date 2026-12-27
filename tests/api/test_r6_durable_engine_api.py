@@ -311,28 +311,25 @@ class DurableEngineApiTests(unittest.TestCase):
         self.assertTrue(any("FIT" in x for x in r_rev.json().get("reasons", [])), r_rev.json())
         self.assertIsNone(self.svc.store.dag_run(hold["run_id"], required=False))
 
-        # Case B: restore live FIT -> dispatch succeeds on CPU engineering, but training node
-        # without an explicit CPU handler binding NEVER runs training or acquires GPU leases.
+        # Case B (R6 delta P1-02): restore live FIT -> dispatch is REFUSED before any Run is
+        # materialized because the mandatory training node has no handler in CPU engineering
+        # mode. The plan never starts and never parks in NO_CPU_HANDLER; the refusal names
+        # the node, the missing capability and how to resolve it.
         fx["fit"].admitted = True
         r_disp = self.client.post(f"{self.base}/plans/{plan_id}/runs/{hold['run_id']}/dispatch",
                                   json={"confirmed": True, "background": False})
-        self.assertEqual(r_disp.status_code, 202, r_disp.text)
-        body = r_disp.json()
-        self.assertIs(body["training_authorized"], False)
-        self.assertIs(body["native_training"], False)
-        self.assertIs(body["gpu_allocated"], False)
-        self.assertIs(body["cuda_allocated"], False)
-
-        fin = self.svc.supervise_dag_run(hold["run_id"])
-        self.assertEqual(fin["state"], "PAUSED", "training node held, run parks instead of training")
-        self.assertEqual(fin["park_reason"], "TASKS_HELD")
-        train_task = fin["tasks"][0]
-        self.assertEqual(train_task["status"], "PENDING")
-        self.assertEqual(train_task["wait_reason"], "NO_CPU_HANDLER")
-        self.assertEqual(train_task["attempts"], [])
-        self.assertEqual(fin["stages"], [])
-        self.assertIs(fin["training_authorized"], False)
-        self.assertIs(fin["native_training"], False)
+        self.assertEqual(r_disp.status_code, 409, r_disp.text)
+        self.assertEqual(r_disp.json()["code"], "EXECUTION_COVERAGE_INCOMPLETE")
+        self.assertIn("train:training.lora_sft", r_disp.json()["reasons"])
+        cov = r_disp.json()["execution_coverage"]
+        self.assertEqual(cov["status"], "MISSING_IMPLEMENTATION")
+        self.assertIs(cov["startable"], False)
+        self.assertEqual([m["node_id"] for m in cov["missing"]], ["train"])
+        self.assertTrue(cov["missing"][0]["resolution"][0])
+        self.assertIsNone(self.svc.store.dag_run(hold["run_id"], required=False),
+                          "refused dispatch materializes no DAG run")
+        with self.assertRaises(KeyError):
+            self.svc.store.run(hold["run_id"])
 
         with self.svc.store._db() as db:
             gpu_leases = db.execute("SELECT COUNT(*) FROM device_leases WHERE resource_kind='gpu'").fetchone()[0]

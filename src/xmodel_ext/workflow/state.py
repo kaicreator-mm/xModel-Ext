@@ -1949,11 +1949,12 @@ class StateStore:
             return {"changed":True,"task_changed":task_changed}
 
     def fail_dag_gate_error(self,run_id,owner,generation,task_id,error_type,reason,
-                            *,expected_plan_id=None):
-        """Isolate a per-task condition/gate evaluation error as task FAILED with events."""
+                            *,expected_plan_id=None,code="CONDITION_EVALUATION_ERROR",origin="condition"):
+        """Isolate a per-task condition/gate/handler error as task FAILED with events."""
         msg=str(reason or "condition evaluation failed")[:300]
         err_type=str(error_type or "ContractError")[:80]
-        body={"status":"FAILED","code":"CONDITION_EVALUATION_ERROR","origin":"condition",
+        code=str(code)[:80]
+        body={"status":"FAILED","code":code,"origin":str(origin)[:32],
               "condition_error":True,"policy_skip":False,"succeeded":False,
               "error_type":err_type,"reason":msg}
         with self._tx() as db:
@@ -1964,8 +1965,9 @@ class StateStore:
                        "receipt_digest=NULL,updated_at=? WHERE run_id=? AND task_id=?",
                        (msg,canonical(body).decode("utf-8"),self.clock(),run_id,task_id))
             self._event(db,run_id,"TASK_FAILED",{
-                "task_id":task_id,"attempt":t["attempt"],"code":"CONDITION_EVALUATION_ERROR",
-                "origin":"condition","condition_error":True,"error_type":err_type,"reason":msg})
+                "task_id":task_id,"attempt":t["attempt"],"code":code,
+                "origin":str(origin)[:32],"condition_error":origin=="condition",
+                "error_type":err_type,"reason":msg})
             return {"changed":True}
 
     def mark_dag_receipt_invalid(self,run_id,owner,generation,task_id,reason,

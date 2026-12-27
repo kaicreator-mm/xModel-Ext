@@ -2,6 +2,40 @@
  * R6 02B model detail & lineage TypeScript contracts.
  * Mirrors src/xmodel_ext/models/lineage.py (schema version model-lineage-v1).
  */
+import type {AssetAcquisitionOptions, AssetRemoteStatus} from "../acquisition/types.ts";
+
+/** Remote file listed by a model import preview (models carry a role). */
+export interface ModelPreviewFile {
+  path: string;
+  bytes: number | null;
+  role?: string | null;
+}
+
+/**
+ * Typed snapshot of the model import preview JSON (ModelsPage renders the raw
+ * response plus these facts). A preview never downloads: `acquisition.available`
+ * only grants permission to ask; bytes are copied to the server cache only by a
+ * separate user-confirmed POST imports/acquire (see ../acquisition).
+ */
+export interface ModelImportPreview {
+  preview_digest: string;
+  state: string;
+  usable: boolean | null;
+  commit: string | null;
+  files: ModelPreviewFile[];
+  file_count: number | null;
+  total_bytes: number | null;
+  errors: string[];
+  warnings: string[];
+  /** What the remote answered (or why it could not); null on older previews. */
+  remote: AssetRemoteStatus | null;
+  /** Whether the user may explicitly acquire this remote asset. */
+  acquisition: AssetAcquisitionOptions | null;
+  /** e.g. ["model_weights","model_config","tokenizer_files"] on GitHub clues. */
+  missing: string[];
+  /** Chinese guidance sentences produced by the server. */
+  next_actions: string[];
+}
 
 export const MODEL_LINEAGE_VERSION = "model-lineage-v1";
 export const MODEL_CARD_SCHEMA = "xmodel-ext-model-card-v1";
@@ -391,12 +425,20 @@ export interface TrainingItem {
   link: LinkStatus;
 }
 
+export interface ProducingSource {
+  /** The R6 DAG run that trained the candidate, as declared when it was registered. */
+  run_id: string | null;
+  winner: string | null;
+  selection: string | null;
+}
+
 export interface ProducingTransform {
   transform: string | null;
   parent_ref: ModelRef | null;
   run_id: string | null;
   task_id: string | null;
   recipe_digest: string | null;
+  source: ProducingSource | null;
 }
 
 export interface TrainingInfo {

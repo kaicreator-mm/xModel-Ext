@@ -44,9 +44,11 @@ class TestR41TemplateEnrichment(unittest.TestCase):
         self.assertEqual({n["id"] for n in t.nodes}, {n["id"] for n in raw.nodes})
         for rn in fixture["nodes"]:
             node = next(n for n in t.nodes if n["id"] == rn["id"])
+            # P1-03: C_select additionally depends on the comparison-only C0 control.
+            expected_deps = sorted(list(rn["depends_on"]) + (["C0"] if rn["id"] == "C_select" else []))
             self.assertEqual(
                 sorted(d["node"] if isinstance(d, dict) else d for d in node["depends_on"]),
-                sorted(rn["depends_on"]), rn["id"])
+                expected_deps, rn["id"])
             self.assertEqual(node["join"], rn["join"], rn["id"])
             self.assertIs(node.get("auto_execute", False), False, rn["id"])
 

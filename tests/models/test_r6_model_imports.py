@@ -158,7 +158,10 @@ class R6ModelImportTests(unittest.TestCase):
         bad_inputs = [
             {"source": "https://evil.example.com/org/model"},
             {"source": "https://user:secret-token@huggingface.co/org/model"},
+            # P1-01 delta: a /datasets/ URL declares a dataset; the model import rejects it as a type mismatch.
             {"source": "https://huggingface.co/datasets/org/data"},
+            {"source": "https://huggingface.co/spaces/org/demo"},
+            {"source": "https://huggingface.co/org/model/tree/main/..%2Fescape"},
             {"source": "org/../model"},
             {"source": "../model"},
             {"source": "a/b/c"},
@@ -167,9 +170,38 @@ class R6ModelImportTests(unittest.TestCase):
         for item in bad_inputs:
             with self.subTest(item=item):
                 with self.assertRaises(ValueError):
-                    normalize_source(item["source"], revision=item.get("revision"))
+                    normalize_source(item["source"], revision=item.get("revision"), asset_type="model")
         with self.assertRaises(ValueError):
             normalize_source(f"https://huggingface.co/org/model/tree/{SHA_A}", revision=SHA_B)
+
+    def test_hf_url_asset_type_and_subdirectory(self):
+        # P1-01 delta: HF URLs are parsed per asset type and carry an optional subdirectory.
+        ds_url = normalize_source("https://huggingface.co/datasets/org/data", asset_type="dataset")
+        self.assertEqual(ds_url, SourceSpec("huggingface", "org/data", None))
+        self.assertEqual(ds_url, normalize_source("org/data", asset_type="dataset"))
+        self.assertEqual(
+            normalize_source("https://huggingface.co/org/model", asset_type="model"),
+            SourceSpec("huggingface", "org/model", None))
+        # Single-segment repository IDs are valid in URL form too.
+        self.assertEqual(normalize_source("https://huggingface.co/gpt2", asset_type="model").locator, "gpt2")
+        # /tree/<rev>/<dir> narrows the source to a directory; the revision is kept.
+        tree = normalize_source("https://huggingface.co/org/model/tree/main/ckpt-1", asset_type="model")
+        self.assertEqual(tree, SourceSpec("huggingface", "org/model", "main", "ckpt-1"))
+        self.assertEqual(
+            tree.to_dict(),
+            {"kind": "huggingface", "locator": "org/model", "revision": "main", "subdir": "ckpt-1"})
+        # /resolve and /blob address one file; the importable unit is the parent folder.
+        self.assertIsNone(
+            normalize_source(f"https://huggingface.co/org/model/resolve/{SHA_A}/config.json", asset_type="model").subdir)
+        self.assertEqual(
+            normalize_source(f"https://huggingface.co/org/model/resolve/{SHA_A}/sub/w.safetensors", asset_type="model"),
+            SourceSpec("huggingface", "org/model", SHA_A, "sub"))
+        # Omitting subdir keeps every pre-existing source digest byte-identical.
+        self.assertNotIn("subdir", normalize_source("org/model").to_dict())
+        self.assertIn("subdir", tree.to_dict())
+        # A conflicting explicit subdirectory is refused.
+        with self.assertRaises(ValueError):
+            normalize_source({"url": "https://huggingface.co/org/model/tree/main/a", "subdir": "b"}, asset_type="model")
 
     # ------------------------------------------------------------------
     # 2. GitHub code repositories: clue only, never usable weights

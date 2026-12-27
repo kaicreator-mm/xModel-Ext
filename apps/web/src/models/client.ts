@@ -5,6 +5,8 @@
  * targets L2's `GET /api/v1/projects/{pid}/models` and `GET .../models/{id}` routes
  * and strictly parses Card+Lineage payloads via parseModelDetail / parseModelSummary.
  */
+import {createAssetAcquisitionClient} from "../acquisition/client.ts";
+import type {AssetAcquireBody, AssetAcquisition} from "../acquisition/types.ts";
 import {parseModelDetail, parseModelSummary, summaryFromModelRevisionSnapshot} from "./model.ts";
 import {MODEL_DETAIL_SCHEMA} from "./types.ts";
 import {parseModelDetailRoute} from "./route.ts";
@@ -20,6 +22,12 @@ export interface ModelDetailQuery {
 export interface ModelDetailClient {
   modelDetail(projectId: string, query: ModelDetailQuery, opts?: {signal?: AbortSignal}): Promise<ModelDetail>;
   listModels?(projectId: string, opts?: {signal?: AbortSignal}): Promise<ModelSummary[]>;
+  /** i106: user-confirmed acquisition of a persisted remote preview (confirm: true). */
+  acquire?(projectId: string, body: AssetAcquireBody, opts?: {signal?: AbortSignal}): Promise<AssetAcquisition>;
+  /** i106: persisted acquisition records, newest first. */
+  acquisitions?(projectId: string, opts?: {signal?: AbortSignal; limit?: number}): Promise<AssetAcquisition[]>;
+  /** i106: poll one acquisition record while it is ACQUIRING. */
+  acquisition?(projectId: string, acquisitionId: string, opts?: {signal?: AbortSignal}): Promise<AssetAcquisition>;
 }
 
 export interface ModelActionContext {
@@ -94,6 +102,7 @@ export function createModelDetailHttpClient(
   opts?: {baseUrl?: string},
 ): ModelDetailClient {
   const base = (opts?.baseUrl ?? "").replace(/\/+$/, "");
+  const acquisitionClient = createAssetAcquisitionClient(fetcher, base);
 
   async function request(path: string, signal?: AbortSignal): Promise<unknown> {
     const res = await fetcher(base + path, {method: "GET", signal, headers: {Accept: "application/json"}});
@@ -147,6 +156,9 @@ export function createModelDetailHttpClient(
         return s;
       });
     },
+    acquire: (projectId, body, reqOpts) => acquisitionClient.acquire(projectId, body, reqOpts),
+    acquisitions: (projectId, reqOpts) => acquisitionClient.acquisitions(projectId, reqOpts),
+    acquisition: (projectId, acquisitionId, reqOpts) => acquisitionClient.acquisition(projectId, acquisitionId, reqOpts),
   };
 }
 

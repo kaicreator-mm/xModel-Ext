@@ -112,9 +112,21 @@ class R6DatasetImportTests(unittest.TestCase):
         gh = self.reg.preview("https://github.com/owner/corpus", project_id="p1")
         self.assertEqual(gh["source"]["kind"], "github")
         self.assertEqual(gh["source"]["locator"], "owner/corpus")
-        # 02A model contract intentionally rejects /datasets/ URLs in normalize_source.
+        # P1-01 delta: /datasets/ URLs are the canonical dataset URL form. They carry the
+        # same identity as the bare ID, and the model contract rejects them as a type mismatch.
+        ds_url = normalize_source("https://huggingface.co/datasets/org/data", asset_type="dataset")
+        self.assertEqual(ds_url, SourceSpec("huggingface", "org/data", None))
+        self.assertEqual(ds_url, normalize_source("org/data", asset_type="dataset"))
         with self.assertRaises(ValueError):
-            normalize_source("https://huggingface.co/datasets/org/data")
+            normalize_source("https://huggingface.co/datasets/org/data", asset_type="model")
+        # A bare model URL is not a dataset source.
+        with self.assertRaises(ValueError):
+            normalize_source("https://huggingface.co/org/data", asset_type="dataset")
+        url_preview = self.reg.preview("https://huggingface.co/datasets/org/remote-ds", project_id="p1")
+        id_preview = self.reg.preview("org/remote-ds", project_id="p1")
+        self.assertEqual(url_preview["source"], id_preview["source"])
+        self.assertEqual(url_preview["commit"], id_preview["commit"])
+        self.assertEqual(url_preview["manifest_digest"], id_preview["manifest_digest"])
 
     def test_parse_import_data_jsonl_csv_txt_parquet(self):
         # JSONL: bad JSON on physical line 3, non-object on line 5, RETENTION role on line 7.
