@@ -27,3 +27,10 @@
 ## 边界
 
 仅证明 CPU 工程执行和真实 Web 交互。未运行 GPU/V100 训练、模型质量评价或 Drive 回传接收；外部节点只验证真实 WAITING_EXTERNAL、handoff 游标与执行控制。后续 06E/07C/08A/10D 与最终独立代码审查继续覆盖集成边界。
+
+## 最终独立复审（候选 `28eba54`）
+
+独立复审（只读；16 个探针中 15 PASS、1 FAIL 即下述 P2；另跑 `r6-execution-detail-06b.test.tsx` 19/19（含 live FastAPI）、`test_r6_durable_engine*.py` 7+14 全绿）：06B **P0=0 / P1=0 / P2=1**，已修复。
+
+- **P2-1（已修复，`f0d5d0b`）**：服务端日志脱敏只按敏感键名匹配，值内嵌密钥（`token=…`、`api_key=…`、Bearer、`sk-` / `ghp_` / `AKIA`、URL userinfo、PEM 块）从 `/runs/{id}/logs`、`/runs/{id}/tasks/{task}`、`/runs/{id}` 原样返回。浏览器端有 `redactLogText` 第二层补偿（UI 实测安全），但脚本、导出等非浏览器消费方可见明文。现服务端在 `_redact_dag_detail` 的字符串叶子上套用与客户端逐 pattern 等价的脱敏。回归：`tests/api/test_r6_durable_engine_api.py`（三端点九类密钥零泄漏、非密文保留）；`tests/workflow/test_r6_durable_engine_review.py::ServerLogRedactionParityTests`（冻结自 `redactLogText` 的向量，Python / TS 输出逐字一致且幂等）；前端 live 用例的前置断言同步改为「原始 HTTP 已不含密钥」。
+- 复审确认：数据全部来自真实持久状态；动作绑定不可伪造（项目边界 404、`expected_generation` 事务内 CAS、双 cancel 幂等、过期 retry 拒绝、重复 request_key 幂等）；URL 同步不改写精确版本深链；派发选项白名单、不夹带授权 / 凭证；工程 CPU 夹具恒 `training_authorized:false`；全库无 `dangerouslySetInnerHTML` / `innerHTML` / `eval`。

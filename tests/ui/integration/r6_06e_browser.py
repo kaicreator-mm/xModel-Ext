@@ -536,7 +536,10 @@ def main():
                 console_errors = []
                 failed_reqs = []
                 http_error_responses = []
-                page.on("response", lambda r: http_error_responses.append({"status": r.status, "url": r.url}) if r.status >= 400 else None)
+                current_stage = {"name": "pre-stage"}
+                page.on("response", lambda r: http_error_responses.append(
+                    {"status": r.status, "url": r.url, "stage": current_stage["name"], "t": round(time.time(), 3)}
+                ) if r.status >= 400 else None)
                 page.on("pageerror", lambda e: page_errors.append(str(e)))
                 page.on("console", lambda m: console_errors.append(m.text) if m.type == "error" else None)
                 page.on("requestfailed", lambda r: failed_reqs.append(f"{r.url} {r.failure}"))
@@ -547,6 +550,7 @@ def main():
                     check_true(f"{w}:{name}", cond, detail, width=w)
 
                 def run_stage(stage_name, fn):
+                    current_stage["name"] = stage_name
                     try:
                         fn()
                     except Exception as exc:
@@ -557,7 +561,17 @@ def main():
                                 ui_err = " | ui_error=" + el.inner_text()[:220]
                         except Exception:
                             pass
-                        record(f"{w}:stage_{stage_name}_completed", False, f"{type(exc).__name__}: {str(exc)[:350]}{ui_err}", width=w)
+                        panel_txt = ""
+                        try:
+                            panel = page.locator('[data-testid="gen06e-panel"]')
+                            if panel.count():
+                                panel_txt = " | panel=" + panel.inner_text()[:700].replace("\n", " ⏎ ")
+                                (out / f"06E-failure-{stage_name}-{w}.panel.txt").write_text(
+                                    panel.inner_text()[:20000], encoding="utf-8")
+                        except Exception:
+                            pass
+                        record(f"{w}:stage_{stage_name}_completed", False,
+                               f"{type(exc).__name__}: {str(exc)[:350]}{ui_err}{panel_txt}", width=w)
                         try:
                             shot = out / f"06E-failure-{stage_name}-{w}.png"
                             page.screenshot(path=str(shot), full_page=False)
@@ -780,9 +794,18 @@ def main():
                     C("official_app_backlink_selected_exact_task", True)
                     outs_txt = page.locator('[data-testid="dag-task-outputs"]').inner_text()
                     C("official_app_backlink_shows_dataset_in_task_output", dsid in outs_txt, outs_txt[:200])
+                    # Since the unified integration (6bfd3f1) the official App itself mounts the
+                    # same GenerationReturnPanel component for Gemini exchange handoffs, so a
+                    # gen06e-panel inside the official page is expected. Leaving the harness is
+                    # proven by the official root URL, the absent harness-only mount slot and the
+                    # presence of the official 06B panel.
                     C("left_harness_into_official_app",
-                      page.locator('[data-testid="gen06e-panel"]').count() == 0
-                      and page.locator('[data-testid="dag-06b-panel"]').count() >= 1)
+                      page.url.split("#", 1)[0].rstrip("/") == vite.base_url.rstrip("/")
+                      and page.locator('[data-testid="r6-06e-sibling-harness"]').count() == 0
+                      and page.locator('[data-testid="dag-06b-panel"]').count() >= 1,
+                      {"url": page.url, "harness_slots": page.locator('[data-testid="r6-06e-sibling-harness"]').count(),
+                       "gen06e_panels": page.locator('[data-testid="gen06e-panel"]').count(),
+                       "dag_06b_panels": page.locator('[data-testid="dag-06b-panel"]').count()})
                     page.locator('[data-testid="dag-task-detail"]').first.scroll_into_view_if_needed()
                     shot = out / f"06E-backlink-official-06b-{w}.png"
                     page.screenshot(path=str(shot), full_page=False)
@@ -855,20 +878,34 @@ def main():
                 benign = ("favicon.ico", "ERR_ABORTED", "WebSocket connection to 'ws://", "net::ERR_CONNECTION_RESET")
                 # Only allowed non-2xx HTTP responses are the deliberately triggered cross-project handoff GET (HTTP 400).
                 expected_xp_url_part = f"/handoffs/{other_proj_st['exchange_handoff_id']}"
+                # Since the unified home (a9e1547) the mounted official <App /> asks
+                # GET /plans/{id}/runs?limit=1 for every recent plan. Inside the deliberate
+                # in-place backend restart the Vite DEV proxy answers those read-only queries
+                # with its own 500 (target momentarily down); the production build has no such
+                # proxy. They are counted separately, never silently dropped.
+                def is_restart_window_proxy_5xx(r):
+                    return (r["status"] == 500 and r.get("stage") == "host_restart_continuation"
+                            and "/runs?" in r["url"] and "/plans/plan-" in r["url"])
+                restart_window_proxy_errors = [r for r in http_error_responses if is_restart_window_proxy_5xx(r)]
                 unexpected_http_errors = [r for r in http_error_responses
-                                          if not (r["status"] == 400 and expected_xp_url_part in r["url"])]
+                                          if not (r["status"] == 400 and expected_xp_url_part in r["url"])
+                                          and not is_restart_window_proxy_5xx(r)]
                 expected_400_count = sum(1 for r in http_error_responses if r["status"] == 400 and expected_xp_url_part in r["url"])
                 load_fail_console = [e for e in console_errors if "Failed to load resource" in e]
                 other_console_errs = [e for e in console_errors if "Failed to load resource" not in e and "favicon" not in e.lower()]
                 real_failed_reqs = [e for e in failed_reqs if not any(b in e for b in benign)]
                 wres["http_error_responses"] = http_error_responses
+                wres["restart_window_proxy_errors"] = restart_window_proxy_errors
                 wres["page_errors"] = page_errors
                 wres["console_errors"] = console_errors
                 wres["failed_requests"] = failed_reqs
                 record(f"{w}:zero_page_errors", len(page_errors) == 0, str(page_errors[:3]), width=w)
                 record(f"{w}:only_expected_negative_http_400_and_matching_console_logs",
-                       len(unexpected_http_errors) == 0 and len(load_fail_console) <= expected_400_count and len(other_console_errs) == 0,
-                       f"http_errors={http_error_responses} load_console={load_fail_console} other={other_console_errs[:3]}", width=w)
+                       len(unexpected_http_errors) == 0
+                       and len(load_fail_console) <= expected_400_count + len(restart_window_proxy_errors)
+                       and len(other_console_errs) == 0,
+                       f"http_errors={http_error_responses} restart_window_proxy_5xx={len(restart_window_proxy_errors)} "
+                       f"load_console={load_fail_console} other={other_console_errs[:3]}", width=w)
                 record(f"{w}:zero_nonbenign_failed_requests", len(real_failed_reqs) == 0, str(real_failed_reqs[:3]), width=w)
                 ctx_obj.close()
 

@@ -369,3 +369,10 @@ const resourceClient = useMemo(() => createResourceEtaClient(), []);
 3. **尚未挂入正式应用入口**：按任务分工未改 `RunWorkbench.tsx`、`api.ts`、`App.tsx`、`ToolWorkspace.tsx`、`EnvironmentPanel.tsx` 或 `api/__init__.py`。方式 B 的 HTTP 路径已在本次验证用的临时 FastAPI 应用上真实联通，但主会话的正式服务路由需由主会话按第 7 节接好后才在正式 `apps/web/dist` 中生效。`EnvironmentPanel.tsx` 挂载点建议也已给出，由主会话统一选择避免并行冲突。
 4. **预测区间性质**：`eta.interval_basis = "MODEL_RESIDUAL_NOT_GUARANTEE"`，是基于匹配样本残差、样本量与长度/批量外推距离计算的概率型预测区间（含最小相对半宽下限），不是物理上界保证；极端未建模扰动（外部进程抢卡、其它项目高优先级插队、热降频、OOM 后换批）发生时，正在运行任务的剩余时间会偏离区间。暂停、排队与外部等待的完成时间不做猜测，一律 UNKNOWN 并附原因码。
 5. **峰值显存口径**：`observed.peak_memory_bytes` 来自遥测/回执中的进程峰值字段（如 `torch.cuda.max_memory_allocated()` 对应的 `peak_allocated_bytes`，来源字段名在 UI 一并展示），与整卡 `total/free_memory_bytes`（快照/其它进程共享口径）分开显示；无观测值时显示 `未知`，不回退到参数估算内存冒充峰值。
+
+## 最终独立复审（候选 `28eba54`）
+
+独立复审（只读；10 个探针全部 PASS；Python / TS 8 组冻结向量 status / basis / reason_codes 完全一致，数值界相对差 ≤ 9.1e-16；`r6-resource-eta.test.tsx` 17/17、`test_r6_resource_eta.py` 19 OK）：07C **无 P0 / P1 / P2，P3=1（设计行为，记录）**。
+
+- **P3-4（记录，未改）**：设备监控对未知 `device_uuid` 不返回 404，而是给出派生的空闲视图（`NO_QUEUED_JOBS`；无伪造峰值 / 任务 / 租约，authority 标志全 False）；共享设备队列按 07B 不变量全局呈现，逐任务带 `project_id` 标注。后续建议：`ResourceMonitorPanel` 显式标注 / 过滤他项目任务条目，并对完全无队列且无租约记录的 UUID 区分「未知设备」。
+- 复审确认：ETA 只来自真实进度观察，无观察即 `INSUFFICIENT_SAMPLES` → `UNKNOWN`（`low/high/point=null`）；终态无 `finished_at` 绝不显示 `KNOWN 0s`；监控只读 SQLite，不调用 `nvidia-smi`，`runnable/gpu_allocated/queue_mutated` 恒 False。

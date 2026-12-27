@@ -14,6 +14,7 @@ import {createRoot} from "react-dom/client";
 import "antd/dist/reset.css";
 import "../style.css";
 import {App} from "../App.tsx";
+import {parseStudioRouteWithLegacy} from "../home/routeContinuation.ts";
 import {GenerationReturnPanel, InternalGenerationExecutionPanel} from "./GenerationReturnPanel.tsx";
 import {createGenerationReturnHttpClient} from "./generationClient.ts";
 import type {GenerationTaskContext} from "./generationTypes.ts";
@@ -25,7 +26,11 @@ declare global {
 }
 
 const params = new URLSearchParams(window.location.search);
-const projectId = params.get("project") || "";
+// The official <App /> mounted below canonicalizes the landing URL once
+// (history.replaceState): `?project=` is folded into the hash path, so a reload no
+// longer carries it. Resolve the project hash-first (the same parser App uses) so the
+// harness survives that normalization; the other context params stay in the query.
+const projectId = parseStudioRouteWithLegacy(window.location.hash, window.location.search).project || "";
 const context: GenerationTaskContext = {
   runId: params.get("runId") || "",
   taskId: params.get("taskId") || "external_generate",

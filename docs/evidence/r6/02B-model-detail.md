@@ -66,3 +66,10 @@
 - **真实浏览器详情深链与点击刷新本轮 NOT_RUN**：tsx 为 React `renderToStaticMarkup` SSR 与纯路由/mock fetcher 测试；本轮未启动 Chromium 验证浏览器地址栏深链直达、点击复制深链、跨页返回。`r6_shell_browser.py` 含 `model-import-card-lineage` / `model-card-layers` 浏览器断言，但本轮未执行该脚本。
 - **真实大模型/外部血缘存储边界**：测试权重为合成小 safetensors/GGUF 头；未扫描生产级数十 GB 分片集，未接外部 artifact registry 远端服务（`artifact_registry` 参数仅用本地/测试 stub）。
 - **独立 review**：`review=recommended`。本文不宣称独立 review；本地 git/docs 未检索到 02B 专项独立审查记录，远端 PR review 状态本轮未查询（NOT_RUN）。
+
+## 最终独立复审（候选 `28eba54`）
+
+独立复审（只读；12 个血缘负例探针全部 PASS）：**PASS（P0=0 / P1=0 / P2=0 / P3=1）**。上文「本文不宣称独立 review」为历史声明，由本节取代。
+
+- **P3-3（记录，未改）**：错基模被拒时试用链接的原因码为泛化的 `BASE_MODEL_UNRESOLVED`（文案同时覆盖「父基模缺失或引用被拒绝」），精确原因 `REJECTED_WRONG_BASE` / `DECLARED_BASE_MISMATCH` 仍在血缘块、父链接（BLOCKED）与详情 banner 中可见；无失实陈述。后续建议：按 `base_state` 分流 `BASE_MODEL_UNRESOLVED` / `REJECTED_WRONG_BASE` 两个原因码。
+- 复审确认：缺父只给 MISSING 占位节点，**无任何自动替代**（项目内有无关基模也不顶替）；错基模按声明基模 / 父版本 / 父摘要 / hidden_size / adapter 维度五类拒绝；成环报 `LINEAGE_CYCLE` 且成环边被拒保持 DAG；跨项目父引用拒绝且不泄漏其他项目条目；revision 钉版精确到旧版本；试用 / 导出 / 比较 / 训练链接未接通一律禁用并给原因。

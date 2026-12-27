@@ -51,7 +51,7 @@ import {useEffect, useMemo, useRef, useState} from "react";
 import {Alert, Button, Card, Col, Descriptions, Empty, Row, Space, Spin, Tag, Typography} from "antd";
 import type {ReactNode} from "react";
 import type {ResourceEtaClient} from "./resourceClient.ts";
-import {ResourcePoller, describeFetchFreshness} from "./resourceController.ts";
+import {ResourcePoller, describeFetchFreshness, offlineFromFetchState} from "./resourceController.ts";
 import type {FetchFreshnessView, FetchViewState} from "./resourceController.ts";
 import {
   buildTelemetryFromTaskDetail, estimateResourceEta, etaReasonLabel, etaWarningLabel,
@@ -444,7 +444,7 @@ export function ResourceEtaPanel(props: ResourceEtaPanelProps) {
         <ResourceEtaView
           result={st.data} title={title} compact={compact} testId={testId}
           sourceLabel={disabled ? "服务端 07B/06A 遥测（已停用轮询）" : "服务端 07B/06A 遥测"} nowSeconds={nowSeconds}
-          fetchFreshness={fresh} refreshError={disabled ? null : st.error} offline={st.online !== false}
+          fetchFreshness={fresh} refreshError={disabled ? null : st.error} offline={offlineFromFetchState(st)}
           refreshing={!disabled && st.loading} disabled={disabled}
           onRefresh={disabled ? undefined : () => { if (!disabled) void pollerRef.current?.refreshNow(); }}
         />
@@ -658,7 +658,7 @@ export function ResourceMonitorPanel(props: ResourceMonitorPanelProps) {
       return (
         <ResourceMonitorView
           monitor={st.data} title={title} nowSeconds={nowSeconds} testId={testId}
-          fetchFreshness={fresh} refreshError={disabled ? null : st.error} offline={st.online !== false}
+          fetchFreshness={fresh} refreshError={disabled ? null : st.error} offline={offlineFromFetchState(st)}
           refreshing={!disabled && st.loading} disabled={disabled}
           onRefresh={disabled ? undefined : () => { if (!disabled) void pollerRef.current?.refreshNow(); }}
         />

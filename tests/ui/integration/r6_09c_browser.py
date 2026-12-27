@@ -470,10 +470,20 @@ def main() -> int:
                         expect(page.get_by_test_id("gpu-state-label")).to_contain_text("GPU UNKNOWN", timeout=15000)
                         expect(page.get_by_test_id("keep-baseline-banner")).to_contain_text("保留基线", timeout=15000)
                         page.get_by_test_id("recent-plans-empty").wait_for(state="visible", timeout=15000)
-                        expect(page.get_by_test_id("experience-repairing-tag")).to_contain_text("修复中", timeout=15000)
-                        exp_btn = page.get_by_test_id("experience-advisor-disabled-btn")
-                        check("09b-experience-button-disabled-no-link",
-                              exp_btn.is_disabled() and exp_btn.evaluate("el => el.tagName === 'BUTTON'") and page.locator('a[href*="experience-advisor"]').count() == 0)
+                        # 09C P2 closure (ea8c1c6): the home experience entry is no longer a hard-coded
+                        # "修复中 / 暂不可用" placeholder. It is an enabled link to the mounted formal
+                        # advisor route, and home itself still makes zero 09B advisor API calls.
+                        page.get_by_test_id("summary-experience-card").wait_for(state="visible", timeout=15000)
+                        exp_btn = page.get_by_test_id("experience-advisor-entry-btn")
+                        expect(exp_btn).to_be_enabled(timeout=15000)
+                        exp_card = page.get_by_test_id("summary-experience-card").inner_text()
+                        check("09b-experience-entry-enabled-links-formal-advisor-no-home-api-call",
+                              exp_btn.evaluate("el => el.tagName === 'A'")
+                              and exp_btn.get_attribute("href") == f"#/projects/{pid_a}/templates"
+                              and "修复中" not in exp_card and "暂不可用" not in exp_card
+                              and page.get_by_test_id("experience-advisor-panel").count() == 0
+                              and not wreport["advisor_requests"],
+                              {"href": exp_btn.get_attribute("href"), "advisor_requests": wreport["advisor_requests"][:3]})
                         na_text = page.get_by_test_id("next-actions-list").inner_text()
                         check("new-project-next-actions-content",
                               all(s in na_text for s in ["完善并保存目标版本", "导入第一个基础模型", "创建模板并形成首个执行计划"]), na_text[:200])

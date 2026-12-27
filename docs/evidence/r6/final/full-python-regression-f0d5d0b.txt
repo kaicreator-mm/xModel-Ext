@@ -1,0 +1,36 @@
+# R6 full Python regression — candidate f0d5d0b
+
+head=f0d5d0bb483df0bd8dd282f62251cf142ff3a5ee tree=70772dd2d47209006d8afaa6a69b0c1492259f80 dirty=0
+run window (local): 2026-12-27 06:25 → 06:34 (4 shards in parallel on the clean committed tree; dirty=0 above)
+runner: _tmp/xModel-Ext-i106-r6-k3/full-suite/shard_runner.py <i> 4 — reuses tests/run_full_suite.py discover_suite() unchanged (same discovery and module loading); shard i runs every 4th module suite so the 4 shards cover exactly the official suite
+command: PYTHONPATH=src .venv/Scripts/python.exe shard_runner.py <i> 4   (cwd = repo root)
+
+== shard 0/4 (py-shard-0.log, 337 lines)
+SHARD 0/4 files=77/147 tests=374
+Ran 374 tests in 261.991s
+OK (skipped=1)
+RESULT shard=0/4 run=374 failures=0 errors=0 skipped=1
+== shard 1/4 (py-shard-1.log, 646 lines)
+SHARD 1/4 files=77/147 tests=344
+Ran 344 tests in 338.077s
+OK (skipped=1)
+RESULT shard=1/4 run=344 failures=0 errors=0 skipped=1
+== shard 2/4 (py-shard-2.log, 290 lines)
+SHARD 2/4 files=77/147 tests=423
+Ran 423 tests in 575.882s
+OK (skipped=1)
+RESULT shard=2/4 run=423 failures=0 errors=0 skipped=1
+== shard 3/4 (py-shard-3.log, 291 lines)
+SHARD 3/4 files=77/147 tests=365
+Ran 365 tests in 384.108s
+OK
+RESULT shard=3/4 run=365 failures=0 errors=0 skipped=0
+
+== totals: run=1506 failures=0 errors=0 skipped=3 (existing environment-dependent skips; identical skip set to the 28eba54 run)
+== delta vs 28eba54 (1500 tests): +6 regression tests added by f0d5d0b
+   tests/data/test_r6_handoff.py::test_same_key_replay_after_accept_reverifies_directory_and_quarantines
+   tests/data/test_r6_multilingual_admission.py::test_malformed_master_snapshot_is_a_contract_error_not_a_decoder_crash
+   tests/contracts/test_r6_revision_store.py::test_filtered_listing_walks_every_matching_row_across_pages
+   tests/api/test_r6_template_api.py::test_server_refuses_to_store_a_template_that_fails_validation
+   tests/workflow/test_r6_durable_engine_review.py::ServerLogRedactionParityTests (2 tests)
+   (existing tests extended in place: test_r6_handoff_api.py, test_r6_chat.py, test_r6_durable_engine_api.py, test_r6_handoff.py export-direction case)

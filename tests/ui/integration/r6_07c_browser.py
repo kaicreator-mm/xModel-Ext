@@ -586,6 +586,19 @@ def main():
             return JSONResponse({"detail": "not found"}, status_code=404)
         return FileResponse(str(mount_dist / "index.html"))
 
+    # The unified integration (6bfd3f1) registers the production 07C routes inside
+    # create_app and FastAPI matches the first registered route, which silently shadowed
+    # this component journey's fixture-fed routes (synthetic telemetry for the seeded
+    # store). Move them to the front; the production routes stay covered by
+    # tests/workflow/test_r6_resource_eta.py, r6-resource-eta.test.tsx and
+    # r6_unified_web_browser.py (cold/UNKNOWN, cross-project, estimate negatives).
+    fixture_first = (
+        "/api/v1/projects/{pid}/jobs/{job_id}/resource-eta",
+        "/api/v1/projects/{pid}/resource-eta/estimate",
+        "/api/v1/projects/{pid}/resource-devices/{device_uuid}/monitor",
+    )
+    app.router.routes.sort(key=lambda r: 0 if getattr(r, "path", None) in fixture_first else 1)
+
     port_box = []
 
     async def serve_runner():

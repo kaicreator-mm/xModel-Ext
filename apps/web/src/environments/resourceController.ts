@@ -22,6 +22,15 @@ export function initialFetchState<T>(epoch = 0): FetchViewState<T> {
   return {data: null, loading: false, error: null, lastSyncedAt: null, online: true, epoch, generation: 0};
 }
 
+/**
+ * View-level offline classification for the mounted panels. The poller stores
+ * `online` (a 4xx/5xx-free response or a 4xx proves the server is reachable); the
+ * views take `offline`. Only `online === false` (network failure) is offline.
+ */
+export function offlineFromFetchState(state: {online: boolean}): boolean {
+  return state.online === false;
+}
+
 export type FetchAction<T> =
   | {type: "reset"; epoch: number}
   | {type: "start"; epoch: number}

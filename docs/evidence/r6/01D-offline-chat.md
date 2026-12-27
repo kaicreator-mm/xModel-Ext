@@ -50,3 +50,11 @@ The real invocation loaded 311 weight components and returned a versioned propos
 - No offline advice quality PASS, model-quality improvement, mobile readiness or release claim.
 - No immediate subprocess kill on cancellation.
 - No real Drive/GPU training evidence is implied by this Chat-specific evidence.
+
+## 最终独立复审（候选 `28eba54`）
+
+独立复审（只读；39 个负例探针：Chat 15 / Lineage 12 / 路由 12，全部 PASS）：01A / 01C / 01D / 02B 四节点合计 **PASS（P0=0 / P1=0 / P2=0 / P3=4）**，其中 01D 两条：
+
+- **P3-1（已修复，`f0d5d0b`）**：Chat 草案拒绝名单 `_FORBIDDEN_DRAFT_KEYS` 为精确小写匹配，`{"Execute": true}` 可被接受并入库（聊天层无执行权，仅纵深防御）。现对键做 NFKD + casefold 折叠，`RunNable` / `EXECUTE` / 全角 `ｅｘｅｃｕｔｅ` 同样落 `LLM_INVALID_STRUCTURE` 且不入库。回归：`tests/workflow/test_r6_chat.py::test_cross_project_refs_and_forbidden_payload_rejected`。
+- **P3-2（记录，未改）**：`_finish` 把全量消息历史存入 `chat_requests.response_json`，受 256KB 上限约束；历史累计增大后（实测约 11 条 20000 字符消息后）新消息以 `400 chat payload too large` 失败并整体回滚。失败诚实、不留半行，但 API 声明的单条上限未标注历史容量。后续建议：响应快照只存增量或摘要，或对历史分页 / 在错误中给出剩余容量。
+- 复审确认：revision CAS、digest 绑定 revision+parent+state、确认后编辑重开 DRAFT、取消 fencing（晚到 LLM 结果被丢弃、重放幂等返回 CANCELLED、已完成请求取消 409）、`payload_digest` 绑定全 payload、执行权三重隔离（响应恒 `execution_started:false` / `training_authorized:false`、递归拒绝名单、下游 CONFIRMED+revision+digest 三重绑定）、05C 消费端全行验证。

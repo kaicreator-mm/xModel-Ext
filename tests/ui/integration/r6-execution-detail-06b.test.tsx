@@ -885,16 +885,21 @@ test("06B REAL FastAPI live HTTP: plan->DAG, tie ordering across keyset pages, t
       assert.ok(extTd.handoffs.length>=1,"external handoff listed on task detail");
       assert.ok(extTd.handoffs[0]!.cursor,"handoff sealed cursor present (checkpoint)");
 
-      // Raw HTTP contains inline secret string (server only redacted named keys), parsed client result must redact BOTH.
+      // Server is the first redaction layer for BOTH named keys and secrets embedded in
+      // values (R4 review fix); the parsed client result must stay redacted through its own
+      // second layer and keep the non-secret text.
       const rawResp=await fetch(`${baseUrl}/api/v1/projects/${info.pid}/runs/${info.extRunId}/logs?after=0&limit=500`);
       const rawText=await rawResp.text();
       assert.ok(!rawText.includes("hunter2-secret"),"server redacts password field");
-      assert.ok(rawText.includes("hunter2-inline"),"precondition: inline note secret reaches raw HTTP before client redaction");
+      assert.ok(!rawText.includes("hunter2-inline"),"server redacts inline password string in note value");
+      assert.ok(!rawText.includes("sk-abcdef1234567890"),"server redacts token value in note");
+      assert.ok(rawText.includes("visible audit line"),"server keeps non-secret note text");
+      assert.ok(rawText.includes("password=***REDACTED***"),"server value redaction is in-place, not destructive");
 
       const parsedLogs=await realClient.dagRunLogs(info.pid,info.extRunId,{after:0,limit:500});
       const clientJson=JSON.stringify(parsedLogs);
-      assert.ok(!clientJson.includes("hunter2-inline"),"client parser redacts inline password string");
-      assert.ok(!clientJson.includes("sk-abcdef1234567890"),"client parser redacts sk- token in note value");
+      assert.ok(!clientJson.includes("hunter2-inline"),"client parser keeps inline password string redacted");
+      assert.ok(!clientJson.includes("sk-abcdef1234567890"),"client parser keeps sk- token redacted");
       assert.ok(!clientJson.includes("sk-test-123"),"client parser preserves server redaction of api_key");
       assert.ok(clientJson.includes("visible audit line"),"non-secret note text preserved");
 

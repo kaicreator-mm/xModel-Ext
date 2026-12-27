@@ -21,7 +21,7 @@ import {
 import type {DeviceResourceMonitorResult, ResourceEtaResult} from "../../../apps/web/src/environments/resourceEta.ts";
 import {createResourceEtaClient, ResourceEtaHttpError} from "../../../apps/web/src/environments/resourceClient.ts";
 import {
-  ResourcePoller, describeFetchFreshness, initialFetchState, reduceFetchState,
+  ResourcePoller, describeFetchFreshness, initialFetchState, offlineFromFetchState, reduceFetchState,
 } from "../../../apps/web/src/environments/resourceController.ts";
 import type {FetchViewState} from "../../../apps/web/src/environments/resourceController.ts";
 import {
@@ -569,6 +569,49 @@ test("P2 HTTP 4xx is not masqueraded as offline in reducer, poller, freshness an
   }));
   assert.ok(htmlMonHttpErr.includes('data-testid="r07c-monitor-http-error-alert"'));
   assert.ok(!htmlMonHttpErr.includes('data-testid="r07c-monitor-offline-alert"'));
+});
+
+test("mounted panels map poller online=false to the offline alert and a 4xx to the HTTP alert", async () => {
+  // Regression (found by the revived 07C Chromium journey): the mounted panels passed
+  // `offline={st.online !== false}`, which is inverted — a network outage rendered the
+  // "HTTP 4xx / server refused" alert and a 4xx rendered the "offline" one.
+  const r1 = mkRunningResult();
+  let st = reduceFetchState(initialFetchState<ResourceEtaResult>(1), {type: "ok", epoch: 1, data: r1, at: 1000});
+  assert.equal(offlineFromFetchState(st), false, "healthy state is not offline");
+  st = reduceFetchState(st, {type: "fail", epoch: 1, message: "Failed to fetch", offline: true});
+  assert.equal(offlineFromFetchState(st), true, "network failure must raise the offline alert");
+  const htmlOffline = renderToStaticMarkup(React.createElement(ResourceEtaView, {
+    result: r1, refreshError: st.error ?? "", offline: offlineFromFetchState(st),
+  }));
+  assert.ok(htmlOffline.includes('data-testid="r07c-offline-alert"'));
+  assert.ok(!htmlOffline.includes('data-testid="r07c-http-error-alert"'));
+  st = reduceFetchState(st, {type: "fail", epoch: 1, message: "HTTP 404", offline: false});
+  assert.equal(offlineFromFetchState(st), false, "4xx proves the server is up -> HTTP alert, not offline");
+  const html404 = renderToStaticMarkup(React.createElement(ResourceEtaView, {
+    result: r1, refreshError: st.error ?? "", offline: offlineFromFetchState(st),
+  }));
+  assert.ok(html404.includes('data-testid="r07c-http-error-alert"'));
+  assert.ok(!html404.includes('data-testid="r07c-offline-alert"'));
+
+  // Same classification through the real poller + client when fetch itself rejects.
+  let calls = 0;
+  const client = createResourceEtaClient((async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(JSON.stringify(r1), {status: 200, headers: {"content-type": "application/json"}});
+    }
+    throw new TypeError("Failed to fetch");
+  }) as typeof fetch);
+  const poller = new ResourcePoller<ResourceEtaResult>({
+    fetcher: signal => client.jobEta("p1", r1.job.job_id ?? "j", {signal}),
+    onState: () => {},
+    intervalMs: 100000,
+  });
+  await poller.refreshNow();
+  await poller.refreshNow();
+  assert.equal(poller.getState().online, false);
+  assert.equal(offlineFromFetchState(poller.getState()), true);
+  poller.dispose();
 });
 
 test("P2 disabled panels never render loading spinners", () => {

@@ -33,3 +33,11 @@
 
 - 本证据是 CPU / 浏览器配置与持久化验证，不是 GPU 训练、模型质量、真实 Gemini 生成或发布验收。
 - R41 图编译只生成规划草案；05C 实例化与准入、06A 持久执行、08A 独立评测另行验证。
+
+## 最终独立复审（候选 `28eba54`）
+
+独立复审（只读；16 个探针中 15 PASS、1 FAIL 属 06B 的日志值脱敏；另 Web 探针 12/12、`r6-templates.test.tsx` 13/13）：05B **无 P0 / P1 / P2，P3=3**，处置如下。
+
+- **P3-1（已修复，`f0d5d0b`）**：`template_save` 不做服务端语义校验，含未知节点字段的模板可入库（Web 层先验后存，05C / 06A 编译再次把关，不可执行）。现服务端保存前执行 `validate_template`，error 级诊断拒绝保存（HTTP 400，`field_errors` 携带 `UNKNOWN_FIELD` 等诊断码）。回归：`tests/api/test_r6_template_api.py::test_server_refuses_to_store_a_template_that_fails_validation`。
+- **P3-2（记录，未改）**：模板顶层未知字段被静默折叠进 `metadata`，不报 `UNKNOWN_FIELD`；节点 / 边 / 执行字段的未知键均拒绝。Web 生成的载荷键集固定，不受影响。后续建议：对顶层未知键补诊断或拒绝。
+- **P3-3（已修复，`f0d5d0b`）**：复审怀疑 `RevisionStore.list` 的 SQL 分页窗口先于 Python 侧 filter 截断。实读代码：SQL 不带 LIMIT，filter 与游标位置在全量行上应用，该怀疑不成立；但复核时发现真实缺陷——游标编码把 canonical JSON 先 `.decode()` 再 base64，任何第二页都抛 `TypeError`（Web 未使用列表游标，故此前未暴露）。已修复并补回归 `tests/contracts/test_r6_revision_store.py::test_filtered_listing_walks_every_matching_row_across_pages`（过滤与不过滤、limit 1 / 7 / 29 / 30 / 31 的全量游标遍历）。

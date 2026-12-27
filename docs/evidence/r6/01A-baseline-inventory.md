@@ -57,3 +57,7 @@ PYTHONPATH=src .venv/Scripts/python.exe -m unittest discover -s tests/contracts 
 - **DRIFT 分支测试为规则断言**：`test_drift_case_is_explicit_and_fail_closed` 不运行真实远端漂移样本，仅检查文档写明 DRIFT 处理规则。
 - **L3“旧库”验收证据**：`SOURCE_MAP.md` 给出旧库只读快照/行数摘要核对与回退规则，但 01A 文档本身不含旧库行数/摘要实测数值表；可执行旧库行数/备份/回滚验证由 01B 测试承担（已通过）。
 - **独立 review**：`review=recommended`。本地 git/docs 未检索到 01A 专项独立审查记录，远端 PR review 状态本轮未核实（NOT_RUN）；本文不作任何独立 review PASS 声明。
+
+## 最终独立复审（候选 `28eba54`）
+
+独立复审（只读）：**PASS（P0=0 / P1=0 / P2=0 / P3=0）**。复审方独立用 git 复核 `SOURCE_MAP.md` 的全部关键主张：`f2c81cf5`(#90) 是 `b6284cb` 的祖先（MERGED 判定正确）；#97 / #98 / #102 / #104 / #105 五个固定 SHA 均非祖先（OPEN 判定正确）；父链 `b6284cb → 7d6f68a(#93) → 2e89be3 → 62a2f60(#97)` 与文档逐字吻合；MERGED / OPEN / DRIFT 三态规则齐备且 fail-closed。上文「独立 review NOT_RUN」为历史声明，由本节取代；远端 PR 实时状态仍未在本轮查询。
