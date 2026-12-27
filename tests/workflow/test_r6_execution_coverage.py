@@ -185,6 +185,36 @@ class R41CoverageTests(unittest.TestCase):
         self.assertEqual(by_id(result)["sel"]["status"], MISSING_IMPLEMENTATION)
         self.assertIn("UPSTREAM_OUTPUT_UNAVAILABLE", [r["code"] for r in by_id(result)["sel"]["reasons"]])
 
+    def test_undecidable_condition_is_informational_at_preview_but_blocks_dispatch(self):
+        # The engine only WAITs on a missing fact (CONDITION_FACT_MISSING); coverage must not
+        # call such a node "not needed" at dispatch time, or the run would park there.
+        graph = {"nodes": [node("core", capability="data.admit_fit"),
+                           node("gate", capability="selection.winner", deps=["core"], conditional=["d"]),
+                           node("d", capability="r41.d1.mine_fit_errors", deps=["core"],
+                                condition={"fact": "arm.on", "op": "eq", "value": True})]}
+        preview = cov(graph)
+        self.assertEqual(preview["status"], READY, "preview stays startable: facts are supplied at dispatch")
+        row = by_id(preview)["d"]
+        self.assertEqual(row["expected"], "UNDECIDED")
+        self.assertEqual(row["optional"], True)
+        self.assertIn("CONDITION_FACT_MISSING", [r["code"] for r in row["reasons"]])
+        self.assertTrue(any(r["code"] == "CONDITION_FACT_MISSING" and "arm.on" in r["resolution"] for r in row["reasons"]))
+        gate = coverage(graph, execution_mode=NATIVE_HF, available_handlers=NATIVE, policy=CPU_POLICY,
+                        require_decidable_conditions=True)
+        self.assertEqual(gate["status"], WAITING_RESOURCE)
+        self.assertIs(gate["plan_startable"], False)
+        self.assertEqual([w["node_id"] for w in gate["waiting"]], ["d"])
+        self.assertEqual(by_id(gate)["d"]["status"], WAITING_RESOURCE)
+        supplied = coverage(graph, execution_mode=NATIVE_HF, available_handlers=NATIVE, policy=CPU_POLICY,
+                            facts={"arm": {"on": False}}, require_decidable_conditions=True)
+        self.assertEqual(supplied["status"], READY, "once the fact is supplied the branch is decided (skipped)")
+
+    def test_real_handler_spec_must_declare_outputs(self):
+        from xmodel_ext.workflow.coverage import register_handler_spec, _spec
+        with self.assertRaises(ValueError):
+            register_handler_spec(_spec("custom.noout", "custom.noout", "cpu", inputs=("data",)))
+        self.assertNotIn("custom.noout", HANDLER_CATALOG)
+
     def test_required_subgraph_split(self):
         g = r41_graph()
         mandatory, optional = required_subgraph(g["nodes"])

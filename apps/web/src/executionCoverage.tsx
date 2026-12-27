@@ -154,16 +154,26 @@ export function coverageWaitingNodes(c: ExecutionCoverage): CoverageNode[] {
 
 export function coverageSummaryText(c: ExecutionCoverage): string {
   const missing = coverageMissingNodes(c).length, waiting = coverageWaitingNodes(c).length;
-  const head = c.startable
+  const head = coveragePlaceholderSummary(c) ?? (c.startable
     ? "执行路径完整：所有必经节点均有真实 handler，可派发执行。"
     : c.plan_startable
       ? "执行路径完整，但仍在等待外部资源，暂不可派发。"
-      : "执行路径不完整：存在没有 handler 的必经节点，不能派发（可保存为草稿/模板）。";
+      : "执行路径不完整：存在没有 handler 的必经节点，不能派发（可保存为草稿/模板）。");
   const parts = [`必经 ${c.required.length} 个节点`, `可选 ${c.optional.length} 个`];
   if (missing) parts.push(`缺少实现 ${missing} 个`);
   if (waiting) parts.push(`等待资源 ${waiting} 个`);
   if (c.placeholder_nodes.length) parts.push(`工程占位 ${c.placeholder_nodes.length} 个`);
   return `${head}（${parts.join("、")}）`;
+}
+
+/** A startable plan whose nodes are bound to engineering placeholders is a replay, not real execution. */
+export function coveragePlaceholderSummary(c: ExecutionCoverage): string | null {
+  if (!c.startable || c.placeholder_nodes.length === 0) return null;
+  const real = c.nodes.filter(n => n.implementation === "real").length;
+  if (real > 0) {
+    return `可启动，但 ${c.placeholder_nodes.length} 个节点绑定的是工程占位 handler（不代表真实执行）；仅 ${real} 个节点为真实实现。`;
+  }
+  return "工程回放可启动：全部节点绑定的是工程占位 handler，不执行真实工作，不代表真实执行或训练。";
 }
 
 const wrapAnywhere: CSSProperties = {overflowWrap: "anywhere", wordBreak: "break-word"};
@@ -197,7 +207,8 @@ export function ExecutionCoveragePanel(props: {coverage: ExecutionCoverage | nul
   if (!coverage) return null;
   const wide = screens.md === true;
   const missing = coverageMissingNodes(coverage).length, waiting = coverageWaitingNodes(coverage).length;
-  const alertType = coverage.startable ? "success" : coverage.plan_startable ? "warning" : "error";
+  const alertType = coveragePlaceholderSummary(coverage) ? "warning"
+    : coverage.startable ? "success" : coverage.plan_startable ? "warning" : "error";
   const columns: ColumnsType<CoverageNode> = [
     {title: "节点", dataIndex: "node_id", key: "node_id", width: 92, fixed: "left",
       render: (_: unknown, n) => (

@@ -125,6 +125,8 @@ def register_handler_spec(spec):
     """Server-side extension point: declare a new real handler for a capability."""
     if not isinstance(spec, HandlerSpec) or not spec.capability or not spec.handler:
         raise ValueError("HandlerSpec with capability and handler required")
+    if spec.kind == REAL and not spec.outputs:
+        raise ValueError("real handlers must declare their outputs (I/O contract cannot be verified otherwise)")
     HANDLER_CATALOG[spec.handler] = spec
     if spec.kind == REAL:
         DEFAULT_HANDLERS[spec.capability] = spec.handler
@@ -182,15 +184,18 @@ def required_subgraph(nodes):
 
 
 def _condition_state(node, facts):
-    """True / False when the node condition is decidable from ``facts``, else None."""
+    """``(state, missing_facts)``: True / False when the node condition is decidable from
+    ``facts``; ``(None, [...])`` with the facts the condition needs when it is not."""
     cond = node.get("condition")
     if not cond:
-        return None
-    from ..contracts.template_graph import evaluate_condition
+        return None, []
+    from ..contracts.template_graph import ConditionFactMissing, evaluate_condition
     try:
-        return bool(evaluate_condition(cond, facts or {}))
+        return bool(evaluate_condition(cond, facts or {})), []
+    except ConditionFactMissing as exc:
+        return None, [str(getattr(exc, "fact", exc))]
     except (ContractError, ValueError, KeyError, TypeError):
-        return None
+        return None, ["?"]
 
 
 def _port_types(node, port):
@@ -216,6 +221,8 @@ _RES = {
     "PROTOCOL_UNBOUND": "为输入槽 {slot} 绑定评测协议。",
     "FIT_NOT_ADMITTED": "FIT 视图未完成训练准入（{reasons}）：完成外部准入并在派发时提供凭据。",
     "ENVIRONMENT_SNAPSHOT_STALE": "环境能力快照缺失或过期：重新探测并绑定环境。",
+    "CONDITION_FACT_MISSING": "条件分支需要事实 {facts} 才能判定本次是否执行：派发时在 facts 中提供"
+                              "（引擎对缺失事实只会等待，不会跳过），或为模板条件设置默认值。",
     "ENVIRONMENT_MISMATCH": "该节点需要 GPU 环境，当前环境没有可用 CUDA 设备：绑定具备 GPU 的环境，或由服务端显式启用 CPU 工程模式。",
     "TRAINING_DEVICE_NOT_GRANTED": "服务端尚未授予训练设备（GPU 审批或 CPU 工程模式）：配置 native handler 的 approve_gpu/queue_idle_probe 或 allow_cpu_fixture。",
     "WORKER_OFFLINE": "执行 worker 不可用（{detail}）：恢复 worker 后重试。",
@@ -269,7 +276,8 @@ def _resource_issues(node, preflight, policy, worker):
 
 
 def coverage(graph, *, execution_mode=NATIVE_HF, handler_bindings=None, available_handlers=(),
-             preflight=None, facts=None, policy=None, worker=None, template_savable=True):
+             preflight=None, facts=None, policy=None, worker=None, template_savable=True,
+             require_decidable_conditions=False):
     """Full execution-path preflight for one plan/template graph.
 
     ``graph`` is a compiled template DAG or a plan-bound graph (nodes carry
@@ -279,6 +287,10 @@ def coverage(graph, *, execution_mode=NATIVE_HF, handler_bindings=None, availabl
     treated as an unbound template and only handler/I-O coverage is evaluated.
     ``policy`` is server training policy ``{"cpu_fixture": bool, "approve_gpu": bool}``;
     ``worker`` is ``{"state": "ONLINE"|"OFFLINE", "detail": str}`` or None (unknown).
+    A conditional node whose facts are absent is reported with ``CONDITION_FACT_MISSING``:
+    informational at preview time (facts are supplied at dispatch), but blocking
+    (``WAITING_RESOURCE``) when ``require_decidable_conditions`` is set, because the engine
+    only waits on a missing fact - a dispatch that would park must be refused up front.
     """
     from ..contracts.template_graph import DAG_SCHEMA
     if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), list) or not graph["nodes"]:
@@ -301,8 +313,8 @@ def coverage(graph, *, execution_mode=NATIVE_HF, handler_bindings=None, availabl
         cap = node.get("capability")
         kind = node.get("kind") or "capability"
         reasons = []
-        cond_state = _condition_state(node, facts)
-        expected = "POLICY_SKIP" if cond_state is False else "RUN"
+        cond_state, missing_facts = _condition_state(node, facts)
+        expected = "POLICY_SKIP" if cond_state is False else ("UNDECIDED" if missing_facts else "RUN")
         is_optional = (nid in optional and cond_state is not True) or expected == "POLICY_SKIP"
         handler = spec = None
         waits_outside = False
@@ -402,6 +414,12 @@ def coverage(graph, *, execution_mode=NATIVE_HF, handler_bindings=None, availabl
                                           _RES["WORKER_OFFLINE"].format(detail=(worker or {}).get("detail") or "")))
         if expected == "POLICY_SKIP":
             status = POLICY_SKIP_EXPECTED
+        if missing_facts:
+            if require_decidable_conditions:
+                status = WAITING_RESOURCE
+            reasons.append(_issue("CONDITION_FACT_MISSING",
+                                  "条件缺少事实 %s，无法判定该节点本次是否执行" % ",".join(missing_facts),
+                                  _RES["CONDITION_FACT_MISSING"].format(facts=",".join(missing_facts))))
         rows.append({"node_id": nid, "capability": cap, "kind": kind, "handler": handler,
                      "backend": spec.backend if spec else None,
                      "implementation": spec.kind if spec else None, "optional": is_optional,
@@ -411,7 +429,7 @@ def coverage(graph, *, execution_mode=NATIVE_HF, handler_bindings=None, availabl
                      "conditional_parents": sorted(_conditional_parents(node)),
                      "inputs": node.get("input_refs") if node.get("input_refs") is not None else (node.get("inputs") or {}),
                      "outputs": sorted(node.get("output_ports") or node.get("outputs") or {})})
-        if is_optional or expected == "POLICY_SKIP":
+        if (is_optional or expected == "POLICY_SKIP") and not (require_decidable_conditions and missing_facts):
             continue
         if status == MISSING_IMPLEMENTATION:
             missing.append({"node_id": nid, "capability": cap, "handler": handler,

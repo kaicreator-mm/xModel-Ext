@@ -3502,8 +3502,13 @@ def _06a_environment(service,store,intent,preflight):
     return snap.to_dict() if hasattr(snap,"to_dict") else dict(snap)
 
 
-def _05c_coverage(service,graph,*,preflight=None,execution_mode="native_hf",handler_bindings=None,facts=None):
-    """Execution-path coverage of one graph under the server's handlers and policy (pure read)."""
+def _05c_coverage(service,graph,*,preflight=None,execution_mode="native_hf",handler_bindings=None,facts=None,
+                  require_decidable_conditions=False):
+    """Execution-path coverage of one graph under the server's handlers and policy (pure read).
+
+    The dispatch gate sets ``require_decidable_conditions``: a conditional node whose facts
+    were not supplied would only WAIT in the engine, so the dispatch is refused up front.
+    """
     from .coverage import coverage, COVERAGE_SCHEMA
     pf=dict(preflight) if isinstance(preflight,dict) else {}
     if pf:
@@ -3513,7 +3518,8 @@ def _05c_coverage(service,graph,*,preflight=None,execution_mode="native_hf",hand
         return coverage(graph,execution_mode=execution_mode,handler_bindings=handler_bindings,
                         available_handlers=_06a_available_handlers(execution_mode),
                         preflight=pf or None,facts=facts,policy=_06a_native_policy(service),
-                        worker=_06a_worker_state(service))
+                        worker=_06a_worker_state(service),
+                        require_decidable_conditions=bool(require_decidable_conditions))
     except Exception as exc:
         return {"schema":COVERAGE_SCHEMA,"execution_mode":execution_mode,"status":"UNKNOWN","startable":False,
                 "template_savable":None,"plan_creatable":None,"plan_startable":False,"required":[],"optional":[],
@@ -3540,7 +3546,7 @@ def _06a_execution_coverage(service,pobj,intent,*,execution_mode,handler_binding
     preflight=dict(preflight)
     preflight["environment"]=_06a_environment(service,store,intent,preflight)
     cov=_05c_coverage(service,pobj.graph,preflight=preflight,execution_mode=execution_mode,
-                      handler_bindings=handler_bindings,facts=facts)
+                      handler_bindings=handler_bindings,facts=facts,require_decidable_conditions=True)
     if cov["status"]!="READY":
         missing=[m["node_id"]+":"+str(m["capability"] or "") for m in cov["missing"]]
         waiting=[w["node_id"]+":"+",".join(w["reasons"]) for w in cov["waiting"]]

@@ -59,6 +59,9 @@ print(json.dumps({
                         worker={"state": "OFFLINE", "detail": "supervisor stopped"}),
     "blocked": coverage(g, execution_mode=NATIVE_HF, available_handlers=full, policy={"cpu_fixture": True},
                         preflight={"state": "BLOCKED", "blockers": ["MODEL_REQUIRED"]}),
+    "placeholder": coverage(g, execution_mode="cpu_engineering", available_handlers=handler_names_for_mode("cpu_engineering"),
+                            handler_bindings={n["capability"]: "engineering.pass" for n in g["nodes"]}, policy={"cpu_fixture": True}),
+    "undecided": coverage(g, execution_mode=NATIVE_HF, available_handlers=full, policy={"cpu_fixture": True}),
 }, ensure_ascii=False))
 `;
 
@@ -121,6 +124,27 @@ test("PY_REAL coverage parses with Python<->TypeScript parity (ready / missing /
   assert.equal(waiting.plan_startable, false);
   assert.ok(coverageWaitingNodes(waiting).some(n => n.reasons.some(r => r.code === "WORKER_OFFLINE")));
   assert.equal(waiting.startable, false);
+});
+
+test("placeholder-bound coverage is never summarised as real handlers (PY_REAL)", () => {
+  const ph = parseExecutionCoverage(PY_REAL["placeholder"]);
+  assert.ok(ph);
+  assert.equal(ph.startable, true);
+  assert.ok(ph.placeholder_nodes.length > 0);
+  const text = coverageSummaryText(ph);
+  assert.match(text, /工程占位 handler/);
+  assert.doesNotMatch(text, /真实 handler，可派发/);
+  const html = renderToStaticMarkup(React.createElement(ExecutionCoveragePanel, {coverage: ph}));
+  assert.match(html, /不代表真实执行/);
+  assert.doesNotMatch(html, /所有必经节点均有真实 handler/);
+  // A ready plan without placeholders keeps the real-handler wording.
+  assert.match(coverageSummaryText(parseExecutionCoverage(PY_REAL["ready"])!), /所有必经节点均有真实 handler/);
+  // Undecided conditional branches (no facts at preview) are reported, not hidden.
+  const un = parseExecutionCoverage(PY_REAL["undecided"])!;
+  const d1 = un.nodes.find(n => n.node_id === "D1")!;
+  assert.equal(d1.expected, "UNDECIDED");
+  assert.ok(d1.reasons.some(r => r.code === "CONDITION_FACT_MISSING" && r.resolution.length > 0));
+  assert.equal(un.status, "READY", "preview stays startable: facts are supplied at dispatch");
 });
 
 test("absent or malformed coverage never breaks a preview (lenient parser)", () => {

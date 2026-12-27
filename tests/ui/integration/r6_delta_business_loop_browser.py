@@ -596,6 +596,8 @@ def main():
         page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter(
             has_text=option_label).first.click()
 
+    CLIP_TOLERANCE_PX = 8   # observed invisible Chromium layout artifact on the 06B page: 2-8px
+
     def measure_overflow(page):
         # SPA interactions (click scrollIntoView) can leave the page horizontally scrolled;
         # reset so viewport coordinates equal document coordinates before measuring.
@@ -610,7 +612,9 @@ def main():
         doc_culprits = None
         widest = []
         spill = []
-        if m["scrollWidth"] > 390:
+        # Also scan when the document is clipped but the unclipped content extent exceeds the
+        # tolerance: a real offender must never hide behind overflow-x:clip (review R-02).
+        if m["scrollWidth"] > 390 or (m.get("contentScrollWidth") or 0) > 390 + CLIP_TOLERANCE_PX:
             offenders = page.evaluate("""() => [...document.querySelectorAll('body *')].filter(e => {
               if (e.closest('.ant-select-dropdown')) return false;
               const r = e.getBoundingClientRect();
@@ -689,9 +693,22 @@ def main():
                 page.wait_for_timeout(1200)
         report["horizontal_overflow_390"].setdefault(label, []).extend(results)
         final = results[-1]
-        if final["pass_ok"]:
-            check(f"mobile-390-{label}-no-overflow", True, {"scrollWidth": final["scrollWidth"], "passes": len(results)},
-                  journey=None, width="390")
+        csw = final.get("contentScrollWidth")
+        clipped_real = final["pass_ok"] and csw is not None and csw > 390 + CLIP_TOLERANCE_PX
+        if final["pass_ok"] and not clipped_real:
+            detail = {"scrollWidth": final["scrollWidth"], "contentScrollWidth": csw, "passes": len(results),
+                      "clip_tolerance_px": CLIP_TOLERANCE_PX}
+            if csw and csw > 390:
+                detail["note"] = ("document scrollWidth is clipped (<= 8px Chromium layout artifact, no offender element); "
+                                  "unclipped content extent recorded as contentScrollWidth")
+            check(f"mobile-390-{label}-no-overflow", True, detail, journey=None, width="390")
+        elif final["pass_ok"] and clipped_real:
+            # The document no longer scrolls, but real content wider than the viewport is being
+            # hidden by the clip: that is a defect, not a pass.
+            soft_check(f"mobile-390-{label}-no-overflow", False,
+                       {"scrollWidth": final["scrollWidth"], "contentScrollWidth": csw,
+                        "reason": "content wider than the viewport is hidden by overflow-x:clip",
+                        "top_offenders": (final.get("top_offenders") or [])[:5]}, width="390")
         elif allow_legacy_defect:
             report["tracked_legacy_ui_defects"].append({
                 "page_label": label, "results": results,
