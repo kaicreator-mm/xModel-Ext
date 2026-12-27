@@ -854,9 +854,84 @@ def main():
                         snap(page, f"j01-{width}-model-list")
                         return committed
 
+
+                    # ---------- J01R: remote asset acquisition through the real UI (P1-01) ----------
+                    REMOTE_MODEL = "sshleifer/tiny-gpt2"   # the same public tiny asset the real HF import test uses (4.7 MB)
+
+                    def j01_remote(page, width):
+                        """Remote HF asset: read-only preview -> explicit acquire -> LOCALIZED -> commit.
+                        Needs the network; when Hugging Face is unreachable the step is recorded
+                        honestly as NOT_RUN with the actual response and never counted as PASS."""
+                        if width == "390":
+                            mobile_nav_select(page, "模型库")
+                        else:
+                            page.get_by_role("menuitem", name="模型库", exact=True).click()
+                        page.get_by_label("模型来源").wait_for(timeout=20000)
+                        page.get_by_label("模型来源").fill(REMOTE_MODEL)
+                        with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/imports/preview"), timeout=90000) as pv_info:
+                            page.get_by_role("button", name="生成导入预览").click()
+                        pv = pv_info.value.json()
+                        acq = pv.get("acquisition") or {}
+                        if pv.get("state") not in ("REMOTE_METADATA_ONLY", "PREVIEW_READY") or acq.get("available") is not True:
+                            report.setdefault("not_run_steps", []).append({
+                                "step": f"J01R-{width}-remote-acquire", "state": "NOT_RUN",
+                                "reason": "remote metadata preview did not reach REMOTE_METADATA_ONLY/acquisition.available",
+                                "preview_response": {k: pv.get(k) for k in ("state", "usable", "acquisition", "remote")}})
+                            print(f"  [NOT_RUN] J01R-{width}-remote-acquire: {pv.get('state')} / {acq.get('available')}", flush=True)
+                            return None
+                        check(f"J01R-{width}-remote-preview-readonly-metadata",
+                              acq.get("available") is True and pv.get("usable") is False
+                              and (pv.get("remote") or {}).get("reachable") is True,
+                              {"state": pv.get("state"), "usable": pv.get("usable"), "remote": pv.get("remote"),
+                               "commit": pv.get("commit"), "file_count": pv.get("file_count"),
+                               "total_bytes": pv.get("total_bytes")}, "J01R", width)
+                        page.get_by_test_id("acquire-button").wait_for(timeout=15000)
+                        page.get_by_test_id("acquire-button").click()
+                        page.get_by_role("button", name="确认获取到本地").wait_for(timeout=10000)
+                        with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/imports/acquire"), timeout=60000) as acq_info:
+                            page.get_by_role("button", name="确认获取到本地").click()
+                        rec = acq_info.value.json()
+                        check(f"J01R-{width}-acquire-202-ACQUIRING",
+                              acq_info.value.status == 202 and rec.get("state") in ("ACQUIRING", "LOCALIZED"),
+                              {"status": acq_info.value.status, "state": rec.get("state")}, "J01R", width)
+                        wait_until(page, lambda: page.get_by_test_id("models-acquire-localized").count() > 0
+                                   or page.get_by_test_id("models-acquire-failed").count() > 0
+                                   or page.get_by_test_id("models-acquire-verify-failed").count() > 0,
+                                   180, "remote asset localized in the UI")
+                        localized = page.get_by_test_id("models-acquire-localized").count() > 0
+                        final = http_get(f"/api/v1/projects/{pidA}/imports/acquisitions/{rec['acquisition_id']}")
+                        check(f"J01R-{width}-acquisition-LOCALIZED-integrity-verified",
+                              localized and final.get("state") == "LOCALIZED"
+                              and (final.get("integrity") or {}).get("verified") is True,
+                              {"ui_localized": localized, "state": final.get("state"),
+                               "integrity": final.get("integrity"), "bytes": final.get("bytes_transferred")}, "J01R", width)
+                        mobile_measure(page, "models-remote-acquired") if width == "390" else None
+                        # The page re-previews from the local cache once the record is LOCALIZED; wait
+                        # for PREVIEW_READY (usable) before the explicit commit.
+                        wait_until(page, lambda: "usable=true" in tid_text(page, "models-preview")
+                                   and page.get_by_role("button", name="校验并登记不可变版本").is_enabled(),
+                                   60, "re-preview from local cache reaches PREVIEW_READY/usable")
+                        with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/imports/commit"), timeout=60000) as cm_info:
+                            page.get_by_role("button", name="校验并登记不可变版本").click()
+                        committed = cm_info.value.json()
+                        check(f"J01R-{width}-remote-model-registered-from-cache",
+                              cm_info.value.status == 200 and committed.get("state") == "REGISTERED"
+                              and committed.get("bytes_verified") is True and bool(committed.get("id")),
+                              {"status": cm_info.value.status, "id": committed.get("id"), "revision": committed.get("revision")}, "J01R", width)
+                        snap(page, f"j01r-{width}-remote-acquired-registered")
+                        ids["remote_acquired_model"] = {"source": REMOTE_MODEL, "id": committed.get("id"),
+                                                        "revision": committed.get("revision"),
+                                                        "acquisition_id": rec.get("acquisition_id")}
+                        if width != "390":
+                            page.get_by_role("menuitem", name="模型库", exact=True).click()
+                        else:
+                            page.goto(base_url + f"/#/projects/{pidA}/models", wait_until="domcontentloaded")
+                        return committed
+
                     committed_model = j01(page, W)
                     ids["imported_model"] = {k: committed_model.get(k) for k in ("id", "revision", "digest")}
                     mdetail = svc.model_revision(pidA, committed_model["id"], committed_model.get("revision", 1))
+                    j01_remote(page, W)
 
                     # ================= J02 @1280: UI dataset import (history) =================
                     def j02_import(page, width, path, license_, tag):
@@ -1694,6 +1769,14 @@ def main():
                     except Exception as exc:
                         report.setdefault("journey_390_exceptions", {})["J01"] = str(exc)
                         soft_check("J01-390-import-journey", False, {"error": str(exc)[:400]}, "J01", "390")
+                    mobile_measure(mpage, "models-list")
+                    # J01R @390: the same remote acquisition through the real form at mobile width
+                    # (bytes are already in the application cache from the 1280 step: no second transfer).
+                    try:
+                        j01_remote(mpage, W)
+                    except Exception as exc:
+                        report.setdefault("journey_390_exceptions", {})["J01R"] = str(exc)
+                        soft_check("J01R-390-remote-acquire-journey", False, {"error": str(exc)[:400]}, "J01R", "390")
                     mobile_measure(mpage, "models-list")
 
                     # J02 @390: preview-only flow (no extra revision) + both dataset details
