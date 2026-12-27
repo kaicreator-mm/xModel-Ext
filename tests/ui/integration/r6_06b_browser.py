@@ -476,8 +476,14 @@ def main():
 
                         # Environment & checkpoints/handoff cursor visible.
                         assert "environment_probe=NOT_CALLED" in page.get_by_test_id("dag-environment-card").inner_text()
+                        # The checkpoints section is filled by the run-level fetch, which can land after
+                        # the task-level one (the gate chain read it once while `run` was still null):
+                        # wait for both sealed cursors instead of reading the section once.
+                        wait_until(lambda: ("run.cursor 已封存" in tid_text("dag-checkpoints")
+                                            and "handoff.cursor 已封存" in tid_text("dag-checkpoints")),
+                                   20, "sealed run.cursor and handoff.cursor rendered in checkpoints")
                         ck_text = page.get_by_test_id("dag-checkpoints").inner_text()
-                        assert "run.cursor 已封存" in ck_text and "handoff_id=" in ck_text and "handoff.cursor 已封存" in ck_text
+                        assert "handoff_id=" in ck_text
                         assert "dag-artifacts/" in ck_text, "committed task artifact receipt paths shown in checkpoints"
                         check(wr, "environment-and-checkpoints-and-handoff-cursor")
 
