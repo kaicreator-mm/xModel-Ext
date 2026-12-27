@@ -525,6 +525,22 @@ class R6TenDCpuJourneyApiTests(unittest.TestCase):
         # Explicit dispatch into isolated subprocess worker.
         disp = self._dispatch_hold({"plan_id": plan_id}, rid, background=True)
         self.assertEqual(disp.status_code, 202, disp.text)
+        # worker-process.json is written by the supervisor at spawn and unlinked by its reap,
+        # i.e. some time after COMPLETE (RunSupervisor cleanup block): read it as soon as it
+        # appears, not after the wait below — a fast child exit plus a fast reap removed it
+        # before the read in one gate-chain run (FileNotFoundError on Windows).
+        proc_path = Path(self.svc.root) / "runs" / rid / "worker-process.json"
+        proc_info = None
+        spawn_deadline = time.monotonic() + 15.0
+        while time.monotonic() < spawn_deadline:
+            if proc_path.exists():
+                try:
+                    proc_info = json.loads(proc_path.read_text(encoding="utf-8"))
+                    break
+                except (FileNotFoundError, json.JSONDecodeError):
+                    pass   # being written or already unlinked: retry
+            time.sleep(0.05)
+        self.assertIsNotNone(proc_info, "worker-process.json never appeared after dispatch")
         view = self._wait_run(rid, ("COMPLETE",), timeout=45.0)
         self.assertEqual(view["outcome"], "SUCCEEDED")
         self._assert_fixture_not_training(view)
@@ -532,8 +548,6 @@ class R6TenDCpuJourneyApiTests(unittest.TestCase):
         self.assertEqual(tmap, {"source_step": "SUCCEEDED", "train_like_cpu": "SUCCEEDED"})
         # Isolated child process executed tasks; after COMPLETE child must exit AND supervisor
         # must finish reaping (worker-process.json unlinked by RunSupervisor cleanup block).
-        proc_path = Path(self.svc.root) / "runs" / rid / "worker-process.json"
-        proc_info = json.loads(proc_path.read_text(encoding="utf-8"))
         self.assertNotEqual(proc_info["pid"], os.getpid())
         deadline = time.monotonic() + 15.0
         while time.monotonic() < deadline:
