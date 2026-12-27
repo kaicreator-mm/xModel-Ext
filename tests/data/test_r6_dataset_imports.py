@@ -273,6 +273,8 @@ class R6DatasetImportTests(unittest.TestCase):
         self.assertEqual(sleep.call_count, 5)
         self.assertEqual(list((self.state_root / "staging").glob(".staging-*")), [])
         self.assertEqual(self.reg.commit(p2, project_id="proj", request_key="lock-2").ref.revision, 1)
+
+    def test_commit_requires_clean_external_admission_and_blocks_bad_data(self):
         p_file = self.src / "bad.jsonl"
         raw = (
             (json.dumps(self.sample_rows(1)[0]) + "\n").encode("utf-8")
