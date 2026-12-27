@@ -1,0 +1,3414 @@
+{
+  "note": "REAL outputs of GenerationReturnBridge / 03B / 06A / 03A on synthetic local folders; no Drive/Gemini called.",
+  "projectId": "3700f76bf1734db395a1d81682674ab3",
+  "otherProjectId": "58674dbe6846498e87d2dbb93b8728d5",
+  "runId": "3841e116e3fb9dcd306cf64b2bf577fc",
+  "taskId": "external_generate",
+  "dagHandoffId": "380278c9a3ccbeae064a8e389fdcd09c",
+  "exchangeHandoffId": "ho79dfa1eb9d162250",
+  "planId": "plan-6ab0459c5e9fd2d63cf8",
+  "planDigest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+  "contract": {
+    "auto_accept": false,
+    "binding_contract": "xmodel.r6.generation-exchange-binding.v1",
+    "channel": "gemini_exchange",
+    "direction": "zh-my",
+    "draft_ttl_seconds": 3600,
+    "expected_role": "FIT",
+    "generation_kind": "translation",
+    "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+    "generation_plan_type": "plain_generation_plan",
+    "method": "external_gemini",
+    "output_contract": "DatasetRevision",
+    "preview_required": true,
+    "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+    "prompt_input": {
+      "constraints": [],
+      "direction": "zh-my",
+      "prompt_template": null,
+      "schema": {
+        "direction": "zh-my",
+        "fields": [
+          "source",
+          "target"
+        ],
+        "name": "translation",
+        "optional": [],
+        "required": [
+          "source",
+          "target"
+        ]
+      },
+      "task_description": "[method=external_gemini, kind=translation, planned_count=6] 中缅日常对话回传集成 fixture"
+    },
+    "schema_type": "translation",
+    "target_schema": {
+      "direction": "zh-my",
+      "fields": [
+        "source",
+        "target"
+      ],
+      "name": "translation",
+      "optional": [],
+      "required": [
+        "source",
+        "target"
+      ]
+    }
+  },
+  "promptSpec": {
+    "schema": "xmodel.r6.handoff-prompt.v1",
+    "source": "CONFIGURED",
+    "schema_type": "translation",
+    "target_schema": {
+      "name": "translation",
+      "fields": [
+        "source",
+        "target"
+      ],
+      "required": [
+        "source",
+        "target"
+      ],
+      "optional": [],
+      "direction": "zh-my"
+    },
+    "direction": "zh-my",
+    "task_description": "[method=external_gemini, kind=translation, planned_count=6] 中缅日常对话回传集成 fixture",
+    "constraints": [],
+    "imported_text": null,
+    "prompt_text": "# 外部数据生成任务（Gemini Handoff）\n\n你是受 xModel-Ext 工作台委托的外部数据生成助手。请按以下目标 schema 生成用于小模型特化的候选训练数据。\n\n## 任务说明\n[method=external_gemini, kind=translation, planned_count=6] 中缅日常对话回传集成 fixture\n\n## 数据约束\n- 语言/方向: zh-my\n- 数据角色: 仅 FIT（不生成评测/保留集内容）\n\n---\n## 平台交接协议（必须遵守 / Exchange Protocol）\n\n- 交接 ID (`handoffId`): `{{HANDOFF_ID}}`；包标识 (`packageId`): `{{PACKAGE_ID}}`。\n- 目标数据 schema: `translation`；方向 (`direction`): `zh-my`。\n- 目标字段：全部 `source, target`；必填 `source, target`；可选 `(none)`。\n- 生成 FIT 候选数据：每行一个 JSON 对象，推荐 UTF-8 `*.jsonl`（也可 CSV）。不要写入 DEV_SELECTION、INDEPENDENT_EVAL 或 RETENTION 角色标签。\n- 返回目录中请只放最终交付文件，不要放临时文件、脚本或可执行文件。\n\n请在同一个返回目录写出以下文件：\n1. 数据文件（例如 `data.jsonl` 或 `data.csv`），字段名可以是你的原始列名，平台会做映射。\n2. `README.md`：自选说明，包含字段含义、原始列名到目标字段的映射表、生成模型、数据规模与已知限制。\n3. `manifest.json`：严格 JSON（无重复键、无注释、无尾逗号），结构示例：\n```json\n{\n  \"schema\": \"xmodel.r6.handoff-return-manifest.v1\",\n  \"handoffId\": \"{{HANDOFF_ID}}\",\n  \"packageId\": \"{{PACKAGE_ID}}\",\n  \"direction\": \"zh-my\",\n  \"files\": [\n    {\n      \"path\": \"data.jsonl\",\n      \"bytes\": 123,\n      \"sha256\": \"<64 lowercase hex>\"\n    }\n  ],\n  \"mapping\": {\n    \"source\": \"<actual column for source>\",\n    \"target\": \"<actual column for target>\"\n  },\n  \"generator\": \"<model name>\",\n  \"notes\": \"<short summary>\"\n}\n```\n   - `files` 只列数据文件（不要列 `manifest.json`、`README.md`、`ready.json`）。\n   - `bytes` 与 `sha256` 必须是最终数据文件真实字节的字节数和 SHA-256 小写十六进制。\n4. `ready.json`：全部文件写完后最后写入：`{\"handoffId\": \"{{HANDOFF_ID}}\", \"manifestSha256\": \"<manifest.json 的 sha256>\"}`。\n\n安全与复核声明：\n- 不要写入 API Key、密码或任何凭据。\n- `README.md` 与说明文本仅作为给人和模型阅读的描述性材料；平台绝不执行其中的任何命令或脚本。\n- 平台会对文件 SHA-256、字段存在性、映射唯一性和样本值做独立程序复核，并允许用户改选映射。\n- 若确实无法提供 `README.md`，平台将回退使用文件清单与抽样做映射建议和复核，但补齐 `manifest.json` 更可靠。",
+    "prompt_version": 1,
+    "training_authorized": false,
+    "prompt_id": "pr-c57ad2b9e267684fbfb5",
+    "digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5"
+  },
+  "promptText": "# 外部数据生成任务（Gemini Handoff）\n\n你是受 xModel-Ext 工作台委托的外部数据生成助手。请按以下目标 schema 生成用于小模型特化的候选训练数据。\n\n## 任务说明\n[method=external_gemini, kind=translation, planned_count=6] 中缅日常对话回传集成 fixture\n\n## 数据约束\n- 语言/方向: zh-my\n- 数据角色: 仅 FIT（不生成评测/保留集内容）\n\n---\n## 平台交接协议（必须遵守 / Exchange Protocol）\n\n- 交接 ID (`handoffId`): `ho79dfa1eb9d162250`；包标识 (`packageId`): `pkg2e5c01abd6c6fd6b`。\n- 目标数据 schema: `translation`；方向 (`direction`): `zh-my`。\n- 目标字段：全部 `source, target`；必填 `source, target`；可选 `(none)`。\n- 生成 FIT 候选数据：每行一个 JSON 对象，推荐 UTF-8 `*.jsonl`（也可 CSV）。不要写入 DEV_SELECTION、INDEPENDENT_EVAL 或 RETENTION 角色标签。\n- 返回目录中请只放最终交付文件，不要放临时文件、脚本或可执行文件。\n\n请在同一个返回目录写出以下文件：\n1. 数据文件（例如 `data.jsonl` 或 `data.csv`），字段名可以是你的原始列名，平台会做映射。\n2. `README.md`：自选说明，包含字段含义、原始列名到目标字段的映射表、生成模型、数据规模与已知限制。\n3. `manifest.json`：严格 JSON（无重复键、无注释、无尾逗号），结构示例：\n```json\n{\n  \"schema\": \"xmodel.r6.handoff-return-manifest.v1\",\n  \"handoffId\": \"ho79dfa1eb9d162250\",\n  \"packageId\": \"pkg2e5c01abd6c6fd6b\",\n  \"direction\": \"zh-my\",\n  \"files\": [\n    {\n      \"path\": \"data.jsonl\",\n      \"bytes\": 123,\n      \"sha256\": \"<64 lowercase hex>\"\n    }\n  ],\n  \"mapping\": {\n    \"source\": \"<actual column for source>\",\n    \"target\": \"<actual column for target>\"\n  },\n  \"generator\": \"<model name>\",\n  \"notes\": \"<short summary>\"\n}\n```\n   - `files` 只列数据文件（不要列 `manifest.json`、`README.md`、`ready.json`）。\n   - `bytes` 与 `sha256` 必须是最终数据文件真实字节的字节数和 SHA-256 小写十六进制。\n4. `ready.json`：全部文件写完后最后写入：`{\"handoffId\": \"ho79dfa1eb9d162250\", \"manifestSha256\": \"<manifest.json 的 sha256>\"}`。\n\n安全与复核声明：\n- 不要写入 API Key、密码或任何凭据。\n- `README.md` 与说明文本仅作为给人和模型阅读的描述性材料；平台绝不执行其中的任何命令或脚本。\n- 平台会对文件 SHA-256、字段存在性、映射唯一性和样本值做独立程序复核，并允许用户改选映射。\n- 若确实无法提供 `README.md`，平台将回退使用文件清单与抽样做映射建议和复核，但补齐 `manifest.json` 更可靠。\n",
+  "exportResult": {
+    "confirmed": true,
+    "created_at": "2026-12-26T10:48:23.430276+00:00",
+    "direction": "zh-my",
+    "export_id": "ex-b54c537d6d25f3d785d7",
+    "files": [
+      {
+        "bytes": 2695,
+        "path": "PROMPT.md",
+        "sha256": "e735a9568e9bbeb4ca7e0d29327975226731244f1ec4ac75ba3b8ed49b7b7282"
+      },
+      {
+        "bytes": 724,
+        "path": "request-manifest.json",
+        "sha256": "190f864f0b9812f923b0b57218d561c56c9c756dd7958d179d86c2165415b27f"
+      },
+      {
+        "bytes": 164,
+        "path": "schema.json",
+        "sha256": "ceb0edbbd52f7ee7e4dcb40c7cbf2b73af31e0987120d4183094e78778cf8c9f"
+      }
+    ],
+    "handoff_id": "ho79dfa1eb9d162250",
+    "idempotent_replay": true,
+    "manifest_digest": "f21569decde86583e3191915450791c7cf500568a973c983813c79a8b30622c3",
+    "name": "06E:380278c9a3ccbeae064a8e389fdcd09c",
+    "package_id": "pkg2e5c01abd6c6fd6b",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+    "prompt_id": "pr-c57ad2b9e267684fbfb5",
+    "ref": {
+      "digest": "9c1feb22b39065ea3ed61a2fdcebaabf5c9a28eeb86e59c1212078ade0d0bbaa",
+      "id": "ho79dfa1eb9d162250",
+      "kind": "handoff",
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "revision": 1
+    },
+    "remote_sync": {
+      "folder_path_label": "ho79dfa1eb9d162250",
+      "real_drive_verified": false,
+      "reason": "RCLONE_NOT_CONFIGURED",
+      "remote_sync_label": "文件夹交接 · 远程未同步",
+      "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+      "remote_synced": false,
+      "runner_mode": "FOLDER_ONLY",
+      "transport_mode": "FOLDER"
+    },
+    "remote_sync_label": "文件夹交接 · 远程未同步",
+    "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+    "remote_synced": false,
+    "rendered_prompt_sha256": "76a434bdd04245e65fda38af1483c3be719c7fa70179aad5e10cd7aa59f0154c",
+    "request_manifest": {
+      "direction": "zh-my",
+      "expected_return_files": [
+        "<data files .jsonl/.csv/.parquet/.txt>",
+        "README.md",
+        "manifest.json",
+        "ready.json"
+      ],
+      "handoffId": "ho79dfa1eb9d162250",
+      "manifest_digest": "f21569decde86583e3191915450791c7cf500568a973c983813c79a8b30622c3",
+      "packageId": "pkg2e5c01abd6c6fd6b",
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+      "prompt_id": "pr-c57ad2b9e267684fbfb5",
+      "return_manifest_schema": "xmodel.r6.handoff-return-manifest.v1",
+      "schema": "xmodel.r6.handoff-export-manifest.v1",
+      "schema_type": "translation",
+      "target_schema": {
+        "direction": "zh-my",
+        "fields": [
+          "source",
+          "target"
+        ],
+        "name": "translation",
+        "optional": [],
+        "required": [
+          "source",
+          "target"
+        ]
+      }
+    },
+    "runnable": false,
+    "schema": "xmodel.r6.handoff-export.v1",
+    "status": "WAITING_RETURN",
+    "target_schema": {
+      "direction": "zh-my",
+      "fields": [
+        "source",
+        "target"
+      ],
+      "name": "translation",
+      "optional": [],
+      "required": [
+        "source",
+        "target"
+      ]
+    },
+    "training_authorized": false,
+    "transport_mode": "FOLDER"
+  },
+  "dagHandoffPending": {
+    "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+    "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "task_id": "external_generate",
+    "attempt": 1,
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "state": "PENDING",
+    "channel": "gemini_exchange",
+    "manifest_digest": null,
+    "mapping_revision": null,
+    "return_digest": null,
+    "preview_digest": null,
+    "created_at": 1798282103.1323738,
+    "updated_at": 1798282103.1323738,
+    "cursor": {
+      "generation": 1,
+      "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+      "handoff_contract": {
+        "auto_accept": false,
+        "binding_contract": "xmodel.r6.generation-exchange-binding.v1",
+        "channel": "gemini_exchange",
+        "direction": "zh-my",
+        "draft_ttl_seconds": 3600,
+        "expected_role": "FIT",
+        "generation_kind": "translation",
+        "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+        "generation_plan_type": "plain_generation_plan",
+        "method": "external_gemini",
+        "output_contract": "DatasetRevision",
+        "preview_required": true,
+        "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+        "prompt_input": {
+          "constraints": [],
+          "direction": "zh-my",
+          "prompt_template": null,
+          "schema": {
+            "direction": "zh-my",
+            "fields": [
+              "source",
+              "target"
+            ],
+            "name": "translation",
+            "optional": [],
+            "required": [
+              "source",
+              "target"
+            ]
+          },
+          "task_description": "[method=external_gemini, kind=translation, planned_count=6] 中缅日常对话回传集成 fixture"
+        },
+        "schema_type": "translation",
+        "target_schema": {
+          "direction": "zh-my",
+          "fields": [
+            "source",
+            "target"
+          ],
+          "name": "translation",
+          "optional": [],
+          "required": [
+            "source",
+            "target"
+          ]
+        }
+      },
+      "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+      "input_refs": {},
+      "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+      "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+      "task_id": "external_generate",
+      "task_states": {
+        "external_generate": "PENDING",
+        "prepare_generation": "SUCCEEDED"
+      },
+      "upstream_receipts": {
+        "prepare_generation": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649"
+      }
+    },
+    "preview": null,
+    "return": null,
+    "task_status": "WAITING_EXTERNAL",
+    "training_authorized": false,
+    "autostart": false
+  },
+  "dagHandoffAccepted": {
+    "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+    "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "task_id": "external_generate",
+    "attempt": 1,
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "state": "ACCEPTED",
+    "channel": "gemini_exchange",
+    "manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+    "mapping_revision": "3",
+    "return_digest": "ede599a9bfbbe50ec8b4e90989ec7f571730a27e16c7fe6413b74759a7ef4c84",
+    "preview_digest": "00e7940c147b99225887ac746ee442ab6d2f74c24c9fd4559ae4e16e0b5a2a1a",
+    "created_at": 1798282103.1323738,
+    "updated_at": 1798282104.3343482,
+    "cursor": {
+      "generation": 1,
+      "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+      "handoff_contract": {
+        "auto_accept": false,
+        "binding_contract": "xmodel.r6.generation-exchange-binding.v1",
+        "channel": "gemini_exchange",
+        "direction": "zh-my",
+        "draft_ttl_seconds": 3600,
+        "expected_role": "FIT",
+        "generation_kind": "translation",
+        "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+        "generation_plan_type": "plain_generation_plan",
+        "method": "external_gemini",
+        "output_contract": "DatasetRevision",
+        "preview_required": true,
+        "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+        "prompt_input": {
+          "constraints": [],
+          "direction": "zh-my",
+          "prompt_template": null,
+          "schema": {
+            "direction": "zh-my",
+            "fields": [
+              "source",
+              "target"
+            ],
+            "name": "translation",
+            "optional": [],
+            "required": [
+              "source",
+              "target"
+            ]
+          },
+          "task_description": "[method=external_gemini, kind=translation, planned_count=6] 中缅日常对话回传集成 fixture"
+        },
+        "schema_type": "translation",
+        "target_schema": {
+          "direction": "zh-my",
+          "fields": [
+            "source",
+            "target"
+          ],
+          "name": "translation",
+          "optional": [],
+          "required": [
+            "source",
+            "target"
+          ]
+        }
+      },
+      "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+      "input_refs": {},
+      "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+      "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+      "task_id": "external_generate",
+      "task_states": {
+        "external_generate": "PENDING",
+        "prepare_generation": "SUCCEEDED"
+      },
+      "upstream_receipts": {
+        "prepare_generation": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649"
+      }
+    },
+    "preview": {
+      "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+      "manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+      "mapping_revision": 3,
+      "payload": {
+        "acceptance_id": "ac-f8c88a39b271b71e0e3f",
+        "bad_row_count": 0,
+        "content_digest": "98b289cafb83b2b36b756c645db1f8fee4622a3e394551ddff03fa859483aabd",
+        "data_admission": "UNKNOWN",
+        "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+        "dataset_ref": {
+          "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+          "id": "ds2e5c01abd6c6fd6b2b147746",
+          "kind": "dataset",
+          "project_id": "3700f76bf1734db395a1d81682674ab3",
+          "revision": 1
+        },
+        "dataset_revision": 1,
+        "draft_digest": "998892741e95385626a55c76a813de8cf32b93ce240a5a6490abd91d02313b45",
+        "exchange_handoff_id": "ho79dfa1eb9d162250",
+        "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+        "mapping_revision": 3,
+        "return_manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+        "role": "FIT",
+        "rows": 3,
+        "schema": "xmodel.r6.generation-return-task-output.v1",
+        "valid_rows": 3
+      },
+      "payload_digest": "ede599a9bfbbe50ec8b4e90989ec7f571730a27e16c7fe6413b74759a7ef4c84",
+      "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+      "task_id": "external_generate"
+    },
+    "return": {
+      "acceptance_id": "ac-f8c88a39b271b71e0e3f",
+      "bad_row_count": 0,
+      "content_digest": "98b289cafb83b2b36b756c645db1f8fee4622a3e394551ddff03fa859483aabd",
+      "data_admission": "UNKNOWN",
+      "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+      "dataset_ref": {
+        "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+        "id": "ds2e5c01abd6c6fd6b2b147746",
+        "kind": "dataset",
+        "project_id": "3700f76bf1734db395a1d81682674ab3",
+        "revision": 1
+      },
+      "dataset_revision": 1,
+      "draft_digest": "998892741e95385626a55c76a813de8cf32b93ce240a5a6490abd91d02313b45",
+      "exchange_handoff_id": "ho79dfa1eb9d162250",
+      "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+      "mapping_revision": 3,
+      "return_manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+      "role": "FIT",
+      "rows": 3,
+      "schema": "xmodel.r6.generation-return-task-output.v1",
+      "valid_rows": 3
+    },
+    "task_status": "SUCCEEDED",
+    "training_authorized": false,
+    "autostart": false
+  },
+  "runBefore": {
+    "id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "plan_id": "eeabbfb7f8244c74277d8f3acd04f16c55ea112fbb8276ed8384094789180ee1",
+    "request_key": "fixture-ext-1",
+    "state": "WAITING_EXTERNAL",
+    "owner": null,
+    "generation": 1,
+    "expires": null,
+    "cancel_requested": false,
+    "detail": "waiting for external handoff returns",
+    "events": [
+      {
+        "sequence": 1,
+        "kind": "QUEUED",
+        "detail": {}
+      },
+      {
+        "sequence": 2,
+        "kind": "DAG_DISPATCHED",
+        "detail": {
+          "execution_mode": "cpu_engineering",
+          "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+          "intent_run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+          "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+          "public_request_key": "fixture-ext-1",
+          "task_count": 2
+        }
+      },
+      {
+        "sequence": 3,
+        "kind": "CLAIMED",
+        "detail": {
+          "generation": 1,
+          "owner": "b95b960c89054a53b0f13b0b07a03d8c"
+        }
+      },
+      {
+        "sequence": 4,
+        "kind": "TASK_ATTEMPT_STARTED",
+        "detail": {
+          "attempt": 1,
+          "attempt_id": "7a6210c143cae2b85a9032a67ad4033b",
+          "input_digest": "697eac33d050b896d7277a826a5db73e989d773d35c47c31f461d09d31ef0b81",
+          "lease_generation": 1,
+          "resource_kind": "cpu",
+          "task_id": "prepare_generation"
+        }
+      },
+      {
+        "sequence": 5,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+          "stage_id": "prepare_generation"
+        }
+      },
+      {
+        "sequence": 6,
+        "kind": "TASK_COMMITTED",
+        "detail": {
+          "attempt": 1,
+          "attempt_id": "7a6210c143cae2b85a9032a67ad4033b",
+          "lease_generation": 1,
+          "output_digest": "2b992c01e7ba527ee0b4e86a8c6ea894b934558f8220df51f3d4e9c570ad49b2",
+          "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+          "source": "cpu_handler",
+          "task_id": "prepare_generation"
+        }
+      },
+      {
+        "sequence": 7,
+        "kind": "TASK_WAITING_EXTERNAL",
+        "detail": {
+          "channel": "gemini_exchange",
+          "cursor_digest": "d360c45a1ef92e16d88d42924b85c163014dafb8ec250f82f7e28b4c822baa3a",
+          "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+          "release_lease": true,
+          "seal_cursor": true,
+          "status": "WAITING_EXTERNAL",
+          "task_id": "external_generate"
+        }
+      },
+      {
+        "sequence": 8,
+        "kind": "WAITING_EXTERNAL",
+        "detail": {
+          "counts": {
+            "SUCCEEDED": 1,
+            "WAITING_EXTERNAL": 1,
+            "total": 2
+          },
+          "cursor_digest": "658c351d98f9404e6a4e44f1363f9c999bec441b6586dafacd8048a126825dc3",
+          "detail": "waiting for external handoff returns",
+          "park_reason": "EXTERNAL_HANDOFF"
+        }
+      }
+    ],
+    "stages": [
+      {
+        "stage_id": "prepare_generation",
+        "task_id": "prepare_generation",
+        "attempt": 1,
+        "receipt": {
+          "artifact": {
+            "bytes": 780,
+            "path": "dag-artifacts/7a6210c143cae2b85a9032a67ad4033b.json",
+            "sha256": "15430feca16e8d6c5933199c8bb403059e7787c88751204f06c3332eab468b7b"
+          },
+          "attempt": 1,
+          "capability": "engineering.cpu_scripted",
+          "cpu_engineering": true,
+          "format": "r6-06a-task-receipt-v1",
+          "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+          "handler": "engineering.cpu_scripted",
+          "input_digest": "697eac33d050b896d7277a826a5db73e989d773d35c47c31f461d09d31ef0b81",
+          "lease_generation": 1,
+          "native_training": false,
+          "output_digest": "2b992c01e7ba527ee0b4e86a8c6ea894b934558f8220df51f3d4e9c570ad49b2",
+          "outputs": {
+            "execution_mode": "external_handoff",
+            "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb"
+          },
+          "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+          "plan_id": "eeabbfb7f8244c74277d8f3acd04f16c55ea112fbb8276ed8384094789180ee1",
+          "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+          "source": "cpu_handler",
+          "stage_id": "prepare_generation",
+          "status": "SUCCEEDED",
+          "task_id": "prepare_generation",
+          "training_authorized": false,
+          "upstream_receipt_digests": [],
+          "worker_generation": 1
+        }
+      }
+    ],
+    "internal_request_key": "ea57f644f3532d4298a10960fb1464c493170e292f13f193b5091d5ed3bb8e12",
+    "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "expected_plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+    "preflight_digest": "b9adbb26cb5519eeec4e96dca7cfda8f5e09e13e7e52cea8669e0a682be485c1",
+    "terminal": false,
+    "recovery_required": false,
+    "progress": {
+      "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+      "plan_id": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+      "state": "WAITING_EXTERNAL",
+      "outcome": null,
+      "terminal": false,
+      "succeeded": 1,
+      "skipped": 0,
+      "failed": 0,
+      "blocked": 0,
+      "running": 0,
+      "pending": 0,
+      "waiting_external": 1,
+      "paused": 0,
+      "completed": 1,
+      "completed_stages": [
+        "prepare_generation"
+      ],
+      "total": 2,
+      "policy_skipped": []
+    },
+    "completed": 1,
+    "total": 2,
+    "next": "external_generate",
+    "completed_stages": [
+      "prepare_generation"
+    ],
+    "step": null,
+    "supervised_tokens": null,
+    "stage_order": [
+      "prepare_generation",
+      "external_generate"
+    ],
+    "kind": "plan_dag",
+    "scope": "R6_06A_PLAN_DAG",
+    "namespace": "engineering_fixture",
+    "summary_digest": "55127e19ff7a8139eaa700caabee2e2e3fb3caf62008014dff3c011d11553f12",
+    "admission_scope": "R6_06A_LIVE_PLAN_ADMISSION",
+    "native_training": false,
+    "application_training_evidence": false,
+    "candidate_only": true,
+    "training_authorized": false,
+    "application_runnable": false,
+    "runnable": false,
+    "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+    "plan_revision_id": "plan-6ab0459c5e9fd2d63cf8",
+    "run_spec_digest": "eeabbfb7f8244c74277d8f3acd04f16c55ea112fbb8276ed8384094789180ee1",
+    "intent_run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "execution_mode": "cpu_engineering",
+    "tasks": [
+      {
+        "id": "prepare_generation",
+        "task_id": "prepare_generation",
+        "position": 0,
+        "kind": "capability",
+        "capability": "engineering.cpu_scripted",
+        "status": "SUCCEEDED",
+        "attempt": 1,
+        "lease_generation": 1,
+        "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+        "outputs": {
+          "execution_mode": "external_handoff",
+          "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb"
+        },
+        "output": {
+          "outputs": {
+            "execution_mode": "external_handoff",
+            "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb"
+          },
+          "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+          "source": "cpu_handler"
+        },
+        "code": null,
+        "policy_skip": false,
+        "succeeded": true,
+        "skip_reason": null,
+        "block_reason": null,
+        "wait_reason": null,
+        "handoff_id": null,
+        "human_gate": false,
+        "dependencies": [],
+        "dependents": [
+          "external_generate"
+        ],
+        "required_parents": [],
+        "conditional_parents": [],
+        "terminal": true,
+        "attempts": [
+          {
+            "attempt_id": "7a6210c143cae2b85a9032a67ad4033b",
+            "attempt": 1,
+            "task_id": "prepare_generation",
+            "status": "SUCCEEDED",
+            "worker_generation": 1,
+            "lease_generation": 1,
+            "resource_kind": "cpu",
+            "input_digest": "697eac33d050b896d7277a826a5db73e989d773d35c47c31f461d09d31ef0b81",
+            "output_digest": "2b992c01e7ba527ee0b4e86a8c6ea894b934558f8220df51f3d4e9c570ad49b2",
+            "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+            "artifact_path": "dag-artifacts/7a6210c143cae2b85a9032a67ad4033b.json",
+            "error_type": null,
+            "error_detail": null,
+            "started_at": 1798282102.9346864,
+            "finished_at": 1798282103.0640526,
+            "expires_at": 1798282132.9149277
+          }
+        ],
+        "training_authorized": false
+      },
+      {
+        "id": "external_generate",
+        "task_id": "external_generate",
+        "position": 1,
+        "kind": "external",
+        "capability": null,
+        "status": "WAITING_EXTERNAL",
+        "attempt": 0,
+        "lease_generation": 0,
+        "receipt_digest": null,
+        "outputs": null,
+        "output": null,
+        "code": null,
+        "policy_skip": false,
+        "succeeded": false,
+        "skip_reason": null,
+        "block_reason": null,
+        "wait_reason": "EXTERNAL_WAIT",
+        "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+        "human_gate": false,
+        "dependencies": [
+          "prepare_generation"
+        ],
+        "dependents": [],
+        "required_parents": [
+          "prepare_generation"
+        ],
+        "conditional_parents": [],
+        "terminal": false,
+        "attempts": [],
+        "training_authorized": false
+      }
+    ],
+    "task_counts": {
+      "SUCCEEDED": 1,
+      "WAITING_EXTERNAL": 1
+    },
+    "handoffs": [
+      {
+        "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+        "task_id": "external_generate",
+        "state": "PENDING",
+        "channel": "gemini_exchange",
+        "preview_digest": null,
+        "manifest_digest": null,
+        "return_digest": null
+      }
+    ],
+    "outcome": null,
+    "run_outcome": null,
+    "park_reason": "EXTERNAL_HANDOFF",
+    "cursor": {
+      "generation": 1,
+      "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+      "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+      "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+      "task_states": {
+        "external_generate": "WAITING_EXTERNAL",
+        "prepare_generation": "SUCCEEDED"
+      }
+    },
+    "cursor_digest": "658c351d98f9404e6a4e44f1363f9c999bec441b6586dafacd8048a126825dc3",
+    "pause_requested": false,
+    "waiting_external": true,
+    "available_actions": [
+      "resume",
+      "cancel"
+    ],
+    "resume_available": true,
+    "retry_available": false,
+    "cancel_available": true,
+    "pause_available": false,
+    "training_status": "NOT_TRAINING_CPU_ENGINEERING",
+    "quality_status": "UNEVALUATED",
+    "evaluation_status": "UNEVALUATED",
+    "adoption_status": "NOT_DETERMINED",
+    "artifact_status": "NOT_RECHECKED",
+    "autostart": false,
+    "cpu_engineering": true,
+    "gpu_allocated": false,
+    "cuda_allocated": false,
+    "cuda_context_resident": false,
+    "autostart_enabled": false,
+    "delivery_error": null,
+    "verification_scope": "DAG_TASK_RECEIPTS"
+  },
+  "runAfter": {
+    "id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "plan_id": "eeabbfb7f8244c74277d8f3acd04f16c55ea112fbb8276ed8384094789180ee1",
+    "request_key": "fixture-ext-1",
+    "state": "COMPLETE",
+    "owner": null,
+    "generation": 1,
+    "expires": null,
+    "cancel_requested": false,
+    "detail": "all DAG tasks settled",
+    "events": [
+      {
+        "sequence": 1,
+        "kind": "QUEUED",
+        "detail": {}
+      },
+      {
+        "sequence": 2,
+        "kind": "DAG_DISPATCHED",
+        "detail": {
+          "execution_mode": "cpu_engineering",
+          "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+          "intent_run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+          "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+          "public_request_key": "fixture-ext-1",
+          "task_count": 2
+        }
+      },
+      {
+        "sequence": 3,
+        "kind": "CLAIMED",
+        "detail": {
+          "generation": 1,
+          "owner": "b95b960c89054a53b0f13b0b07a03d8c"
+        }
+      },
+      {
+        "sequence": 4,
+        "kind": "TASK_ATTEMPT_STARTED",
+        "detail": {
+          "attempt": 1,
+          "attempt_id": "7a6210c143cae2b85a9032a67ad4033b",
+          "input_digest": "697eac33d050b896d7277a826a5db73e989d773d35c47c31f461d09d31ef0b81",
+          "lease_generation": 1,
+          "resource_kind": "cpu",
+          "task_id": "prepare_generation"
+        }
+      },
+      {
+        "sequence": 5,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+          "stage_id": "prepare_generation"
+        }
+      },
+      {
+        "sequence": 6,
+        "kind": "TASK_COMMITTED",
+        "detail": {
+          "attempt": 1,
+          "attempt_id": "7a6210c143cae2b85a9032a67ad4033b",
+          "lease_generation": 1,
+          "output_digest": "2b992c01e7ba527ee0b4e86a8c6ea894b934558f8220df51f3d4e9c570ad49b2",
+          "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+          "source": "cpu_handler",
+          "task_id": "prepare_generation"
+        }
+      },
+      {
+        "sequence": 7,
+        "kind": "TASK_WAITING_EXTERNAL",
+        "detail": {
+          "channel": "gemini_exchange",
+          "cursor_digest": "d360c45a1ef92e16d88d42924b85c163014dafb8ec250f82f7e28b4c822baa3a",
+          "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+          "release_lease": true,
+          "seal_cursor": true,
+          "status": "WAITING_EXTERNAL",
+          "task_id": "external_generate"
+        }
+      },
+      {
+        "sequence": 8,
+        "kind": "WAITING_EXTERNAL",
+        "detail": {
+          "counts": {
+            "SUCCEEDED": 1,
+            "WAITING_EXTERNAL": 1,
+            "total": 2
+          },
+          "cursor_digest": "658c351d98f9404e6a4e44f1363f9c999bec441b6586dafacd8048a126825dc3",
+          "detail": "waiting for external handoff returns",
+          "park_reason": "EXTERNAL_HANDOFF"
+        }
+      },
+      {
+        "sequence": 9,
+        "kind": "STAGE_COMMITTED",
+        "detail": {
+          "receipt_digest": "4512eae353a6fefa2b706b7bd7dc4fe838358dc5f73d989014ad609ad4649f8f",
+          "stage_id": "external_generate"
+        }
+      },
+      {
+        "sequence": 10,
+        "kind": "TASK_COMMITTED",
+        "detail": {
+          "actor": "EXTERNAL",
+          "attempt": 1,
+          "attempt_id": "690ee27ec48c1702a5b700acf61dd3be",
+          "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+          "output_digest": "ede599a9bfbbe50ec8b4e90989ec7f571730a27e16c7fe6413b74759a7ef4c84",
+          "receipt_digest": "4512eae353a6fefa2b706b7bd7dc4fe838358dc5f73d989014ad609ad4649f8f",
+          "source": "external_return",
+          "task_id": "external_generate"
+        }
+      },
+      {
+        "sequence": 11,
+        "kind": "COMPLETE",
+        "detail": {
+          "detail": "all DAG tasks settled",
+          "native_terminal_digest": "ead90d3622c71aeace25520df2dd5abd3f58dbed552e9f0678dc9b6efedb1845"
+        }
+      }
+    ],
+    "stages": [
+      {
+        "stage_id": "prepare_generation",
+        "task_id": "prepare_generation",
+        "attempt": 1,
+        "receipt": {
+          "artifact": {
+            "bytes": 780,
+            "path": "dag-artifacts/7a6210c143cae2b85a9032a67ad4033b.json",
+            "sha256": "15430feca16e8d6c5933199c8bb403059e7787c88751204f06c3332eab468b7b"
+          },
+          "attempt": 1,
+          "capability": "engineering.cpu_scripted",
+          "cpu_engineering": true,
+          "format": "r6-06a-task-receipt-v1",
+          "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+          "handler": "engineering.cpu_scripted",
+          "input_digest": "697eac33d050b896d7277a826a5db73e989d773d35c47c31f461d09d31ef0b81",
+          "lease_generation": 1,
+          "native_training": false,
+          "output_digest": "2b992c01e7ba527ee0b4e86a8c6ea894b934558f8220df51f3d4e9c570ad49b2",
+          "outputs": {
+            "execution_mode": "external_handoff",
+            "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb"
+          },
+          "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+          "plan_id": "eeabbfb7f8244c74277d8f3acd04f16c55ea112fbb8276ed8384094789180ee1",
+          "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+          "source": "cpu_handler",
+          "stage_id": "prepare_generation",
+          "status": "SUCCEEDED",
+          "task_id": "prepare_generation",
+          "training_authorized": false,
+          "upstream_receipt_digests": [],
+          "worker_generation": 1
+        }
+      },
+      {
+        "stage_id": "external_generate",
+        "task_id": "external_generate",
+        "attempt": 1,
+        "receipt": {
+          "actor": "EXTERNAL",
+          "artifact": {
+            "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+            "manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+            "return_digest": "ede599a9bfbbe50ec8b4e90989ec7f571730a27e16c7fe6413b74759a7ef4c84"
+          },
+          "candidate_only": true,
+          "cpu_engineering": false,
+          "format": "r6-06a-task-receipt-v1",
+          "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+          "handler": "external_return",
+          "input_digest": "0958a51335c55de00e78d19c6e79fd1134dbef32020675307e643252b0c54d5a",
+          "native_training": false,
+          "output_digest": "ede599a9bfbbe50ec8b4e90989ec7f571730a27e16c7fe6413b74759a7ef4c84",
+          "outputs": {
+            "acceptance_id": "ac-f8c88a39b271b71e0e3f",
+            "bad_row_count": 0,
+            "content_digest": "98b289cafb83b2b36b756c645db1f8fee4622a3e394551ddff03fa859483aabd",
+            "data_admission": "UNKNOWN",
+            "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+            "dataset_ref": {
+              "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+              "id": "ds2e5c01abd6c6fd6b2b147746",
+              "kind": "dataset",
+              "project_id": "3700f76bf1734db395a1d81682674ab3",
+              "revision": 1
+            },
+            "dataset_revision": 1,
+            "draft_digest": "998892741e95385626a55c76a813de8cf32b93ce240a5a6490abd91d02313b45",
+            "exchange_handoff_id": "ho79dfa1eb9d162250",
+            "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+            "mapping_revision": 3,
+            "return_manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+            "role": "FIT",
+            "rows": 3,
+            "schema": "xmodel.r6.generation-return-task-output.v1",
+            "valid_rows": 3
+          },
+          "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+          "plan_id": "eeabbfb7f8244c74277d8f3acd04f16c55ea112fbb8276ed8384094789180ee1",
+          "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+          "source": "external_return",
+          "stage_id": "external_generate",
+          "status": "SUCCEEDED",
+          "task_id": "external_generate",
+          "training_authorized": false,
+          "upstream_receipt_digests": [
+            "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649"
+          ],
+          "worker_generation": 1
+        }
+      }
+    ],
+    "internal_request_key": "ea57f644f3532d4298a10960fb1464c493170e292f13f193b5091d5ed3bb8e12",
+    "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "expected_plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+    "preflight_digest": "b9adbb26cb5519eeec4e96dca7cfda8f5e09e13e7e52cea8669e0a682be485c1",
+    "terminal": true,
+    "recovery_required": false,
+    "progress": {
+      "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+      "plan_id": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+      "state": "COMPLETE",
+      "outcome": "SUCCEEDED",
+      "terminal": true,
+      "succeeded": 2,
+      "skipped": 0,
+      "failed": 0,
+      "blocked": 0,
+      "running": 0,
+      "pending": 0,
+      "waiting_external": 0,
+      "paused": 0,
+      "completed": 2,
+      "completed_stages": [
+        "prepare_generation",
+        "external_generate"
+      ],
+      "total": 2,
+      "policy_skipped": []
+    },
+    "completed": 2,
+    "total": 2,
+    "next": null,
+    "completed_stages": [
+      "prepare_generation",
+      "external_generate"
+    ],
+    "step": null,
+    "supervised_tokens": null,
+    "stage_order": [
+      "prepare_generation",
+      "external_generate"
+    ],
+    "kind": "plan_dag",
+    "scope": "R6_06A_PLAN_DAG",
+    "namespace": "engineering_fixture",
+    "summary_digest": "55127e19ff7a8139eaa700caabee2e2e3fb3caf62008014dff3c011d11553f12",
+    "admission_scope": "R6_06A_LIVE_PLAN_ADMISSION",
+    "native_training": false,
+    "application_training_evidence": false,
+    "candidate_only": true,
+    "training_authorized": false,
+    "application_runnable": false,
+    "runnable": false,
+    "native_terminal_digest": "ead90d3622c71aeace25520df2dd5abd3f58dbed552e9f0678dc9b6efedb1845",
+    "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+    "plan_revision_id": "plan-6ab0459c5e9fd2d63cf8",
+    "run_spec_digest": "eeabbfb7f8244c74277d8f3acd04f16c55ea112fbb8276ed8384094789180ee1",
+    "intent_run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "execution_mode": "cpu_engineering",
+    "tasks": [
+      {
+        "id": "prepare_generation",
+        "task_id": "prepare_generation",
+        "position": 0,
+        "kind": "capability",
+        "capability": "engineering.cpu_scripted",
+        "status": "SUCCEEDED",
+        "attempt": 1,
+        "lease_generation": 1,
+        "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+        "outputs": {
+          "execution_mode": "external_handoff",
+          "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb"
+        },
+        "output": {
+          "outputs": {
+            "execution_mode": "external_handoff",
+            "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb"
+          },
+          "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+          "source": "cpu_handler"
+        },
+        "code": null,
+        "policy_skip": false,
+        "succeeded": true,
+        "skip_reason": null,
+        "block_reason": null,
+        "wait_reason": null,
+        "handoff_id": null,
+        "human_gate": false,
+        "dependencies": [],
+        "dependents": [
+          "external_generate"
+        ],
+        "required_parents": [],
+        "conditional_parents": [],
+        "terminal": true,
+        "attempts": [
+          {
+            "attempt_id": "7a6210c143cae2b85a9032a67ad4033b",
+            "attempt": 1,
+            "task_id": "prepare_generation",
+            "status": "SUCCEEDED",
+            "worker_generation": 1,
+            "lease_generation": 1,
+            "resource_kind": "cpu",
+            "input_digest": "697eac33d050b896d7277a826a5db73e989d773d35c47c31f461d09d31ef0b81",
+            "output_digest": "2b992c01e7ba527ee0b4e86a8c6ea894b934558f8220df51f3d4e9c570ad49b2",
+            "receipt_digest": "abea8c9869237d9e15eba05866ba1f7f840c8b22afdc08788fc2bf4cefe7d649",
+            "artifact_path": "dag-artifacts/7a6210c143cae2b85a9032a67ad4033b.json",
+            "error_type": null,
+            "error_detail": null,
+            "started_at": 1798282102.9346864,
+            "finished_at": 1798282103.0640526,
+            "expires_at": 1798282132.9149277
+          }
+        ],
+        "training_authorized": false
+      },
+      {
+        "id": "external_generate",
+        "task_id": "external_generate",
+        "position": 1,
+        "kind": "external",
+        "capability": null,
+        "status": "SUCCEEDED",
+        "attempt": 1,
+        "lease_generation": 0,
+        "receipt_digest": "4512eae353a6fefa2b706b7bd7dc4fe838358dc5f73d989014ad609ad4649f8f",
+        "outputs": {
+          "acceptance_id": "ac-f8c88a39b271b71e0e3f",
+          "bad_row_count": 0,
+          "content_digest": "98b289cafb83b2b36b756c645db1f8fee4622a3e394551ddff03fa859483aabd",
+          "data_admission": "UNKNOWN",
+          "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+          "dataset_ref": {
+            "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+            "id": "ds2e5c01abd6c6fd6b2b147746",
+            "kind": "dataset",
+            "project_id": "3700f76bf1734db395a1d81682674ab3",
+            "revision": 1
+          },
+          "dataset_revision": 1,
+          "draft_digest": "998892741e95385626a55c76a813de8cf32b93ce240a5a6490abd91d02313b45",
+          "exchange_handoff_id": "ho79dfa1eb9d162250",
+          "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+          "mapping_revision": 3,
+          "return_manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+          "role": "FIT",
+          "rows": 3,
+          "schema": "xmodel.r6.generation-return-task-output.v1",
+          "valid_rows": 3
+        },
+        "output": {
+          "outputs": {
+            "acceptance_id": "ac-f8c88a39b271b71e0e3f",
+            "bad_row_count": 0,
+            "content_digest": "98b289cafb83b2b36b756c645db1f8fee4622a3e394551ddff03fa859483aabd",
+            "data_admission": "UNKNOWN",
+            "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+            "dataset_ref": {
+              "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+              "id": "ds2e5c01abd6c6fd6b2b147746",
+              "kind": "dataset",
+              "project_id": "3700f76bf1734db395a1d81682674ab3",
+              "revision": 1
+            },
+            "dataset_revision": 1,
+            "draft_digest": "998892741e95385626a55c76a813de8cf32b93ce240a5a6490abd91d02313b45",
+            "exchange_handoff_id": "ho79dfa1eb9d162250",
+            "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+            "mapping_revision": 3,
+            "return_manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+            "role": "FIT",
+            "rows": 3,
+            "schema": "xmodel.r6.generation-return-task-output.v1",
+            "valid_rows": 3
+          },
+          "receipt_digest": "4512eae353a6fefa2b706b7bd7dc4fe838358dc5f73d989014ad609ad4649f8f",
+          "source": "external_return"
+        },
+        "code": null,
+        "policy_skip": false,
+        "succeeded": true,
+        "skip_reason": null,
+        "block_reason": null,
+        "wait_reason": null,
+        "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+        "human_gate": false,
+        "dependencies": [
+          "prepare_generation"
+        ],
+        "dependents": [],
+        "required_parents": [
+          "prepare_generation"
+        ],
+        "conditional_parents": [],
+        "terminal": true,
+        "attempts": [
+          {
+            "attempt_id": "690ee27ec48c1702a5b700acf61dd3be",
+            "attempt": 1,
+            "task_id": "external_generate",
+            "status": "SUCCEEDED",
+            "worker_generation": 1,
+            "lease_generation": 0,
+            "resource_kind": "external",
+            "input_digest": "0958a51335c55de00e78d19c6e79fd1134dbef32020675307e643252b0c54d5a",
+            "output_digest": "ede599a9bfbbe50ec8b4e90989ec7f571730a27e16c7fe6413b74759a7ef4c84",
+            "receipt_digest": "4512eae353a6fefa2b706b7bd7dc4fe838358dc5f73d989014ad609ad4649f8f",
+            "artifact_path": null,
+            "error_type": null,
+            "error_detail": null,
+            "started_at": 1798282104.3343482,
+            "finished_at": 1798282104.3343482,
+            "expires_at": null
+          }
+        ],
+        "training_authorized": false
+      }
+    ],
+    "task_counts": {
+      "SUCCEEDED": 2
+    },
+    "handoffs": [
+      {
+        "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+        "task_id": "external_generate",
+        "state": "ACCEPTED",
+        "channel": "gemini_exchange",
+        "preview_digest": "00e7940c147b99225887ac746ee442ab6d2f74c24c9fd4559ae4e16e0b5a2a1a",
+        "manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+        "return_digest": "ede599a9bfbbe50ec8b4e90989ec7f571730a27e16c7fe6413b74759a7ef4c84"
+      }
+    ],
+    "outcome": "SUCCEEDED",
+    "run_outcome": "SUCCEEDED",
+    "park_reason": null,
+    "cursor": {
+      "generation": 1,
+      "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+      "plan_digest": "9221ee24d34c3be9b0b3a3087802061f0702837c643c3e2ab8bc6196cb0997ef",
+      "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+      "task_states": {
+        "external_generate": "WAITING_EXTERNAL",
+        "prepare_generation": "SUCCEEDED"
+      }
+    },
+    "cursor_digest": "658c351d98f9404e6a4e44f1363f9c999bec441b6586dafacd8048a126825dc3",
+    "pause_requested": false,
+    "waiting_external": false,
+    "available_actions": [],
+    "resume_available": false,
+    "retry_available": false,
+    "cancel_available": false,
+    "pause_available": false,
+    "training_status": "NOT_TRAINING_CPU_ENGINEERING",
+    "quality_status": "UNEVALUATED",
+    "evaluation_status": "UNEVALUATED",
+    "adoption_status": "NOT_DETERMINED",
+    "artifact_status": "NOT_RECHECKED",
+    "autostart": false,
+    "cpu_engineering": true,
+    "gpu_allocated": false,
+    "cuda_allocated": false,
+    "cuda_context_resident": false,
+    "autostart_enabled": false,
+    "delivery_error": null,
+    "verification_scope": "DAG_TASK_RECEIPTS"
+  },
+  "draftV1FromOtherDir": {
+    "schema": "xmodel.r6.mapping-draft.v1",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "kind": "handoff_mapping_draft",
+    "handoff_id": "ho79dfa1eb9d162250",
+    "proposed_by": "heuristic",
+    "proposal_basis": {
+      "source": "manifest_mapping",
+      "target": "manifest_mapping"
+    },
+    "llm_error_type": null,
+    "context_source": "README",
+    "context_digest": "65a3b1ae360e4955fcbb3a32e8d578c416cb7f27d766307a8d388f6ea5a55fd6",
+    "readme_present": true,
+    "readme_sha256": "65a3b1ae360e4955fcbb3a32e8d578c416cb7f27d766307a8d388f6ea5a55fd6",
+    "doc_path": "README.md",
+    "doc_directive_tags": [],
+    "llm_notes": "",
+    "ignored_proposal_keys": [],
+    "manifest_present": true,
+    "manifest_sha256": "3a52cc2cd5f1021411d9b00a0f0140f2006ebf606a30c204c00595ad5fd10743",
+    "manifest_mapping_declared": {
+      "source": "zh",
+      "target": "my"
+    },
+    "manifest_diff": {
+      "state": "VERIFIED",
+      "missing": [],
+      "unexpected": [],
+      "mismatch": [],
+      "matched": [
+        "data.jsonl"
+      ],
+      "matched_count": 1,
+      "case_collision": [],
+      "manifest_sha256": "3a52cc2cd5f1021411d9b00a0f0140f2006ebf606a30c204c00595ad5fd10743"
+    },
+    "manifest_digest": "5446dbe814b88b2ffe61432464eea51c1f6a4b76e3a20869948efa57a8b782a1",
+    "selection": {
+      "files": [
+        "data.jsonl"
+      ]
+    },
+    "observed_columns": [
+      "my",
+      "zh"
+    ],
+    "mapping": {
+      "source": "zh",
+      "target": "my"
+    },
+    "samples": [
+      {
+        "path": "data.jsonl",
+        "line_number": 1,
+        "record": {
+          "my": "မင်္ဂလာပါမိုးကုတ်0",
+          "zh": "你好世界0"
+        }
+      },
+      {
+        "path": "data.jsonl",
+        "line_number": 2,
+        "record": {
+          "my": "မင်္ဂလာပါမိုးကုတ်1",
+          "zh": "你好世界1"
+        }
+      },
+      {
+        "path": "data.jsonl",
+        "line_number": 3,
+        "record": {
+          "my": "မင်္ဂလာပါမိုးကုတ်2",
+          "zh": "你好世界2"
+        }
+      }
+    ],
+    "inventory": {
+      "files": [
+        {
+          "path": "data.jsonl",
+          "bytes": 249,
+          "sha256": "2f8ba32b1e70fef6a08fc92db9473cad15a223e7e8dbe96182dad662733b6818",
+          "format": "jsonl",
+          "rows": 3,
+          "valid_rows": 3,
+          "bad_row_count": 0,
+          "parse_error": null,
+          "role_violation": false,
+          "field_names": [
+            "my",
+            "zh"
+          ]
+        }
+      ],
+      "observed_columns": [
+        "my",
+        "zh"
+      ],
+      "all_data_file_count": 1,
+      "all_data_files": [
+        {
+          "path": "data.jsonl",
+          "bytes": 249,
+          "sha256": "2f8ba32b1e70fef6a08fc92db9473cad15a223e7e8dbe96182dad662733b6818"
+        }
+      ],
+      "selected_file_count": 1,
+      "non_data_files": [],
+      "script_files_ignored": [],
+      "total_rows": 3,
+      "valid_rows": 3,
+      "bad_row_count": 0
+    },
+    "mapping_diff": {
+      "added": [
+        "source",
+        "target"
+      ],
+      "removed": [],
+      "changed": {},
+      "unchanged": [],
+      "has_changes": true,
+      "changed_count": 2,
+      "baseline_kind": "empty"
+    },
+    "field_diff": {
+      "expected_fields": [
+        "source",
+        "target"
+      ],
+      "required_fields": [
+        "source",
+        "target"
+      ],
+      "observed_columns": [
+        "my",
+        "zh"
+      ],
+      "mapped_fields": [
+        "source",
+        "target"
+      ],
+      "unmapped_required_fields": [],
+      "observed_unmapped_columns": [],
+      "unknown_source_columns": [],
+      "per_file_missing": {},
+      "manifest_mapping_diff": {
+        "added": [],
+        "removed": [],
+        "changed": {},
+        "unchanged": [
+          "source",
+          "target"
+        ],
+        "has_changes": false,
+        "changed_count": 0
+      }
+    },
+    "state": "READY_FOR_CONFIRMATION",
+    "verification": {
+      "ok": true,
+      "programmatic": true,
+      "checks": [
+        {
+          "code": "identity_matches_handoff_and_project",
+          "ok": true,
+          "detail": "handoffId/projectId 匹配"
+        },
+        {
+          "code": "manifest_matches_disk_bytes",
+          "ok": true,
+          "detail": "manifest=VERIFIED, matched=1"
+        },
+        {
+          "code": "safe_paths_and_selected_files_exist",
+          "ok": true,
+          "detail": "路径安全"
+        },
+        {
+          "code": "fit_role_only",
+          "ok": true,
+          "detail": "仅 FIT 或无角色标签"
+        },
+        {
+          "code": "required_fields_mapped",
+          "ok": true,
+          "detail": "必填字段均已映射"
+        },
+        {
+          "code": "target_fields_in_schema",
+          "ok": true,
+          "detail": "目标字段均在 schema 内"
+        },
+        {
+          "code": "source_columns_exist",
+          "ok": true,
+          "detail": "映射源列均存在"
+        },
+        {
+          "code": "distinct_source_columns",
+          "ok": true,
+          "detail": "源列互不重复"
+        },
+        {
+          "code": "required_columns_present_per_file",
+          "ok": true,
+          "detail": "各选定文件均含必填映射列"
+        },
+        {
+          "code": "mapped_values_are_valid_strings",
+          "ok": true,
+          "detail": "checked=3, invalid_required=0, non_string=0"
+        },
+        {
+          "code": "direction_labels_consistent",
+          "ok": true,
+          "detail": "方向标签一致"
+        },
+        {
+          "code": "files_parse_cleanly",
+          "ok": true,
+          "detail": "全部文件结构可解析"
+        },
+        {
+          "code": "bad_rows_absent_or_explicitly_allowed",
+          "ok": true,
+          "detail": "bad_rows=0, allow_bad_rows=False"
+        },
+        {
+          "code": "nonempty_selected_data",
+          "ok": true,
+          "detail": "selected_files=1, valid_rows=3"
+        },
+        {
+          "code": "no_rejected_mapping_entries",
+          "ok": true,
+          "detail": "无非法映射项"
+        }
+      ],
+      "issues": [],
+      "warnings": [],
+      "security_flags": [],
+      "executed_document_instructions": false,
+      "rejected_mapping_entries": [],
+      "checked_rows": 3,
+      "bad_row_count": 0,
+      "direction_mismatch_rows": 0,
+      "trainable_candidate": true
+    },
+    "quarantine": null,
+    "repair_prompt": null,
+    "transport_mode": "FOLDER",
+    "remote_sync": {
+      "remote_synced": false,
+      "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+      "remote_sync_label": "文件夹交接 · 远程未同步",
+      "transport_mode": "FOLDER",
+      "runner_mode": "FOLDER_ONLY",
+      "real_drive_verified": false,
+      "reason": "FOLDER_HANDOFF_NO_REMOTE_TRANSFER",
+      "details": {
+        "export_remote_sync_state": "NOT_SYNCED_NO_RCLONE"
+      }
+    },
+    "remote_synced": false,
+    "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+    "remote_sync_label": "文件夹交接 · 远程未同步",
+    "return_dir_name": "ret-v1",
+    "return_dir_digest": "046449d8c0205e2b49993d6a011c673f",
+    "role": "FIT",
+    "data_admission": "UNKNOWN",
+    "executed_document_instructions": false,
+    "training_authorized": false,
+    "runnable": false,
+    "download_authorized": false,
+    "mapping_revision": 1,
+    "draft_id": "md_b691a7a7c05af8431b8f",
+    "draft_digest": "b691a7a7c05af8431b8f79b6dc1374f1eb2c3a8f3bce46989260d10bd1b640fd",
+    "created_at": "2026-12-26T10:48:23.785778+00:00",
+    "idempotent_replay": false
+  },
+  "draftSuperseded": {
+    "schema": "xmodel.r6.mapping-draft.v1",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "kind": "handoff_mapping_draft",
+    "handoff_id": "ho79dfa1eb9d162250",
+    "proposed_by": "heuristic",
+    "proposal_basis": {
+      "source": "manifest_mapping",
+      "target": "manifest_mapping"
+    },
+    "llm_error_type": null,
+    "context_source": "README",
+    "context_digest": "65a3b1ae360e4955fcbb3a32e8d578c416cb7f27d766307a8d388f6ea5a55fd6",
+    "readme_present": true,
+    "readme_sha256": "65a3b1ae360e4955fcbb3a32e8d578c416cb7f27d766307a8d388f6ea5a55fd6",
+    "doc_path": "README.md",
+    "doc_directive_tags": [],
+    "llm_notes": "",
+    "ignored_proposal_keys": [],
+    "manifest_present": true,
+    "manifest_sha256": "38d12a38859d9cec20a4f1b665f1ed1951cc9f0f4d2818cad5d0a074720ccb27",
+    "manifest_mapping_declared": {
+      "source": "zh_col",
+      "target": "my_col"
+    },
+    "manifest_diff": {
+      "state": "VERIFIED",
+      "missing": [],
+      "unexpected": [],
+      "mismatch": [],
+      "matched": [
+        "data.jsonl"
+      ],
+      "matched_count": 1,
+      "case_collision": [],
+      "manifest_sha256": "38d12a38859d9cec20a4f1b665f1ed1951cc9f0f4d2818cad5d0a074720ccb27"
+    },
+    "manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+    "selection": {
+      "files": [
+        "data.jsonl"
+      ]
+    },
+    "observed_columns": [
+      "my_col",
+      "note_col",
+      "zh_col"
+    ],
+    "mapping": {
+      "source": "zh_col",
+      "target": "my_col"
+    },
+    "samples": [
+      {
+        "path": "data.jsonl",
+        "line_number": 1,
+        "record": {
+          "my_col": "မြန်မာ0",
+          "note_col": "n0",
+          "zh_col": "中文0"
+        }
+      },
+      {
+        "path": "data.jsonl",
+        "line_number": 2,
+        "record": {
+          "my_col": "မြန်မာ1",
+          "note_col": "n1",
+          "zh_col": "中文1"
+        }
+      },
+      {
+        "path": "data.jsonl",
+        "line_number": 3,
+        "record": {
+          "my_col": "မြန်မာ2",
+          "note_col": "n2",
+          "zh_col": "中文2"
+        }
+      }
+    ],
+    "inventory": {
+      "files": [
+        {
+          "path": "data.jsonl",
+          "bytes": 204,
+          "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51",
+          "format": "jsonl",
+          "rows": 3,
+          "valid_rows": 3,
+          "bad_row_count": 0,
+          "parse_error": null,
+          "role_violation": false,
+          "field_names": [
+            "my_col",
+            "note_col",
+            "zh_col"
+          ]
+        }
+      ],
+      "observed_columns": [
+        "my_col",
+        "note_col",
+        "zh_col"
+      ],
+      "all_data_file_count": 1,
+      "all_data_files": [
+        {
+          "path": "data.jsonl",
+          "bytes": 204,
+          "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51"
+        }
+      ],
+      "selected_file_count": 1,
+      "non_data_files": [],
+      "script_files_ignored": [],
+      "total_rows": 3,
+      "valid_rows": 3,
+      "bad_row_count": 0
+    },
+    "mapping_diff": {
+      "added": [
+        "source",
+        "target"
+      ],
+      "removed": [],
+      "changed": {},
+      "unchanged": [],
+      "has_changes": true,
+      "changed_count": 2,
+      "baseline_kind": "empty"
+    },
+    "field_diff": {
+      "expected_fields": [
+        "source",
+        "target"
+      ],
+      "required_fields": [
+        "source",
+        "target"
+      ],
+      "observed_columns": [
+        "my_col",
+        "note_col",
+        "zh_col"
+      ],
+      "mapped_fields": [
+        "source",
+        "target"
+      ],
+      "unmapped_required_fields": [],
+      "observed_unmapped_columns": [
+        "note_col"
+      ],
+      "unknown_source_columns": [],
+      "per_file_missing": {},
+      "manifest_mapping_diff": {
+        "added": [],
+        "removed": [],
+        "changed": {},
+        "unchanged": [
+          "source",
+          "target"
+        ],
+        "has_changes": false,
+        "changed_count": 0
+      }
+    },
+    "state": "READY_FOR_CONFIRMATION",
+    "verification": {
+      "ok": true,
+      "programmatic": true,
+      "checks": [
+        {
+          "code": "identity_matches_handoff_and_project",
+          "ok": true,
+          "detail": "handoffId/projectId 匹配"
+        },
+        {
+          "code": "manifest_matches_disk_bytes",
+          "ok": true,
+          "detail": "manifest=VERIFIED, matched=1"
+        },
+        {
+          "code": "safe_paths_and_selected_files_exist",
+          "ok": true,
+          "detail": "路径安全"
+        },
+        {
+          "code": "fit_role_only",
+          "ok": true,
+          "detail": "仅 FIT 或无角色标签"
+        },
+        {
+          "code": "required_fields_mapped",
+          "ok": true,
+          "detail": "必填字段均已映射"
+        },
+        {
+          "code": "target_fields_in_schema",
+          "ok": true,
+          "detail": "目标字段均在 schema 内"
+        },
+        {
+          "code": "source_columns_exist",
+          "ok": true,
+          "detail": "映射源列均存在"
+        },
+        {
+          "code": "distinct_source_columns",
+          "ok": true,
+          "detail": "源列互不重复"
+        },
+        {
+          "code": "required_columns_present_per_file",
+          "ok": true,
+          "detail": "各选定文件均含必填映射列"
+        },
+        {
+          "code": "mapped_values_are_valid_strings",
+          "ok": true,
+          "detail": "checked=3, invalid_required=0, non_string=0"
+        },
+        {
+          "code": "direction_labels_consistent",
+          "ok": true,
+          "detail": "方向标签一致"
+        },
+        {
+          "code": "files_parse_cleanly",
+          "ok": true,
+          "detail": "全部文件结构可解析"
+        },
+        {
+          "code": "bad_rows_absent_or_explicitly_allowed",
+          "ok": true,
+          "detail": "bad_rows=0, allow_bad_rows=False"
+        },
+        {
+          "code": "nonempty_selected_data",
+          "ok": true,
+          "detail": "selected_files=1, valid_rows=3"
+        },
+        {
+          "code": "no_rejected_mapping_entries",
+          "ok": true,
+          "detail": "无非法映射项"
+        }
+      ],
+      "issues": [],
+      "warnings": [],
+      "security_flags": [],
+      "executed_document_instructions": false,
+      "rejected_mapping_entries": [],
+      "checked_rows": 3,
+      "bad_row_count": 0,
+      "direction_mismatch_rows": 0,
+      "trainable_candidate": true
+    },
+    "quarantine": null,
+    "repair_prompt": null,
+    "transport_mode": "FOLDER",
+    "remote_sync": {
+      "remote_synced": false,
+      "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+      "remote_sync_label": "文件夹交接 · 远程未同步",
+      "transport_mode": "FOLDER",
+      "runner_mode": "FOLDER_ONLY",
+      "real_drive_verified": false,
+      "reason": "FOLDER_HANDOFF_NO_REMOTE_TRANSFER",
+      "details": {
+        "export_remote_sync_state": "NOT_SYNCED_NO_RCLONE"
+      }
+    },
+    "remote_synced": false,
+    "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+    "remote_sync_label": "文件夹交接 · 远程未同步",
+    "return_dir_name": "ret-v2",
+    "return_dir_digest": "db54ff9956b0c1c6a795360eb67c6e93",
+    "role": "FIT",
+    "data_admission": "UNKNOWN",
+    "executed_document_instructions": false,
+    "training_authorized": false,
+    "runnable": false,
+    "download_authorized": false,
+    "mapping_revision": 2,
+    "draft_id": "md_6a86b6482d8153fd6ae5",
+    "draft_digest": "6a86b6482d8153fd6ae54151f0a631a307e8aa905feb62b66c8cb1f10b487c2b",
+    "created_at": "2026-12-26T10:48:23.883821+00:00",
+    "idempotent_replay": false
+  },
+  "draft": {
+    "schema": "xmodel.r6.mapping-draft.v1",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "kind": "handoff_mapping_draft",
+    "handoff_id": "ho79dfa1eb9d162250",
+    "proposed_by": "user",
+    "proposal_basis": {},
+    "llm_error_type": null,
+    "context_source": "README",
+    "context_digest": "65a3b1ae360e4955fcbb3a32e8d578c416cb7f27d766307a8d388f6ea5a55fd6",
+    "readme_present": true,
+    "readme_sha256": "65a3b1ae360e4955fcbb3a32e8d578c416cb7f27d766307a8d388f6ea5a55fd6",
+    "doc_path": "README.md",
+    "doc_directive_tags": [],
+    "llm_notes": "",
+    "ignored_proposal_keys": [],
+    "manifest_present": true,
+    "manifest_sha256": "38d12a38859d9cec20a4f1b665f1ed1951cc9f0f4d2818cad5d0a074720ccb27",
+    "manifest_mapping_declared": {
+      "source": "zh_col",
+      "target": "my_col"
+    },
+    "manifest_diff": {
+      "state": "VERIFIED",
+      "missing": [],
+      "unexpected": [],
+      "mismatch": [],
+      "matched": [
+        "data.jsonl"
+      ],
+      "matched_count": 1,
+      "case_collision": [],
+      "manifest_sha256": "38d12a38859d9cec20a4f1b665f1ed1951cc9f0f4d2818cad5d0a074720ccb27"
+    },
+    "manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+    "selection": {
+      "files": [
+        "data.jsonl"
+      ]
+    },
+    "observed_columns": [
+      "my_col",
+      "note_col",
+      "zh_col"
+    ],
+    "mapping": {
+      "source": "zh_col",
+      "target": "my_col"
+    },
+    "samples": [
+      {
+        "path": "data.jsonl",
+        "line_number": 1,
+        "record": {
+          "my_col": "မြန်မာ0",
+          "note_col": "n0",
+          "zh_col": "中文0"
+        }
+      },
+      {
+        "path": "data.jsonl",
+        "line_number": 2,
+        "record": {
+          "my_col": "မြန်မာ1",
+          "note_col": "n1",
+          "zh_col": "中文1"
+        }
+      },
+      {
+        "path": "data.jsonl",
+        "line_number": 3,
+        "record": {
+          "my_col": "မြန်မာ2",
+          "note_col": "n2",
+          "zh_col": "中文2"
+        }
+      }
+    ],
+    "inventory": {
+      "files": [
+        {
+          "path": "data.jsonl",
+          "bytes": 204,
+          "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51",
+          "format": "jsonl",
+          "rows": 3,
+          "valid_rows": 3,
+          "bad_row_count": 0,
+          "parse_error": null,
+          "role_violation": false,
+          "field_names": [
+            "my_col",
+            "note_col",
+            "zh_col"
+          ]
+        }
+      ],
+      "observed_columns": [
+        "my_col",
+        "note_col",
+        "zh_col"
+      ],
+      "all_data_file_count": 1,
+      "all_data_files": [
+        {
+          "path": "data.jsonl",
+          "bytes": 204,
+          "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51"
+        }
+      ],
+      "selected_file_count": 1,
+      "non_data_files": [],
+      "script_files_ignored": [],
+      "total_rows": 3,
+      "valid_rows": 3,
+      "bad_row_count": 0
+    },
+    "mapping_diff": {
+      "added": [],
+      "removed": [],
+      "changed": {},
+      "unchanged": [
+        "source",
+        "target"
+      ],
+      "has_changes": false,
+      "changed_count": 0,
+      "baseline_kind": "previous_revision"
+    },
+    "field_diff": {
+      "expected_fields": [
+        "source",
+        "target"
+      ],
+      "required_fields": [
+        "source",
+        "target"
+      ],
+      "observed_columns": [
+        "my_col",
+        "note_col",
+        "zh_col"
+      ],
+      "mapped_fields": [
+        "source",
+        "target"
+      ],
+      "unmapped_required_fields": [],
+      "observed_unmapped_columns": [
+        "note_col"
+      ],
+      "unknown_source_columns": [],
+      "per_file_missing": {},
+      "manifest_mapping_diff": {
+        "added": [],
+        "removed": [],
+        "changed": {},
+        "unchanged": [
+          "source",
+          "target"
+        ],
+        "has_changes": false,
+        "changed_count": 0
+      }
+    },
+    "state": "READY_FOR_CONFIRMATION",
+    "verification": {
+      "ok": true,
+      "programmatic": true,
+      "checks": [
+        {
+          "code": "identity_matches_handoff_and_project",
+          "ok": true,
+          "detail": "handoffId/projectId 匹配"
+        },
+        {
+          "code": "manifest_matches_disk_bytes",
+          "ok": true,
+          "detail": "manifest=VERIFIED, matched=1"
+        },
+        {
+          "code": "safe_paths_and_selected_files_exist",
+          "ok": true,
+          "detail": "路径安全"
+        },
+        {
+          "code": "fit_role_only",
+          "ok": true,
+          "detail": "仅 FIT 或无角色标签"
+        },
+        {
+          "code": "required_fields_mapped",
+          "ok": true,
+          "detail": "必填字段均已映射"
+        },
+        {
+          "code": "target_fields_in_schema",
+          "ok": true,
+          "detail": "目标字段均在 schema 内"
+        },
+        {
+          "code": "source_columns_exist",
+          "ok": true,
+          "detail": "映射源列均存在"
+        },
+        {
+          "code": "distinct_source_columns",
+          "ok": true,
+          "detail": "源列互不重复"
+        },
+        {
+          "code": "required_columns_present_per_file",
+          "ok": true,
+          "detail": "各选定文件均含必填映射列"
+        },
+        {
+          "code": "mapped_values_are_valid_strings",
+          "ok": true,
+          "detail": "checked=3, invalid_required=0, non_string=0"
+        },
+        {
+          "code": "direction_labels_consistent",
+          "ok": true,
+          "detail": "方向标签一致"
+        },
+        {
+          "code": "files_parse_cleanly",
+          "ok": true,
+          "detail": "全部文件结构可解析"
+        },
+        {
+          "code": "bad_rows_absent_or_explicitly_allowed",
+          "ok": true,
+          "detail": "bad_rows=0, allow_bad_rows=False"
+        },
+        {
+          "code": "nonempty_selected_data",
+          "ok": true,
+          "detail": "selected_files=1, valid_rows=3"
+        },
+        {
+          "code": "no_rejected_mapping_entries",
+          "ok": true,
+          "detail": "无非法映射项"
+        }
+      ],
+      "issues": [],
+      "warnings": [],
+      "security_flags": [],
+      "executed_document_instructions": false,
+      "rejected_mapping_entries": [],
+      "checked_rows": 3,
+      "bad_row_count": 0,
+      "direction_mismatch_rows": 0,
+      "trainable_candidate": true
+    },
+    "quarantine": null,
+    "repair_prompt": null,
+    "transport_mode": "FOLDER",
+    "remote_sync": {
+      "remote_synced": false,
+      "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+      "remote_sync_label": "文件夹交接 · 远程未同步",
+      "transport_mode": "FOLDER",
+      "runner_mode": "FOLDER_ONLY",
+      "real_drive_verified": false,
+      "reason": "FOLDER_HANDOFF_NO_REMOTE_TRANSFER",
+      "details": {
+        "export_remote_sync_state": "NOT_SYNCED_NO_RCLONE"
+      }
+    },
+    "remote_synced": false,
+    "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+    "remote_sync_label": "文件夹交接 · 远程未同步",
+    "return_dir_name": "ret-v2",
+    "return_dir_digest": "db54ff9956b0c1c6a795360eb67c6e93",
+    "role": "FIT",
+    "data_admission": "UNKNOWN",
+    "executed_document_instructions": false,
+    "training_authorized": false,
+    "runnable": false,
+    "download_authorized": false,
+    "mapping_revision": 3,
+    "draft_id": "md_998892741e95385626a5",
+    "draft_digest": "998892741e95385626a55c76a813de8cf32b93ce240a5a6490abd91d02313b45",
+    "created_at": "2026-12-26T10:48:23.968886+00:00",
+    "idempotent_replay": false
+  },
+  "handoffDetailReady": {
+    "schema": "xmodel.r6.handoff-record.v1",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "kind": "handoff",
+    "id": "ho79dfa1eb9d162250",
+    "handoff_id": "ho79dfa1eb9d162250",
+    "package_id": "pkg2e5c01abd6c6fd6b",
+    "status": "READY_FOR_CONFIRMATION",
+    "schema_type": "translation",
+    "direction": "zh-my",
+    "prompt_id": "pr-c57ad2b9e267684fbfb5",
+    "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+    "remote_sync": {
+      "folder_path_label": "ho79dfa1eb9d162250",
+      "real_drive_verified": false,
+      "reason": "RCLONE_NOT_CONFIGURED",
+      "remote_sync_label": "文件夹交接 · 远程未同步",
+      "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+      "remote_synced": false,
+      "runner_mode": "FOLDER_ONLY",
+      "transport_mode": "FOLDER"
+    },
+    "remote_synced": false,
+    "transport_mode": "FOLDER",
+    "latest_mapping_revision": 3,
+    "active_draft_id": "md_998892741e95385626a5",
+    "active_draft_state": "READY_FOR_CONFIRMATION",
+    "dataset_ref": null,
+    "quarantine": null,
+    "created_at": "2026-12-26T10:48:23.430271+00:00",
+    "updated_at": "2026-12-26T10:48:23.968881+00:00",
+    "export": {
+      "confirmed": true,
+      "created_at": "2026-12-26T10:48:23.430276+00:00",
+      "direction": "zh-my",
+      "export_id": "ex-b54c537d6d25f3d785d7",
+      "files": [
+        {
+          "bytes": 2695,
+          "path": "PROMPT.md",
+          "sha256": "e735a9568e9bbeb4ca7e0d29327975226731244f1ec4ac75ba3b8ed49b7b7282"
+        },
+        {
+          "bytes": 724,
+          "path": "request-manifest.json",
+          "sha256": "190f864f0b9812f923b0b57218d561c56c9c756dd7958d179d86c2165415b27f"
+        },
+        {
+          "bytes": 164,
+          "path": "schema.json",
+          "sha256": "ceb0edbbd52f7ee7e4dcb40c7cbf2b73af31e0987120d4183094e78778cf8c9f"
+        }
+      ],
+      "handoff_id": "ho79dfa1eb9d162250",
+      "idempotent_replay": false,
+      "manifest_digest": "f21569decde86583e3191915450791c7cf500568a973c983813c79a8b30622c3",
+      "name": "06E:380278c9a3ccbeae064a8e389fdcd09c",
+      "package_id": "pkg2e5c01abd6c6fd6b",
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+      "prompt_id": "pr-c57ad2b9e267684fbfb5",
+      "ref": {
+        "digest": "9c1feb22b39065ea3ed61a2fdcebaabf5c9a28eeb86e59c1212078ade0d0bbaa",
+        "id": "ho79dfa1eb9d162250",
+        "kind": "handoff",
+        "project_id": "3700f76bf1734db395a1d81682674ab3",
+        "revision": 1
+      },
+      "remote_sync": {
+        "folder_path_label": "ho79dfa1eb9d162250",
+        "real_drive_verified": false,
+        "reason": "RCLONE_NOT_CONFIGURED",
+        "remote_sync_label": "文件夹交接 · 远程未同步",
+        "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+        "remote_synced": false,
+        "runner_mode": "FOLDER_ONLY",
+        "transport_mode": "FOLDER"
+      },
+      "remote_sync_label": "文件夹交接 · 远程未同步",
+      "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+      "remote_synced": false,
+      "rendered_prompt_sha256": "76a434bdd04245e65fda38af1483c3be719c7fa70179aad5e10cd7aa59f0154c",
+      "request_manifest": {
+        "direction": "zh-my",
+        "expected_return_files": [
+          "<data files .jsonl/.csv/.parquet/.txt>",
+          "README.md",
+          "manifest.json",
+          "ready.json"
+        ],
+        "handoffId": "ho79dfa1eb9d162250",
+        "manifest_digest": "f21569decde86583e3191915450791c7cf500568a973c983813c79a8b30622c3",
+        "packageId": "pkg2e5c01abd6c6fd6b",
+        "project_id": "3700f76bf1734db395a1d81682674ab3",
+        "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+        "prompt_id": "pr-c57ad2b9e267684fbfb5",
+        "return_manifest_schema": "xmodel.r6.handoff-return-manifest.v1",
+        "schema": "xmodel.r6.handoff-export-manifest.v1",
+        "schema_type": "translation",
+        "target_schema": {
+          "direction": "zh-my",
+          "fields": [
+            "source",
+            "target"
+          ],
+          "name": "translation",
+          "optional": [],
+          "required": [
+            "source",
+            "target"
+          ]
+        }
+      },
+      "runnable": false,
+      "schema": "xmodel.r6.handoff-export.v1",
+      "status": "WAITING_RETURN",
+      "target_schema": {
+        "direction": "zh-my",
+        "fields": [
+          "source",
+          "target"
+        ],
+        "name": "translation",
+        "optional": [],
+        "required": [
+          "source",
+          "target"
+        ]
+      },
+      "training_authorized": false,
+      "transport_mode": "FOLDER"
+    },
+    "active_draft": {
+      "context_digest": "65a3b1ae360e4955fcbb3a32e8d578c416cb7f27d766307a8d388f6ea5a55fd6",
+      "context_source": "README",
+      "created_at": "2026-12-26T10:48:23.968886+00:00",
+      "data_admission": "UNKNOWN",
+      "doc_directive_tags": [],
+      "doc_path": "README.md",
+      "download_authorized": false,
+      "draft_digest": "998892741e95385626a55c76a813de8cf32b93ce240a5a6490abd91d02313b45",
+      "draft_id": "md_998892741e95385626a5",
+      "executed_document_instructions": false,
+      "field_diff": {
+        "expected_fields": [
+          "source",
+          "target"
+        ],
+        "manifest_mapping_diff": {
+          "added": [],
+          "changed": {},
+          "changed_count": 0,
+          "has_changes": false,
+          "removed": [],
+          "unchanged": [
+            "source",
+            "target"
+          ]
+        },
+        "mapped_fields": [
+          "source",
+          "target"
+        ],
+        "observed_columns": [
+          "my_col",
+          "note_col",
+          "zh_col"
+        ],
+        "observed_unmapped_columns": [
+          "note_col"
+        ],
+        "per_file_missing": {},
+        "required_fields": [
+          "source",
+          "target"
+        ],
+        "unknown_source_columns": [],
+        "unmapped_required_fields": []
+      },
+      "handoff_id": "ho79dfa1eb9d162250",
+      "idempotent_replay": false,
+      "ignored_proposal_keys": [],
+      "inventory": {
+        "all_data_file_count": 1,
+        "all_data_files": [
+          {
+            "bytes": 204,
+            "path": "data.jsonl",
+            "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51"
+          }
+        ],
+        "bad_row_count": 0,
+        "files": [
+          {
+            "bad_row_count": 0,
+            "bytes": 204,
+            "field_names": [
+              "my_col",
+              "note_col",
+              "zh_col"
+            ],
+            "format": "jsonl",
+            "parse_error": null,
+            "path": "data.jsonl",
+            "role_violation": false,
+            "rows": 3,
+            "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51",
+            "valid_rows": 3
+          }
+        ],
+        "non_data_files": [],
+        "observed_columns": [
+          "my_col",
+          "note_col",
+          "zh_col"
+        ],
+        "script_files_ignored": [],
+        "selected_file_count": 1,
+        "total_rows": 3,
+        "valid_rows": 3
+      },
+      "kind": "handoff_mapping_draft",
+      "llm_error_type": null,
+      "llm_notes": "",
+      "manifest_diff": {
+        "case_collision": [],
+        "manifest_sha256": "38d12a38859d9cec20a4f1b665f1ed1951cc9f0f4d2818cad5d0a074720ccb27",
+        "matched": [
+          "data.jsonl"
+        ],
+        "matched_count": 1,
+        "mismatch": [],
+        "missing": [],
+        "state": "VERIFIED",
+        "unexpected": []
+      },
+      "manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+      "manifest_mapping_declared": {
+        "source": "zh_col",
+        "target": "my_col"
+      },
+      "manifest_present": true,
+      "manifest_sha256": "38d12a38859d9cec20a4f1b665f1ed1951cc9f0f4d2818cad5d0a074720ccb27",
+      "mapping": {
+        "source": "zh_col",
+        "target": "my_col"
+      },
+      "mapping_diff": {
+        "added": [],
+        "baseline_kind": "previous_revision",
+        "changed": {},
+        "changed_count": 0,
+        "has_changes": false,
+        "removed": [],
+        "unchanged": [
+          "source",
+          "target"
+        ]
+      },
+      "mapping_revision": 3,
+      "observed_columns": [
+        "my_col",
+        "note_col",
+        "zh_col"
+      ],
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "proposal_basis": {},
+      "proposed_by": "user",
+      "quarantine": null,
+      "readme_present": true,
+      "readme_sha256": "65a3b1ae360e4955fcbb3a32e8d578c416cb7f27d766307a8d388f6ea5a55fd6",
+      "remote_sync": {
+        "details": {
+          "export_remote_sync_state": "NOT_SYNCED_NO_RCLONE"
+        },
+        "real_drive_verified": false,
+        "reason": "FOLDER_HANDOFF_NO_REMOTE_TRANSFER",
+        "remote_sync_label": "文件夹交接 · 远程未同步",
+        "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+        "remote_synced": false,
+        "runner_mode": "FOLDER_ONLY",
+        "transport_mode": "FOLDER"
+      },
+      "remote_sync_label": "文件夹交接 · 远程未同步",
+      "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+      "remote_synced": false,
+      "repair_prompt": null,
+      "return_dir_digest": "db54ff9956b0c1c6a795360eb67c6e93",
+      "return_dir_name": "ret-v2",
+      "role": "FIT",
+      "runnable": false,
+      "samples": [
+        {
+          "line_number": 1,
+          "path": "data.jsonl",
+          "record": {
+            "my_col": "မြန်မာ0",
+            "note_col": "n0",
+            "zh_col": "中文0"
+          }
+        },
+        {
+          "line_number": 2,
+          "path": "data.jsonl",
+          "record": {
+            "my_col": "မြန်မာ1",
+            "note_col": "n1",
+            "zh_col": "中文1"
+          }
+        },
+        {
+          "line_number": 3,
+          "path": "data.jsonl",
+          "record": {
+            "my_col": "မြန်မာ2",
+            "note_col": "n2",
+            "zh_col": "中文2"
+          }
+        }
+      ],
+      "schema": "xmodel.r6.mapping-draft.v1",
+      "selection": {
+        "files": [
+          "data.jsonl"
+        ]
+      },
+      "state": "READY_FOR_CONFIRMATION",
+      "training_authorized": false,
+      "transport_mode": "FOLDER",
+      "verification": {
+        "bad_row_count": 0,
+        "checked_rows": 3,
+        "checks": [
+          {
+            "code": "identity_matches_handoff_and_project",
+            "detail": "handoffId/projectId 匹配",
+            "ok": true
+          },
+          {
+            "code": "manifest_matches_disk_bytes",
+            "detail": "manifest=VERIFIED, matched=1",
+            "ok": true
+          },
+          {
+            "code": "safe_paths_and_selected_files_exist",
+            "detail": "路径安全",
+            "ok": true
+          },
+          {
+            "code": "fit_role_only",
+            "detail": "仅 FIT 或无角色标签",
+            "ok": true
+          },
+          {
+            "code": "required_fields_mapped",
+            "detail": "必填字段均已映射",
+            "ok": true
+          },
+          {
+            "code": "target_fields_in_schema",
+            "detail": "目标字段均在 schema 内",
+            "ok": true
+          },
+          {
+            "code": "source_columns_exist",
+            "detail": "映射源列均存在",
+            "ok": true
+          },
+          {
+            "code": "distinct_source_columns",
+            "detail": "源列互不重复",
+            "ok": true
+          },
+          {
+            "code": "required_columns_present_per_file",
+            "detail": "各选定文件均含必填映射列",
+            "ok": true
+          },
+          {
+            "code": "mapped_values_are_valid_strings",
+            "detail": "checked=3, invalid_required=0, non_string=0",
+            "ok": true
+          },
+          {
+            "code": "direction_labels_consistent",
+            "detail": "方向标签一致",
+            "ok": true
+          },
+          {
+            "code": "files_parse_cleanly",
+            "detail": "全部文件结构可解析",
+            "ok": true
+          },
+          {
+            "code": "bad_rows_absent_or_explicitly_allowed",
+            "detail": "bad_rows=0, allow_bad_rows=False",
+            "ok": true
+          },
+          {
+            "code": "nonempty_selected_data",
+            "detail": "selected_files=1, valid_rows=3",
+            "ok": true
+          },
+          {
+            "code": "no_rejected_mapping_entries",
+            "detail": "无非法映射项",
+            "ok": true
+          }
+        ],
+        "direction_mismatch_rows": 0,
+        "executed_document_instructions": false,
+        "issues": [],
+        "ok": true,
+        "programmatic": true,
+        "rejected_mapping_entries": [],
+        "security_flags": [],
+        "trainable_candidate": true,
+        "warnings": []
+      }
+    },
+    "quarantine_history": [],
+    "repair_prompt": null,
+    "training_authorized": false,
+    "runnable": false
+  },
+  "acceptResult": {
+    "schema": "xmodel.r6.handoff-acceptance.v1",
+    "acceptance_id": "ac-f8c88a39b271b71e0e3f",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "handoff_id": "ho79dfa1eb9d162250",
+    "draft_id": "md_998892741e95385626a5",
+    "mapping_revision": 3,
+    "manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+    "mapping": {
+      "source": "zh_col",
+      "target": "my_col"
+    },
+    "mapping_diff": {
+      "added": [],
+      "baseline_kind": "previous_revision",
+      "changed": {},
+      "changed_count": 0,
+      "has_changes": false,
+      "removed": [],
+      "unchanged": [
+        "source",
+        "target"
+      ]
+    },
+    "field_diff": {
+      "expected_fields": [
+        "source",
+        "target"
+      ],
+      "manifest_mapping_diff": {
+        "added": [],
+        "changed": {},
+        "changed_count": 0,
+        "has_changes": false,
+        "removed": [],
+        "unchanged": [
+          "source",
+          "target"
+        ]
+      },
+      "mapped_fields": [
+        "source",
+        "target"
+      ],
+      "observed_columns": [
+        "my_col",
+        "note_col",
+        "zh_col"
+      ],
+      "observed_unmapped_columns": [
+        "note_col"
+      ],
+      "per_file_missing": {},
+      "required_fields": [
+        "source",
+        "target"
+      ],
+      "unknown_source_columns": [],
+      "unmapped_required_fields": []
+    },
+    "manifest_file_diff": {
+      "case_collision": [],
+      "manifest_sha256": "38d12a38859d9cec20a4f1b665f1ed1951cc9f0f4d2818cad5d0a074720ccb27",
+      "matched": [
+        "data.jsonl"
+      ],
+      "matched_count": 1,
+      "mismatch": [],
+      "missing": [],
+      "state": "VERIFIED",
+      "unexpected": []
+    },
+    "content_digest": "98b289cafb83b2b36b756c645db1f8fee4622a3e394551ddff03fa859483aabd",
+    "request_key": "fixture-acc-v2",
+    "idempotent_replay": false,
+    "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+    "dataset_revision": 1,
+    "dataset_ref": {
+      "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+      "id": "ds2e5c01abd6c6fd6b2b147746",
+      "kind": "dataset",
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "revision": 1
+    },
+    "dataset": {
+      "id": "ds2e5c01abd6c6fd6b2b147746",
+      "revision": 1,
+      "name": "ret-v2",
+      "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+      "rows": 3,
+      "valid_rows": 3,
+      "bad_row_count": 0,
+      "usable": true,
+      "trainable": true,
+      "training_blockers": [],
+      "data_admission": "UNKNOWN",
+      "state": "REGISTERED",
+      "role": "FIT",
+      "files": [
+        {
+          "file_id": "f5d462628805f9c4bf26a3c1c",
+          "path": "data.jsonl",
+          "bytes": 204,
+          "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51"
+        }
+      ]
+    },
+    "role": "FIT",
+    "data_admission": "UNKNOWN",
+    "training_authorized": false,
+    "runnable": false,
+    "download_authorized": false,
+    "transport_mode": "FOLDER",
+    "remote_synced": false,
+    "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+    "remote_sync_label": "文件夹交接 · 远程未同步",
+    "remote_sync": {
+      "details": {
+        "export_remote_sync_state": "NOT_SYNCED_NO_RCLONE"
+      },
+      "real_drive_verified": false,
+      "reason": "FOLDER_HANDOFF_NO_REMOTE_TRANSFER",
+      "remote_sync_label": "文件夹交接 · 远程未同步",
+      "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+      "remote_synced": false,
+      "runner_mode": "FOLDER_ONLY",
+      "transport_mode": "FOLDER"
+    },
+    "created_at": "2026-12-26T10:48:24.202900+00:00"
+  },
+  "taskPayload": {
+    "schema": "xmodel.r6.generation-return-task-output.v1",
+    "dataset_ref": {
+      "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+      "id": "ds2e5c01abd6c6fd6b2b147746",
+      "kind": "dataset",
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "revision": 1
+    },
+    "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+    "dataset_revision": 1,
+    "acceptance_id": "ac-f8c88a39b271b71e0e3f",
+    "content_digest": "98b289cafb83b2b36b756c645db1f8fee4622a3e394551ddff03fa859483aabd",
+    "rows": 3,
+    "valid_rows": 3,
+    "bad_row_count": 0,
+    "data_admission": "UNKNOWN",
+    "role": "FIT",
+    "exchange_handoff_id": "ho79dfa1eb9d162250",
+    "return_manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+    "mapping_revision": 3,
+    "draft_digest": "998892741e95385626a55c76a813de8cf32b93ce240a5a6490abd91d02313b45",
+    "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb"
+  },
+  "dagPreviewRes": {
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "task_id": "external_generate",
+    "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+    "state": "PENDING",
+    "task_status": "WAITING_EXTERNAL",
+    "manifest_digest": "1a9ab82cef3050eea673a85b5cf17a8503990881c3d7266e2f08b59649df6de7",
+    "preview_digest": "00e7940c147b99225887ac746ee442ab6d2f74c24c9fd4559ae4e16e0b5a2a1a",
+    "replayed": false
+  },
+  "dagAcceptRes": {
+    "id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "run_id": "3841e116e3fb9dcd306cf64b2bf577fc",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "state": "COMPLETE",
+    "handoff_id": "380278c9a3ccbeae064a8e389fdcd09c",
+    "handoff_state": "ACCEPTED",
+    "duplicate": false,
+    "committed": true,
+    "replayed": false
+  },
+  "datasetDetail": {
+    "bad_row_count": 0,
+    "data_admission": "UNKNOWN",
+    "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+    "fields": [
+      {
+        "name": "my_col",
+        "present": 3,
+        "string_values": 3,
+        "types": {
+          "str": 3
+        }
+      },
+      {
+        "name": "note_col",
+        "present": 3,
+        "string_values": 3,
+        "types": {
+          "str": 3
+        }
+      },
+      {
+        "name": "zh_col",
+        "present": 3,
+        "string_values": 3,
+        "types": {
+          "str": 3
+        }
+      }
+    ],
+    "files": [
+      {
+        "bad_row_count": 0,
+        "bytes": 204,
+        "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+        "digest": "801931a0796466f977dfcd897a5df39fd096f9931afd42829100c3fbb3a99ee9",
+        "fields": [
+          {
+            "name": "my_col",
+            "present": 3,
+            "string_values": 3,
+            "types": {
+              "str": 3
+            }
+          },
+          {
+            "name": "note_col",
+            "present": 3,
+            "string_values": 3,
+            "types": {
+              "str": 3
+            }
+          },
+          {
+            "name": "zh_col",
+            "present": 3,
+            "string_values": 3,
+            "types": {
+              "str": 3
+            }
+          }
+        ],
+        "file_id": "f5d462628805f9c4bf26a3c1c",
+        "format": "jsonl",
+        "id": "f5d462628805f9c4bf26a3c1c",
+        "index_bytes": 420,
+        "index_sha256": "4a36868a525b3575ecbc9075e51d93f0495a8273105363e6d336b35f63def23f",
+        "kind": "file",
+        "name": "data.jsonl",
+        "path": "data.jsonl",
+        "preview_type": "jsonl",
+        "previewable": true,
+        "project_id": "3700f76bf1734db395a1d81682674ab3",
+        "revision": 1,
+        "role": "data",
+        "row_count": 3,
+        "rows": 3,
+        "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51",
+        "shard_index": 0,
+        "source": {
+          "kind": "local",
+          "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\r6-06e-fixture-51wz7s15\\ret-v2",
+          "path": "data.jsonl",
+          "revision": null
+        },
+        "valid_rows": 3
+      }
+    ],
+    "id": "ds2e5c01abd6c6fd6b2b147746",
+    "ref": {
+      "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+      "id": "ds2e5c01abd6c6fd6b2b147746",
+      "kind": "dataset",
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "revision": 1
+    },
+    "revision": 1,
+    "row_count": 3,
+    "training_authorized": false,
+    "valid_rows": 3,
+    "scope": "DATASET_REVISION_DETAIL",
+    "versions": [
+      {
+        "revision": 1,
+        "digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+        "created_at": "2026-12-26T10:48:24.255041+00:00",
+        "row_count": 3,
+        "trainable": true,
+        "base_revision": null
+      }
+    ],
+    "version_count": 1
+  },
+  "filePreview": {
+    "scope": "DATASET_FILE_PREVIEW",
+    "project_id": "3700f76bf1734db395a1d81682674ab3",
+    "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+    "id": "ds2e5c01abd6c6fd6b2b147746",
+    "revision": 1,
+    "dataset_digest": "2a4a3d3205f3e15827286e72061aedc8e36b8976f850576d5439fe3f106e0252",
+    "file_id": "f5d462628805f9c4bf26a3c1c",
+    "file": {
+      "bad_row_count": 0,
+      "bytes": 204,
+      "dataset_id": "ds2e5c01abd6c6fd6b2b147746",
+      "digest": "801931a0796466f977dfcd897a5df39fd096f9931afd42829100c3fbb3a99ee9",
+      "fields": [
+        {
+          "name": "my_col",
+          "present": 3,
+          "string_values": 3,
+          "types": {
+            "str": 3
+          }
+        },
+        {
+          "name": "note_col",
+          "present": 3,
+          "string_values": 3,
+          "types": {
+            "str": 3
+          }
+        },
+        {
+          "name": "zh_col",
+          "present": 3,
+          "string_values": 3,
+          "types": {
+            "str": 3
+          }
+        }
+      ],
+      "file_id": "f5d462628805f9c4bf26a3c1c",
+      "format": "jsonl",
+      "id": "f5d462628805f9c4bf26a3c1c",
+      "index_bytes": 420,
+      "index_sha256": "4a36868a525b3575ecbc9075e51d93f0495a8273105363e6d336b35f63def23f",
+      "kind": "file",
+      "name": "data.jsonl",
+      "path": "data.jsonl",
+      "preview_type": "jsonl",
+      "previewable": true,
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "revision": 1,
+      "role": "data",
+      "row_count": 3,
+      "rows": 3,
+      "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51",
+      "shard_index": 0,
+      "source": {
+        "kind": "local",
+        "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\r6-06e-fixture-51wz7s15\\ret-v2",
+        "path": "data.jsonl",
+        "revision": null
+      },
+      "valid_rows": 3
+    },
+    "format": "jsonl",
+    "preview_type": "jsonl",
+    "previewable": true,
+    "fields": [
+      {
+        "name": "my_col",
+        "present": 3,
+        "string_values": 3,
+        "types": {
+          "str": 3
+        }
+      },
+      {
+        "name": "note_col",
+        "present": 3,
+        "string_values": 3,
+        "types": {
+          "str": 3
+        }
+      },
+      {
+        "name": "zh_col",
+        "present": 3,
+        "string_values": 3,
+        "types": {
+          "str": 3
+        }
+      }
+    ],
+    "source": {
+      "kind": "local",
+      "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\r6-06e-fixture-51wz7s15\\ret-v2",
+      "revision": null
+    },
+    "file_source": {
+      "kind": "local",
+      "locator": "C:\\Users\\cc\\AppData\\Local\\Temp\\r6-06e-fixture-51wz7s15\\ret-v2",
+      "path": "data.jsonl",
+      "revision": null,
+      "sha256": "ca4f36d6a823237eaf54d12015e4b77176e8de871d8966dd50b2744290c02d51"
+    },
+    "offset": 0,
+    "limit": 5,
+    "total": 3,
+    "total_rows": 3,
+    "returned": 3,
+    "items": [
+      {
+        "error": null,
+        "index": 0,
+        "line": 1,
+        "line_number": 1,
+        "record": {
+          "my_col": "မြန်မာ0",
+          "note_col": "n0",
+          "zh_col": "中文0"
+        },
+        "valid": true
+      },
+      {
+        "error": null,
+        "index": 1,
+        "line": 2,
+        "line_number": 2,
+        "record": {
+          "my_col": "မြန်မာ1",
+          "note_col": "n1",
+          "zh_col": "中文1"
+        },
+        "valid": true
+      },
+      {
+        "error": null,
+        "index": 2,
+        "line": 3,
+        "line_number": 3,
+        "record": {
+          "my_col": "မြန်မာ2",
+          "note_col": "n2",
+          "zh_col": "中文2"
+        },
+        "valid": true
+      }
+    ],
+    "rows": [
+      {
+        "error": null,
+        "index": 0,
+        "line": 1,
+        "line_number": 1,
+        "record": {
+          "my_col": "မြန်မာ0",
+          "note_col": "n0",
+          "zh_col": "中文0"
+        },
+        "valid": true
+      },
+      {
+        "error": null,
+        "index": 1,
+        "line": 2,
+        "line_number": 2,
+        "record": {
+          "my_col": "မြန်မာ1",
+          "note_col": "n1",
+          "zh_col": "中文1"
+        },
+        "valid": true
+      },
+      {
+        "error": null,
+        "index": 2,
+        "line": 3,
+        "line_number": 3,
+        "record": {
+          "my_col": "မြန်မာ2",
+          "note_col": "n2",
+          "zh_col": "中文2"
+        },
+        "valid": true
+      }
+    ],
+    "records": [
+      {
+        "error": null,
+        "index": 0,
+        "line": 1,
+        "line_number": 1,
+        "record": {
+          "my_col": "မြန်မာ0",
+          "note_col": "n0",
+          "zh_col": "中文0"
+        },
+        "valid": true
+      },
+      {
+        "error": null,
+        "index": 1,
+        "line": 2,
+        "line_number": 2,
+        "record": {
+          "my_col": "မြန်မာ1",
+          "note_col": "n1",
+          "zh_col": "中文1"
+        },
+        "valid": true
+      },
+      {
+        "error": null,
+        "index": 2,
+        "line": 3,
+        "line_number": 3,
+        "record": {
+          "my_col": "မြန်မာ2",
+          "note_col": "n2",
+          "zh_col": "中文2"
+        },
+        "valid": true
+      }
+    ],
+    "next": null,
+    "next_offset": null,
+    "has_more": false,
+    "bad_row_count": 0,
+    "training_authorized": false,
+    "training_authorized_note": "preview only; never training admission",
+    "download_authorized": false
+  },
+  "otherTask": {
+    "dagHandoffId": "b3d8e83f1abc1ae703ce66146cd33bc7",
+    "exchangeHandoffId": "ho6fd331474e279c0a",
+    "dagHandoff": {
+      "handoff_id": "b3d8e83f1abc1ae703ce66146cd33bc7",
+      "run_id": "3faf38b95e87cb247e20bfcf06110600",
+      "task_id": "external_generate",
+      "attempt": 1,
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "state": "PENDING",
+      "channel": "gemini_exchange",
+      "manifest_digest": null,
+      "mapping_revision": null,
+      "return_digest": null,
+      "preview_digest": null,
+      "created_at": 1798282106.1791863,
+      "updated_at": 1798282106.1791863,
+      "cursor": {
+        "generation": 1,
+        "graph_digest": "e3591bd55a950e3cdb187a8cfe176f1aae0112051991bf5ba1fff7c6e700bffc",
+        "handoff_contract": {
+          "auto_accept": false,
+          "binding_contract": "xmodel.r6.generation-exchange-binding.v1",
+          "channel": "gemini_exchange",
+          "direction": "zh-my",
+          "draft_ttl_seconds": 3600,
+          "expected_role": "FIT",
+          "generation_kind": "translation",
+          "generation_plan_digest": "3838e8fc9d0d649fa29d54ff7884b1782809507f6fb0461f14e141f64f0d78fb",
+          "generation_plan_type": "plain_generation_plan",
+          "method": "external_gemini",
+          "output_contract": "DatasetRevision",
+          "preview_required": true,
+          "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+          "prompt_input": {
+            "constraints": [],
+            "direction": "zh-my",
+            "prompt_template": null,
+            "schema": {
+              "direction": "zh-my",
+              "fields": [
+                "source",
+                "target"
+              ],
+              "name": "translation",
+              "optional": [],
+              "required": [
+                "source",
+                "target"
+              ]
+            },
+            "task_description": "[method=external_gemini, kind=translation, planned_count=6] 中缅日常对话回传集成 fixture"
+          },
+          "schema_type": "translation",
+          "target_schema": {
+            "direction": "zh-my",
+            "fields": [
+              "source",
+              "target"
+            ],
+            "name": "translation",
+            "optional": [],
+            "required": [
+              "source",
+              "target"
+            ]
+          }
+        },
+        "handoff_id": "b3d8e83f1abc1ae703ce66146cd33bc7",
+        "input_refs": {},
+        "plan_digest": "326e1e4345ced0c519f7708c19e5332675f2f2ce323246badb80388a2806a41e",
+        "run_id": "3faf38b95e87cb247e20bfcf06110600",
+        "task_id": "external_generate",
+        "task_states": {
+          "external_generate": "PENDING",
+          "prepare_generation": "SUCCEEDED"
+        },
+        "upstream_receipts": {
+          "prepare_generation": "9feec6a5b2e3f7f6b8ff9c41213a02fe91b9c0584bfd5fce79d311fd6860e1c8"
+        }
+      },
+      "preview": null,
+      "return": null,
+      "task_status": "WAITING_EXTERNAL",
+      "training_authorized": false,
+      "autostart": false
+    },
+    "handoffDetail": {
+      "schema": "xmodel.r6.handoff-record.v1",
+      "project_id": "3700f76bf1734db395a1d81682674ab3",
+      "kind": "handoff",
+      "id": "ho6fd331474e279c0a",
+      "handoff_id": "ho6fd331474e279c0a",
+      "package_id": "pkg7a98f855c5ec74d5",
+      "status": "WAITING_RETURN",
+      "schema_type": "translation",
+      "direction": "zh-my",
+      "prompt_id": "pr-c57ad2b9e267684fbfb5",
+      "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+      "remote_sync": {
+        "folder_path_label": "ho6fd331474e279c0a",
+        "real_drive_verified": false,
+        "reason": "RCLONE_NOT_CONFIGURED",
+        "remote_sync_label": "文件夹交接 · 远程未同步",
+        "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+        "remote_synced": false,
+        "runner_mode": "FOLDER_ONLY",
+        "transport_mode": "FOLDER"
+      },
+      "remote_synced": false,
+      "transport_mode": "FOLDER",
+      "latest_mapping_revision": 0,
+      "active_draft_id": null,
+      "active_draft_state": null,
+      "dataset_ref": null,
+      "quarantine": null,
+      "created_at": "2026-12-26T10:48:26.485422+00:00",
+      "updated_at": "2026-12-26T10:48:26.485422+00:00",
+      "export": {
+        "confirmed": true,
+        "created_at": "2026-12-26T10:48:26.485425+00:00",
+        "direction": "zh-my",
+        "export_id": "ex-55ed8861cfca47ce6921",
+        "files": [
+          {
+            "bytes": 2695,
+            "path": "PROMPT.md",
+            "sha256": "a06a77f6cdb17f8265e462a3428181ff40370ddaad4dd2ac2b35a5bfee99dd7c"
+          },
+          {
+            "bytes": 724,
+            "path": "request-manifest.json",
+            "sha256": "c60c771110a70969112352843705db081990194d32ca785551e65f7bf1434b58"
+          },
+          {
+            "bytes": 164,
+            "path": "schema.json",
+            "sha256": "ceb0edbbd52f7ee7e4dcb40c7cbf2b73af31e0987120d4183094e78778cf8c9f"
+          }
+        ],
+        "handoff_id": "ho6fd331474e279c0a",
+        "idempotent_replay": false,
+        "manifest_digest": "a3fa9c7b433521dfdcf57fc1ee8f1c07b1addc681c345076478692b9d011656b",
+        "name": "06E:b3d8e83f1abc1ae703ce66146cd33bc7",
+        "package_id": "pkg7a98f855c5ec74d5",
+        "project_id": "3700f76bf1734db395a1d81682674ab3",
+        "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+        "prompt_id": "pr-c57ad2b9e267684fbfb5",
+        "ref": {
+          "digest": "515655a1b0c25b19c5cd26dc824c05b18805edd65ce4008ab0e2df5697789e4e",
+          "id": "ho6fd331474e279c0a",
+          "kind": "handoff",
+          "project_id": "3700f76bf1734db395a1d81682674ab3",
+          "revision": 1
+        },
+        "remote_sync": {
+          "folder_path_label": "ho6fd331474e279c0a",
+          "real_drive_verified": false,
+          "reason": "RCLONE_NOT_CONFIGURED",
+          "remote_sync_label": "文件夹交接 · 远程未同步",
+          "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+          "remote_synced": false,
+          "runner_mode": "FOLDER_ONLY",
+          "transport_mode": "FOLDER"
+        },
+        "remote_sync_label": "文件夹交接 · 远程未同步",
+        "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+        "remote_synced": false,
+        "rendered_prompt_sha256": "20cd8aac68cb5d66f09f51cad307842a6602c538a56951ea0a621c26fd2e1295",
+        "request_manifest": {
+          "direction": "zh-my",
+          "expected_return_files": [
+            "<data files .jsonl/.csv/.parquet/.txt>",
+            "README.md",
+            "manifest.json",
+            "ready.json"
+          ],
+          "handoffId": "ho6fd331474e279c0a",
+          "manifest_digest": "a3fa9c7b433521dfdcf57fc1ee8f1c07b1addc681c345076478692b9d011656b",
+          "packageId": "pkg7a98f855c5ec74d5",
+          "project_id": "3700f76bf1734db395a1d81682674ab3",
+          "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+          "prompt_id": "pr-c57ad2b9e267684fbfb5",
+          "return_manifest_schema": "xmodel.r6.handoff-return-manifest.v1",
+          "schema": "xmodel.r6.handoff-export-manifest.v1",
+          "schema_type": "translation",
+          "target_schema": {
+            "direction": "zh-my",
+            "fields": [
+              "source",
+              "target"
+            ],
+            "name": "translation",
+            "optional": [],
+            "required": [
+              "source",
+              "target"
+            ]
+          }
+        },
+        "runnable": false,
+        "schema": "xmodel.r6.handoff-export.v1",
+        "status": "WAITING_RETURN",
+        "target_schema": {
+          "direction": "zh-my",
+          "fields": [
+            "source",
+            "target"
+          ],
+          "name": "translation",
+          "optional": [],
+          "required": [
+            "source",
+            "target"
+          ]
+        },
+        "training_authorized": false,
+        "transport_mode": "FOLDER"
+      },
+      "active_draft": null,
+      "quarantine_history": [],
+      "repair_prompt": null,
+      "training_authorized": false,
+      "runnable": false
+    }
+  },
+  "otherProjectHandoff": {
+    "projectId": "58674dbe6846498e87d2dbb93b8728d5",
+    "exchangeHandoffId": "hoa1614d78ba76f96b",
+    "handoffDetail": {
+      "schema": "xmodel.r6.handoff-record.v1",
+      "project_id": "58674dbe6846498e87d2dbb93b8728d5",
+      "kind": "handoff",
+      "id": "hoa1614d78ba76f96b",
+      "handoff_id": "hoa1614d78ba76f96b",
+      "package_id": "pkg0fd9eaa2785e9683",
+      "status": "WAITING_RETURN",
+      "schema_type": "translation",
+      "direction": "zh-my",
+      "prompt_id": "pr-c57ad2b9e267684fbfb5",
+      "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+      "remote_sync": {
+        "folder_path_label": "hoa1614d78ba76f96b",
+        "real_drive_verified": false,
+        "reason": "RCLONE_NOT_CONFIGURED",
+        "remote_sync_label": "文件夹交接 · 远程未同步",
+        "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+        "remote_synced": false,
+        "runner_mode": "FOLDER_ONLY",
+        "transport_mode": "FOLDER"
+      },
+      "remote_synced": false,
+      "transport_mode": "FOLDER",
+      "latest_mapping_revision": 0,
+      "active_draft_id": null,
+      "active_draft_state": null,
+      "dataset_ref": null,
+      "quarantine": null,
+      "created_at": "2026-12-26T10:48:28.587493+00:00",
+      "updated_at": "2026-12-26T10:48:28.587493+00:00",
+      "export": {
+        "confirmed": true,
+        "created_at": "2026-12-26T10:48:28.587497+00:00",
+        "direction": "zh-my",
+        "export_id": "ex-0f3692a32b02c545db62",
+        "files": [
+          {
+            "bytes": 2695,
+            "path": "PROMPT.md",
+            "sha256": "13720a2c63979f82b80f66bfd3e72b4beffc5c089b9dcf952ae709a0a9ac22eb"
+          },
+          {
+            "bytes": 724,
+            "path": "request-manifest.json",
+            "sha256": "b5dde5ad1bf6171fca87112ef5bad5e2446a0c51d98e03d0dd9c20bc28c3c48b"
+          },
+          {
+            "bytes": 164,
+            "path": "schema.json",
+            "sha256": "ceb0edbbd52f7ee7e4dcb40c7cbf2b73af31e0987120d4183094e78778cf8c9f"
+          }
+        ],
+        "handoff_id": "hoa1614d78ba76f96b",
+        "idempotent_replay": false,
+        "manifest_digest": "c822cd47add8f620a9b9b8d88e51a13d8665721b53097ca35cd28978cead5b7c",
+        "name": "06E:a5a079ea47d9913858e51935f3d9cdb0",
+        "package_id": "pkg0fd9eaa2785e9683",
+        "project_id": "58674dbe6846498e87d2dbb93b8728d5",
+        "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+        "prompt_id": "pr-c57ad2b9e267684fbfb5",
+        "ref": {
+          "digest": "cb7e1979aaa0804e47e591eba7ca5a65310224989914b19979a2f6921db5a2c1",
+          "id": "hoa1614d78ba76f96b",
+          "kind": "handoff",
+          "project_id": "58674dbe6846498e87d2dbb93b8728d5",
+          "revision": 1
+        },
+        "remote_sync": {
+          "folder_path_label": "hoa1614d78ba76f96b",
+          "real_drive_verified": false,
+          "reason": "RCLONE_NOT_CONFIGURED",
+          "remote_sync_label": "文件夹交接 · 远程未同步",
+          "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+          "remote_synced": false,
+          "runner_mode": "FOLDER_ONLY",
+          "transport_mode": "FOLDER"
+        },
+        "remote_sync_label": "文件夹交接 · 远程未同步",
+        "remote_sync_state": "NOT_SYNCED_NO_RCLONE",
+        "remote_synced": false,
+        "rendered_prompt_sha256": "c256f527204d827cc13ca35155efccb32edb2c79e32f4a986685e48168be0901",
+        "request_manifest": {
+          "direction": "zh-my",
+          "expected_return_files": [
+            "<data files .jsonl/.csv/.parquet/.txt>",
+            "README.md",
+            "manifest.json",
+            "ready.json"
+          ],
+          "handoffId": "hoa1614d78ba76f96b",
+          "manifest_digest": "c822cd47add8f620a9b9b8d88e51a13d8665721b53097ca35cd28978cead5b7c",
+          "packageId": "pkg0fd9eaa2785e9683",
+          "project_id": "58674dbe6846498e87d2dbb93b8728d5",
+          "prompt_digest": "c57ad2b9e267684fbfb52840e7b042a9a50e80b22d3885bd624c5366ab0ae8c5",
+          "prompt_id": "pr-c57ad2b9e267684fbfb5",
+          "return_manifest_schema": "xmodel.r6.handoff-return-manifest.v1",
+          "schema": "xmodel.r6.handoff-export-manifest.v1",
+          "schema_type": "translation",
+          "target_schema": {
+            "direction": "zh-my",
+            "fields": [
+              "source",
+              "target"
+            ],
+            "name": "translation",
+            "optional": [],
+            "required": [
+              "source",
+              "target"
+            ]
+          }
+        },
+        "runnable": false,
+        "schema": "xmodel.r6.handoff-export.v1",
+        "status": "WAITING_RETURN",
+        "target_schema": {
+          "direction": "zh-my",
+          "fields": [
+            "source",
+            "target"
+          ],
+          "name": "translation",
+          "optional": [],
+          "required": [
+            "source",
+            "target"
+          ]
+        },
+        "training_authorized": false,
+        "transport_mode": "FOLDER"
+      },
+      "active_draft": null,
+      "quarantine_history": [],
+      "repair_prompt": null,
+      "training_authorized": false,
+      "runnable": false
+    }
+  }
+}

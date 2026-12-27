@@ -62,6 +62,32 @@ class ArtifactReloadProbeTests(unittest.TestCase):
                               parent_id=b["asset_id"], recipe_digest="a" * 64)
         return b, a
 
+    def test_r6_reload_probe_child_env_is_allow_listed_and_secret_free(self):
+        # Base review P3: the probe child used to inherit the whole parent environment,
+        # so tokens and session metadata of other tools reached an unrelated subprocess.
+        from unittest.mock import patch
+        from xmodel_ext.models.registry.artifacts import _reload_probe_child_env
+        seeded={"GITHUB_TOKEN":"t","RCLONE_CONFIG_PASS":"p","MY_API_KEY":"k","HF_TOKEN":"h",
+                "db_password":"w","SSH_AUTH_SOCK":"s","BROWSER_COOKIE":"c","ZCODE_SESSION_ID":"z",
+                "PLAIN_VAR":"v","PATH":"C:/bin","SYSTEMROOT":"C:/Windows","CUDA_VISIBLE_DEVICES":"",
+                "LANG":"C.UTF-8"}
+        with patch.dict(os.environ, seeded, clear=False):
+            env=_reload_probe_child_env("pkg-root")
+        for name in ("GITHUB_TOKEN","RCLONE_CONFIG_PASS","MY_API_KEY","HF_TOKEN","db_password",
+                     "SSH_AUTH_SOCK","BROWSER_COOKIE","ZCODE_SESSION_ID","PLAIN_VAR"):
+            self.assertNotIn(name, env, name)
+        self.assertNotIn("HF_TOKEN", env, "secret-like names are dropped inside allowed prefixes")
+        self.assertEqual(env["PATH"], "C:/bin")
+        self.assertEqual(env["SYSTEMROOT"], "C:/Windows")
+        self.assertEqual(env["CUDA_VISIBLE_DEVICES"], "")
+        self.assertEqual(env["LANG"], "C.UTF-8")
+        self.assertEqual(env["PYTHONPATH"], "pkg-root")
+        self.assertEqual((env["PYTHONUTF8"], env["HF_HUB_OFFLINE"], env["TRANSFORMERS_OFFLINE"]), ("1", "1", "1"))
+        # The real new-process probe still succeeds with the filtered environment.
+        b, a = self._register_pair("p1-env")
+        out = self.reg.reload_probe_checked_mode("p1-env", a["asset_id"], "fit_src", mode="new_process")
+        self.assertEqual(out["exit_code"], 0)
+
     def test_in_process_and_new_process_reload_probe_identity_and_scope(self):
         b, a = self._register_pair("p1")
         before = ArtifactRegistry(self.db, self.asset_root).verify("p1", a["asset_id"])["artifact_digest"]

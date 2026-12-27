@@ -1,0 +1,368 @@
+{
+  "metrics": {
+    "scrollWidth": 403,
+    "innerWidth": 390
+  },
+  "offenders": [
+    {
+      "tag": "TABLE",
+      "cls": "",
+      "testid": null,
+      "text": "attempt状态资源/租约代开始结束错误 / 回执摘要attempt状态资源/租约代开始结束错误 / 回执摘要2SUCCEEDEDcpu / lease_ge",
+      "left": 33,
+      "right": 853,
+      "width": 820
+    },
+    {
+      "tag": "THEAD",
+      "cls": "ant-table-thead",
+      "testid": null,
+      "text": "attempt状态资源/租约代开始结束错误 / 回执摘要",
+      "left": 33,
+      "right": 853,
+      "width": 820
+    },
+    {
+      "tag": "TR",
+      "cls": "",
+      "testid": null,
+      "text": "attempt状态资源/租约代开始结束错误 / 回执摘要",
+      "left": 33,
+      "right": 853,
+      "width": 820
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "开始",
+      "left": 369,
+      "right": 499,
+      "width": 130
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "结束",
+      "left": 499,
+      "right": 630,
+      "width": 130
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "错误 / 回执摘要",
+      "left": 630,
+      "right": 853,
+      "width": 223
+    },
+    {
+      "tag": "TBODY",
+      "cls": "ant-table-tbody",
+      "testid": null,
+      "text": "attempt状态资源/租约代开始结束错误 / 回执摘要2SUCCEEDEDcpu / lease_gen=1 / worker_gen=22026-12-27",
+      "left": 33,
+      "right": 853,
+      "width": 820
+    },
+    {
+      "tag": "TR",
+      "cls": "ant-table-measure-row",
+      "testid": null,
+      "text": "attempt状态资源/租约代开始结束错误 / 回执摘要",
+      "left": 33,
+      "right": 853,
+      "width": 820
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-measure-cell",
+      "testid": null,
+      "text": "开始",
+      "left": 369,
+      "right": 499,
+      "width": 130
+    },
+    {
+      "tag": "DIV",
+      "cls": "ant-table-measure-cell-content",
+      "testid": null,
+      "text": "开始",
+      "left": 377,
+      "right": 491,
+      "width": 114
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-measure-cell",
+      "testid": null,
+      "text": "结束",
+      "left": 499,
+      "right": 630,
+      "width": 130
+    },
+    {
+      "tag": "DIV",
+      "cls": "ant-table-measure-cell-content",
+      "testid": null,
+      "text": "结束",
+      "left": 507,
+      "right": 622,
+      "width": 114
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-measure-cell",
+      "testid": null,
+      "text": "错误 / 回执摘要",
+      "left": 630,
+      "right": 853,
+      "width": 223
+    },
+    {
+      "tag": "DIV",
+      "cls": "ant-table-measure-cell-content",
+      "testid": null,
+      "text": "错误 / 回执摘要",
+      "left": 638,
+      "right": 845,
+      "width": 207
+    },
+    {
+      "tag": "TR",
+      "cls": "ant-table-row ant-table-row-level-0",
+      "testid": null,
+      "text": "2SUCCEEDEDcpu / lease_gen=1 / worker_gen=22026-12-27 02:47:00 UTC2026-12-27 02:4",
+      "left": 33,
+      "right": 853,
+      "width": 820
+    },
+    {
+      "tag": "TD",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "2026-12-27 02:47:00 UTC",
+      "left": 369,
+      "right": 499,
+      "width": 130
+    },
+    {
+      "tag": "TD",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "2026-12-27 02:47:00 UTC",
+      "left": 499,
+      "right": 630,
+      "width": 130
+    },
+    {
+      "tag": "TD",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "fb12886d0489caa4d6",
+      "left": 630,
+      "right": 853,
+      "width": 223
+    },
+    {
+      "tag": "SPAN",
+      "cls": "",
+      "testid": null,
+      "text": "fb12886d0489caa4d6",
+      "left": 638,
+      "right": 776,
+      "width": 139
+    },
+    {
+      "tag": "CODE",
+      "cls": "",
+      "testid": null,
+      "text": "fb12886d0489caa4d6",
+      "left": 638,
+      "right": 776,
+      "width": 139
+    },
+    {
+      "tag": "TR",
+      "cls": "ant-table-row ant-table-row-level-0",
+      "testid": null,
+      "text": "1FAILEDcpu / lease_gen=1 / worker_gen=12026-12-27 02:46:52 UTC2026-12-27 02:46:5",
+      "left": 33,
+      "right": 853,
+      "width": 820
+    },
+    {
+      "tag": "TD",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "2026-12-27 02:46:52 UTC",
+      "left": 369,
+      "right": 499,
+      "width": 130
+    },
+    {
+      "tag": "TD",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "2026-12-27 02:46:53 UTC",
+      "left": 499,
+      "right": 630,
+      "width": 130
+    },
+    {
+      "tag": "TD",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "DagTaskFailedwait_marker_timeout:browser-fix.flag · —",
+      "left": 630,
+      "right": 853,
+      "width": 223
+    },
+    {
+      "tag": "SPAN",
+      "cls": "",
+      "testid": null,
+      "text": "DagTaskFailedwait_marker_timeout:browser-fix.flag · —",
+      "left": 638,
+      "right": 840,
+      "width": 202
+    },
+    {
+      "tag": "SPAN",
+      "cls": "ant-tag ant-tag-red css-11lf8kc",
+      "testid": null,
+      "text": "DagTaskFailed",
+      "left": 638,
+      "right": 735,
+      "width": 97
+    },
+    {
+      "tag": "CODE",
+      "cls": "",
+      "testid": null,
+      "text": "—",
+      "left": 694,
+      "right": 701,
+      "width": 8
+    },
+    {
+      "tag": "TABLE",
+      "cls": "",
+      "testid": null,
+      "text": "绑定类别按类型必填状态说明/原因码绑定类别按类型必填状态说明/原因码目标objective可选/豁免未绑定（可选/豁免）—模板template必填已绑定/就绪已",
+      "left": 33,
+      "right": 593,
+      "width": 560
+    },
+    {
+      "tag": "THEAD",
+      "cls": "ant-table-thead",
+      "testid": null,
+      "text": "绑定类别按类型必填状态说明/原因码",
+      "left": 33,
+      "right": 593,
+      "width": 560
+    },
+    {
+      "tag": "TR",
+      "cls": "",
+      "testid": null,
+      "text": "绑定类别按类型必填状态说明/原因码",
+      "left": 33,
+      "right": 593,
+      "width": 560
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "状态",
+      "left": 322,
+      "right": 475,
+      "width": 153
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "说明/原因码",
+      "left": 475,
+      "right": 593,
+      "width": 118
+    },
+    {
+      "tag": "TBODY",
+      "cls": "ant-table-tbody",
+      "testid": null,
+      "text": "绑定类别按类型必填状态说明/原因码目标objective可选/豁免未绑定（可选/豁免）—模板template必填已绑定/就绪已固定引用/摘要模型model可选/",
+      "left": 33,
+      "right": 593,
+      "width": 560
+    },
+    {
+      "tag": "TR",
+      "cls": "ant-table-measure-row",
+      "testid": null,
+      "text": "绑定类别按类型必填状态说明/原因码",
+      "left": 33,
+      "right": 593,
+      "width": 560
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-measure-cell",
+      "testid": null,
+      "text": "状态",
+      "left": 322,
+      "right": 475,
+      "width": 153
+    },
+    {
+      "tag": "DIV",
+      "cls": "ant-table-measure-cell-content",
+      "testid": null,
+      "text": "状态",
+      "left": 330,
+      "right": 467,
+      "width": 137
+    },
+    {
+      "tag": "TH",
+      "cls": "ant-table-measure-cell",
+      "testid": null,
+      "text": "说明/原因码",
+      "left": 475,
+      "right": 593,
+      "width": 118
+    },
+    {
+      "tag": "DIV",
+      "cls": "ant-table-measure-cell-content",
+      "testid": null,
+      "text": "说明/原因码",
+      "left": 483,
+      "right": 585,
+      "width": 102
+    },
+    {
+      "tag": "TR",
+      "cls": "ant-table-row ant-table-row-level-0",
+      "testid": null,
+      "text": "目标objective可选/豁免未绑定（可选/豁免）—",
+      "left": 33,
+      "right": 593,
+      "width": 560
+    },
+    {
+      "tag": "TD",
+      "cls": "ant-table-cell",
+      "testid": null,
+      "text": "未绑定（可选/豁免）",
+      "left": 322,
+      "right": 475,
+      "width": 153
+    }
+  ]
+}

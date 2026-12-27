@@ -1,0 +1,60 @@
+{
+  "schema": "xmodel.r6.generation-browser.v1",
+  "state": "PASS",
+  "checks": [
+    {
+      "name": "honest-default-teacher",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "template-and-dag-persisted",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "template-validation",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "hold-not-generated",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "hold-reason",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "mobile-width",
+      "state": "PASS",
+      "detail": {
+        "width": 390
+      }
+    },
+    {
+      "name": "no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-request-failures",
+      "state": "PASS",
+      "detail": []
+    }
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "request_failures": [],
+  "real_teacher_generation": "NOT_RUN_LOCAL_TEACHER_NOT_CONFIGURED",
+  "gpu": "NOT_RUN",
+  "drive": "NOT_RUN",
+  "model_quality": "NOT_RUN"
+}

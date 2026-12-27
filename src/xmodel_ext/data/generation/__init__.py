@@ -135,3 +135,18 @@ def teacher_responses(prompts: DataView, teacher: ModelRef, qualification: Teach
     receipt=GeneratedDataset(prompts.manifest.namespace,prompts.manifest.manifest_digest,
                              model_subject_digest(teacher),record_identity(qualification),digest(raw))
     return receipt,raw
+
+
+_STUDIO_EXPORTS = frozenset({
+    "GenerationTemplate", "GenerationStudio", "OfflineTeacherAdapter",
+    "build_generation_template", "generation_template_from_draft",
+    "deepseek_teacher_config", "offline_teacher_config", "teacher_spec_for",
+})
+
+
+def __getattr__(name):
+    # Lazy re-export avoids a circular import (teacher -> data.generation.GenerationRequest).
+    if name in _STUDIO_EXPORTS:
+        from . import studio
+        return getattr(studio, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

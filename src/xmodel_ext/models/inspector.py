@@ -2,7 +2,7 @@
 from collections import defaultdict
 from math import prod
 from pathlib import Path
-import hashlib,re,struct
+import hashlib,os,re,struct
 from ..contracts import require,read_json,digest,loads
 from .registry import register_local,MAX_HEADER
 
@@ -137,6 +137,15 @@ UNSAFE_MODEL_SUFFIXES=(".py",".bin",".pt",".pth",".pkl",".so")
 
 def _sha256_file(path):
     h=hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda:stream.read(1024*1024),b""):h.update(block)
+    return h.hexdigest()
+
+
+def _git_blob_sha1(path):
+    # Git blob object id of the file content: sha1(b"blob <size>\0" + bytes).
+    size=path.stat().st_size
+    h=hashlib.sha1(b"blob "+str(size).encode("ascii")+b"\0")
     with path.open("rb") as stream:
         for block in iter(lambda:stream.read(1024*1024),b""):h.update(block)
     return h.hexdigest()
@@ -546,3 +555,424 @@ def inspect_tokenizer_contract(path,*,max_length=128,renderer="plain-supervision
 
 def tokenizer_apply(tok,messages,add_generation_prompt):
     return tok.apply_chat_template(messages,tokenize=False,add_generation_prompt=add_generation_prompt)
+
+
+# ---------------------------------------------------------------------------
+# R6 02A model import file/staging inspection.
+# Metadata and file-byte digests only; never downloads or loads weights into a
+# runtime. Missing weights, missing shards, broken links and interrupted or
+# truncated transfers fail closed (usable=False).
+# ---------------------------------------------------------------------------
+
+IMPORT_INSPECT_VERSION="model-import-inspect-v1"
+MAX_IMPORT_FILES=8192
+IMPORT_WEIGHT_EXTS=(".safetensors",".gguf",".bin")
+SHARD_NAME_RE=re.compile(r"^(?P<prefix>.+)-(?P<idx>\d+)-of-(?P<total>\d+)\.(?P<ext>safetensors|gguf|bin)$")
+_SKIP_DIRS=frozenset({".git",".cache",".no_exist","__pycache__"})
+
+
+def _import_file_role(rel):
+    base=rel.rsplit("/",1)[-1];low=base.lower()
+    if low.endswith(".index.json"):return "index"
+    if low.endswith(IMPORT_WEIGHT_EXTS):return "weights"
+    if low in ("config.json","generation_config.json","adapter_config.json","preprocessor_config.json",
+               "processor_config.json","video_preprocessor_config.json","quantization.json") or low.endswith("_config.json"):
+        return "config"
+    if low.startswith("tokenizer") or low in (set(TOKENIZER_FILE_NAMES)|{"vocab.txt","tokenizer.model","spiece.model",
+                                                                        "sentencepiece.bpe.model","merges.txt"}):
+        return "tokenizer"
+    if low.startswith("license") or low.startswith("copying"):return "license"
+    if low.startswith("readme"):return "docs"
+    if low.endswith(".py"):return "code"
+    return "other"
+
+
+def _safe_rel_posix(name):
+    require(isinstance(name,str) and bool(name) and "\\" not in name and not name.startswith("/"),
+            "unsafe relative file path")
+    parts=name.split("/")
+    require(all(p not in ("",".","..") for p in parts),"unsafe relative file path")
+    return name
+
+
+def _is_sharded_weight(name):
+    return SHARD_NAME_RE.fullmatch(name.rsplit("/",1)[-1]) is not None
+
+
+def _normalize_license(value):
+    if isinstance(value,str):
+        v=value.strip().strip("\"'").strip()
+        return v or None
+    if isinstance(value,list):
+        items=sorted({x.strip() for x in value if isinstance(x,str) and x.strip()})
+        if not items:return None
+        return items[0] if len(items)==1 else " OR ".join(items)
+    return None
+
+
+def _readme_license(root,all_files):
+    for f in all_files:
+        if "/" not in f["path"] and f["path"].lower()=="readme.md" and f["bytes"]<=1024*1024:
+            try:
+                text=(root/f["path"]).read_text(encoding="utf-8",errors="replace")[:65536]
+            except OSError:
+                return None
+            lines=text.splitlines()
+            if not lines or lines[0].strip()!="---":return None
+            in_list=False;vals=[]
+            for line in lines[1:]:
+                s=line.strip()
+                if s=="---":break
+                if in_list and s.startswith("-"):
+                    vals.append(s[1:].strip())
+                    continue
+                in_list=False
+                if s.lower().startswith("license:"):
+                    rest=s.split(":",1)[1].strip()
+                    if rest:
+                        vals.append(rest)
+                    else:
+                        in_list=True
+            return _normalize_license(vals)
+    return None
+
+
+def _license_from_files(root,all_files):
+    for f in all_files:
+        if f["role"]=="license" and "/" not in f["path"] and f["bytes"]<=4*1024*1024:
+            try:
+                head=(root/f["path"]).read_text(encoding="utf-8",errors="replace")[:8192]
+            except OSError:
+                continue
+            low=head.lower()
+            if "apache license" in low and ("version 2.0" in low or "version 2," in low):return "apache-2.0"
+            if "mit license" in low or "permission is hereby granted, free of charge" in low:return "mit"
+            if "gnu general public license" in low:return "gpl"
+            if "bsd 3-clause" in low or "neither the name" in low and "redistribution and use" in low:return "bsd-3-clause"
+    return None
+
+
+def _check_safetensors_import_file(path):
+    """Header and byte-range bounds check. Catches truncated shard payloads."""
+    size=path.stat().st_size
+    with path.open("rb") as stream:
+        raw=stream.read(8)
+        require(len(raw)==8,"short safetensors header length")
+        n=struct.unpack("<Q",raw)[0]
+        require(n>0 and n<=MAX_HEADER and n<=size-8,"truncated or invalid safetensors header length")
+        body=stream.read(n)
+        require(len(body)==n,"truncated safetensors header")
+    header=loads(body.decode("utf-8"))
+    require(type(header) is dict,"safetensors header must be object")
+    tensors={k:v for k,v in header.items() if k!="__metadata__"}
+    payload=size-8-n
+    count=0;elements=0;dtypes=set();max_end=0
+    for name,v in tensors.items():
+        require(isinstance(name,str) and type(v) is dict,"invalid tensor entry")
+        shape=v.get("shape");dt=v.get("dtype");off=v.get("data_offsets")
+        require(type(shape) is list and len(shape)<=32 and all(type(x) is int and 0<=x<=2**40 for x in shape),
+                "invalid tensor shape")
+        require(isinstance(dt,str) and type(off) is list and len(off)==2
+                and all(type(x) is int for x in off) and 0<=off[0]<=off[1]<=payload,"tensor offsets exceed payload")
+        width=DTYPE_BYTES.get(dt)
+        if width is not None:
+            require(off[1]-off[0]==prod(shape)*width,"tensor byte range mismatch")
+        max_end=max(max_end,off[1]);count+=1;elements+=prod(shape);dtypes.add(dt)
+    require(max_end<=payload,"truncated tensor payload")
+    return {"tensor_count":count,"stored_elements":elements,"dtypes":sorted(dtypes),"header_bytes":n}
+
+
+def _check_gguf_import_file(path):
+    size=path.stat().st_size
+    with path.open("rb") as stream:
+        raw=stream.read(24)
+    require(size>=24 and len(raw)==24,"truncated GGUF header")
+    magic,version,tensors,kv=struct.unpack("<4sIQQ",raw)
+    require(magic==b"GGUF" and version in (2,3),"unsupported or corrupt GGUF header")
+    require(tensors<=10_000_000 and kv<=1_000_000,"invalid GGUF counts")
+    return {"tensor_count":int(tensors),"stored_elements":None,"dtypes":[],"header_bytes":24}
+
+
+def inspect_model_import(path,*,allowed_root=None,license_name=None,license_source=None,
+                         selection=None,expected_remote_files=None,artifact_kind=None,
+                         remote_subdir=None,extra_link_roots=()):
+    """Inspect local/staged/cached model files for SourceSpec -> Preview.
+
+    Returns deterministic logical file references (path, bytes, sha256, role),
+    shard completeness, locked license, structural header summary and usability.
+    No timestamps or absolute root paths enter manifest_digest.
+    ``remote_subdir`` re-bases ``expected_remote_files`` (repository-relative) onto the
+    scanned sub-directory so a narrowed source is verified against the same manifest.
+    ``extra_link_roots`` are additional directories (e.g. the Hub cache's shared
+    ``blobs/`` store) that cache symlinks may legitimately point into.
+    """
+    root=Path(path).expanduser().resolve(strict=True)
+    require(root.is_dir(),"import source must be an existing directory")
+    bound=Path(allowed_root).expanduser().resolve(strict=True) if allowed_root is not None else root
+    require(root.is_relative_to(bound),"directory outside allowed root")
+    link_roots=(bound,)+tuple(Path(r).expanduser().resolve() for r in extra_link_roots if r is not None)
+    def _link_ok(target):
+        return any(target.is_relative_to(r) for r in link_roots)
+
+    normalized_selection={}
+    if selection is not None:
+        require(type(selection) is dict and set(selection)<={"files"},"unsupported selection fields")
+        if "files" in selection:
+            raw_files=selection["files"]
+            require(type(raw_files) is list and all(isinstance(x,str) for x in raw_files),
+                    "selection.files must be a list of strings")
+            normalized_selection["files"]=sorted({_safe_rel_posix(x) for x in raw_files})
+    else:
+        normalized_selection={}
+
+    all_files=[];missing_files=[];unsafe_paths=[]
+    errors=set();warnings=set();incomplete_files=[]
+    count_seen=0
+    for dirpath,dirs,files in os.walk(str(root),topdown=True,followlinks=False):
+        # Prune hidden metadata/staging dirs and symlinked directories; never recurse loops.
+        kept=[]
+        for d in sorted(dirs):
+            full=os.path.join(dirpath,d)
+            if d in _SKIP_DIRS or d.startswith(".staging-") or d.startswith("."):
+                continue
+            if Path(full).is_symlink():
+                warnings.add("SYMLINK_DIRECTORY_IGNORED")
+                continue
+            kept.append(d)
+        dirs[:]=kept
+        for name in sorted(files):
+            count_seen+=1
+            require(count_seen<=MAX_IMPORT_FILES,"model import file count limit exceeded")
+            p=Path(dirpath)/name
+            rel=p.relative_to(root).as_posix()
+            low=name.lower()
+            if low.endswith((".incomplete",".partial")):
+                incomplete_files.append(rel)
+            if p.is_symlink():
+                try:
+                    target=p.resolve(strict=True)
+                except OSError:
+                    missing_files.append(rel)
+                    errors.update(("BROKEN_SYMLINK","INCOMPLETE_TRANSFER"))
+                    continue
+                if not _link_ok(target) or not target.is_file():
+                    unsafe_paths.append(rel)
+                    errors.add("ASSET_ESCAPES_ROOT")
+                    continue
+            else:
+                try:
+                    target=p.resolve(strict=True)
+                except OSError:
+                    missing_files.append(rel)
+                    errors.add("FILE_UNREADABLE")
+                    continue
+                if not _link_ok(target) or not target.is_file():
+                    unsafe_paths.append(rel)
+                    errors.add("ASSET_ESCAPES_ROOT")
+                    continue
+            try:
+                size=target.stat().st_size
+                sha=_sha256_file(target)
+            except OSError:
+                errors.add("FILE_UNREADABLE")
+                continue
+            all_files.append({"path":rel,"bytes":size,"sha256":sha,"role":_import_file_role(rel)})
+    all_files.sort(key=lambda x:x["path"])
+
+    # Shard index inspection across full directory so partial selection cannot hide shards.
+    required_shards=set();index_status="NOT_PRESENT";index_files=[f for f in all_files if f["role"]=="index"]
+    for idx_file in index_files:
+        idx_path=root/idx_file["path"]
+        try:
+            require(idx_file["bytes"]<=MAX_HEADER,"shard index too large")
+            m=read_json(idx_path,limit=MAX_HEADER)
+            mapping=m.get("weight_map") if type(m) is dict else None
+            require(type(mapping) is dict and bool(mapping),"invalid weight_map in shard index")
+            names=set()
+            for shard_name in mapping.values():
+                _safe_rel_posix(shard_name)
+                names.add(shard_name)
+            required_shards|=names
+        except (ValueError,TypeError,OSError,UnicodeError,KeyError) as exc:
+            errors.add("INVALID_SHARD_INDEX")
+            index_status="INVALID"
+    if index_files and index_status!="INVALID":
+        index_status="NAMES_PRESENT"
+
+    present_all_nonzero={f["path"] for f in all_files if f["role"]=="weights" and f["bytes"]>0}
+    pattern_expected=set();pattern_totals={}
+    for f in all_files:
+        if f["role"]!="weights":continue
+        m=SHARD_NAME_RE.fullmatch(f["path"])
+        if m:
+            key=(m.group("prefix"),m.group("ext"))
+            total=int(m.group("total"))
+            width=len(m.group("idx"))
+            if key in pattern_totals and pattern_totals[key][0]!=total:
+                errors.add("SHARD_TOTAL_MISMATCH")
+            else:
+                pattern_totals[key]=(total,width)
+    for (prefix,ext),(total,width) in sorted(pattern_totals.items()):
+        for i in range(1,total+1):
+            pattern_expected.add(f"{prefix}-{i:0{width}d}-of-{total:0{width}d}.{ext}")
+    # Only apply filename pattern expectation to groups that are incomplete or sharded naming.
+    # (Any -XXXXX-of-YYYYY file explicitly declares a multi-shard set of total length.)
+    required_shards|=pattern_expected
+
+    # Remote metadata cross-check (expected bytes, LFS sha256 digests and git blob ids).
+    if expected_remote_files is not None:
+        prefix = (remote_subdir.strip("/") + "/") if isinstance(remote_subdir, str) and remote_subdir.strip("/") else ""
+        local_by_path={f["path"]:f for f in all_files}
+        for rf in expected_remote_files:
+            rpath=_safe_rel_posix(rf["path"])
+            if prefix:
+                if not rpath.startswith(prefix):
+                    continue
+                rpath=rpath[len(prefix):]
+            lf=local_by_path.get(rpath)
+            if lf is None:
+                if _is_sharded_weight(rpath):
+                    required_shards.add(rpath)
+                continue
+            rbytes=rf.get("bytes")
+            if type(rbytes) is int and rbytes>=0 and lf["bytes"]!=rbytes:
+                errors.add("REMOTE_SIZE_MISMATCH")
+            rsha=rf.get("sha256")
+            has_sha=isinstance(rsha,str) and len(rsha)==64
+            if has_sha and lf["sha256"]!=rsha:
+                errors.add("REMOTE_DIGEST_MISMATCH")
+            rblob=rf.get("blob_sha1")
+            if not has_sha and isinstance(rblob,str) and len(rblob)==40:
+                # Non-LFS files have no sha256 upstream; their git blob id is what proves a
+                # small file (config, tokenizer, merges) arrived intact.
+                try:
+                    if _git_blob_sha1(root / rpath)!=rblob.lower():
+                        errors.add("REMOTE_DIGEST_MISMATCH")
+                except OSError:
+                    errors.add("FILE_UNREADABLE")
+
+    # Apply explicit selection of logical files.
+    selected_missing=[]
+    if "files" in normalized_selection:
+        wanted=set(normalized_selection["files"])
+        present_paths={f["path"] for f in all_files}
+        selected_missing=sorted(wanted-present_paths)
+        files=[f for f in all_files if f["path"] in wanted]
+    else:
+        files=list(all_files)
+    if selected_missing:
+        errors.add("SELECTED_FILE_MISSING")
+
+    weight_entries=[f for f in files if f["role"]=="weights"]
+    weight_names=[f["path"] for f in weight_entries]
+    present_selected_nonzero={f["path"] for f in weight_entries if f["bytes"]>0}
+    for f in weight_entries:
+        if f["bytes"]==0:errors.add("ZERO_BYTE_WEIGHT")
+    missing_shards=set(req for req in required_shards if req not in present_selected_nonzero)
+    for rel in missing_files:
+        if _import_file_role(rel)=="weights":missing_shards.add(rel)
+    # If selection excluded an index-referenced shard or pattern shard, missing_shards catches it.
+    missing_shards=sorted(missing_shards)
+    missing_files=sorted(set(missing_files)|set(selected_missing))
+    incomplete_files=sorted(set(incomplete_files))
+
+    if not weight_entries:errors.add("NO_WEIGHTS")
+    if missing_shards:errors.add("MISSING_SHARDS")
+    if missing_files or unsafe_paths:errors.add("MISSING_OR_UNSAFE_FILES")
+    if incomplete_files:
+        errors.add("INCOMPLETE_TRANSFER")
+
+    # Header/truncation verification on selected weight files.
+    total_tensors=0;total_elements=0;all_dtypes=set();header_ok=True
+    formats=sorted({f["path"].rsplit(".",1)[-1].lower() for f in weight_entries})
+    for f in weight_entries:
+        p=root/f["path"]
+        ext=f["path"].rsplit(".",1)[-1].lower()
+        try:
+            if ext=="safetensors":
+                h=_check_safetensors_import_file(p)
+                total_tensors+=h["tensor_count"];total_elements+=h["stored_elements"]
+                all_dtypes.update(h["dtypes"])
+            elif ext=="gguf":
+                h=_check_gguf_import_file(p)
+                total_tensors+=h["tensor_count"]
+            else:
+                warnings.add("PICKLE_WEIGHT_FORMAT")
+        except (OSError,ValueError,TypeError,KeyError,struct.error,UnicodeError):
+            header_ok=False
+            errors.add("TRUNCATED_OR_CORRUPT_WEIGHT")
+
+    config={};config_digest=None;has_config=False
+    root_cfg=[f for f in files if f["path"]=="config.json"]
+    if not root_cfg:root_cfg=[f for f in all_files if f["path"]=="config.json"]
+    if root_cfg:
+        try:
+            cfg=read_json(root / root_cfg[0]["path"],limit=MAX_HEADER)
+            require(isinstance(cfg,dict),"config.json must be an object")
+            config=cfg;has_config=True;config_digest=digest(config)
+        except (ValueError,TypeError,OSError,UnicodeError):
+            errors.add("CONFIG_INVALID_JSON")
+    else:
+        if not any(x.endswith(".gguf") for x in weight_names):warnings.add("CONFIG_MISSING")
+
+    if config.get("auto_map"):
+        warnings.add("REMOTE_CODE_DECLARED")
+        errors.add("REMOTE_CODE_DECLARED")
+    if any(f["path"].endswith(".py") for f in files):
+        warnings.add("CODE_FILE_PRESENT")
+        errors.add("CODE_FILE_PRESENT")
+    if any(n.endswith((".pt",".pth",".pkl")) for n in os.listdir(root)):
+        warnings.add("UNSUPPORTED_PICKLE_ARTIFACT_IGNORED")
+
+    # License lock: explicit override > README frontmatter > LICENSE text sniff.
+    lic=_normalize_license(license_name)
+    lic_src=(license_source or "CALLER_DECLARED") if lic is not None else None
+    if lic is None:
+        lic=_readme_license(root,all_files)
+        lic_src="README_FRONTMATTER" if lic is not None else None
+    if lic is None:
+        lic=_license_from_files(root,all_files)
+        lic_src="LICENSE_FILE" if lic is not None else None
+    if lic is None:warnings.add("LICENSE_UNDECLARED")
+    lic_files=[{"path":f["path"],"sha256":f["sha256"]} for f in all_files if f["role"]=="license"]
+    license_info={"value":lic,"source":lic_src,"files":lic_files}
+
+    # Artifact classification (base weights / adapter / quantized / explicit).
+    names_all={f["path"] for f in files}
+    if artifact_kind is not None:
+        require(artifact_kind in {"BASE_WEIGHTS","ADAPTER","MERGED","QUANTIZED","PRUNED","CHECKPOINT"},
+                "unsupported artifact_kind")
+        akind=artifact_kind
+    elif "adapter_config.json" in names_all and any(n.endswith("adapter_model.safetensors") for n in weight_names):
+        akind="ADAPTER"
+    elif config.get("quantization_config"):akind="QUANTIZED"
+    else:akind="BASE_WEIGHTS"
+
+    errors_sorted=sorted(errors);warnings_sorted=sorted(warnings)
+    usable=bool(weight_entries) and not errors_sorted
+    shard_count=len(weight_names)
+    expected_count=len(required_shards) if required_shards else shard_count
+    header_summary={"ok":header_ok,"tensor_count":total_tensors if header_ok else None,
+                   "stored_elements":total_elements if header_ok else None,
+                   "dtypes":sorted(all_dtypes) if header_ok else []}
+    manifest_body={"files":files,"weight_files":weight_names,"missing_shards":missing_shards,
+                   "missing_files":missing_files,"incomplete_files":incomplete_files,
+                   "config_digest":config_digest,"license_info":license_info,
+                   "index_status":index_status,"expected_shard_count":expected_count,
+                   "artifact_kind":akind,"errors":errors_sorted,"warnings":warnings_sorted,
+                   "usable":usable}
+    return {"version":IMPORT_INSPECT_VERSION,"path":str(root),"files":files,"file_count":len(files),
+            "total_bytes":sum(f["bytes"] for f in files),
+            "weight_files":weight_names,"weight_bytes":sum(f["bytes"] for f in weight_entries),
+            "formats":formats,"shards":weight_names,"shard_count":shard_count,
+            "expected_shard_count":expected_count,"missing_shards":missing_shards,
+            "missing_files":missing_files,"incomplete_files":incomplete_files,
+            "index_status":index_status,"has_config":has_config,"config_digest":config_digest,
+            "model_type":config.get("model_type") if isinstance(config.get("model_type"),str) else None,
+            "architectures":config.get("architectures") if isinstance(config.get("architectures"),list) else [],
+            "artifact_kind":akind,"license":lic,"license_source":lic_src,"license_info":license_info,
+            "header_summary":header_summary,"errors":errors_sorted,"warnings":warnings_sorted,
+            "selection":normalized_selection,
+            "usable":usable,"manifest_digest":digest(manifest_body),
+            "acquisition_policy":"NEVER","download_authorized":False,"runnable":False,
+            "training_authorized":False}

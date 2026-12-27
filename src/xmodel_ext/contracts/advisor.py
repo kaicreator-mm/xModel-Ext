@@ -44,7 +44,7 @@ def advise_goal(domain,goals,*,inspection,backend,teacher="deepseek-flash",teach
             route={"qwen3":"native_dense_depth","qwen3_moe":"native_expert_prune"}.get(arch)
             if route is None:reason.append("NATIVE_ARCHITECTURE_UNSUPPORTED")
         elif method=="ptq":
-            route="x86_dynamic_int8" if arch=="qwen3" and backend.get("cpu_engine")=="x86" else None
+            route="x86_dynamic_int8" if arch=="qwen3" and backend.get("cpu_engine") in {"x86","onednn"} else None
             if route is None:reason.append("NATIVE_QUANT_BACKEND_UNAVAILABLE")
         elif method=="lora_sft":
             route="native_peft_cpu"
@@ -1121,4 +1121,62 @@ def describe_parameter_advisor():
         "structured_experience_spec": structured_experience_spec(),
         "runnable": False, "training_authorized": False, "training_admission_granted": False,
         "requires_user_confirmation": True, "requires_fresh_preflight": True,
+    }
+
+
+# ---------------------------------------------------------------------------
+# R6 09B experience retrieval, evidence-bounded advice and run->template draft.
+# Pure contract entrypoints live in `.advisor_r6` (re-exported here so the L3
+# 09B landing file exposes them). Store/ChatStore/HTTP wiring is in
+# `xmodel_ext.workflow.experience_advisor` (never imported here to avoid cycles).
+# ---------------------------------------------------------------------------
+
+from .advisor_r6 import (  # noqa: E402
+    ADVICE_STATES as R6_ADVICE_STATES,
+    R6_ADVICE_SCOPE,
+    R6_ADVICE_VERSION,
+    R6_RUN_DRAFT_SCOPE,
+    advise_from_objective_facts,
+    build_advice_chat_content,
+    build_template_draft_from_run,
+    diff_advice as diff_experience_advice,
+    hardware_freshness,
+    normalize_advisor_filters as normalize_experience_filters,
+    normalize_objective as normalize_experience_objective,
+    redact_template_payload,
+    retrieve_facts as retrieve_experiences,
+    verify_advice_digest,
+)
+
+
+def advise_experience(objective, facts, **kwargs):
+    """R6 09B pure `objective + facts -> Advice + refs` (never auto-executes or adopts)."""
+    return advise_from_objective_facts(objective, facts, **kwargs)
+
+
+def extract_template_from_run(run, **kwargs):
+    """R6 09B pure `run -> draft` after removing paths, secrets, runtime state and samples."""
+    return build_template_draft_from_run(run, **kwargs)
+
+
+def describe_experience_advisor():
+    """Machine-readable R6 09B contract summary for integrator and UI capability views."""
+    return {
+        "scope": R6_ADVICE_SCOPE, "advice_version": R6_ADVICE_VERSION,
+        "template_draft_scope": R6_RUN_DRAFT_SCOPE,
+        "interface": {"advice": "objective+facts -> Advice+refs", "template": "run -> draft"},
+        "states": list(R6_ADVICE_STATES),
+        "filter_fields": ["model", "language", "domain", "hardware", "deployment"],
+        "min_distinct_runs": 2, "single_observation_promotes": False,
+        "pure_entrypoints": {
+            "advise": "xmodel_ext.contracts.advisor.advise_experience / advise_from_objective_facts",
+            "retrieve": "xmodel_ext.contracts.advisor.retrieve_experiences / retrieve_facts",
+            "draft": "xmodel_ext.contracts.advisor.extract_template_from_run / build_template_draft_from_run",
+            "chat_content": "xmodel_ext.contracts.advisor.build_advice_chat_content",
+            "diff": "xmodel_ext.contracts.advisor.diff_experience_advice / diff_advice",
+        },
+        "service_entrypoint": "xmodel_ext.workflow.experience_advisor.ExperienceAdvisorService",
+        "router_factory": "xmodel_ext.workflow.experience_advisor.create_experience_advisor_router",
+        "real_llm": "NOT_RUN", "real_gpu": "NOT_RUN",
+        "runnable": False, "training_authorized": False, "adoption": "NOT_DETERMINED",
     }

@@ -1,0 +1,155 @@
+{
+ "schema": "xmodel.r6.delta.external-integrations.v1",
+ "recorded_at": "2026-12-27T19:51:59",
+ "gate": {
+  "XMODEL_R6_REAL_INTEGRATIONS": true
+ },
+ "integrations": {
+  "google_drive_result_dir": {
+   "status": "PASS",
+   "scope": "REAL rclone roundtrip on the user's gdrive remote: prompt package export (copy) + lsjson readback + remote return pull (copyto --immutable) + accept + purge of the isolated folder",
+   "rclone_version": "rclone v1.75.1",
+   "remote_base": "gdrive:xmodel-ext-r6-delta-probe/20261227-195206-03f39a",
+   "transport_mode": "RCLONE",
+   "remote_sync_state": "SYNCED",
+   "remote_sync": {
+    "remote_synced": true,
+    "remote_sync_state": "SYNCED",
+    "remote_sync_label": "远程已同步",
+    "transport_mode": "RCLONE",
+    "runner_mode": "REAL_RCLONE",
+    "real_drive_verified": true,
+    "reason": null,
+    "details": {
+     "verified_files": 3,
+     "remote_key": "gdrive"
+    }
+   },
+   "exported_files": [
+    "PROMPT.md",
+    "request-manifest.json",
+    "schema.json"
+   ],
+   "remote_readback_files": [
+    "PROMPT.md",
+    "request-manifest.json",
+    "schema.json"
+   ],
+   "readback_stderr": "",
+   "remote_outside_product_verified": true,
+   "return_pull": {
+    "state": "READY_FOR_CONFIRMATION",
+    "transport_mode": "RCLONE",
+    "remote_sync_state": "REMOTE_PULL_VERIFIED",
+    "context_source": "README",
+    "mapping": {
+     "source": "zh_src",
+     "target": "my_tgt"
+    }
+   },
+   "return_readme_context": "README",
+   "accepted_dataset_revision": 1,
+   "return_files": 1,
+   "cleanup": {
+    "purge_exit": 0,
+    "purge_stderr": "",
+    "probe_folders_left": []
+   },
+   "elapsed_s": 62.4
+  },
+  "readme_parse": {
+   "status": "PASS",
+   "scope": "real README.md frontmatter parse (license: mit) of the locally cached BAAI/bge-small-zh-v1.5 model card through the model import preview",
+   "http_status": 200,
+   "license": "mit",
+   "license_source": "README_FRONTMATTER",
+   "readme_frontmatter_recognized": true,
+   "preview_state": "PREVIEW_READY",
+   "model_dir": "C:\\Users\\cc\\.cache\\huggingface\\hub\\models--BAAI--bge-small-zh-v1.5\\snapshots\\7999e1d3359715c523056ef9478215996d62a620"
+  },
+  "external_prompt_import": {
+   "status": "PASS",
+   "scope": "real exported handoff package (PROMPT.md) imported as an external prompt draft into a chat session; execution never started, no run_id in the draft",
+   "http_status": 200,
+   "draft_source": "EXTERNAL_IMPORT",
+   "draft_revision": 2,
+   "execution_started": false,
+   "handoff_id": "ho8d6cb7ed5543c732",
+   "package_files": [
+    "PROMPT.md",
+    "request-manifest.json",
+    "schema.json"
+   ]
+  },
+  "real_comet": {
+   "status": "BLOCKED",
+   "scope": "NOT_RUN: comet package not importable in the project venv",
+   "missing_condition": "pip install comet (user-confirmed) + local download of Unbabel/wmt22-comet-da (~2.3 GB, user-confirmed); a formal DEV_SELECTION set",
+   "recovery_steps": "1) user confirms install+download  2) .venv/Scripts/python.exe -m pip install comet  3) download wmt22-comet-da  4) run tests/evaluation with XMODEL_R6_COMET=1",
+   "minimal_reverify_command": ".venv/Scripts/python.exe -c \"import comet\"",
+   "actual_error": "ModuleNotFoundError: No module named 'comet'"
+  },
+  "training_backend_upstream_llamafactory": {
+   "status": "NOT_RUN",
+   "scope": "NOT_RUN: upstream LLaMA-Factory not installed; the in-repo native HF backend is the executed path (real CPU steps in tests/api/test_r6_real_cpu_closed_loop_api.py; GPU -> D06)",
+   "missing_condition": "llamafactory (and its pinned torch) installed in an isolated env or a reachable backend endpoint",
+   "recovery_steps": "install llamafactory in a separate venv and configure the 06F backend endpoint",
+   "minimal_reverify_command": ".venv/Scripts/python.exe -c \"import llamafactory\"",
+   "actual_error": "ModuleNotFoundError: No module named 'llamafactory'"
+  },
+  "llm_chat_plan_creation": {
+   "status": "NOT_RUN",
+   "scope": "NOT_RUN: real LLM not available on this host",
+   "missing_condition": "no local CausalLM in the HF cache (only non-causal models) and no LLM API key in the environment; the LLM draft worker needs --model <local dir> with local_files_only=True",
+   "recovery_steps": "place a local CausalLM (user-confirmed download) or configure an API worker; the chat draft path itself is covered offline (fail-closed worker probe below)",
+   "minimal_reverify_command": ".venv/Scripts/python.exe tools/llm_draft_worker.py --model <local CausalLM dir> < request.json",
+   "actual_error": "local causal models=[]; api key env vars=[]"
+  },
+  "llm_method_eval_creation": {
+   "status": "NOT_RUN",
+   "scope": "NOT_RUN: LLM-assisted creation unavailable; the deterministic source-draft parse (/studio/eval/source-draft) is the executed path",
+   "missing_condition": "no local CausalLM in the HF cache (only non-causal models) and no LLM API key in the environment; the LLM draft worker needs --model <local dir> with local_files_only=True",
+   "recovery_steps": "same as llm_chat_plan_creation",
+   "minimal_reverify_command": "POST /api/v1/projects/{pid}/studio/eval/source-draft (deterministic, covered by the closed-loop test)"
+  },
+  "internal_teacher_generation": {
+   "status": "NOT_RUN",
+   "scope": "real generation-studio run WITHOUT a teacher provider on this host (no local teacher model); recorded verbatim, never counted as a generation result",
+   "missing_condition": "a local teacher model (user-confirmed download) registered as teacher_provider",
+   "recovery_steps": "register a local teacher adapter (OfflineTeacherAdapter/TeacherSDK) and re-run the studio run",
+   "minimal_reverify_command": "POST /api/v1/projects/{pid}/generation-studio/runs (see body above)",
+   "actual_error": "plan HTTP 200; runs HTTP 200 -> {\"attempt\": 0, \"attempts\": [], \"autostart\": false, \"batch_attempts\": [], \"batches\": [], \"cancel_reason\": \"LOCAL_TEACHER_NOT_CONFIGURED\", \"candidate\": null, \"candidates\": [], \"dag_digest\": \"e3f0777b8f39719f20cfd43be6a78a008b91edc8cb7f7c9ef3dd2b0407e601d5\", \"data_admission\": \"UNKNOWN\", \"executed\": false, \"execution_capability\": \"DISABLED\", \"failed_batches\": [], \"failed_stage\": null, \"hold\": true, \"hold_reason\": \"LOCAL_TEACHER_NOT_CONFIGURED\", \"local_teacher\": {\"adapter_version\": null, \"configured\"",
+   "candidates_generated": 0
+  },
+  "llm_draft_worker_fixture_probe": {
+   "status": "PASS",
+   "scope": "FIXTURE PROBE (not a real LLM): the real worker process loaded the tiny random-weight model and refused its non-JSON output (fail-closed); REAL_LLM stays NOT_RUN",
+   "exit_code": 1,
+   "stderr_tail": [
+    "model did not return a JSON object"
+   ],
+   "stdout_head": ""
+  },
+  "legacy_db_compat_recovery": {
+   "status": "PASS",
+   "scope": "REAL legacy state DB written by acceptance-base code 686eb4417c8f (git archive) and opened by the current code: project list, objective, template list all served with the same ids; no schema change in this delta (state.py diff is signature-only)",
+   "base_code_sha": "686eb4417c8f0a6955c2ee8fe3bc5e7d768769e9",
+   "legacy_records": {
+    "projects": [
+     "3fb91c34244b4af0b9344c69bcaa499e"
+    ],
+    "objective_languages": [
+     "zh",
+     "my"
+    ],
+    "templates_http": 200,
+    "template_ids": [
+     "Hy-MT3-1-8B-R41-1"
+    ]
+   },
+   "missing_condition": null,
+   "recovery_steps": "none needed",
+   "minimal_reverify_command": "PYTHONPATH=src .venv/Scripts/python.exe -m unittest tests.api.test_r6_delta_external_integrations.OfflineRealChainTests.test_04_legacy_state_db_from_acceptance_base_opens_and_serves_with_current_code"
+  }
+ }
+}

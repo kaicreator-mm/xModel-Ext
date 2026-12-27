@@ -20,6 +20,7 @@ native = [
   "trl==1.18.0", "peft==0.21.2", "accelerate==1.13.0"
 ]
 test = ["httpx>=0.28,<1"]
+browser = ["playwright==1.66.1"]
 
 [project.scripts]
 xmodel-ext = "xmodel_ext.cli:main"

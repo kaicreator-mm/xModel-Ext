@@ -1,0 +1,319 @@
+{
+  "schema": "xmodel.r6.unified-web-integration-browser.v1",
+  "state": "PASS",
+  "base_url_host": "127.0.0.1",
+  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\unified-work",
+  "dist_index_sha256": "0685a6441fdc1259388c1e26569b88b1506b4f5ae2e5073c279687e8b6d8271f",
+  "source_sha256": {
+    "src/xmodel_ext/api/__init__.py": "b3a2ef3f460a4895572322e7b0112e30ba65145ac1db95fcc802613f6c1a0ac5",
+    "src/xmodel_ext/workflow/service.py": "c63a8fd8c5c6d49139b17a6e602b65121ac0c8654ef2b147548617f58c1c4f42",
+    "src/xmodel_ext/workflow/data_factory.py": "4dc66668691db1886b526227843bc51876596ca2328cc3f3cff17f4269708a93",
+    "src/xmodel_ext/workflow/recovery.py": "4a4e368ef9dc5873f4dea0a4572d8000ac271fe55f2641efedbe1fe1f20668b9",
+    "apps/web/src/App.tsx": "6bf43bc43f1e010ef429b0d8387b4f96a4e3ab691928f681a7943416e49ab952",
+    "apps/web/src/RunWorkbench.tsx": "4ecc1d961720e3b8f88cc20e86f6b198ad4a2a707a3be5c81b15c6b2d6d91419",
+    "apps/web/src/models/ModelsPage.tsx": "27789e533c7411ebada8869968811399b9edd7935f66f1a5aeaa1d9baf69915d",
+    "apps/web/src/environments/resourceEta.ts": "53afd626fbe88a5271e7e1c0a42e6e2b3dc258a60f09d2eb2f460688b27f3ae8",
+    "apps/web/src/environments/resourceController.ts": "32f5825f134d45a68849046ae4a4f0bb96d24a231bf162c431b0afbf1b4991c2",
+    "apps/web/src/environments/resourceClient.ts": "67ac9718287fd460e9172c91701e4b68a2316df4df914b8efd0a089dd07ca4ee",
+    "apps/web/src/environments/ResourceMonitorPanel.tsx": "7b679ffda4187dda4eccea5e1c1eae1b2c163fb12c18ff2e5600057c97c131e3"
+  },
+  "widths": {
+    "1280": {
+      "checks": [
+        {
+          "name": "candidate_panel_mounted_from_create_app",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "candidate_overview_http_200_for_project_a",
+          "pass": true,
+          "detail": "[[200, \"a7943c4fad3b4f719991b55cab69b2bf\"]]"
+        },
+        {
+          "name": "models_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "independent_eval_library_mode_real_model_options",
+          "pass": true,
+          "detail": "option_count=2"
+        },
+        {
+          "name": "task_detail_resource_eta_panel_unknown_no_samples",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "gemini_exchange_generation_return_panel_real_http_state",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "runworkbench_detail_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "http_job_resource_eta_200_unknown",
+          "pass": true,
+          "detail": "{'status': 200, 'body': {'schema_version': 1, 'scope': 'XMODEL_R6_07C_RESOURCE_ETA_V1', 'generated_at': 1798344527.6200786, 'job_state': 'QUEUED', 'job': {'job_id': 'bw-07c-cold-a', 'project_id': 'a7943c4fad3b4f719991b55cab69b2bf', 'run_id': None, 'task_id': None, 'state': 'QUEUED', 'lease_generatio"
+        },
+        {
+          "name": "http_job_resource_eta_cross_project_404",
+          "pass": true,
+          "detail": "{'status': 404, 'body': {'detail': 'record not found'}}"
+        },
+        {
+          "name": "http_device_monitor_200",
+          "pass": true,
+          "detail": "200"
+        },
+        {
+          "name": "http_estimate_post_unknown",
+          "pass": true,
+          "detail": "{'status': 200, 'body': {'schema_version': 1, 'scope': 'XMODEL_R6_07C_RESOURCE_ETA_V1', 'generated_at': 1798344527.6972713, 'job_state': 'QUEUED', 'job': {'job_id': None, 'project_id': 'a7943c4fad3b4f"
+        },
+        {
+          "name": "http_estimate_cross_project_rejected",
+          "pass": true,
+          "detail": "{'status': 400, 'body': {'detail': 'job.project_id: telemetry project_id differs from path project_id; allowed range=None', 'field_errors': [{'field': 'job.project_id', 'reason': 'telemetry project_id"
+        },
+        {
+          "name": "stock_accept_forged_06e_label_rejected_409_in_browser",
+          "pass": true,
+          "detail": "{'status': 409, 'body': {'detail': '06E 绑定标签对应的 06A 外部交接不存在，拒绝接收', 'code': 'EXCHANGE_HANDOFF_TASK_MISMATCH', 'reasons': ['EXCHANGE_HANDOFF_TASK_MISMATCH'], 'details': {'observed_name': '06E:nonexistent-dhid-forge'}, 'repair_prompt': None, 'training_authorized': False, 'runnable': False, 'autostart':"
+        },
+        {
+          "name": "plan_node_entry_opens_independent_eval_with_run_and_task",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "node_independent_eval_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "project_b_candidate_overview_isolated",
+          "pass": true,
+          "detail": "{'status': 200, 'body': {'schema': 'xmodel-ext-candidate-overview-v1', 'project_id': '2635dec4b1bd4234932f43df4505f4b4', 'items': [], 'adoption': {'slot': 'default', 'adoption_seq': 0, 'current': None"
+        },
+        {
+          "name": "project_b_models_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "zero_page_errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "zero_api_5xx_responses",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "only_expected_negative_http_errors",
+          "pass": true,
+          "detail": "{\"unexpected\": [], \"expected_neg\": [[\"GET\", \"/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/jobs/bw-07c-cold-b/resource-eta\", 404], [\"POST\", \"/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/handoffs/accept\", 409], [\"POST\", \"/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/resource-eta/estimate\", 400]]}"
+        },
+        {
+          "name": "zero_app_console_errors",
+          "pass": true,
+          "detail": "[]"
+        }
+      ],
+      "screenshots": [
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\unified-work\\evidence\\screenshots\\1280-01-models-candidate-and-eval.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\unified-work\\evidence\\screenshots\\1280-01b-candidate-panel.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\unified-work\\evidence\\screenshots\\1280-02-runworkbench-gen06e-eta.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\unified-work\\evidence\\screenshots\\1280-03-plan-node-independent-eval.png"
+      ],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+        "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      ],
+      "page_errors": [],
+      "api_5xx": [],
+      "http_errors": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/jobs/bw-07c-cold-b/resource-eta",
+          "status": 404
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/resource-eta/estimate",
+          "status": 400
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/handoffs/accept",
+          "status": 409
+        }
+      ]
+    },
+    "390": {
+      "checks": [
+        {
+          "name": "candidate_panel_mounted_from_create_app",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "candidate_overview_http_200_for_project_a",
+          "pass": true,
+          "detail": "[[200, \"a7943c4fad3b4f719991b55cab69b2bf\"]]"
+        },
+        {
+          "name": "models_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "independent_eval_library_mode_real_model_options",
+          "pass": true,
+          "detail": "option_count=2"
+        },
+        {
+          "name": "task_detail_resource_eta_panel_unknown_no_samples",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "gemini_exchange_generation_return_panel_real_http_state",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "runworkbench_detail_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "http_job_resource_eta_200_unknown",
+          "pass": true,
+          "detail": "{'status': 200, 'body': {'schema_version': 1, 'scope': 'XMODEL_R6_07C_RESOURCE_ETA_V1', 'generated_at': 1798344534.8437204, 'job_state': 'QUEUED', 'job': {'job_id': 'bw-07c-cold-a', 'project_id': 'a7943c4fad3b4f719991b55cab69b2bf', 'run_id': None, 'task_id': None, 'state': 'QUEUED', 'lease_generatio"
+        },
+        {
+          "name": "http_job_resource_eta_cross_project_404",
+          "pass": true,
+          "detail": "{'status': 404, 'body': {'detail': 'record not found'}}"
+        },
+        {
+          "name": "http_device_monitor_200",
+          "pass": true,
+          "detail": "200"
+        },
+        {
+          "name": "http_estimate_post_unknown",
+          "pass": true,
+          "detail": "{'status': 200, 'body': {'schema_version': 1, 'scope': 'XMODEL_R6_07C_RESOURCE_ETA_V1', 'generated_at': 1798344534.9285886, 'job_state': 'QUEUED', 'job': {'job_id': None, 'project_id': 'a7943c4fad3b4f"
+        },
+        {
+          "name": "http_estimate_cross_project_rejected",
+          "pass": true,
+          "detail": "{'status': 400, 'body': {'detail': 'job.project_id: telemetry project_id differs from path project_id; allowed range=None', 'field_errors': [{'field': 'job.project_id', 'reason': 'telemetry project_id"
+        },
+        {
+          "name": "stock_accept_forged_06e_label_rejected_409_in_browser",
+          "pass": true,
+          "detail": "{'status': 409, 'body': {'detail': '06E 绑定标签对应的 06A 外部交接不存在，拒绝接收', 'code': 'EXCHANGE_HANDOFF_TASK_MISMATCH', 'reasons': ['EXCHANGE_HANDOFF_TASK_MISMATCH'], 'details': {'observed_name': '06E:nonexistent-dhid-forge'}, 'repair_prompt': None, 'training_authorized': False, 'runnable': False, 'autostart':"
+        },
+        {
+          "name": "plan_node_entry_opens_independent_eval_with_run_and_task",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "node_independent_eval_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "project_b_candidate_overview_isolated",
+          "pass": true,
+          "detail": "{'status': 200, 'body': {'schema': 'xmodel-ext-candidate-overview-v1', 'project_id': '2635dec4b1bd4234932f43df4505f4b4', 'items': [], 'adoption': {'slot': 'default', 'adoption_seq': 0, 'current': None"
+        },
+        {
+          "name": "project_b_models_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "zero_page_errors",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "zero_api_5xx_responses",
+          "pass": true,
+          "detail": "[]"
+        },
+        {
+          "name": "only_expected_negative_http_errors",
+          "pass": true,
+          "detail": "{\"unexpected\": [], \"expected_neg\": [[\"GET\", \"/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/jobs/bw-07c-cold-b/resource-eta\", 404], [\"POST\", \"/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/handoffs/accept\", 409], [\"POST\", \"/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/resource-eta/estimate\", 400]]}"
+        },
+        {
+          "name": "zero_app_console_errors",
+          "pass": true,
+          "detail": "[]"
+        }
+      ],
+      "screenshots": [
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\unified-work\\evidence\\screenshots\\390-01-models-candidate-and-eval.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\unified-work\\evidence\\screenshots\\390-01b-candidate-panel.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\unified-work\\evidence\\screenshots\\390-02-runworkbench-gen06e-eta.png",
+        "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\unified-work\\evidence\\screenshots\\390-03-plan-node-independent-eval.png"
+      ],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+        "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      ],
+      "page_errors": [],
+      "api_5xx": [],
+      "http_errors": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/jobs/bw-07c-cold-b/resource-eta",
+          "status": 404
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/resource-eta/estimate",
+          "status": 400
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/a7943c4fad3b4f719991b55cab69b2bf/handoffs/accept",
+          "status": 409
+        }
+      ]
+    }
+  },
+  "started_at": "2026-12-27T04:08:35Z",
+  "boundaries_not_proven": [
+    "未运行 GPU 训练/推理、真实 COMET、真实 Drive/Gemini 网络回传（本地合成回传目录与 CPU 工程路径）",
+    "本冒烟不跑 08B LoRA 合并与量化训练本身（由 08B 既有独立测试与浏览器旅程覆盖）；验证正式 create_app 挂载的候选面板/接口与项目隔离",
+    "候选 UI 内部细节由 08B builder 负责，本冒烟验证入口挂载与真实 overview HTTP 200"
+  ],
+  "project_a": "a7943c4fad3b4f719991b55cab69b2bf",
+  "project_b": "2635dec4b1bd4234932f43df4505f4b4",
+  "imported_models": [
+    {
+      "id": "bw-model-base-a7943c-a99f3b94871f",
+      "revision": 1
+    },
+    {
+      "id": "bw-model-cand-a7943c-b3f52a950ec7",
+      "revision": 1
+    }
+  ],
+  "finished_at": "2026-12-27T04:08:56Z"
+}

@@ -2,6 +2,7 @@
 from ...contracts import digest,require
 from ...data.inventory import DataView,fit_prompts
 from ..training import _parameter_digest
+from .engine import require_x86_quant_engine
 from .ptq import _linear_paths,export_int8_cpu
 
 def calibrate_mixed_cpu(model,tokenizer,fit,*,keep_fp32,max_rows=32,max_length=128):
@@ -10,7 +11,7 @@ def calibrate_mixed_cpu(model,tokenizer,fit,*,keep_fp32,max_rows=32,max_length=1
     from copy import deepcopy
     require(isinstance(fit,DataView) and fit.manifest.role=="FIT"
             and fit.manifest.view=="FIT_SOURCE_MANIFEST","FIT source required")
-    require(model.config.model_type=="qwen3" and torch.backends.quantized.engine=="x86"
+    require(model.config.model_type=="qwen3" and require_x86_quant_engine(torch)
             and all(p.device.type=="cpu" and p.dtype==torch.float32 for p in model.parameters()),"native CPU Qwen3 required")
     targets=_linear_paths(model)
     require(type(keep_fp32) is int and 0<keep_fp32<len(targets),"invalid mixed budget")

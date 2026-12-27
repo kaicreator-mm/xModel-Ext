@@ -1,0 +1,326 @@
+{
+  "schema": "xmodel.r6.method-browser.v1",
+  "state": "PASS",
+  "checks": [
+    {
+      "name": "method-schema-and-source",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "effective-config-real",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "method-chat-persisted",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "protocol-version-persisted",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "mobile-width",
+      "state": "PASS",
+      "detail": {
+        "width": 390,
+        "offenders": [
+          {
+            "tag": "TABLE",
+            "cls": "",
+            "text": "专家参数当前解析值（只读）范围来源（默认值 / 范围 / 模式）只读原因专家参数当前解析值（只读）范围来源（默认值 / 范围 / 模式）只读原因alpha16类型 integer，最小 ≥ 2，最大 ",
+            "left": 33,
+            "right": 1678,
+            "width": 1645,
+            "scrollWidth": 1645
+          },
+          {
+            "tag": "THEAD",
+            "cls": "ant-table-thead",
+            "text": "专家参数当前解析值（只读）范围来源（默认值 / 范围 / 模式）只读原因",
+            "left": 33,
+            "right": 1678,
+            "width": 1645,
+            "scrollWidth": 1645
+          },
+          {
+            "tag": "TR",
+            "cls": "",
+            "text": "专家参数当前解析值（只读）范围来源（默认值 / 范围 / 模式）只读原因",
+            "left": 33,
+            "right": 1678,
+            "width": 1645,
+            "scrollWidth": 1645
+          },
+          {
+            "tag": "TH",
+            "cls": "ant-table-cell",
+            "text": "当前解析值（只读）",
+            "left": 162,
+            "right": 641,
+            "width": 480,
+            "scrollWidth": 480
+          },
+          {
+            "tag": "TH",
+            "cls": "ant-table-cell",
+            "text": "范围",
+            "left": 641,
+            "right": 724,
+            "width": 83,
+            "scrollWidth": 83
+          },
+          {
+            "tag": "TH",
+            "cls": "ant-table-cell",
+            "text": "来源（默认值 / 范围 / 模式）",
+            "left": 724,
+            "right": 1017,
+            "width": 293,
+            "scrollWidth": 293
+          },
+          {
+            "tag": "TH",
+            "cls": "ant-table-cell",
+            "text": "只读原因",
+            "left": 1017,
+            "right": 1678,
+            "width": 660,
+            "scrollWidth": 660
+          },
+          {
+            "tag": "TBODY",
+            "cls": "ant-table-tbody",
+            "text": "专家参数当前解析值（只读）范围来源（默认值 / 范围 / 模式）只读原因alpha16类型 integer，最小 ≥ 2，最大 ≤ 128LoraConfig(lora_alpha=2*rank) i",
+            "left": 33,
+            "right": 1678,
+            "width": 1645,
+            "scrollWidth": 1645
+          },
+          {
+            "tag": "TR",
+            "cls": "ant-table-measure-row",
+            "text": "专家参数当前解析值（只读）范围来源（默认值 / 范围 / 模式）只读原因",
+            "left": 33,
+            "right": 1678,
+            "width": 1645,
+            "scrollWidth": 1645
+          },
+          {
+            "tag": "TH",
+            "cls": "ant-table-measure-cell",
+            "text": "当前解析值（只读）",
+            "left": 162,
+            "right": 641,
+            "width": 480,
+            "scrollWidth": 480
+          },
+          {
+            "tag": "DIV",
+            "cls": "ant-table-measure-cell-content",
+            "text": "当前解析值（只读）",
+            "left": 170,
+            "right": 633,
+            "width": 464,
+            "scrollWidth": 464
+          },
+          {
+            "tag": "TH",
+            "cls": "ant-table-measure-cell",
+            "text": "范围",
+            "left": 641,
+            "right": 724,
+            "width": 83,
+            "scrollWidth": 83
+          },
+          {
+            "tag": "DIV",
+            "cls": "ant-table-measure-cell-content",
+            "text": "范围",
+            "left": 649,
+            "right": 716,
+            "width": 67,
+            "scrollWidth": 67
+          },
+          {
+            "tag": "TH",
+            "cls": "ant-table-measure-cell",
+            "text": "来源（默认值 / 范围 / 模式）",
+            "left": 724,
+            "right": 1017,
+            "width": 293,
+            "scrollWidth": 293
+          },
+          {
+            "tag": "DIV",
+            "cls": "ant-table-measure-cell-content",
+            "text": "来源（默认值 / 范围 / 模式）",
+            "left": 732,
+            "right": 1009,
+            "width": 277,
+            "scrollWidth": 277
+          },
+          {
+            "tag": "TH",
+            "cls": "ant-table-measure-cell",
+            "text": "只读原因",
+            "left": 1017,
+            "right": 1678,
+            "width": 660,
+            "scrollWidth": 660
+          },
+          {
+            "tag": "DIV",
+            "cls": "ant-table-measure-cell-content",
+            "text": "只读原因",
+            "left": 1025,
+            "right": 1670,
+            "width": 644,
+            "scrollWidth": 644
+          },
+          {
+            "tag": "TR",
+            "cls": "ant-table-row ant-table-row-level-0",
+            "text": "alpha16类型 integer，最小 ≥ 2，最大 ≤ 128LoraConfig(lora_alpha=2*rank) in workflow/df13_cuda.py, workflow/df",
+            "left": 33,
+            "right": 1678,
+            "width": 1645,
+            "scrollWidth": 1645
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "16",
+            "left": 162,
+            "right": 641,
+            "width": 480,
+            "scrollWidth": 480
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "类型 integer，最小 ≥ 2，最大 ≤ 128",
+            "left": 641,
+            "right": 724,
+            "width": 83,
+            "scrollWidth": 83
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "LoraConfig(lora_alpha=2*rank) in workflow/df13_cuda.py, workflow/df13_arms.py and adapters/training/",
+            "left": 724,
+            "right": 1017,
+            "width": 293,
+            "scrollWidth": 293
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "derived_from_rank_in_native_LoraConfig_not_in_recipe_schema",
+            "left": 1017,
+            "right": 1678,
+            "width": 660,
+            "scrollWidth": 660
+          },
+          {
+            "tag": "TR",
+            "cls": "ant-table-row ant-table-row-level-0",
+            "text": "dropout0类型 number，最小 ≥ 0，最大 ≤ 1LoraConfig(lora_dropout=0.0) in workflow/df13_cuda.py, workflow/df13_",
+            "left": 33,
+            "right": 1678,
+            "width": 1645,
+            "scrollWidth": 1645
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "0",
+            "left": 162,
+            "right": 641,
+            "width": 480,
+            "scrollWidth": 480
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "类型 number，最小 ≥ 0，最大 ≤ 1",
+            "left": 641,
+            "right": 724,
+            "width": 83,
+            "scrollWidth": 83
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "LoraConfig(lora_dropout=0.0) in workflow/df13_cuda.py, workflow/df13_arms.py and adapters/training/e",
+            "left": 724,
+            "right": 1017,
+            "width": 293,
+            "scrollWidth": 293
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "fixed_by_native_LoraConfig_not_overridable_via_recipe_v1",
+            "left": 1017,
+            "right": 1678,
+            "width": 660,
+            "scrollWidth": 660
+          },
+          {
+            "tag": "TR",
+            "cls": "ant-table-row ant-table-row-level-0",
+            "text": "dtype—由服务端契约校验workflow/df13_arms.py ROUTE_SUFFIX/train_route and workflow/df13_cuda.py cuda_prefligh",
+            "left": 33,
+            "right": 1678,
+            "width": 1645,
+            "scrollWidth": 1645
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "—",
+            "left": 162,
+            "right": 641,
+            "width": 480,
+            "scrollWidth": 480
+          },
+          {
+            "tag": "TD",
+            "cls": "ant-table-cell",
+            "text": "由服务端契约校验",
+            "left": 641,
+            "right": 724,
+            "width": 83,
+            "scrollWidth": 83
+          }
+        ]
+      }
+    },
+    {
+      "name": "no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-request-failures",
+      "state": "PASS",
+      "detail": []
+    }
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "request_failures": [],
+  "gpu": "NOT_RUN",
+  "drive": "NOT_RUN",
+  "model_quality": "NOT_RUN"
+}

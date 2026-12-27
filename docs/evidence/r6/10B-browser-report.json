@@ -1,0 +1,446 @@
+{
+  "schema": "xmodel.r6.10b-browser-vertical.v1",
+  "state": "PASS",
+  "base_url_kind": "loopback ssh-forwarded TCP to exact-archive V100 server",
+  "mock_policy": {
+    "page_route_calls": 0,
+    "playwright_route_registered": false
+  },
+  "viewports": {
+    "1280": {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "checks": [
+        {
+          "name": "home_initial_and_reload",
+          "ok": true,
+          "wall_s": 4.44,
+          "detail": {
+            "has_no_adopted_model_text": true,
+            "has_retain_baseline_banner": true,
+            "has_stale_gpu_banner": true,
+            "has_xiufuzhong_badge": true,
+            "objective_editor_opens_via_button": true,
+            "layout": {
+              "iw": 1280,
+              "sw": 1280
+            },
+            "home_experience_advisor_requests": 0,
+            "after_reload_baseline_and_no_adopted_kept": true
+          }
+        },
+        {
+          "name": "models_list_and_ui_preview_commit_import",
+          "ok": true,
+          "wall_s": 4.13,
+          "detail": {
+            "model_list_count_before": 4,
+            "model_list_count_after": 5,
+            "preview_visible_before_commit": true,
+            "detail_url_hash_tail": "projects/e0f222043282473bb81d41ddaf74bdec/models/browser-ui-fresh-model-1280-052",
+            "layout": {
+              "iw": 1280,
+              "sw": 1280
+            }
+          }
+        },
+        {
+          "name": "j_adapter_model_detail",
+          "ok": true,
+          "wall_s": 1.4,
+          "detail": {
+            "card_model_id_text": "adapter",
+            "not_code_clue": true
+          }
+        },
+        {
+          "name": "run_workbench_recovered_run_and_reload",
+          "ok": true,
+          "wall_s": 4.5,
+          "detail": {
+            "dag_run_state_after_load": "run.state=COMPLETE",
+            "dag_run_state_after_reload": "run.state=COMPLETE",
+            "url_has_run_id_param": false,
+            "has_training_authorized_false_label": true,
+            "run_id": "c0b44c834eea940e67f4f3cb29b15417",
+            "layout": {
+              "iw": 1280,
+              "sw": 1280
+            }
+          }
+        },
+        {
+          "name": "independent_eval_persisted_comparison_ui",
+          "ok": true,
+          "wall_s": 1.25,
+          "detail": {
+            "decision_shown": "RETAIN_BASELINE",
+            "comet_tag": "real_comet=NOT_RUN",
+            "run_id_label": "evaluation_id=ie-e09b425a4dc849dc91760b4b（已从持久化回执读取/已持久化）",
+            "layout": {
+              "iw": 1280,
+              "sw": 1280
+            }
+          }
+        },
+        {
+          "name": "experience_advisor_advice_search_extract_ui",
+          "ok": true,
+          "wall_s": 2.76,
+          "detail": {
+            "advice_state": "UNKNOWN",
+            "advice_adoption_tag": "adoption=NOT_DETERMINED",
+            "search_summary": "匹配 13 条 · 扫描 13 条 · 过滤排除 0 条 · 过期硬件 0 条",
+            "ui_extract_saved_template_id": "tpl-10b-browser-1280",
+            "ui_extract_saved_revision": 1,
+            "layout": {
+              "iw": 1280,
+              "sw": 1280
+            }
+          }
+        },
+        {
+          "name": "network_and_page_error_audit",
+          "ok": true,
+          "wall_s": 0.0,
+          "detail": {
+            "page_error_count": 0,
+            "http_5xx_count": 0,
+            "http_4xx_count": 0,
+            "http_4xx_list": [],
+            "console_error_count": 0,
+            "console_errors_sample": []
+          }
+        }
+      ],
+      "console_errors": [],
+      "page_errors": [],
+      "http_5xx": [],
+      "http_4xx": [],
+      "layout_samples": [
+        {
+          "tag": "home",
+          "iw": 1280,
+          "sw": 1280
+        },
+        {
+          "tag": "models",
+          "iw": 1280,
+          "sw": 1280
+        },
+        {
+          "tag": "plans",
+          "iw": 1280,
+          "sw": 1280
+        },
+        {
+          "tag": "evaluation",
+          "iw": 1280,
+          "sw": 1280
+        },
+        {
+          "tag": "templates",
+          "iw": 1280,
+          "sw": 1280
+        }
+      ],
+      "experience_advisor_requests_on_home": 0,
+      "networkidle_timeouts": 0
+    },
+    "390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "checks": [
+        {
+          "name": "home_initial_and_reload",
+          "ok": true,
+          "wall_s": 4.28,
+          "detail": {
+            "has_no_adopted_model_text": true,
+            "has_retain_baseline_banner": true,
+            "has_stale_gpu_banner": true,
+            "has_xiufuzhong_badge": true,
+            "objective_editor_opens_via_button": true,
+            "layout": {
+              "iw": 390,
+              "sw": 390
+            },
+            "home_experience_advisor_requests": 0,
+            "after_reload_baseline_and_no_adopted_kept": true
+          }
+        },
+        {
+          "name": "models_list_and_ui_preview_commit_import",
+          "ok": true,
+          "wall_s": 3.65,
+          "detail": {
+            "model_list_count_before": 5,
+            "model_list_count_after": 6,
+            "preview_visible_before_commit": true,
+            "detail_url_hash_tail": "projects/e0f222043282473bb81d41ddaf74bdec/models/browser-ui-fresh-model-390-911b",
+            "layout": {
+              "iw": 390,
+              "sw": 390
+            }
+          }
+        },
+        {
+          "name": "j_adapter_model_detail",
+          "ok": true,
+          "wall_s": 1.42,
+          "detail": {
+            "card_model_id_text": "adapter",
+            "not_code_clue": true
+          }
+        },
+        {
+          "name": "run_workbench_recovered_run_and_reload",
+          "ok": true,
+          "wall_s": 4.5,
+          "detail": {
+            "dag_run_state_after_load": "run.state=COMPLETE",
+            "dag_run_state_after_reload": "run.state=COMPLETE",
+            "url_has_run_id_param": false,
+            "has_training_authorized_false_label": true,
+            "run_id": "c0b44c834eea940e67f4f3cb29b15417",
+            "layout": {
+              "iw": 390,
+              "sw": 390
+            }
+          }
+        },
+        {
+          "name": "independent_eval_persisted_comparison_ui",
+          "ok": true,
+          "wall_s": 1.07,
+          "detail": {
+            "decision_shown": "RETAIN_BASELINE",
+            "comet_tag": "real_comet=NOT_RUN",
+            "run_id_label": "evaluation_id=ie-e09b425a4dc849dc91760b4b（已从持久化回执读取/已持久化）",
+            "layout": {
+              "iw": 390,
+              "sw": 390
+            }
+          }
+        },
+        {
+          "name": "experience_advisor_advice_search_extract_ui",
+          "ok": true,
+          "wall_s": 2.85,
+          "detail": {
+            "advice_state": "UNKNOWN",
+            "advice_adoption_tag": "adoption=NOT_DETERMINED",
+            "search_summary": "匹配 13 条 · 扫描 13 条 · 过滤排除 0 条 · 过期硬件 0 条",
+            "ui_extract_saved_template_id": "tpl-10b-browser-390",
+            "ui_extract_saved_revision": 1,
+            "layout": {
+              "iw": 390,
+              "sw": 390
+            }
+          }
+        },
+        {
+          "name": "network_and_page_error_audit",
+          "ok": true,
+          "wall_s": 0.0,
+          "detail": {
+            "page_error_count": 0,
+            "http_5xx_count": 0,
+            "http_4xx_count": 0,
+            "http_4xx_list": [],
+            "console_error_count": 0,
+            "console_errors_sample": []
+          }
+        }
+      ],
+      "console_errors": [],
+      "page_errors": [],
+      "http_5xx": [],
+      "http_4xx": [],
+      "layout_samples": [
+        {
+          "tag": "home",
+          "iw": 390,
+          "sw": 390
+        },
+        {
+          "tag": "models",
+          "iw": 390,
+          "sw": 390
+        },
+        {
+          "tag": "plans",
+          "iw": 390,
+          "sw": 390
+        },
+        {
+          "tag": "evaluation",
+          "iw": 390,
+          "sw": 390
+        },
+        {
+          "tag": "templates",
+          "iw": 390,
+          "sw": 390
+        }
+      ],
+      "experience_advisor_requests_on_home": 0,
+      "networkidle_timeouts": 0
+    }
+  },
+  "screenshots": [
+    {
+      "repo_path": "docs/evidence/r6/10B-home-1280.png",
+      "filename": "10B-home-1280.png",
+      "sha256": "828d4bf2e1c64fc0f1b45e51fda270a32be7782cc5146e26bcbec370bf637f2d",
+      "bytes": 104059
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-models-list-1280.png",
+      "filename": "10B-models-list-1280.png",
+      "sha256": "cddf9ae6a30b4e0a480b03fa623771bf63d6cbfab0ba838fdcc632bb48b3a502",
+      "bytes": 90616
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-model-import-detail-1280.png",
+      "filename": "10B-model-import-detail-1280.png",
+      "sha256": "d8858d37b7b8833390a55448ec5b1418bf07f3f3f4a0a64797d8dfbf33bcc69e",
+      "bytes": 91393
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-j-adapter-detail-1280.png",
+      "filename": "10B-j-adapter-detail-1280.png",
+      "sha256": "a0cabaaa666f437cf566d2abb6c36a88c257d95af3c8e39b209f20f045730241",
+      "bytes": 95742
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-run-recovery-1280.png",
+      "filename": "10B-run-recovery-1280.png",
+      "sha256": "a7a7b94900e1b65264cd59d7a15f6aa3bcaf2efef8861f4a167705374388496c",
+      "bytes": 96850
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-independent-eval-1280.png",
+      "filename": "10B-independent-eval-1280.png",
+      "sha256": "0ee5ec51f8a485bc66b5599b058e14326babb6057b22367133721fd847c083ff",
+      "bytes": 105786
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-experience-advisor-1280.png",
+      "filename": "10B-experience-advisor-1280.png",
+      "sha256": "584ce2050eba707f6a8ac7f1cd4e181d131b5e0e73b5fdc67307cd712edba6c8",
+      "bytes": 99987
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-home-390.png",
+      "filename": "10B-home-390.png",
+      "sha256": "24d9771d7fbda48dfae946643ac782e89915735b1b9100badd3205e983bcc68f",
+      "bytes": 44233
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-models-list-390.png",
+      "filename": "10B-models-list-390.png",
+      "sha256": "7bb17572217568bdcd5bc774ca509f656f10de000af0a75d87d587b1476403fc",
+      "bytes": 46012
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-model-import-detail-390.png",
+      "filename": "10B-model-import-detail-390.png",
+      "sha256": "1a2e59e7737ec7e7a74e10450140f21ccc0f8a7d3470fdcfcabc2ae8d6b3567e",
+      "bytes": 50013
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-j-adapter-detail-390.png",
+      "filename": "10B-j-adapter-detail-390.png",
+      "sha256": "e24376dc76750623ba7a9aca05e6045ec02a8d882b5e9aa04151e82cd531391c",
+      "bytes": 48268
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-run-recovery-390.png",
+      "filename": "10B-run-recovery-390.png",
+      "sha256": "b0ad3fa7d762c58261d919afaebfc086bebba52172eac9fbbaab2402dfdef19f",
+      "bytes": 56394
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-independent-eval-390.png",
+      "filename": "10B-independent-eval-390.png",
+      "sha256": "710fd2e1ab08c60c8ac7e767c5ad475850fa2ebfbb058b9eb481bbe5bedc6cd9",
+      "bytes": 56419
+    },
+    {
+      "repo_path": "docs/evidence/r6/10B-experience-advisor-390.png",
+      "filename": "10B-experience-advisor-390.png",
+      "sha256": "46c9418c29a6f629d96a2b1e86dfd3797d64ce5311fabde4a68476390e388693",
+      "bytes": 49107
+    }
+  ],
+  "boundaries": {
+    "training_started": false,
+    "gpu_allocated": false,
+    "real_quality_claim": "NONE",
+    "mobile_usable_claim": "NOT_PROVEN",
+    "release_claim": "NONE",
+    "browser_import_is_tiny_local_model": true,
+    "preexisting_real_models_from_runtime_import": [
+      "hy-mt3-1.8b",
+      "hy-mt3-7b",
+      "J adapter"
+    ]
+  },
+  "browser_version": "151.0.7922.34",
+  "probe_guard_at_end": {
+    "probe_calls": 0,
+    "pid": 2088175,
+    "meta": {
+      "project_id": "e0f222043282473bb81d41ddaf74bdec",
+      "ui_import_paths": {
+        "1280": "<REDACTED_ABS_PATH>",
+        "390": "<REDACTED_ABS_PATH>"
+      },
+      "context": {
+        "base_url": "http://127.0.0.1:33895",
+        "port": 33895,
+        "pid_os": 2079138,
+        "project_id": "e0f222043282473bb81d41ddaf74bdec",
+        "other_project_id": "7c2e6da5f1cb45e6b0851207b9913e2f",
+        "base_model_id": "hy-mt3-1-8b-39ca16ecd9df",
+        "base_model_ref": {
+          "project_id": "e0f222043282473bb81d41ddaf74bdec",
+          "kind": "model",
+          "id": "hy-mt3-1-8b-39ca16ecd9df",
+          "revision": 1,
+          "digest": "1f3b231233a0d32bfd1e727eb7587a8402c5209f3c5de709c1de2fa0b5d7ba0f"
+        },
+        "j_model_id": "adapter-372e52c58055",
+        "j_model_ref": {
+          "project_id": "e0f222043282473bb81d41ddaf74bdec",
+          "kind": "model",
+          "id": "adapter-372e52c58055",
+          "revision": 1,
+          "digest": "6371eae02330ace1b1e320c274805c1ae459ac78e3f44f5bc395316466333ce7"
+        },
+        "j_model_revision": 1,
+        "j_model_digest": "6371eae02330ace1b1e320c274805c1ae459ac78e3f44f5bc395316466333ce7",
+        "recovered_run_id": "c0b44c834eea940e67f4f3cb29b15417",
+        "fail_retry_run_id": "35b2c6cc052f3d89e2c0617dd8359a39",
+        "evaluation_id": "ie-e09b425a4dc849dc91760b4b",
+        "evaluation_decision": "RETAIN_BASELINE",
+        "pos_run1_id": "1f3a27547497f20a1264dd48dfec2c30",
+        "extract_template_id": "tpl-10b-from-exp",
+        "ui_import_model_path": "<REDACTED_ABS_PATH>",
+        "runtime_state": "PASS",
+        "failed_phases": []
+      }
+    }
+  },
+  "checks_total": 14,
+  "checks_ok": 14,
+  "browser_server_probe_calls_at_end_and_shutdown": {
+    "count": 0,
+    "source": "guard_before_stop.probe_calls and browser-probe-calls.json count=0, probe_calls=[]"
+  }
+}

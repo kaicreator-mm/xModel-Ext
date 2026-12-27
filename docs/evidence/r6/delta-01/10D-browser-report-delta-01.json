@@ -1,0 +1,1353 @@
+{
+  "schema": "xmodel.r6.10d-cpu-journey-browser.v1",
+  "state": "PASS",
+  "base_url": "http://127.0.0.1:56892",
+  "browser_executable": "C:\\Users\\cc\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe",
+  "browser_version": "151.0.7922.34",
+  "code_identity": {
+    "git_head": "183aec5c29442a0f06b8b06a269dc665cb0c03d8",
+    "files_sha256": {
+      "apps/web/src/RunWorkbench.tsx": "f08edc86c983a004cfe1c47c0952f25ca8642142b6b89b42d69040837eb3140d",
+      "apps/web/src/RunPreflight.tsx": "9b7d781b4e1d9bb563248a2d2d8ed29ba3213be1c5d75120c79586bce5e7e8b4",
+      "apps/web/src/api.ts": "7b5fefd64b5f6018fee680ad456f791f87cc44a0cb203e1bdf3789a8af748bf5",
+      "src/xmodel_ext/workflow/service.py": "0f19c0f2177a2a615254fca4dc770dd9e056cce96bbd41a50c9a305c2b809edf",
+      "src/xmodel_ext/workflow/engine.py": "59c220c509a14bf7d7e344f75c86645052db6fcabb83bac4326332bde49d9aaa",
+      "src/xmodel_ext/workflow/state.py": "d7e24310f50c441f45416e7e4909c9485ba1bcb9a5a4a8063e4905e3edc6f6b4",
+      "src/xmodel_ext/api/__init__.py": "0573507ac61d9e938f4c623f60f78289b921e3f0571e2606672a4295b81b708b",
+      "src/xmodel_ext/contracts/experience.py": "2daa9feb7a0ecc3dad72d7d1c3fb83ece672f2fe69d41553a74d9196c72b0fdd",
+      "src/xmodel_ext/workflow/plan_compiler.py": "fd515935084464a54f5239c705a1143b53242b98efb4cc51868bea1ac4179ddf"
+    },
+    "files_sha256_after": {
+      "apps/web/src/RunWorkbench.tsx": "f08edc86c983a004cfe1c47c0952f25ca8642142b6b89b42d69040837eb3140d",
+      "apps/web/src/RunPreflight.tsx": "9b7d781b4e1d9bb563248a2d2d8ed29ba3213be1c5d75120c79586bce5e7e8b4",
+      "apps/web/src/api.ts": "7b5fefd64b5f6018fee680ad456f791f87cc44a0cb203e1bdf3789a8af748bf5",
+      "src/xmodel_ext/workflow/service.py": "0f19c0f2177a2a615254fca4dc770dd9e056cce96bbd41a50c9a305c2b809edf",
+      "src/xmodel_ext/workflow/engine.py": "59c220c509a14bf7d7e344f75c86645052db6fcabb83bac4326332bde49d9aaa",
+      "src/xmodel_ext/workflow/state.py": "d7e24310f50c441f45416e7e4909c9485ba1bcb9a5a4a8063e4905e3edc6f6b4",
+      "src/xmodel_ext/api/__init__.py": "0573507ac61d9e938f4c623f60f78289b921e3f0571e2606672a4295b81b708b",
+      "src/xmodel_ext/contracts/experience.py": "2daa9feb7a0ecc3dad72d7d1c3fb83ece672f2fe69d41553a74d9196c72b0fdd",
+      "src/xmodel_ext/workflow/plan_compiler.py": "fd515935084464a54f5239c705a1143b53242b98efb4cc51868bea1ac4179ddf"
+    },
+    "extra_09a_files_sha256_after": {
+      "src/xmodel_ext/contracts/experience.py": "2daa9feb7a0ecc3dad72d7d1c3fb83ece672f2fe69d41553a74d9196c72b0fdd",
+      "src/xmodel_ext/workflow/state.py": "d7e24310f50c441f45416e7e4909c9485ba1bcb9a5a4a8063e4905e3edc6f6b4"
+    },
+    "changed_during_run": [],
+    "tracked_code_stable_during_run": true
+  },
+  "build": {
+    "command": [
+      "C:\\Users\\cc\\AppData\\Local\\fnm_multishells\\8792_1798408287557\\node.EXE",
+      "D:\\xDev\\xModel-Ext\\xModel-Ext-i106-r6-k3\\apps\\web\\node_modules\\vite\\bin\\vite.js",
+      "build",
+      "--outDir",
+      "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\10d-browser-dist-7s8o1ist",
+      "--emptyOutDir"
+    ],
+    "dist": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\10d-browser-dist-7s8o1ist",
+    "log": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\10d-browser-dist-7s8o1ist-vite-build.log",
+    "index_sha256": "0c939e01b59739beae5e2dd0a84c160cc50fedcbd22ab2431616f9c6cad63e1b"
+  },
+  "dist_index_sha256": "0c939e01b59739beae5e2dd0a84c160cc50fedcbd22ab2431616f9c6cad63e1b",
+  "dist_js_files": [
+    "index-CzH6JYUz.js"
+  ],
+  "fixture_policy": {
+    "counts_as_model_training": false,
+    "namespace": "engineering_fixture",
+    "training_status": "NOT_TRAINING_CPU_ENGINEERING",
+    "r41_note": "R41 12-node topology (conditions/joins/depends_on/conditional edges) on allowlisted engineering.cpu_scripted handlers; builtin R41 training template preflight stays BLOCKED on FIT_CREDENTIAL_MISSING (proven separately)."
+  },
+  "phases": {},
+  "entries_sweep": [
+    {
+      "entry": "模型库",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/models",
+      "h2": [
+        "模型库"
+      ]
+    },
+    {
+      "entry": "数据集",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/datasets",
+      "h2": [
+        "数据集"
+      ]
+    },
+    {
+      "entry": "训练模板",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/templates",
+      "h2": [
+        "训练模板",
+        "模板共享草案对话",
+        "模板依赖图（草案 · 非运行记录）",
+        "节点列表视图（与图同源数据）",
+        "模板版本列表"
+      ]
+    },
+    {
+      "entry": "训练环境",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/environments",
+      "h2": [
+        "训练环境"
+      ]
+    },
+    {
+      "entry": "设置",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/settings",
+      "h2": [
+        "设置"
+      ]
+    },
+    {
+      "entry": "工作台",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/home",
+      "h2": [
+        "工作台",
+        "目标对话",
+        "最近项目",
+        "下一步（流程概览，非运行记录）"
+      ]
+    },
+    {
+      "entry": "mobile-390-模型库",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/models",
+      "scrollWidth": 390,
+      "contentScrollWidth": 390
+    },
+    {
+      "entry": "mobile-390-数据集",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/datasets",
+      "scrollWidth": 390,
+      "contentScrollWidth": 390
+    },
+    {
+      "entry": "mobile-390-训练模板",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/templates",
+      "scrollWidth": 390,
+      "contentScrollWidth": 390
+    },
+    {
+      "entry": "mobile-390-训练环境",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/environments",
+      "scrollWidth": 390,
+      "contentScrollWidth": 390
+    },
+    {
+      "entry": "mobile-390-执行计划",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-517b608afa44b36beba9/runs/d026663946c2b409e0faad56554f0f25/tasks/slow",
+      "scrollWidth": 390,
+      "contentScrollWidth": 390
+    },
+    {
+      "entry": "mobile-390-工作台",
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/home",
+      "scrollWidth": 390,
+      "contentScrollWidth": 390
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01-1280-preflight-ready-confirmed",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\01-1280-preflight-ready-confirmed.png",
+      "sha256": "4bad082b73980a9c3464af2c384f55a08411f0967e24bd3012d1b5d5af6fe61d",
+      "bytes": 1465569,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans"
+    },
+    {
+      "name": "02-1280-hold-intent-not-autostarted",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\02-1280-hold-intent-not-autostarted.png",
+      "sha256": "bb64126e5a3c39d1daad4f524d439dd1e7229fbd46539ace49994c12c915749e",
+      "bytes": 1463671,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans"
+    },
+    {
+      "name": "03-1280-06b-complete-policy-skip-detail",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\03-1280-06b-complete-policy-skip-detail.png",
+      "sha256": "26451039026e472bffffd930f56141dbcc1b9f8fa92bba149a9e514b07360bef",
+      "bytes": 1780888,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-522af675fed55c5e5d4e/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f/tasks/A1"
+    },
+    {
+      "name": "04-1280-r41-1600-all-succeeded",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\04-1280-r41-1600-all-succeeded.png",
+      "sha256": "288da5522aefa3c8f0eacf4f686cbe682cc9471eeeb89d0fd730059cb08e0c8b",
+      "bytes": 1842848,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-522af675fed55c5e5d4e/runs/275b7a34b6c50c96227dd40cab8ab2e0/tasks/C50"
+    },
+    {
+      "name": "05-1280-r41-799-failed-at-c_select-barrier",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\05-1280-r41-799-failed-at-c_select-barrier.png",
+      "sha256": "7b0481fb8a5564444d7d96d695f655778d1d34a1fab06133aa260cc718792ee6",
+      "bytes": 1850095,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-522af675fed55c5e5d4e/runs/ad0830855672250893c567a537f8b615/tasks/C_select"
+    },
+    {
+      "name": "05b-1280-authentic-r41-ui-blocked-without-credential",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\05b-1280-authentic-r41-ui-blocked-without-credential.png",
+      "sha256": "fa7ec8a9b6ab0da90e31d98a1d40cf1a4b120affa091aee1345764966df7edc8",
+      "bytes": 1635394,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans"
+    },
+    {
+      "name": "05c-1280-authentic-r41-with-credential-complete-skip",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\05c-1280-authentic-r41-with-credential-complete-skip.png",
+      "sha256": "504b28a2ef151707b0ffa84128b76d3cbd7062a003ff4ad757960c9479a164e9",
+      "bytes": 1991805,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-df431cf7ce92892aadb8/runs/cb1ae8aca6ceeaadd5c7e874bf92c531/tasks/C50"
+    },
+    {
+      "name": "06-1280-cancelled-by-ui-button",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\06-1280-cancelled-by-ui-button.png",
+      "sha256": "b4e74792cf70321e2eca567df813c0fd45a49a2701696622e112a844f0bf00d0",
+      "bytes": 1862058,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-517b608afa44b36beba9/runs/d026663946c2b409e0faad56554f0f25/tasks/slow"
+    },
+    {
+      "name": "07-1280-failed-flaky-before-reload",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\07-1280-failed-flaky-before-reload.png",
+      "sha256": "194b331f08f60ae12c57f1226179ab23d7ab22582f4a92d8b5301980212abcfc",
+      "bytes": 1869396,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky"
+    },
+    {
+      "name": "07b-1280-failed-after-reload",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\07b-1280-failed-after-reload.png",
+      "sha256": "2e1b1669e69e9e6eca97a22d8dc6c8fb21396548ab417d805118b0aab1bf51f6",
+      "bytes": 1205737,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky"
+    },
+    {
+      "name": "08-1280-retry-recovered-2-attempts",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\08-1280-retry-recovered-2-attempts.png",
+      "sha256": "53386da3a2389e0ee6e441a858678681d44cbc85833ce867226a8644547b7bf4",
+      "bytes": 1228157,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky"
+    },
+    {
+      "name": "08b-1280-retry-recovered-after-second-reload",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\08b-1280-retry-recovered-after-second-reload.png",
+      "sha256": "97c7b2cc8e1cf75240a9e115f92d631667933e8a26195c0105cef04b18d05b62",
+      "bytes": 1225189,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky"
+    },
+    {
+      "name": "09-1280-cross-project-B-rejects-A-run",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\09-1280-cross-project-B-rejects-A-run.png",
+      "sha256": "10aec2286333bfe972bd9669a35b3a7dd4a588b35a34f1d14cc17a132092a64f",
+      "bytes": 965818,
+      "url": "http://127.0.0.1:56892/#/projects/8f991724f27449d4b20051adfde3dd7b/plans/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f"
+    },
+    {
+      "name": "10-1280-experience-library-entry",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\10-1280-experience-library-entry.png",
+      "sha256": "e6b8116662ad564a053230ef5b44397751a0809848394414a1b4c13e4bdc741a",
+      "bytes": 143269,
+      "url": "http://127.0.0.1:56892/#/legacy/artifacts/36479b404627484cb07023e4b7cb0f4a"
+    },
+    {
+      "name": "11-1280-experience-negative-filter",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\11-1280-experience-negative-filter.png",
+      "sha256": "944308618fdab68b5fb9d11fd9d0fb364766c46ec8770d42de08c6f46bf210c3",
+      "bytes": 165248,
+      "url": "http://127.0.0.1:56892/#/legacy/artifacts/36479b404627484cb07023e4b7cb0f4a"
+    },
+    {
+      "name": "12-390-mobile-preflight-ready-card",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\12-390-mobile-preflight-ready-card.png",
+      "sha256": "289078f0062d04fc09f3f487eaad545bb3b0d163c4e02f424033aa6aba4b9eab",
+      "bytes": 28454,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky"
+    },
+    {
+      "name": "13-390-deep-link-reload-C50-skipped",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\13-390-deep-link-reload-C50-skipped.png",
+      "sha256": "6dccad9edbe1f10096938bd4e0cc628cbe0b76baf6a5fbeccdfe8a80fcccffd5",
+      "bytes": 1167206,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-522af675fed55c5e5d4e/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f/tasks/C50"
+    },
+    {
+      "name": "14-390-retry-recovered-two-attempts",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\14-390-retry-recovered-two-attempts.png",
+      "sha256": "201ed3e62c0b59e011f3cd51219cc5327146e3e2bc8298fc3b371e591f61800f",
+      "bytes": 1126559,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky"
+    },
+    {
+      "name": "15-390-cancelled-actions-gated",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\15-390-cancelled-actions-gated.png",
+      "sha256": "a39973d3bc1451d4c6d64acd03795f13fab714fa779b4d87305e0650559b59f3",
+      "bytes": 1095464,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-517b608afa44b36beba9/runs/d026663946c2b409e0faad56554f0f25/tasks/slow"
+    },
+    {
+      "name": "16-390-experience-library",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\screenshots\\16-390-experience-library.png",
+      "sha256": "41789dcfc0e4d8c44d4157df2e3f437adea8f1ea6ed04473cd979c20cb62b0a4",
+      "bytes": 100731,
+      "url": "http://127.0.0.1:56892/#/legacy/artifacts/36479b404627484cb07023e4b7cb0f4a"
+    }
+  ],
+  "dom_snapshots": [
+    {
+      "name": "recovery-after-reload-failed",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\dom\\recovery-after-reload-failed.html",
+      "sha256": "0c882940dd111d94fb9acaf9cd908c7e3acd01e18afd88f865a5448f00e6fcfb",
+      "bytes": 620369,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky"
+    },
+    {
+      "name": "recovery-retry-2-attempts",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\dom\\recovery-retry-2-attempts.html",
+      "sha256": "10c6e336ea0660b1bbc04a6319a2f9e2d8bd1d0ce5fc84e1e42d5990f76aecbf",
+      "bytes": 634789,
+      "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky"
+    }
+  ],
+  "recovery": {
+    "failed_reload": {
+      "deep_link": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky",
+      "pre_reload_run_state": "FAILED",
+      "post_reload_run_state": "FAILED",
+      "attempt_rows_pre": [
+        "1\tFAILED\tcpu / lease_gen=1 / worker_gen=1\t2026-12-27 22:09:57 UTC\t2026-12-27 22:09:59 UTC\tDagTaskFailedwait_marker_timeout:browser-fix.flag · —"
+      ],
+      "attempt_rows_post": [
+        "1\tFAILED\tcpu / lease_gen=1 / worker_gen=1\t2026-12-27 22:09:57 UTC\t2026-12-27 22:09:59 UTC\tDagTaskFailedwait_marker_timeout:browser-fix.flag · —"
+      ]
+    },
+    "retry_after_reload": {
+      "run_id": "ab4440557f2185a3acfdd1534db6909f",
+      "final_state": "COMPLETE",
+      "attempt_rows": [
+        "2\tSUCCEEDED\tcpu / lease_gen=1 / worker_gen=2\t2026-12-27 22:10:05 UTC\t2026-12-27 22:10:05 UTC\t6d1cd582a8a5c4b80f",
+        "1\tFAILED\tcpu / lease_gen=1 / worker_gen=1\t2026-12-27 22:09:57 UTC\t2026-12-27 22:09:59 UTC\tDagTaskFailedwait_marker_timeout:browser-fix.flag · —"
+      ],
+      "keep_attempts": 1,
+      "flaky_db_attempts": [
+        {
+          "attempt": 1,
+          "status": "FAILED",
+          "job_id": "djbbccd48b0b290b9658652883981502d6651bc832"
+        },
+        {
+          "attempt": 2,
+          "status": "SUCCEEDED",
+          "job_id": "djca55985df590a45b8d7ec82617e0d0107f66b07b"
+        }
+      ]
+    }
+  },
+  "ledger_09a": {
+    "note": "09A Facts & run-terminal Experiences verified directly against real SQLite via StateStore; 09A has no HTTP/UI ledger surface in current tree (browser experience UI step above covers legacy /studio/experience library).",
+    "project_A_runs": [
+      {
+        "run_id": "af06068e7ebba6bcabc6e5bdbb8b1e7f",
+        "state": "COMPLETE",
+        "plan_digest": "e05aecd8f8f6",
+        "experience_outcomes": [
+          "SUCCEEDED"
+        ],
+        "experience_count": 1,
+        "fact_status_counts": {
+          "SUCCEEDED": 9,
+          "SKIPPED": 3
+        },
+        "policy_skip_facts": 3,
+        "submission_namespace": "engineering_fixture"
+      },
+      {
+        "run_id": "275b7a34b6c50c96227dd40cab8ab2e0",
+        "state": "COMPLETE",
+        "plan_digest": "e05aecd8f8f6",
+        "experience_outcomes": [
+          "SUCCEEDED"
+        ],
+        "experience_count": 1,
+        "fact_status_counts": {
+          "SUCCEEDED": 12
+        },
+        "policy_skip_facts": 0,
+        "submission_namespace": "engineering_fixture"
+      },
+      {
+        "run_id": "ad0830855672250893c567a537f8b615",
+        "state": "FAILED",
+        "plan_digest": "e05aecd8f8f6",
+        "experience_outcomes": [
+          "FAILED"
+        ],
+        "experience_count": 1,
+        "fact_status_counts": {
+          "SUCCEEDED": 4,
+          "SKIPPED": 3,
+          "BLOCKED": 5
+        },
+        "policy_skip_facts": 3,
+        "submission_namespace": "engineering_fixture"
+      },
+      {
+        "run_id": "cb1ae8aca6ceeaadd5c7e874bf92c531",
+        "state": "COMPLETE",
+        "plan_digest": "da4e5fe1f12e",
+        "experience_outcomes": [
+          "SUCCEEDED"
+        ],
+        "experience_count": 1,
+        "fact_status_counts": {
+          "SUCCEEDED": 9,
+          "SKIPPED": 3
+        },
+        "policy_skip_facts": 3,
+        "submission_namespace": "engineering_fixture"
+      },
+      {
+        "run_id": "d026663946c2b409e0faad56554f0f25",
+        "state": "CANCELLED",
+        "plan_digest": "3db5a473e0eb",
+        "experience_outcomes": [
+          "CANCELLED"
+        ],
+        "experience_count": 1,
+        "fact_status_counts": {
+          "SUCCEEDED": 1,
+          "CANCELLED": 2
+        },
+        "policy_skip_facts": 0,
+        "submission_namespace": "engineering_fixture"
+      },
+      {
+        "run_id": "ab4440557f2185a3acfdd1534db6909f",
+        "state": "COMPLETE",
+        "plan_digest": "5535b6ab150a",
+        "experience_outcomes": [
+          "SUCCEEDED",
+          "FAILED"
+        ],
+        "experience_count": 2,
+        "fact_status_counts": {
+          "SUCCEEDED": 3,
+          "FAILED": 1,
+          "BLOCKED": 1
+        },
+        "policy_skip_facts": 0,
+        "submission_namespace": "engineering_fixture"
+      }
+    ],
+    "project_B_experience_count": 0,
+    "project_B_fact_count": 0,
+    "compensation_repeat": {
+      "backfilled_outbox": 0,
+      "skipped_events": 0,
+      "processed_outbox": 0,
+      "facts_written": 0,
+      "experiences_written": 0,
+      "failed_outbox": 0,
+      "errors": [],
+      "pending": 0,
+      "facts_total": 56,
+      "experiences_total": 7
+    }
+  },
+  "console_errors_unexpected": [],
+  "console_errors_expected_negative": [
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-df431cf7ce92892aadb8/runs/cb1ae8aca6ceeaadd5c7e874bf92c531/dispatch",
+      "reason": "intentional negative window (URL/time matched)"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f",
+      "reason": "intentional negative window (URL/time matched)"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f",
+      "reason": "intentional negative window (URL/time matched)"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f/actions",
+      "reason": "intentional negative window (URL/time matched)"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/plans/plan-522af675fed55c5e5d4e",
+      "reason": "intentional negative window (URL/time matched)"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f/logs",
+      "reason": "intentional negative window (URL/time matched)"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f",
+      "reason": "intentional negative window (URL/time matched)"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f/logs?after=0&limit=50",
+      "reason": "intentional negative window (URL/time matched)"
+    }
+  ],
+  "console_all_errors": [
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-df431cf7ce92892aadb8/runs/cb1ae8aca6ceeaadd5c7e874bf92c531/dispatch"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f/actions"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/plans/plan-522af675fed55c5e5d4e"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f/logs"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f"
+    },
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f/logs?after=0&limit=50"
+    }
+  ],
+  "resource_404_console_notices": [],
+  "http_4xx_non_window_urls": [],
+  "http_5xx_all": [],
+  "generation_studio_concurrency_guard": {
+    "endpoint": "/generation-studio/runs (and /generation-studio/* first concurrent lazy init)",
+    "root_cause": "service.py _generation_studio_instance lazy singleton cache is unsynchronized; concurrent first requests race GenerationStudio.__init__ ALTER TABLE ADD COLUMN last_batch_attempt_id -> sqlite3.OperationalError duplicate column -> HTTP 500. Sequential retry returns 200.",
+    "http_500_records": [],
+    "console_500_records": [],
+    "sequential_retry_200_verified": true,
+    "status": "fixed-by-coordinator-RLock-2026-12-26; strict zero-5xx guard enforced below",
+    "strict_regression_test": "tests/api/test_r6_10d_cpu_journey_api.py :: test_10b_generation_studio_first_init_concurrency_serialized_strict"
+  },
+  "page_errors": [],
+  "request_failures_unexpected": [],
+  "request_failures_aborted_navigation": [
+    {
+      "page": "1280",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/candidate-models",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "page": "1280",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/evaluation/runs?limit=5",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "page": "1280",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/candidate-models",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "page": "1280",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/candidate-models",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "page": "1280",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/runs",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "page": "390",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/runs",
+      "failure": "net::ERR_ABORTED"
+    }
+  ],
+  "network_api_calls_count": 342,
+  "network_status_counts": {
+    "200": 329,
+    "201": 1,
+    "202": 4,
+    "409": 1,
+    "404": 7
+  },
+  "expected_negative_http_responses": [
+    {
+      "page": "1280",
+      "method": "POST",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-df431cf7ce92892aadb8/runs/cb1ae8aca6ceeaadd5c7e874bf92c531/dispatch",
+      "status": 409
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "POST",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f/actions",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/plans/plan-522af675fed55c5e5d4e",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f/logs",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f/logs?after=0&limit=50",
+      "status": 404
+    }
+  ],
+  "http_status_4xx_5xx": [
+    {
+      "page": "1280",
+      "method": "POST",
+      "url": "http://127.0.0.1:56892/api/v1/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-df431cf7ce92892aadb8/runs/cb1ae8aca6ceeaadd5c7e874bf92c531/dispatch",
+      "status": 409
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "POST",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f/actions",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/plans/plan-522af675fed55c5e5d4e",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/ab4440557f2185a3acfdd1534db6909f/logs",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f",
+      "status": 404
+    },
+    {
+      "page": "1280",
+      "method": "GET",
+      "url": "http://127.0.0.1:56892/api/v1/projects/8f991724f27449d4b20051adfde3dd7b/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f/logs?after=0&limit=50",
+      "status": 404
+    }
+  ],
+  "checks": [
+    {
+      "name": "empty-db-create-project-from-ui",
+      "state": "PASS",
+      "detail": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/home"
+    },
+    {
+      "name": "empty-db-server-has-only-created-project",
+      "state": "PASS",
+      "detail": "36479b404627484cb07023e4b7cb0f4a"
+    },
+    {
+      "name": "entry-1280-menu-模型库",
+      "state": "PASS",
+      "detail": {
+        "h2": [
+          "模型库"
+        ]
+      }
+    },
+    {
+      "name": "entry-1280-menu-数据集",
+      "state": "PASS",
+      "detail": {
+        "h2": [
+          "数据集"
+        ]
+      }
+    },
+    {
+      "name": "entry-1280-menu-训练模板",
+      "state": "PASS",
+      "detail": {
+        "h2": [
+          "训练模板",
+          "模板共享草案对话",
+          "模板依赖图（草案 · 非运行记录）",
+          "节点列表视图（与图同源数据）",
+          "模板版本列表"
+        ]
+      }
+    },
+    {
+      "name": "entry-1280-menu-训练环境",
+      "state": "PASS",
+      "detail": {
+        "h2": [
+          "训练环境"
+        ]
+      }
+    },
+    {
+      "name": "entry-1280-menu-设置",
+      "state": "PASS",
+      "detail": {
+        "h2": [
+          "设置"
+        ]
+      }
+    },
+    {
+      "name": "entry-1280-menu-工作台",
+      "state": "PASS",
+      "detail": {
+        "h2": [
+          "工作台",
+          "目标对话",
+          "最近项目",
+          "下一步（流程概览，非运行记录）"
+        ]
+      }
+    },
+    {
+      "name": "05c-load-assets-readonly-real-catalog",
+      "state": "PASS",
+      "detail": {
+        "tag": "已读取候选：模板 1"
+      }
+    },
+    {
+      "name": "asset-dropdown-populates-real-template-ref",
+      "state": "PASS",
+      "detail": {
+        "task_type": "data",
+        "template": {
+          "project_id": "36479b404627484cb07023e4b7cb0f4a",
+          "kind": "template",
+          "id": "t10d-r41-cpu-journey",
+          "revision": 1,
+          "digest": "ecaca4fed7e526be03a516a4afc0802bf7f426d9d28cbd911b534bf4a9adde4e"
+        }
+      }
+    },
+    {
+      "name": "ui-preflight-ready-12-node-r41",
+      "state": "PASS",
+      "detail": {
+        "digest": "e05aecd8f8f65cc3ac8dcbd7715476f83634e09e6ab5f96d7d67dbc39dc6c9b0"
+      }
+    },
+    {
+      "name": "ui-submit-disabled-before-pin-confirm",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "ui-pin-POST-plans-200",
+      "state": "PASS",
+      "detail": 200
+    },
+    {
+      "name": "ui-confirm-POST-confirm-200-server-receipt",
+      "state": "PASS",
+      "detail": 200
+    },
+    {
+      "name": "ui-submit-enabled-after-server-confirmation",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "ui-submit-creates-HOLD-only-no-autostart",
+      "state": "PASS",
+      "detail": {
+        "state": "HOLD",
+        "runnable": false,
+        "training_authorized": false,
+        "autostart": false
+      }
+    },
+    {
+      "name": "hold-intent-not-materialized-in-06a-yet",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "browser-explicit-dispatch-202-keeps-run-id",
+      "state": "PASS",
+      "detail": 202
+    },
+    {
+      "name": "06b-ui-complete-with-policy-skips-and-flags",
+      "state": "PASS",
+      "detail": "allocated=false）。列表按 created_at DESC、ID DESC（时间相同稳定 ID 倒序）；日志按 sequence 游标去重跟随，断流/离线保留最后更新时间与游标并指数退避重连，日志与参数均经服务端+浏览器双重脱敏。\n选择固定计划（plans 列表）\nplan-522af675fed55c5e5d4e\n选择运行（按创建时间与 ID 倒序）\naf06068e7ebb… · COMPLETE\n加载 planId\n加载 runId\n刷 新\n清空选择\n计划列表来自 GET /plans（按行倒序），运行列表来自 06A /plans/{id}/runs（服务端 keyset 游标 created_at DESC, run_id DESC）。\n本项目尚未发现固定计划；可在上方输入 planId 或 runId 深链加载，或使用下方 05C 面板实例化并派发计划。\nplanId=plan-522af675fed55c5e5d4e\nplan.state=READY\nrun.state=COMPLETE\ngeneration=1\ntraining_authorized=false\ngpu_allocated=false\nplan_digest=e05aecd8f8f65cc3ac8dcbd7715476f83634e09e6ab5f96d7d67dbc39dc6c9b0"
+    },
+    {
+      "name": "c50-policy-skip-reason-visible-in-ui",
+      "state": "PASS",
+      "detail": {
+        "skip_reason": "condition_not_satisfied:C25_safe_and_capacity_sufficient"
+      }
+    },
+    {
+      "name": "a1-attempts-and-receipt-artifacts-in-ui",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "r41-1600-c50-d1-d2-all-succeeded",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "r41-799-c_select-blocked-reason-in-dom",
+      "state": "PASS",
+      "detail": "ICIENT_SAMPLES）\n置信水平 90% · 样本数 n=0（当前代 0 / 历史代 0 / 其他运行 0）· 最少需 3 个匹配样本 · 模型残差预测区间（非保证上下界）\n设备空闲未知\n任务被策略或资源门禁阻塞\nBLOCKED\n任务等待原因：无（非排队/等待状态或未上报） · 累计排队等待：0.00 秒 · 队位参考：未知\n耗时与活动分账（训练 / 生成 / 打分 / 等待互不混算）\n墙钟 1.22 秒 = 训练 0.00 秒 + 生成 0.00 秒 + 打分 0.00 秒 + 等待 1.22 秒\n训练样本 0\n已执行：0.00 秒\n吞吐：未知\n峰值显存：未知\n生成样本 0\n已执行：0.00 秒\n吞吐：未知\n峰值显存：未知\n打分样本 0\n已执行：0.00 秒\n吞吐：未知\n峰值显存：未知\n等待分账：排队 0.00 秒 · 暂停 0.00 秒 · 外部等待 0.00 秒 · 阻塞/中断 1.22 秒\n有效计算合计 0.00 秒 / 墙钟 1.22 秒 · 运行代数 0 · 重启/续跑 0 次\n吞吐、峰值与校准上下文\n当前观测吞吐\n未知\n\t\n校准吞吐区间\n未知\n\t\n峰值显存（观测最大值）\n未知\n\n\n整卡显存（快照空闲/总量）\n未知 / 未知\n\t\n硬件 / 精度\n未知 · 精度未知\n\t\n输入长度 / micro batch\n未知 / 未知\n\n\n工作量进度（已完成/总量）\n未知 / 未知 tokens\n\t\n校准拒绝样本数\n0（硬件不符 0、精度不符 0、样本不足/无效另计）\nscope=XMODEL_R6_07C_RESOURCE_ETA_V1 · job=C_select · 生成于 2026-12-27T22:09:29.843Z · 只读监控（runnable=false, training_authorized=false, queue_mutated=false）"
+    },
+    {
+      "name": "authentic-r41-ui-preflight-without-credential-fails-closed",
+      "state": "PASS",
+      "detail": [
+        "FIT_ADMISSION_REJECTED"
+      ]
+    },
+    {
+      "name": "authentic-r41-browser-fetch-preview-with-credential-READY",
+      "state": "PASS",
+      "detail": 200
+    },
+    {
+      "name": "authentic-r41-browser-fetch-HOLD-202-no-autostart",
+      "state": "PASS",
+      "detail": 202
+    },
+    {
+      "name": "authentic-r41-dispatch-without-credential-409-fail-closed",
+      "state": "PASS",
+      "detail": 409
+    },
+    {
+      "name": "authentic-r41-dispatch-with-credential-202",
+      "state": "PASS",
+      "detail": 202
+    },
+    {
+      "name": "authentic-r41-06b-ui-complete-and-real-capability-in-node",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "authentic-r41-C50-node-capability-is-training-j_continue-in-graph",
+      "state": "PASS",
+      "detail": "training.j_continue"
+    },
+    {
+      "name": "ui-cancel-button-enabled-when-running",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "ui-cancel-action-post-body",
+      "state": "PASS",
+      "detail": 200
+    },
+    {
+      "name": "ui-cancel-gates-updated-available-actions-retry-only",
+      "state": "PASS",
+      "detail": "[retry]"
+    },
+    {
+      "name": "ui-failure-localized-flaky-attempt-error-and-branches",
+      "state": "PASS",
+      "detail": "attempt\t状态\t资源/租约代\t开始\t结束\t错误 / 回执摘要\n\nattempt\n\t\n状态\n\t\n资源/租约代\n\t\n开始\n\t\n结束\n\t\n错误 / 回执摘要\n\n1\tFAILED\tcpu / lease_gen=1 / worker_gen=1\t2026-12-27 22:09:57 UTC\t2026-12-27 22:09:59 UTC\tDagTaskFailedwait_marker_timeout:browser-fix.flag · —"
+    },
+    {
+      "name": "refresh-recovery-deep-link-state-and-attempt-rows-preserved",
+      "state": "PASS",
+      "detail": {
+        "url": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-15b2bbaf7d334b34d01a/runs/ab4440557f2185a3acfdd1534db6909f/tasks/flaky",
+        "rows": [
+          "1\tFAILED\tcpu / lease_gen=1 / worker_gen=1\t2026-12-27 22:09:57 UTC\t2026-12-27 22:09:59 UTC\tDagTaskFailedwait_marker_timeout:browser-fix.flag · —"
+        ]
+      }
+    },
+    {
+      "name": "ui-task-retry-POST-actions-200",
+      "state": "PASS",
+      "detail": 200
+    },
+    {
+      "name": "ui-retry-preserves-attempt1-FAILED-adds-attempt2-SUCCEEDED",
+      "state": "PASS",
+      "detail": [
+        "2\tSUCCEEDED\tcpu / lease_gen=1 / worker_gen=2\t2026-12-27 22:10:05 UTC\t2026-12-27 22:10:05 UTC\t6d1cd582a8a5c4b80f",
+        "1\tFAILED\tcpu / lease_gen=1 / worker_gen=1\t2026-12-27 22:09:57 UTC\t2026-12-27 22:09:59 UTC\tDagTaskFailedwait_marker_timeout:browser-fix.flag · —"
+      ]
+    },
+    {
+      "name": "ui-retry-keeps-sibling-branches-succeeded",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "second-refresh-after-retry-still-complete-2-attempts",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "switch-to-B-resets-draft-and-no-A-runs-in-list",
+      "state": "PASS",
+      "detail": {
+        "draft_b": "{}",
+        "b_dom_runs": []
+      }
+    },
+    {
+      "name": "B-06b-panel-foreign-runId-rejected-not-shown",
+      "state": "PASS",
+      "detail": {
+        "run_state": "run.state=未选择"
+      }
+    },
+    {
+      "name": "browser-cross-project-api-all-404",
+      "state": "PASS",
+      "detail": [
+        404,
+        404,
+        404,
+        404
+      ]
+    },
+    {
+      "name": "A-run-unaffected-by-B-cross-cancel-attempt",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "experience-ui-entry-renders-advisory-library-non-runnable",
+      "state": "PASS",
+      "detail": {
+        "count": 16,
+        "status": 200
+      }
+    },
+    {
+      "name": "experience-ui-outcome-filter-NEGATIVE-real-query",
+      "state": "PASS",
+      "detail": 8
+    },
+    {
+      "name": "browser-journey-produced-multiple-real-06a-runs",
+      "state": "PASS",
+      "detail": 6
+    },
+    {
+      "name": "09a-reconcile-events-ok-for-every-browser-run",
+      "state": "PASS",
+      "detail": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "name": "09a-facts-cover-success-failure-cancel-and-policy-skip",
+      "state": "PASS",
+      "detail": {
+        "runs": [
+          [
+            "COMPLETE",
+            [
+              "SUCCEEDED"
+            ],
+            3
+          ],
+          [
+            "COMPLETE",
+            [
+              "SUCCEEDED"
+            ],
+            0
+          ],
+          [
+            "FAILED",
+            [
+              "FAILED"
+            ],
+            3
+          ],
+          [
+            "COMPLETE",
+            [
+              "SUCCEEDED"
+            ],
+            3
+          ],
+          [
+            "CANCELLED",
+            [
+              "CANCELLED"
+            ],
+            0
+          ],
+          [
+            "COMPLETE",
+            [
+              "SUCCEEDED",
+              "FAILED"
+            ],
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "name": "fixture-runs-all-engineering-fixture-namespace-not-training",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "fixture-runs-native-training-false-and-training-unauthorized",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "09a-retried-browser-run-has-two-terminal-experiences",
+      "state": "PASS",
+      "detail": [
+        "SUCCEEDED",
+        "FAILED"
+      ]
+    },
+    {
+      "name": "09a-ledger-project-B-isolated-empty-and-cross-read-KeyError",
+      "state": "PASS",
+      "detail": {
+        "b_exps": 0,
+        "b_facts": 0,
+        "raised": true
+      }
+    },
+    {
+      "name": "09a-compensation-idempotent-and-no-pending-outbox",
+      "state": "PASS",
+      "detail": {
+        "backfilled_outbox": 0,
+        "skipped_events": 0,
+        "processed_outbox": 0,
+        "facts_written": 0,
+        "experiences_written": 0,
+        "failed_outbox": 0,
+        "errors": [],
+        "pending": 0,
+        "facts_total": 56,
+        "experiences_total": 7
+      }
+    },
+    {
+      "name": "browser-authentic-R41-credential-signatures-zero-persistence",
+      "state": "PASS",
+      "detail": {
+        "scanned_files": 27,
+        "leaks": []
+      }
+    },
+    {
+      "name": "1280-no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "1280-no-unexpected-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "1280-no-unexpected-request-failures",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "1280-environment-probe-never-called",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "mobile-390-nav-select-visible",
+      "state": "PASS",
+      "detail": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/home"
+    },
+    {
+      "name": "mobile-390-home-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390
+      }
+    },
+    {
+      "name": "mobile-390-plans-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390
+      }
+    },
+    {
+      "name": "mobile-390-ui-preflight-ready",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "mobile-390-preflight-ready-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390
+      }
+    },
+    {
+      "name": "mobile-390-deep-link-and-reload-preserve-task-skip",
+      "state": "PASS",
+      "detail": "http://127.0.0.1:56892/#/projects/36479b404627484cb07023e4b7cb0f4a/plans/plan-522af675fed55c5e5d4e/runs/af06068e7ebba6bcabc6e5bdbb8b1e7f/tasks/C50"
+    },
+    {
+      "name": "mobile-390-C50-detail-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390
+      }
+    },
+    {
+      "name": "mobile-390-retry-attempts-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390
+      }
+    },
+    {
+      "name": "mobile-390-cancelled-run-retry-enabled-cancel-disabled",
+      "state": "PASS",
+      "detail": true
+    },
+    {
+      "name": "mobile-390-cancelled-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390
+      }
+    },
+    {
+      "name": "mobile-390-experience-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390
+      }
+    },
+    {
+      "name": "mobile-390-entry-模型库-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": 390
+    },
+    {
+      "name": "mobile-390-entry-执行计划-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": 390
+    },
+    {
+      "name": "mobile-390-entry-工作台-scrollWidth-le-390",
+      "state": "PASS",
+      "detail": 390
+    },
+    {
+      "name": "390-no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "390-no-unexpected-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "390-no-unexpected-request-failures",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "recovery-webm-videos-valid-ebml-and-nonempty",
+      "state": "PASS",
+      "detail": {
+        "v1280_bytes": 21489292,
+        "v390_bytes": 2548738
+      }
+    },
+    {
+      "name": "global-no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "global-no-unexpected-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "global-no-unexpected-request-failures",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "http-4xx-only-expected-window-or-readonly-404",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "zero-http-5xx-across-entire-browser-journey-after-init-lock-fix",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-generation-studio-500-console-lines",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "environment-probe-still-never-called",
+      "state": "PASS",
+      "detail": []
+    }
+  ],
+  "gpu": "NOT_RUN",
+  "training": "NOT_RUN_CPU_ENGINEERING_FIXTURE_ONLY",
+  "model_quality": "NOT_RUN",
+  "paid_api_calls": 0,
+  "probe_calls": [],
+  "playwright_browsers_bridge": {
+    "PLAYWRIGHT_BROWSERS_PATH": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\10d-pw-browsers",
+    "ffmpeg_binary_path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\10d-pw-browsers\\ffmpeg-1013\\ffmpeg-win64.exe",
+    "ffmpeg_source_local_binary": "D:\\Application\\ffmpeg\\bin\\ffmpeg.EXE",
+    "ffmpeg_expected_folder": "ffmpeg-1013",
+    "supports_libvpx_vp9": true,
+    "network_downloads": 0
+  },
+  "authentic_r41_browser": {
+    "plan_id": "plan-df431cf7ce92892aadb8",
+    "run_id": "cb1ae8aca6ceeaadd5c7e874bf92c531",
+    "ui_no_credential_preflight_state": "BLOCKED",
+    "ui_no_credential_blockers": [
+      "FIT_ADMISSION_REJECTED"
+    ],
+    "dispatch_without_credential_http_status": 409,
+    "with_credential_run_state": "COMPLETE",
+    "C50_status": "SKIPPED",
+    "C25_status": "SUCCEEDED",
+    "D2_status": "SKIPPED",
+    "C50_node_capability": "training.j_continue"
+  },
+  "credential_non_persistence_scan": {
+    "scanned_files_count": 27,
+    "leak_count": 0,
+    "scope": "all server workspace/authority/intent SQLite files (+WAL/SHM) and authentic R41 run_dir JSON/log/txt files"
+  },
+  "video_1280": {
+    "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\video\\10d-journey-recovery-1280.webm",
+    "bytes": 21489292,
+    "sha256": "d9d2e10126cfbd2b33fe747a7d411a213dbf7cc6fd4f46d81c152bb7ed5b9fcc",
+    "webm_ebml_magic_hex": "1a45dfa3"
+  },
+  "mobile_experience_width_measured": {
+    "scrollWidth": 390,
+    "innerWidth": 390,
+    "contentScrollWidth": 390
+  },
+  "mobile_all_business_entries_widths": {
+    "mobile-390-模型库": 390,
+    "mobile-390-数据集": 390,
+    "mobile-390-训练模板": 390,
+    "mobile-390-训练环境": 390,
+    "mobile-390-执行计划": 390,
+    "mobile-390-工作台": 390
+  },
+  "video_390": {
+    "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\10d\\video\\10d-journey-recovery-390.webm",
+    "bytes": 2548738,
+    "sha256": "35277db3168067831e1c2f2a466fdba68c5132221802485a805cebaef01eff78",
+    "webm_ebml_magic_hex": "1a45dfa3"
+  },
+  "network_api_calls": 342
+}

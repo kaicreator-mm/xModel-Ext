@@ -1,0 +1,334 @@
+{
+  "task": "R6 08A 独立评测和选优",
+  "chromium_version": "151.0.7922.34",
+  "real_comet": "NOT_RUN",
+  "real_gpu": "NOT_RUN",
+  "route_mocks": 0,
+  "passed": true,
+  "widths": {
+    "1280": {
+      "checks_passed": 23,
+      "checks": [
+        {
+          "name": "cold-open-panel-and-boundaries-visible",
+          "status": "PASS",
+          "detail": {
+            "tags": "真实 GPU: NOT_RUN\n真实 COMET: NOT_RUN\n模型下载: NOT_RUN\n付费 API: NOT_RUN\nholdout/Test 不访问\nFIT 不作评测分母"
+          }
+        },
+        {
+          "name": "single-direction-metric-recommend-and-domain-slices",
+          "status": "PASS",
+          "detail": {
+            "slice_rows": 3
+          }
+        },
+        {
+          "name": "bidirectional-opposite-retains-baseline-with-domain-breakdown",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "missing-comet-null-never-zero-policy-gated",
+          "status": "PASS",
+          "detail": {
+            "null_comet_cells_in_candidate": 6
+          }
+        },
+        {
+          "name": "pending-semantics-never-adopted-despite-chrfpp-gain",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "semantic-degraded-never-adopted-despite-chrfpp-gain",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "no-gain-retains-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "truncation-hard-constraint-blocks-promotion",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "protocol-mismatch-incomparable-null-deltas",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "single-model-only-scorecard-hold-no-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "batch-1-4-8-parity-eos-comet-facts-verified",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "batch-anomaly-falls-back-to-1-only-for-anomalous-model",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "after-scenario-matrix:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 1280,
+            "innerWidth": 1280,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 11
+          }
+        },
+        {
+          "name": "deep-link-refresh-loads-persisted-scorecards-decision-with-zero-rerun",
+          "status": "PASS",
+          "detail": {
+            "evaluation_id": "ie-7cdda28a9dca4a2caad5afce"
+          }
+        },
+        {
+          "name": "recent-run-receipt-open-is-read-only",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "saved-04c-protocol-selected-by-digest-over-http",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "model-library-real-items-fixture-profile-comparison",
+          "status": "PASS",
+          "detail": {
+            "selected_options": [
+              "m-cand · rev 1 · 1fa7b69cc9…",
+              "m-base · rev 1 · c079195f0a…"
+            ]
+          }
+        },
+        {
+          "name": "unexecuted-model-library-refs-honest-not-run-no-fabricated-metrics",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "after-library-flow:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 1280,
+            "innerWidth": 1280,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 8
+          }
+        },
+        {
+          "name": "plan-node-real-persisted-predictions-shared-service-unreviewed-hold-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "client-duplicate-node-task-input-rejected-before-network",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "final-layout:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 1280,
+            "innerWidth": 1280,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 3
+          }
+        },
+        {
+          "name": "zero-pageerror-zero-unexpected-console-error-zero-request-failure",
+          "status": "PASS",
+          "detail": null
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "request_failures": []
+    },
+    "390": {
+      "checks_passed": 23,
+      "checks": [
+        {
+          "name": "cold-open-panel-and-boundaries-visible",
+          "status": "PASS",
+          "detail": {
+            "tags": "真实 GPU: NOT_RUN\n真实 COMET: NOT_RUN\n模型下载: NOT_RUN\n付费 API: NOT_RUN\nholdout/Test 不访问\nFIT 不作评测分母"
+          }
+        },
+        {
+          "name": "single-direction-metric-recommend-and-domain-slices",
+          "status": "PASS",
+          "detail": {
+            "slice_rows": 3
+          }
+        },
+        {
+          "name": "bidirectional-opposite-retains-baseline-with-domain-breakdown",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "missing-comet-null-never-zero-policy-gated",
+          "status": "PASS",
+          "detail": {
+            "null_comet_cells_in_candidate": 6
+          }
+        },
+        {
+          "name": "pending-semantics-never-adopted-despite-chrfpp-gain",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "semantic-degraded-never-adopted-despite-chrfpp-gain",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "no-gain-retains-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "truncation-hard-constraint-blocks-promotion",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "protocol-mismatch-incomparable-null-deltas",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "single-model-only-scorecard-hold-no-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "batch-1-4-8-parity-eos-comet-facts-verified",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "batch-anomaly-falls-back-to-1-only-for-anomalous-model",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "after-scenario-matrix:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 11
+          }
+        },
+        {
+          "name": "deep-link-refresh-loads-persisted-scorecards-decision-with-zero-rerun",
+          "status": "PASS",
+          "detail": {
+            "evaluation_id": "ie-c3e4cb48a3944e0db1a586d8"
+          }
+        },
+        {
+          "name": "recent-run-receipt-open-is-read-only",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "saved-04c-protocol-selected-by-digest-over-http",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "model-library-real-items-fixture-profile-comparison",
+          "status": "PASS",
+          "detail": {
+            "selected_options": [
+              "m-cand · rev 1 · 1fa7b69cc9…",
+              "m-base · rev 1 · c079195f0a…"
+            ]
+          }
+        },
+        {
+          "name": "unexecuted-model-library-refs-honest-not-run-no-fabricated-metrics",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "after-library-flow:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 8
+          }
+        },
+        {
+          "name": "plan-node-real-persisted-predictions-shared-service-unreviewed-hold-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "client-duplicate-node-task-input-rejected-before-network",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "final-layout:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 3
+          }
+        },
+        {
+          "name": "zero-pageerror-zero-unexpected-console-error-zero-request-failure",
+          "status": "PASS",
+          "detail": null
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "request_failures": []
+    }
+  },
+  "http_boundary_checks": [
+    {
+      "case": "FIT dataset role rejected HTTP 400",
+      "status": 400,
+      "code": "INVALID_EVAL_ROLE"
+    },
+    {
+      "case": "holdout file path rejected HTTP 400 before FS open",
+      "status": 400
+    },
+    {
+      "case": "cross-project run lookup HTTP 404",
+      "status": 404
+    }
+  ],
+  "full_report_temp_path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\08a-evidence-final2\\08a-browser-report.json"
+}

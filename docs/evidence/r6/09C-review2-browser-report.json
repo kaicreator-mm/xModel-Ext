@@ -1,0 +1,482 @@
+{
+  "schema": "xmodel.r6.09c-final-review-fix-verification-browser.v1",
+  "state": "PASS",
+  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-review2-r1",
+  "build": {
+    "dist": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-review2-r1\\dist",
+    "index_sha256": "ca58657c267681d55080f9e383feead91d888fe5c72af4eae07cbda75bb1feca"
+  },
+  "fault_injection_declared": [
+    "A 目标 GET 在 fault_window 内返回 HTTP 500（保持目标错误态，验证三个重试按钮各自发出真实 App objective GET）",
+    "A 目标 GET 在 route 内 sleep 2.5s 后 continue_（真实响应只延迟送达），用于验证加载中 Spin 且无警告/重试按钮",
+    "主动访问 revision=999（真实后端 404）与不匹配 plan_digest（真实 r1 响应被前端摘要核对拒绝）作负例，均在白名单窗口内"
+  ],
+  "source_sha256": {
+    "apps/web/src/App.tsx": "4f1b9ac8788810d65ed8b7e034fe1bff52fe08f7d8c6eee1ea6b45a7ca4d4468",
+    "apps/web/src/home/routeContinuation.ts": "dfbc7555a8c99f6da6dd3d768c97d78730c90eeb20e5e6509cd48dfe282debc0",
+    "apps/web/src/home/objectiveSummary.ts": "2411975319f4368150387071ed4534a340a4193212c0e3ea10b85f672a30d266",
+    "apps/web/src/home/ObjectiveSummaryDashboard.tsx": "a61bbe9121a39b82e049f2677ac1f9d30abe64f871c2984264fc1265b885716a",
+    "apps/web/src/home/LegacyContinuationBar.tsx": "bb175982fca52d1245f315ad215430d830a2df191db7d4892d495d62fe9af948",
+    "tests/ui/integration/r6-home-summary-09c-review.test.tsx": "4c19be1b27815fb34bacea007a668485cd79bafeb2751bb3c03beaf58bf00fa6"
+  },
+  "widths": {
+    "1280": {
+      "checks": [
+        {
+          "name": "spa-jump-0-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-0-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-1-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-1-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-2-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/evaluation/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-2-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/evaluation/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-3-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-3-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-4-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-4-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-5-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/evaluation/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-5-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/evaluation/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "retry-btn-card-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 13,
+            "after": 14
+          }
+        },
+        {
+          "name": "retry-btn-next-action-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 14,
+            "after": 15
+          }
+        },
+        {
+          "name": "retry-btn-blocker-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 15,
+            "after": 16
+          }
+        },
+        {
+          "name": "retry-recovers-real-objective-once-server-healthy",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "loading-renders-Spin-and-no-warning-or-retry",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "loading-spin-clears-when-objective-loaded",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "plan-rows-dedup-by-planDigest-keep-both-r1-r2-digests",
+          "pass": true,
+          "detail": [
+            "236b24a51f5cf43ac7bea9b0dad279e1f13703618676840f0e7c05840e47e3e3",
+            "8c8fca7636d512a45f88e5cbcf5fbb2401ad449bb9f3eea960d4a5d962ff3842"
+          ]
+        },
+        {
+          "name": "r1-row-link-carries-revision-and-plan_digest",
+          "pass": true,
+          "detail": {
+            "href": "#/projects/d46c92f0467d4320a7973582b41b787b/plans/plan-a8590b20d8d1ca6147ab?revision=1&plan_digest=8c8fca7636d512a45f88e5cbcf5fbb2401ad449bb9f3eea960d4a5d962ff3842",
+            "text": "查看计划版本 r1 快照"
+          }
+        },
+        {
+          "name": "r1-revision-link-dagPlan-loads-exact-r1-and-digest-match",
+          "pass": true,
+          "detail": [
+            "http://127.0.0.1:54286/api/v1/projects/d46c92f0467d4320a7973582b41b787b/plans/plan-a8590b20d8d1ca6147ab?revision=1"
+          ]
+        },
+        {
+          "name": "plan-revision-note-does-not-imply-lower-workbench-pinned",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "mismatch-planDigest-rejected-without-fallback",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "unknown-revision-404-never-shows-latest-r2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "final-plans-page-no-horizontal-overflow",
+          "pass": true,
+          "detail": {
+            "doc": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-http-errors",
+          "pass": true,
+          "detail": []
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "http_errors_unexpected": [],
+      "screenshots": [
+        "09C-review2-home-1280.png"
+      ],
+      "http_expected_negative": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/4993331392eb4bdf9b4cb52765048c73/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/4993331392eb4bdf9b4cb52765048c73/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/4993331392eb4bdf9b4cb52765048c73/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/4993331392eb4bdf9b4cb52765048c73/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/d46c92f0467d4320a7973582b41b787b/plans/plan-a8590b20d8d1ca6147ab",
+          "status": 404
+        }
+      ],
+      "console_expected_fault": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "state": "PASS",
+      "passed_count": 28,
+      "total_count": 28
+    },
+    "390": {
+      "checks": [
+        {
+          "name": "spa-jump-0-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-0-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-1-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-1-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-2-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/evaluation/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-2-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/evaluation/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-3-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-3-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-4-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-4-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/runs/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "spa-jump-5-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:54286/#/legacy/evaluation/4993331392eb4bdf9b4cb52765048c73",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-5-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:54286/#/legacy/evaluation/4993331392eb4bdf9b4cb52765048c73"
+        },
+        {
+          "name": "retry-btn-card-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 13,
+            "after": 14
+          }
+        },
+        {
+          "name": "retry-btn-next-action-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 14,
+            "after": 15
+          }
+        },
+        {
+          "name": "retry-btn-blocker-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 15,
+            "after": 16
+          }
+        },
+        {
+          "name": "retry-recovers-real-objective-once-server-healthy",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "loading-renders-Spin-and-no-warning-or-retry",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "loading-spin-clears-when-objective-loaded",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "plan-rows-dedup-by-planDigest-keep-both-r1-r2-digests",
+          "pass": true,
+          "detail": [
+            "236b24a51f5cf43ac7bea9b0dad279e1f13703618676840f0e7c05840e47e3e3",
+            "8c8fca7636d512a45f88e5cbcf5fbb2401ad449bb9f3eea960d4a5d962ff3842"
+          ]
+        },
+        {
+          "name": "r1-row-link-carries-revision-and-plan_digest",
+          "pass": true,
+          "detail": {
+            "href": "#/projects/d46c92f0467d4320a7973582b41b787b/plans/plan-a8590b20d8d1ca6147ab?revision=1&plan_digest=8c8fca7636d512a45f88e5cbcf5fbb2401ad449bb9f3eea960d4a5d962ff3842",
+            "text": "查看计划版本 r1 快照"
+          }
+        },
+        {
+          "name": "r1-revision-link-dagPlan-loads-exact-r1-and-digest-match",
+          "pass": true,
+          "detail": [
+            "http://127.0.0.1:54286/api/v1/projects/d46c92f0467d4320a7973582b41b787b/plans/plan-a8590b20d8d1ca6147ab?revision=1"
+          ]
+        },
+        {
+          "name": "plan-revision-note-does-not-imply-lower-workbench-pinned",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "mismatch-planDigest-rejected-without-fallback",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "unknown-revision-404-never-shows-latest-r2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "final-plans-page-no-horizontal-overflow",
+          "pass": true,
+          "detail": {
+            "doc": 390,
+            "win": 390
+          }
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-http-errors",
+          "pass": true,
+          "detail": []
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "http_errors_unexpected": [],
+      "screenshots": [
+        "09C-review2-home-390.png"
+      ],
+      "http_expected_negative": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/4993331392eb4bdf9b4cb52765048c73/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/4993331392eb4bdf9b4cb52765048c73/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/4993331392eb4bdf9b4cb52765048c73/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/4993331392eb4bdf9b4cb52765048c73/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/d46c92f0467d4320a7973582b41b787b/plans/plan-a8590b20d8d1ca6147ab",
+          "status": 404
+        }
+      ],
+      "console_expected_fault": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "state": "PASS",
+      "passed_count": 28,
+      "total_count": 28
+    }
+  },
+  "seed": {
+    "pid_a": "4993331392eb4bdf9b4cb52765048c73",
+    "pid_b": "d46c92f0467d4320a7973582b41b787b",
+    "plan_id_b": "plan-a8590b20d8d1ca6147ab",
+    "pdg1": "8c8fca7636d512a45f88e5cbcf5fbb2401ad449bb9f3eea960d4a5d962ff3842",
+    "pdg2": "236b24a51f5cf43ac7bea9b0dad279e1f13703618676840f0e7c05840e47e3e3",
+    "plan_revision_r2": 2
+  }
+}

@@ -1,0 +1,451 @@
+{
+  "schema": "xmodel.r6.09c-review-fix-repro-browser.v1",
+  "state": "PASS",
+  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-review-final-r1",
+  "build": {
+    "dist": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\09c-review-final-r1\\dist",
+    "index_sha256": "ca58657c267681d55080f9e383feead91d888fe5c72af4eae07cbda75bb1feca"
+  },
+  "fault_injection_declared": [
+    "A 项目 objective GET 延迟 2s（route.continue_ 转发真实后端响应，不修改 body/status），用于慢响应竞态复现",
+    "B 项目 objective GET 在显式 fault_window 内返回 HTTP 500（用于 catch 清空/禁保存复现），窗口内 console 错误单独白名单"
+  ],
+  "source_sha256": {
+    "apps/web/src/App.tsx": "4f1b9ac8788810d65ed8b7e034fe1bff52fe08f7d8c6eee1ea6b45a7ca4d4468",
+    "apps/web/src/ToolWorkspace.tsx": "81c27e54e47b2118b493879ade7dc1300b8c77bd7fe384c3b6dec0e8ba47b33a",
+    "apps/web/src/home/routeContinuation.ts": "dfbc7555a8c99f6da6dd3d768c97d78730c90eeb20e5e6509cd48dfe282debc0",
+    "apps/web/src/home/objectiveSummary.ts": "2411975319f4368150387071ed4534a340a4193212c0e3ea10b85f672a30d266",
+    "apps/web/src/home/summaryClient.ts": "f006b9f985226eaebc35e666146be496e0afdd2cbd7afa49ca0b6c67da0ca64f",
+    "apps/web/src/home/ObjectiveSummaryDashboard.tsx": "a61bbe9121a39b82e049f2677ac1f9d30abe64f871c2984264fc1265b885716a",
+    "apps/web/src/home/LegacyContinuationBar.tsx": "bb175982fca52d1245f315ad215430d830a2df191db7d4892d495d62fe9af948",
+    "tests/ui/integration/r6-home-summary-09c-review.test.tsx": "4c19be1b27815fb34bacea007a668485cd79bafeb2751bb3c03beaf58bf00fa6"
+  },
+  "widths": {
+    "1280": {
+      "checks": [
+        {
+          "name": "switch-to-A-loading-input-cleared",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "late-A-slow-response-never-overwrites-B",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "B-to-A-switch-clears-B-objective-immediately",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "objective-save-disabled-while-loading",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "objective-catch-clears-old-B-value-and-shows-unknown",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "objective-save-disabled-on-read-error",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "summary-no-save-next-action-on-unknown-objective",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "no-PUT-on-disabled-unknown-objective-save",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "chat-refs-empty-when-objective-unknown",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "chat-refs-bind-current-B-objective-only",
+          "pass": true,
+          "detail": [
+            {
+              "digest": "da7a7921014ab24bc656b7001bb84d890d0d73f4807ec519bbb85fa3263788c4",
+              "id": "default",
+              "kind": "objective",
+              "project_id": "40ccbc0fc3534393899405cb1b9631a3",
+              "revision": 1
+            }
+          ]
+        },
+        {
+          "name": "A-objective-on-server-untouched-by-B-session",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "experience-query-landing-normalized-hash-and-search",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/?view=experience#/legacy/artifacts/be1b9c728e664eda903d881f8a1abc8c"
+        },
+        {
+          "name": "explicit-hash-models-wins-over-page-experience",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/be1b9c728e664eda903d881f8a1abc8c/models"
+        },
+        {
+          "name": "click-home-hash-and-page-consistent",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/be1b9c728e664eda903d881f8a1abc8c/home"
+        },
+        {
+          "name": "click-models-link-url-page-consistent",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/be1b9c728e664eda903d881f8a1abc8c/models"
+        },
+        {
+          "name": "click-datasets-link-url-page-consistent",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/be1b9c728e664eda903d881f8a1abc8c/datasets"
+        },
+        {
+          "name": "modern-datasets-page_no_overflow",
+          "pass": true,
+          "detail": {
+            "doc": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "name": "navigate-preserves-history-search-params",
+          "pass": true,
+          "detail": "?keep_param=persistMe"
+        },
+        {
+          "name": "history-back-restores-models-url-and-page",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/?keep_param=persistMe#/projects/be1b9c728e664eda903d881f8a1abc8c/models"
+        },
+        {
+          "name": "legacy-training-label-never-implies-training",
+          "pass": true,
+          "detail": "旧/未确认状态 UNKNOWN（不标成功）\n质量未评\n未决定采纳\nlegacy-review-unknown-b · 旧记录 training_status=UNKNOWN（不推断实训） · 旧工程运行记录\n打开该运行\n工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-bulk-064 · 旧记录 training_status=COMPLETE（不推断实训） · 旧工程运行记录\n打开该运行\n工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-bulk-063 · 旧记录 training_status=COMPLETE（不推断实训） · 旧工程运行记录\n打开该运行\n工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-bulk-062 · 旧记录 training_status=COMPLETE（不推断实训） · 旧工程运行记录\n打开该运行\n工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-bulk-061 · 旧记录 tr"
+        },
+        {
+          "name": "gt50-global-runs-plan-row-not-falsely-unexecuted",
+          "pass": true,
+          "detail": "plan-bcda4d317c982ea…\nr1\n预检 READY\nplan_digest 8f94e7b20596e8a55ece…\n任务类型 data · 最近运行：DAG 执行完成（COMPLETE · outcome=SUCCEEDED）\n查看计划版本 r1 快照\n最近运行详情\n计划内经验（修复中）"
+        },
+        {
+          "name": "plan-row-has-digest-key-and-revision-href",
+          "pass": true,
+          "detail": {
+            "href": "#/projects/40ccbc0fc3534393899405cb1b9631a3/plans/plan-bcda4d317c982ea833d4?revision=1&plan_digest=8f94e7b20596e8a55ece57ac1275a1cf0f51e8aafc7028136839beed7f3ab406",
+            "digests": [
+              "8f94e7b20596e8a55ece57ac1275a1cf0f51e8aafc7028136839beed7f3ab406"
+            ]
+          }
+        },
+        {
+          "name": "review-B-home_no_overflow",
+          "pass": true,
+          "detail": {
+            "doc": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "name": "legacy-path-runId-extracted-and-loaded-target-run",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/?page=runs&project=40ccbc0fc3534393899405cb1b9631a3&runId=legacy-bulk-007#/legacy/runs/40ccbc0fc3534393899405cb1b9631a3"
+        },
+        {
+          "name": "legacy-path-runId-preserved-in-url-and-page-hash-matches",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/?page=runs&project=40ccbc0fc3534393899405cb1b9631a3&runId=legacy-bulk-007#/legacy/runs/40ccbc0fc3534393899405cb1b9631a3"
+        },
+        {
+          "name": "modern-path-runId-canonicalizes-to-plans-and-loads-run",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/40ccbc0fc3534393899405cb1b9631a3/plans/plan-bcda4d317c982ea833d4/runs/ca538ba0d01eda2b8bc698fc3bd10aa5"
+        },
+        {
+          "name": "non-home-missing-project-explicit-warning-datasets",
+          "pass": true,
+          "detail": "链接指向的项目不存在或不可见：nonexistentReview999\n当前目标页面：数据集。已保留原链接项目标识，未静默切换为其他项目冒充；请通过顶部「当前项目」选择已有项目，或点击「返回工作台」创建新项目。"
+        },
+        {
+          "name": "non-home-missing-project-explicit-warning-legacy",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "desktop-legacy-mobile-select-label-prop",
+          "pass": true,
+          "detail": "旧版工具 · runs"
+        },
+        {
+          "name": "external-draft-edit-http-200",
+          "pass": true,
+          "detail": "{\"project_id\":\"40ccbc0fc3534393899405cb1b9631a3\",\"session_id\":\"objective\",\"messages\":[{\"id\":\"1\",\"role\":\"user\",\"text\":\"B初始草案\",\"created_at\":\"2026-12-26T18:29:14.637770+00:00\"},{\"id\":\"2\",\"role\":\"system\",\"text\":\"手工草案已保存；未生成、提交或执行训练计划。\",\"created_at\":\"2026-12-26T18:29:14.650050+00:00\"},{\"id\":\"3\",\"role\":\"user\",\"text\":\"目标未知时refs隔离测试\",\"created_at\":\"2026-12-26T18:29:32.448203+00:00\"},{\"id\":\"4\",\"role\":\"system\",\"text\":\"手工草案已保存；未生成、提交或执行训练计划。\",\"created_at\":\"2026-12-26T18:29:32.465355+00:00\"},{\"id\":\"5\",\"role\":\"user\",\"text\":\"B目标正常refs绑定测试\",\"created_at\":\"2026-12-26T18:29:32.798779+00:00\"},{\"id\":\"6\",\"role\":\"system\",\"text\":\"手工草案已保存；未生成、提交或执行训练计划。\",\"created_at\":\"2026-12-26T18:29:32.814243+00:00\"},{\"id\":\"7\",\"role\":\"system\",\"text\":\"手工编辑已保存为 revision 4；未执行。\",\"created_at\":\"2026-12-26T18:29:39.397062+00:00\"}],\"draft\":{\"project_id\":\"40ccbc0fc3534393899405cb1b9631a3\",\"id\":\"objective\",\"session_id\":\"objective\",\"revision\":4,\"parent_digest\":\"e11d72dc438872eeddaf0ebe0dd4653f46e35235b75fe67ed50120ddfc89d008\",\"digest\":\"37ac57e55b02f174e90b3e029857603b96169ca4cc30a534087bab35adb4b343\",\"intent\":\"objective\",\"proposal\":{\"goal\":\"B目标正常refs绑定测试\",\"review_external_marker\":\"EXT_REFRESH_MARKER_1280\"},\"refs\":[{\"digest\":\"da7a7921014ab24bc656b7001bb84d890d0d73f4807ec519bbb85fa3263788c4\",\"id\":\"default\",\"kind\":\"objective\",\"project_id\":\"40ccbc0fc3534393899405cb1b9631a3\",\"revision\":1}],\"state\":\"DRAFT\",\"source\":\"MANUAL_EDIT\",\"created_at\":\"2026-12-26T18:29:39.393454+00:00\"},\"warning\":null,\"execution_started\":false,\"training_authorized\":false,\"diff\":{\"before\":{\"goal\":\"B目标正常refs绑定测试\"},\"after\":{\"goal\":\"B目标正常refs绑定测试\",\"review_external_marker\":\"EXT_REFRESH_MARKER_1280\"},\"changed\":true}}"
+        },
+        {
+          "name": "global-refresh-refreshes-chat-draft-without-reload",
+          "pass": true,
+          "detail": {
+            "rev_before": 3,
+            "rev_after": 4
+          }
+        },
+        {
+          "name": "dataset-admission-from-backend-field-note",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "screenshots": [
+        "09C-review-home-1280.png"
+      ],
+      "fault_windows": 1,
+      "console_errors_expected_fault": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "state": "PASS",
+      "passed_count": 34,
+      "total_count": 34
+    },
+    "390": {
+      "checks": [
+        {
+          "name": "switch-to-A-loading-input-cleared",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "late-A-slow-response-never-overwrites-B",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "B-to-A-switch-clears-B-objective-immediately",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "objective-save-disabled-while-loading",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "objective-catch-clears-old-B-value-and-shows-unknown",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "objective-save-disabled-on-read-error",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "summary-no-save-next-action-on-unknown-objective",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "no-PUT-on-disabled-unknown-objective-save",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "chat-refs-empty-when-objective-unknown",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "chat-refs-bind-current-B-objective-only",
+          "pass": true,
+          "detail": [
+            {
+              "digest": "da7a7921014ab24bc656b7001bb84d890d0d73f4807ec519bbb85fa3263788c4",
+              "id": "default",
+              "kind": "objective",
+              "project_id": "40ccbc0fc3534393899405cb1b9631a3",
+              "revision": 1
+            }
+          ]
+        },
+        {
+          "name": "A-objective-on-server-untouched-by-B-session",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "experience-query-landing-normalized-hash-and-search",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/?view=experience#/legacy/artifacts/be1b9c728e664eda903d881f8a1abc8c"
+        },
+        {
+          "name": "explicit-hash-models-wins-over-page-experience",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/be1b9c728e664eda903d881f8a1abc8c/models"
+        },
+        {
+          "name": "click-home-hash-and-page-consistent",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/be1b9c728e664eda903d881f8a1abc8c/home"
+        },
+        {
+          "name": "click-models-link-url-page-consistent",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/be1b9c728e664eda903d881f8a1abc8c/models"
+        },
+        {
+          "name": "click-datasets-link-url-page-consistent",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/be1b9c728e664eda903d881f8a1abc8c/datasets"
+        },
+        {
+          "name": "modern-datasets-page_no_overflow",
+          "pass": true,
+          "detail": {
+            "doc": 390,
+            "win": 390
+          }
+        },
+        {
+          "name": "navigate-preserves-history-search-params",
+          "pass": true,
+          "detail": "?keep_param=persistMe"
+        },
+        {
+          "name": "history-back-restores-models-url-and-page",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/?keep_param=persistMe#/projects/be1b9c728e664eda903d881f8a1abc8c/models"
+        },
+        {
+          "name": "legacy-training-label-never-implies-training",
+          "pass": true,
+          "detail": "旧/未确认状态 UNKNOWN（不标成功）\n质量未评\n未决定采纳\nlegacy-review-unknown-b · 旧记录 training_status=UNKNOWN（不推断实训） · 旧工程运行记录\n打开该运行\n工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-bulk-064 · 旧记录 training_status=COMPLETE（不推断实训） · 旧工程运行记录\n打开该运行\n工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-bulk-063 · 旧记录 training_status=COMPLETE（不推断实训） · 旧工程运行记录\n打开该运行\n工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-bulk-062 · 旧记录 training_status=COMPLETE（不推断实训） · 旧工程运行记录\n打开该运行\n工程流程结束 COMPLETE（旧记录不按质量成功计）\n质量未评\n未决定采纳\nlegacy-bulk-061 · 旧记录 tr"
+        },
+        {
+          "name": "gt50-global-runs-plan-row-not-falsely-unexecuted",
+          "pass": true,
+          "detail": "plan-bcda4d317c982ea…\nr1\n预检 READY\nplan_digest 8f94e7b20596e8a55ece…\n任务类型 data · 最近运行：DAG 执行完成（COMPLETE · outcome=SUCCEEDED）\n查看计划版本 r1 快照\n最近运行详情\n计划内经验（修复中）"
+        },
+        {
+          "name": "plan-row-has-digest-key-and-revision-href",
+          "pass": true,
+          "detail": {
+            "href": "#/projects/40ccbc0fc3534393899405cb1b9631a3/plans/plan-bcda4d317c982ea833d4?revision=1&plan_digest=8f94e7b20596e8a55ece57ac1275a1cf0f51e8aafc7028136839beed7f3ab406",
+            "digests": [
+              "8f94e7b20596e8a55ece57ac1275a1cf0f51e8aafc7028136839beed7f3ab406"
+            ]
+          }
+        },
+        {
+          "name": "review-B-home_no_overflow",
+          "pass": true,
+          "detail": {
+            "doc": 390,
+            "win": 390
+          }
+        },
+        {
+          "name": "legacy-path-runId-extracted-and-loaded-target-run",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/legacy/runs/40ccbc0fc3534393899405cb1b9631a3/runs/legacy-bulk-007"
+        },
+        {
+          "name": "legacy-path-runId-preserved-in-url-and-page-hash-matches",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/?page=runs&project=40ccbc0fc3534393899405cb1b9631a3&runId=legacy-bulk-007#/legacy/runs/40ccbc0fc3534393899405cb1b9631a3"
+        },
+        {
+          "name": "modern-path-runId-canonicalizes-to-plans-and-loads-run",
+          "pass": true,
+          "detail": "http://127.0.0.1:51972/#/projects/40ccbc0fc3534393899405cb1b9631a3/plans/plan-bcda4d317c982ea833d4/runs/ca538ba0d01eda2b8bc698fc3bd10aa5"
+        },
+        {
+          "name": "non-home-missing-project-explicit-warning-datasets",
+          "pass": true,
+          "detail": "链接指向的项目不存在或不可见：nonexistentReview999\n当前目标页面：数据集。已保留原链接项目标识，未静默切换为其他项目冒充；请通过顶部「当前项目」选择已有项目，或点击「返回工作台」创建新项目。"
+        },
+        {
+          "name": "non-home-missing-project-explicit-warning-legacy",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-mobile-nav-shows-Chinese-label",
+          "pass": true,
+          "detail": "旧版工具 · runs"
+        },
+        {
+          "name": "external-draft-edit-http-200",
+          "pass": true,
+          "detail": "{\"project_id\":\"40ccbc0fc3534393899405cb1b9631a3\",\"session_id\":\"objective\",\"messages\":[{\"id\":\"1\",\"role\":\"user\",\"text\":\"B初始草案\",\"created_at\":\"2026-12-26T18:29:14.637770+00:00\"},{\"id\":\"2\",\"role\":\"system\",\"text\":\"手工草案已保存；未生成、提交或执行训练计划。\",\"created_at\":\"2026-12-26T18:29:14.650050+00:00\"},{\"id\":\"3\",\"role\":\"user\",\"text\":\"目标未知时refs隔离测试\",\"created_at\":\"2026-12-26T18:29:32.448203+00:00\"},{\"id\":\"4\",\"role\":\"system\",\"text\":\"手工草案已保存；未生成、提交或执行训练计划。\",\"created_at\":\"2026-12-26T18:29:32.465355+00:00\"},{\"id\":\"5\",\"role\":\"user\",\"text\":\"B目标正常refs绑定测试\",\"created_at\":\"2026-12-26T18:29:32.798779+00:00\"},{\"id\":\"6\",\"role\":\"system\",\"text\":\"手工草案已保存；未生成、提交或执行训练计划。\",\"created_at\":\"2026-12-26T18:29:32.814243+00:00\"},{\"id\":\"7\",\"role\":\"system\",\"text\":\"手工编辑已保存为 revision 4；未执行。\",\"created_at\":\"2026-12-26T18:29:39.397062+00:00\"},{\"id\":\"8\",\"role\":\"user\",\"text\":\"目标未知时refs隔离测试\",\"created_at\":\"2026-12-26T18:29:50.489473+00:00\"},{\"id\":\"9\",\"role\":\"system\",\"text\":\"手工草案已保存；未生成、提交或执行训练计划。\",\"created_at\":\"2026-12-26T18:29:50.505234+00:00\"},{\"id\":\"10\",\"role\":\"user\",\"text\":\"B目标正常refs绑定测试\",\"created_at\":\"2026-12-26T18:29:50.767901+00:00\"},{\"id\":\"11\",\"role\":\"system\",\"text\":\"手工草案已保存；未生成、提交或执行训练计划。\",\"created_at\":\"2026-12-26T18:29:50.783398+00:00\"},{\"id\":\"12\",\"role\":\"system\",\"text\":\"手工编辑已保存为 revision 7；未执行。\",\"created_at\":\"2026-12-26T18:29:58.135724+00:00\"}],\"draft\":{\"project_id\":\"40ccbc0fc3534393899405cb1b9631a3\",\"id\":\"objective\",\"session_id\":\"objective\",\"revision\":7,\"parent_digest\":\"58b2de66d07006c726fb9f0f243784bb4f6cb9e3ad2ece319afc6acb777d9c4c\",\"digest\":\"83ddddc4417ea61aee9ad8fefe3ce1ba56e0b9bf92e946748e316d911bfeea9b\",\"intent\":\"objective\",\"proposal\":{\"goal\":\"B目标正常refs绑定测试\",\"review_external_marker\":\"EXT_REFRESH_MARKER_390\"},\"refs\":[{\"digest\":\"da7a7921014ab24bc656b7001bb84d890d0d73f4807ec519bbb85fa3263788c4\",\"id\":\"default\",\"kind\":\"objective\",\"project_id\":\"40ccbc0fc3534393899405cb1b9631a3\",\"revision\":1}],\"state\":\"DRAFT\",\"source\":\"MANUAL_EDIT\",\"created_at\":\"2026-12-26T18:29:58.134218+00:00\"},\"warning\":null,\"execution_started\":false,\"training_authorized\":false,\"diff\":{\"before\":{\"goal\":\"B目标正常refs绑定测试\"},\"after\":{\"goal\":\"B目标正常refs绑定测试\",\"review_external_marker\":\"EXT_REFRESH_MARKER_390\"},\"changed\":true}}"
+        },
+        {
+          "name": "global-refresh-refreshes-chat-draft-without-reload",
+          "pass": true,
+          "detail": {
+            "rev_before": 6,
+            "rev_after": 7
+          }
+        },
+        {
+          "name": "dataset-admission-from-backend-field-note",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "screenshots": [
+        "09C-review-home-390.png"
+      ],
+      "fault_windows": 1,
+      "console_errors_expected_fault": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "state": "PASS",
+      "passed_count": 34,
+      "total_count": 34
+    }
+  },
+  "seed": {
+    "pid_a": "be1b9c728e664eda903d881f8a1abc8c",
+    "pid_b": "40ccbc0fc3534393899405cb1b9631a3",
+    "plan_id_b": "plan-bcda4d317c982ea833d4",
+    "dag_plan_digest": "8f94e7b20596e8a55ece57ac1275a1cf0f51e8aafc7028136839beed7f3ab406",
+    "dag_run_id_b": "ca538ba0d01eda2b8bc698fc3bd10aa5",
+    "fit_vid_b": "c30ea74be0220691099ee9fcea416a6912d189803a19f8589a8524a01a89cc93",
+    "legacy_path_run_id": "legacy-bulk-007",
+    "bulk_legacy_run_count": 65
+  }
+}

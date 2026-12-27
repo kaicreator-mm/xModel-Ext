@@ -1,0 +1,20 @@
+{
+ "source": "hf-internal-testing/librispeech_asr_dummy",
+ "commit": "5be91486e11a2d616f4ec5db8d3fd248585ac07a",
+ "files": [
+  "clean/validation-00000-of-00001.parquet"
+ ],
+ "total_bytes": 9192059,
+ "bytes_transferred": 9192059,
+ "integrity": {
+  "checked_files": 1,
+  "problems": [],
+  "verified": true
+ },
+ "row_count": 73,
+ "formats": [
+  "parquet"
+ ],
+ "registered": "REGISTERED",
+ "elapsed_s": 6.32
+}

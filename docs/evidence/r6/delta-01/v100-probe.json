@@ -1,0 +1,34 @@
+{
+ "schema": "xmodel.r6.delta.v100-probe.v1",
+ "probed_at_local": "2026-12-27T19:55:51",
+ "host": "cc@192.168.100.200 (LAN200 / V100, Ubuntu 26.04)",
+ "mode": "READ_ONLY (nvidia-smi + ps over SSH; nothing started, stopped or modified on the host)",
+ "gpu_state": "BUSY: Tesla V100-SXM2-16GB, ~4.5 GB used by the MT-Pruning research queue (holder mt44 lease-idle-baseline, max 175 min; decode.py eval + dispatch.py gpu worker + r45_t05b_browser_service --approve-gpu acceptance service)",
+ "decision": {
+  "V100_1_8B": "BLOCKED",
+  "V100_7B": "BLOCKED",
+  "reason": "GPU occupied by the MT-Pruning research queue; constraints forbid preempting the GPU and keep the research queue first. No bounded real run was started.",
+  "recovery": "re-probe when the mt44 lease expires (max-minutes 175 from ~21:20 CST 2026-12-27) and the queue is idle; then run bounded Hy-MT3 1.8B phase-1 / 7B phase-2 through xModel-Ext only (registered V100 environment + native_hf dispatch + lease), recording execution_plan_id/task_id/params/steps/loss/tokens/s/mem/checkpoint/eval/logs.",
+  "minimal_reverify_command": "ssh cc@192.168.100.200 \"nvidia-smi --query-compute-apps=pid,used_memory --format=csv; ps -eo pid,etime,cmd | grep -E 'lease-idle|dispatch.py gpu' | grep -v grep\"",
+  "final_status": "BLOCKED at the final probe (2026-12-28 06:24:38 CST): the research queue moved through batches dev-mobile -> dev-legacy -> m96s1 -> dev-mobile under consecutive mt44 leases; the GPU never became idle between the first probe (2026-12-27 21:25 CST) and the last one. No bounded run was started."
+ },
+ "raw_output": "2026-12-27T21:25:27+08:00\n0, Tesla V100-SXM2-16GB, 4529 MiB, 16384 MiB, 31 %\n2380204, /home/cc/venvs/mt-r39-dense-r1/bin/python, 4526 MiB\n2380080 Sun Dec 27 21:19:58 2026       05:29 /usr/bin/python3 -Bu dispatch.py cpu\n2380085 Sun Dec 27 21:19:58 2026       05:29 /usr/bin/python3 -Bu dispatch.py gpu\n2380088 Sun Dec 27 21:19:58 2026       05:29 /home/cc/venvs/mt-r39-dense-r1/bin/python -Bu worker.py mobile:m96\n2380113 Sun Dec 27 21:20:01 2026       05:26 bash /home/cc/.cache/mt-pruning/hij-18b-20261224/lease-idle-baseline.sh run --holder mt44 --project mt-pruning-platform --batch dev-mobile --kind gpu --max-minutes 175 --unit mtstudio-job-54ff31f005ad -- /usr/bin/en\n2380204 Sun Dec 27 21:20:01 2026       05:25 /home/cc/venvs/mt-r39-dense-r1/bin/python /home/cc/.cache/mt-pruning/r44-candidates-v2/decode.py /home/cc/.cache/mt-pruning/r44-candidates-v2/eval/mobile/m96 mobile m96 /home/cc/.cache/mt-pruning/r42-queue-v2/jobs/m\n",
+ "re_probes": [
+  {
+   "host_time": "2026-12-28 01:35:31 CST",
+   "raw_output": "0, Tesla V100-SXM2-16GB, 3979 MiB, 16384 MiB, 45 %\n2479490, 3976 MiB\n2380085 04:15:33 /usr/bin/python3 -Bu dispatch.py gpu\n2479399 00:36 bash .../lease-idle-baseline.sh run --holder mt44 --project mt-pruning-platform --batch dev-legacy --kind gpu --max-minutes 175 --unit mtstu"
+  },
+  {
+   "host_time": "2026-12-28 03:57:26 CST",
+   "raw_output": "0, Tesla V100-SXM2-16GB, 8809 MiB, 16384 MiB, 72 %\n2504481, 8806 MiB\n2380085 06:37:28 /usr/bin/python3 -Bu dispatch.py gpu\n2504390 59:00 bash .../lease-idle-baseline.sh run --holder mt44 --project mt-pruning-platform --batch m96s1 --kind gpu --max-minutes 175 --unit mtstudio-job-32e6e747efe4"
+  },
+  {
+   "host_time": "2026-12-28 04:34:49 CST (final probe before the receipt)",
+   "raw_output": "0, Tesla V100-SXM2-16GB, 8811 MiB, 16384 MiB, 100 %\n2504481, 8808 MiB\n2380085 07:14:50 /usr/bin/python3 -Bu dispatch.py gpu\n2504390 01:36:23 bash .../lease-idle-baseline.sh run --holder mt44 --project mt-pruning-platform --batch m96s1 --kind gpu --max-minutes 175 --unit mtstudio-job-32e6e747efe4"
+  },
+  {
+   "host_time": "2026-12-28 06:24:38 CST (final probe before the receipt)",
+   "raw_output": "0, Tesla V100-SXM2-16GB, 4529 MiB, 16384 MiB, 27 %\n2560850, 4526 MiB\n2380085 09:04:39 /usr/bin/python3 -Bu dispatch.py gpu\n2560759 07:47 bash .../lease-idle-baseline.sh run --holder mt44 --project mt-pruning-platform --batch dev-mobile --kind gpu --max-minutes 175 --unit mtstudio-job-66a5265ceb83"
+  }
+ ]
+}

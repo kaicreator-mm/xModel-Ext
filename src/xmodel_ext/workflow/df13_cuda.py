@@ -7,16 +7,20 @@ supervised-token totals exact. Nothing here allocates or touches a device at
 import; the caller owns admission and explicit approval.
 """
 from pathlib import Path
+import csv
+import hashlib
 import importlib.metadata as importlib_metadata
 import importlib.util
 import json
 from math import isfinite
+import os
 import platform
 import re
 import shutil
+import subprocess
 import time
 
-from ..contracts import ExportReceipt, TrainingReceipt, canonical, digest, require, record_identity
+from ..contracts import ExportReceipt, TrainingReceipt, canonical, digest, loads, require, record_identity
 from ..adapters.training import (TrainingSpec, _files, prompt_completion_ids,
                                  trainable_layout_digest, _parameter_digest, seal_checkpoint)
 from .df13_arms import render_prompt, train_route
@@ -25,18 +29,46 @@ CAPABILITY = {"float32": (7, 0), "float16": (7, 0), "bfloat16": (8, 0)}
 
 
 def peek_cuda():
-    """Observe the actual device; observation is not admission."""
+    """Observe through a short-lived driver probe, without a caller CUDA context.
+
+    Integrates #97 (#95): nvidia-smi supplies index/uuid/name/compute_cap/memory so
+    preflight in the API process never initializes a CUDA context via
+    torch.cuda.get_device_properties / mem_get_info. Respects CUDA_VISIBLE_DEVICES
+    and cross-checks visible count with torch.cuda.device_count() (driver query only).
+    """
     import torch
     require(torch.cuda.is_available(), "CUDA required")
-    props = torch.cuda.get_device_properties(0)
-    free_memory = None
-    try:
-        free_memory = int(torch.cuda.mem_get_info(0)[0])
-    except Exception:
-        free_memory = None
-    return {"name": props.name, "capability": [props.major, props.minor],
-            "total_memory_bytes": int(props.total_memory), "free_memory_bytes": free_memory,
-            "device_count": torch.cuda.device_count(),
+    proc = subprocess.run(
+        ["nvidia-smi", "--query-gpu=index,uuid,name,compute_cap,memory.total,memory.free",
+         "--format=csv,noheader,nounits"],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        timeout=10, check=True, shell=False)
+    devices = []
+    for row in csv.reader(proc.stdout.splitlines()):
+        if not row:
+            continue
+        require(len(row) == 6, "invalid nvidia-smi device row")
+        index, uuid, name, capability, total, free = (part.strip() for part in row)
+        major, minor = capability.split(".", 1)
+        devices.append({"index": int(index), "uuid": uuid, "name": name,
+                        "capability": [int(major), int(minor)],
+                        "total_memory_bytes": int(total) * 1024**2,
+                        "free_memory_bytes": int(free) * 1024**2})
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").strip()
+    if visible and visible != "-1":
+        selectors = [part.strip() for part in visible.split(",") if part.strip()]
+        if all(part.isdigit() for part in selectors):
+            indexes = {int(part) for part in selectors}
+            devices = [device for device in devices if device["index"] in indexes]
+        else:
+            uuids = set(selectors)
+            devices = [device for device in devices if device["uuid"] in uuids]
+    require(devices and len(devices) == torch.cuda.device_count(), "CUDA device observation mismatch")
+    first = devices[0]
+    return {"name": first["name"], "capability": first["capability"], "uuid": first["uuid"],
+            "total_memory_bytes": first["total_memory_bytes"],
+            "free_memory_bytes": first["free_memory_bytes"],
+            "device_count": len(devices),
             "torch_version": torch.__version__, "cuda_version": torch.version.cuda}
 
 
@@ -51,6 +83,283 @@ def cuda_preflight(peek, *, dtype):
             "reasons": reasons,
             "state": "READY_FOR_EXPLICIT_GPU_RUN" if not reasons else "HOLD",
             "runnable": False, "training_authorized": False}
+
+
+# ---------------------------------------------------------------------------
+# R6 07A isolated CUDA / nvidia-smi observation helpers.
+# These build controlled argv lists (shell=False, never string commands) and run
+# torch only inside a short-lived child interpreter. Importing this module or
+# calling these helpers never imports torch into the API process.
+# ---------------------------------------------------------------------------
+
+NVIDIA_SMI_QUERY_FIELDS = ("index", "uuid", "name", "driver_version", "memory.total", "memory.free", "compute_cap")
+
+
+def _valid_tool_reference(tool, label):
+    if not isinstance(tool, str) or re.fullmatch(r"[A-Za-z0-9_./\\:-]+", tool) is None or tool.startswith("-"):
+        raise ValueError("invalid " + label + " reference")
+    return tool
+
+
+def nvidia_smi_query_argv(nvidia_smi="nvidia-smi", *, with_compute_cap=True):
+    """Controlled nvidia-smi query argv (list form, no shell, no free-text flags)."""
+    import re as _re
+    if not isinstance(nvidia_smi, str) or _re.fullmatch(r"[A-Za-z0-9_./\\:-]+", nvidia_smi) is None or nvidia_smi.startswith("-"):
+        raise ValueError("invalid nvidia-smi executable reference")
+    fields = ["index", "uuid", "name", "driver_version", "memory.total", "memory.free"]
+    if with_compute_cap:
+        fields.append("compute_cap")
+    return [nvidia_smi, "--query-gpu=" + ",".join(fields), "--format=csv,noheader,nounits"]
+
+
+def parse_nvidia_smi_csv(text):
+    """Parse controlled nvidia-smi CSV output into typed GPU rows (None, never 0, when unknown).
+
+    nvidia-smi `--format=csv,noheader` emits unquoted comma-separated columns.
+    """
+    import re as _re
+    rows = []
+    if not isinstance(text, str):
+        return rows
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        cells = [cell.strip() for cell in line.split(",")]
+        if len(cells) < 6:
+            continue
+        idx_match = _re.fullmatch(r"\d+", cells[0])
+        index = int(cells[0]) if idx_match else None
+        if index is None:
+            continue
+        uuid = cells[1] if cells[1] and not cells[1].startswith("[") and cells[1].upper() != "N/A" else None
+        name = cells[2] if cells[2] and cells[2].upper() != "N/A" else None
+        driver_version = cells[3] if cells[3] and cells[3].upper() != "N/A" and not cells[3].startswith("[") else None
+
+        def _mib_to_bytes(raw):
+            if _re.fullmatch(r"\d+(?:\.\d+)?", raw):
+                return int(float(raw) * 1024 * 1024)
+            return None
+
+        total_bytes = _mib_to_bytes(cells[4])
+        free_bytes = _mib_to_bytes(cells[5])
+        compute_cap = cells[6] if len(cells) >= 7 else None
+        cap_pair = None
+        if compute_cap:
+            cap_match = _re.fullmatch(r"(\d+)\.(\d+)", compute_cap)
+            if cap_match:
+                cap_pair = [int(cap_match.group(1)), int(cap_match.group(2))]
+            else:
+                compute_cap = None
+        rows.append({
+            "index": index, "uuid": uuid, "name": name, "driver_version": driver_version,
+            "total_memory_bytes": total_bytes, "free_memory_bytes": free_bytes,
+            "compute_capability": compute_cap, "capability": cap_pair,
+        })
+    rows.sort(key=lambda row: row["index"])
+    return rows
+
+
+def parse_nvidia_smi_header(text):
+    """Extract Driver Version and max CUDA Version from the plain nvidia-smi banner."""
+    import re as _re
+    driver_version = None
+    cuda_version = None
+    if isinstance(text, str):
+        m = _re.search(r"Driver Version:\s*([0-9A-Za-z.\-]+)", text)
+        if m:
+            driver_version = m.group(1)
+        c = _re.search(r"CUDA Version:\s*([0-9.]+)", text)
+        if c:
+            cuda_version = c.group(1)
+    return {"driver_version": driver_version, "cuda_version": cuda_version}
+
+
+def _cuda_child_collect(config):
+    """Runs inside the short child process only; never called in the API process."""
+    import importlib
+    import json
+    import subprocess
+    import sys
+
+    nvidia_smi_argv = list(config["nvidia_smi_header_argv"])
+    smi_available = False
+    header = {"driver_version": None, "cuda_version": None}
+    smi_rows = []
+    try:
+        proc = subprocess.run(nvidia_smi_argv, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=6)
+        if proc.returncode == 0:
+            smi_available = True
+            header = parse_nvidia_smi_header(proc.stdout.decode("utf-8", errors="replace"))
+    except Exception:
+        smi_available = False
+    query_argv = list(config["nvidia_smi_query_cap_argv"])
+    try:
+        q = subprocess.run(query_argv, shell=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=6)
+        if q.returncode != 0:
+            q = subprocess.run(list(config["nvidia_smi_query_plain_argv"]), shell=False,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=6)
+        if q.returncode == 0:
+            smi_available = True
+            smi_rows = parse_nvidia_smi_csv(q.stdout.decode("utf-8", errors="replace"))
+    except Exception:
+        pass
+
+    torch_installed = False
+    torch_version = None
+    torch_cuda_version = None
+    torch_cuda_available = False
+    torch_devices = []
+    torch_error = None
+    try:
+        torch_mod = importlib.import_module("torch")
+        torch_installed = True
+        torch_version = getattr(torch_mod, "__version__", None)
+        torch_cuda_version = getattr(getattr(torch_mod, "version", None), "cuda", None)
+        torch_cuda_available = bool(torch_mod.cuda.is_available())
+        if torch_cuda_available:
+            count = int(torch_mod.cuda.device_count())
+            for i in range(count):
+                props = torch_mod.cuda.get_device_properties(i)
+                free_b = None
+                try:
+                    free_b = int(torch_mod.cuda.mem_get_info(i)[0])
+                except Exception:
+                    free_b = None
+                torch_devices.append({
+                    "index": i, "name": getattr(props, "name", None),
+                    "capability": [int(props.major), int(props.minor)],
+                    "total_memory_bytes": int(props.total_memory), "torch_free_memory_bytes": free_b,
+                })
+    except Exception as exc:
+        torch_error = type(exc).__name__
+        torch_cuda_available = False
+
+    by_index = {}
+    for row in smi_rows:
+        entry = dict(by_index.get(row["index"], {}))
+        entry.update({"index": row["index"], "uuid": row["uuid"], "name": row["name"] or entry.get("name"),
+                      "driver_version": row["driver_version"],
+                      "total_memory_bytes": row["total_memory_bytes"] if row["total_memory_bytes"] is not None else entry.get("total_memory_bytes"),
+                      "free_memory_bytes": row["free_memory_bytes"],
+                      "capability": entry.get("capability") or row["capability"],
+                      "compute_capability": row["compute_capability"]})
+        by_index[row["index"]] = entry
+    for row in torch_devices:
+        entry = dict(by_index.get(row["index"], {}))
+        entry.update({"index": row["index"], "name": entry.get("name") or row["name"],
+                      "capability": row["capability"],
+                      "total_memory_bytes": entry.get("total_memory_bytes") or row["total_memory_bytes"],
+                      "torch_free_memory_bytes": row["torch_free_memory_bytes"]})
+        entry.setdefault("uuid", None)
+        entry.setdefault("free_memory_bytes", row["torch_free_memory_bytes"])
+        entry.setdefault("driver_version", header.get("driver_version"))
+        by_index[row["index"]] = entry
+
+    devices = [by_index[k] for k in sorted(by_index)]
+    return {
+        "nvidia_smi_available": smi_available,
+        "driver_version": header.get("driver_version") or (devices[0]["driver_version"] if devices else None),
+        "cuda_driver_version": header.get("cuda_version"),
+        "torch_installed": torch_installed, "torch_version": torch_version,
+        "cuda_version": torch_cuda_version, "torch_cuda_available": bool(torch_cuda_available),
+        "cuda_available": bool(torch_cuda_available), "device_count": len(devices),
+        "devices": devices, "torch_error": torch_error,
+        "python_version": sys.version.split()[0],
+    }
+
+
+def build_cuda_probe_script(nvidia_smi="nvidia-smi"):
+    """Self-contained short-child script string for CUDA observation via stdin."""
+    import inspect
+    config = {
+        "nvidia_smi_header_argv": [nvidia_smi_query_argv(nvidia_smi)[0]],
+        "nvidia_smi_query_cap_argv": nvidia_smi_query_argv(nvidia_smi, with_compute_cap=True),
+        "nvidia_smi_query_plain_argv": nvidia_smi_query_argv(nvidia_smi, with_compute_cap=False),
+    }
+    parts = [
+        "import json, subprocess, sys\n",
+        inspect.getsource(nvidia_smi_query_argv),
+        inspect.getsource(parse_nvidia_smi_csv),
+        inspect.getsource(parse_nvidia_smi_header),
+        inspect.getsource(_cuda_child_collect),
+        "\n_CONFIG = json.loads(" + repr(json.dumps(config, ensure_ascii=False, allow_nan=False)) + ")\n",
+        "_RESULT = _cuda_child_collect(_CONFIG)\n",
+        "sys.stdout.write(json.dumps(_RESULT, ensure_ascii=False, allow_nan=False))\n",
+    ]
+    return "".join(parts)
+
+
+def observe_cuda_subprocess(*, python_executable=None, timeout=20.0, runner=None, nvidia_smi="nvidia-smi"):
+    """Observe CUDA in a short isolated subprocess; API process never imports torch.
+
+    runner (optional) follows (argv, *, input, timeout) -> CompletedProcess-like and
+    defaults to subprocess.run with shell=False. Observation is never admission.
+    """
+    import subprocess
+    import sys
+    exe = python_executable if python_executable is not None else sys.executable
+    if not isinstance(exe, str) or re.fullmatch(r"[A-Za-z0-9_./\\:+][A-Za-z0-9_ ./\\:+-]{0,4094}", exe) is None or " -" in exe:
+        raise ValueError("invalid local python executable reference")
+    nvidia_smi = _valid_tool_reference(nvidia_smi, "nvidia-smi executable")
+    timeout_value = float(timeout)
+    if not isfinite(timeout_value) or timeout_value <= 0:
+        raise ValueError("timeout must be a positive finite number")
+    argv = [exe, "-I", "-"]
+    script = build_cuda_probe_script(nvidia_smi).encode("utf-8")
+    started = time.monotonic()
+    returncode, timed_out, stderr_tail, parsed = None, False, None, None
+    try:
+        if runner is None:
+            proc = subprocess.run(argv, input=script, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  timeout=timeout_value, shell=False, check=False)
+        else:
+            proc = runner(list(argv), input=script, timeout=timeout_value)
+        returncode = proc.get("returncode") if isinstance(proc, dict) else proc.returncode
+        out = (proc.get("stdout") if isinstance(proc, dict) else proc.stdout) or b""
+        err = (proc.get("stderr") if isinstance(proc, dict) else proc.stderr) or b""
+        if isinstance(out, bytes):
+            out_text = out.decode("utf-8", errors="replace")
+        else:
+            out_text = str(out)
+        if isinstance(err, bytes):
+            stderr_tail = err.decode("utf-8", errors="replace")[-300:].replace("\n", " ")
+        elif err:
+            stderr_tail = str(err)[-300:].replace("\n", " ")
+        if returncode == 0:
+            try:
+                candidate = json.loads(out_text)
+                if isinstance(candidate, dict):
+                    parsed = candidate
+            except ValueError:
+                parsed = None
+    except (subprocess.TimeoutExpired, TimeoutError):
+        timed_out = True
+    except Exception as exc:
+        stderr_tail = type(exc).__name__
+    duration_ms = max(0, int(round((time.monotonic() - started) * 1000)))
+    ok = parsed is not None and returncode == 0 and not timed_out
+    payload = dict(parsed) if ok else {}
+    cuda_available = payload.get("cuda_available") if ok and type(payload.get("cuda_available")) is bool else None
+    devices = payload.get("devices") if isinstance(payload.get("devices"), list) else []
+    return {
+        "scope": "CUDA_SUBPROCESS_OBSERVATION", "transport": "local",
+        "cuda_available": cuda_available, "gpu_live_observed": bool(ok and cuda_available),
+        "torch_installed": payload.get("torch_installed"), "torch_version": payload.get("torch_version"),
+        "cuda_version": payload.get("cuda_version"), "nvidia_smi_available": payload.get("nvidia_smi_available"),
+        "driver_version": payload.get("driver_version"), "cuda_driver_version": payload.get("cuda_driver_version"),
+        "device_count": payload.get("device_count", len(devices)), "devices": devices,
+        "state": "READY" if (ok and cuda_available is True) else "HOLD",
+        "runnable": False, "training_authorized": False,
+        "returncode": returncode, "timed_out": timed_out, "duration_ms": duration_ms,
+        "stderr_tail": stderr_tail, "error": None if ok else (payload or {}).get("torch_error"),
+        "raw": payload if ok else None, "argv": list(argv),
+    }
+
+
+def probe_capability_snapshot(ref, registry, **kwargs):
+    """Lazy delegate to workflow.environments (keeps df13_cuda free of import cycles)."""
+    from .environments import probe_environment
+    return probe_environment(ref, registry, **kwargs)
 
 
 def load_base_cuda(student_dir, dtype):
@@ -554,12 +863,185 @@ def require_live_gpu_admission(dtype):
             not env_block.get("run_confirmation_allowed") or cross.get("package_mismatches"):
         raise ValueError("LIVE_OBSERVED GPU environment required; caller snapshots cannot confirm a run: " +
                          "|".join(env_block.get("confirmation_blockers") or ["SNAPSHOT_REJECTED"]))
-    check = cuda_preflight(peek_cuda(), dtype=dtype)
+    from .gpu_slot import pressure
+    live = peek_cuda()
+    pressure(live, 2 * 1024**3)
+    check = cuda_preflight(live, dtype=dtype)
     require(check["state"] == "READY_FOR_EXPLICIT_GPU_RUN",
             "cuda preflight blocked: " + "|".join(check["reasons"]))
     return {"environment": env_block, "measured": measured, "cuda_preflight": check,
             "source": "LIVE_OBSERVED", "run_confirmation_allowed": True,
             "training_authorized": False, "requires_explicit_approval": True}
+
+
+QUEUE_PROBE_RECEIPT_SCHEMA = "xmodel.r6.queue-idle-probe-receipt.v1"
+DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS = 60.0
+
+
+def queue_idle_probe_binding(*, effective_config_digest, project_id=None, start_ref_digest=None,
+                             model_dir=None, output_dir=None):
+    """Canonical job binding for one queue-idle probe receipt (prevents cross-job replay)."""
+    return {
+        "effective_config_digest": str(effective_config_digest),
+        "project_id": project_id if project_id is not None else None,
+        "start_ref_digest": start_ref_digest if start_ref_digest is not None else None,
+        "model_dir": (str(Path(model_dir).expanduser().resolve()) if model_dir is not None else None),
+        "output_dir": (str(Path(output_dir).expanduser().resolve()) if output_dir is not None else None),
+    }
+
+
+def run_queue_idle_probe_once(probe_fn, *, binding, queue_id=None, observed_at=None):
+    """Execute a read-only queue_idle_probe callable exactly ONCE and build a bound receipt.
+
+    Records busy or idle outcomes faithfully (self-digested); admission requires
+    ``receipt["idle"] is True`` (enforced separately via verify/idle gate).
+    """
+    require(callable(probe_fn), "queue_idle_probe must be a read-only callable")
+    raw_q = probe_fn()
+    require(isinstance(raw_q, dict) and type(raw_q.get("idle")) is bool,
+            "queue_idle_probe must return a dict with a boolean idle field")
+    try:
+        raw_bytes = canonical(raw_q)
+    except Exception as exc:
+        raise ValueError("queue_idle_probe result must be finite canonical JSON") from exc
+    require(len(raw_bytes) <= 256 * 1024, "queue_idle_probe result too large")
+    probe_result = loads(raw_bytes.decode("utf-8"))
+    obs_ts = float(time.time() if observed_at is None else observed_at)
+    require(isfinite(obs_ts) and obs_ts >= 0, "queue probe observed_at must be finite timestamp")
+    qid = str(queue_id or raw_q.get("queue_id") or raw_q.get("queue") or "external-v100-queue")
+    require(0 < len(qid) <= 128, "queue_id must be non-empty string <=128 chars")
+    b_copy = loads(canonical(dict(binding or {})).decode("utf-8"))
+    body = {
+        "schema": QUEUE_PROBE_RECEIPT_SCHEMA,
+        "queue_id": qid,
+        "idle": bool(raw_q["idle"]),
+        "observed_at": obs_ts,
+        "probe_result": probe_result,
+        "probe_result_sha256": hashlib.sha256(raw_bytes).hexdigest(),
+        "binding": b_copy,
+    }
+    return {**body, "receipt_digest": digest(body)}
+
+
+def validate_queue_probe_max_age(value):
+    """Validate launcher-controlled max-age TTL: finite int/float in (0, 3600] (bool refused)."""
+    if type(value) not in (int, float) or not isfinite(float(value)) or \
+            not (0.0 < float(value) <= 3600.0):
+        raise ValueError(
+            f"QUEUE_PROBE_TTL_INVALID: max_age_seconds must be finite int/float in (0, 3600], got {value!r}")
+    return float(value)
+
+
+def verify_queue_idle_receipt(receipt, *, expected_binding=None, expected_receipt_digest=None,
+                              max_age_seconds=DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS,
+                              now=None, require_idle=True):
+    """Strictly verify a queue-idle receipt (never queries scheduler; always raises ValueError)."""
+    if not isinstance(receipt, dict) or receipt.get("schema") != QUEUE_PROBE_RECEIPT_SCHEMA:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: missing or unsupported receipt schema")
+    rd = receipt.get("receipt_digest")
+    if not isinstance(rd, str) or len(rd) != 64 or any(c not in "0123456789abcdef" for c in rd):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: invalid receipt_digest")
+    try:
+        body = {k: v for k, v in receipt.items() if k != "receipt_digest"}
+        self_digest_ok = (digest(body) == rd)
+    except Exception as exc:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: non-canonical receipt body") from exc
+    if not self_digest_ok:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: receipt_digest self-hash mismatch")
+
+    obs = receipt.get("observed_at")
+    if type(obs) not in (int, float) or not isfinite(float(obs)):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: observed_at must be finite int/float number")
+    if type(receipt.get("idle")) is not bool:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: idle must be a bool")
+    if not isinstance(receipt.get("queue_id"), str) or not receipt["queue_id"] or len(receipt["queue_id"]) > 128:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: queue_id must be non-empty string <=128")
+    if not isinstance(receipt.get("binding"), dict):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: binding must be a JSON object")
+    if not isinstance(receipt.get("probe_result"), dict):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: probe_result must be a JSON object")
+    try:
+        pr_raw = canonical(receipt["probe_result"])
+    except Exception as exc:
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: probe_result not canonical JSON") from exc
+    if hashlib.sha256(pr_raw).hexdigest() != receipt.get("probe_result_sha256"):
+        raise ValueError("QUEUE_PROBE_RECEIPT_INVALID: probe_result_sha256 mismatch")
+
+    max_age = validate_queue_probe_max_age(max_age_seconds)
+    if expected_receipt_digest is not None and rd != expected_receipt_digest:
+        raise ValueError("QUEUE_PROBE_BINDING_MISMATCH: receipt_digest differs from expected")
+    if expected_binding is not None:
+        if canonical(receipt["binding"]) != canonical(expected_binding):
+            raise ValueError("QUEUE_PROBE_BINDING_MISMATCH: receipt binding differs from current job/config/base/output")
+    try:
+        now_ts = float(time.time() if now is None else now)
+    except Exception as exc:
+        raise ValueError("QUEUE_PROBE_STALE: invalid clock value for receipt verification") from exc
+    if not isfinite(now_ts):
+        raise ValueError("QUEUE_PROBE_STALE: non-finite clock value for receipt verification")
+    age = now_ts - float(obs)
+    if age < -5.0 or age > max_age:
+        raise ValueError(f"QUEUE_PROBE_STALE: queue probe receipt age {age:.3f}s outside allowed TTL {max_age:.1f}s")
+    if require_idle and receipt["idle"] is not True:
+        raise ValueError("GPU_QUEUE_NOT_IDLE: queue probe receipt records busy/not-idle state")
+    return receipt
+
+
+def native_hf_gpu_admission(dtype, *, minimum_free_bytes=None, nf4=False, queue_idle_probe=None,
+                            queue_idle_receipt=None, queue_idle_binding=None,
+                            queue_probe_max_age_seconds=DEFAULT_QUEUE_PROBE_MAX_AGE_SECONDS,
+                            queue_id=None, live_admission_fn=None):
+    """LIVE_OBSERVED admission + profile VRAM floor + NF4 dependency + mandatory queue idle.
+
+    CUDA production NEVER skips external queue idle: exactly one of ``queue_idle_probe``
+    (read-only callable, executed once in the current process) or ``queue_idle_receipt``
+    (pre-verified parent probe receipt, never re-queried here) must be supplied. Neither
+    modifies the external queue or grants ``training_authorized`` by itself.
+    """
+    admit = live_admission_fn if live_admission_fn is not None else require_live_gpu_admission
+    adm = admit(dtype)
+    if adm.get("source") != "LIVE_OBSERVED" or adm.get("run_confirmation_allowed") is not True:
+        raise ValueError("LIVE_OBSERVED admission required for Native HF CUDA run")
+    live = (adm.get("cuda_preflight") or {}).get("device") or peek_cuda()
+    if minimum_free_bytes is not None:
+        from .gpu_slot import pressure
+        pressure(live, minimum_free_bytes)
+    if nf4:
+        require(tuple(live.get("capability") or (0, 0)) >= (6, 0), "NF4_HARDWARE_BASELINE_NOT_MET")
+        require(importlib.util.find_spec("bitsandbytes") is not None,
+                "BITSANDBYTES_NOT_INSTALLED: NF4 QLoRA requires bitsandbytes")
+
+    if queue_idle_probe is not None and queue_idle_receipt is not None:
+        raise ValueError("AMBIGUOUS_QUEUE_IDLE_EVIDENCE: pass either queue_idle_probe or queue_idle_receipt, not both")
+    if queue_idle_probe is not None:
+        if not callable(queue_idle_probe):
+            raise ValueError("QUEUE_IDLE_PROBE_REQUIRED: queue_idle_probe must be a callable")
+        receipt = run_queue_idle_probe_once(
+            queue_idle_probe, binding=queue_idle_binding or {}, queue_id=queue_id)
+        verify_queue_idle_receipt(
+            receipt, expected_binding=(queue_idle_binding if queue_idle_binding is not None else receipt["binding"]),
+            max_age_seconds=queue_probe_max_age_seconds, require_idle=True)
+        queue_source = "probe_callable"
+    elif queue_idle_receipt is not None:
+        verify_queue_idle_receipt(
+            queue_idle_receipt, expected_binding=queue_idle_binding,
+            max_age_seconds=queue_probe_max_age_seconds, require_idle=True)
+        receipt = queue_idle_receipt
+        queue_source = "verified_parent_receipt"
+    else:
+        raise ValueError("QUEUE_IDLE_PROBE_REQUIRED: CUDA production requires explicit queue_idle_probe or verified parent receipt")
+
+    return {**adm, "profile_minimum_free_bytes": minimum_free_bytes,
+            "nf4": bool(nf4), "queue_idle": receipt, "queue_idle_receipt": receipt,
+            "queue_idle_source": queue_source,
+            "queue_observation_read_only": True,
+            "training_authorized": False}
+
+
+def load_native_hf_base(student_dir, dtype="float16", load_quantization="none"):
+    """Lazy delegate to the shared Native HF FP16 LoRA / NF4 QLoRA base loader."""
+    from ..adapters.training.native_hf import load_native_hf_base as _load
+    return _load(student_dir, dtype=dtype, load_quantization=load_quantization)
 
 
 def train_cuda_bounded(spec, model, tokenizer, output_root, *, student_dir, run_id, plan_id,

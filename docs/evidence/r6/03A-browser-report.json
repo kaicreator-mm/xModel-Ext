@@ -1,0 +1,1113 @@
+{
+  "schema": "xmodel.r6.03a-dataset-page-browser.v1",
+  "state": "PASS",
+  "base_url_host": "127.0.0.1",
+  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\03a-browser-final",
+  "build": {
+    "command": [
+      "C:\\Users\\cc\\AppData\\Local\\fnm_multishells\\15796_1798323943041\\node.EXE",
+      "D:\\xDev\\xModel-Ext\\xModel-Ext-i106-r6-k3\\apps\\web\\node_modules\\vite\\bin\\vite.js",
+      "build",
+      "--outDir",
+      "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\03a-browser-final\\dist",
+      "--emptyOutDir"
+    ],
+    "dist": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\03a-browser-final\\dist",
+    "index_sha256": "0d075d5eb537701a99a2c98e1cd5838ab97b51fd472fe0564e149ef16664959b"
+  },
+  "script_sha256": "4f0d7eab16817dff6d90633723e4136d1649ac3c5e94546a1fca155cf23a3e9a",
+  "source_sha256": {
+    "apps/web/src/App.tsx": "6bf43bc43f1e010ef429b0d8387b4f96a4e3ab691928f681a7943416e49ab952",
+    "apps/web/src/route.ts": "4d3f6fc6dca018ab6d69f26d4dce2793b5665ada4a195ff93d087b95940c628a",
+    "apps/web/src/style.css": "0eca996fca3c86620c494c262df9657570e2106fdc666b7ee06bcdbc33b7437e",
+    "apps/web/src/datasets/types.ts": "748f6e9493eb1fd14b4af7e36b00c5dd5b353dbce03d701ec8ebf26fd6d99274",
+    "apps/web/src/datasets/model.ts": "bd829dab4d94e97934559e236c88fd720f46de55e2616e98afee7aa76a6e980f",
+    "apps/web/src/datasets/route.ts": "8fcbbaa7a433e1e2f9a00143d8f6f1b7278555b2a5b3b35be014f0d54fa90532",
+    "apps/web/src/datasets/client.ts": "63e27d4de1aaaee672eb1dd16fc7ce663c6cb59babbee8645705cd531e3b113d",
+    "apps/web/src/datasets/DatasetsPage.tsx": "906fd28f1dbedd93668ef9dbff261fc4e78563e709d6a14b6b1645ff56bafbf6",
+    "apps/web/src/datasets/index.ts": "7547145b90ec5931f9d92e1e3764a35c4310ded2aae93172ed83ac8dc9a7240b",
+    "tests/ui/integration/r6_03a_browser.py": "4f0d7eab16817dff6d90633723e4136d1649ac3c5e94546a1fca155cf23a3e9a"
+  },
+  "widths": {
+    "1280": {
+      "checks": [
+        {
+          "name": "formal-page-mounted-with-honest-empty-list",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "commit-disabled-without-preview",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "preview-disabled-without-path",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-dataset-tools-preserved-below-formal-page",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "exchange-panel-preserved",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "datasets-list-empty_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "preview-missing-path-error-shown-verbatim",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "commit-still-disabled-after-failed-preview",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "preview-shows-blocked-state",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "preview-keeps-original-bad-line-number",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "preview-never-claims-admission",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "blocked-commit-disabled-until-acknowledged",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "blocked-reason-explained",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "blocked-commit-enabled-after-acknowledged",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "commit-http-200",
+          "pass": true,
+          "detail": 200
+        },
+        {
+          "name": "commit-navigates-to-exact-revision-and-file-deeplink",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-identity",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-blocked-banner",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-no-usage-yet",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-quality-state-verbatim",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-1-range",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-1-pager-state",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-1-has-no-bad-row",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-preview-requests-by-id-with-revision",
+          "pass": true,
+          "detail": [
+            "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=0&limit=50&revision=1"
+          ]
+        },
+        {
+          "name": "detail-r1-page-1_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "file-page-2-range",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-2-keeps-bad-row-56-with-error-and-raw",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-2-pager-state",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-page-2_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "file-pager-prev-returns-first-page",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "reload-keeps-exact-revision-and-file",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "list-shows-both-datasets-with-honest-admission",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "import-form-reset-after-navigation",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "list-filter-narrows-rows",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "datasets-list-two-rows_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "target-dataset-selected-for-new-revision",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "clean-preview-is-candidate-not-admitted",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "clean-preview-needs-no-blocked-acknowledgement",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "clean-preview-bound-to-target-dataset",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "commit-r2-navigates-to-revision-2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r2-candidate-banner",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r2-quality-state-verbatim",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "versions-mark-current-and-viewing",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "generation-models-undeclared-shown-unknown",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r2_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "open-r1-from-versions-shows-pinned-blocked-revision",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "version-switch-drops-other-revision-file-id",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "r1-usage-and-repair-history-shown",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "other-project-cannot-open-this-dataset",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "other-project-no-data-leaked",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "missing-revision-deeplink-explicit-404",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "missing-revision-not-replaced-by-latest",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "missing-revision-url-kept",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-switch-shows-target-project-list",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-switch-resets-import-form",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-b-datasets_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 1280, \"body\": 1280, \"win\": 1280}"
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-http-4xx-5xx",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-request-failures",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "no-training-or-download-endpoint-called",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "screenshots": [
+        "03A-datasets-list-1280.png",
+        "03A-preview-blocked-1280.png",
+        "03A-detail-r1-bad-row-1280.png",
+        "03A-detail-r2-versions-1280.png",
+        "03A-final-1280.png"
+      ],
+      "console_errors_unexpected": [],
+      "page_errors": [],
+      "http_errors_unexpected": [],
+      "request_failures_unexpected": [],
+      "measured_scroll_widths": [
+        {
+          "tag": "datasets-list-empty",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "detail-r1-page-1",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "detail-r1-page-2",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "datasets-list-two-rows",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "detail-r2",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "tag": "project-b-datasets",
+          "metrics": {
+            "doc": 1280,
+            "body": 1280,
+            "win": 1280
+          }
+        }
+      ],
+      "dataset_api_calls": [
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets?studio=true",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/imports/preview",
+          "status": 400
+        },
+        {
+          "method": "POST",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/imports/preview",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/imports/commit",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e?revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=0&limit=50&revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=50&limit=50&revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=0&limit=50&revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=0&limit=50&revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e?revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets?studio=true",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/imports/preview",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/imports/commit",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e?revision=2",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e/files/fa5e445dc473051ce5d853b01?offset=0&limit=50&revision=2",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e?revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/6813a8f0332448719a097696545a2f11/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "url": "projects/6813a8f0332448719a097696545a2f11/datasets/clinic-zh-my-d298dc133f6e?revision=1",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e?revision=9",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/0025602acdda4ea78eb9de75ac5837e5/datasets?studio=true",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/6813a8f0332448719a097696545a2f11/datasets?studio=true",
+          "status": 200
+        }
+      ],
+      "expected_negative_http": [
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/0025602acdda4ea78eb9de75ac5837e5/imports/preview",
+          "status": 400
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/6813a8f0332448719a097696545a2f11/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/6813a8f0332448719a097696545a2f11/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/0025602acdda4ea78eb9de75ac5837e5/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 404
+        }
+      ],
+      "console_errors_expected_negative": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "state": "PASS",
+      "passed_count": 61,
+      "total_count": 61
+    },
+    "390": {
+      "checks": [
+        {
+          "name": "formal-page-mounted-with-honest-empty-list",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "commit-disabled-without-preview",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "preview-disabled-without-path",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "legacy-dataset-tools-preserved-below-formal-page",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "exchange-panel-preserved",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "datasets-list-empty_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "preview-missing-path-error-shown-verbatim",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "commit-still-disabled-after-failed-preview",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "preview-shows-blocked-state",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "preview-keeps-original-bad-line-number",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "preview-never-claims-admission",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "blocked-commit-disabled-until-acknowledged",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "blocked-reason-explained",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "blocked-commit-enabled-after-acknowledged",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "commit-http-200",
+          "pass": true,
+          "detail": 200
+        },
+        {
+          "name": "commit-navigates-to-exact-revision-and-file-deeplink",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-identity",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-blocked-banner",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-no-usage-yet",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-quality-state-verbatim",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-1-range",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-1-pager-state",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-1-has-no-bad-row",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-preview-requests-by-id-with-revision",
+          "pass": true,
+          "detail": [
+            "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=0&limit=50&revision=1"
+          ]
+        },
+        {
+          "name": "detail-r1-page-1_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "file-page-2-range",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-2-keeps-bad-row-56-with-error-and-raw",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "file-page-2-pager-state",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r1-page-2_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "file-pager-prev-returns-first-page",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "reload-keeps-exact-revision-and-file",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "list-shows-both-datasets-with-honest-admission",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "import-form-reset-after-navigation",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "list-filter-narrows-rows",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "datasets-list-two-rows_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "target-dataset-selected-for-new-revision",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "clean-preview-is-candidate-not-admitted",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "clean-preview-needs-no-blocked-acknowledgement",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "clean-preview-bound-to-target-dataset",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "commit-r2-navigates-to-revision-2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r2-candidate-banner",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r2-quality-state-verbatim",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "versions-mark-current-and-viewing",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "generation-models-undeclared-shown-unknown",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "detail-r2_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "open-r1-from-versions-shows-pinned-blocked-revision",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "version-switch-drops-other-revision-file-id",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "r1-usage-and-repair-history-shown",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "other-project-cannot-open-this-dataset",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "other-project-no-data-leaked",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "missing-revision-deeplink-explicit-404",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "missing-revision-not-replaced-by-latest",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "missing-revision-url-kept",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-switch-shows-target-project-list",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-switch-resets-import-form",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "project-b-datasets_no_horizontal_overflow",
+          "pass": true,
+          "detail": "{\"doc\": 390, \"body\": 390, \"win\": 390}"
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-http-4xx-5xx",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-request-failures",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "no-training-or-download-endpoint-called",
+          "pass": true,
+          "detail": null
+        }
+      ],
+      "screenshots": [
+        "03A-datasets-list-390.png",
+        "03A-preview-blocked-390.png",
+        "03A-detail-r1-bad-row-390.png",
+        "03A-detail-r2-versions-390.png",
+        "03A-final-390.png"
+      ],
+      "console_errors_unexpected": [],
+      "page_errors": [],
+      "http_errors_unexpected": [],
+      "request_failures_unexpected": [],
+      "measured_scroll_widths": [
+        {
+          "tag": "datasets-list-empty",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "detail-r1-page-1",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "detail-r1-page-2",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "datasets-list-two-rows",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "detail-r2",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        },
+        {
+          "tag": "project-b-datasets",
+          "metrics": {
+            "doc": 390,
+            "body": 390,
+            "win": 390
+          }
+        }
+      ],
+      "dataset_api_calls": [
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets?studio=true",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "url": "projects/3da6209b350b4914b764105d3511e734/imports/preview",
+          "status": 400
+        },
+        {
+          "method": "POST",
+          "url": "projects/3da6209b350b4914b764105d3511e734/imports/preview",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "url": "projects/3da6209b350b4914b764105d3511e734/imports/commit",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=0&limit=50&revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e?revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=50&limit=50&revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=0&limit=50&revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e/files/f491622d4a19bfd6de7a20c6f?offset=0&limit=50&revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e?revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets?studio=true",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "url": "projects/3da6209b350b4914b764105d3511e734/imports/preview",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "url": "projects/3da6209b350b4914b764105d3511e734/imports/commit",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e/files/fa5e445dc473051ce5d853b01?offset=0&limit=50&revision=2",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e?revision=2",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e?revision=1",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/b7e3065f73fe4f0bae8a88279723e2cf/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "url": "projects/b7e3065f73fe4f0bae8a88279723e2cf/datasets/clinic-zh-my-d298dc133f6e?revision=1",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e?revision=9",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/3da6209b350b4914b764105d3511e734/datasets?studio=true",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "url": "projects/b7e3065f73fe4f0bae8a88279723e2cf/datasets?studio=true",
+          "status": 200
+        }
+      ],
+      "expected_negative_http": [
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/3da6209b350b4914b764105d3511e734/imports/preview",
+          "status": 400
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/b7e3065f73fe4f0bae8a88279723e2cf/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/b7e3065f73fe4f0bae8a88279723e2cf/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 404
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/3da6209b350b4914b764105d3511e734/datasets/clinic-zh-my-d298dc133f6e",
+          "status": 404
+        }
+      ],
+      "console_errors_expected_negative": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "state": "PASS",
+      "passed_count": 61,
+      "total_count": 61
+    }
+  },
+  "seed": {
+    "bad_source": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\03a-browser-final\\approved\\clinic-bad.jsonl",
+    "fixed_source": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\03a-browser-final\\approved\\clinic-fixed.jsonl",
+    "projects": {
+      "1280": {
+        "a": "0025602acdda4ea78eb9de75ac5837e5",
+        "b": "6813a8f0332448719a097696545a2f11"
+      },
+      "390": {
+        "a": "3da6209b350b4914b764105d3511e734",
+        "b": "b7e3065f73fe4f0bae8a88279723e2cf"
+      }
+    }
+  },
+  "boundaries_not_proven": [
+    "合成小样本（56 行 JSONL + 3 行 CSV，服务端授权临时目录）；未使用真实大规模数据集或真实远端 HF/GitHub 来源。",
+    "不训练、不准入、不下载：所有响应 training_authorized=false / download_authorized=false；本旅程只证明导入、检查、分页、深链与禁训展示。",
+    "Parquet / TXT / 多分片来源与 03C 服务端凭据准入不在本旅程内（由后端测试覆盖）。"
+  ],
+  "started_at": "2026-12-26T22:26:48Z"
+}

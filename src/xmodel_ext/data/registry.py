@@ -1,13 +1,18 @@
-"""Local immutable FIT candidate versions; no qualification or role relabeling."""
+"""Local immutable FIT candidate versions and R6 03A dataset revisions/imports; no qualification or role relabeling."""
 from pathlib import Path
 from collections import Counter,defaultdict
 from contextlib import contextmanager
-import hashlib,sqlite3
+import hashlib,sqlite3,tempfile
 from ..contracts import canonical,digest,loads,require,DIRECTIONS
 from .intake import FIELDS,MAX_BYTES,MAX_ROWS,publish_rows,candidate_asset
 from .quality import parse_fit
 from .generation.factory import input_digest
-from .typed_registry import TypedRegistryMixin
+from .typed_registry import (
+    TypedRegistryMixin,DatasetImportMixin,
+    DatasetImportError,DatasetImportConflict,DatasetImportPreview,
+    DatasetRevision,FileRef,
+    DATASET_IMPORT_VERSION,DATASET_PREVIEW_SCHEMA,DATASET_REVISION_SCHEMA,
+)
 
 VERSION="fit-dataset-registry-v1"
 
@@ -45,13 +50,25 @@ def _summary(rows):
             "row_provenance_status":"ROW_DECLARED_NOT_AUTHENTICATED",
             "row_provenance":{k:{"count":len(v),"digest":digest(v),"sample":v[:10]} for k,v in sources.items()}}
 
-class DatasetRegistry(TypedRegistryMixin):
-    def __init__(self,db_path,root):
+class DatasetRegistry(TypedRegistryMixin,DatasetImportMixin):
+    def __init__(self,db_path,root,*,approved_roots=None,cache_roots=None,remote_cache_roots=None,provider=None,
+                github_provider=None,max_acquire_bytes=None):
         self.db_path=Path(db_path);self.root=Path(root)
+        self.approved_roots=tuple(Path(p).expanduser().resolve() for p in (approved_roots or ()))
+        self.cache_roots=tuple(Path(p).expanduser().resolve() for p in (cache_roots or ()))
+        self.remote_cache_roots=tuple(Path(p).expanduser().resolve() for p in (remote_cache_roots or ()))
+        self.provider=provider
+        self.github_provider=github_provider
+        # Server-owned byte budget shown on previews; the acquisition itself re-checks it.
+        from .acquisition import DEFAULT_MAX_ACQUIRE_BYTES
+        self.max_acquire_bytes=(max_acquire_bytes if type(max_acquire_bytes) is int and max_acquire_bytes>0
+                                else DEFAULT_MAX_ACQUIRE_BYTES)
+        self.root.mkdir(parents=True,exist_ok=True)
         with self._db() as db:
             db.execute("CREATE TABLE IF NOT EXISTS versions(id TEXT PRIMARY KEY,project TEXT NOT NULL,manifest TEXT NOT NULL)")
             db.execute("CREATE INDEX IF NOT EXISTS dataset_versions_project ON versions(project)")
             self._init_typed(db)
+            self._init_dataset_import(db)
     @contextmanager
     def _db(self):
         db=sqlite3.connect(self.db_path,timeout=10);db.row_factory=sqlite3.Row
@@ -152,3 +169,85 @@ class DatasetRegistry(TypedRegistryMixin):
             raw=_payload(out);count=len(out)
         else:count=len(rows)
         return {"scope":"FIT_DATASET_EXPORT","version_id":vid,"view":view,"schema":m["schema"],"rows":count,"sha256":hashlib.sha256(raw).hexdigest(),"jsonl":raw.decode(),"data_admission":"UNKNOWN","training_authorized":False}
+
+
+class DatasetImportRegistry(DatasetRegistry):
+    """R6 03A registry facade sharing DatasetRegistry storage and tables.
+
+    Mirrors ModelImportRegistry(root, ...) layout: SQLite at root/dataset-imports.sqlite3,
+    raw/row-index blobs under root/blobs (content-addressed), staging and receipts under
+    root/staging and root/revisions.
+    """
+    def __init__(self,root,*,db_path=None,approved_roots=(),cache_roots=(),remote_cache_roots=(),provider=None):
+        root_p=Path(root).expanduser().resolve();root_p.mkdir(parents=True,exist_ok=True)
+        db=Path(db_path).expanduser().resolve() if db_path is not None else root_p/"dataset-imports.sqlite3"
+        super().__init__(db,root_p,approved_roots=approved_roots,cache_roots=cache_roots,
+                         remote_cache_roots=remote_cache_roots,provider=provider)
+
+
+_DEFAULT_DATASET_IMPORT_ROOT=None
+
+def _default_dataset_import_root():
+    global _DEFAULT_DATASET_IMPORT_ROOT
+    if _DEFAULT_DATASET_IMPORT_ROOT is None:
+        _DEFAULT_DATASET_IMPORT_ROOT=tempfile.mkdtemp(prefix="xmodel-ext-dataset-import-")
+    return _DEFAULT_DATASET_IMPORT_ROOT
+
+def _coerce_dataset_registry(registry=None,registry_root=None,*,db_path=None,approved_roots=None,
+                             cache_roots=None,remote_cache_roots=None,provider=None):
+    if registry is not None:
+        require(isinstance(registry,DatasetRegistry),"DatasetRegistry instance required")
+        return registry
+    if db_path is not None:
+        asset_root=registry_root or str(Path(db_path).expanduser().resolve().parent/"assets")
+        return DatasetRegistry(db_path,asset_root,approved_roots=approved_roots or (),
+                               cache_roots=cache_roots or (),remote_cache_roots=remote_cache_roots or (),
+                               provider=provider)
+    return DatasetImportRegistry(registry_root or _default_dataset_import_root(),
+                                 approved_roots=approved_roots or (),cache_roots=cache_roots or (),
+                                 remote_cache_roots=remote_cache_roots or (),provider=provider)
+
+
+def preview_dataset_import(source=None,*,project_id="default",kind="dataset",revision=None,
+                           selection=None,license=None,cache_roots=None,remote_cache_roots=None,
+                           approved_roots=None,provider=None,path=None,staging_dir=None,
+                           description=None,prompt=None,mapping=None,metadata=None,name=None,
+                           role="FIT",schema_type=None,dataset_id=None,registry=None,
+                           registry_root=None,db_path=None,persist=True):
+    """Module-level SourceSpec -> DatasetImportPreview for service imports/preview."""
+    reg=_coerce_dataset_registry(registry,registry_root,db_path=db_path,approved_roots=approved_roots,
+                                 cache_roots=cache_roots,remote_cache_roots=remote_cache_roots,provider=provider)
+    return reg.preview(source,project_id=project_id,kind=kind,revision=revision,selection=selection,
+                       license=license,cache_roots=cache_roots,remote_cache_roots=remote_cache_roots,
+                       approved_roots=approved_roots,provider=provider,path=path,staging_dir=staging_dir,
+                       description=description,prompt=prompt,mapping=mapping,metadata=metadata,name=name,
+                       role=role,schema_type=schema_type,dataset_id=dataset_id,persist=persist)
+
+
+def commit_dataset_import(preview=None,project_id=None,*,preview_digest=None,kind="dataset",
+                          selection=None,request_key=None,expected_revision=None,dataset_id=None,id=None,
+                          name=None,license=None,provider=None,path=None,staging_dir=None,
+                          approved_roots=None,cache_roots=None,remote_cache_roots=None,
+                          metadata=None,description=None,prompt=None,mapping=None,registry=None,
+                          registry_root=None,db_path=None):
+    """Module-level Preview -> DatasetRevision for service imports/commit."""
+    reg=_coerce_dataset_registry(registry,registry_root,db_path=db_path,approved_roots=approved_roots,
+                                 cache_roots=cache_roots,remote_cache_roots=remote_cache_roots,provider=provider)
+    return reg.commit(preview,project_id=project_id,preview_digest=preview_digest,kind=kind,
+                      selection=selection,request_key=request_key,expected_revision=expected_revision,
+                      dataset_id=dataset_id,id=id,name=name,license=license,provider=provider,path=path,
+                      staging_dir=staging_dir,approved_roots=approved_roots,cache_roots=cache_roots,
+                      remote_cache_roots=remote_cache_roots,metadata=metadata,description=description,
+                      prompt=prompt,mapping=mapping)
+
+
+def preview_dataset_file(project_id,dataset_id=None,file_id=None,*,revision=None,offset=0,limit=50,id=None,
+                         registry=None,registry_root=None,db_path=None):
+    """Module-level bounded file preview by file_id+revision+offset+limit (no path argument)."""
+    reg=_coerce_dataset_registry(registry,registry_root,db_path=db_path)
+    return reg.preview_file(project_id,dataset_id,file_id,revision=revision,offset=offset,limit=limit,id=id)
+
+
+preview_import=preview_dataset_import
+commit_import=commit_dataset_import
+DatasetRevisionRegistry=DatasetImportRegistry

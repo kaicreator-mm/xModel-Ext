@@ -1,0 +1,196 @@
+{
+  "schema": "xmodel.r6.plan-browser.v1",
+  "state": "PASS",
+  "checks": [
+    {
+      "name": "project-created",
+      "state": "PASS",
+      "detail": "http://127.0.0.1:4173/#/projects/730ef886e9324e7caa4bd51bdfbfb5cb/home"
+    },
+    {
+      "name": "template-registered",
+      "state": "PASS",
+      "detail": {
+        "status": 200,
+        "body": {
+          "schema": "xmodel.r6.template.v1",
+          "schema_version": 1,
+          "kind": "template",
+          "project_id": "730ef886e9324e7caa4bd51bdfbfb5cb",
+          "id": "browser-data-plan",
+          "revision": 1,
+          "title": "",
+          "status": "TEMPLATE_DRAFT",
+          "parent": null,
+          "slots": [],
+          "nodes": [
+            {
+              "id": "gen",
+              "kind": "capability",
+              "capability": "data.custom.generate",
+              "input_ports": {},
+              "output_ports": {
+                "candidate": {
+                  "type": "DatasetRevision"
+                }
+              },
+              "inputs": {},
+              "depends_on": []
+            }
+          ],
+          "edges": [],
+          "parameters": {},
+          "conditions": {},
+          "protocol": null,
+          "eval_method": null,
+          "selection_policy": null,
+          "execution": {
+            "approval": "explicit_run",
+            "autostart": false,
+            "acquisition_policy": "NEVER",
+            "on_error": "stop_affected_dependents",
+            "adoption_policy": "HUMAN_DECISION_ONLY"
+          },
+          "notes": [],
+          "metadata": {
+            "task_type": "data"
+          },
+          "template_id": "browser-data-plan",
+          "digest": "0f54664c8ed56ebb3971b5d1031c2d3b394a6bc8c310a10216b5ee1c9e89779c",
+          "ref": {
+            "project_id": "730ef886e9324e7caa4bd51bdfbfb5cb",
+            "kind": "template",
+            "id": "browser-data-plan",
+            "revision": 1,
+            "digest": "0f54664c8ed56ebb3971b5d1031c2d3b394a6bc8c310a10216b5ee1c9e89779c"
+          },
+          "runnable": false,
+          "training_authorized": false,
+          "autostart": false
+        }
+      }
+    },
+    {
+      "name": "preview-ready",
+      "state": "PASS",
+      "detail": "；未预检或变更后提交按钮保持禁用。\n05C 实例化与预检 · bindings + overrides → PlanRevision + Preflight\nCPU 预检 · 不驻留 CUDA\ntraining_authorized=false\nrunnable=false\nautostart=false\n当前预检 READY\n预检不授予训练权限\n按类型绑定目标、模板、模型、视图、环境、验收。数据任务免模型；从零训练须结构与分词器。预检通过仍需显式确认，训练授权由注册表与租约复核。\n预检通过（READY）。请核对实际参数与图后显式勾选确认；确认不等于训练授权。\n1. 任务类型与绑定要求（六类绑定）\n计划任务类型\n数据任务（免模型）\n运行计划预检\n固定当前计划版本\n视图、模型、环境、协议等资源引用在宿主 bindings 中提供（可在 RunWorkbench 集成时传入 bindings 或通过绑定 JSON 编辑）； 此处展示服务端绑定矩阵与实际计算结果。\n绑定类别\t按类型必填\t状态\t说明/原因码\n\n绑定类别\n\t\n按类型必填\n\t\n状态\n\t\n说明/原因码\n\n目标objective\t可选/豁免\t未绑定（可选/豁免）\t—\n模板template\t必填\t已绑定/就绪\t已固定引用/摘要\n模型model\t可选/豁免\t未绑定（可选/豁免）\t—\n视图/数据view\t可选/豁免\t未绑定（可选/豁免）\t—\n环境environment\t可选/豁免\t未绑定（可选/豁免）\t—\n验收（评价协议）acceptance\t可选/豁免\t未绑定（可选/豁免）\t—\n起点 J/Checkpointstart_ref\t可选/豁免\t未绑定（可选/豁免）\t—\n模型结构structure\t可选/豁免\t未绑定（可选/豁免）\t—\n分词器tokenizer\t可选/豁免\t未绑定（可选/豁免）\t—\n当前参数覆盖与附加覆盖 JSON\nseed（可为 0）\t\n\nrank\t\n\nlearning_rate\t\n\nmax_steps\t\n\n附加参数覆盖 JSON（点击应用后生效并触发重算确认）\t\n应用附加覆盖\n重置为当前覆盖\nFIT 外部准入凭证（仅内存 · 不落盘 · 不入日志/详情/复制内容）\n未提供 FIT 凭证（内存为空）\n刷新 / 中止 Abort / 销毁 dispose / 切换项目后须重新提供\n外部已签名 FIT 凭证安全边界\n凭证仅在当前页面内存中用于 preview → save → confirm → HOLD 提交 → 显式 dispatch 的实时准入复核；绝不写入 Plan/Preflight/Confirmation/运行意向、事件、日志、摘要或浏览器 localStorage/sessionStorage。服务端 HMAC 密钥永不交给浏览器。单视图可粘贴单个凭证对象；多视图计划粘贴按 ViewRef digest 或 direction（如 zh-my）索引的凭证映射。\n设置内存凭证\n清除内存凭证\n中止请求并清除凭证\n2. 服务端预检结论与摘要\n计划版本 / 状态\tplan-21a5ce9bccfe8b86bb79 · revision 1 · READY\nplan_digest\tf5ceb875119149ab137e08580b2386b20dc8b60c5cceead5b75a1dbd6229e3d4\npreflight_digest\t4b001567cfb020189b37be5bc2decf0d2913986fbc5c812836936f0bb516ed81\n环境快照新鲜度\t未绑定快照（非训练任务可选）\n3. 实际参数预览（默认 / 预设 / 覆盖 / 实际与消费路径）\n预检通过后展示后端消费的实际参数\n4. 实例化图预览与资源成本范围\n拓扑顺序：gen｜层级数：1｜绑定图摘要：dfa67833ee25…\n节点\t类型/能力\t上游\t绑定输入\t实际节点参数\t未绑定非豁免槽\n\n节点\n\t\n类型/能力\n\t\n上游\n\t\n绑定输入\n\t\n实际节点参数\n\t\n未绑定非豁免槽\n\ngen\tcapability:data.custom.generate\t—\t—\t—\t无\n成本与资源预估范围（解析估算，非实测峰值）\n显存/内存范围字节\t未知\t时间范围秒\t未知\n预算步数 max_steps\t未知\t预估内存可容纳\t未知\n确认与提交（变更须重算确认）\n我已核对当前实际参数与实例化图，显式确认当前预检（仅表达执行意愿，不授予训练权限）\n显式派发选项 JSON（默认 execution_mode=cpu_engineering 保持 CPU 工程；handler_bindings 仅限 engineering.pass / merge / cpu_scripted；可显式指定 native_hf）\n点击“应用派发选项”后生效（仅内存，切换项目清空）。浏览器只选择服务端注册的字符串 handler 名；approve_gpu、allow_cpu_fixture、probe、额外 credential/秘密与任意执行参数一律拒绝（FIT 凭证仅经上方专用内存凭证框提供）。\n应用派发选项\n清空派发选项\n提交计划运行（显式确认）\n显式派发 06A 运行（CPU 工程）\n必须显式勾选确认当前预检\n尚无 HOLD 运行意向 run_id：请先提交计划运行（HOLD）后再显式派发\nT05B 候选运行工作台 · 模板/引用 → 预检 → 确认运行 → 比较 → 归档重载\n候选范围运行（candidate_only=true · training_authorized=false · selected_model_qualified=false）\n本工作台只调用 /projects/{id}/runs 系列接口。fixture 为服务端内置微型 CPU 合成模型与数据（无需外部模型/数据引用）；df13 使用服务端已授权的学生模型与 pilot 目录（namespace=engineering_fixture 候选范围）。application-studio 执行与非候选命名空间在服务端保持 fail-closed，不通过本面板提交。PLANNABLE 不等于可运行或质量达标，运行须再次显式确认。\n1. 模板、数据/模型引用与参数编辑\n加载模板与运行列表\nfixture（CPU 工程候选）\nteacher-assisted-lora\n1.1.0\n模板目录已加载（1）\nLoRA rank（候选覆盖）\nlearning_rate（候选覆盖）\nmax_steps（fixture 2..4；df13 由计划校验）\n评估工程候选选型\n确认选型并绑定\n未绑定 selection_id：fixture 使用服务端合成 FIT/DEV（DEV 默认仅含 zh-my；my-zh 如实标 UNEVALUATED）。\n附加参数覆盖 JSON（可选，服务端字段级校验，未知/只读项拒绝）\n2. 服务端运行预检与显式确认\n运行计划预检\n尚无有效运行预检\nrunnable=false\ntraining_authorized=false\n确认提交当前候选运行计划\n提交候选运行\n新请求键提交新运行\n提交门控：未满足：需要当前输入对应的服务端签发 LIVE_OBSERVED PLANNABLE 预检（任何编辑后必须重新预检）\n3. 运行进度、刷新与恢复（持久化状态轮询）\n查询/恢复\n刷新运行状态\n取消候选运行\n恢复运行\n重试运行\n加载双向比较\n刷新运行列表\n尚未绑定运行；可在完成预检确认后提交，或输入已有 run_id 恢复查询。\nrun_id\tkind\tstate\t训练/质量/采纳\t操作\n本项目尚无 /projects/{id}/runs 运行记录\n4. 三项独立状态与双向比较（zh-my / my-zh）\n默认双向视图（zh-my / my-zh，旧版不变）\n训练状态（原生执行结果） ≠ 质量状态（已验证方向指标评价，未评价如实标 UNEVALUATED） ≠ 采纳状态（独立持久化归档/采纳记录，从不替换基座）。\n暂无比较数据：运行中或尚未完成/加载比较。未评价方向不会显示伪造分数。\n5. 产物注册/归档导出与新进程重载探针（不替换基座）\n负结果与未评价结果均可归档为候选资产，但绝不替换基座模型（base_replaced=false，adoption_decision=ARCHIVE_ONLY_NO_BASE_REPLACEMENT）。缺产物或字节损坏将被服务端拒绝。\nteacher（候选 M2）\n确认归档该产物且不替换基座\n注册并归档产物\n归档条件：请填写服务端授权的归档资产根目录\n新进程重载探针（复用 ArtifactRegistry.reload_probe，selected_model_qualified=false）\n新进程重载探针\nT07B 六方向受控验证 · zh/en/X 方向集契约 → 预登记权重/Token 计划 → 准入核验 → 三臂结果/缺口\n候选契约范围（training_authorized=false · runnable=false · 数据准入不等于执行授权）\n本面板连接真实 /six-direction/* 服务接口。Real 六向 FIT 资产与 V100 GPU 训练入口在本候选服务中未开放：计划、准入与比较均可核验契约、覆盖缺口、监督 Token 与逐向状态，但原生训练执行始终显式 BLOCKED 并给出精确恢复入口。切换 X（如 vi）仅声明方向集契约，绝不外推第二语言质量支持。\n1. 语言组合 / 方向集契约选择与预登记权重、预算\nzh / en / my（中英缅主验证组合）\n全部六个有向边\n六向数据 bundle 目录（data_ref，服务端 approved_roots 内）\n本地分词器目录（model_ref 可选，离线 local_files_only；bundle 内 tokenizer_dir 亦可）\n预登记方向权重 JSON（键须恰好等于契约 directions；留空则用服务端默认等权）\n预登记预算与 token 容差 JSON（max_steps、token_share_tolerance、token_tolerance 等；未知字段拒绝）\n解析方向集契约\n生成六方向计划与缺口\n尚未解析服务端契约\ntraining_authorized=false\n计划/准入前置条件：请先点击“解析方向集契约”获取服务端签发的当前 zh/en/X 方向集契约（修改 X/版本/方向子集后须重新解析）\n2. 六方向计划、监督 Token 核算、覆盖/角色缺口与执行 BLOCKED 门控\n尚未生成计划：解析契约后点击“生成六方向计划与缺口”。未绑定数据时也会列出全部缺失方向与族数（0），不补造数据。\n3. 六方向训练数据准入与角色分区账本核验（外部 HMAC + 快照对齐 + Parquet + 账本）\n数据准入 ≠ 训练/执行授权：即使 admitted=true，training_authorized=false、runnable=false、execution 仍为 BLOCKED。HTTP 从不接受准入密钥/验证器（启动期绑定）。\n校验六向准入与角色分区\n刷新准入回执记录\n尚未执行准入核验；默认未在启动时绑定外部准入验证器时服务端 fail-closed（admitted=false）。\n4. 原模型（base/M0 只生成） vs 中缅专项（M1） vs 三语候选（M2）：六向结果、迁移与语义/资源状态\n计算六向三臂比较\n服务端读取 bundle 参考与输出并运行 T07A score_directional（客户端不上传指标数值）。\n尚未加载六向三臂比较。结果按逐向独立分母展示；缺失方向保留槽位且不显示伪造分数。\n运行状态与日志\n查询运行\n尚无运行记录；先在特化配方中创建计划并执行\n工程状态、真实设备结果、数据准入、模型质量和部署结论分别记录；未知不补零，未运行不标成功。"
+    },
+    {
+      "name": "digest-present",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "explicit-confirmation-enables-submit",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "run-intent-hold",
+      "state": "PASS",
+      "detail": {
+        "auto_executed": false,
+        "autostart": false,
+        "candidate_only": true,
+        "confirmation_id": "9ab52226bafa43498b707a380069c776",
+        "created_at": 1798345305.1958873,
+        "cuda_allocated": false,
+        "cuda_context_resident": false,
+        "dispatch_state": "HOLD",
+        "execution_authorized": false,
+        "execution_started": false,
+        "hold_reasons": [
+          "05C 仅登记通过实时预检/FIT/环境复核的运行意向；未启动执行引擎、未分配 CUDA/GPU。执行前须由 06A/训练准入与设备租约重新核验。"
+        ],
+        "id": "22baae97a0f95354be26c9a630b8543f",
+        "plan_digest": "f5ceb875119149ab137e08580b2386b20dc8b60c5cceead5b75a1dbd6229e3d4",
+        "plan_id": "plan-21a5ce9bccfe8b86bb79",
+        "preflight_digest": "4b001567cfb020189b37be5bc2decf0d2913986fbc5c812836936f0bb516ed81",
+        "preflight_gate_passed": true,
+        "project_id": "730ef886e9324e7caa4bd51bdfbfb5cb",
+        "request_key": "0d2f8843-f097-413e-85e3-d3e892917a85",
+        "run_authorized": false,
+        "run_id": "22baae97a0f95354be26c9a630b8543f",
+        "runnable": false,
+        "scope": "R6_05C_PLAN_RUN_INTENT",
+        "state": "HOLD",
+        "status": "HOLD",
+        "training_authorized": false,
+        "replayed": false,
+        "run": {
+          "auto_executed": false,
+          "autostart": false,
+          "candidate_only": true,
+          "confirmation_id": "9ab52226bafa43498b707a380069c776",
+          "created_at": 1798345305.1958873,
+          "cuda_allocated": false,
+          "cuda_context_resident": false,
+          "dispatch_state": "HOLD",
+          "execution_authorized": false,
+          "execution_started": false,
+          "hold_reasons": [
+            "05C 仅登记通过实时预检/FIT/环境复核的运行意向；未启动执行引擎、未分配 CUDA/GPU。执行前须由 06A/训练准入与设备租约重新核验。"
+          ],
+          "id": "22baae97a0f95354be26c9a630b8543f",
+          "plan_digest": "f5ceb875119149ab137e08580b2386b20dc8b60c5cceead5b75a1dbd6229e3d4",
+          "plan_id": "plan-21a5ce9bccfe8b86bb79",
+          "preflight_digest": "4b001567cfb020189b37be5bc2decf0d2913986fbc5c812836936f0bb516ed81",
+          "preflight_gate_passed": true,
+          "project_id": "730ef886e9324e7caa4bd51bdfbfb5cb",
+          "request_key": "0d2f8843-f097-413e-85e3-d3e892917a85",
+          "run_authorized": false,
+          "run_id": "22baae97a0f95354be26c9a630b8543f",
+          "runnable": false,
+          "scope": "R6_05C_PLAN_RUN_INTENT",
+          "state": "HOLD",
+          "status": "HOLD",
+          "training_authorized": false,
+          "replayed": false
+        }
+      }
+    },
+    {
+      "name": "seed-edit-invalidates",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "seed-edit-new-digest",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "reconfirmation-required-and-possible",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "mobile-width",
+      "state": "PASS",
+      "detail": {
+        "width": 390
+      }
+    },
+    {
+      "name": "no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-request-failures",
+      "state": "PASS",
+      "detail": []
+    }
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "request_failures": [],
+  "gpu": "NOT_RUN",
+  "training": "NOT_RUN_HOLD_INTENT_ONLY",
+  "model_quality": "NOT_RUN"
+}

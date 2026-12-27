@@ -3,6 +3,7 @@ from importlib.metadata import version,PackageNotFoundError
 from ...contracts import digest,require
 from ...contracts.method_pool import METHODS
 from .backends import backend_matrix
+from .engine import require_x86_quant_engine
 
 CONTRACTS={"autoround":"FIT_CALIBRATION_AND_NATIVE_ROUNDING_OPTIMIZER",
            "smoothquant":"FIT_ACTIVATION_SCALES_AND_NATIVE_BACKEND",
@@ -29,11 +30,11 @@ def probe_qat_cpu():
     """
     import torch
     from torch.ao.quantization import QuantStub,DeQuantStub,get_default_qat_qconfig,prepare_qat,convert
-    require(torch.backends.quantized.engine=="x86","native x86 QAT required")
+    engine = require_x86_quant_engine(torch)
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(42)
         model=torch.nn.Sequential(QuantStub(),torch.nn.Linear(32,16),DeQuantStub()).train()
-        model.qconfig=get_default_qat_qconfig("x86")
+        model.qconfig=get_default_qat_qconfig(engine)
         q=prepare_qat(model,inplace=False)
         x=torch.randn(4,32);target=torch.randn(4,16)
         p=q[1].weight
@@ -59,7 +60,7 @@ def probe_qat_cpu():
             output=packed(x)
         w=packed[1].weight()
         require(w.dtype==torch.qint8 and torch.isfinite(output).all().item(),"native INT8 conversion failed")
-        return {"scope":"NATIVE_LINEAR_QAT_CPU","actual_steps":2,"losses":losses,
+        return {"scope":"NATIVE_LINEAR_QAT_CPU","engine":engine,"actual_steps":2,"losses":losses,
                 "observed_weight_scales":scale.numel(),"float_weight_payload_bytes":p.numel()*4,
                 "int8_weight_payload_bytes":w.numel(),"mean_abs_error_to_fake_quant":float((simulated-output).abs().mean()),
                 "output_shape":list(output.shape),"native_model_qat_qualified":False}

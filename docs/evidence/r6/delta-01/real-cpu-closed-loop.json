@@ -1,0 +1,26 @@
+{
+ "run_id": "c7ad9a5b38c081078305aecc68f992f3",
+ "elapsed_s": 33.9,
+ "winner": "J@3200",
+ "reason": "REGRESSION_RETAIN_J",
+ "arms": {
+  "C0": {
+   "my-zh": 0.0,
+   "zh-my": 0.5387931034482759
+  },
+  "C25": {
+   "my-zh": 0.0,
+   "zh-my": 0.5387931034482759
+  },
+  "C50": {
+   "my-zh": 0.0,
+   "zh-my": 0.5387931034482759
+  }
+ },
+ "baseline": {
+  "my-zh": 0.0,
+  "zh-my": 1.0775862068965518
+ },
+ "equivalence": true,
+ "negative_result": true
+}

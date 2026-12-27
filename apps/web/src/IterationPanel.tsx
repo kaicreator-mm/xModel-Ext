@@ -63,3 +63,9 @@ export function IterationPanel({project,client,plan,existingPath,disabled,onSave
    </>}
  </Space>
 }
+
+// R6 09B additive re-exports (original `IterationPanel` above unchanged).
+export {ExperienceAdvisorPanel} from "./templates/ExperienceAdvisorPanel.tsx";
+export type {ExperienceAdvisorPanelProps} from "./templates/ExperienceAdvisorPanel.tsx";
+export {createExperienceAdvisorHttpClient, ExperienceAdvisorHttpError} from "./templates/experienceAdvisorClient.ts";
+export type {ExperienceAdvisorClient} from "./templates/experienceAdvisorClient.ts";

@@ -1,0 +1,295 @@
+{
+  "schema": "xmodel.r6.07c-browser.v1",
+  "state": "PASS",
+  "base_url": "http://127.0.0.1:59842",
+  "chromium_executable": "C:\\Users\\cc\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe",
+  "chromium_version": "151.0.7922.34",
+  "project_id": "bd687968f0f946b685b7705ea1dc5c1e",
+  "jobs": {
+    "job_run": "job-run-cal-01",
+    "job_paused": "job-paused-01",
+    "job_cold": "job-cold-queued",
+    "job_stale": "job-stale-telemetry",
+    "job_contention": "job-contention-p2",
+    "gpu_main": "GPU-07C-MAIN-0001",
+    "gpu_stale": "GPU-07C-STALE-0003",
+    "gpu_idle": "GPU-07C-IDLE-0004",
+    "project_main": "bd687968f0f946b685b7705ea1dc5c1e",
+    "project_other": "824d38c66aba47d493e7a1889bd3399e"
+  },
+  "backend_verification": {
+    "cross_project_http_status": 400,
+    "post_estimate_matches_job_collect": true,
+    "stale_job_server_status": "UNKNOWN",
+    "stale_job_reasons": [
+      "STALE_TELEMETRY"
+    ],
+    "paused_conditional_compute_status": "KNOWN",
+    "cold_sample_count": 0,
+    "idle_device_reason": "NO_QUEUED_JOBS",
+    "active_job_server_eta": {
+      "status": "KNOWN",
+      "low_seconds": 493.2177640442596,
+      "high_seconds": 956.1538162764596,
+      "point_seconds": 686.7255982896379,
+      "sample_count": 17,
+      "observed_throughput": 253.16666666666666,
+      "peak_memory_bytes": 7880941132.0
+    }
+  },
+  "widths": {
+    "1280": {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "checks": [
+        {
+          "name": "page loaded and active job ETA rendered",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "monitor card shows 07B device idle/lease reason and cross-project queue rows",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "KNOWN card shows ETA interval, confidence level, sample count and 4-way time accounts",
+          "state": "PASS",
+          "detail": {
+            "range": "8 分 13 秒 – 15 分 56 秒",
+            "confidence": "置信水平 90% · 样本数 n=17（当前代 4 / 历史代 0 / 其他运行 13）· 最少需 3 个匹配样本 · 模型残差预测区间（非保证上下界）"
+          }
+        },
+        {
+          "name": "PAUSED card shows completion UNKNOWN with reasons and conditional resume compute range",
+          "state": "PASS",
+          "detail": {
+            "cond_range": "3 分 39 秒 – 7 分 46 秒"
+          }
+        },
+        {
+          "name": "COLD START card shows UNKNOWN (0 samples, insufficient samples) and 07B APPROVAL_REQUIRED + 45s queue time",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "STALE telemetry card shows UNKNOWN (STALE_TELEMETRY) and tags observed throughput STALE",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "idle device monitor shows 设备空闲 and NO_QUEUED_JOBS",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "<details> active lease detail expands and renders ResourceEtaView",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "screenshots captured",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "route-abort failure shows offline banner and preserves last synced ETA range verbatim",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "recovery after route fault clears offline alert and refreshes same calibrated range",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "Chromium native offline mode preserves last data and shows offline alert",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "Chromium online recovery restores live sync",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "browser-local TS estimateResourceEta on telemetry prop matches Python server ETA within 1e-6",
+          "state": "PASS",
+          "detail": {
+            "tsLow": 493.2177640442596,
+            "tsHigh": 956.1538162764596,
+            "srvLow": 493.2177640442596,
+            "srvHigh": 956.1538162764596
+          }
+        },
+        {
+          "name": "taskDetail prop mounting mode renders without new backend routes",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "switching back to HTTP poller view remounts and re-syncs cleanly",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "no horizontal page overflow at viewport 1280px",
+          "state": "PASS",
+          "detail": {
+            "sw": 1280,
+            "bw": 1280,
+            "iw": 1280
+          }
+        },
+        {
+          "name": "0 pageerror, 0 unexpected console error, 0 unexpected request failure outside fault windows",
+          "state": "PASS",
+          "detail": true
+        }
+      ],
+      "console_errors_unexpected": [],
+      "page_errors": [],
+      "request_failures_unexpected": [],
+      "screenshots": {
+        "full": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\07c-evidence\\07C-resource-1280-full.png",
+        "viewport": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\07c-evidence\\07C-resource-1280.png",
+        "local_mode": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\07c-evidence\\07C-resource-local-1280.png"
+      },
+      "layout_metrics": {
+        "sw": 1280,
+        "bw": 1280,
+        "iw": 1280
+      }
+    },
+    "390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "checks": [
+        {
+          "name": "page loaded and active job ETA rendered",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "monitor card shows 07B device idle/lease reason and cross-project queue rows",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "KNOWN card shows ETA interval, confidence level, sample count and 4-way time accounts",
+          "state": "PASS",
+          "detail": {
+            "range": "8 分 13 秒 – 15 分 56 秒",
+            "confidence": "置信水平 90% · 样本数 n=17（当前代 4 / 历史代 0 / 其他运行 13）· 最少需 3 个匹配样本 · 模型残差预测区间（非保证上下界）"
+          }
+        },
+        {
+          "name": "PAUSED card shows completion UNKNOWN with reasons and conditional resume compute range",
+          "state": "PASS",
+          "detail": {
+            "cond_range": "3 分 39 秒 – 7 分 46 秒"
+          }
+        },
+        {
+          "name": "COLD START card shows UNKNOWN (0 samples, insufficient samples) and 07B APPROVAL_REQUIRED + 45s queue time",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "STALE telemetry card shows UNKNOWN (STALE_TELEMETRY) and tags observed throughput STALE",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "idle device monitor shows 设备空闲 and NO_QUEUED_JOBS",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "<details> active lease detail expands and renders ResourceEtaView",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "screenshots captured",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "route-abort failure shows offline banner and preserves last synced ETA range verbatim",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "recovery after route fault clears offline alert and refreshes same calibrated range",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "Chromium native offline mode preserves last data and shows offline alert",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "Chromium online recovery restores live sync",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "browser-local TS estimateResourceEta on telemetry prop matches Python server ETA within 1e-6",
+          "state": "PASS",
+          "detail": {
+            "tsLow": 493.2177640442596,
+            "tsHigh": 956.1538162764596,
+            "srvLow": 493.2177640442596,
+            "srvHigh": 956.1538162764596
+          }
+        },
+        {
+          "name": "taskDetail prop mounting mode renders without new backend routes",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "switching back to HTTP poller view remounts and re-syncs cleanly",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "no horizontal page overflow at viewport 390px",
+          "state": "PASS",
+          "detail": {
+            "sw": 390,
+            "bw": 390,
+            "iw": 390
+          }
+        },
+        {
+          "name": "0 pageerror, 0 unexpected console error, 0 unexpected request failure outside fault windows",
+          "state": "PASS",
+          "detail": true
+        }
+      ],
+      "console_errors_unexpected": [],
+      "page_errors": [],
+      "request_failures_unexpected": [],
+      "screenshots": {
+        "full": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\07c-evidence\\07C-resource-390-full.png",
+        "viewport": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\07c-evidence\\07C-resource-390.png",
+        "local_mode": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\07c-evidence\\07C-resource-local-390.png"
+      },
+      "layout_metrics": {
+        "sw": 390,
+        "bw": 390,
+        "iw": 390
+      }
+    }
+  },
+  "gpu": "NOT_RUN (no CUDA, no nvidia-smi, no real GPU process; FakeInspector + real 07B SQLite lease/receipt logic)",
+  "training": "NOT_RUN",
+  "telemetry_provenance": "lease_events / job_queue / device_status / job_receipts are real 07B manager outputs in isolated temp SQLite; live worker window samples and historical receipt values are explicitly labeled SYNTHETIC_TELEMETRY_FIXTURE inputs, not hardware measurements."
+}

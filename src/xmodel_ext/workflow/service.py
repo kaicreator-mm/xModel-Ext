@@ -1,4 +1,5 @@
 """Local application service used by both HTTP and CLI."""
+from contextlib import contextmanager
 from pathlib import Path
 from ..contracts import require, teacher_assisted_lora, RecipeDefinition, loads
 from ..models.registry import register_local, discover_local
@@ -6,14 +7,75 @@ from ..data.inventory import import_jsonl, preview
 from .state import StateStore
 
 
+_STUDIO_LEDGER_DDL = """
+CREATE TABLE IF NOT EXISTS studio_templates(
+ project_id TEXT NOT NULL, template_id TEXT NOT NULL, revision INTEGER NOT NULL,
+ digest TEXT NOT NULL, dag_digest TEXT NOT NULL, content_digest TEXT NOT NULL,
+ template_json TEXT NOT NULL, source_json TEXT NOT NULL, created_at TEXT NOT NULL,
+ PRIMARY KEY(project_id, template_id, revision), UNIQUE(project_id, digest)
+);
+CREATE TABLE IF NOT EXISTS studio_plan_requests(
+ project_id TEXT NOT NULL, request_key TEXT NOT NULL, request_digest TEXT NOT NULL,
+ response_json TEXT NOT NULL, created_at TEXT NOT NULL,
+ PRIMARY KEY(project_id, request_key)
+);
+CREATE TABLE IF NOT EXISTS studio_run_requests(
+ project_id TEXT NOT NULL, request_key TEXT NOT NULL, request_digest TEXT NOT NULL,
+ run_key TEXT NOT NULL, response_json TEXT, created_at TEXT NOT NULL,
+ PRIMARY KEY(project_id, request_key)
+);
+CREATE TABLE IF NOT EXISTS studio_runs_meta(
+ project_id TEXT NOT NULL, run_key TEXT NOT NULL, last_mode TEXT NOT NULL,
+ last_request_key TEXT NOT NULL, updated_at TEXT NOT NULL,
+ PRIMARY KEY(project_id, run_key)
+);
+CREATE TRIGGER IF NOT EXISTS studio_templates_no_update BEFORE UPDATE ON studio_templates
+BEGIN SELECT RAISE(ABORT,'generation studio templates are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS studio_templates_no_delete BEFORE DELETE ON studio_templates
+BEGIN SELECT RAISE(ABORT,'generation studio templates are immutable'); END;
+"""
+
+
+class GenerationStudioRequestError(Exception):
+    """Carries exact persisted HTTP status and JSON body for first and replayed failures."""
+
+    def __init__(self, status_code, body):
+        self.status_code = int(status_code)
+        self.body = dict(body)
+        super().__init__(str(self.body.get("detail", "generation request failed")))
+
+
 class ApplicationService:
-    def __init__(self, state_root, *, approved_roots=()):
+    def __init__(self, state_root, *, approved_roots=(), chat_provider=None, teacher_provider=None,
+                 asset_sources=None):
         root=Path(state_root).expanduser().resolve()
         root.mkdir(parents=True,exist_ok=True)
         self.root=root
+        self.chat_provider=chat_provider
+        # Optional server-owned local ModelRef teacher provider for R6 03D GenerationStudio.
+        # Never populated from DEEPSEEK_API_KEY; hosted/paid providers are rejected at dispatch.
+        self.teacher_provider=teacher_provider
         self.approved_roots=tuple(Path(p).expanduser().resolve(strict=True) for p in approved_roots)
         require(all(p.is_dir() for p in self.approved_roots),"approved roots must be directories")
         self.store=StateStore(root/"workspace.sqlite3")
+        from .environments import EnvironmentManager, PersistentEnvironmentRegistry
+        self.environments=EnvironmentManager(PersistentEnvironmentRegistry(self.store))
+        # Server-owned remote asset switches (Hugging Face / GitHub metadata, confirmed
+        # acquisition, byte budget). Never populated from HTTP bodies. The acquisition
+        # cache is application-owned and is the only directory a download may write to.
+        from ..data.acquisition import AssetSources
+        self.asset_sources=AssetSources.from_value(asset_sources)
+        self.remote_cache_root=root/"remote-cache"
+        # Server-owned native handler configuration and read-only probe injection point.
+        # NEVER populated from HTTP bodies, plan facts or handler_bindings strings.
+        # Default None/empty -> native CUDA handlers fail closed before probe/job/Popen.
+        # native_handler_options: JSON-static per-handler options (digest-bound into
+        # submission.json; secret-like keys are refused). native_handler_callables:
+        # per-handler Python callables (probes, credential providers, reviewers,
+        # loaders) that exist in process memory only and are never serialized.
+        self.native_handler_options={}
+        self.native_handler_callables={}
+        self.queue_idle_probe=None
 
     def asset(self,path):
         require(isinstance(path,str) and bool(path.strip()),"local path required")
@@ -31,8 +93,92 @@ class ApplicationService:
                                 "evaluation":"PENDING","artifacts":"PENDING",
                                 "pruning":"UNSUPPORTED","quantization":"UNSUPPORTED"}}
 
+    def close(self):
+        self.stop_run_supervisor(timeout=10.0)
+        store=self.__dict__.get("_r6_eval_store")
+        if store is not None:store.close()
+
     def create_project(self,name,domain):
         return self.store.create_project(name,domain)
+
+    def objective(self,project_id,objective_id="default"):
+        project=self.store.project(project_id)
+        try:
+            return {**self.store.objective(project_id,objective_id).to_dict(),"state":"FROZEN_REVISION"}
+        except KeyError:
+            if objective_id!="default": raise
+            return {"project_id":project_id,"kind":"objective","id":objective_id,"revision":0,"digest":None,
+                    "objective":{"languages":["zh","my"],"domain":project["domain"],"deployment":"offline-mobile",
+                                 "quality_priorities":["domain_quality"],"comparator":None},"state":"DRAFT"}
+
+    def save_objective(self,project_id,payload,*,objective_id="default",expected_revision=None):
+        from ..contracts.studio import Objective
+        self.store.project(project_id)
+        objective=Objective.from_dict(payload)
+        revision=self.store.save_objective(project_id,objective_id,objective,expected_revision=expected_revision)
+        return {**revision.to_dict(),"state":"FROZEN_REVISION"}
+
+    def objective_revisions(self,project_id,objective_id="default"):
+        self.store.project(project_id)
+        return [item.to_dict() for item in self.store.objective_revisions(project_id,objective_id)]
+
+    def _chat_store(self):
+        if self.__dict__.get("_r6_chat_store") is None:
+            from .extension_sdk import ChatStore
+            self.__dict__["_r6_chat_store"]=ChatStore(self.root/"chat.sqlite3")
+        return self.__dict__["_r6_chat_store"]
+
+    def chat_view(self,project_id,session_id):
+        self.store.project(project_id)
+        try:
+            messages=self._chat_store().messages(project_id,session_id)
+            draft=self._chat_store().current_draft(project_id,session_id)
+        except KeyError:
+            return {"project_id":project_id,"session_id":session_id,"messages":[],"draft":None,"warning":None,
+                    "execution_started":False,"training_authorized":False}
+        return {"project_id":project_id,"session_id":session_id,"messages":messages,"draft":draft,"warning":None,
+                "execution_started":False,"training_authorized":False}
+
+    def chat_post(self,project_id,session_id,intent,refs,text,request_key):
+        self.store.project(project_id)
+        return self._chat_store().post_message(project_id,session_id,intent,refs,text,request_key,provider=self.chat_provider)
+
+    def chat_import(self,project_id,session_id,intent,refs,proposal,text,request_key):
+        self.store.project(project_id)
+        return self._chat_store().import_draft(project_id,session_id,intent,refs,proposal,text,request_key)
+
+    def chat_edit(self,project_id,session_id,expected_revision,proposal):
+        self.store.project(project_id)
+        return self._chat_store().edit_draft(project_id,session_id,expected_revision,proposal)
+
+    def chat_confirm(self,project_id,session_id,expected_revision):
+        self.store.project(project_id)
+        return self._chat_store().confirm_draft(project_id,session_id,expected_revision)
+
+    def chat_cancel(self,project_id,session_id,request_key):
+        self.store.project(project_id)
+        return self._chat_store().cancel_request(project_id,session_id,request_key)
+
+    def environment_list(self,project_id,*,cursor=None,limit=50,filter=None,transport=None):
+        self.store.project(project_id)
+        return self.environments.list_environments(project_id,cursor=cursor,limit=limit,filter=filter,transport=transport)
+
+    def environment_register(self,project_id,payload,*,expected_revision=None):
+        self.store.project(project_id)
+        if payload.get("name") is None:payload={**payload,"name":payload["id"]}
+        return self.environments.register_environment(project_id,payload,expected_revision=expected_revision).to_dict()
+
+    def environment_get(self,project_id,environment_id,*,revision=None):
+        self.store.project(project_id)
+        return self.environments.get_environment(project_id,environment_id,revision=revision).to_dict()
+
+    def environment_probe(self,project_id,environment_id,ref_payload=None):
+        self.store.project(project_id)
+        return self.environments.probe_for_route(project_id,environment_id,ref_payload).to_dict()
+
+    def environment_snapshot(self,project_id,environment_id,*,revision=None):
+        self.store.project(project_id)
+        return self.environments.get_snapshot_by_id(project_id,environment_id,revision=revision).to_dict()
 
     def model_scan(self,project_id,path):
         self.store.project(project_id)
@@ -51,10 +197,207 @@ class ApplicationService:
             return candidate_asset(p)
         return self.asset(path)
 
+    def _remote_asset_options(self, *, kind):
+        """Server-owned remote-source wiring for one registry kind.
+
+        With metadata disabled (or offline mode) the registry is built exactly as before
+        R6 delta: no provider, no cache roots, so every existing offline contract holds.
+        """
+        from ..data.hub import hf_metadata_provider, github_metadata_provider
+        sources = self.asset_sources
+        if not (sources.hf_metadata or sources.github_metadata or sources.acquire):
+            return {}
+        self.remote_cache_root.mkdir(parents=True, exist_ok=True)
+        opts = {"cache_roots": [self.remote_cache_root], "max_acquire_bytes": sources.max_acquire_bytes}
+        if sources.hf_metadata:
+            opts["provider"] = hf_metadata_provider(kind)
+        if sources.github_metadata:
+            opts["github_provider"] = github_metadata_provider()
+        return opts
+
     def _dataset_registry(self,project_id):
         self.store.project(project_id)
-        from ..data.registry import DatasetRegistry
-        return DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates")
+        registries=self.__dict__.setdefault("_r6_dataset_registries",{})
+        if project_id not in registries:
+            from ..data.registry import DatasetRegistry
+            registries[project_id]=DatasetRegistry(self.root/"dataset-registry.sqlite3",self.root/"dataset-candidates",
+                                                   **self._remote_asset_options(kind="dataset"))
+        return registries[project_id]
+
+    def candidate_model_service(self):
+        """Shared 08B CandidateModelService (real adapter registration / merge / quantize)."""
+        svc=self.__dict__.get("_candidate_model_service_08b")
+        if svc is None:
+            from ..models.registry.candidates import CandidateModelService
+            registry=self._model_import_registry()
+            approved=tuple(Path(p).resolve() for p in registry.approved_roots)+tuple(
+                Path(p).resolve() for p in registry.cache_roots)
+            output_root=(Path(self.root)/"candidate-assets").resolve()
+            if approved and not any(output_root.is_relative_to(root) for root in approved):
+                output_root=Path(approved[0])/"candidate-assets"
+            def _project_ok(project_id):
+                try:
+                    self.store.project(project_id)
+                except KeyError:
+                    return False
+                return True
+            svc=CandidateModelService(registry,output_root,authorize_project=_project_ok)
+            self.__dict__["_candidate_model_service_08b"]=svc
+        return svc
+
+    def _model_import_registry(self):
+        if self.__dict__.get("_r6_model_imports") is None:
+            from ..models.registry import ModelImportRegistry
+            self.__dict__["_r6_model_imports"]=ModelImportRegistry(
+                self.root/"model-import",approved_roots=self.approved_roots,
+                **self._remote_asset_options(kind="model"))
+        return self.__dict__["_r6_model_imports"]
+
+    def _asset_acquirer(self):
+        from ..data.acquisition import AssetAcquirer
+        if self.__dict__.get("_r6_asset_acquirer") is None:
+            self.remote_cache_root.mkdir(parents=True, exist_ok=True)
+            self.__dict__["_r6_asset_acquirer"]=AssetAcquirer(
+                self.root/"asset-acquisition", cache_root=self.remote_cache_root, sources=self.asset_sources)
+        return self.__dict__["_r6_asset_acquirer"]
+
+    def import_acquire(self, project_id, kind, preview_digest, *, confirm, request_key):
+        """Start the confirmed acquisition of a persisted metadata preview (P1-01).
+
+        Loads the preview the user saw (file list + sizes), re-checks ownership, and hands
+        it to the acquirer. Nothing is transferred unless ``confirm`` is exactly True.
+        """
+        self.store.project(project_id)
+        if kind not in ("model", "dataset"):
+            raise ValueError("unsupported import kind")
+        if kind == "model":
+            registry = self._model_import_registry()
+        else:
+            registry = self._dataset_registry(project_id)
+        pv = registry._load_preview(preview_digest, None, project_id)
+        rec = pv if isinstance(pv, dict) else pv.to_dict()
+        source = dict(rec["source"])
+        role = rec.get("role") or "FIT"
+        name = rec.get("name")
+        license_ = rec.get("license") if rec.get("license_source") == "CALLER_DECLARED" else None
+
+        def re_preview():
+            if kind == "model":
+                return registry.preview(source, project_id=project_id, kind="model", license=license_,
+                                        selection=rec.get("selection") or None).to_dict()
+            return registry.preview(source, project_id=project_id, kind="dataset", role=role, name=name,
+                                    license=license_).to_dict()
+
+        return self._asset_acquirer().acquire(project_id=project_id, kind=kind, preview=pv, confirm=confirm,
+                                              request_key=request_key, re_preview=re_preview)
+
+    def import_acquisition(self, project_id, acquisition_id):
+        self.store.project(project_id)
+        return self._asset_acquirer().get(project_id, acquisition_id)
+
+    def import_acquisitions(self, project_id, *, limit=50):
+        self.store.project(project_id)
+        return {"items": self._asset_acquirer().list(project_id, limit=limit)}
+
+    def import_preview(self,project_id,kind,source,**options):
+        self.store.project(project_id)
+        if kind=="model":
+            return self._model_import_registry().preview(source,project_id=project_id,kind=kind,**options).to_dict()
+        if kind=="dataset":
+            return self._dataset_registry(project_id).preview(source,project_id=project_id,kind=kind,**options).to_dict()
+        raise ValueError("unsupported import kind")
+
+    def import_commit(self,project_id,kind,preview_digest,**options):
+        self.store.project(project_id)
+        if kind=="model":
+            return self._model_import_registry().commit(project_id=project_id,preview_digest=preview_digest,kind=kind,**options).to_dict()
+        if kind=="dataset":
+            return self._dataset_registry(project_id).commit(project_id=project_id,preview_digest=preview_digest,kind=kind,**options).to_dict()
+        raise ValueError("unsupported import kind")
+
+    def model_revisions(self,project_id):
+        self.store.project(project_id)
+        return [item.to_dict() for item in self._model_import_registry().list_models(project_id)]
+
+    def model_revision(self,project_id,model_id,revision=None,digest=None):
+        self.store.project(project_id)
+        from ..models.lineage import build_model_detail
+        ref={"project_id":project_id,"kind":"model","id":model_id,"revision":revision}
+        if digest is not None:ref["digest"]=digest
+        return build_model_detail(ref,registry=self._model_import_registry())
+
+    def dataset_revision_list(self,project_id,*,cursor=None,limit=50,filter=None):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).list_datasets(project_id,limit=limit,cursor=cursor,filter=filter)
+
+    def dataset_revision_detail(self,project_id,dataset_id,revision=None):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).get_dataset_detail(project_id,dataset_id,revision=revision)
+
+    def dataset_file_preview(self,project_id,dataset_id,file_id,*,revision=None,offset=0,limit=50):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).preview_file(project_id,dataset_id,file_id,revision=revision,offset=offset,limit=limit)
+
+    def multilingual_project(self,project_id,dataset_rev,projection,role):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).project_multilingual_view(project_id,dataset_rev,projection,role).to_dict()
+
+    def multilingual_admission(self,project_id,view_ref,**options):
+        self.store.project(project_id)
+        options={k:v for k,v in options.items() if v is not None}
+        return self._dataset_registry(project_id).verify_multilingual_training_admission(project_id,view_ref,**options).to_dict()
+
+    def multilingual_require(self,project_id,view_ref,**options):
+        self.store.project(project_id)
+        return self._dataset_registry(project_id).load_multilingual_for_training(project_id,view_ref,**options)
+
+    def handoff_prompt(self,project_id,mode,schema,**options):
+        self.store.project(project_id)
+        from ..data.handoff import configure_prompt,import_prompt
+        if mode=="configure":return configure_prompt(schema,**options)
+        if mode=="import":
+            text=options.pop("prompt_text")
+            return import_prompt(text,schema=schema,**options)
+        raise ValueError("unsupported handoff prompt mode")
+
+    def handoff_export(self,project_id,prompt_spec,**options):
+        self.store.project(project_id)
+        from ..data.handoff import export_handoff
+        return export_handoff(project_id,prompt_spec,state_root=self.root,**options)
+
+    def handoff_preview(self,project_id,handoff_id,return_dir=None,**options):
+        self.store.project(project_id)
+        from ..data.handoff import preview_return
+        return preview_return(project_id,handoff_id,return_dir,state_root=self.root,**options)
+
+    def handoff_revise(self,project_id,handoff_id,**options):
+        self.store.project(project_id)
+        from ..data.handoff import revise_mapping_draft
+        return revise_mapping_draft(project_id,handoff_id,state_root=self.root,**options)
+
+    def handoff_accept(self,project_id,handoff_id,**options):
+        self.store.project(project_id)
+        from .data_factory import enforce_stock_exchange_accept_gate
+        enforce_stock_exchange_accept_gate(
+            self,project_id,handoff_id,
+            manifest_digest=options.get("manifest_digest"),
+            mapping_revision=options.get("mapping_revision"),
+            confirmed=options.get("confirmed"),clock=options.get("clock"),
+            request_key=options.get("request_key"),license=options.get("license"),
+            name=options.get("name"))
+        from ..data.handoff import accept_return
+        return accept_return(project_id,handoff_id,state_root=self.root,
+                             registry=self._dataset_registry(project_id),approved_roots=self.approved_roots,**options)
+
+    def handoff_get(self,project_id,handoff_id):
+        self.store.project(project_id)
+        from ..data.handoff import get_handoff
+        return get_handoff(project_id,handoff_id,state_root=self.root)
+
+    def handoff_list(self,project_id,limit=50):
+        self.store.project(project_id)
+        from ..data.handoff import list_handoffs
+        return list_handoffs(project_id,state_root=self.root,limit=limit)
 
     def data_factory_methods(self,project_id):
         self.store.project(project_id)
@@ -228,6 +571,734 @@ class ApplicationService:
                               expected_plan_id=expected_plan_id,retry=retry,on_start=_on_start)
         return {"run":row,"candidate":asdict(ref) if ref else None,"training_authorized":False}
 
+    # ------------------------------------------------------------------
+    # R6 03D GenerationStudio integration: dataset Chat/form proposal ->
+    # persisted GenerationTemplate -> pilot/batch candidate FIT versions.
+    # Candidate-only, offline-first, project-scoped and request-idempotent.
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _studio_now():
+        from datetime import datetime, timezone
+        return datetime.now(timezone.utc).isoformat()
+
+    @staticmethod
+    def _studio_hex64(value):
+        return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+    @contextmanager
+    def _studio_ledger_db(self, *, write=False):
+        import sqlite3
+        path = self.root / "generation-studio-ledger.sqlite3"
+        db = sqlite3.connect(path, timeout=10, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA busy_timeout=10000")
+        try:
+            if write:
+                db.execute("BEGIN IMMEDIATE")
+            yield db
+            if write:
+                db.commit()
+        except BaseException:
+            if write:
+                db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def _ensure_studio_ledger(self):
+        if not self.__dict__.get("_r6_studio_ledger_ready"):
+            with self._studio_ledger_db(write=True) as db:
+                db.executescript(_STUDIO_LEDGER_DDL)
+            self.__dict__["_r6_studio_ledger_ready"] = True
+
+    def _studio_exec_lock(self):
+        import threading
+        if self.__dict__.get("_r6_studio_exec_lock") is None:
+            self.__dict__["_r6_studio_exec_lock"] = threading.RLock()
+        return self.__dict__["_r6_studio_exec_lock"]
+
+    def _generation_studio_instance(self, project_id):
+        self.store.project(project_id)
+        instances = self.__dict__.setdefault("_r6_generation_studios", {})
+        if project_id not in instances:
+            # GenerationStudio runs idempotent DDL in its constructor. Serialize the
+            # check/construct/publish section so concurrent first requests cannot
+            # migrate the same SQLite file twice or expose different instances.
+            import threading
+            lock = self.__dict__.setdefault("_r6_generation_studio_init_lock", threading.RLock())
+            with lock:
+                if project_id not in instances:
+                    from ..data.generation.studio import GenerationStudio
+                    instances[project_id] = GenerationStudio(
+                        self.root / "generation-studio.sqlite3", project_id=project_id,
+                        registry=self._dataset_registry(project_id), namespace="application")
+        return instances[project_id]
+
+    @staticmethod
+    def _studio_ro_query(studio, sql, params=()):
+        import sqlite3
+        db = sqlite3.connect(studio.path.as_uri() + "?mode=ro", uri=True, timeout=10)
+        db.row_factory = sqlite3.Row
+        try:
+            return db.execute(sql, params).fetchall()
+        finally:
+            db.close()
+
+    def _studio_run_row_by_key(self, studio, project_id, run_key):
+        rows = self._studio_ro_query(studio, "SELECT * FROM gen_runs WHERE project_id=? AND run_key=?",
+                                     (project_id, run_key))
+        return dict(rows[0]) if rows else None
+
+    def _studio_run_row_by_id(self, studio, project_id, run_id):
+        rows = self._studio_ro_query(studio, "SELECT * FROM gen_runs WHERE project_id=? AND run_id=?",
+                                     (project_id, run_id))
+        if not rows:
+            raise KeyError("generation run not found")
+        return dict(rows[0])
+
+    def _generation_studio_teacher(self):
+        from ..contracts import ModelRef, ProviderModelRef
+        from ..data.generation.studio import teacher_spec_for
+        provider = getattr(self, "teacher_provider", None)
+        base = {"configured": False, "kind": None, "model_id": None, "subject": None,
+                "route_digest": None, "adapter_version": None, "reason_code": None}
+        if provider is None:
+            return None, {**base, "reason_code": "LOCAL_TEACHER_NOT_CONFIGURED"}
+        try:
+            spec = teacher_spec_for(provider)
+        except Exception:
+            return None, {**base, "reason_code": "LOCAL_TEACHER_PROTOCOL_INVALID"}
+        ident = spec.identity
+        if isinstance(ident, ProviderModelRef) or not isinstance(ident, ModelRef) or ident.role != "teacher":
+            return None, {**base, "kind": "hosted" if isinstance(ident, ProviderModelRef) else None,
+                          "model_id": getattr(ident, "model_id", None), "subject": spec.subject,
+                          "route_digest": getattr(provider, "route_digest", None),
+                          "reason_code": "REMOTE_TEACHER_FORBIDDEN"}
+        info = {"configured": True, "kind": "offline", "model_id": ident.model_id, "subject": spec.subject,
+                "route_digest": provider.route_digest, "adapter_version": spec.adapter_version,
+                "identity": {"model_id": ident.model_id, "content_digest": ident.content_digest,
+                             "tokenizer_digest": ident.tokenizer_digest, "role": ident.role},
+                "reason_code": None}
+        return provider, info
+
+    def generation_studio_overview(self, project_id):
+        self.store.project(project_id)
+        from ..data.generation.studio import VERSION, deepseek_teacher_config
+        provider, teacher_info = self._generation_studio_teacher()
+        registry = self._dataset_registry(project_id)
+        sources = [{"version_id": x["version_id"], "name": x["name"], "kind": x["asset"]["kind"],
+                    "rows": x["asset"]["rows"], "namespace": x["asset"]["namespace"]}
+                   for x in registry.list_typed(project_id, 100)
+                   if x["asset"]["role"] == "FIT" and x["asset"]["namespace"] == "application"]
+        return {
+            "scope": "GENERATION_STUDIO_OVERVIEW", "version": VERSION, "project_id": project_id,
+            "namespace": "application", "local_teacher": teacher_info,
+            "remote": {"allow_remote": False, "configured": False, "enabled": False,
+                       "policy": "PAID_REMOTE_DISABLED_BY_DEFAULT"},
+            "execution": {"status": "AVAILABLE" if provider is not None else "HOLD",
+                          "planning_and_status": "SUPPORTED", "pilot_and_batch": "SUPPORTED" if provider is not None else "HOLD"},
+            "default_teacher": deepseek_teacher_config(), "source_candidates": sources,
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    @staticmethod
+    def _studio_content_digest(tpl):
+        from ..contracts import digest
+        skip = {"id", "digest", "ref", "batches", "execution_plan_digest",
+                "runnable", "training_authorized", "autostart", "revision", "parent"}
+        return digest({k: v for k, v in tpl.to_dict().items() if k not in skip})
+
+    def _studio_template_validation(self, tpl):
+        compiled = tpl.compile()
+        diags = []
+        for d in list(compiled.diagnostics or ())[:50]:
+            if hasattr(d, "to_dict"):
+                item = d.to_dict()
+            elif isinstance(d, dict):
+                item = d
+            else:
+                item = {"message": str(d)}
+            diags.append(item)
+        body = compiled.to_dict()
+        return {
+            "valid": bool(compiled.valid), "validation_scope": "GENERATION_TEMPLATE_DAG",
+            "dag_digest": compiled.dag["digest"], "template_revision_digest": body.get("template_digest"),
+            "execution_plan_digest": getattr(tpl, "execution_plan_digest", None),
+            "diagnostics": diags, "errors": len(compiled.errors or ()), "warnings": len(compiled.warnings or ()),
+            "order": list(compiled.order), "levels": body.get("levels"),
+            "batch_count": len(tpl.batches), "pilot_batch_count": len(tpl.pilot_batches),
+            "runnable": False, "training_authorized": False, "autostart": False,
+        }
+
+    def _studio_template_summary(self, tpl, *, created_at=None, source=None):
+        return {
+            "template_id": tpl.template_id, "revision": tpl.revision,
+            "title": tpl.title or tpl.template_id, "kind": tpl.kind, "direction": tpl.direction,
+            "total_count": tpl.total_count, "batch_count": len(tpl.batches), "pilot": tpl.pilot,
+            "batching": tpl.batching,
+            "teacher": {"kind": tpl.teacher.get("kind"), "provider": tpl.teacher.get("provider"),
+                        "model": tpl.teacher.get("model"), "allow_remote": False,
+                        "bound": tpl.teacher.get("bound")},
+            "digest": tpl.digest, "template_digest": tpl.digest,
+            "dag_digest": tpl.compile().dag["digest"], "execution_plan_digest": tpl.execution_plan_digest,
+            "namespace": tpl.namespace, "ref": tpl.ref,
+            "created_at": created_at, "source": source,
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    def _load_studio_template(self, project_id, template_id, revision=None):
+        from ..data.generation.studio import GenerationTemplate
+        self.store.project(project_id)
+        self._ensure_studio_ledger()
+        require(isinstance(template_id, str) and 1 <= len(template_id) <= 64, "invalid template_id")
+        require(revision is None or (type(revision) is int and revision >= 1), "invalid revision")
+        with self._studio_ledger_db() as db:
+            if revision is None:
+                row = db.execute("SELECT * FROM studio_templates WHERE project_id=? AND template_id=? "
+                                 "ORDER BY revision DESC LIMIT 1", (project_id, template_id)).fetchone()
+            else:
+                row = db.execute("SELECT * FROM studio_templates WHERE project_id=? AND template_id=? AND revision=?",
+                                 (project_id, template_id, revision)).fetchone()
+        if row is None:
+            raise KeyError("generation template not found")
+        tpl = GenerationTemplate.from_json(row["template_json"])
+        require(tpl.project_id == project_id and tpl.template_id == row["template_id"]
+                and tpl.revision == row["revision"] and tpl.digest == row["digest"],
+                "stored generation template binding mismatch")
+        return tpl, {"created_at": row["created_at"], "source": loads(row["source_json"])}
+
+    def _studio_template_response(self, project_id, tpl, *, source=None, created_at=None,
+                                  source_version_id=None, extra=None):
+        studio = self._generation_studio_instance(project_id)
+        validation = self._studio_template_validation(tpl)
+        preview_info = studio.preview(tpl, source=source_version_id)
+        return {
+            "scope": "GENERATION_TEMPLATE_DETAIL", "project_id": project_id,
+            "template_id": tpl.template_id, "revision": tpl.revision,
+            "digest": tpl.digest, "template_digest": tpl.digest, "dag_digest": validation["dag_digest"],
+            "ref": tpl.ref, "template": tpl.to_dict(),
+            "summary": self._studio_template_summary(tpl, created_at=created_at, source=source),
+            "validation": validation, "preview": preview_info,
+            "source": source, "source_version_id": source_version_id, "created_at": created_at,
+            **(extra or {}),
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    def _validate_studio_source(self, project_id, tpl, source_version_id):
+        if source_version_id is None:
+            return None
+        require(self._studio_hex64(source_version_id), "invalid source_version_id")
+        asset = self._dataset_registry(project_id).load_typed(project_id, source_version_id)
+        require(asset.role == "FIT" and asset.namespace == "application" and asset.kind == tpl.kind,
+                "source version must be same-kind application FIT candidate")
+        return source_version_id
+
+    def generation_studio_plan(self, project_id, *, request_key, session_id=None, expected_draft_revision=None,
+                               expected_draft_digest=None, proposal=None, template_id=None, title=None,
+                               teacher=None, pilot=None, review=None, batching=None, dedup=None, repair=None,
+                               terminology=None, source_version_id=None):
+        from ..contracts import canonical, digest
+        from .state import StateConflict
+        from ..data.generation.studio import GenerationTemplate
+        self.store.project(project_id)
+        require(type(request_key) is str and 1 <= len(request_key) <= 128 and request_key == request_key.strip(),
+                "invalid request_key")
+        require((session_id is not None) != (proposal is not None),
+                "select exactly one of session_id (Chat draft) or proposal (form)")
+        plan_kwargs = {k: v for k, v in (("template_id", template_id), ("title", title), ("teacher", teacher),
+                                         ("pilot", pilot), ("review", review), ("batching", batching),
+                                         ("dedup", dedup), ("repair", repair), ("terminology", terminology))
+                       if v is not None}
+        if session_id is not None:
+            require(expected_draft_revision is None or (type(expected_draft_revision) is int and expected_draft_revision >= 1),
+                    "invalid expected_draft_revision")
+            draft = self._chat_store().current_draft(project_id, session_id)
+            require(draft.get("intent") in ("data", "generation"), "chat draft intent must be data or generation")
+            require(draft.get("state") == "CONFIRMED",
+                    "chat draft must be CONFIRMED before generation planning; confirm draft in Chat first")
+            if expected_draft_revision is not None:
+                require(draft["revision"] == expected_draft_revision,
+                        "chat draft revision changed; reload draft before planning")
+            if expected_draft_digest is not None:
+                require(draft.get("digest") == expected_draft_digest,
+                        "expected_draft_digest mismatch with current chat draft")
+            draft_input = draft
+            expected_draft_digest_value = draft["digest"]
+            # ChatStore rows must carry explicit expected_draft_digest (and revision binding).
+            plan_kwargs["expected_draft_digest"] = expected_draft_digest_value
+            plan_kwargs["expected_revision"] = draft["revision"]
+            source_desc = {"kind": "CHAT_DRAFT", "session_id": session_id, "draft_revision": draft["revision"],
+                           "draft_digest": draft["digest"], "draft_state": draft["state"],
+                           "proposal_digest": digest(draft["proposal"])}
+        else:
+            require(expected_draft_digest is None, "expected_draft_digest is only valid with session_id")
+            require(type(proposal) is dict, "proposal must be an object")
+            if proposal.get("project_id") is not None:
+                require(proposal["project_id"] == project_id, "proposal project_id differs from path project")
+            draft_input = proposal
+            expected_draft_digest_value = None
+            source_desc = {"kind": "FORM_PROPOSAL", "proposal_digest": digest(proposal)}
+        studio = self._generation_studio_instance(project_id)
+        base_tpl = studio.plan(draft_input, project_id=project_id, **plan_kwargs)
+        require(base_tpl.teacher.get("allow_remote") is False, "template teacher allow_remote must be false")
+        content_digest = self._studio_content_digest(base_tpl)
+        request_digest = digest({"project_id": project_id, "content_digest": content_digest,
+                                 "draft_digest": expected_draft_digest_value,
+                                 "proposal": proposal if session_id is None else None,
+                                 "source_version_id": source_version_id})
+        self._ensure_studio_ledger()
+        now = self._studio_now()
+        with self._studio_ledger_db(write=True) as db:
+            prior = db.execute("SELECT * FROM studio_plan_requests WHERE project_id=? AND request_key=?",
+                               (project_id, request_key)).fetchone()
+            if prior is not None:
+                if prior["request_digest"] != request_digest:
+                    raise StateConflict("plan request key bound to another payload")
+                return loads(prior["response_json"])
+            latest = db.execute("SELECT * FROM studio_templates WHERE project_id=? AND template_id=? "
+                                "ORDER BY revision DESC LIMIT 1",
+                                (project_id, base_tpl.template_id)).fetchone()
+            reused = False
+            if latest is not None and latest["content_digest"] == content_digest:
+                tpl = GenerationTemplate.from_json(latest["template_json"])
+                created_at = latest["created_at"]
+                reused = True
+            else:
+                if latest is None:
+                    revision, parent = 1, None
+                else:
+                    revision = latest["revision"] + 1
+                    parent = {"project_id": project_id, "kind": "template", "id": base_tpl.template_id,
+                              "revision": latest["revision"], "digest": latest["digest"]}
+                tpl = studio.plan(draft_input, project_id=project_id, revision=revision, parent=parent, **plan_kwargs)
+                require(tpl.teacher.get("allow_remote") is False, "template teacher allow_remote must be false")
+                validation = self._studio_template_validation(tpl)
+                require(validation["valid"] is True, "generation template DAG validation failed")
+                created_at = now
+                db.execute("INSERT INTO studio_templates(project_id,template_id,revision,digest,dag_digest,"
+                           "content_digest,template_json,source_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                           (project_id, tpl.template_id, tpl.revision, tpl.digest, validation["dag_digest"],
+                            content_digest, tpl.to_json(), canonical(source_desc).decode(), created_at))
+            self._validate_studio_source(project_id, tpl, source_version_id)
+            response = loads(canonical(self._studio_template_response(
+                project_id, tpl, source=source_desc, created_at=created_at,
+                source_version_id=source_version_id,
+                extra={"request_key": request_key, "reused_revision": reused})).decode())
+            db.execute("INSERT INTO studio_plan_requests VALUES(?,?,?,?,?)",
+                       (project_id, request_key, request_digest, canonical(response).decode(), now))
+        return response
+
+    def generation_studio_templates(self, project_id, *, limit=50):
+        self.store.project(project_id)
+        require(type(limit) is int and 1 <= limit <= 100, "invalid limit")
+        from ..data.generation.studio import GenerationTemplate
+        self._ensure_studio_ledger()
+        with self._studio_ledger_db() as db:
+            rows = db.execute(
+                "SELECT t.* FROM studio_templates t JOIN (SELECT template_id,MAX(revision) AS mr "
+                "FROM studio_templates WHERE project_id=? GROUP BY template_id) m "
+                "ON t.template_id=m.template_id AND t.revision=m.mr WHERE t.project_id=? "
+                "ORDER BY t.created_at DESC,t.template_id DESC LIMIT ?",
+                (project_id, project_id, limit)).fetchall()
+            total = db.execute("SELECT COUNT(*) AS n FROM studio_templates WHERE project_id=?",
+                               (project_id,)).fetchone()["n"]
+        items = []
+        for r in rows:
+            tpl = GenerationTemplate.from_json(r["template_json"])
+            require(tpl.project_id == project_id and tpl.digest == r["digest"], "template digest drift")
+            items.append(self._studio_template_summary(tpl, created_at=r["created_at"], source=loads(r["source_json"])))
+        return {"scope": "GENERATION_TEMPLATE_LIST", "project_id": project_id, "templates": items,
+                "total_revisions": total, "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False}
+
+    def generation_studio_template(self, project_id, template_id, *, revision=None):
+        tpl, meta = self._load_studio_template(project_id, template_id, revision)
+        return self._studio_template_response(project_id, tpl, source=meta["source"], created_at=meta["created_at"])
+
+    def generation_studio_validate(self, project_id, template):
+        from ..data.generation.studio import GenerationTemplate
+        self.store.project(project_id)
+        require(type(template) is dict, "template must be an object")
+        tpl = GenerationTemplate.from_dict(template, verify_digest=True)
+        require(tpl.project_id == project_id, "template project_id differs from path project")
+        require(tpl.teacher.get("allow_remote") is False, "template teacher allow_remote must be false")
+        validation = self._studio_template_validation(tpl)
+        preview_info = self._generation_studio_instance(project_id).preview(tpl)
+        return {"scope": "GENERATION_TEMPLATE_VALIDATION", "project_id": project_id,
+                "template_id": tpl.template_id, "revision": tpl.revision,
+                "digest": tpl.digest, "template_digest": tpl.digest, "dag_digest": validation["dag_digest"],
+                "valid": validation["valid"], "validation": validation, "preview": preview_info,
+                "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False}
+
+    @staticmethod
+    def _studio_public_state(result, mode_hint):
+        raw_state = result.get("state") or "UNKNOWN"
+        if raw_state == "PAUSED_AFTER_PILOT":
+            return "PAUSED_AFTER_PILOT", True
+        if raw_state == "FAILED" and result.get("failed_stage") == "pilot":
+            return "PILOT_FAILED", False
+        return str(raw_state), False
+
+    def _studio_run_view(self, project_id, studio, result, row, *, mode_hint=None, executed=False, teacher_info=None):
+        from ..data.generation.studio import GenerationTemplate
+        from ..contracts import digest
+        run_id = row["run_id"]
+        tpl = GenerationTemplate.from_json(row["template_json"])
+        public_state, deferred = self._studio_public_state(result, mode_hint)
+        attempts = studio.attempts(run_id, project_id=project_id)
+        compact_ba = []
+        for ba in studio.batch_attempts(run_id, project_id=project_id):
+            review = ba.get("review") or {}
+            compact_ba.append({
+                **{k: ba[k] for k in ("batch_attempt_id", "run_id", "batch_id", "seq", "run_attempt",
+                                      "stage", "state", "prompt_digest", "request_digest",
+                                      "result_digest", "created_at") if k in ba},
+                "row_count": len(ba.get("rows") or []),
+                "rejected_count": len(ba.get("rejected_items") or []),
+                "findings_count": len(ba.get("findings") or []),
+                "finding_codes": sorted({f.get("code") for f in (ba.get("findings") or [])[:100]
+                                         if isinstance(f, dict) and isinstance(f.get("code"), str)})[:50],
+                "review": {k: v for k, v in review.items()
+                           if v is None or isinstance(v, (int, float, str, bool))},
+                "provider_evidence_digest": digest(ba.get("provider_evidence") or {}),
+            })
+        return {
+            "scope": "GENERATION_STUDIO_RUN", "project_id": project_id,
+            "run_id": run_id, "run_key": row["run_key"], "mode": mode_hint,
+            "state": public_state, "studio_state": result.get("state"), "hold": False,
+            "paused_after_pilot": result.get("paused_after_pilot", public_state == "PAUSED_AFTER_PILOT"),
+            "executed": bool(executed), "replayed": bool(result.get("replayed", False)),
+            "production_deferred": deferred, "failed_stage": result.get("failed_stage"),
+            "failed_batches": result.get("failed_batches") or [], "cancel_reason": result.get("cancel_reason"),
+            "template_id": tpl.template_id, "template_revision": tpl.revision,
+            "template_digest": tpl.digest, "dag_digest": row["dag_digest"],
+            "execution_plan_digest": result.get("execution_plan_digest") or row.get("execution_plan_digest"),
+            "orchestration": result.get("orchestration"), "namespace": row.get("namespace") or tpl.namespace,
+            "attempt": result.get("attempt", row["current_attempt"]),
+            "pilot": result.get("pilot"), "batches": result.get("batches") or [],
+            "review": result.get("review"), "candidate": result.get("candidate"),
+            "version_id": result.get("version_id"), "typed_ref": result.get("typed_ref"),
+            "provenance": result.get("provenance"),
+            "local_teacher": teacher_info if teacher_info is not None else self._generation_studio_teacher()[1],
+            "attempts": attempts, "batch_attempts": compact_ba,
+            "candidates": studio.candidates(run_id, project_id=project_id),
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    @staticmethod
+    def _studio_error_envelope(exc):
+        from .state import StateConflict
+        if isinstance(exc, StateConflict):
+            status_code, body = 409, {"detail": str(exc)}
+        elif isinstance(exc, KeyError):
+            status_code, body = 404, {"detail": "record not found"}
+        elif isinstance(exc, FileNotFoundError):
+            status_code, body = 404, {"detail": "local asset not found"}
+        elif isinstance(exc, ValueError):
+            body = {"detail": str(exc)}
+            if getattr(exc, "factory_run_id", None) is not None:
+                body["run_id"] = exc.factory_run_id
+            if getattr(exc, "factory_request_key", None) is not None:
+                body["request_key"] = exc.factory_request_key
+            status_code = 400
+        else:
+            status_code = 500
+            body = {"detail": str(exc) if str(exc) else type(exc).__name__}
+        return {"__studio_error__": True, "status_code": status_code, "body": body,
+                "error_type": type(exc).__name__}
+
+    @staticmethod
+    def _raise_studio_error_envelope(envelope):
+        code = envelope.get("status_code", 500)
+        body = envelope.get("body") or {"detail": envelope.get("detail") or "generation request failed previously"}
+        raise GenerationStudioRequestError(code, body)
+
+    def _studio_hold_response(self, project_id, studio, tpl, *, mode, run_key, teacher_info, reason_code,
+                              source_version_id=None):
+        validation = self._studio_template_validation(tpl)
+        return {
+            "scope": "GENERATION_STUDIO_RUN", "project_id": project_id, "run_id": None, "run_key": run_key,
+            "mode": mode, "state": "HOLD", "studio_state": None, "hold": True, "paused_after_pilot": False,
+            "execution_capability": "DISABLED", "hold_reason": reason_code, "reason_code": reason_code,
+            "executed": False, "replayed": False, "production_deferred": False,
+            "failed_stage": None, "failed_batches": [], "cancel_reason": reason_code,
+            "template_id": tpl.template_id, "template_revision": tpl.revision,
+            "template_digest": tpl.digest, "dag_digest": validation["dag_digest"],
+            "attempt": 0, "pilot": None, "batches": [], "review": None, "candidate": None,
+            "version_id": None, "typed_ref": None, "provenance": None, "source_version_id": source_version_id,
+            "local_teacher": teacher_info, "attempts": [], "batch_attempts": [], "candidates": [],
+            "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False, "autostart": False,
+        }
+
+    def generation_studio_execute(self, project_id, *, template_id, expected_template_digest, run_key,
+                                  request_key, mode, approved=False, allow_remote=False,
+                                  template_revision=None, batch_ids=None, instructions=None,
+                                  repair_mode=None, source_version_id=None):
+        from ..contracts import canonical, digest
+        from .state import StateConflict
+        self.store.project(project_id)
+        require(approved is True, "explicit approval required for generation execution")
+        require(type(allow_remote) is bool, "allow_remote must be bool")
+        require(mode in ("pilot", "batch"), "mode must be pilot or batch")
+        require(type(run_key) is str and 1 <= len(run_key) <= 128 and run_key == run_key.strip(), "invalid run_key")
+        require(type(request_key) is str and 1 <= len(request_key) <= 128 and request_key == request_key.strip(),
+                "invalid request_key")
+        require(self._studio_hex64(expected_template_digest), "expected_template_digest must be sha256 hex")
+        require(batch_ids is None or (type(batch_ids) is list and 1 <= len(batch_ids) <= 80
+                                      and len(set(batch_ids)) == len(batch_ids)
+                                      and all(type(x) is str for x in batch_ids)), "invalid batch_ids")
+        require(not batch_ids or mode == "batch", "batch_ids targeting requires batch mode")
+        require(instructions is None or (type(instructions) is str and len(instructions) <= 2000),
+                "invalid repair instructions")
+        require(repair_mode is None or repair_mode in ("fill_failed", "regenerate_batch"), "invalid repair mode")
+        tpl, _ = self._load_studio_template(project_id, template_id, template_revision)
+        require(tpl.digest == expected_template_digest, "generation template changed; expected digest mismatch")
+        if mode == "pilot":
+            require(tpl.pilot["enabled"], "pilot is disabled in this GenerationTemplate")
+        studio = self._generation_studio_instance(project_id)
+        registry = self._dataset_registry(project_id)
+        existing = self._studio_run_row_by_key(studio, project_id, run_key)
+        bound_source = None
+        if existing is not None:
+            require(existing["template_digest"] == tpl.digest,
+                    "run_key is bound to a different generation template digest")
+            source_store = loads(existing["source_json"])
+            bound_source = (source_store.get("info") or {}).get("version_id")
+            require(source_version_id is None or source_version_id == bound_source,
+                    "source_version_id differs from existing run binding")
+        if batch_ids is not None:
+            require(existing is not None, "targeted batch replay requires an existing run_key")
+        source_arg = self._validate_studio_source(project_id, tpl, source_version_id)
+        request_digest = digest({
+            "project_id": project_id, "template_digest": tpl.digest, "run_key": run_key, "mode": mode,
+            "batch_ids": batch_ids, "instructions": instructions, "repair_mode": repair_mode,
+            "source_version_id": source_version_id, "allow_remote": allow_remote,
+        })
+        self._ensure_studio_ledger()
+        _, teacher_info = self._generation_studio_teacher()
+        with self._studio_exec_lock():
+            now = self._studio_now()
+            reconcile = None
+            with self._studio_ledger_db(write=True) as db:
+                prior = db.execute("SELECT * FROM studio_run_requests WHERE project_id=? AND request_key=?",
+                                   (project_id, request_key)).fetchone()
+                if prior is not None:
+                    if prior["request_digest"] != request_digest or prior["run_key"] != run_key:
+                        raise StateConflict("generation request_key bound to another payload")
+                    if prior["response_json"] is not None:
+                        stored = loads(prior["response_json"])
+                        if isinstance(stored, dict) and stored.get("__studio_error__"):
+                            self._raise_studio_error_envelope(stored)
+                        return stored
+                    # Never re-dispatch a previously claimed request_key with no recorded response.
+                    ex = self._studio_run_row_by_key(studio, project_id, run_key)
+                    if ex is not None and ex["state"] in {"COMPLETE", "FAILED", "CANCELLED", "PAUSED_AFTER_PILOT"}:
+                        reconcile = ex
+                    else:
+                        raise StateConflict("prior generation request was interrupted or is still running; "
+                                            "read run status before submitting a new request_key")
+                else:
+                    db.execute("INSERT INTO studio_run_requests VALUES(?,?,?,?,NULL,?)",
+                               (project_id, request_key, request_digest, run_key, now))
+            if reconcile is not None:
+                result = studio.status(reconcile["run_id"], project_id=project_id)
+                response = self._studio_run_view(project_id, studio, result, reconcile, mode_hint=mode,
+                                                executed=False, teacher_info=teacher_info)
+                response = loads(canonical(response).decode())
+                with self._studio_ledger_db(write=True) as db:
+                    db.execute("UPDATE studio_run_requests SET response_json=? WHERE project_id=? AND request_key=?",
+                               (canonical(response).decode(), project_id, request_key))
+                return response
+            try:
+                if allow_remote:
+                    response = self._studio_hold_response(
+                        project_id, studio, tpl, mode=mode, run_key=run_key, teacher_info=teacher_info,
+                        reason_code="REMOTE_EXECUTION_DISABLED", source_version_id=source_version_id)
+                else:
+                    provider, teacher_info = self._generation_studio_teacher()
+                    if provider is None:
+                        reason = teacher_info.get("reason_code") or "LOCAL_TEACHER_NOT_CONFIGURED"
+                        response = self._studio_hold_response(
+                            project_id, studio, tpl, mode=mode, run_key=run_key, teacher_info=teacher_info,
+                            reason_code=reason, source_version_id=source_version_id)
+                        evidence = {"reason_code": reason, "template_digest": tpl.digest,
+                                    "run_key": run_key, "request_key": request_key}
+                        registry.record_data_experience(
+                            project_id, method="generation_studio", outcome="BLOCKED",
+                            condition=f"{mode} held before dispatch template={tpl.template_id}",
+                            lesson="bind a real local ModelRef teacher provider; paid remote calls stay disabled and nothing was generated",
+                            evidence_digest=digest(evidence), versions=[])
+                    else:
+                        if mode == "pilot":
+                            # Official public pilot-only API; replays return zero new teacher calls.
+                            if existing is None:
+                                result = studio.run_pilot_only(
+                                    tpl, run_key, project_id=project_id, provider=provider, approved=True,
+                                    allow_remote=False, source=source_arg, registry=registry)
+                            else:
+                                result = studio.retry(existing["run_id"], project_id=project_id, provider=provider,
+                                                      approved=True, allow_remote=False, registry=registry,
+                                                      pilot_only=True)
+                        else:
+                            if batch_ids is not None:
+                                result = studio.repair(existing["run_id"], project_id=project_id,
+                                                       batch_ids=batch_ids, instructions=instructions,
+                                                       mode=repair_mode, provider=provider, approved=True,
+                                                       allow_remote=False, registry=registry)
+                            elif existing is None:
+                                result = studio.run(tpl, run_key, project_id=project_id, provider=provider,
+                                                    approved=True, allow_remote=False, source=source_arg,
+                                                    registry=registry, retry=False)
+                            elif existing["state"] == "PAUSED_AFTER_PILOT":
+                                result = studio.resume_after_pilot(
+                                    existing["run_id"], project_id=project_id, provider=provider,
+                                    approved=True, allow_remote=False, registry=registry)
+                            else:
+                                result = studio.retry(existing["run_id"], project_id=project_id, provider=provider,
+                                                      approved=True, allow_remote=False, registry=registry)
+                        executed = not bool(result.get("replayed", False))
+                        run_id = result["run_id"]
+                        row = self._studio_run_row_by_id(studio, project_id, run_id)
+                        response = self._studio_run_view(project_id, studio, result, row, mode_hint=mode,
+                                                        executed=executed, teacher_info=teacher_info)
+                        response["source_version_id"] = source_version_id or bound_source
+                response = loads(canonical(response).decode())
+                with self._studio_ledger_db(write=True) as db:
+                    db.execute("UPDATE studio_run_requests SET response_json=? WHERE project_id=? AND request_key=?",
+                               (canonical(response).decode(), project_id, request_key))
+                    if response.get("run_id") is not None:
+                        db.execute("INSERT INTO studio_runs_meta VALUES(?,?,?,?,?) "
+                                   "ON CONFLICT(project_id,run_key) DO UPDATE SET last_mode=excluded.last_mode,"
+                                   "last_request_key=excluded.last_request_key,updated_at=excluded.updated_at",
+                                   (project_id, run_key, mode, request_key, now))
+                return response
+            except Exception as exc:
+                # Persist exact HTTP status + body against request_key; replay never re-executes.
+                envelope = self._studio_error_envelope(exc)
+                with self._studio_ledger_db(write=True) as db:
+                    db.execute("UPDATE studio_run_requests SET response_json=? WHERE project_id=? AND request_key=?",
+                               (canonical(envelope).decode(), project_id, request_key))
+                raise GenerationStudioRequestError(envelope["status_code"], envelope["body"]) from exc
+
+    def generation_studio_runs(self, project_id, *, limit=20):
+        self.store.project(project_id)
+        require(type(limit) is int and 1 <= limit <= 100, "invalid limit")
+        studio = self._generation_studio_instance(project_id)
+        rows = self._studio_ro_query(studio, "SELECT * FROM gen_runs WHERE project_id=? "
+                                            "ORDER BY created_at DESC,run_key DESC LIMIT ?", (project_id, limit))
+        self._ensure_studio_ledger()
+        views = []
+        for r in rows:
+            with self._studio_ledger_db() as db:
+                meta = db.execute("SELECT last_mode FROM studio_runs_meta WHERE project_id=? AND run_key=?",
+                                  (project_id, r["run_key"])).fetchone()
+            mode_hint = meta["last_mode"] if meta is not None else None
+            result = studio.status(r["run_id"], project_id=project_id)
+            views.append(self._studio_run_view(project_id, studio, result, dict(r),
+                                               mode_hint=mode_hint, executed=False))
+        return {"scope": "GENERATION_STUDIO_RUN_LIST", "project_id": project_id, "runs": views,
+                "local_teacher": self._generation_studio_teacher()[1],
+                "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False}
+
+    def generation_studio_run_detail(self, project_id, run_id):
+        self.store.project(project_id)
+        studio = self._generation_studio_instance(project_id)
+        row = self._studio_run_row_by_id(studio, project_id, run_id)
+        self._ensure_studio_ledger()
+        with self._studio_ledger_db() as db:
+            meta = db.execute("SELECT last_mode FROM studio_runs_meta WHERE project_id=? AND run_key=?",
+                              (project_id, row["run_key"])).fetchone()
+        result = studio.status(run_id, project_id=project_id)
+        return self._studio_run_view(project_id, studio, result, row,
+                                     mode_hint=meta["last_mode"] if meta else None, executed=False)
+
+    def _studio_candidate_link_map(self, project_id, studio):
+        # Reconcile PENDING journal entries via official public API before reading gen_publications.
+        studio.reconcile(project_id=project_id)
+        journals = self._studio_ro_query(
+            studio, "SELECT run_id,state,version_id,attempt_no,updated_at FROM gen_publications WHERE project_id=?",
+            (project_id,))
+        run_keys = {r["run_id"]: r["run_key"] for r in
+                    self._studio_ro_query(studio, "SELECT run_id,run_key FROM gen_runs WHERE project_id=?", (project_id,))}
+        refs_by_vid = {}
+        for run_id, run_key in run_keys.items():
+            for c in studio.candidates(run_id, project_id=project_id):
+                if c.get("version_id"):
+                    refs_by_vid.setdefault(c["version_id"], []).append({
+                        "run_id": run_id, "run_key": run_key, "attempt": c.get("attempt"),
+                        "run_state": c.get("run_state"), "candidate_state": c.get("state"),
+                        "complete": c.get("complete"), "published": c.get("published"),
+                    })
+        journals_by_vid = {}
+        for j in journals:
+            if j["version_id"]:
+                journals_by_vid.setdefault(j["version_id"], []).append(j)
+
+        def meta_for(vid):
+            refs = refs_by_vid.get(vid, [])
+            js = journals_by_vid.get(vid, [])
+            states = sorted({j["state"] for j in js})
+            # Green COMPLETE requires a PUBLISHED journal row AND a matching COMPLETE attempt candidate
+            # on the very same run_id for this exact version_id. Physical registry records are never hidden.
+            linked_complete = any(
+                j["state"] == "PUBLISHED" and any(
+                    r["run_id"] == j["run_id"] and r.get("run_state") == "COMPLETE" and r.get("complete")
+                    for r in refs)
+                for j in js)
+            if linked_complete:
+                publication_state = "PUBLISHED"
+                complete, published, orphaned = True, True, False
+            else:
+                if "ORPHANED" in states or not states:
+                    publication_state = "ORPHANED"
+                elif "PENDING" in states:
+                    publication_state = "PENDING"
+                else:
+                    publication_state = "ABANDONED" if "ABANDONED" in states else "ORPHANED"
+                complete, published, orphaned = False, False, True
+            return {
+                "publication_state": publication_state, "complete": complete,
+                "published": published, "orphaned": orphaned, "in_registry": True,
+                "journal_states": states, "attempt_refs": refs,
+                "journal_refs": [{"run_id": j["run_id"], "run_key": run_keys.get(j["run_id"]),
+                                  "state": j["state"], "publication_state": j["state"],
+                                  "attempt_no": j["attempt_no"], "updated_at": j["updated_at"]} for j in js],
+            }
+
+        return meta_for
+
+    def generation_studio_candidates(self, project_id):
+        self.store.project(project_id)
+        registry = self._dataset_registry(project_id)
+        studio = self._generation_studio_instance(project_id)
+        meta_for = self._studio_candidate_link_map(project_id, studio)
+        items = []
+        for x in registry.list_typed(project_id, 100):
+            if x["asset"]["role"] != "FIT" or "generation-studio" not in (x.get("tags") or ()):
+                continue
+            items.append({**x, **meta_for(x["version_id"])})
+        return {"scope": "GENERATION_STUDIO_CANDIDATE_LIST", "project_id": project_id,
+                "candidates": items, "count": len(items),
+                "data_admission": "UNKNOWN", "training_authorized": False, "runnable": False}
+
+    def generation_studio_candidate(self, project_id, version_id):
+        require(self._studio_hex64(version_id), "invalid version_id")
+        registry = self._dataset_registry(project_id)
+        studio = self._generation_studio_instance(project_id)
+        asset = registry.load_typed(project_id, version_id)
+        require(asset.role == "FIT", "candidate must be FIT")
+        meta_for = self._studio_candidate_link_map(project_id, studio)
+        return {**registry.get_typed(project_id, version_id, limit=10), **meta_for(version_id)}
+
+    def generation_studio_candidate_export(self, project_id, version_id, view="FIT_SUPERVISION"):
+        require(self._studio_hex64(version_id), "invalid version_id")
+        require(view in ("FIT_SUPERVISION", "FIT_PROMPTS_ONLY"), "invalid candidate export view")
+        registry = self._dataset_registry(project_id)
+        asset = registry.load_typed(project_id, version_id)
+        require(asset.role == "FIT", "candidate must be FIT")
+        return registry.export_typed(project_id, version_id, view)
+
     def dataset_register(self,project_id,name,schema,*,path=None,plan_id=None,tags=None,parents=None):
         from ..data.quality import parse_fit
         require(bool(path)!=bool(plan_id),"select exactly one file or generation plan")
@@ -351,7 +1422,7 @@ class ApplicationService:
         from ..contracts.experience import query_experiences
         from ..contracts.extension_sdk import extension_catalog
         return {"experience":query_experiences(method=method,outcome=outcome),"sdk":extension_catalog(),
-                "runnable":False}
+                "runnable":False,"training_authorized":False}
 
     def studio_experience(self,project_id,domain,goals,*,model_path=None,**constraints):
         from ..contracts.experience import experiences_for_proposal
@@ -396,6 +1467,135 @@ class ApplicationService:
         self.store.project(project_id)
         from ..contracts.method_pool import catalog
         return catalog()
+
+    def method_form_contract(self,project_id):
+        self.store.project(project_id)
+        from ..contracts.methods import form_contract
+        return form_contract()
+
+    def method_presets(self,project_id,method_id=None):
+        self.store.project(project_id)
+        from ..contracts.methods import builtin_presets
+        return {"items":[item.to_dict() for item in builtin_presets(project_id,method_id)],
+                "runnable":False,"training_authorized":False}
+
+    def method_schema(self,project_id,method_revision,preset=None,overrides=None,context=None):
+        self.store.project(project_id)
+        from ..contracts.methods import method_schema
+        return method_schema(method_revision,preset,overrides=overrides,project_id=project_id,context=context)
+
+    def effective_config(self,project_id,recipe,device,**options):
+        self.store.project(project_id)
+        from ..adapters.training.config import compile_effective_config
+        return compile_effective_config(recipe,device,project_id=project_id,**options).to_dict()
+
+    def verify_consumption(self,effective_config,**options):
+        from .extension_sdk import verify_backend_consumption
+        return verify_backend_consumption(effective_config,**options).to_dict()
+
+    def _evaluation_store(self):
+        if self.__dict__.get("_r6_eval_store") is None:
+            from ..evaluation.protocol import EvaluationProtocolStore
+            self.__dict__["_r6_eval_store"]=EvaluationProtocolStore(self.root/"evaluation-protocols.sqlite3")
+        return self.__dict__["_r6_eval_store"]
+
+    def eval_form_contract(self,project_id):
+        self.store.project(project_id)
+        from ..evaluation.protocol import eval_form_contract
+        return eval_form_contract()
+
+    def eval_schema(self,project_id,eval_method,selection_policy=None):
+        self.store.project(project_id)
+        from ..evaluation.protocol import eval_method_schema
+        return eval_method_schema(eval_method,selection_policy,project_id=project_id)
+
+    def eval_source_draft(self,project_id,source,**options):
+        self.store.project(project_id)
+        from ..evaluation.protocol import draft_eval_method_from_source
+        return draft_eval_method_from_source(source,project_id=project_id,**options)
+
+    def eval_save_protocol(self,project_id,eval_method,selection_policy=None,**options):
+        self.store.project(project_id)
+        from ..evaluation.protocol import eval_method_from_draft,selection_policy_from_draft
+        method=eval_method_from_draft(eval_method,project_id=project_id)
+        policy=selection_policy_from_draft(selection_policy,project_id=project_id) if selection_policy is not None else None
+        return self._evaluation_store().save_protocol(method,policy,**options)
+
+    def eval_protocols(self,project_id,cursor=None,limit=50):
+        self.store.project(project_id)
+        return self._evaluation_store().list_protocols(project_id,cursor=cursor,limit=limit)
+
+    def template_validate(self,project_id,template,strict=True):
+        self.store.project(project_id)
+        from ..contracts.template_graph import validate_template
+        return validate_template(template,strict=strict)
+
+    def r41_template_preview(self,project_id):
+        self.store.project(project_id)
+        import json
+        from ..contracts.template_graph import template_from_r41,compile_template
+        path=Path(__file__).resolve().parents[3]/"docs"/"implementation"/"0.1.0"/"R6"/"r41.json"
+        fixture=json.loads(path.read_text(encoding="utf-8"))
+        template=template_from_r41(fixture)
+        return {"template":template.to_dict(),"compiled":compile_template(template).to_dict(),
+                "autostart":False,"training_admitted":False,"scope":"PLANNING_FIXTURE_ONLY"}
+
+    def _revision_store(self):
+        if self.__dict__.get("_r6_revision_store") is None:
+            from ..contracts.revisions import RevisionStore
+            self.__dict__["_r6_revision_store"]=RevisionStore(self.root/"r6-revisions.sqlite3")
+        return self.__dict__["_r6_revision_store"]
+
+    def template_save(self,project_id,template,expected_revision=None):
+        self.store.project(project_id)
+        # Independent review (R4 05B P3): the server is the authoritative gate, so a template
+        # with error-level diagnostics is refused at save time, not only at compile time.
+        from ..contracts.recipe import FieldError
+        from ..contracts.template_graph import validate_template
+        verdict=validate_template(template)
+        if verdict.get("valid") is not True:
+            errors=verdict.get("errors") or verdict.get("diagnostics") or [
+                {"field":"template","reason":"template failed validation","code":"TEMPLATE_INVALID"}]
+            raise FieldError("template","模板校验未通过，拒绝保存；请先修正错误",
+                             code="TEMPLATE_VALIDATION_FAILED",details=errors)
+        return self._revision_store().save("template",project_id,template,expected_revision=expected_revision).to_dict()
+
+    def template_list(self,project_id,cursor=None,limit=50,filter=None):
+        self.store.project(project_id)
+        return self._revision_store().list("template",project_id,cursor=cursor,limit=limit,filter=filter)
+
+    def template_get(self,project_id,template_id,revision=None):
+        self.store.project(project_id)
+        return self._revision_store().get("template",project_id,template_id,revision=revision)
+
+    def method_save(self,project_id,method_revision,expected_revision=None):
+        self.store.project(project_id)
+        return self._revision_store().save("method",project_id,method_revision,expected_revision=expected_revision).to_dict()
+
+    def method_list(self,project_id,cursor=None,limit=50,filter=None):
+        self.store.project(project_id)
+        return self._revision_store().list("method",project_id,cursor=cursor,limit=limit,filter=filter)
+
+    def method_get(self,project_id,method_id,revision=None):
+        self.store.project(project_id)
+        return self._revision_store().get("method",project_id,method_id,revision=revision)
+
+    def preset_save(self,project_id,preset,expected_revision=None):
+        self.store.project(project_id)
+        return self._revision_store().save("preset",project_id,preset,expected_revision=expected_revision).to_dict()
+
+    def preset_list(self,project_id,cursor=None,limit=50,filter=None):
+        self.store.project(project_id)
+        return self._revision_store().list("preset",project_id,cursor=cursor,limit=limit,filter=filter)
+
+    def preset_get(self,project_id,preset_id,revision=None):
+        self.store.project(project_id)
+        return self._revision_store().get("preset",project_id,preset_id,revision=revision)
+
+    def method_source_draft(self,project_id,source,**options):
+        self.store.project(project_id)
+        from ..contracts.methods import draft_method_from_source
+        return draft_method_from_source(source,project_id=project_id,**options)
 
     def method_preflight(self,project_id,method_id,**options):
         self.store.project(project_id)
@@ -547,19 +1747,45 @@ class ApplicationService:
         row=self.store.run(run_id)
         receipt=next((s["receipt"] for s in row["stages"] if s["stage_id"]==stage_id),None)
         if receipt is None:raise KeyError("stage not found")
+        is_dag=self.store.dag_run(run_id,required=False) is not None
+        if not is_dag:
+            # Legacy runs (test_worker / fixture / df13 / native_fixture): exact original path.
+            root=(self.root/"runs"/row["id"]).resolve(strict=True)
+            require(root.is_relative_to(self.root),"run root drift")
+            path=(root/receipt["path"]).resolve(strict=True)
+            require(path.is_relative_to(root) and path.is_file(),"stage artifact unavailable")
+            raw=path.read_bytes()
+            require(len(raw)==receipt["bytes"] and hashlib.sha256(raw).hexdigest()==receipt["sha256"],"stage artifact changed")
+            return {"stage_id":stage_id,"receipt":receipt,"result":loads(raw.decode())}
+        from .state import verify_task_receipt_artifact
+        art=receipt.get("artifact") if isinstance(receipt.get("artifact"),dict) else {}
+        has_file_path=isinstance(art.get("path"),str) and bool(art.get("path"))
+        if not has_file_path:
+            # DAG external/human task receipts have no local artifact file: return
+            # verified outputs directly (never KeyError->404 on artifact.path).
+            if not verify_task_receipt_artifact(self.root/"runs"/row["id"],run_id,row["plan_id"],
+                                                stage_id,receipt):
+                raise StateConflict("task receipt integrity verification failed")
+            return {"stage_id":stage_id,"receipt":receipt,"result":receipt.get("outputs"),
+                    "outputs":receipt.get("outputs"),"source":receipt.get("source")}
         root=(self.root/"runs"/row["id"]).resolve(strict=True)
         require(root.is_relative_to(self.root),"run root drift")
-        path=(root/receipt["path"]).resolve(strict=True)
+        path=(root/art["path"]).resolve(strict=True)
         require(path.is_relative_to(root) and path.is_file(),"stage artifact unavailable")
         raw=path.read_bytes()
-        require(len(raw)==receipt["bytes"] and hashlib.sha256(raw).hexdigest()==receipt["sha256"],"stage artifact changed")
+        require(len(raw)==art["bytes"] and hashlib.sha256(raw).hexdigest()==art["sha256"],"stage artifact changed")
         return {"stage_id":stage_id,"receipt":receipt,"result":loads(raw.decode())}
 
     def run_status(self,run_id):
         self.store.reconcile()
+        if self.store.dag_run(run_id,required=False) is not None:
+            return _dag_run_view(self,run_id)
         return self.store.run(run_id)
 
     def cancel_run(self,run_id):
+        if self.store.dag_run(run_id,required=False) is not None:
+            self.store.cancel_dag_run(run_id)
+            return _dag_run_view(self,run_id)
         self.store.request_cancel(run_id)
         return self.store.run(run_id)
 
@@ -791,6 +2017,2210 @@ class ApplicationService:
                               expected_artifact_digest=None):
         return _artifact_reload_probe(self,project_id,root,asset_id,prompt,mode=mode,
                                       expected_artifact_digest=expected_artifact_digest)
+
+    # ------------------------------------------------------------------
+    # R6 05C compiler_for_service plan preview / save / confirm / run-intent
+    # wrappers (CPU-only, observation & intent only; never executes GPU).
+    # ------------------------------------------------------------------
+
+    def execution_coverage(self,project_id,graph,*,preflight=None,execution_mode="native_hf",
+                           handler_bindings=None,facts=None):
+        """P1-02 full execution-path preflight for a template/plan graph (read-only)."""
+        return _05c_coverage(self,graph,preflight=preflight,execution_mode=execution_mode,
+                             handler_bindings=handler_bindings,facts=facts)
+
+    def plan_compiler_preview(self,project_id,bindings=None,overrides=None,*,prior_plan_digest=None,
+                              credential=None):
+        return _05c_plan_preview(self,project_id,bindings,overrides,
+                                 prior_plan_digest=prior_plan_digest,credential=credential)
+
+    def plan_compiler_save(self,project_id,bindings=None,overrides=None,*,preview_digest=None,
+                           prior_plan_digest=None,credential=None):
+        return _05c_plan_save(self,project_id,bindings,overrides,preview_digest=preview_digest,
+                              prior_plan_digest=prior_plan_digest,credential=credential)
+
+    def plan_compiler_confirm(self,project_id,plan_id,*,plan_digest,preflight_digest,
+                              confirmed=False,overrides=None,request_key=None,credential=None):
+        return _05c_plan_confirm(self,project_id,plan_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmed=confirmed,
+            overrides=overrides,request_key=request_key,credential=credential)
+
+    def plan_compiler_run_submit(self,project_id,plan_id,*,plan_digest,preflight_digest,
+                                 confirmed=False,request_key,confirmation_id,credential=None):
+        return _05c_plan_run_submit(self,project_id,plan_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmed=confirmed,request_key=request_key,
+            confirmation_id=confirmation_id,credential=credential)
+
+    def plan_compiler_list(self,project_id,*,limit=50,cursor=None):
+        return _05c_plan_list(self,project_id,limit=limit,cursor=cursor)
+
+    def plan_compiler_get(self,project_id,plan_id,*,revision=None):
+        return _05c_plan_get(self,project_id,plan_id,revision=revision)
+
+    # R6 06A durable execution engine (reuses StateStore, RunSupervisor and 07B leases).
+    def plan_compiler_dispatch(self,project_id,plan_id,*,plan_digest=None,preflight_digest=None,
+                               confirmation_id=None,confirmed=False,request_key=None,run_id=None,
+                               execution_mode="cpu_engineering",background=False,facts=None,
+                               handler_bindings=None,credential=None):
+        return _06a_plan_dispatch(self,project_id,plan_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmation_id=confirmation_id,
+            confirmed=confirmed,request_key=request_key,run_id=run_id,
+            execution_mode=execution_mode,background=background,facts=facts,
+            handler_bindings=handler_bindings,credential=credential)
+
+    def native_dag_handlers(self,*,native_bindings=None,launch_fn=None):
+        """Build server-registered native handler callables bound to this service.
+
+        ``native_bindings`` is server-owned per-handler static configuration (never
+        taken from HTTP handler_bindings strings). ``launch_fn`` is an optional
+        server-side launch seam; callables are never accepted from request JSON.
+        """
+        return _build_native_dag_handlers_for_service(
+            self,native_bindings=native_bindings,launch_fn=launch_fn,store=self.store)
+
+    def native_handler_registry_view(self):
+        return {
+            "native_handlers":registered_native_dag_handler_names(),
+            "execution_modes":sorted(_DAG_EXECUTION_MODES),
+            "builtin_native_handlers":sorted(_BUILTIN_NATIVE_HANDLER_NAMES),
+            "server_configuration_required":sorted(_NATIVE_SERVER_CONFIGURATION_KEYS),
+            "in_process_configurators":len(_NATIVE_SERVICE_CONFIGURATORS),
+            "worker_bootstrap_env":_NATIVE_WORKER_CONFIG_ENV,
+            "training_authorized":False,"autostart":False,
+        }
+
+    def configure_native_handlers(self):
+        """Apply in-process server configurators to this service (server bootstrap only).
+
+        Never called from HTTP. Worker subprocesses apply the same configurators plus
+        the server-process-owned bootstrap module when they build their own service.
+        """
+        return _apply_native_service_configurators(self)
+
+    def plan_dag_list(self,project_id,*,plan_id=None,plan_digest=None,limit=50,cursor=None):
+        return _06a_plan_dag_list(self,project_id,plan_id=plan_id,plan_digest=plan_digest,
+                                  limit=limit,cursor=cursor)
+
+    def dag_run_status(self,project_id,run_id):
+        return _project_run_status(self,project_id,run_id)
+
+    def dag_run_task_detail(self,project_id,run_id,task_id,*,attempt=None,after=0,limit=50,redact=True):
+        return _06a_task_detail(self,project_id,run_id,task_id,attempt=attempt,after=after,limit=limit,
+                                redact=redact)
+
+    def dag_run_logs(self,project_id,run_id,*,after=0,limit=100,task_id=None,attempt=None):
+        return _06a_run_logs(self,project_id,run_id,after=after,limit=limit,task_id=task_id,attempt=attempt)
+
+    def dag_run_action(self,project_id,run_id,action,*,expected_generation=None,background=True,
+                       task_id=None,facts=None,decision=None):
+        return _06a_run_action(self,project_id,run_id,action,expected_generation=expected_generation,
+            background=background,task_id=task_id,facts=facts,decision=decision)
+
+    def dag_handoff_preview(self,project_id,run_id,task_id,*,manifest_digest,
+                            mapping_revision=None,payload=None):
+        return _06a_handoff_preview(self,project_id,run_id,task_id,manifest_digest=manifest_digest,
+                                    mapping_revision=mapping_revision,payload=payload)
+
+    def dag_handoff_accept(self,project_id,run_id,task_id,*,preview_digest=None,manifest_digest=None,
+                           mapping_revision=None,payload=None,background=True):
+        return _06a_handoff_accept(self,project_id,run_id,task_id,preview_digest=preview_digest,
+            manifest_digest=manifest_digest,mapping_revision=mapping_revision,payload=payload,
+            background=background)
+
+    def dag_handoff_detail(self,project_id,handoff_id):
+        h=self.store.dag_handoff(handoff_id)
+        if h is None or h["project_id"]!=project_id:
+            raise KeyError("handoff not found")
+        t=next((x for x in self.store.dag_tasks(h["run_id"]) if x["task_id"]==h["task_id"]),None)
+        # Same payload redaction as the task-detail handoff rows (return/preview carriers).
+        return {**_jsonable(_redact_handoff_row(h)),"task_status":t["status"] if t else None,
+                "training_authorized":False,"autostart":False}
+
+    def supervise_dag_run(self,run_id,*,expected_plan_id=None,owner=None,lease_ttl=60,timeout=None):
+        row=self.store.run(run_id)
+        if self.store.dag_run(run_id,required=False) is None:
+            raise KeyError("not a durable DAG run")
+        sup=RunSupervisor(self)
+        try:
+            sup.supervise_run(run_id,expected_plan_id=expected_plan_id or row["plan_id"],
+                              owner=owner,lease_ttl=lease_ttl,timeout=timeout)
+        finally:
+            self.store.reconcile_dag_after_exit(run_id)
+        return _dag_run_view(self,run_id)
+
+    # Python-only controlled fault-injection harness hook; never exposed over HTTP.
+    def set_dag_test_faults(self,run_id,faults):
+        return _set_dag_test_faults(self,run_id,faults)
+
+
+class PlanCompilerGateError(Exception):
+    """05C plan API gate rejection carrying exact HTTP status and machine-readable reasons."""
+
+    def __init__(self,status_code,detail,reasons=(),field_errors=None,extra=None):
+        clean=[r for r in reasons if isinstance(r,str) and r]
+        body={"detail":str(detail),"reasons":clean,"blockers":list(clean),
+              "code":clean[0] if clean else "PREFLIGHT_NOT_READY",
+              "runnable":False,"training_authorized":False,"autostart":False}
+        if field_errors:
+            body["field_errors"]=[dict(f) for f in field_errors if isinstance(f,dict)]
+        if isinstance(extra,dict) and extra:
+            body.update(extra)
+        self.status_code=int(status_code)
+        self.body=body
+        super().__init__(str(detail))
+
+
+_PLAN_CONFIRM_SERVER_ACTOR="HUMAN"
+_PLAN_RUN_INTENT_DDL="""
+CREATE TABLE IF NOT EXISTS plan_run_intents(
+ project_id TEXT NOT NULL, request_key TEXT NOT NULL, request_digest TEXT NOT NULL,
+ run_id TEXT NOT NULL, plan_id TEXT NOT NULL, plan_digest TEXT NOT NULL,
+ preflight_digest TEXT NOT NULL, confirmation_id TEXT, state TEXT NOT NULL,
+ body_json TEXT NOT NULL, created_at REAL NOT NULL,
+ PRIMARY KEY(project_id, request_key), UNIQUE(project_id, run_id)
+);
+CREATE TRIGGER IF NOT EXISTS plan_run_intents_no_update BEFORE UPDATE ON plan_run_intents
+BEGIN SELECT RAISE(ABORT,'05C plan run intents are append-only'); END;
+CREATE TRIGGER IF NOT EXISTS plan_run_intents_no_delete BEFORE DELETE ON plan_run_intents
+BEGIN SELECT RAISE(ABORT,'05C plan run intents are append-only'); END;
+"""
+
+
+def _05c_clock_now(service):
+    import time
+    clock=service.__dict__.get("_r6_05c_clock")
+    return float(clock()) if callable(clock) else time.time()
+
+
+def _05c_authority_store(service):
+    store=service.__dict__.get("_r6_05c_plan_authority")
+    if store is None:
+        from .plan_authority import PlanAuthorityStore
+        store=PlanAuthorityStore(service.root/"plan-authority.sqlite3",
+                                 clock=lambda:_05c_clock_now(service))
+        service.__dict__["_r6_05c_plan_authority"]=store
+    return store
+
+
+def _05c_compiler(service,*,credential=None):
+    from .plan_compiler import compiler_for_service
+    # `credential` lives only on this short-lived per-request PlanCompiler instance
+    # and is passed to live registry verification; never written to store/plan.
+    return compiler_for_service(service,store=_05c_authority_store(service),
+                                credential=credential,
+                                clock=lambda:_05c_clock_now(service))
+
+
+def _05c_validate_credential_input(credential):
+    """Validate outer JSON shape of request-scoped FIT credential without logging it.
+
+    Cryptographic signature / authority / project / view binding checks are ALWAYS
+    performed by the server DatasetRegistry TrainingAdmissionVerifier downstream.
+    """
+    if credential is None:
+        return
+    from collections.abc import Mapping
+    from ..contracts import canonical
+    if not isinstance(credential,Mapping):
+        raise ValueError("credential must be a JSON object")
+    try:
+        raw=canonical(dict(credential))
+    except Exception:
+        raise ValueError("credential must be a canonical JSON object") from None
+    if len(raw)>262144:
+        raise ValueError("credential JSON payload too large")
+
+
+def _05c_ensure_run_intents(service):
+    if service.__dict__.get("_r6_05c_run_intent_ready"):
+        return
+    import sqlite3, threading
+    lock=service.__dict__.get("_r6_05c_run_intent_lock")
+    if lock is None:
+        lock=threading.RLock()
+        service.__dict__["_r6_05c_run_intent_lock"]=lock
+    with lock:
+        if service.__dict__.get("_r6_05c_run_intent_ready"):
+            return
+        db=sqlite3.connect(str(service.root/"plan-run-intents.sqlite3"),timeout=10,isolation_level=None)
+        try:
+            db.executescript(_PLAN_RUN_INTENT_DDL)
+        finally:
+            db.close()
+        service.__dict__["_r6_05c_run_intent_ready"]=True
+
+
+@contextmanager
+def _05c_run_intent_db(service,*,write=False):
+    import sqlite3
+    _05c_ensure_run_intents(service)
+    db=sqlite3.connect(str(service.root/"plan-run-intents.sqlite3"),timeout=10,
+                       isolation_level=None)
+    db.row_factory=sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    db.execute("PRAGMA busy_timeout=10000")
+    try:
+        if write:
+            db.execute("BEGIN IMMEDIATE")
+        yield db
+        if write:
+            db.commit()
+    except BaseException:
+        if write:
+            db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def _05c_check_mapping(value,label):
+    from collections.abc import Mapping
+    if value is not None and not isinstance(value,Mapping):
+        raise ValueError(f"{label} must be a JSON object")
+
+
+def _05c_prior_plan(service,store,project_id,bindings,prior_plan_digest=None):
+    """Load prior plan ONLY from explicit same-project digest or explicit same plan_id lineage.
+
+    Never guesses a project-wide latest plan row (different templates/lineages must not
+    share revision lineage). With neither hint returns None; revision CAS for explicit
+    plan_id is enforced by PlanAuthorityStore uniqueness on (project_id, plan_id, revision).
+    """
+    explicit_id=bindings.get("plan_id") if isinstance(bindings,dict) else None
+    explicit_id=explicit_id if isinstance(explicit_id,str) and explicit_id.strip() else None
+    if prior_plan_digest is not None:
+        if not _is_hex64(prior_plan_digest):
+            raise ValueError("prior_plan_digest must be 64-hex")
+        try:
+            prior=store.get_plan(project_id,prior_plan_digest)
+        except KeyError:
+            raise PlanCompilerGateError(404,"prior_plan_digest 不在本项目已固定计划存储中",
+                                        ["PLAN_NOT_FOUND_IN_STORE"])
+        if explicit_id is not None and prior.get("plan_id")!=explicit_id:
+            raise ValueError("prior_plan_digest plan_id differs from explicit bindings.plan_id")
+        return prior
+    if explicit_id is not None:
+        try:
+            with store._db() as db:
+                row=db.execute(
+                    "SELECT plan_digest FROM plan_records WHERE project_id=? AND plan_id=? "
+                    "ORDER BY revision DESC, rowid DESC LIMIT 1",
+                    (project_id,explicit_id)).fetchone()
+            return store.get_plan(project_id,row["plan_digest"]) if row is not None else None
+        except KeyError:
+            return None
+    return None
+
+
+def _05c_pure_compile(service,project_id,bindings,overrides,*,prior_plan_digest=None,credential=None):
+    """Stateless compile_plan preview: NEVER writes plan_records/preflight_records."""
+    from .plan_compiler import compile_plan
+    _05c_check_mapping(bindings,"bindings")
+    _05c_check_mapping(overrides,"overrides")
+    _05c_validate_credential_input(credential)
+    store=_05c_authority_store(service)
+    prior_plan=_05c_prior_plan(service,store,project_id,bindings or {},prior_plan_digest)
+    pc=_05c_compiler(service,credential=credential)
+    return compile_plan(
+        project_id,dict(bindings or {}),dict(overrides or {}),
+        now=_05c_clock_now(service),prior_plan=prior_plan,
+        catalog=pc.catalog,loaders=pc.loaders,
+        fit_admission_verifier=pc.fit_admission_verifier,credential=pc.credential)
+
+
+def _05c_with_execution_coverage(service,out):
+    """Attach the P1-02 execution-path coverage to a plan preview/save/get body."""
+    plan=out.get("plan") if isinstance(out,dict) else None
+    if isinstance(plan,dict) and isinstance(plan.get("graph"),dict) and plan["graph"].get("nodes"):
+        out["execution_coverage"]=_05c_coverage(service,plan["graph"],preflight=out.get("preflight"))
+    return out
+
+
+def _05c_plan_preview(service,project_id,bindings,overrides,*,prior_plan_digest=None,credential=None):
+    service.store.project(project_id)
+    comp=_05c_pure_compile(service,project_id,bindings,overrides,
+                           prior_plan_digest=prior_plan_digest,credential=credential)
+    return _05c_with_execution_coverage(service,comp.to_dict())
+
+
+def _05c_plan_save(service,project_id,bindings,overrides,*,preview_digest=None,prior_plan_digest=None,
+                   credential=None):
+    from ..contracts.recipe import FieldError
+    from .state import StateConflict
+    service.store.project(project_id)
+    if not _is_hex64(preview_digest):
+        raise FieldError("preview_digest","preview_digest must be 64-hex",None,code="INVALID_PLAN_DIGEST")
+    comp=_05c_pure_compile(service,project_id,bindings,overrides,
+                           prior_plan_digest=prior_plan_digest,credential=credential)
+    if preview_digest!=comp.plan.digest:
+        raise PlanCompilerGateError(
+            409,"preview_digest 与当前 bindings/overrides 重算的 plan_digest 不一致（改种子/绑定/快照后须重新预检）",
+            ["PLAN_DIGEST_MISMATCH"],
+            field_errors=[{"field":"preview_digest",
+                           "reason":"preview_digest does not match current plan_digest",
+                           "code":"PLAN_DIGEST_MISMATCH"}])
+    store=_05c_authority_store(service)
+    evidence={"fit_admission":{
+        k:{"admitted":v.get("admitted"),"receipt_digest":v.get("receipt_digest")}
+        for k,v in comp.preflight.fit_admission.items() if isinstance(v,dict)
+    }}
+    try:
+        store.save_plan(project_id,comp.plan.to_storage_dict(),plan_digest=comp.plan.digest,
+                        expected_plan_digest=None)
+        store.save_preflight(project_id,comp.preflight.to_storage_dict(),
+            preflight_digest=comp.preflight.preflight_digest,plan_digest=comp.preflight.plan_digest,
+            state=comp.preflight.state,blockers=list(comp.preflight.blockers),verifier_evidence=evidence)
+    except StateConflict as exc:
+        raise PlanCompilerGateError(409,str(exc),["PLAN_REVISION_CONFLICT"]) from exc
+    out=comp.to_dict()
+    out["pinned_revision"]=True
+    return _05c_with_execution_coverage(service,out)
+
+
+def _05c_is_state_gate_code(code):
+    return code in {
+        "SNAPSHOT_STALE","PLAN_DIGEST_MISMATCH","PREFLIGHT_DIGEST_MISMATCH","PREFLIGHT_NOT_READY",
+        "OVERRIDES_CHANGED","ENVIRONMENT_CAPABILITY_HOLD","ENVIRONMENT_SNAPSHOT_MISSING",
+        "CONFIRMATION_STORE_CONFLICT","PLAN_NOT_FOUND_IN_STORE","PREFLIGHT_NOT_FOUND_IN_STORE",
+        "PREFLIGHT_PLAN_MISMATCH_OR_STORE_INTEGRITY","PREFLIGHT_INVALID_OR_DIGEST_MISMATCH",
+        "PLAN_INVALID_OR_DIGEST_MISMATCH","PLAN_STORE_INTEGRITY_OR_MISMATCH",
+        "FIT_ADMISSION_REJECTED","FIT_ADMISSION_MISMATCH","FIT_ADMISSION_CHECK_FAILED",
+        "FIT_ADMISSION_REQUIRED","FIT_ADMISSION_UNVERIFIED","FIT_CREDENTIAL_MISSING",
+        "MODEL_REQUIRED","MODEL_NOT_FOUND",
+        "BASE_MODEL_MISSING","BASE_MODEL_REQUIRED","WRONG_START_J","PREFLIGHT_REQUIRED",
+    }
+
+
+def _05c_field_error_reasons(exc):
+    code=getattr(exc,"code",None) or "PREFLIGHT_NOT_READY"
+    reasons=[code]
+    if code in {"PREFLIGHT_PLAN_MISMATCH_OR_STORE_INTEGRITY","PREFLIGHT_INVALID_OR_DIGEST_MISMATCH"}:
+        reasons.append("PREFLIGHT_DIGEST_MISMATCH")
+    elif code in {"PLAN_INVALID_OR_DIGEST_MISMATCH","PLAN_STORE_INTEGRITY_OR_MISMATCH","OVERRIDES_CHANGED"}:
+        reasons.append("PLAN_DIGEST_MISMATCH")
+    elif "SNAPSHOT_STALE" in str(exc) and "SNAPSHOT_STALE" not in reasons:
+        reasons.append("SNAPSHOT_STALE")
+    return list(dict.fromkeys(reasons))
+
+
+def _05c_load_stored_plan_preflight(store,project_id,plan_id,plan_digest,preflight_digest):
+    try:
+        stored_plan=store.get_plan(project_id,plan_digest)
+    except KeyError:
+        raise PlanCompilerGateError(404,
+            "plan_digest 不在本项目已固定计划存储中（预览未固定不可确认/运行，请先 POST /plans 固定）",
+            ["PLAN_NOT_FOUND_IN_STORE"])
+    except Exception as exc:
+        raise PlanCompilerGateError(409,"服务端计划记录完整性校验失败",
+                                    ["PLAN_STORE_INTEGRITY_OR_MISMATCH"]) from exc
+    if stored_plan.get("plan_id")!=plan_id:
+        raise PlanCompilerGateError(409,"路径 plan_id 与服务端 plan_digest 对应的计划不一致",
+                                    ["PLAN_ID_MISMATCH","PLAN_DIGEST_MISMATCH"])
+    try:
+        store.get_preflight(project_id,preflight_digest,expected_plan_digest=plan_digest)
+    except KeyError:
+        raise PlanCompilerGateError(404,"preflight_digest 不在本项目已固定预检存储中",
+                                    ["PREFLIGHT_NOT_FOUND_IN_STORE"])
+    except Exception as exc:
+        raise PlanCompilerGateError(409,"preflight_digest 与 plan_digest 不匹配或记录损坏",
+                                    ["PREFLIGHT_DIGEST_MISMATCH"]) from exc
+
+
+def _05c_plan_confirm(service,project_id,plan_id,*,plan_digest,preflight_digest,
+                      confirmed=False,overrides=None,request_key=None,credential=None):
+    from ..contracts.recipe import FieldError
+    from .state import StateConflict
+    service.store.project(project_id)
+    _05c_validate_credential_input(credential)
+    if not _is_hex64(plan_digest) or not _is_hex64(preflight_digest):
+        raise FieldError("plan_digest","plan_digest and preflight_digest must be 64-hex",
+                         None,code="INVALID_PLAN_DIGEST")
+    store=_05c_authority_store(service)
+    _05c_load_stored_plan_preflight(store,project_id,plan_id,plan_digest,preflight_digest)
+    if confirmed is not True:
+        raise FieldError("confirmed","explicit confirmed=True is required to confirm a plan",
+                         None,code="CONFIRMATION_REQUIRED")
+    if request_key is not None and (not isinstance(request_key,str) or not request_key.strip()
+                                    or len(request_key)>128 or request_key!=request_key.strip()):
+        raise ValueError("invalid request_key")
+    _05c_check_mapping(overrides,"overrides")
+    compiler=_05c_compiler(service,credential=credential)
+    try:
+        receipt=compiler.confirm(project_id=project_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmed=True,actor=_PLAN_CONFIRM_SERVER_ACTOR,
+            overrides=overrides,request_key=request_key)
+    except FieldError as exc:
+        code=getattr(exc,"code",None) or "PREFLIGHT_NOT_READY"
+        if _05c_is_state_gate_code(code):
+            raise PlanCompilerGateError(409,str(exc),_05c_field_error_reasons(exc),
+                                        field_errors=exc.field_errors) from exc
+        raise
+
+    # PlanAuthorityStore.issue_confirmation request_key replay does not filter revoked/expired
+    # prior receipts, so ALWAYS read back via get_confirmation(now) and never hardcode validity.
+    cid=receipt.get("confirmation_id") if isinstance(receipt,dict) else None
+    current_now=_05c_clock_now(service)
+    current_conf=None
+    if isinstance(cid,str) and cid:
+        try:
+            current_conf=store.get_confirmation(
+                project_id,confirmation_id=cid,plan_digest=plan_digest,
+                preflight_digest=preflight_digest,expected_plan_digest=plan_digest,
+                expected_preflight_digest=preflight_digest,now=current_now)
+        except Exception:
+            current_conf=None
+    if (current_conf is None or current_conf.get("revoked") is True
+            or current_conf.get("confirmed") is not True
+            or current_conf.get("project_id")!=project_id
+            or current_conf.get("plan_digest")!=plan_digest
+            or current_conf.get("preflight_digest")!=preflight_digest
+            or not isinstance(current_conf.get("expires_at"),(int,float))
+            or float(current_conf["expires_at"])<=current_now):
+        raise StateConflict("confirmation 已撤销或已过期；失效 request_key 重放拒绝（请使用新 request_key 重新确认）")
+    conf_valid=bool(
+        current_conf["confirmation_id"]==cid and current_conf["project_id"]==project_id
+        and current_conf["plan_digest"]==plan_digest
+        and current_conf["preflight_digest"]==preflight_digest
+        and current_conf.get("confirmed") is True and current_conf.get("revoked") is False
+        and float(current_conf["expires_at"])>current_now)
+    return {
+        "project_id":project_id,"plan_id":current_conf.get("plan_id"),"plan_digest":plan_digest,
+        "preflight_digest":preflight_digest,"confirmed":True,"confirmation_id":current_conf["confirmation_id"],
+        "confirmation":dict(current_conf),"confirmation_valid":conf_valid,"actor":current_conf.get("actor"),
+        "issued_at":current_conf.get("issued_at"),"expires_at":current_conf.get("expires_at"),
+        "runnable":False,"training_authorized":False,"autostart":False,
+        "cuda_context_resident":False,"gpu_allocated":False,
+    }
+
+
+def _05c_run_intent_view(row,replayed):
+    body=loads(row["body_json"])
+    body["replayed"]=bool(replayed)
+    body["run"]={k:v for k,v in body.items() if k!="run"}
+    return body
+
+
+def _05c_current_valid_confirmation(store,service,project_id,plan_digest,preflight_digest,confirmation_id):
+    current_now=_05c_clock_now(service)
+    try:
+        conf_row=store.get_confirmation(
+            project_id,confirmation_id=confirmation_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,expected_plan_digest=plan_digest,
+            expected_preflight_digest=preflight_digest,now=current_now)
+    except Exception:
+        conf_row=None
+    if (conf_row is None or conf_row.get("revoked") is not False
+            or conf_row.get("confirmed") is not True
+            or conf_row.get("confirmation_id")!=confirmation_id
+            or not isinstance(conf_row.get("expires_at"),(int,float))
+            or float(conf_row["expires_at"])<=current_now):
+        raise PlanCompilerGateError(409,"confirmation_id 当前无效（不存在、跨项目、已撤销、已过期或摘要/计划不匹配）",
+                                    ["CONFIRMATION_REQUIRED"])
+    return conf_row
+
+
+def _05c_recheck_run_submission(service,project_id,plan_digest,preflight_digest,
+                                confirmation_id,credential,*,detail):
+    """Live server run-submission verification with request-scoped FIT credential."""
+    compiler=_05c_compiler(service,credential=credential)
+    vs=compiler.verify_run_submission(
+        project_id=project_id,plan_digest=plan_digest,preflight_digest=preflight_digest,
+        confirmed=True,confirmation_id=confirmation_id,credential=credential)
+    if not vs.get("ok") or not vs.get("accepted_for_dispatch") \
+            or (vs.get("confirmation") or {}).get("confirmation_id")!=confirmation_id:
+        reasons=[r for r in (vs.get("reasons") or []) if isinstance(r,str) and r]
+        if not reasons:
+            reasons=["PREFLIGHT_NOT_READY"]
+        raise PlanCompilerGateError(409,detail,reasons)
+    return vs
+
+
+def _05c_preflight_has_fit_admission(store,project_id,plan_digest,preflight_digest):
+    try:
+        pf=store.get_preflight(project_id,preflight_digest,expected_plan_digest=plan_digest)
+    except Exception:
+        return True
+    fa=pf.get("fit_admission") if isinstance(pf,dict) else None
+    return bool(isinstance(fa,dict) and any(
+        isinstance(v,dict) and v.get("role")=="FIT" for v in fa.values()))
+
+
+def _05c_plan_run_submit(service,project_id,plan_id,*,plan_digest,preflight_digest,
+                         confirmed=False,request_key,confirmation_id,credential=None):
+    import sqlite3
+    from .state import StateConflict
+    from ..contracts import canonical,digest
+    service.store.project(project_id)
+    _05c_validate_credential_input(credential)
+    if not isinstance(request_key,str) or not request_key.strip() or request_key!=request_key.strip() \
+            or len(request_key)>128 or "\x00" in request_key:
+        raise ValueError("invalid request_key")
+    if not _is_hex64(plan_digest) or not _is_hex64(preflight_digest):
+        raise PlanCompilerGateError(400,"plan_digest/preflight_digest 必须为 64 位十六进制摘要",
+                                    ["INVALID_PLAN_DIGEST"])
+    if not isinstance(confirmation_id,str) or not confirmation_id.strip() \
+            or confirmation_id!=confirmation_id.strip() or len(confirmation_id)>128:
+        raise PlanCompilerGateError(400,"必须提供有效的显式 confirmation_id（/runs 不自行签发确认）",
+                                    ["CONFIRMATION_REQUIRED"])
+    if confirmed is not True:
+        raise PlanCompilerGateError(409,"计划运行提交必须显式 confirmed=True（确认仅表达意愿，不授予训练权限）",
+                                    ["CONFIRMATION_REQUIRED"])
+    # request_digest binds non-secret plan/preflight/confirmation identity only; the
+    # presented FIT credential is never hashed into or persisted with the intent.
+    request_digest=digest({"scope":"r6-05c-plan-run-intent","project_id":project_id,
+        "plan_id":plan_id,"plan_digest":plan_digest,"preflight_digest":preflight_digest,
+        "confirmed":confirmed,"confirmation_id":confirmation_id})
+    store=_05c_authority_store(service)
+
+    # Idempotent replay requires BOTH still-valid confirmation AND fresh live FIT/run
+    # admission using THIS request's credential (wrong/missing credential fails closed).
+    with _05c_run_intent_db(service) as db:
+        prior=db.execute("SELECT * FROM plan_run_intents WHERE project_id=? AND request_key=?",
+                         (project_id,request_key)).fetchone()
+    if prior is not None:
+        if prior["request_digest"]!=request_digest:
+            raise PlanCompilerGateError(409,"request_key 已绑定到另一计划运行请求（异内容冲突）",
+                                        ["IDEMPOTENCY_KEY_CONFLICT"])
+        _05c_current_valid_confirmation(store,service,project_id,plan_digest,preflight_digest,confirmation_id)
+        _05c_recheck_run_submission(
+            service,project_id,plan_digest,preflight_digest,confirmation_id,credential,
+            detail="运行意向幂等重放的实时准入复核未通过（须重新提供有效 FIT credential）")
+        return _05c_run_intent_view(prior,replayed=True)
+
+    _05c_load_stored_plan_preflight(store,project_id,plan_id,plan_digest,preflight_digest)
+    _05c_current_valid_confirmation(store,service,project_id,plan_digest,preflight_digest,confirmation_id)
+
+    _05c_recheck_run_submission(
+        service,project_id,plan_digest,preflight_digest,confirmation_id,credential,
+        detail="计划运行服务端准入复核未通过（须重新预检并显式确认）")
+
+    now=_05c_clock_now(service)
+    run_id=digest({"r6-05c-plan-run-intent-id":True,"project_id":project_id,
+                   "request_key":request_key})[:32]
+    record={
+        "scope":"R6_05C_PLAN_RUN_INTENT","project_id":project_id,"run_id":run_id,"id":run_id,
+        "plan_id":plan_id,"plan_digest":plan_digest,"preflight_digest":preflight_digest,
+        "confirmation_id":confirmation_id,"request_key":request_key,"state":"HOLD","status":"HOLD",
+        "preflight_gate_passed":True,"dispatch_state":"HOLD","execution_started":False,
+        "auto_executed":False,"autostart":False,"runnable":False,"training_authorized":False,
+        "run_authorized":False,"execution_authorized":False,"candidate_only":True,
+        "cuda_allocated":False,"cuda_context_resident":False,
+        "hold_reasons":["05C 仅登记通过实时预检/FIT/环境复核的运行意向；未启动执行引擎、未分配 CUDA/GPU。执行前须由 06A/训练准入与设备租约重新核验。"],
+        "created_at":now,
+    }
+    body_json=canonical(record).decode("utf-8")
+    with _05c_run_intent_db(service,write=True) as db:
+        # Atomic double-check under BEGIN IMMEDIATE handles concurrent requests with same key.
+        concurrent=db.execute("SELECT * FROM plan_run_intents WHERE project_id=? AND request_key=?",
+                              (project_id,request_key)).fetchone()
+        if concurrent is not None:
+            if concurrent["request_digest"]!=request_digest:
+                raise PlanCompilerGateError(409,"request_key 已绑定到另一计划运行请求（异内容冲突）",
+                                            ["IDEMPOTENCY_KEY_CONFLICT"])
+            _05c_current_valid_confirmation(store,service,project_id,plan_digest,
+                                            preflight_digest,confirmation_id)
+            # Live credential/admission already re-verified above in this request.
+            return _05c_run_intent_view(concurrent,replayed=True)
+        try:
+            db.execute("INSERT INTO plan_run_intents(project_id,request_key,request_digest,run_id,"
+                       "plan_id,plan_digest,preflight_digest,confirmation_id,state,body_json,created_at) "
+                       "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                       (project_id,request_key,request_digest,run_id,plan_id,plan_digest,
+                        preflight_digest,confirmation_id,"HOLD",body_json,now))
+        except sqlite3.IntegrityError as exc:
+            raise StateConflict("plan run intent persistence conflict") from exc
+    return _05c_run_intent_view({"body_json":body_json},replayed=False)
+
+
+def _05c_plan_list(service,project_id,*,limit=50,cursor=None):
+    service.store.project(project_id)
+    store=_05c_authority_store(service)
+    if type(limit) is not int or not 1<=limit<=200:
+        raise ValueError("limit must be between 1 and 200")
+    after_rowid=0
+    if cursor is not None:
+        try:
+            after_rowid=int(cursor)
+        except (TypeError,ValueError):
+            raise ValueError("invalid cursor")
+        if after_rowid<0:
+            raise ValueError("invalid cursor")
+    with store._db() as db:
+        rows=db.execute(
+            "SELECT rowid AS rid, plan_digest, plan_id, revision FROM plan_records "
+            "WHERE project_id=? AND rowid<? ORDER BY rowid DESC LIMIT ?",
+            (project_id,after_rowid or (1<<62),limit+1)).fetchall()
+    page=rows[:limit]
+    items=[]
+    for r in page:
+        body=store.get_plan(project_id,r["plan_digest"])
+        items.append({"plan_id":r["plan_id"],"plan_digest":r["plan_digest"],
+                      "revision":r["revision"],
+                      "state":_05c_latest_preflight_state(store,project_id,r["plan_digest"]),
+                      "task_type":body.get("task_type"),"project_id":project_id,
+                      "runnable":False,"training_authorized":False})
+    next_cursor=str(page[-1]["rid"]) if len(rows)>limit and page else None
+    return {"items":items,"next":next_cursor,"project_id":project_id,
+            "runnable":False,"training_authorized":False}
+
+
+def _05c_plan_get(service,project_id,plan_id,*,revision=None):
+    service.store.project(project_id)
+    store=_05c_authority_store(service)
+    with store._db() as db:
+        if revision is not None:
+            row=db.execute("SELECT plan_digest, plan_id, revision FROM plan_records "
+                           "WHERE project_id=? AND plan_id=? AND revision=?",
+                           (project_id,plan_id,revision)).fetchone()
+        else:
+            row=db.execute("SELECT plan_digest, plan_id, revision FROM plan_records "
+                           "WHERE project_id=? AND plan_id=? ORDER BY revision DESC, rowid DESC LIMIT 1",
+                           (project_id,plan_id)).fetchone()
+    if row is None:
+        raise KeyError("plan not found")
+    body=store.get_plan(project_id,row["plan_digest"])
+    body["state"]=_05c_latest_preflight_state(store,project_id,row["plan_digest"])
+    body["runnable"]=False
+    body["training_authorized"]=False
+    body["autostart"]=False
+    return _05c_with_execution_coverage(service,{"project_id":project_id,"plan_id":plan_id,
+            "plan_digest":row["plan_digest"],
+            "plan":body,"preflight":_05c_latest_preflight(store,project_id,row["plan_digest"]),
+            "runnable":False,"training_authorized":False,"autostart":False})
+
+
+def _05c_latest_preflight_state(store,project_id,plan_digest):
+    with store._db() as db:
+        row=db.execute("SELECT state FROM preflight_records WHERE project_id=? AND plan_digest=? "
+                       "ORDER BY rowid DESC LIMIT 1",(project_id,plan_digest)).fetchone()
+    return row["state"] if row is not None else "DRAFT"
+
+
+def _05c_latest_preflight(store,project_id,plan_digest):
+    with store._db() as db:
+        row=db.execute("SELECT preflight_digest FROM preflight_records WHERE project_id=? AND plan_digest=? "
+                       "ORDER BY rowid DESC LIMIT 1",(project_id,plan_digest)).fetchone()
+    return store.get_preflight(project_id,row["preflight_digest"]) if row is not None else None
+
+
+# ---------------------------------------------------------------------------
+# R6 06A durable execution engine service helpers.
+# Reuses StateStore runs/events/stage_receipts, RunSupervisor (kind="plan_dag"
+# internal worker), 07B CPU leases and 05C PlanAuthorityStore + HOLD intents.
+# Never auto-starts training or GPU; default execution is CPU engineering only.
+# ---------------------------------------------------------------------------
+
+_DAG_WORKER_KIND="plan_dag"
+_DAG_SCOPE="R6_06A_PLAN_DAG"
+_DAG_ADAPTER="r6-06a-dag-engine-v1"
+_DAG_EXECUTION_MODES=frozenset({"cpu_engineering","native_hf"})
+_DAG_FAULT_KEYS=frozenset({"kill_task","kill_after_task","kill_before_commit","half_write_task",
+                           "exit_zero_without_terminal"})
+# Key names whose whole value is redacted: the client's SENSITIVE_KEY_PARTS plus its
+# exact matches (apps/web/src/api.ts sensitiveDagKey), so both layers agree on every key.
+_REDACT_SUBSTRINGS=("password","passwd","secret","private_key","privatekey","passphrase","api_key","apikey",
+                    "credential","hmac","token","authorization","cookie","client_secret","access_key")
+_REDACT_EXACT_KEYS=frozenset({"auth","pwd","bearer"})
+_DAG_REDACTED="***REDACTED***"
+# Server-side value redaction, pattern-for-pattern the client's redactLogText (apps/web/src/api.ts):
+# a detail string may embed a secret (key=value, JSON pair, Bearer, known vendor
+# prefixes, URL userinfo, PEM) under an innocuous key such as "text" or "note".
+# The server is the authoritative layer: scripts, exports and non-browser consumers
+# read these endpoints without the client-side second pass.
+import re as _redact_re
+_REDACT_LOG_KEY=(r"(?:password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|"
+                 r"auth[_-]?token|token|authorization|credential|client[_-]?secret|private[_-]?key|passphrase)")
+_REDACT_LOG_PATTERNS=tuple(
+    (_redact_re.compile(pattern,_redact_re.IGNORECASE),replacement) for pattern,replacement in (
+        (r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----",_DAG_REDACTED),
+        (r"\b(Bearer)\s+[A-Za-z0-9._~+/=-]{4,}",r"\1 "+_DAG_REDACTED),
+        (r"((?:[\"']?)"+_REDACT_LOG_KEY+r"(?:[\"']?)\s*[=:]\s*)(?:[\"'])([^\"']*)(?:[\"'])",
+         "\\1\""+_DAG_REDACTED+"\""),
+        (r"((?:[\"']?)"+_REDACT_LOG_KEY+r"(?:[\"']?)\s*[=:]\s*)([^\"'\s,;}&\]]+)",r"\1"+_DAG_REDACTED),
+        (r"\bsk-[A-Za-z0-9_-]{8,}\b",_DAG_REDACTED),
+        (r"\bgh[pousr]_[A-Za-z0-9]{16,}\b",_DAG_REDACTED),
+        (r"\bAKIA[0-9A-Z]{16}\b",_DAG_REDACTED),
+        (r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b",_DAG_REDACTED),
+        (r"([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^:/\s@]+:)[^@\s/]+(@)",r"\1"+_DAG_REDACTED+r"\2"),
+    ))
+
+
+def _redact_log_text(text):
+    for pattern,replacement in _REDACT_LOG_PATTERNS:
+        text=pattern.sub(lambda match,repl=replacement: match.expand(repl),text)
+    return text
+
+
+def _dag_canonical(value):
+    from ..contracts import canonical
+    return canonical(value)
+
+
+def _dag_digest(value):
+    from ..contracts import digest
+    return digest(value)
+
+
+def _redact_sensitive_key(key):
+    kl=str(key).lower()
+    return kl in _REDACT_EXACT_KEYS or any(s in kl for s in _REDACT_SUBSTRINGS)
+
+
+def _redact_dag_detail(value,depth=0):
+    if depth>20: return None
+    if isinstance(value,dict):
+        out={}
+        for k,v in value.items():
+            kl=str(k).lower()
+            # Token-count COUNTERS keep their numeric values (the client's safeTokenCountKey
+            # exemption); anything else under a sensitive key name is redacted whole.
+            if _redact_sensitive_key(k) and not (
+                    kl in _DAG_SAFE_TOKEN_COUNT_KEYS and (v is None or type(v) in (int,float))):
+                out[str(k)]="***REDACTED***"
+            else:
+                out[str(k)]=_redact_dag_detail(v,depth+1)
+        return out
+    if isinstance(value,(list,tuple)):
+        return [_redact_dag_detail(v,depth+1) for v in value]
+    if isinstance(value,str):
+        return _redact_log_text(value)
+    return value
+
+
+_DAG_SAFE_TOKEN_COUNT_KEYS=frozenset({"supervised_tokens","max_tokens","token_count","tokens",
+                                      "n_tokens","num_tokens","tokens_used","total_tokens"})
+
+
+# ---------------------------------------------------------------------------
+# Controlled server-side native DAG handler registry (R6 native + future D1/D2).
+#
+# Only server Python code calls register_native_dag_handler (callable factories).
+# HTTP/browser callers may ONLY reference registered string names via
+# handler_bindings under execution_mode="native_hf". Arbitrary strings, module
+# paths, "module:fn" strings, import paths and callables in JSON are rejected.
+# CPU engineering mode (execution_mode="cpu_engineering") never exposes native
+# handlers and default_cpu_engineering_handlers() stays unchanged.
+# ---------------------------------------------------------------------------
+
+import re as _native_re
+import threading as _native_threading
+
+_NATIVE_HANDLER_NAME_RE=_native_re.compile(r"^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63})+$")
+_BUILTIN_NATIVE_HANDLER_NAMES=frozenset({"native_hf.train"})
+# Privileged inputs that may only arrive through server-owned configuration.
+_NATIVE_SERVER_CONFIGURATION_KEYS=(
+    "approve_gpu","allow_cpu_fixture","queue_idle_probe","queue_idle_receipt","queue_id",
+    "fit_credentials","fit_credential_provider","fit_rows","model_dir","adapter_dir",
+    "effective_config","start_ref","reviewer","student_model_loader","registry",
+    "preference_view_loader","base_loader","live_admission_fn","gpu_admission",
+)
+# Node parameters accepted when compiling an R41 EffectiveConfig for native_hf.train
+# (fixture setting names plus their plan-parameter aliases); anything else is refused.
+_NATIVE_R41_NODE_PARAM_KEYS=frozenset({
+    "rank","alpha","learning_rate","peak_lr","max_steps","steps","warmup_steps",
+    "lr_scheduler_type","decay","max_grad_norm","clip","dropout","weight_decay","max_length",
+    "seed","end_lr","loss_weights","per_direction_per_step","projections","dtype","adapter",
+    "snapshots",
+})
+_NATIVE_DAG_HANDLER_FACTORIES={}
+_NATIVE_DAG_HANDLER_LOCK=_native_threading.RLock()
+
+_HYMT_PASSTHRU_BINDING_KEYS=frozenset({
+    "adapter_dir","resume_from","zero_update","adapter_mode","expected_base_digest",
+    "device_uuid","job_id","owner","capability_snapshot","snapshot_steps",
+    "snapshot_every","stop_after_steps","max_repeats_per_row","stratum_key",
+    "namespace","queue_id","queue_probe_max_age_seconds",
+})
+
+
+class NativeHandlerGateError(ValueError):
+    """Fail-closed native handler pre-gate rejection (no job dir / probe / Popen)."""
+
+    def __init__(self,code,message):
+        self.code=str(code)
+        super().__init__(f"{self.code}: {message}")
+
+
+def _valid_native_handler_name(name):
+    return (isinstance(name,str) and len(name)<=160 and bool(_NATIVE_HANDLER_NAME_RE.fullmatch(name))
+            and not name.startswith("engineering."))
+
+
+def register_native_dag_handler(name,factory,*,replace=False):
+    """Register a server-owned native DAG handler factory (controlled seam for D1/D2).
+
+    ``factory(service, bindings, *, store=None, launch_fn=None) -> handler(ctx)->dict``.
+    Never accepts string module paths or import specs; ``engineering.*`` names are
+    reserved for CPU engineering and can never be registered here.
+    """
+    if not _valid_native_handler_name(name):
+        raise ValueError("invalid native handler name (expected safe dotted name, not engineering.*)")
+    if isinstance(factory,str) or not callable(factory):
+        raise ValueError("native handler factory must be a server callable, never a string path")
+    if type(replace) is not bool:
+        raise ValueError("replace must be bool")
+    with _NATIVE_DAG_HANDLER_LOCK:
+        if name in _NATIVE_DAG_HANDLER_FACTORIES and not replace:
+            raise ValueError("native handler already registered: "+name)
+        _NATIVE_DAG_HANDLER_FACTORIES[name]=factory
+    return name
+
+
+def unregister_native_dag_handler(name):
+    """Remove a dynamically registered native handler (built-ins are protected)."""
+    if name in _BUILTIN_NATIVE_HANDLER_NAMES:
+        raise ValueError("cannot unregister builtin native handler: "+str(name))
+    with _NATIVE_DAG_HANDLER_LOCK:
+        if name not in _NATIVE_DAG_HANDLER_FACTORIES:
+            return False
+        _NATIVE_DAG_HANDLER_FACTORIES.pop(name,None)
+        return True
+
+
+def registered_native_dag_handler_names():
+    with _NATIVE_DAG_HANDLER_LOCK:
+        return sorted(_NATIVE_DAG_HANDLER_FACTORIES)
+
+
+def _native_dag_handler_factory(name):
+    with _NATIVE_DAG_HANDLER_LOCK:
+        fac=_NATIVE_DAG_HANDLER_FACTORIES.get(name)
+    if fac is None:
+        raise ValueError("native handler is not registered: "+str(name))
+    return fac
+
+
+def _make_native_hf_train_handler(service,bindings,*,store=None,launch_fn=None):
+    """Server-owned native_hf.train DAG handler wrapping hymt.make_dag_handler.
+
+    Reuses 06C training/admission logic and 06C subprocess launcher without copying
+    training code. All privileged flags/credentials/probe come from server-owned
+    ``bindings`` (b) or ``service`` attributes, NEVER from task parameters/inputs.
+    Pre-gates run BEFORE hymt's handler body so missing gates create zero native
+    directories, zero job.json files, and never spawn a worker process.
+    """
+    b=dict(bindings or {})
+    if service is None:
+        raise ValueError("native_hf.train handler requires server ApplicationService")
+
+    def _ctx_get(ctx,name,default=None):
+        if isinstance(ctx,dict):
+            return ctx.get(name,default)
+        return getattr(ctx,name,default)
+
+    def handler(ctx):
+        ctx_check=_ctx_get(ctx,"check")
+        if callable(ctx_check):
+            ctx_check()
+        ctx_inputs=_ctx_get(ctx,"inputs",{}) or {}
+        ctx_params=_ctx_get(ctx,"parameters",{}) or {}
+        if not isinstance(ctx_inputs,dict): ctx_inputs=dict(ctx_inputs)
+        if not isinstance(ctx_params,dict): ctx_params=dict(ctx_params)
+
+        # Privileged options strictly server-owned (b), never task params/inputs/facts.
+        allow_cpu_fixture=b.get("allow_cpu_fixture",False) is True
+        approve_gpu=b.get("approve_gpu",False) is True
+        probe_fn=b.get("queue_idle_probe") if callable(b.get("queue_idle_probe")) else None
+        if probe_fn is None:
+            svc_probe=getattr(service,"queue_idle_probe",None)
+            if callable(svc_probe):
+                probe_fn=svc_probe
+
+        # Outermost execution permission gates before touching paths or creating dirs.
+        if not allow_cpu_fixture:
+            if not approve_gpu:
+                raise NativeHandlerGateError("EXPLICIT_GPU_APPROVAL_REQUIRED",
+                    "native CUDA training requires explicit server-side approve_gpu=True")
+            if not callable(probe_fn):
+                raise NativeHandlerGateError("QUEUE_IDLE_PROBE_REQUIRED",
+                    "native CUDA training requires a callable server queue_idle_probe")
+
+        model_dir_raw=b.get("model_dir") if b.get("model_dir") is not None else ctx_inputs.get("model_dir")
+        if not isinstance(model_dir_raw,str) or not model_dir_raw.strip():
+            raise NativeHandlerGateError("MODEL_DIR_REQUIRED","model_dir required for native_hf.train")
+        try:
+            resolved_model=service.asset(model_dir_raw)
+        except Exception as exc:
+            raise NativeHandlerGateError("MODEL_DIR_UNAPPROVED",
+                "model_dir must exist inside server approved_roots") from exc
+        if not resolved_model.is_dir():
+            raise NativeHandlerGateError("MODEL_DIR_UNAPPROVED","model_dir is not a directory")
+
+        fit_credentials=b.get("fit_credentials")
+        credential_provider_used=False
+        if fit_credentials is None and callable(b.get("fit_credential_provider")):
+            # Server-owned in-memory provider (e.g. configured inside the worker process):
+            # credentials are fetched at handler time and only ever travel to the 06C
+            # worker over the parent-owned stdin pipe, never through job.json.
+            try:
+                fit_credentials=b["fit_credential_provider"]()
+            except Exception as exc:
+                raise NativeHandlerGateError("FIT_CREDENTIAL_PROVIDER_FAILED",
+                    "server fit_credential_provider raised "+type(exc).__name__) from exc
+            credential_provider_used=True
+        if not allow_cpu_fixture:
+            if not isinstance(fit_credentials,list) or not fit_credentials:
+                raise NativeHandlerGateError("FIT_CREDENTIALS_REQUIRED",
+                    "native CUDA training requires non-empty server-admitted fit_credentials")
+            if any(not isinstance(x,dict) or not x.get("vid") for x in fit_credentials):
+                raise NativeHandlerGateError("FIT_CREDENTIAL_INVALID",
+                    "each fit_credentials item must be an object carrying vid")
+
+        eff_raw=b.get("effective_config") or ctx_inputs.get("effective_config") or ctx_params.get("effective_config")
+        from ..contracts.studio import EffectiveConfig
+        from .r41_preference import R41_ENGINEERING_MAX_STEPS, compile_r41_effective_config
+        eff_compiled_from_parameters=False
+        if eff_raw is None:
+            # No precompiled config: compile the plan node's R41 settings with the
+            # server-owned device. Browser facts/parameters never choose the device.
+            device=b.get("device")
+            if device is None:
+                raise NativeHandlerGateError("DEVICE_REQUIRED",
+                    "native_hf.train requires a server-owned device to compile node parameters")
+            settings=ctx_params.get("r41_settings") if isinstance(ctx_params.get("r41_settings"),dict) else ctx_params
+            if not isinstance(settings,dict) or not settings:
+                raise NativeHandlerGateError("EFFECTIVE_CONFIG_REQUIRED",
+                    "effective_config or R41 node parameters required for native_hf.train")
+            unknown=sorted(set(settings)-_NATIVE_R41_NODE_PARAM_KEYS)
+            if unknown:
+                raise NativeHandlerGateError("UNKNOWN_NODE_PARAMETER",
+                    "node parameters outside the R41 setting set are refused: "+", ".join(unknown))
+            if not (set(settings)&{"max_steps","steps","rank","learning_rate","peak_lr"}):
+                raise NativeHandlerGateError("EFFECTIVE_CONFIG_REQUIRED",
+                    "node parameters carry no R41 training settings")
+            norm=dict(settings)
+            for param_key,setting_key in (("learning_rate","peak_lr"),("max_steps","steps"),
+                                          ("lr_scheduler_type","decay"),("max_grad_norm","clip")):
+                if param_key in settings:
+                    if setting_key in settings and \
+                            _dag_canonical(settings[setting_key])!=_dag_canonical(settings[param_key]):
+                        raise NativeHandlerGateError("AMBIGUOUS_PARAMETER",
+                            f"node parameters {param_key} and {setting_key} disagree")
+                    norm[setting_key]=settings[param_key]
+            if type(norm.get("steps")) is not int or norm["steps"]<1:
+                raise NativeHandlerGateError("EFFECTIVE_CONFIG_REQUIRED",
+                    "node parameters must carry an explicit integer max_steps")
+            try:
+                eff=compile_r41_effective_config(
+                    norm,device,max_steps=norm["steps"],warmup_steps=norm.get("warmup_steps"),
+                    project_id=b.get("project_id"))
+            except Exception as exc:
+                raise NativeHandlerGateError("EFFECTIVE_CONFIG_COMPILE_FAILED",
+                    "node parameters do not compile to an R41 EffectiveConfig: "+type(exc).__name__) from exc
+            eff_compiled_from_parameters=True
+        else:
+            eff=EffectiveConfig.from_dict(eff_raw.to_dict() if hasattr(eff_raw,"to_dict") else dict(eff_raw))
+        # Small engineering budgets only: the frozen 800-step research run is never
+        # executable through the stock service (server may tighten, not exceed 64).
+        max_steps_cap=b.get("max_engineering_steps",R41_ENGINEERING_MAX_STEPS)
+        if type(max_steps_cap) is not int or not (1<=max_steps_cap<=64):
+            raise NativeHandlerGateError("INVALID_SERVER_OPTION",
+                "max_engineering_steps must be an int in 1..64")
+        steps=eff.parameters.get("max_steps")
+        if isinstance(steps,int) and steps>max_steps_cap:
+            raise NativeHandlerGateError("LONG_TRAINING_BUDGET_REFUSED",
+                f"max_steps={steps} exceeds the server engineering budget cap {max_steps_cap}")
+
+        # Tokenizer identity bridge: verify pinned identity against verified local
+        # tokenizer files and canonicalize to 06C semantic object digest for 06C.
+        sr_raw=b["start_ref"] if "start_ref" in b else ctx_inputs.get("start_ref",ctx_params.get("start_ref"))
+        sr_for_hymt=sr_raw
+        tok_bridge_info=None
+        if sr_raw is not None:
+            from .plan_compiler import canonicalize_start_ref_tokenizer_pin,TokenizerIdentityMismatchError
+            try:
+                sr_for_hymt,bridge_info=canonicalize_start_ref_tokenizer_pin(
+                    sr_raw,model_dir=str(resolved_model),project_id=eff.project_id)
+            except TokenizerIdentityMismatchError as exc:
+                raise NativeHandlerGateError("WRONG_START_J",
+                    "start_ref tokenizer_digest does not match bound model tokenizer") from exc
+            except Exception as exc:
+                raise NativeHandlerGateError("WRONG_START_J",
+                    "start_ref tokenizer pin verification failed: "+type(exc).__name__) from exc
+            tok_bridge_info={
+                "algorithm":bridge_info.get("algorithm"),
+                "original_tokenizer_digest":bridge_info.get("bridged_from_tokenizer_digest"),
+                "canonical_tokenizer_digest":sr_for_hymt.get("tokenizer_digest"),
+                "verified_local_files":bool(bridge_info.get("verified_local_files")),
+            }
+
+        b_hymt={k:b[k] for k in _HYMT_PASSTHRU_BINDING_KEYS if k in b}
+        if eff_compiled_from_parameters:
+            # R41 non-training settings travel explicitly instead of being dropped.
+            non_training=eff.non_training_parameters or {}
+            if "adapter_mode" not in b_hymt and non_training.get("adapter"):
+                b_hymt["adapter_mode"]=non_training["adapter"]
+            if "snapshot_steps" not in b_hymt and non_training.get("snapshots"):
+                b_hymt["snapshot_steps"]=list(non_training["snapshots"])
+        b_hymt["model_dir"]=str(resolved_model)
+        b_hymt["effective_config"]=eff.to_dict()
+        b_hymt["allow_cpu_fixture"]=allow_cpu_fixture
+        b_hymt["approve_gpu"]=approve_gpu
+        if sr_raw is not None:
+            b_hymt["start_ref"]=sr_for_hymt
+        if allow_cpu_fixture:
+            if "fit_rows" in b: b_hymt["fit_rows"]=b["fit_rows"]
+            if fit_credentials is not None: b_hymt["fit_credentials"]=fit_credentials
+            if callable(probe_fn): b_hymt["queue_idle_probe"]=probe_fn
+        else:
+            b_hymt["queue_idle_probe"]=probe_fn
+            b_hymt["fit_credentials"]=fit_credentials
+
+        from .hymt import make_dag_handler
+        inner=make_dag_handler(b_hymt,service=service,
+                               store=store or getattr(service,"store",None),launch_fn=launch_fn)
+        out=inner(ctx)
+        if isinstance(out,dict):
+            out=dict(out)
+            if tok_bridge_info is not None:
+                out["tokenizer_identity_bridge"]=tok_bridge_info
+            if not allow_cpu_fixture:
+                out["fit_credentials_channel"]="STDIN_PIPE_NOT_PERSISTED"
+                out["fit_credential_provider_used"]=credential_provider_used
+        return out
+
+    handler.__name__="native_hf.train"
+    return handler
+
+
+register_native_dag_handler("native_hf.train",_make_native_hf_train_handler)
+
+
+def _make_r41_preference_handler(which):
+    """Builtin factory adapter for the R41 D1/D2 handlers (server-owned bindings only)."""
+    from . import r41_preference
+    maker = r41_preference.make_d1_handler if which == "d1" else r41_preference.make_d2_handler
+
+    def factory(service,bindings,*,store=None,launch_fn=None):
+        return maker(dict(bindings or {}),service=service,
+                     store=store or getattr(service,"store",None))
+    factory.__name__ = "r41_" + which + "_factory"
+    return factory
+
+
+def _register_builtin_r41_preference_handlers():
+    from . import r41_preference
+    for name, which in ((r41_preference.D1_HANDLER_NAME, "d1"),
+                        (r41_preference.D2_HANDLER_NAME, "d2")):
+        if name not in _NATIVE_DAG_HANDLER_FACTORIES:
+            register_native_dag_handler(name, _make_r41_preference_handler(which))
+
+
+_register_builtin_r41_preference_handlers()
+# R6 delta P1-02: real default handlers named after their template capabilities, so a
+# node resolves them without explicit bindings (node id -> capability binding -> capability).
+# Registered through THIS module's registry functions on purpose: the worker runs this
+# module twice (package import + ``__main__``), and each copy owns its own registry.
+from .handlers import EXECUTION_FACTORIES as _EXECUTION_HANDLER_FACTORIES
+for _name,_factory in _EXECUTION_HANDLER_FACTORIES:
+    if _name not in _NATIVE_DAG_HANDLER_FACTORIES:
+        register_native_dag_handler(_name,_factory)
+_EXECUTION_HANDLER_NAMES=tuple(name for name,_ in _EXECUTION_HANDLER_FACTORIES)
+_BUILTIN_NATIVE_HANDLER_NAMES=frozenset(
+    {"native_hf.train", *(name for name in _NATIVE_DAG_HANDLER_FACTORIES if name.startswith("r41.")),
+     *_EXECUTION_HANDLER_NAMES})
+
+
+# ---------------------------------------------------------------------------
+# Server-owned native configuration for fresh ApplicationService instances.
+#
+# Worker subprocesses build their own ApplicationService from the state root, so
+# server callables (queue probes, credential providers, reviewers, loaders) do not
+# cross the process boundary by themselves. Server Python registers configurators
+# in-process; a worker additionally loads ONE server-process-owned bootstrap module
+# named by the environment variable below. Neither path is reachable from HTTP,
+# worker spec files, submission.json, plan facts or handler_bindings strings.
+# ---------------------------------------------------------------------------
+
+_NATIVE_SERVICE_CONFIGURATORS=[]
+_NATIVE_SERVICE_CONFIGURATOR_LOCK=_native_threading.RLock()
+_NATIVE_WORKER_CONFIG_ENV="XMODEL_EXT_NATIVE_WORKER_CONFIG"
+_NATIVE_WORKER_CONFIG_SPEC_RE=_native_re.compile(
+    r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*:[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def register_native_service_configurator(fn,*,replace=False):
+    """Register an in-process server configurator ``fn(service)`` (server Python only)."""
+    if isinstance(fn,str) or not callable(fn):
+        raise ValueError("native service configurator must be a server callable, never a string path")
+    if type(replace) is not bool:
+        raise ValueError("replace must be bool")
+    with _NATIVE_SERVICE_CONFIGURATOR_LOCK:
+        for i,existing in enumerate(_NATIVE_SERVICE_CONFIGURATORS):
+            if existing is fn:
+                if replace:
+                    _NATIVE_SERVICE_CONFIGURATORS[i]=fn
+                return
+        _NATIVE_SERVICE_CONFIGURATORS.append(fn)
+
+
+def unregister_native_service_configurators():
+    with _NATIVE_SERVICE_CONFIGURATOR_LOCK:
+        _NATIVE_SERVICE_CONFIGURATORS.clear()
+
+
+def _native_worker_bootstrap_spec():
+    """Validate the server-process-owned worker bootstrap spec (``module:function``)."""
+    spec=os.environ.get(_NATIVE_WORKER_CONFIG_ENV,"").strip()
+    if not spec:
+        return None
+    if len(spec)>200 or not _NATIVE_WORKER_CONFIG_SPEC_RE.fullmatch(spec):
+        raise ValueError(_NATIVE_WORKER_CONFIG_ENV+" must be a 'module:function' import spec")
+    return spec
+
+
+def _apply_native_service_configurators(service,*,worker_bootstrap=False):
+    """Apply server-owned native configuration to a fresh ApplicationService."""
+    with _NATIVE_SERVICE_CONFIGURATOR_LOCK:
+        configurators=list(_NATIVE_SERVICE_CONFIGURATORS)
+    for fn in configurators:
+        fn(service)
+    if worker_bootstrap:
+        spec=_native_worker_bootstrap_spec()
+        if spec is not None:
+            from importlib import import_module
+            module_name,function_name=spec.rsplit(":",1)
+            fn=getattr(import_module(module_name),function_name)
+            if not callable(fn):
+                raise ValueError(_NATIVE_WORKER_CONFIG_ENV+" does not name a callable")
+            fn(service)
+    return service
+
+
+def _native_handler_callables_for(service,name):
+    """Per-handler server callables held in process memory (never serialized)."""
+    raw=getattr(service,"native_handler_callables",None) or {}
+    if not isinstance(raw,dict):
+        raise ValueError("service.native_handler_callables must be a dict keyed by registered native handler name")
+    entry=raw.get(name,{})
+    if not isinstance(entry,dict):
+        raise ValueError("native handler callables entry must be a dict for "+str(name))
+    return dict(entry)
+
+
+import unicodedata as _native_unicodedata
+
+_NATIVE_STATIC_SECRET_KEY_HINTS=(
+    "credential","secret","password","passphrase","privatekey","apikey","hmac",
+    "signature","authorization","accesstoken","refreshtoken","authtoken","cookie",
+)
+
+
+def _normalized_native_static_key(key):
+    """Separator-free, Unicode-folded key text so camelCase / dotted / accented
+    spellings (``PrivateKey``, ``credİential``, ``passwÖrd``) still match hints."""
+    text=_native_unicodedata.normalize("NFKD",str(key)).casefold()
+    return "".join(ch for ch in text if ch.isalnum())
+
+
+def _reject_secret_native_static_keys(key,value,*,path="",depth=0):
+    """Refuse secret-bearing keys anywhere inside options that will be persisted.
+
+    Recurses through dicts and lists of any nesting so a credential wrapped in
+    ``[[{...}]]`` is rejected just like a top-level ``credential`` key.
+    """
+    lowered=_normalized_native_static_key(key)
+    if any(hint in lowered for hint in _NATIVE_STATIC_SECRET_KEY_HINTS):
+        raise ValueError("secret-like key not allowed in persisted native static options: "
+                         +(path+str(key)))
+    if isinstance(value,dict):
+        if depth>=8:
+            raise ValueError("native static options nested too deeply")
+        for k,v in value.items():
+            _reject_secret_native_static_keys(k,v,path=path+str(key)+".",depth=depth+1)
+    elif isinstance(value,(list,tuple)):
+        if depth>=8:
+            raise ValueError("native static options nested too deeply")
+        for item in value:
+            _reject_secret_native_static_keys(key,item,path=path+str(key)+".",depth=depth+1)
+
+
+def _native_static_bindings_for_persist(service):
+    """Extract JSON-safe static server options for digest-bound submission.json.
+
+    Callables (queue_idle_probe / launch_fn) are NEVER serialized; they only come
+    from server-owned ApplicationService attributes at runtime.
+    """
+    raw=getattr(service,"native_handler_options",None)
+    if raw is None: return {}
+    if not isinstance(raw,dict):
+        raise ValueError("service.native_handler_options must be a dict keyed by registered native handler name")
+    clean={}
+    for name,opts in raw.items():
+        if name not in registered_native_dag_handler_names():
+            raise ValueError("native_handler_options references unregistered handler: "+str(name))
+        if opts is None: continue
+        if not isinstance(opts,dict):
+            raise ValueError("native_handler_options entry must be a dict for "+str(name))
+        sub={}
+        for k,v in opts.items():
+            if not isinstance(k,str) or not k or len(k)>120:
+                raise ValueError("native static option keys must be non-empty strings <=120 chars")
+            # Static options are digest-bound into submission.json on disk: credentials
+            # and other secrets must never be supplied here (use in-memory callables).
+            _reject_secret_native_static_keys(k,v)
+            if callable(v):
+                raise ValueError("callable value not allowed in native static options: "+str(k))
+            try:
+                sub[k]=loads(_dag_canonical(v).decode("utf-8"))
+            except Exception as exc:
+                raise ValueError("native static option must be canonical JSON: "+str(k)) from exc
+        clean[name]=sub
+    return clean
+
+
+def _build_native_dag_handlers_for_service(service,*,native_bindings=None,launch_fn=None,
+                                          only_names=None,store=None):
+    names=list(registered_native_dag_handler_names())
+    if only_names is not None:
+        want=set(only_names)
+        names=[n for n in names if n in want]
+    handlers={}
+    for name in names:
+        b_for={}
+        if native_bindings is not None:
+            if not isinstance(native_bindings,dict):
+                raise ValueError("native_bindings must be a JSON object keyed by handler name")
+            cand=native_bindings.get(name)
+            if cand is not None:
+                if not isinstance(cand,dict):
+                    raise ValueError("native handler bindings entry must be an object for "+name)
+                b_for=dict(cand)
+        # In-memory server callables/configuration for this handler (never serialized).
+        # A key must come from static options OR in-memory configuration, never both.
+        for k,v in _native_handler_callables_for(service,name).items():
+            if k in b_for:
+                raise ValueError("native handler option "+name+"."+k+
+                                 " is defined by both static options and in-memory configuration")
+            b_for[k]=v
+        fac=_native_dag_handler_factory(name)
+        h=fac(service,b_for,store=store or getattr(service,"store",None),launch_fn=launch_fn)
+        if not callable(h):
+            raise ValueError("native handler factory did not return callable: "+name)
+        handlers[name]=h
+    return handlers
+
+
+def _06a_run_spec(project_id,plan_digest,graph_digest,namespace="engineering_fixture"):
+    from ..contracts import RunSpec
+    return RunSpec.create(project_id,namespace,_dag_digest({"r6-06a-recipe":1}),
+                          {"plan_digest":plan_digest},{"dag.engine":_DAG_ADAPTER},
+                          {"plan_digest":plan_digest,"graph_digest":graph_digest,
+                           "scope":"R6_06A_DAG"})
+
+
+def _06a_validate_handler_bindings(handler_bindings,execution_mode="cpu_engineering"):
+    from .engine import default_cpu_engineering_handlers
+    if handler_bindings is None: return {}
+    if not isinstance(handler_bindings,dict):
+        raise ValueError("handler_bindings must be a JSON object")
+    if execution_mode=="native_hf":
+        allowed=set(registered_native_dag_handler_names())
+        err_msg="handler_bindings only allow registered server native handlers: "
+    else:
+        # CPU engineering mode (and any non-native call with default arguments)
+        # stays strictly on the three server CPU engineering handlers.
+        allowed=set(default_cpu_engineering_handlers())
+        err_msg="handler_bindings only allow server CPU engineering handlers: "
+    clean={}
+    for k,v in handler_bindings.items():
+        if not isinstance(k,str) or not k.strip() or len(k)>200:
+            raise ValueError("invalid handler_bindings key")
+        if not isinstance(v,str) or v not in allowed:
+            raise ValueError(err_msg+str(v))
+        clean[k]=v
+    return clean
+
+
+def _06a_load_intent(service,project_id,plan_id,run_id):
+    with _05c_run_intent_db(service) as db:
+        row=db.execute("SELECT * FROM plan_run_intents WHERE project_id=? AND run_id=?",
+                       (project_id,run_id)).fetchone()
+    if row is None:
+        raise PlanCompilerGateError(404,"运行意向不存在或不属于该项目",["RUN_INTENT_NOT_FOUND"])
+    if row["plan_id"]!=plan_id:
+        raise PlanCompilerGateError(404,"运行意向不属于路径指定的 plan_id",["RUN_INTENT_PLAN_MISMATCH"])
+    if row["state"]!="HOLD":
+        raise PlanCompilerGateError(409,"运行意向当前不是可派发的 HOLD 状态",["RUN_INTENT_NOT_HOLD"])
+    return dict(row)
+
+
+def _06a_live_admission(service,intent,*,full_recheck,credential=None):
+    """Live confirmation + optional full live FIT/environment/input re-validation.
+
+    Replay (full_recheck=False) still re-verifies live admission whenever a request
+    credential is presented or the preflight involves FIT admission, so replay with a
+    missing/wrong/cross-view credential can never bypass admission.
+    """
+    from ..contracts.studio import PlanRevision
+    store=_05c_authority_store(service)
+    _05c_current_valid_confirmation(store,service,intent["project_id"],intent["plan_digest"],
+                                    intent["preflight_digest"],intent["confirmation_id"])
+    need_recheck=bool(full_recheck or credential is not None or _05c_preflight_has_fit_admission(
+        store,intent["project_id"],intent["plan_digest"],intent["preflight_digest"]))
+    if need_recheck:
+        compiler=_05c_compiler(service,credential=credential)
+        vs=compiler.verify_run_submission(
+            project_id=intent["project_id"],plan_digest=intent["plan_digest"],
+            preflight_digest=intent["preflight_digest"],confirmed=True,
+            confirmation_id=intent["confirmation_id"],credential=credential)
+        if not vs.get("ok") or not vs.get("accepted_for_dispatch"):
+            reasons=[r for r in (vs.get("reasons") or []) if isinstance(r,str) and r]
+            reasons=reasons or ["PREFLIGHT_NOT_READY"]
+            raise PlanCompilerGateError(409,"06A 派发前实时准入复核未通过（live FIT/环境/确认复核）",reasons)
+    try:
+        body=store.get_plan(intent["project_id"],intent["plan_digest"])
+        pobj=PlanRevision.from_dict(body)
+    except Exception as exc:
+        raise PlanCompilerGateError(409,"服务端计划记录完整性校验失败",
+                                    ["PLAN_INVALID_OR_DIGEST_MISMATCH"]) from exc
+    if pobj.digest!=intent["plan_digest"] or pobj.project_id!=intent["project_id"] or \
+            pobj.plan_id!=intent["plan_id"] or not isinstance(pobj.graph,dict):
+        raise PlanCompilerGateError(409,"计划摘要、项目或 plan_id 与运行意向不一致",
+                                    ["PLAN_ID_MISMATCH"])
+    return pobj
+
+
+def _06a_plan_dispatch(service,project_id,plan_id,*,plan_digest=None,preflight_digest=None,
+                       confirmation_id=None,confirmed=False,request_key=None,run_id=None,
+                       execution_mode="cpu_engineering",background=False,facts=None,
+                       handler_bindings=None,credential=None):
+    service.store.project(project_id)
+    _05c_validate_credential_input(credential)
+    if execution_mode not in _DAG_EXECUTION_MODES:
+        raise PlanCompilerGateError(409,
+            "06A 派发 execution_mode 仅支持 cpu_engineering 或显式 native_hf；不支持 gpu_training 别名",
+            ["EXECUTION_MODE_NOT_SUPPORTED"])
+    if confirmed is not True:
+        raise PlanCompilerGateError(409,"显式派发必须 confirmed=True（确认仅表达意愿，不授予训练权限）",
+                                    ["CONFIRMATION_REQUIRED"])
+    if facts is not None and not isinstance(facts,dict):
+        raise ValueError("facts must be a JSON object")
+    facts_clean=facts if facts is not None else {}
+    _dag_canonical(facts_clean)
+    hb_clean=_06a_validate_handler_bindings(handler_bindings,execution_mode=execution_mode)
+    if type(background) is not bool:
+        raise ValueError("background must be bool")
+
+    if run_id is not None:
+        intent=_06a_load_intent(service,project_id,plan_id,run_id)
+        if preflight_digest is not None and preflight_digest!=intent["preflight_digest"]:
+            raise PlanCompilerGateError(409,"preflight_digest 与运行意向不一致",["PREFLIGHT_DIGEST_MISMATCH"])
+        if plan_digest is not None and plan_digest!=intent["plan_digest"]:
+            raise PlanCompilerGateError(409,"plan_digest 与运行意向不一致",["PLAN_DIGEST_MISMATCH"])
+        if confirmation_id is not None and confirmation_id!=intent["confirmation_id"]:
+            raise PlanCompilerGateError(409,"confirmation_id 与运行意向不一致",["CONFIRMATION_MISMATCH"])
+        if request_key is not None and request_key!=intent["request_key"]:
+            raise PlanCompilerGateError(409,"request_key 与运行意向不一致",["IDEMPOTENCY_KEY_CONFLICT"])
+        # Full live admission runs on first dispatch; replay also re-verifies live
+        # FIT admission with this request's credential (see _06a_live_admission).
+        existing=service.store.dag_run(intent["run_id"],required=False)
+        pobj=_06a_live_admission(service,intent,full_recheck=existing is None,credential=credential)
+    else:
+        missing_reasons={"plan_digest":"PLAN_DIGEST_REQUIRED",
+                         "preflight_digest":"PREFLIGHT_DIGEST_REQUIRED",
+                         "confirmation_id":"CONFIRMATION_REQUIRED",
+                         "request_key":"IDEMPOTENCY_KEY_REQUIRED"}
+        for name,val in (("plan_digest",plan_digest),("preflight_digest",preflight_digest),
+                         ("confirmation_id",confirmation_id),("request_key",request_key)):
+            if not isinstance(val,str) or not val.strip():
+                raise PlanCompilerGateError(400,"直接派发缺少必填参数 "+name,
+                                            [missing_reasons[name]])
+        _05c_load_stored_plan_preflight(_05c_authority_store(service),project_id,plan_id,
+                                        plan_digest,preflight_digest)
+        submit=_05c_plan_run_submit(service,project_id,plan_id,plan_digest=plan_digest,
+            preflight_digest=preflight_digest,confirmed=True,request_key=request_key,
+            confirmation_id=confirmation_id,credential=credential)
+        intent=_06a_load_intent(service,project_id,plan_id,submit["run_id"])
+        existing=service.store.dag_run(intent["run_id"],required=False)
+        pobj=_06a_live_admission(service,intent,full_recheck=existing is None,credential=credential)
+
+    # Every explicit binding must name a node id or capability of THIS plan (no any-intersection).
+    node_ids={str(n.get("id")) for n in (pobj.graph.get("nodes") or []) if isinstance(n,dict)}
+    node_caps={str(n.get("capability")) for n in (pobj.graph.get("nodes") or [])
+               if isinstance(n,dict) and n.get("capability") is not None}
+    unknown=sorted(k for k in hb_clean if k not in node_ids and k not in node_caps)
+    if unknown:
+        raise PlanCompilerGateError(400,"handler_bindings 引用了计划中不存在的节点或 capability: "+", ".join(unknown),
+                                    ["HANDLER_BINDING_TARGET_UNKNOWN"])
+    _06a_execution_coverage(service,pobj,intent,execution_mode=execution_mode,handler_bindings=hb_clean,
+                            facts=facts_clean)
+
+    return _06a_materialize_dag_run(service,intent,pobj,execution_mode=execution_mode,
+        background=background,facts=facts_clean,handler_bindings=hb_clean)
+
+
+def _06a_available_handlers(execution_mode):
+    from .coverage import handler_names_for_mode
+    if execution_mode=="native_hf":
+        return handler_names_for_mode("native_hf",registered_native_dag_handler_names())
+    return handler_names_for_mode("cpu_engineering")
+
+
+def _06a_native_policy(service):
+    """Server-owned training device policy aggregated over all native handler options."""
+    opts=getattr(service,"native_handler_options",None) or {}
+    if not isinstance(opts,dict):
+        return {"cpu_fixture":False,"approve_gpu":False}
+    cpu=any(isinstance(o,dict) and o.get("allow_cpu_fixture") is True for o in opts.values())
+    gpu=any(isinstance(o,dict) and o.get("approve_gpu") is True for o in opts.values())
+    return {"cpu_fixture":bool(cpu),"approve_gpu":bool(gpu)}
+
+
+def _06a_worker_state(service):
+    probe=getattr(service,"execution_worker_probe",None)
+    if not callable(probe):
+        return None
+    try:
+        state=probe()
+    except Exception as exc:
+        return {"state":"OFFLINE","detail":type(exc).__name__}
+    if isinstance(state,dict):
+        return {"state":"OFFLINE" if state.get("state")=="OFFLINE" else "ONLINE","detail":state.get("detail")}
+    return None
+
+
+def _06a_environment(service,store,intent,preflight):
+    """Evaluated capability snapshot for the plan's bound environment (read-only, never probes)."""
+    env=(preflight or {}).get("environment") if isinstance(preflight,dict) else None
+    if isinstance(env,dict) and ("cuda_available" in env or "gpu" in env):
+        return env
+    ref=None
+    try:
+        plan=store.get_plan(intent["project_id"],intent["plan_digest"])
+        ref=(plan.get("bindings") or {}).get("environment") if isinstance(plan,dict) else None
+    except Exception:
+        ref=None
+    if isinstance(env,dict) and env.get("id") and env.get("project_id"):
+        ref=ref or env
+    if not isinstance(ref,dict) or not ref.get("id"):
+        return env if isinstance(env,dict) else {}
+    try:
+        snap=service.environments.get_snapshot(ref)
+    except Exception:
+        return env if isinstance(env,dict) else {}
+    return snap.to_dict() if hasattr(snap,"to_dict") else dict(snap)
+
+
+def _05c_coverage(service,graph,*,preflight=None,execution_mode="native_hf",handler_bindings=None,facts=None,
+                  require_decidable_conditions=False):
+    """Execution-path coverage of one graph under the server's handlers and policy (pure read).
+
+    The dispatch gate sets ``require_decidable_conditions``: a conditional node whose facts
+    were not supplied would only WAIT in the engine, so the dispatch is refused up front.
+    """
+    from .coverage import coverage, COVERAGE_SCHEMA
+    pf=dict(preflight) if isinstance(preflight,dict) else {}
+    if pf:
+        pf["environment"]=_06a_environment(service,_05c_authority_store(service),
+                                           {"project_id":pf.get("project_id"),"plan_digest":pf.get("plan_digest")},pf)
+    try:
+        return coverage(graph,execution_mode=execution_mode,handler_bindings=handler_bindings,
+                        available_handlers=_06a_available_handlers(execution_mode),
+                        preflight=pf or None,facts=facts,policy=_06a_native_policy(service),
+                        worker=_06a_worker_state(service),
+                        require_decidable_conditions=bool(require_decidable_conditions))
+    except Exception as exc:
+        return {"schema":COVERAGE_SCHEMA,"execution_mode":execution_mode,"status":"UNKNOWN","startable":False,
+                "template_savable":None,"plan_creatable":None,"plan_startable":False,"required":[],"optional":[],
+                "nodes":[],"missing":[],"waiting":[],"placeholder_nodes":[],
+                "error":type(exc).__name__+": "+str(exc)[:160],"training_authorized":False,"gpu_allocated":False}
+
+
+def _06a_execution_coverage(service,pobj,intent,*,execution_mode,handler_bindings,facts):
+    """P1-02: whole required-subgraph preflight before any Run is materialized.
+
+    A plan whose mandatory path lacks a usable handler is refused (409 with per-node
+    reasons and resolutions) instead of starting and parking forever in NO_CPU_HANDLER;
+    a plan waiting on resources (device not granted, GPU environment missing, worker
+    offline) is refused with the same per-node detail.
+    """
+    from .coverage import coverage
+    store=_05c_authority_store(service)
+    try:
+        pf=store.get_preflight(intent["project_id"],intent["preflight_digest"],
+                               expected_plan_digest=intent["plan_digest"])
+    except Exception:
+        pf=None
+    preflight=pf.to_dict() if hasattr(pf,"to_dict") else (dict(pf) if isinstance(pf,dict) else {})
+    preflight=dict(preflight)
+    preflight["environment"]=_06a_environment(service,store,intent,preflight)
+    cov=_05c_coverage(service,pobj.graph,preflight=preflight,execution_mode=execution_mode,
+                      handler_bindings=handler_bindings,facts=facts,require_decidable_conditions=True)
+    if cov["status"]!="READY":
+        missing=[m["node_id"]+":"+str(m["capability"] or "") for m in cov["missing"]]
+        waiting=[w["node_id"]+":"+",".join(w["reasons"]) for w in cov["waiting"]]
+        if cov["status"]=="MISSING_IMPLEMENTATION":
+            code="EXECUTION_COVERAGE_INCOMPLETE"
+            detail="执行路径覆盖不完整：必需节点缺少可用 handler（"+", ".join(missing)+"）；计划未启动，不会进入 NO_CPU_HANDLER 等待"
+            reasons=[code,"MISSING_IMPLEMENTATION"]+missing
+        else:
+            code="EXECUTION_WAITING_RESOURCE"
+            detail="执行路径尚有节点等待资源（"+", ".join(waiting)+"）；请按节点说明处理后重试"
+            reasons=[code,"WAITING_RESOURCE"]+waiting
+        raise PlanCompilerGateError(409,detail,reasons,extra={"execution_coverage":cov})
+    return cov
+
+
+def _06a_materialize_dag_run(service,intent,pobj,*,execution_mode,background,facts,handler_bindings):
+    from .engine import prepare_dag_graph
+    from .state import StateConflict
+    from ..contracts import RunSpec
+    project_id=intent["project_id"]
+    plan_digest=intent["plan_digest"]
+    graph=pobj.graph
+    prepared=prepare_dag_graph(graph)
+    graph_digest=prepared["graph_digest"]
+    run_id=intent["run_id"]
+    if not (isinstance(run_id,str) and len(run_id)==32 and all(c in "0123456789abcdef" for c in run_id)):
+        run_id=_dag_digest({"r6-06a-run-id":True,"intent_run_id":intent["run_id"],
+                           "project_id":project_id})[:32]
+    is_native=(execution_mode=="native_hf")
+    native_static=_native_static_bindings_for_persist(service) if is_native else {}
+    req_dg_body={
+        "scope":"r6-06a-dispatch-request","project_id":project_id,"plan_digest":plan_digest,
+        "public_request_key":intent["request_key"],"execution_mode":execution_mode,
+        "facts":facts,"handler_bindings":handler_bindings}
+    if is_native:
+        req_dg_body["native_bindings"]=native_static
+    request_digest=_dag_digest(req_dg_body)
+    existing=service.store.dag_run(run_id,required=False)
+    if existing is not None:
+        if existing["request_digest"]!=request_digest or existing["plan_digest"]!=plan_digest:
+            raise PlanCompilerGateError(409,"request_key 已绑定到另一派发内容（同键异内容冲突）",
+                                        ["IDEMPOTENCY_KEY_CONFLICT"])
+        if background and service.store.run(run_id)["state"]=="QUEUED":
+            service.start_run_supervisor()
+        return _dag_run_view(service,run_id,replayed=True)
+
+    run_spec=_06a_run_spec(project_id,plan_digest,graph_digest,
+                          namespace=("application" if is_native else "engineering_fixture"))
+    internal_key=_dag_digest({"r6-06a-run-request":True,"project_id":project_id,
+                              "public_request_key":intent["request_key"]})
+    stage_order=[n["id"] for n in prepared["nodes"]]
+    tasks=[{"task_id":nid,"kind":(prepared["node_map"][nid].get("kind") or "capability"),
+            "human_gate":1 if (prepared["node_map"][nid].get("kind")=="human" or
+                              prepared["node_map"][nid].get("human_gate")) else 0}
+           for nid in stage_order]
+
+    # Publish submission.json BEFORE runs row becomes QUEUED so supervisor can never
+    # claim a persisted run whose submission descriptor is missing.
+    run_dir=_run_dir_for(service,run_id)
+    run_dir.mkdir(parents=True,exist_ok=True)
+    binding={"kind":_DAG_WORKER_KIND,"plan_digest":plan_digest,
+             "preflight_digest":intent["preflight_digest"],
+             "confirmation_id":intent["confirmation_id"],"handler_bindings":handler_bindings}
+    run_namespace="application" if is_native else "engineering_fixture"
+    summary={"version":RUN_SERVICE_VERSION,"project_id":project_id,"kind":_DAG_WORKER_KIND,
+             "expected_plan_digest":plan_digest,"run_spec_id":run_spec.identity,
+             "namespace":run_namespace,"admission_scope":"R6_06A_LIVE_PLAN_ADMISSION",
+             "cpu_engineering":not is_native,"native_training":bool(is_native)}
+    if is_native:
+        binding["execution_mode"]="native_hf"
+        binding["native_bindings"]=native_static
+    sub_body={
+        "version":RUN_SERVICE_VERSION,"run_id":run_id,"project_id":project_id,
+        "request_key":intent["request_key"],"kind":_DAG_WORKER_KIND,"scope":_DAG_SCOPE,
+        "namespace":run_namespace,"expected_plan_digest":plan_digest,
+        "plan_digest":plan_digest,"preflight_digest":intent["preflight_digest"],
+        "plan_id":run_spec.identity,"summary":summary,"summary_digest":_dag_digest(summary),
+        "admission_scope":"R6_06A_LIVE_PLAN_ADMISSION","stage_order":stage_order,
+        "native_training":bool(is_native),"binding":binding,"binding_digest":_dag_digest(binding),
+        "created_at":time.time(),"training_authorized":False,"application_runnable":False,
+        "candidate_only":True,
+    }
+    sub_body["submission_digest"]=_dag_digest(sub_body)
+    sub_path=run_dir/"submission.json"
+    try:
+        _atomic_write_json(sub_path,sub_body,exclusive=True)
+    except FileExistsError:
+        old=_read_canonical_json(sub_path,max_bytes=4*1024*1024,inside=run_dir)
+        if old.get("plan_digest")!=plan_digest or old.get("request_key")!=intent["request_key"] or \
+                old.get("binding_digest")!=sub_body["binding_digest"]:
+            raise PlanCompilerGateError(409,"request_key 已绑定到另一运行提交",
+                                        ["IDEMPOTENCY_KEY_CONFLICT"])
+
+    meta={
+        "project_id":project_id,"plan_digest":plan_digest,"plan_id":intent["plan_id"],
+        "preflight_digest":intent["preflight_digest"],
+        "confirmation_id":intent["confirmation_id"],"intent_run_id":intent["run_id"],
+        "public_request_key":intent["request_key"],"request_digest":request_digest,
+        "execution_mode":execution_mode,"graph_digest":graph_digest,"graph":graph,
+        "facts":facts,"options":{"handler_bindings":handler_bindings,
+                                 "cpu_engineering":not is_native,"training_authorized":False,
+                                 **({"native_training":True} if is_native else {})},
+    }
+    try:
+        row=service.store.start_dag_run(run_spec,internal_key,meta,tasks,run_id=run_id,
+                                        expected_plan_id=run_spec.identity)
+    except StateConflict as exc:
+        raise PlanCompilerGateError(409,str(exc) or "request_key 冲突",["IDEMPOTENCY_KEY_CONFLICT"]) from exc
+    if background and row["state"]=="QUEUED":
+        service.start_run_supervisor()
+    return _dag_run_view(service,run_id,replayed=bool(row.get("dag_replayed",False)))
+
+
+def _06a_plan_dag_list(service,project_id,*,plan_id=None,plan_digest=None,limit=50,cursor=None):
+    service.store.project(project_id)
+    if plan_digest is None and plan_id is not None:
+        rows,next_cursor=_dag_list_by_plan_column(service,project_id,plan_id,limit,cursor)
+        items=[_dag_run_summary_view(service,m["run_id"]) for m in rows]
+        return {"items":items,"next":next_cursor,"project_id":project_id,"plan_id":plan_id,
+                "training_authorized":False,"autostart":False}
+    rows,next_cursor=service.store.list_dag_runs(project_id,plan_digest=plan_digest,
+                                                limit=limit,cursor=cursor)
+    items=[_dag_run_summary_view(service,m["run_id"]) for m in rows]
+    return {"items":items,"next":next_cursor,"project_id":project_id,"plan_digest":plan_digest,
+            "training_authorized":False,"autostart":False}
+
+
+def _dag_list_by_plan_column(service,project_id,plan_key,limit,cursor):
+    store=service.store
+    require_(type(limit) is int and 1<=limit<=200,"invalid limit")
+    sql=("SELECT * FROM dag_runs WHERE project_id=? AND (plan_id=? OR plan_digest=?)")
+    args=[project_id,plan_key,plan_key]
+    if cursor is not None:
+        cj=loads(cursor) if isinstance(cursor,str) and cursor.startswith("{") else None
+        if not isinstance(cj,dict) or not isinstance(cj.get("run_id"),str) or \
+                not isinstance(cj.get("created_at"),(int,float)):
+            raise ValueError("invalid cursor")
+        sql+=" AND (created_at<? OR (created_at=? AND run_id<?))"
+        args.extend([cj["created_at"],cj["created_at"],cj["run_id"]])
+    sql+=" ORDER BY created_at DESC, run_id DESC LIMIT ?"
+    args.append(limit+1)
+    with store._db() as db:
+        rows=db.execute(sql,tuple(args)).fetchall()
+    page=rows[:limit]
+    nxt=None
+    if len(rows)>limit and page:
+        from ..contracts import canonical
+        nxt=canonical({"created_at":page[-1]["created_at"],"run_id":page[-1]["run_id"]}).decode("utf-8")
+    out=[]
+    for r in page:
+        out.append(store._dag_from_row(r))
+    return out,nxt
+
+
+def require_(cond,msg):
+    if not cond: raise ValueError(msg)
+
+
+def _dag_available_actions(row,dr):
+    st=row["state"]
+    acts=[]
+    if st=="QUEUED": acts.extend(["pause","cancel"])
+    elif st=="RUNNING":
+        if not row["cancel_requested"]: acts.append("cancel")
+        if not dr.get("pause_requested"): acts.append("pause")
+    elif st in ("PAUSED","WAITING_EXTERNAL","INTERRUPTED"):
+        acts.extend(["resume","cancel"])
+    elif st=="RECOVERY_REQUIRED":
+        acts.append("cancel")
+    elif st=="FAILED": acts.extend(["resume","retry"])
+    elif st=="CANCELLED": acts.append("retry")
+    return acts
+
+
+def _dag_run_view(service,run_id,*,base=None,replayed=None):
+    from .engine import DAG_TASK_TERMINAL_STATES
+    store=service.store
+    dr=store.dag_run(run_id)
+    row=store.run(run_id)
+    view=dict(base) if base is not None else _run_view(service,run_id)
+    graph=dr["graph"]
+    nodes={n["id"]:n for n in graph.get("nodes",[])}
+    deps=graph.get("dependencies") or {}
+    down={}
+    for child,ps in deps.items():
+        for p in ps:
+            down.setdefault(p,[]).append(child)
+    attempts=store.dag_attempts(run_id)
+    by_task={}
+    for a in attempts:
+        by_task.setdefault(a["task_id"],[]).append(a)
+    tasks=[]
+    counts={}
+    succ_ids=[];skips={}
+    for t in store.dag_tasks(run_id):
+        tid=t["task_id"]; st=t["status"]
+        counts[st]=counts.get(st,0)+1
+        n=nodes.get(tid,{})
+        out=t.get("output") or {}
+        outputs=out.get("outputs") if isinstance(out,dict) and "outputs" in out else (
+            out if st=="SKIPPED" and isinstance(out,dict) else None)
+        if st=="SUCCEEDED": succ_ids.append(tid)
+        if st=="SKIPPED": skips[tid]=t.get("receipt_digest")
+        t_attempts=[_dag_attempt_brief(a) for a in by_task.get(tid,[])]
+        tasks.append({
+            "id":tid,"task_id":tid,"position":t["position"],"kind":t["kind"],
+            "capability":n.get("capability"),"status":st,"attempt":t["attempt"],
+            "lease_generation":t["lease_generation"],"receipt_digest":t["receipt_digest"],
+            "outputs":_redact_dag_detail(outputs),"output":_redact_dag_detail(t.get("output")),
+            "code":(t["output"].get("code") if isinstance(t.get("output"),dict) else None),"policy_skip":st=="SKIPPED","succeeded":st=="SUCCEEDED",
+            "skip_reason":t["skip_reason"],"block_reason":t["block_reason"],
+            "wait_reason":t["wait_reason"],"handoff_id":t["handoff_id"],
+            "human_gate":bool(t["human_gate"]),
+            "dependencies":deps.get(tid,[]),"dependents":sorted(down.get(tid,[])),
+            "required_parents":n.get("required_parents"),
+            "conditional_parents":n.get("conditional_parents"),
+            "terminal":st in DAG_TASK_TERMINAL_STATES,"attempts":t_attempts,
+            "training_authorized":False,
+        })
+    total=len(tasks)
+    completed=counts.get("SUCCEEDED",0)
+    skipped=counts.get("SKIPPED",0)
+    dr_outcome=dr.get("outcome")
+    if dr_outcome is None and row["state"]=="COMPLETE": dr_outcome="SUCCEEDED"
+    elif dr_outcome is None and row["state"]=="FAILED": dr_outcome="FAILED"
+    elif dr_outcome is None and row["state"]=="CANCELLED": dr_outcome="CANCELLED"
+    actions=_dag_available_actions(row,dr)
+    handoffs=[{"handoff_id":h["handoff_id"],"task_id":h["task_id"],"state":h["state"],
+               "channel":h["channel"],"preview_digest":h["preview_digest"],
+               "manifest_digest":h["manifest_digest"],"return_digest":h["return_digest"]}
+              for h in store.dag_handoffs(run_id)]
+    cursor=dr.get("cursor")
+    view.update({
+        "project_id":dr["project_id"],"kind":_DAG_WORKER_KIND,"scope":_DAG_SCOPE,
+        "plan_digest":dr["plan_digest"],"expected_plan_digest":dr["plan_digest"],
+        "plan_revision_id":dr["plan_id"],"run_spec_digest":row["plan_id"],
+        "intent_run_id":dr["intent_run_id"],"execution_mode":dr["execution_mode"],
+        "preflight_digest":dr["preflight_digest"],
+        "tasks":tasks,"task_counts":counts,"handoffs":handoffs,
+        "outcome":dr_outcome,"run_outcome":dr_outcome,"park_reason":dr["park_reason"],
+        "cursor":cursor,"cursor_digest":_dag_digest(cursor) if cursor is not None else None,
+        "pause_requested":bool(dr.get("pause_requested")),
+        "terminal":row["state"] in ("COMPLETE","FAILED","CANCELLED"),
+        "recovery_required":row["state"] in ("RECOVERY_REQUIRED","INTERRUPTED"),
+        "waiting_external":row["state"]=="WAITING_EXTERNAL",
+        "progress":{"run_id":run_id,"plan_id":dr["plan_digest"],"state":row["state"],
+                    "outcome":dr_outcome,"terminal":row["state"] in ("COMPLETE","FAILED","CANCELLED"),
+                    "succeeded":completed,"skipped":skipped,"failed":counts.get("FAILED",0),
+                    "blocked":counts.get("BLOCKED",0),"running":counts.get("RUNNING",0),
+                    "pending":counts.get("PENDING",0),
+                    "waiting_external":counts.get("WAITING_EXTERNAL",0),
+                    "paused":counts.get("PAUSED",0),"completed":completed,
+                    "completed_stages":succ_ids,"total":total,
+                    "policy_skipped":list(skips)},
+        "completed":completed,"total":total,"completed_stages":succ_ids,
+        "available_actions":actions,
+        "resume_available":"resume" in actions,
+        "retry_available":"retry" in actions,
+        "cancel_available":"cancel" in actions,
+        "pause_available":"pause" in actions,
+        "training_status":("NATIVE_HANDLERS_GATED" if dr.get("execution_mode")=="native_hf" else "NOT_TRAINING_CPU_ENGINEERING"),
+        "quality_status":"UNEVALUATED","evaluation_status":"UNEVALUATED",
+        "adoption_status":"NOT_DETERMINED","artifact_status":"NOT_RECHECKED",
+        "native_training":(dr.get("execution_mode")=="native_hf"),"training_authorized":False,"application_training_evidence":False,
+        "candidate_only":True,"application_runnable":False,"runnable":False,"autostart":False,
+        "cpu_engineering":(dr.get("execution_mode")!="native_hf"),"gpu_allocated":False,"cuda_allocated":False,
+        "cuda_context_resident":False,"autostart_enabled":False,
+        "delivery_error":None,"verification_scope":"DAG_TASK_RECEIPTS",
+        "events":_redact_dag_detail(row["events"]),
+    })
+    if replayed is not None:
+        view["replayed"]=bool(replayed)
+    # Expose current authoritative per-task receipts (from append-only task_attempts,
+    # matched by dag_tasks.receipt_digest) rather than only the first stage_receipts row.
+    cur_receipts=store.dag_stage_receipts(run_id)
+    view["stages"]=[{"stage_id":t["task_id"],"task_id":t["task_id"],
+                     "attempt":t["attempt"],"receipt":_redact_dag_detail(cur_receipts[t["task_id"]])}
+                    for t in store.dag_tasks(run_id)
+                    if t["status"]=="SUCCEEDED" and t["task_id"] in cur_receipts]
+    return _jsonable(view)
+
+
+def _dag_attempt_brief(a,redact=True):
+    # Delta review (06B): attempt error strings and artifact paths are server-facing log
+    # text too; they pass the same value redaction as event details.
+    brief={"attempt_id":a["attempt_id"],"attempt":a["attempt"],"task_id":a["task_id"],
+           "status":a["status"],"worker_generation":a["worker_generation"],
+           "lease_generation":a["lease_generation"],"resource_kind":a["resource_kind"],
+           "input_digest":a["input_digest"],"output_digest":a["output_digest"],
+           "receipt_digest":a["receipt_digest"],"artifact_path":a["artifact_path"],
+           "error_type":a["error_type"],"error_detail":a["error_detail"],
+           "started_at":a["started_at"],"finished_at":a["finished_at"],
+           "expires_at":a["expires_at"]}
+    return _redact_dag_detail(brief) if redact else brief
+
+
+def _redact_handoff_row(row):
+    # Handoff ids, digests and cursor are protocol values the caller echoes back verbatim;
+    # only the two payload carriers (worker outputs, external preview payload) are
+    # execution-produced text and take the detail redaction.
+    out=dict(row)
+    for key in ("preview","return"):
+        out[key]=_redact_dag_detail(out.get(key))
+    return out
+
+
+def _dag_run_summary_view(service,run_id):
+    v=_dag_run_view(service,run_id)
+    # Summary keeps task list compact but preserves DAG progress/attempt counts.
+    v["tasks"]=[{k:t[k] for k in ("task_id","kind","status","attempt","receipt_digest",
+                                  "policy_skip","handoff_id","wait_reason","block_reason")}
+                for t in v["tasks"]]
+    v.pop("events",None)
+    return v
+
+
+def _06a_task_detail(service,project_id,run_id,task_id,*,attempt=None,after=0,limit=50,redact=True):
+    from ..contracts.identity import sha256 as _sha
+    if attempt is not None and (type(attempt) is not int or attempt<1):
+        raise ValueError("attempt must be a positive integer")
+    require_(type(after) is int and after>=0 and type(limit) is int and 1<=limit<=500,
+             "invalid event cursor or limit")
+    service.store.project(project_id)
+    row=_project_run_row(service,project_id,run_id)
+    dr=service.store.dag_run(run_id,required=False)
+    if dr is None:
+        raise KeyError("not a durable DAG run")
+    graph=dr["graph"]
+    node=next((n for n in graph.get("nodes",[]) if n.get("id")==task_id),None)
+    t=next((x for x in service.store.dag_tasks(run_id) if x["task_id"]==task_id),None)
+    if t is None or node is None:
+        raise KeyError("task not found in run")
+    attempts=service.store.dag_attempts(run_id,task_id=task_id,attempt=attempt)
+    handoffs=[h for h in service.store.dag_handoffs(run_id,task_id=task_id)]
+    # The HTTP route keeps the default and never serves raw execution text. Only trusted
+    # in-process consumers that must evaluate the real output (08A node refs) opt out.
+    scrub=_redact_dag_detail if redact else (lambda value,depth=0: value)
+    all_events=row["events"]
+    evs=[e for e in all_events if (e["detail"].get("task_id")==task_id or
+                                   e["detail"].get("stage_id")==task_id)]
+    if attempt is not None:
+        evs=[e for e in evs if e["detail"].get("attempt")==attempt]
+    evs=[e for e in evs if e["sequence"]>after]
+    page=evs[:limit]
+    has_more=len(evs)>limit
+    nxt=page[-1]["sequence"] if page else after
+    items=scrub(page)
+    logs=[{"sequence":e["sequence"],"kind":e["kind"],
+           "text":"%s %s"%(e["kind"],_dag_digest(e["detail"])[:12]),"detail":e["detail"]}
+          for e in items]
+    deps=graph.get("dependencies") or {}
+    downstream=sorted(k for k,ps in deps.items() if task_id in ps)
+    return _jsonable({
+        "run_id":run_id,"project_id":project_id,"plan_digest":dr["plan_digest"],
+        "run_state":row["state"],"task_id":task_id,"node":scrub(node),
+        "task":scrub(t),"status":t["status"],"attempt":t["attempt"],
+        "input_refs":scrub(node.get("input_refs") if node.get("input_refs") is not None else node.get("inputs")),
+        "bound_inputs":scrub(node.get("bound_inputs") or node.get("inputs")),
+        "parameters":scrub(node.get("parameters")),"output":scrub(t.get("output")),
+        "receipt_digest":t.get("receipt_digest"),
+        "upstream":deps.get(task_id,[]),"downstream":downstream,
+        "attempts":[_dag_attempt_brief(a,redact=redact) for a in attempts],
+        "handoffs":[_redact_handoff_row(h) for h in handoffs] if redact else handoffs,
+        "events":items,"logs":logs,"next":nxt,"next_cursor":nxt,"has_more":has_more,
+        "after":after,"last_sequence":all_events[-1]["sequence"] if all_events else 0,
+        "training_authorized":False,"autostart":False,
+    })
+
+
+def _06a_run_logs(service,project_id,run_id,*,after=0,limit=100,task_id=None,attempt=None):
+    if type(after) is not int or after<0 or type(limit) is not int or not 1<=limit<=500:
+        raise ValueError("invalid log cursor or limit")
+    service.store.project(project_id)
+    row=_project_run_row(service,project_id,run_id)
+    dr=service.store.dag_run(run_id,required=False)
+    if dr is None:
+        raise KeyError("not a durable DAG run")
+    evs=[]
+    for e in row["events"]:
+        d=e["detail"]
+        if task_id is not None and not (d.get("task_id")==task_id or d.get("stage_id")==task_id):
+            continue
+        if attempt is not None and d.get("attempt")!=attempt:
+            continue
+        if e["sequence"]>after:
+            evs.append(e)
+    page=evs[:limit]
+    nxt=page[-1]["sequence"] if page else after
+    items=_redact_dag_detail(page)
+    logs=[{"sequence":e["sequence"],"kind":e["kind"],
+           "task_id":e["detail"].get("task_id") or e["detail"].get("stage_id"),
+           "text":"%s %s"%(e["kind"],_dag_digest(e["detail"])[:12]),"detail":e["detail"]}
+          for e in items]
+    return {"run_id":run_id,"project_id":project_id,"items":items,"logs":logs,"events":items,
+            "next":nxt,"next_cursor":nxt,"has_more":len(evs)>limit,"after":after,
+            "last_sequence":row["events"][-1]["sequence"] if row["events"] else 0,
+            "offline":False,"redacted":True}
+
+
+def _06a_run_action(service,project_id,run_id,action,*,expected_generation=None,background=True,
+                    task_id=None,facts=None,decision=None):
+    service.store.project(project_id)
+    _project_run_row(service,project_id,run_id)
+    if service.store.dag_run(run_id,required=False) is None:
+        raise KeyError("not a durable DAG run")
+    if expected_generation is not None and (type(expected_generation) is not int or expected_generation<0):
+        raise ValueError("expected_generation must be a non-negative integer")
+    store=service.store
+    if action=="cancel":
+        res=store.cancel_dag_run(run_id,expected_generation=expected_generation)
+        _cancel_dag_07b_jobs(service,run_id)
+        out=_project_run_view(service,run_id)
+        out["action_result"]=res
+        return out
+    if action=="pause":
+        res=store.request_dag_pause(run_id,expected_generation=expected_generation)
+        out=_project_run_view(service,run_id)
+        out["action_result"]=res
+        return out
+    if action=="resume":
+        store.reconcile_dag_attempts(run_id)
+        row=store.resume_dag_run(run_id,expected_generation=expected_generation,facts=facts)
+        if background and row["state"]=="QUEUED":
+            service.start_run_supervisor()
+        return _project_run_view(service,run_id)
+    if action=="retry":
+        store.reconcile_dag_attempts(run_id)
+        row=store.retry_dag_run(run_id,task_id=task_id,expected_generation=expected_generation,
+                                facts=facts)
+        if background and row["state"]=="QUEUED":
+            service.start_run_supervisor()
+        return _project_run_view(service,run_id)
+    if action=="human_decision":
+        from .engine import build_external_task_receipt, verify_dag_task_receipt
+        if not isinstance(task_id,str) or not task_id:
+            raise ValueError("human_decision requires task_id")
+        if decision is None:
+            raise ValueError("human_decision requires decision payload")
+        payload=decision if isinstance(decision,dict) else {"decision":decision}
+        _dag_canonical(payload)
+        t=next((x for x in store.dag_tasks(run_id) if x["task_id"]==task_id),None)
+        if t is None: raise KeyError("task not found")
+        dr=store.dag_run(run_id)
+        by_id={x["task_id"]:x for x in store.dag_tasks(run_id)}
+        deps=(dr["graph"].get("dependencies") or {}).get(task_id,[])
+        input_digest=_dag_digest({"graph_digest":dr["graph_digest"],"task_id":task_id,
+                                  "upstream":[{"parent":p,"receipt_digest":by_id[p]["receipt_digest"]}
+                                              for p in deps if by_id.get(p,{}).get("receipt_digest")]})
+        rrow=store.run(run_id)
+        receipt=build_external_task_receipt(
+            run_id=run_id,plan_id=rrow["plan_id"],plan_digest=dr["plan_digest"],
+            graph_digest=dr["graph_digest"],task_id=task_id,input_digest=input_digest,
+            upstream_receipt_digests=[x["receipt_digest"] for x in up_valid(by_id,deps)],
+            outputs=payload,source="human_decision",actor="HUMAN",worker_generation=rrow["generation"])
+        run_dir=_run_dir_for(service,run_id)
+        res=store.commit_external_task_result(
+            run_id,task_id,receipt,source="human_decision",
+            verify_artifact=lambda r: verify_dag_task_receipt(run_dir,run_id,rrow["plan_id"],task_id,r),
+            run_dir=run_dir,actor="HUMAN")
+        if background and res["run_state"]=="QUEUED":
+            service.start_run_supervisor()
+        out=_project_run_view(service,run_id)
+        out["action_result"]=res
+        out["replayed"]=bool(res["duplicate"])
+        return out
+    raise ValueError("unsupported run action: "+str(action))
+
+
+def up_valid(by_id,deps):
+    return [{"receipt_digest":by_id[p]["receipt_digest"]} for p in deps
+            if p in by_id and by_id[p].get("receipt_digest")]
+
+
+def _cancel_dag_07b_jobs(service,run_id):
+    lm=service.store.leases
+    with service.store._db() as db:
+        rows=db.execute("SELECT job_id,state FROM job_queue WHERE run_id=? AND state IN "
+                        "('QUEUED','RUNNING','PAUSED','INTERRUPTED')",(run_id,)).fetchall()
+    for r in rows:
+        try:
+            lm.request_cancel(r["job_id"])
+        except Exception:
+            pass
+
+
+def _06a_get_task_handoff(service,project_id,run_id,task_id):
+    service.store.project(project_id)
+    _project_run_row(service,project_id,run_id)
+    if service.store.dag_run(run_id,required=False) is None:
+        raise KeyError("not a durable DAG run")
+    t=next((x for x in service.store.dag_tasks(run_id) if x["task_id"]==task_id),None)
+    if t is None:
+        raise KeyError("task not found in run")
+    if not t.get("handoff_id"):
+        raise PlanCompilerGateError(404,"该任务没有外部交接 handoff",["HANDOFF_NOT_FOUND"])
+    h=service.store.dag_handoff(t["handoff_id"])
+    if h is None or h["project_id"]!=project_id:
+        raise KeyError("handoff not found")
+    return t,h
+
+
+def _06a_check_handoff_payload(payload):
+    if payload is None: return {}
+    if not isinstance(payload,dict):
+        raise ValueError("handoff payload must be a JSON object")
+    _dag_canonical(payload)
+    raw=_dag_canonical(payload)
+    if len(raw)>1024*1024:
+        raise ValueError("handoff payload too large")
+    for bad in ("training_authorized","autostart","runnable"):
+        if payload.get(bad) is True:
+            raise ValueError("handoff payload cannot assert authority flag: "+bad)
+    return payload
+
+
+def _handoff_preview_digest(handoff_id,manifest_digest,mapping_revision,payload_digest):
+    return _dag_digest({"scope":"r6-06a-handoff-preview","handoff_id":handoff_id,
+                        "manifest_digest":manifest_digest,"mapping_revision":mapping_revision,
+                        "payload_digest":payload_digest})
+
+
+def _06a_handoff_preview(service,project_id,run_id,task_id,*,manifest_digest,mapping_revision=None,
+                         payload=None):
+    from ..contracts.identity import sha256 as _sha
+    t,h=_06a_get_task_handoff(service,project_id,run_id,task_id)
+    if not isinstance(manifest_digest,str):
+        raise PlanCompilerGateError(400,"manifest_digest 必须为 64 位十六进制",["INVALID_MANIFEST_DIGEST"])
+    try:
+        _sha(manifest_digest)
+    except Exception:
+        raise PlanCompilerGateError(400,"manifest_digest 必须为 64 位十六进制",["INVALID_MANIFEST_DIGEST"])
+    if mapping_revision is not None and not isinstance(mapping_revision,(str,int)):
+        raise ValueError("mapping_revision must be string or int")
+    payload_clean=_06a_check_handoff_payload(payload)
+    mr=None if mapping_revision is None else str(mapping_revision)
+    pd=_dag_digest(payload_clean)
+    prev_id=_handoff_preview_digest(h["handoff_id"],manifest_digest,mr,pd)
+    preview_body={"handoff_id":h["handoff_id"],"run_id":run_id,"task_id":task_id,
+                  "manifest_digest":manifest_digest,"mapping_revision":mapping_revision,
+                  "payload_digest":pd,"payload":payload_clean}
+    replayed=False
+    if h["state"]=="ACCEPTED":
+        if h["preview_digest"]!=prev_id:
+            raise PlanCompilerGateError(409,"handoff 已接收，异内容预览被拒绝（不同内容须显式修订/重试）",
+                                        ["HANDOFF_ALREADY_ACCEPTED"])
+        replayed=True
+    elif h["state"]!="PENDING":
+        raise PlanCompilerGateError(409,"handoff 当前不可预览（状态 "+h["state"]+"）",
+                                    ["HANDOFF_STATE_CONFLICT"])
+    else:
+        if h["preview_digest"]==prev_id:
+            replayed=True
+        else:
+            service.store.preview_dag_handoff(h["handoff_id"],manifest_digest=manifest_digest,
+                mapping_revision=mapping_revision,preview_digest=prev_id,preview_payload=preview_body)
+    cur=service.store.dag_handoff(h["handoff_id"])
+    t2=next(x for x in service.store.dag_tasks(run_id) if x["task_id"]==task_id)
+    return {"project_id":project_id,"run_id":run_id,"task_id":task_id,"handoff_id":h["handoff_id"],
+            "state":cur["state"],"task_status":t2["status"],"manifest_digest":manifest_digest,
+            "mapping_revision":mapping_revision,"mapping_revision_id":mr,"preview_digest":prev_id,
+            "preview":cur["preview"] or preview_body,"replayed":replayed,
+            "training_authorized":False,"autostart":False}
+
+
+def _06a_handoff_accept(service,project_id,run_id,task_id,*,preview_digest=None,manifest_digest=None,
+                        mapping_revision=None,payload=None,background=True):
+    from .engine import build_external_task_receipt, verify_dag_task_receipt
+    from .state import StateConflict
+    t,h=_06a_get_task_handoff(service,project_id,run_id,task_id)
+    pv=h.get("preview") if isinstance(h.get("preview"),dict) else None
+    if h["preview_digest"] is None or pv is None or "payload" not in pv or \
+            "payload_digest" not in pv or "manifest_digest" not in pv:
+        raise PlanCompilerGateError(409,"必须先调用 handoff 预览再接收回传",["HANDOFF_PREVIEW_REQUIRED"])
+
+    if h["state"]=="ACCEPTED":
+        # Strict duplicate check: caller must present an explicit identity anchor
+        # (preview_digest OR manifest_digest+payload), never a bare empty body/payload=None.
+        # All provided fields (including mapping_revision and explicit empty payload={})
+        # and the recomputed preview digest must match the stored preview.
+        if preview_digest is None and (manifest_digest is None or payload is None):
+            raise PlanCompilerGateError(409,
+                "重复回传必须携带 preview_digest 或完整 manifest_digest+payload 以校验幂等身份",
+                ["HANDOFF_RETURN_IDENTITY_REQUIRED","HANDOFF_RETURN_CONFLICT"])
+        eff_manifest=manifest_digest if manifest_digest is not None else h["manifest_digest"]
+        eff_mr=mapping_revision if mapping_revision is not None else pv["mapping_revision"]
+        eff_payload=payload if payload is not None else pv["payload"]
+        payload_clean=_06a_check_handoff_payload(eff_payload)
+        mr_norm=None if eff_mr is None else str(eff_mr)
+        computed_prev=_handoff_preview_digest(h["handoff_id"],eff_manifest,mr_norm,
+                                              _dag_digest(payload_clean))
+        mr_col_match=(h["mapping_revision"]==mr_norm)
+        pv_field_match=(eff_manifest==h["manifest_digest"] and
+                        _dag_digest(payload_clean)==pv["payload_digest"] and
+                        _dag_digest(payload_clean)==h.get("return_digest"))
+        if (computed_prev!=h["preview_digest"] or not mr_col_match or not pv_field_match or
+                (preview_digest is not None and
+                 (preview_digest!=computed_prev or preview_digest!=h["preview_digest"]))):
+            raise PlanCompilerGateError(409,
+                "重复回传与已接收预览的 payload/manifest/mapping_revision 不一致",
+                ["HANDOFF_RETURN_CONFLICT","HANDOFF_PREVIEW_MISMATCH"])
+        view=_dag_run_view(service,run_id)
+        view["action_result"]={"committed":False,"duplicate":True,"run_state":view["state"]}
+        view["handoff_id"]=h["handoff_id"]
+        view["handoff_state"]="ACCEPTED"
+        view["duplicate"]=True
+        view["committed"]=False
+        view["replayed"]=True
+        return view
+
+    if h["state"]!="PENDING":
+        raise PlanCompilerGateError(409,"handoff 当前不可接收（状态 "+h["state"]+"）",
+                                    ["HANDOFF_STATE_CONFLICT"])
+
+    # First accept: mapping_revision and omitted fields are backfilled from the stored
+    # preview (never dropped to None when preview_digest is supplied). The computed
+    # preview digest from the effective accept inputs MUST equal BOTH the caller's
+    # preview_digest (when given) AND the stored h["preview_digest"].
+    eff_manifest=manifest_digest if manifest_digest is not None else pv["manifest_digest"]
+    eff_mr=mapping_revision if mapping_revision is not None else pv["mapping_revision"]
+    eff_payload=payload if payload is not None else pv["payload"]
+    payload_clean=_06a_check_handoff_payload(eff_payload)
+    mr_norm=None if eff_mr is None else str(eff_mr)
+    payload_digest=_dag_digest(payload_clean)
+    computed_prev=_handoff_preview_digest(h["handoff_id"],eff_manifest,mr_norm,payload_digest)
+    resolved_preview=preview_digest if preview_digest is not None else computed_prev
+    strict_ok=(computed_prev==h["preview_digest"] and
+               resolved_preview==computed_prev and
+               resolved_preview==h["preview_digest"] and
+               eff_manifest==h["manifest_digest"]==pv["manifest_digest"] and
+               mr_norm==h["mapping_revision"] and
+               payload_digest==pv["payload_digest"])
+    if not strict_ok:
+        raise PlanCompilerGateError(409,
+            "回传 payload/mapping_revision/manifest 与已预览摘要不一致（禁止携带旧 preview_digest 提交未预览内容）",
+            ["HANDOFF_PREVIEW_MISMATCH","HANDOFF_RETURN_CONFLICT"])
+    # Explicitly verify caller-supplied mapping_revision equals the preview column value
+    # even when normalization produced a same string via a different raw type path.
+    if mapping_revision is not None and mr_norm!=h["mapping_revision"]:
+        raise PlanCompilerGateError(409,"mapping_revision 与预览不一致",["HANDOFF_PREVIEW_MISMATCH"])
+
+    dr=service.store.dag_run(run_id)
+    rrow=service.store.run(run_id)
+    by_id={x["task_id"]:x for x in service.store.dag_tasks(run_id)}
+    deps=(dr["graph"].get("dependencies") or {}).get(task_id,[])
+    up=[{"parent":p,"receipt_digest":by_id[p]["receipt_digest"]} for p in deps
+        if p in by_id and by_id[p].get("receipt_digest")]
+    input_digest=_dag_digest({"graph_digest":dr["graph_digest"],"task_id":task_id,"upstream":up})
+    receipt=build_external_task_receipt(
+        run_id=run_id,plan_id=rrow["plan_id"],plan_digest=dr["plan_digest"],
+        graph_digest=dr["graph_digest"],task_id=task_id,input_digest=input_digest,
+        upstream_receipt_digests=[x["receipt_digest"] for x in up],outputs=payload_clean,
+        source="external_return",handoff_id=h["handoff_id"],manifest_digest=h["manifest_digest"],
+        actor="EXTERNAL",worker_generation=rrow["generation"])
+    run_dir=_run_dir_for(service,run_id)
+    try:
+        res=service.store.commit_external_task_result(
+            run_id,task_id,receipt,source="external_return",
+            verify_artifact=lambda r: verify_dag_task_receipt(run_dir,run_id,rrow["plan_id"],task_id,r),
+            handoff_id=h["handoff_id"],preview_digest=resolved_preview,
+            manifest_digest=eff_manifest,mapping_revision=mr_norm,
+            run_dir=run_dir,actor="EXTERNAL")
+    except StateConflict as exc:
+        raise PlanCompilerGateError(409,str(exc) or "handoff return conflict",
+                                    ["HANDOFF_RETURN_CONFLICT","HANDOFF_PREVIEW_MISMATCH"]) from exc
+    if background and res["run_state"]=="QUEUED":
+        service.start_run_supervisor()
+    view=_dag_run_view(service,run_id)
+    view["action_result"]=res
+    view["handoff_id"]=h["handoff_id"]
+    view["handoff_state"]=service.store.dag_handoff(h["handoff_id"])["state"]
+    view["duplicate"]=bool(res["duplicate"])
+    view["committed"]=bool(res["committed"])
+    view["replayed"]=bool(res["duplicate"])
+    return view
 
 
 PREFLIGHT_VERSION="r45-plan-preflight-v1"
@@ -3360,6 +6790,8 @@ def _project_run_status(service, project_id, run_id):
 
 def _project_run_view(service, run_id, *, replayed=None):
     view = _run_view(service, run_id, replayed=replayed)
+    if view.get("kind") == _DAG_WORKER_KIND or service.store.dag_run(run_id, required=False) is not None:
+        return _dag_run_view(service, run_id, base=view, replayed=replayed)
     _t05b_enrich_status_view(service, view)
     return view
 
@@ -3373,6 +6805,9 @@ def _list_project_runs(service, project_id):
             (project_id,)).fetchall()
     out = []
     for r in rows:
+        if service.store.dag_run(r["id"], required=False) is not None:
+            out.append(_dag_run_summary_view(service, r["id"]))
+            continue
         view = _run_view(service, r["id"])
         # Metadata-only listing: never claim byte-verified artifacts or quality from list polling.
         archives = _t05b_list_archives(service, view["project_id"], view["run_id"])
@@ -3393,6 +6828,10 @@ def _list_project_runs(service, project_id):
 def _cancel_project_run(service, project_id, run_id):
     service.store.project(project_id)
     _project_run_row(service, project_id, run_id)
+    if service.store.dag_run(run_id, required=False) is not None:
+        service.store.cancel_dag_run(run_id)
+        _cancel_dag_07b_jobs(service, run_id)
+        return _project_run_view(service, run_id)
     service.store.request_cancel(run_id)
     return _project_run_view(service, run_id)
 
@@ -3513,6 +6952,20 @@ def _resume_or_retry_project_run(service, project_id, run_id, action, *, expecte
     expected_plan = _resolve_expected_plan(expected_plan_id, expected_plan_digest)
     require(type(background) is bool, "background must be a boolean")
     row = _project_run_row(service, project_id, run_id)
+    dag_meta = service.store.dag_run(run_id, required=False)
+    if dag_meta is not None:
+        if expected_plan not in (dag_meta["plan_digest"], row["plan_id"]):
+            raise ValueError("expected plan digest mismatch")
+        service.store.reconcile_dag_attempts(run_id)
+        if action == "resume":
+            nxt = service.store.resume_dag_run(run_id)
+        elif action == "retry":
+            nxt = service.store.retry_dag_run(run_id)
+        else:
+            raise ValueError("unknown recovery action")
+        if background and nxt["state"] == "QUEUED":
+            service.start_run_supervisor()
+        return _project_run_view(service, run_id)
     run_dir = _run_dir_for(service, run_id)
     sub_path = run_dir / "submission.json"
     require(sub_path.is_file(), "run was not submitted through candidate run service")
@@ -4267,6 +7720,7 @@ class RunSupervisor:
     def _supervise_claimed(self, row, *, lease_ttl, timeout=None):
         run_id, owner, generation, plan_id = row["id"], row["owner"], int(row["generation"]), row["plan_id"]
         run_dir = _run_dir_for(self.service, run_id)
+        is_dag = self.store.dag_run(run_id, required=False) is not None
         lease_ttl = int(lease_ttl)
         try:
             sub = _read_canonical_json(run_dir / "submission.json", max_bytes=4 * 1024 * 1024, inside=run_dir)
@@ -4298,10 +7752,22 @@ class RunSupervisor:
                             break
                         st = self._light_state(run_id)
                         cancel_flag = bool(st[1]) if st is not None else False
-                        stale = (st is None or st[0] != "RUNNING" or st[2] != owner or
-                                 st[3] != generation or lease.lost is not None)
+                        settled_by_worker = bool(
+                            is_dag and st is not None and
+                            st[0] in ("COMPLETE", "FAILED", "CANCELLED", "PAUSED", "WAITING_EXTERNAL"))
+                        if settled_by_worker:
+                            # 06A worker already committed terminal/parked state and released
+                            # runs lease itself; do not misclassify its exit as stale preemption.
+                            stale = False
+                        else:
+                            stale = (st is None or st[0] != "RUNNING" or st[2] != owner or
+                                     st[3] != generation or lease.lost is not None)
                         timed_out = deadline is not None and time.monotonic() > deadline
-                        should_stop = cancel_flag or stale or timed_out or self._stop.is_set()
+                        pause_flag = self.store.dag_pause_requested(run_id) if is_dag else False
+                        if settled_by_worker:
+                            should_stop = timed_out or self._stop.is_set()
+                        else:
+                            should_stop = cancel_flag or stale or timed_out or self._stop.is_set() or pause_flag
                         if should_stop and term_at is None:
                             term_at = time.monotonic()
                             if stale:
@@ -4343,18 +7809,28 @@ class RunSupervisor:
                 except Exception:
                     nt_candidate = None
         verifier = _make_terminal_verifier(self.store, run_dir, plan_id, run_id, owner, generation, stage_order)
+        if is_dag:
+            try:
+                self.store.prepare_dag_worker_exit(run_id, owner, generation, cancelled=cancel_now)
+            except Exception:
+                pass
         try:
             exited = self.store.record_worker_exit(
                 run_id, owner, generation, exit_code, native_terminal=nt_candidate,
                 verify_artifact=verifier, expected_plan_id=plan_id)
         except StateConflict:
             exited = self.store.run(run_id)
-            if exited["state"] not in ("COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED"):
+            allowed = ("COMPLETE", "FAILED", "CANCELLED", "INTERRUPTED")
+            if is_dag:
+                allowed = allowed + ("WAITING_EXTERNAL", "PAUSED", "QUEUED")
+            if exited["state"] not in allowed:
                 raise
 
         if exited["state"] == "INTERRUPTED":
             if self._read_cancel(run_id):
                 detail = "cancel acknowledged after worker exit"
+                if is_dag:
+                    self.store.cancel_remaining_dag_tasks_for_exit(run_id)
                 _transition_released_run(
                     self.store, run_id, "INTERRUPTED", "CANCELLED", detail,
                     {"detail": detail, "exit_code": exit_code, "worker_exit_recorded": True},
@@ -4377,10 +7853,18 @@ class RunSupervisor:
                         for e in full_now["events"])
                     if has_failed_event:
                         detail = "stage failed (%s) and worker exited with code %s" % (ff["error_type"], exit_code)
+                        if is_dag:
+                            self.store.mark_remaining_tasks_blocked_for_failed_exit(run_id)
                         _transition_released_run(
                             self.store, run_id, "INTERRUPTED", "FAILED", detail,
                             {"detail": detail, "exit_code": exit_code, "stage_id": ff.get("stage_id"),
                              "worker_exit_recorded": True})
+
+        if is_dag:
+            try:
+                self.store.reconcile_dag_after_exit(run_id, generation=generation)
+            except Exception:
+                pass
 
         try:
             (run_dir / "worker-process.json").unlink()
@@ -4449,6 +7933,98 @@ def _shared_run_supervisor(service):
         return sup
 
 
+def _set_dag_test_faults(service, run_id, faults):
+    from ..contracts import canonical as _canonical
+    require(type(faults) is dict and set(faults) <= _DAG_FAULT_KEYS, "unsupported DAG fault keys")
+    require(service.store.dag_run(run_id, required=False) is not None,
+            "fault injection can only target plan_dag runs")
+    clean = _jsonable(faults)
+    _canonical(clean)
+    for k in ("kill_task", "kill_after_task", "kill_before_commit", "half_write_task"):
+        if k in clean and clean[k] is not None:
+            require(isinstance(clean[k], str) and bool(clean[k]), "fault task id must be string")
+    for k in ("exit_zero_without_terminal",):
+        if k in clean:
+            require(type(clean[k]) is bool, k + " must be boolean")
+    _atomic_write_json(_run_dir_for(service, run_id) / "dag-faults.json", clean)
+    return clean
+
+
+def _load_dag_faults(run_dir):
+    p = Path(run_dir) / "dag-faults.json"
+    if not p.is_file() or p.is_symlink():
+        return {}
+    try:
+        obj = _read_canonical_json(p, max_bytes=65536, inside=run_dir)
+        if isinstance(obj, dict) and set(obj) <= _DAG_FAULT_KEYS:
+            return obj
+    except Exception:
+        pass
+    return {}
+
+
+def _run_plan_dag_worker(service, store, run_dir, plan, sub, run_id, owner, generation,
+                         lease_ttl, lease, active):
+    """Child-process runtime for kind='plan_dag' using engine.run_dag_graph + 07B CPU leases."""
+    from .engine import default_cpu_engineering_handlers, run_dag_graph
+    dr = store.dag_run(run_id)
+    require(dr is not None and dr["plan_digest"] == sub.get("plan_digest"),
+            "dag run metadata mismatch")
+    graph = dr["graph"]
+    facts = dr.get("facts") or {}
+    binding = sub.get("binding") or {}
+    handler_bindings = binding.get("handler_bindings") or {}
+
+    def check():
+        if lease.lost is not None:
+            raise StateConflict("run lease heartbeat lost")
+
+    def fault_hook(hook_stage, info):
+        faults = _load_dag_faults(run_dir)
+        if not faults:
+            return
+        tid = info.get("task_id")
+        if hook_stage == "in_handler":
+            if faults.get("half_write_task") == tid:
+                stg = Path(run_dir) / "staging"
+                stg.mkdir(parents=True, exist_ok=True)
+                (stg / ("partial-%s-%s.json" % (tid, uuid.uuid4().hex[:8]))).write_bytes(
+                    b'{"partial_artifact":')
+            if faults.get("kill_task") == tid:
+                stg = Path(run_dir) / "staging"
+                stg.mkdir(parents=True, exist_ok=True)
+                (stg / ("killed-%s-%d.json" % (tid, info.get("attempt") or 0))).write_bytes(
+                    b'{"uncommitted_attempt":')
+                _crash_process(137)
+        elif hook_stage == "before_commit" and faults.get("kill_before_commit") == tid:
+            _crash_process(137)
+        elif hook_stage == "after_commit" and faults.get("kill_after_task") == tid:
+            _crash_process(137)
+
+    handlers=dict(default_cpu_engineering_handlers())
+    if binding.get("execution_mode")=="native_hf" or dr.get("execution_mode")=="native_hf":
+        # Re-validate allowlist in child worker and rebuild only server-registered
+        # native handler callables from server-owned JSON static options. Callables
+        # (probe / launch_fn) are never deserialized; absent server probe fails closed.
+        clean_hb=_06a_validate_handler_bindings(handler_bindings,execution_mode="native_hf")
+        # Registered native handlers are available by capability default; explicit
+        # bindings only override per node (the dispatch coverage gate already verified
+        # that every required node resolves to one of them).
+        native_handlers=_build_native_dag_handlers_for_service(
+            service,native_bindings=binding.get("native_bindings") or {},
+            launch_fn=getattr(service,"native_launch_fn",None),only_names=None,
+            store=store)
+        handlers.update(native_handlers)
+
+    out = run_dag_graph(
+        graph, store=store, run_id=run_id, owner=owner, generation=generation,
+        run_dir=run_dir, handlers=handlers,
+        handler_bindings=handler_bindings, facts=facts, expected_plan_id=plan.identity,
+        lease_ttl=int(lease_ttl), check=check, fault_hook=fault_hook, active=active)
+    # run_dag_graph already committed terminal/park state + cursor + events in SQLite.
+    return 0
+
+
 # ----- Child worker entrypoint (invoked only via Popen argv list; no shell) -----
 
 def _worker_main(argv):
@@ -4505,6 +8081,9 @@ def _worker_main(argv):
         if plan.identity != plan_id:
             return 66
         service = ApplicationService(root, approved_roots=spec["approved_roots"])
+        # Server-owned native configuration (probes / credential providers / reviewers)
+        # is rebuilt in this worker process; nothing of it comes from spec or submission files.
+        _apply_native_service_configurators(service, worker_bootstrap=True)
     except Exception:
         return 66
 
@@ -4529,6 +8108,9 @@ def _worker_main(argv):
                     raise _WorkerCancelled("cancel requested")
 
             kind = sub["kind"]
+            if kind == "plan_dag":
+                return _run_plan_dag_worker(service, store, run_dir, plan, sub, run_id, owner,
+                                            generation, lease_ttl, lease, active)
             if kind == "test_worker":
                 _run_test_graph(service, store, run_dir, plan, sub, run_id, owner, generation, check, active)
             elif kind == "fixture":
@@ -4550,6 +8132,16 @@ def _worker_main(argv):
     except KeyboardInterrupt:
         return 130
     except Exception as exc:
+        if sub.get("kind")=="plan_dag":
+            # Concurrent external completion/handoff requeue/cancel or newer owner claim
+            # must never turn a losing worker into exit(1) with a false worker-failure file.
+            try:
+                cur=store.run(run_id)
+            except Exception:
+                cur=None
+            if cur is not None and not (cur["state"]=="RUNNING" and cur["owner"]==owner and
+                                        cur["generation"]==generation):
+                return 0
         try:
             with store._db() as db:
                 r = db.execute("SELECT cancel_requested FROM runs WHERE id=?", (run_id,)).fetchone()

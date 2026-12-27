@@ -8,7 +8,7 @@ const text=(v:unknown)=>v==null?"—":typeof v==="string"?v:JSON.stringify(v);
 const familyLabels:Record<string,string>={distillation:"蒸馏",fine_tuning:"微调",pruning:"剪枝",quantization:"量化"};
 const Json=({value}:{value:unknown})=><pre className="result-json">{JSON.stringify(value,null,2)}</pre>;
 export function ExperienceTable({records}:{records:RecordValue[]}){
- return <Table size="small" rowKey="experience_id" dataSource={records} pagination={{pageSize:5}} columns={[
+ return <Table size="small" rowKey="experience_id" dataSource={records} pagination={{pageSize:5}} scroll={{x:640}} columns={[
   {title:"方法",render:(_,r)=>text(r.methods)},{title:"结果",render:(_,r)=><Tag>{text(r.outcome)}</Tag>},
   {title:"条件 / 经验",render:(_,r)=><><div>{text(r.condition)}</div><Typography.Text type="secondary">{text(r.lesson)}</Typography.Text></>},
   {title:"证据",render:(_,r)=><details><summary>来源</summary><Json value={{commit:r.source_commit,path:r.source_path,witness:r.witness_id,artifacts:r.artifact_digests}}/></details>}
@@ -809,7 +809,7 @@ export function StudioConfigView({state,actions,disabled=false}:{state:StudioCon
       </Space>}
     <Typography.Title level={5} style={{marginTop:16}}>只读专家参数与来源</Typography.Title>
     {!expertRows.length?<Typography.Text type="secondary">解析模板后展示 alpha、dropout、目标模块、序列上限等只读专家参数及其默认值/范围来源。</Typography.Text>:
-      <Table size="small" rowKey="field" pagination={{pageSize:10}} dataSource={expertRows} columns={[
+      <Table size="small" rowKey="field" pagination={{pageSize:10}} dataSource={expertRows} scroll={{x:960}} columns={[
         {title:"专家参数",dataIndex:"field"},{title:"当前解析值（只读）",render:(_,r)=>text(r.value)},
         {title:"范围",dataIndex:"range"},{title:"来源（默认值 / 范围 / 模式）",dataIndex:"source"},
         {title:"只读原因",dataIndex:"reason"}]}/>}

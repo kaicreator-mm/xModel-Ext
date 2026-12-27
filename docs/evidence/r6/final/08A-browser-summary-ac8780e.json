@@ -1,0 +1,351 @@
+{
+  "task": "R6 08A 独立评测和选优",
+  "chromium_version": "151.0.7922.34",
+  "real_comet": "NOT_RUN",
+  "real_gpu": "NOT_RUN",
+  "route_mocks": 0,
+  "code_identity": {
+    "git_head": "ac8780e8d9b452546c07e30aa939d831bbaf4e8e",
+    "git_tree": "c482b8641c5e383ebcda4ad6111c1c52272ca0e5",
+    "git_dirty_tracked_files": [],
+    "script_sha256": "b759e36655bca891f7a6c62acb7f05b5aa1af2bd78b0fd93ab1d8ba7dd252cbe",
+    "dist_index_sha256": "0685a6441fdc1259388c1e26569b88b1506b4f5ae2e5073c279687e8b6d8271f",
+    "source_sha256": {
+      "apps/web/src/App.tsx": "6bf43bc43f1e010ef429b0d8387b4f96a4e3ab691928f681a7943416e49ab952",
+      "apps/web/src/route.ts": "4d3f6fc6dca018ab6d69f26d4dce2793b5665ada4a195ff93d087b95940c628a",
+      "apps/web/src/api.ts": "7b5fefd64b5f6018fee680ad456f791f87cc44a0cb203e1bdf3789a8af748bf5",
+      "apps/web/src/EvaluationStudioPanel.tsx": "bacd74eb5d37f93887223e8c3daa3bb512f6fb0efae99c65c4a89086264e2b55",
+      "apps/web/src/style.css": "0eca996fca3c86620c494c262df9657570e2106fdc666b7ee06bcdbc33b7437e",
+      "src/xmodel_ext/evaluation/independent.py": "aaad9706525cc8bb0933a88865e6af434ed6cd449392d0ef15ce3e6a27727069",
+      "src/xmodel_ext/evaluation/protocol.py": "9b5551f3abadfcdff29d23cff3308b479c67f887f504ba223addf690163b118b",
+      "src/xmodel_ext/evaluation/lab.py": "eff181c952ca01d06e37178c8984ff5c49bc1c7b52424f0f785a5b7ba339158c"
+    }
+  },
+  "passed": true,
+  "widths": {
+    "1280": {
+      "checks_passed": 23,
+      "checks": [
+        {
+          "name": "cold-open-panel-and-boundaries-visible",
+          "status": "PASS",
+          "detail": {
+            "tags": "真实 GPU: NOT_RUN\n真实 COMET: NOT_RUN\n模型下载: NOT_RUN\n付费 API: NOT_RUN\nholdout/Test 不访问\nFIT 不作评测分母"
+          }
+        },
+        {
+          "name": "single-direction-metric-recommend-and-domain-slices",
+          "status": "PASS",
+          "detail": {
+            "slice_rows": 3
+          }
+        },
+        {
+          "name": "bidirectional-opposite-retains-baseline-with-domain-breakdown",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "missing-comet-null-never-zero-policy-gated",
+          "status": "PASS",
+          "detail": {
+            "null_comet_cells_in_candidate": 6
+          }
+        },
+        {
+          "name": "pending-semantics-never-adopted-despite-chrfpp-gain",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "semantic-degraded-never-adopted-despite-chrfpp-gain",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "no-gain-retains-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "truncation-hard-constraint-blocks-promotion",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "protocol-mismatch-incomparable-null-deltas",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "single-model-only-scorecard-hold-no-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "batch-1-4-8-parity-eos-comet-facts-verified",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "batch-anomaly-falls-back-to-1-only-for-anomalous-model",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "after-scenario-matrix:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 1280,
+            "innerWidth": 1280,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 11
+          }
+        },
+        {
+          "name": "deep-link-refresh-loads-persisted-scorecards-decision-with-zero-rerun",
+          "status": "PASS",
+          "detail": {
+            "evaluation_id": "ie-1ea22dad846e400d8a089e86"
+          }
+        },
+        {
+          "name": "recent-run-receipt-open-is-read-only",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "saved-04c-protocol-selected-by-digest-over-http",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "model-library-real-items-fixture-profile-comparison",
+          "status": "PASS",
+          "detail": {
+            "selected_options": [
+              "m-cand · rev 1 · 653a400954…",
+              "m-base · rev 1 · f8b1fb4c4f…"
+            ]
+          }
+        },
+        {
+          "name": "unexecuted-model-library-refs-honest-not-run-no-fabricated-metrics",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "after-library-flow:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 1280,
+            "innerWidth": 1280,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 8
+          }
+        },
+        {
+          "name": "plan-node-real-persisted-predictions-shared-service-unreviewed-hold-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "client-duplicate-node-task-input-rejected-before-network",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "final-layout:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 1280,
+            "innerWidth": 1280,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 3
+          }
+        },
+        {
+          "name": "zero-pageerror-zero-unexpected-console-error-zero-request-failure",
+          "status": "PASS",
+          "detail": null
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "request_failures": []
+    },
+    "390": {
+      "checks_passed": 23,
+      "checks": [
+        {
+          "name": "cold-open-panel-and-boundaries-visible",
+          "status": "PASS",
+          "detail": {
+            "tags": "真实 GPU: NOT_RUN\n真实 COMET: NOT_RUN\n模型下载: NOT_RUN\n付费 API: NOT_RUN\nholdout/Test 不访问\nFIT 不作评测分母"
+          }
+        },
+        {
+          "name": "single-direction-metric-recommend-and-domain-slices",
+          "status": "PASS",
+          "detail": {
+            "slice_rows": 3
+          }
+        },
+        {
+          "name": "bidirectional-opposite-retains-baseline-with-domain-breakdown",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "missing-comet-null-never-zero-policy-gated",
+          "status": "PASS",
+          "detail": {
+            "null_comet_cells_in_candidate": 6
+          }
+        },
+        {
+          "name": "pending-semantics-never-adopted-despite-chrfpp-gain",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "semantic-degraded-never-adopted-despite-chrfpp-gain",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "no-gain-retains-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "truncation-hard-constraint-blocks-promotion",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "protocol-mismatch-incomparable-null-deltas",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "single-model-only-scorecard-hold-no-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "batch-1-4-8-parity-eos-comet-facts-verified",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "batch-anomaly-falls-back-to-1-only-for-anomalous-model",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "after-scenario-matrix:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 11
+          }
+        },
+        {
+          "name": "deep-link-refresh-loads-persisted-scorecards-decision-with-zero-rerun",
+          "status": "PASS",
+          "detail": {
+            "evaluation_id": "ie-2040cd517ccc4d95864e7ec3"
+          }
+        },
+        {
+          "name": "recent-run-receipt-open-is-read-only",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "saved-04c-protocol-selected-by-digest-over-http",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "model-library-real-items-fixture-profile-comparison",
+          "status": "PASS",
+          "detail": {
+            "selected_options": [
+              "m-cand · rev 1 · 653a400954…",
+              "m-base · rev 1 · f8b1fb4c4f…"
+            ]
+          }
+        },
+        {
+          "name": "unexecuted-model-library-refs-honest-not-run-no-fabricated-metrics",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "after-library-flow:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 8
+          }
+        },
+        {
+          "name": "plan-node-real-persisted-predictions-shared-service-unreviewed-hold-baseline",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "client-duplicate-node-task-input-rejected-before-network",
+          "status": "PASS",
+          "detail": null
+        },
+        {
+          "name": "final-layout:layout-no-horizontal-overflow",
+          "status": "PASS",
+          "detail": {
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "wideCount": 0,
+            "wide": [],
+            "cardCount": 3
+          }
+        },
+        {
+          "name": "zero-pageerror-zero-unexpected-console-error-zero-request-failure",
+          "status": "PASS",
+          "detail": null
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "request_failures": []
+    }
+  },
+  "http_boundary_checks": [
+    {
+      "case": "FIT dataset role rejected HTTP 400",
+      "status": 400,
+      "code": "INVALID_EVAL_ROLE"
+    },
+    {
+      "case": "holdout file path rejected HTTP 400 before FS open",
+      "status": 400
+    },
+    {
+      "case": "cross-project run lookup HTTP 404",
+      "status": 404
+    }
+  ],
+  "full_report_temp_path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\08a-evidence\\08a-browser-report.json"
+}

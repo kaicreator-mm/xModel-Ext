@@ -53,3 +53,42 @@ def evaluate_fixture_candidates(service,project_id,max_new_tokens=4):
     report["assessment_digest"]=digest(report)
     service.store.save_selection_assessment(project_id,report)
     return report
+
+
+# ---------------------------------------------------------------------------
+# R6 08B candidate registration, merge and quantization entry points.
+#
+# Kept separate from evaluate_fixture_candidates above: these functions never
+# auto-adopt or replace a base model and never read protected/holdout data.
+# ---------------------------------------------------------------------------
+
+def get_candidate_service(registry, output_root, *, authorize_project=None,
+                          allow_unscoped_projects=False, allow_adapter_path=True, threshold_policy=None):
+    """Construct a CandidateModelService (fail-closed on authorize_project unless explicit offline opt-in)."""
+    from ..models.registry.candidates import CandidateModelService
+    return CandidateModelService(
+        registry, output_root, authorize_project=authorize_project,
+        allow_unscoped_projects=allow_unscoped_projects, allow_adapter_path=allow_adapter_path,
+        threshold_policy=threshold_policy)
+
+
+def run_candidate_transform(candidate, transform, *, registry, output_root, project_id=None,
+                            expected_revision=None, request_key=None, authorize_project=None,
+                            allow_unscoped_projects=False, allow_adapter_path=True, threshold_policy=None):
+    """candidate+transform -> ModelRevision+Lineage (via CandidateTransformResult).
+
+    The returned CandidateTransformResult exposes ``.revision`` (primary
+    ModelRevision), ``.lineage`` (08B Lineage dict embedding 02B ModelLineage),
+    ``.revisions`` (ordered bundle revisions) and ``.receipt`` (sealed receipt),
+    and also unpacks directly as ``revision, lineage = result``.
+    Requires explicit ``authorize_project`` unless ``allow_unscoped_projects=True``
+    is explicitly set for isolated offline tooling. Trial, manual adoption and
+    export remain separate service calls.
+    """
+    from ..models.registry.candidates import CandidateModelService
+    svc = CandidateModelService(
+        registry, output_root, authorize_project=authorize_project,
+        allow_unscoped_projects=allow_unscoped_projects, allow_adapter_path=allow_adapter_path,
+        threshold_policy=threshold_policy)
+    return svc.execute(candidate, transform, project_id=project_id,
+                       expected_revision=expected_revision, request_key=request_key)

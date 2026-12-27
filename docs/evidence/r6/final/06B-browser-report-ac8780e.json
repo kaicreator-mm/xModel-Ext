@@ -1,0 +1,565 @@
+{
+  "schema": "xmodel.r6.06b-browser.v1",
+  "state": "PASS",
+  "base_url": "http://127.0.0.1:58976",
+  "project_id": "5b1a071cce8d4158b737876d8e3fa393",
+  "main_plan_id": "plan-983ea8e6e55da2662b74",
+  "main_plan_digest": "283beca9d3c36bf2fdf07df03f40f337067c29960cc04ae8481ed878bbe1cc00",
+  "ext_run_id": "bfa71ee62b85d2a04e9975940c6469b5",
+  "tie_run_ids_desc": [
+    "b372a2957273acb640a35f8cf89c4018",
+    "adcd2b4b5aaccb6e7bd9a86c1e8d545e",
+    "3df67646cad6ad89124fd6ab55cdcaaa",
+    "2a937666d3418933705ce0d4f877ee49"
+  ],
+  "browser_executable": "C:\\Users\\cc\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe",
+  "browser_version": "151.0.7922.34",
+  "widths": {
+    "1280": {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "checks": [
+        {
+          "name": "deep-link-fresh-load-plan-run-task",
+          "state": "PASS",
+          "detail": {
+            "url": "http://127.0.0.1:58976/#/projects/5b1a071cce8d4158b737876d8e3fa393/plans/plan-983ea8e6e55da2662b74/runs/bfa71ee62b85d2a04e9975940c6469b5/tasks/ext"
+          }
+        },
+        {
+          "name": "run-list-created-at-desc-and-tie-id-desc",
+          "state": "PASS",
+          "detail": {
+            "first4": [
+              "b372a2957273acb640a35f8cf89c4018",
+              "adcd2b4b5aaccb6e7bd9a86c1e8d545e",
+              "3df67646cad6ad89124fd6ab55cdcaaa",
+              "2a937666d3418933705ce0d4f877ee49"
+            ]
+          }
+        },
+        {
+          "name": "element-dag-node-click-and-url-sync",
+          "state": "PASS",
+          "detail": "http://127.0.0.1:58976/#/projects/5b1a071cce8d4158b737876d8e3fa393/plans/plan-983ea8e6e55da2662b74/runs/bfa71ee62b85d2a04e9975940c6469b5/tasks/b"
+        },
+        {
+          "name": "browser-back-restores-deep-link-task",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "stages-collapse-and-list-view-preserve-cross-edges",
+          "state": "PASS",
+          "detail": {
+            "cross_edges": 3
+          }
+        },
+        {
+          "name": "curves-from-real-task-outputs-svg",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "environment-and-checkpoints-and-handoff-cursor",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "logs-double-redaction-in-dom",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "attempts-table-real-rows",
+          "state": "PASS",
+          "detail": {
+            "rows": 1
+          }
+        },
+        {
+          "name": "refresh-reloads-and-preserves-deep-link",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "copy-deep-link-clipboard-and-new-tab-navigation",
+          "state": "PASS",
+          "detail": "http://127.0.0.1:58976/#/projects/5b1a071cce8d4158b737876d8e3fa393/plans/plan-983ea8e6e55da2662b74/runs/bfa71ee62b85d2a04e9975940c6469b5/tasks/a"
+        },
+        {
+          "name": "diagnostic-chat-real-persistence-and-pre-network-redaction",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "log-cursor-limit5-pagination-no-duplicates",
+          "state": "PASS",
+          "detail": {
+            "last_sequence": 15
+          }
+        },
+        {
+          "name": "log-disconnect-offline-shows-last-update-time-and-held-cursor",
+          "state": "PASS",
+          "detail": {
+            "cursor": 15,
+            "lastUpdatedAt": "2026-12-27 04:17:08 UTC"
+          }
+        },
+        {
+          "name": "auto-reconnect-from-exact-cursor-no-dup-redacted",
+          "state": "PASS",
+          "detail": {
+            "cursorBefore": 15,
+            "cursorAfter": 74
+          }
+        },
+        {
+          "name": "full-browser-offline-and-online-recovery",
+          "state": "PASS",
+          "detail": {
+            "cursorBefore": 74
+          }
+        },
+        {
+          "name": "log-follow-pause-holds-cursor-and-resume-continues",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "ui-pause-real-running-task-seals-cursor-in-server-and-ui",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "ui-resume-creates-new-attempt-and-preserves-attempt-history",
+          "state": "PASS",
+          "detail": {
+            "attempts": [
+              "INTERRUPTED",
+              "SUCCEEDED"
+            ],
+            "rows": 2
+          }
+        },
+        {
+          "name": "attempt-filter-deep-link-and-refresh-persistence",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "ui-cancel-real-run-reaches-CANCELLED",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "query-only-deep-link-modern-plans",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "legacy-runs-deep-link-compatible",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "invalid-task-deep-link-fails-honestly-without-substitution",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "no-page-errors-no-unexpected-console-or-request-failures",
+          "state": "PASS",
+          "detail": {
+            "expected_network_events_recorded": 2
+          }
+        }
+      ],
+      "reconnect_records": [
+        {
+          "kind": "disconnect",
+          "cursor": 15,
+          "afterCursor": "",
+          "text": "2026-12-27 04:17:10 UTC · 断流 · cursor=15 · 日志流中断：网络连接中断（无法到达本地 API）：Failed to fetch；保留游标 after=15 与最后更新时间"
+        },
+        {
+          "kind": "reconnect",
+          "cursor": 15,
+          "afterCursor": "74",
+          "text": "2026-12-27 04:17:11 UTC · 重连成功 · cursor=15→74 · 游标 15 → 74，补拉新增 3 条日志（去重 0 条）"
+        },
+        {
+          "kind": "disconnect",
+          "cursor": 74,
+          "afterCursor": "",
+          "text": "2026-12-27 04:17:11 UTC · 断流 · cursor=74 · 日志流中断：浏览器报告网络离线（navigator.onLine=false）；显示最后已同步数据与游标；保留游标 after=74 与最后更新时间"
+        },
+        {
+          "kind": "reconnect",
+          "cursor": 74,
+          "afterCursor": "76",
+          "text": "2026-12-27 04:17:11 UTC · 重连成功 · cursor=74→76 · 游标 74 → 76，补拉新增 2 条日志（去重 0 条）"
+        }
+      ],
+      "console_errors_unexpected": [],
+      "console_network_expected": [
+        {
+          "text": "Failed to load resource: net::ERR_CONNECTION_RESET",
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/bfa71ee62b85d2a04e9975940c6469b5/logs?after=15&limit=50",
+          "reason": "intentional network fault window or negative deep link"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/bfa71ee62b85d2a04e9975940c6469b5/tasks/no-such-task-1280?after=0&limit=50",
+          "reason": "intentional network fault window or negative deep link"
+        }
+      ],
+      "page_errors": [],
+      "request_failures_unexpected": [],
+      "request_failures_expected": [
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/bfa71ee62b85d2a04e9975940c6469b5",
+          "failure": "net::ERR_ABORTED",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        },
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/bfa71ee62b85d2a04e9975940c6469b5/logs?after=15&limit=50",
+          "failure": "net::ERR_CONNECTION_RESET",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        },
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/7988b33de7a22f161efb0a4b9432b355/tasks/train?attempt=1&after=0&limit=50",
+          "failure": "net::ERR_ABORTED",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        },
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs",
+          "failure": "net::ERR_ABORTED",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        }
+      ],
+      "screenshots": {
+        "main": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06b-evidence\\06b-1280-deep-task.png",
+        "offline_disconnect": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06b-evidence\\06b-1280-offline-disconnect.png",
+        "final": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06b-evidence\\06b-1280-final.png"
+      },
+      "deep_links": {},
+      "network_fault_windows": [
+        {
+          "label": "playwright route abort connectionreset on /logs",
+          "start": 183558.7159721,
+          "end": 183562.8578399
+        },
+        {
+          "label": "context.set_offline(True)",
+          "start": 183561.2512829,
+          "end": 183563.8217364
+        },
+        {
+          "label": "expected 404 on nonexistent task deep link",
+          "start": 183577.2332383,
+          "end": 183581.0887686
+        }
+      ],
+      "state": "PASS"
+    },
+    "390": {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "checks": [
+        {
+          "name": "deep-link-fresh-load-plan-run-task",
+          "state": "PASS",
+          "detail": {
+            "url": "http://127.0.0.1:58976/#/projects/5b1a071cce8d4158b737876d8e3fa393/plans/plan-983ea8e6e55da2662b74/runs/bfa71ee62b85d2a04e9975940c6469b5/tasks/ext"
+          }
+        },
+        {
+          "name": "run-list-created-at-desc-and-tie-id-desc",
+          "state": "PASS",
+          "detail": {
+            "first4": [
+              "b372a2957273acb640a35f8cf89c4018",
+              "adcd2b4b5aaccb6e7bd9a86c1e8d545e",
+              "3df67646cad6ad89124fd6ab55cdcaaa",
+              "2a937666d3418933705ce0d4f877ee49"
+            ]
+          }
+        },
+        {
+          "name": "element-dag-node-click-and-url-sync",
+          "state": "PASS",
+          "detail": "http://127.0.0.1:58976/#/projects/5b1a071cce8d4158b737876d8e3fa393/plans/plan-983ea8e6e55da2662b74/runs/bfa71ee62b85d2a04e9975940c6469b5/tasks/b"
+        },
+        {
+          "name": "browser-back-restores-deep-link-task",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "stages-collapse-and-list-view-preserve-cross-edges",
+          "state": "PASS",
+          "detail": {
+            "cross_edges": 3
+          }
+        },
+        {
+          "name": "curves-from-real-task-outputs-svg",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "environment-and-checkpoints-and-handoff-cursor",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "logs-double-redaction-in-dom",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "attempts-table-real-rows",
+          "state": "PASS",
+          "detail": {
+            "rows": 1
+          }
+        },
+        {
+          "name": "mobile-390-initial-cards-fit",
+          "state": "PASS",
+          "detail": {
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "wideCards": [],
+            "cardCount": 9
+          }
+        },
+        {
+          "name": "refresh-reloads-and-preserves-deep-link",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "copy-deep-link-clipboard-and-new-tab-navigation",
+          "state": "PASS",
+          "detail": "http://127.0.0.1:58976/#/projects/5b1a071cce8d4158b737876d8e3fa393/plans/plan-983ea8e6e55da2662b74/runs/bfa71ee62b85d2a04e9975940c6469b5/tasks/a"
+        },
+        {
+          "name": "diagnostic-chat-real-persistence-and-pre-network-redaction",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "log-cursor-limit5-pagination-no-duplicates",
+          "state": "PASS",
+          "detail": {
+            "last_sequence": 77
+          }
+        },
+        {
+          "name": "log-disconnect-offline-shows-last-update-time-and-held-cursor",
+          "state": "PASS",
+          "detail": {
+            "cursor": 77,
+            "lastUpdatedAt": "2026-12-27 04:17:42 UTC"
+          }
+        },
+        {
+          "name": "auto-reconnect-from-exact-cursor-no-dup-redacted",
+          "state": "PASS",
+          "detail": {
+            "cursorBefore": 77,
+            "cursorAfter": 112
+          }
+        },
+        {
+          "name": "full-browser-offline-and-online-recovery",
+          "state": "PASS",
+          "detail": {
+            "cursorBefore": 112
+          }
+        },
+        {
+          "name": "log-follow-pause-holds-cursor-and-resume-continues",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "ui-pause-real-running-task-seals-cursor-in-server-and-ui",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "ui-resume-creates-new-attempt-and-preserves-attempt-history",
+          "state": "PASS",
+          "detail": {
+            "attempts": [
+              "INTERRUPTED",
+              "SUCCEEDED"
+            ],
+            "rows": 2
+          }
+        },
+        {
+          "name": "attempt-filter-deep-link-and-refresh-persistence",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "ui-cancel-real-run-reaches-CANCELLED",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "query-only-deep-link-modern-plans",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "legacy-runs-deep-link-compatible",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "invalid-task-deep-link-fails-honestly-without-substitution",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "mobile-390-final-cards-fit",
+          "state": "PASS",
+          "detail": {
+            "scrollWidth": 390,
+            "innerWidth": 390,
+            "wideCards": [],
+            "cardCount": 9
+          }
+        },
+        {
+          "name": "mobile-390-all-sections-scroll-within-width",
+          "state": "PASS",
+          "detail": true
+        },
+        {
+          "name": "no-page-errors-no-unexpected-console-or-request-failures",
+          "state": "PASS",
+          "detail": {
+            "expected_network_events_recorded": 2
+          }
+        }
+      ],
+      "reconnect_records": [
+        {
+          "kind": "disconnect",
+          "cursor": 77,
+          "afterCursor": "",
+          "text": "2026-12-27 04:17:43 UTC · 断流 · cursor=77 · 日志流中断：网络连接中断（无法到达本地 API）：Failed to fetch；保留游标 after=77 与最后更新时间"
+        },
+        {
+          "kind": "reconnect",
+          "cursor": 77,
+          "afterCursor": "112",
+          "text": "2026-12-27 04:17:44 UTC · 重连成功 · cursor=77→112 · 游标 77 → 112，补拉新增 3 条日志（去重 0 条）"
+        },
+        {
+          "kind": "disconnect",
+          "cursor": 112,
+          "afterCursor": "",
+          "text": "2026-12-27 04:17:44 UTC · 断流 · cursor=112 · 日志流中断：浏览器报告网络离线（navigator.onLine=false）；显示最后已同步数据与游标；保留游标 after=112 与最后更新时间"
+        },
+        {
+          "kind": "reconnect",
+          "cursor": 112,
+          "afterCursor": "114",
+          "text": "2026-12-27 04:17:45 UTC · 重连成功 · cursor=112→114 · 游标 112 → 114，补拉新增 2 条日志（去重 0 条）"
+        }
+      ],
+      "console_errors_unexpected": [],
+      "console_network_expected": [
+        {
+          "text": "Failed to load resource: net::ERR_CONNECTION_RESET",
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/bfa71ee62b85d2a04e9975940c6469b5/logs?after=77&limit=50",
+          "reason": "intentional network fault window or negative deep link"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/bfa71ee62b85d2a04e9975940c6469b5/tasks/no-such-task-390?after=0&limit=50",
+          "reason": "intentional network fault window or negative deep link"
+        }
+      ],
+      "page_errors": [],
+      "request_failures_unexpected": [],
+      "request_failures_expected": [
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/bfa71ee62b85d2a04e9975940c6469b5/tasks/a?after=0&limit=50",
+          "failure": "net::ERR_ABORTED",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        },
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/chats/diag-a-0eb9d7fe3626/messages",
+          "failure": "net::ERR_ABORTED",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        },
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/bfa71ee62b85d2a04e9975940c6469b5",
+          "failure": "net::ERR_ABORTED",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        },
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs/bfa71ee62b85d2a04e9975940c6469b5/logs?after=77&limit=50",
+          "failure": "net::ERR_CONNECTION_RESET",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        },
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/runs",
+          "failure": "net::ERR_ABORTED",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        },
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/plans/plan-983ea8e6e55da2662b74",
+          "failure": "net::ERR_ABORTED",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        },
+        {
+          "url": "http://127.0.0.1:58976/api/v1/projects/5b1a071cce8d4158b737876d8e3fa393/plans/plan-983ea8e6e55da2662b74/runs?limit=50",
+          "failure": "net::ERR_ABORTED",
+          "reason": "explicit route abort / browser offline / AbortController navigation-unmount"
+        }
+      ],
+      "screenshots": {
+        "main": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06b-evidence\\06b-390-deep-task.png",
+        "offline_disconnect": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06b-evidence\\06b-390-offline-disconnect.png",
+        "final": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06b-evidence\\06b-390-final.png"
+      },
+      "deep_links": {},
+      "network_fault_windows": [
+        {
+          "label": "playwright route abort connectionreset on /logs",
+          "start": 183592.250155,
+          "end": 183596.4189086
+        },
+        {
+          "label": "context.set_offline(True)",
+          "start": 183594.7166734,
+          "end": 183597.2832083
+        },
+        {
+          "label": "expected 404 on nonexistent task deep link",
+          "start": 183610.0312476,
+          "end": 183614.0467416
+        }
+      ],
+      "state": "PASS"
+    }
+  },
+  "gpu": "NOT_RUN",
+  "training": "CPU_ENGINEERING_ONLY_NO_MODEL_TRAINING",
+  "model_quality": "NOT_RUN",
+  "completion_policy": "No fake completion: external node parks runs in real WAITING_EXTERNAL; pause/resume/attempts/cancel verified in real SQLite and via UI."
+}

@@ -1,0 +1,49 @@
+{
+  "schema": "xmodel.r6.vendored-element.v1",
+  "package": "@kaicreator/de-exchange",
+  "version": "0.1.0-alpha.4",
+  "repository": "kaicreator-mm/domain-elements",
+  "commit": "eb6610ed0610a1f6faf5e6b8c85e3e66b8c53747",
+  "source_path": "packages/exchange",
+  "source_snapshot": "offline-snapshot-packages-exchange-eb6610ed",
+  "license": {
+    "status": "NOT_DECLARED_UPSTREAM",
+    "spdx": null,
+    "usage": "INTERNAL_VALIDATION_ONLY_NO_DISTRIBUTION_CLAIM"
+  },
+  "registry": "NOT_PUBLISHED_NPM_404",
+  "index_exports_expected": [
+    "DEFAULT_LIMITS",
+    "ERROR_CATALOG",
+    "executeRclone",
+    "parseRcloneResult",
+    "planRclone",
+    "rclone"
+  ],
+  "host_adapted_capabilities": [
+    "manifest-build-verify (manifest.mjs not exported from pinned index.mjs; adapted in src/xmodel_ext/data/handoff.py)",
+    "exchange-state-reducer (exchange.mjs not exported from pinned index.mjs; handoff ledger adapted in src/xmodel_ext/data/handoff.py)"
+  ],
+  "files": {
+    "index.mjs": {
+      "git_blob": "6bc71d8dd2f4126e8640d37945579d502e412225",
+      "sha256": "11f38de8a240169de91cae9a36799ec5d1cafd7bb1b195a507092e137eeb1604"
+    },
+    "rclone.mjs": {
+      "git_blob": "e17b93e4caf87ef4ea4f4363b6b5977aa2ba6059",
+      "sha256": "39befa4dbc15b7e4fd052d8b6c00c8766a44bcf6cd9e22f2e8c0c1e1bb41f487"
+    },
+    "package.json": {
+      "git_blob": "abcb6a4236581211317b90f193e47b46dde33998",
+      "sha256": "a6487339fd43e97f0a055e3eb0625d33e7b5756ed7fb9babbfae5072397ebe04"
+    },
+    "elements.json": {
+      "git_blob": "00cf78217d4fde0a5b9969d2f1a59fe37dcc4cf4",
+      "sha256": "998bb6805dd6ec4b77bdde600f96a0aea206a4cbf41b15ed6216d4335716c185"
+    },
+    "SKILL.md": {
+      "git_blob": "668665ba120795e2bf43baf5df2f58b04bdf99a5",
+      "sha256": "f96764bd9781e4cb33d9ed32e55dc9fb4cf3961abed92a5cce20dac41b2ea28c"
+    }
+  }
+}

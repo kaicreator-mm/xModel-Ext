@@ -97,6 +97,26 @@ def effective_registry():
                        "json":"DISABLED","csv":"DISABLED","parquet":"DISABLED","hub_import":"DISABLED","synthesis":"DISABLED"},
             "acquisition_policy":"NEVER"}
 
+def capability_params(capability_id):
+    """Declared Recipe v1 parameter types for one registered capability."""
+    require(isinstance(capability_id, str) and capability_id in CAPABILITIES, "unknown capability")
+    return {k: v for k, v in CAPABILITIES[capability_id].params}
+
+def recipe_parameter_bindings(capability_ids):
+    """Map Recipe parameter names to consuming capabilities/stage parameter bindings.
+
+    Pure metadata lookup from CAPABILITIES; does not authenticate adapter support.
+    """
+    require(type(capability_ids) in (list, tuple, set, frozenset), "capability_ids must be a collection")
+    result = {}
+    for cap_id in sorted(set(capability_ids), key=str):
+        require(isinstance(cap_id, str) and cap_id in CAPABILITIES, "unknown capability")
+        for name, _ in CAPABILITIES[cap_id].params:
+            result.setdefault(name, []).append({"capability": cap_id, "parameter": name})
+    for rows in result.values():
+        rows.sort(key=lambda b: (b["capability"], b["parameter"]))
+    return result
+
 def parse_port(value):
     fields(value, ("type",), ("role","view"))
     t,r,v=value["type"],value.get("role"),value.get("view")
@@ -595,6 +615,36 @@ class RecipeDefinition:
         return {"config_valid":True,"valid":True,"field_errors":[],"parameters":resolved,
                 "runnable":False,"training_authorized":False}
 
+    def map_method_parameters(self,parameters,*,base_overrides=None,allow_unwired=False):
+        """Project method-form parameters onto this Recipe v1 parameter space.
+
+        Parameters not bound in the Recipe are rejected by default (never silently
+        dropped: they are preserved verbatim in unwired_parameters). Configuration
+        validity never grants run admission; runnable/training_authorized stay False.
+        """
+        value=loads(self.canonical_json)
+        specs=value["parameters"]
+        if type(parameters) is not dict or not all(isinstance(k,str) for k in parameters):
+            raise FieldError("parameters","method parameters must be a string-keyed dict",None,code="INVALID_OVERRIDES")
+        if base_overrides is None:
+            base_overrides={}
+        if type(base_overrides) is not dict or not all(isinstance(k,str) for k in base_overrides):
+            raise FieldError("base_overrides","base_overrides must be a string-keyed dict",None,code="INVALID_OVERRIDES")
+        unwired={k:parameters[k] for k in sorted(parameters) if k not in specs}
+        wired={k:parameters[k] for k in parameters if k in specs}
+        result=self.validate_overrides({**base_overrides,**wired})
+        field_errors=list(result["field_errors"])
+        if unwired and not allow_unwired:
+            for key in unwired:
+                field_errors.append({"field":key,"reason":"parameter is not bound in this Recipe v1 definition",
+                                     "range":None,"code":"UNWIRED_PARAMETER","allowed":sorted(specs)})
+        ok=result["config_valid"] and not (unwired and not allow_unwired) and not field_errors
+        resolved=result["parameters"] if ok else None
+        return {"config_valid":ok,"valid":ok,"field_errors":field_errors,"parameters":resolved,
+                "recipe_parameters":resolved,"unwired_parameters":dict(unwired),
+                "dropped_parameters":[],"recipe_id":value["recipe_id"],"recipe_digest":self.identity,
+                "runnable":False,"training_authorized":False}
+
     def resolve_with_diff(self,overrides=None,*,base_overrides=None):
         """Resolve parameters via resolve_parameters and report before/after differences."""
         overrides={} if overrides is None else overrides
@@ -681,3 +731,79 @@ class RecipeDefinition:
         parameters = self.resolve_parameters(overrides)
         validate_relationships(value, resolved=parameters, records=inputs)
         return RunSpec.create(project_id,namespace,self.identity,identities,adapters,parameters)
+
+# R6 template graph typed ports: extends Recipe v1 slot types with node output and
+# R6 domain reference types. Recipe v1 parse_port above is intentionally unchanged.
+_R6_EXTRA_PORT_TYPES = {
+    "ModelArtifact", "EvaluationReport", "GeneratedDataset", "MatchedBudgetPlan",
+    "TrainingReceipt", "ComparisonReport", "ExportReceipt", "RecoveryReceipt",
+    "TeacherQualificationReceipt", "ModelRevision", "DatasetRevision", "ViewRef",
+    "EnvironmentRef", "CapabilitySnapshot", "ObjectiveRevision", "RevisionRef",
+    "MethodRevision", "Preset", "ProtocolDigest", "SelectionPolicy",
+    "CandidateSet", "ScorecardSet", "Scorecard", "SelectionDecision",
+    "AdoptionReceipt", "HumanDecision", "ReviewReceipt", "HandoffManifest",
+    "ExternalReceipt", "MergeReceipt", "QuantizationReceipt", "AdmissionReceipt",
+    "CheckReceipt", "SmokeReceipt", "PreferenceView", "CheckpointRef", "StartRef",
+    "TokenizerRef", "ArtifactBundle", "DirectionSet", "PreflightReport",
+}
+TEMPLATE_PORT_TYPES = frozenset(
+    set(INPUT_TYPES) | set(_R6_EXTRA_PORT_TYPES)
+    | {t for d in CAPABILITIES.values() for p in (*d.inputs, *d.outputs) for t in p[1].types}
+)
+
+
+def parse_template_port(value, *, extra_types=(), field="port"):
+    """Validate a typed template port declaration -> Port (type/role/view subset rules).
+
+    Unlike Recipe v1 slot parse_port, ModelRef role may be omitted and union types
+    (list of concrete port types) are allowed. Never accepts wildcard 'Any'.
+    """
+    allowed_types = TEMPLATE_PORT_TYPES | set(extra_types)
+    if isinstance(value, Port):
+        types, r, v = tuple(sorted(set(value.types))), value.role, value.view
+    elif type(value) is dict:
+        if "type" not in value or not set(value) <= {"type", "role", "view", "required", "multiple"}:
+            raise FieldError(field, "port requires type and optional role/view", None, code="INVALID_PORT")
+        raw_t = value["type"]
+        if isinstance(raw_t, str):
+            types = (raw_t,)
+        elif type(raw_t) in (list, tuple) and 0 < len(raw_t) <= 16 and all(isinstance(x, str) for x in raw_t):
+            types = tuple(sorted(set(raw_t)))
+        else:
+            raise FieldError(field, "port type must be a type name or nonempty list of names", None, code="INVALID_PORT")
+        r, v = value.get("role"), value.get("view")
+    else:
+        raise FieldError(field, "port must be a dict or Port", None, code="INVALID_PORT")
+    bad = sorted(t for t in types if t not in allowed_types)
+    if bad:
+        raise FieldError(field, f"unsupported port type {bad[0]!r}", None,
+                         code="INVALID_PORT", allowed=sorted(allowed_types))
+    eval_roles = {"DEV_SELECTION", "INDEPENDENT_EVAL", "RETENTION"}
+    for t in types:
+        ok = True
+        r_ok = r is None or isinstance(r, str)
+        v_ok = v is None or isinstance(v, str)
+        if not r_ok or not v_ok:
+            raise FieldError(field, "port role/view must be strings or null", None, code="INVALID_PORT")
+        if t == "ModelRef":
+            ok = (r is None or r in {"student", "teacher"}) and v is None
+        elif t == "ProviderModelRef":
+            ok = (r is None or r == "teacher") and v is None
+        elif t == "DatasetManifest":
+            ok = (r is None or r in VIEWS) and (v is None or (r in VIEWS and v in VIEWS[r]))
+        elif t == "TypedDatasetRef":
+            ok = (r is None or r == "FIT") and (v is None or v == "TYPED_FIT_CANDIDATE")
+        elif t in {"EvaluationProtocol", "ProtocolDigest"}:
+            ok = (r is None or r in eval_roles) and v is None
+        elif t == "ViewRef":
+            ok = (r is None or r in VIEWS) and v is None
+        else:
+            ok = r is None and v is None
+        if not ok:
+            raise FieldError(field, f"invalid role/view for port type {t}", None, code="INVALID_PORT")
+    return Port(types, r, v)
+
+
+def template_port_dict(p):
+    """Canonical JSON dict for a Port (single type string or sorted type list)."""
+    return {"type": p.types[0] if len(p.types) == 1 else sorted(p.types), "role": p.role, "view": p.view}

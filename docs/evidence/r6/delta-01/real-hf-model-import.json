@@ -1,0 +1,18 @@
+{
+ "source": "sshleifer/tiny-gpt2",
+ "commit": "5f91d94bd9cd7190a9f3216ff93cd1dd95f2c7be",
+ "file_count": 9,
+ "total_bytes": 4734064,
+ "bytes_transferred": 4734064,
+ "integrity": {
+  "checked_files": 9,
+  "problems": [],
+  "verified": true
+ },
+ "lfs_files_verified": 3,
+ "registered": "REGISTERED",
+ "architectures": [
+  "GPT2LMHeadModel"
+ ],
+ "elapsed_s": 9.93
+}

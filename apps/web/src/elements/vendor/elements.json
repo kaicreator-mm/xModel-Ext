@@ -1,0 +1,148 @@
+[
+  {
+    "id": "ui.chat.page",
+    "symbol": "chatPage",
+    "inputContract": "chat-query-v1",
+    "outputContract": "chat-view-v1",
+    "summary": "对话页面 消息检索 / Chat conversation page",
+    "terms": [
+      "聊天",
+      "对话",
+      "聊天窗口",
+      "chat",
+      "conversation",
+      "messages"
+    ],
+    "avoid": "Host transport or durable history",
+    "capabilities": [
+      "chat-page"
+    ],
+    "origin": {
+      "kind": "adapted",
+      "sourceRef": "kaicreator-mm/tally@44908465a8a9662380d40bfca7d03e42908d86ba:apps/tally-web/src/features/v220/conversations/ConversationPage.tsx#ConversationPage"
+    },
+    "example": {
+      "messages": [
+        {
+          "id": "m1",
+          "role": "user",
+          "text": "你好"
+        }
+      ],
+      "query": "你"
+    },
+    "expected": {
+      "visible": [
+        {
+          "id": "m1",
+          "role": "user",
+          "text": "你好"
+        }
+      ],
+      "total": 1
+    }
+  },
+  {
+    "id": "ui.dag.page",
+    "symbol": "dagPage",
+    "inputContract": "task-graph-v1",
+    "outputContract": "dag-view-v1",
+    "summary": "任务依赖图 分层与就绪 / Task DAG page",
+    "terms": [
+      "任务图",
+      "任务依赖",
+      "任务编排",
+      "dag",
+      "graph",
+      "dependencies"
+    ],
+    "avoid": "Workflow execution, cycles or unknown dependencies",
+    "capabilities": [
+      "dag-page"
+    ],
+    "origin": {
+      "kind": "adapted",
+      "sourceRef": "kaicreator-mm/tally@44908465a8a9662380d40bfca7d03e42908d86ba:apps/tally-web/src/features/dag/model.ts#layerNodes"
+    },
+    "example": [
+      {
+        "id": "A",
+        "label": "分析",
+        "status": "done",
+        "dependsOn": []
+      },
+      {
+        "id": "B",
+        "label": "验证",
+        "status": "pending",
+        "dependsOn": [
+          "A"
+        ]
+      }
+    ],
+    "expected": {
+      "layers": [
+        [
+          "A"
+        ],
+        [
+          "B"
+        ]
+      ],
+      "ready": [
+        "B"
+      ],
+      "blocked": []
+    }
+  },
+  {
+    "id": "ui.list.page",
+    "symbol": "listPage",
+    "inputContract": "list-query-v1",
+    "outputContract": "list-view-v1",
+    "summary": "列表页面 数据表格 / List page with filters and pagination",
+    "terms": [
+      "列表",
+      "表格",
+      "分页",
+      "list",
+      "table",
+      "pagination"
+    ],
+    "avoid": "Remote queries or nested records",
+    "capabilities": [
+      "list-page"
+    ],
+    "origin": {
+      "kind": "adapted",
+      "sourceRef": "kaicreator-mm/tally@44908465a8a9662380d40bfca7d03e42908d86ba:apps/tally-web/src/features/v220/list/ListPage.tsx#DataTable"
+    },
+    "example": {
+      "rows": [
+        {
+          "id": "a",
+          "name": "Alpha"
+        }
+      ],
+      "columns": [
+        "name"
+      ],
+      "query": "",
+      "sort": "",
+      "descending": false,
+      "page": 1,
+      "size": 10
+    },
+    "expected": {
+      "visible": [
+        {
+          "id": "a",
+          "name": "Alpha"
+        }
+      ],
+      "page": 1,
+      "pages": 1,
+      "total": 1
+    }
+  }
+]

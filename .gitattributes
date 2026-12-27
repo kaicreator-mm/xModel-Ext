@@ -1,2 +1,4 @@
 # Evidence blobs are bound by exact SHA-256; never convert line endings on checkout.
 docs/evidence/** -text
+apps/web/src/elements/vendor/** -text
+tools/exchange/vendor/** -text
