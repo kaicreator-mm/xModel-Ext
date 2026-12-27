@@ -205,11 +205,11 @@ export function AcquireSection({acquisition, files, record, submitting, actionEr
       将从远端获取 <Typography.Text strong>{acquisition.file_count}</Typography.Text> 个文件
       （共 <Typography.Text strong>{formatAssetBytes(acquisition.total_bytes)}</Typography.Text>）到服务端本地缓存。
     </Typography.Text>
-    {overBudget && <Alert type="error" showIcon data-testid="acquire-budget-block"
-      message={`该来源共 ${formatAssetBytes(acquisition.total_bytes)}，超过服务端获取预算 ${formatAssetBytes(acquisition.budget_bytes ?? null)}；需运维调高服务端预算（max_acquire_bytes）后才能获取。`}/>}
     {acquisition.sizes_known === false && <Typography.Text type="warning">服务端未报告全部文件大小，实际大小可能不同。</Typography.Text>}
     <Typography.Text type="secondary">{ACQUIRE_BOUNDARY_COPY}</Typography.Text>
   </Space>;
+  const budgetBlock = overBudget && <Alert type="error" showIcon data-testid="acquire-budget-block"
+    message={`该来源共 ${formatAssetBytes(acquisition.total_bytes)}，超过服务端获取预算 ${formatAssetBytes(acquisition.budget_bytes ?? null)}；需运维调高服务端预算（max_acquire_bytes）后才能获取。`}/>;
   const confirmModal = <Modal open={confirmOpen} title="确认获取到本地？" okText="确认获取到本地" cancelText="取消"
     okButtonProps={{danger: overBudget, disabled: overBudget, loading: submitting, "data-testid": "acquire-confirm-ok"}}
     cancelButtonProps={{"data-testid": "acquire-confirm-cancel"}}
@@ -241,6 +241,9 @@ export function AcquireSection({acquisition, files, record, submitting, actionEr
         </Space>
       </div>)}
     </div>
+    {/* Shown next to the (disabled) button: the confirmation dialog cannot be opened over budget,
+        so the reason must be visible in the section itself. */}
+    {budgetBlock}
     <Space wrap size={8}>
       <Button type="primary" data-testid="acquire-button" loading={submitting} disabled={overBudget}
         onClick={() => setConfirmOpen(true)}>获取到本地</Button>
