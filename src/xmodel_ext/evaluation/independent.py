@@ -2466,7 +2466,10 @@ def get_independent_evaluation_service(app_service):
         task_id = item.get("task_id")
         stage_id = item.get("stage_id")
         if task_id:
-            detail = app_service.dag_run_task_detail(project_id, run_id, task_id)
+            # Trusted in-process read: scoring needs the real emitted values. The HTTP
+            # default redacts execution text whole, including numeric counters such as
+            # generated_tokens whose key merely contains "token".
+            detail = app_service.dag_run_task_detail(project_id, run_id, task_id, redact=False)
             out = detail.get("output")
             t_out = (detail.get("task") or {}).get("output") if isinstance(detail.get("task"), dict) else None
             payload = {}

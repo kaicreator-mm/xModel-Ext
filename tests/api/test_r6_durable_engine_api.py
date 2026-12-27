@@ -383,6 +383,76 @@ class DurableEngineApiTests(unittest.TestCase):
             {**base, "error_detail": "RuntimeError: hf_token=supersecret123"}))
         self.assertEqual(brief["error_detail"], "RuntimeError: hf_token=***REDACTED***")
 
+    def test_task_detail_redacts_handoff_payloads_while_trusted_read_keeps_real_values(self):
+        # Delta-4 review (06B P2): the handoff row's payload carriers (worker return
+        # outputs, external preview payload) are execution-produced text and are redacted
+        # like outputs/events; ids, digests and the cursor are protocol values served verbatim.
+        # Delta-4 follow-up (08A regression): a trusted in-process reader must still get the
+        # real emitted values -- redacting whole "token"-named counters had broken scoring.
+        from xmodel_ext.evaluation.independent import get_independent_evaluation_service
+        nodes = [external_node("ext", ())]
+        info = self._pin_custom_plan(nodes, "api-redact-handoff")
+        hold = self._hold(info, "rk-redact-handoff")
+        rid = hold["run_id"]
+        r = self.client.post(f"{self.base}/plans/{info['plan_id']}/runs/{rid}/dispatch",
+                             json={"confirmed": True, "background": True})
+        self.assertEqual(r.status_code, 202, r.text)
+        parked = self._wait_run(rid, {"WAITING_EXTERNAL"})
+        self.assertEqual(next(t for t in parked["tasks"] if t["task_id"] == "ext")["status"],
+                         "WAITING_EXTERNAL")
+        mdg = digest({"external-manifest": "redact"})
+        payload = {"predictions": [{"id": "r1", "text": "token=supersecret123 password=hunter2 visible-tail",
+                                    "status": "ok", "generated_tokens": 11}],
+                   "model_digest": "a" * 64}
+        r_prev = self.client.post(
+            f"{self.base}/runs/{rid}/tasks/ext/handoff/preview",
+            json={"manifest_digest": mdg, "mapping_revision": "v1", "payload": payload})
+        self.assertEqual(r_prev.status_code, 200, r_prev.text)
+        r_acc = self.client.post(
+            f"{self.base}/runs/{rid}/tasks/ext/handoff/accept",
+            json={"manifest_digest": mdg, "mapping_revision": "v1", "payload": payload,
+                  "background": False})
+        self.assertEqual(r_acc.status_code, 200, r_acc.text)
+        self.assertEqual(r_acc.json()["state"], "COMPLETE")
+
+        served = self.client.get(f"{self.base}/runs/{rid}/tasks/ext")
+        self.assertEqual(served.status_code, 200, served.text)
+        self.assertNotIn("supersecret123", served.text)
+        self.assertNotIn("hunter2", served.text)
+        row = served.json()["handoffs"][-1]
+        redacted_text = "token=***REDACTED*** password=***REDACTED*** visible-tail"
+        self.assertEqual(row["return"]["predictions"][0]["text"], redacted_text)
+        self.assertEqual(row["preview"]["payload"]["predictions"][0]["text"], redacted_text)
+        # A counter whose key merely contains "token" is redacted whole unless it is one
+        # of the client's safe token-count keys (generated_tokens is not one of them).
+        self.assertEqual(row["return"]["predictions"][0]["generated_tokens"], "***REDACTED***")
+        self.assertEqual(row["return"]["model_digest"], "a" * 64)
+
+        raw = self.svc.dag_run_task_detail(self.pid, rid, "ext", redact=False)
+        raw_row = raw["handoffs"][-1]
+        for key in ("handoff_id", "task_id", "state", "channel", "preview_digest",
+                    "manifest_digest", "return_digest", "cursor"):
+            self.assertIn(key, raw_row, key)
+            self.assertEqual(row[key], raw_row[key], key)
+        self.assertEqual(raw_row["return"], payload)
+        self.assertEqual(raw_row["preview"]["payload"], payload)
+        self.assertEqual(raw["output"]["outputs"], payload)
+        self.assertEqual(raw["task"]["output"]["outputs"], payload)
+        # The standalone handoff-detail route serves the same redacted row (cursor intact).
+        detail = self.client.get(f"{self.base}/dag-handoffs/{row['handoff_id']}")
+        self.assertEqual(detail.status_code, 200, detail.text)
+        self.assertNotIn("supersecret123", detail.text)
+        self.assertNotIn("hunter2", detail.text)
+        self.assertEqual(detail.json()["return"]["predictions"][0]["text"], redacted_text)
+        self.assertEqual(detail.json()["preview"]["payload"]["predictions"][0]["text"], redacted_text)
+        self.assertEqual(detail.json()["cursor"], raw_row["cursor"])
+        # The 08A node resolver is such a trusted reader: it sees the real counter and text.
+        shared = get_independent_evaluation_service(self.svc)
+        resolved = shared.node_resolver(self.pid, {"kind": "node_output", "run_id": rid, "task_id": "ext"})
+        self.assertEqual(resolved["predictions"][0]["generated_tokens"], 11)
+        self.assertEqual(resolved["predictions"][0]["text"], payload["predictions"][0]["text"])
+        self.assertEqual(resolved["model_digest"], "a" * 64)
+
     def test_full_http_dag_branches_external_wait_actions_cursors_and_background_supervisor(self):
         nodes = [
             eng_node("a", params={"emit": {"branch": "a", "value": 10}}),

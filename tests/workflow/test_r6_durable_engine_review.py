@@ -675,6 +675,45 @@ class ServerLogRedactionParityTests(unittest.TestCase):
                          {"metrics": [{"step": 3, "loss": 0.5, "ok": True, "none": None}],
                           "password": "***REDACTED***", "TEXT": "token=***REDACTED***"})
 
+    # Delta-4 review (06B P3): decisions frozen from the client's redactSecrets
+    # (sensitiveDagKey + safeTokenCountKey) over the same key list, True = whole value redacted.
+    _KEY_DECISIONS = {
+        "password": True, "passwd": True, "secret": True, "private_key": True, "privatekey": True,
+        "passphrase": True, "api_key": True, "apikey": True, "credential": True, "hmac": True,
+        "token": True, "authorization": True, "cookie": True, "client_secret": True, "access_key": True,
+        "auth": True, "pwd": True, "bearer": True, "AUTH": True, "Pwd": True, "BEARER": True,
+        "Cookie": True, "Authorization": True, "session_cookie": True, "http_authorization": True,
+        "max_tokens": True, "tokens": True, "token_count": True, "n_tokens": True, "num_tokens": True,
+        "tokens_used": True, "total_tokens": True, "supervised_tokens": True, "generated_tokens": True,
+        "prompt_tokens": True, "new_tokens": True, "input_tokens": True, "output_tokens": True,
+        "training_authorization": True, "tokenizer": True, "tokenzier": True, "Token_Count": True,
+        "MAX_TOKENS": True, "Tokens": True, "api_keys": True, "bearer_token": True,
+        "training_authorized": False, "authority": False, "authenticity": False, "authenticity_basis": False,
+        "authorities": False, "authority_semantics": False, "csrf": False, "session": False,
+        "note": False, "text": False, "rows": False, "count": False, "public_key": False, "key": False,
+        "authored_by": False, "pwds": False,
+    }
+    _SAFE_COUNTERS = ("max_tokens", "tokens", "token_count", "n_tokens", "num_tokens", "tokens_used",
+                      "total_tokens", "supervised_tokens")
+
+    def test_server_key_redaction_matches_frozen_client_decisions(self):
+        value = "value-1234567890"
+        for key, redacted in self._KEY_DECISIONS.items():
+            with self.subTest(key=key):
+                out = service_mod._redact_dag_detail({key: value, "n": 7})
+                self.assertEqual(out[key], "***REDACTED***" if redacted else value)
+                self.assertEqual(out["n"], 7)
+        # Only the client's safe token-count keys keep numeric/null values; any other
+        # "token"-named counter (generated_tokens, ...) is redacted whole on both layers.
+        for key in self._SAFE_COUNTERS:
+            self.assertEqual(service_mod._redact_dag_detail({key: 7})[key], 7, key)
+            self.assertIsNone(service_mod._redact_dag_detail({key: None})[key], key)
+            self.assertEqual(service_mod._redact_dag_detail({key: "7"})[key], "***REDACTED***", key)
+        for key in ("generated_tokens", "prompt_tokens", "new_tokens", "input_tokens", "output_tokens",
+                    "tokenizer", "api_keys", "bearer_token", "session_cookie", "http_authorization"):
+            self.assertEqual(service_mod._redact_dag_detail({key: 7})[key], "***REDACTED***", key)
+            self.assertEqual(service_mod._redact_dag_detail({key: None})[key], "***REDACTED***", key)
+
 
 if __name__ == "__main__":
     unittest.main()

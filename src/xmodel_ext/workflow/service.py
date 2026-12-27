@@ -2003,8 +2003,9 @@ class ApplicationService:
     def dag_run_status(self,project_id,run_id):
         return _project_run_status(self,project_id,run_id)
 
-    def dag_run_task_detail(self,project_id,run_id,task_id,*,attempt=None,after=0,limit=50):
-        return _06a_task_detail(self,project_id,run_id,task_id,attempt=attempt,after=after,limit=limit)
+    def dag_run_task_detail(self,project_id,run_id,task_id,*,attempt=None,after=0,limit=50,redact=True):
+        return _06a_task_detail(self,project_id,run_id,task_id,attempt=attempt,after=after,limit=limit,
+                                redact=redact)
 
     def dag_run_logs(self,project_id,run_id,*,after=0,limit=100,task_id=None,attempt=None):
         return _06a_run_logs(self,project_id,run_id,after=after,limit=limit,task_id=task_id,attempt=attempt)
@@ -2030,7 +2031,8 @@ class ApplicationService:
         if h is None or h["project_id"]!=project_id:
             raise KeyError("handoff not found")
         t=next((x for x in self.store.dag_tasks(h["run_id"]) if x["task_id"]==h["task_id"]),None)
-        return {**_jsonable(h),"task_status":t["status"] if t else None,
+        # Same payload redaction as the task-detail handoff rows (return/preview carriers).
+        return {**_jsonable(_redact_handoff_row(h)),"task_status":t["status"] if t else None,
                 "training_authorized":False,"autostart":False}
 
     def supervise_dag_run(self,run_id,*,expected_plan_id=None,owner=None,lease_ttl=60,timeout=None):
@@ -2602,7 +2604,11 @@ _DAG_ADAPTER="r6-06a-dag-engine-v1"
 _DAG_EXECUTION_MODES=frozenset({"cpu_engineering","native_hf"})
 _DAG_FAULT_KEYS=frozenset({"kill_task","kill_after_task","kill_before_commit","half_write_task",
                            "exit_zero_without_terminal"})
-_REDACT_SUBSTRINGS=("password","secret","private_key","passphrase","api_key","credential","hmac","token")
+# Key names whose whole value is redacted: the client's SENSITIVE_KEY_PARTS plus its
+# exact matches (apps/web/src/api.ts sensitiveDagKey), so both layers agree on every key.
+_REDACT_SUBSTRINGS=("password","passwd","secret","private_key","privatekey","passphrase","api_key","apikey",
+                    "credential","hmac","token","authorization","cookie","client_secret","access_key")
+_REDACT_EXACT_KEYS=frozenset({"auth","pwd","bearer"})
 _DAG_REDACTED="***REDACTED***"
 # Server-side value redaction, pattern-for-pattern the client's redactLogText (apps/web/src/api.ts):
 # a detail string may embed a secret (key=value, JSON pair, Bearer, known vendor
@@ -2643,6 +2649,11 @@ def _dag_digest(value):
     return digest(value)
 
 
+def _redact_sensitive_key(key):
+    kl=str(key).lower()
+    return kl in _REDACT_EXACT_KEYS or any(s in kl for s in _REDACT_SUBSTRINGS)
+
+
 def _redact_dag_detail(value,depth=0):
     if depth>20: return None
     if isinstance(value,dict):
@@ -2651,7 +2662,7 @@ def _redact_dag_detail(value,depth=0):
             kl=str(k).lower()
             # Token-count COUNTERS keep their numeric values (the client's safeTokenCountKey
             # exemption); anything else under a sensitive key name is redacted whole.
-            if any(s in kl for s in _REDACT_SUBSTRINGS) and not (
+            if _redact_sensitive_key(k) and not (
                     kl in _DAG_SAFE_TOKEN_COUNT_KEYS and (v is None or type(v) in (int,float))):
                 out[str(k)]="***REDACTED***"
             else:
@@ -3585,18 +3596,28 @@ def _dag_run_view(service,run_id,*,base=None,replayed=None):
     return _jsonable(view)
 
 
-def _dag_attempt_brief(a):
+def _dag_attempt_brief(a,redact=True):
     # Delta review (06B): attempt error strings and artifact paths are server-facing log
     # text too; they pass the same value redaction as event details.
-    return _redact_dag_detail(
-        {"attempt_id":a["attempt_id"],"attempt":a["attempt"],"task_id":a["task_id"],
-         "status":a["status"],"worker_generation":a["worker_generation"],
-         "lease_generation":a["lease_generation"],"resource_kind":a["resource_kind"],
-         "input_digest":a["input_digest"],"output_digest":a["output_digest"],
-         "receipt_digest":a["receipt_digest"],"artifact_path":a["artifact_path"],
-         "error_type":a["error_type"],"error_detail":a["error_detail"],
-         "started_at":a["started_at"],"finished_at":a["finished_at"],
-         "expires_at":a["expires_at"]})
+    brief={"attempt_id":a["attempt_id"],"attempt":a["attempt"],"task_id":a["task_id"],
+           "status":a["status"],"worker_generation":a["worker_generation"],
+           "lease_generation":a["lease_generation"],"resource_kind":a["resource_kind"],
+           "input_digest":a["input_digest"],"output_digest":a["output_digest"],
+           "receipt_digest":a["receipt_digest"],"artifact_path":a["artifact_path"],
+           "error_type":a["error_type"],"error_detail":a["error_detail"],
+           "started_at":a["started_at"],"finished_at":a["finished_at"],
+           "expires_at":a["expires_at"]}
+    return _redact_dag_detail(brief) if redact else brief
+
+
+def _redact_handoff_row(row):
+    # Handoff ids, digests and cursor are protocol values the caller echoes back verbatim;
+    # only the two payload carriers (worker outputs, external preview payload) are
+    # execution-produced text and take the detail redaction.
+    out=dict(row)
+    for key in ("preview","return"):
+        out[key]=_redact_dag_detail(out.get(key))
+    return out
 
 
 def _dag_run_summary_view(service,run_id):
@@ -3609,7 +3630,7 @@ def _dag_run_summary_view(service,run_id):
     return v
 
 
-def _06a_task_detail(service,project_id,run_id,task_id,*,attempt=None,after=0,limit=50):
+def _06a_task_detail(service,project_id,run_id,task_id,*,attempt=None,after=0,limit=50,redact=True):
     from ..contracts.identity import sha256 as _sha
     if attempt is not None and (type(attempt) is not int or attempt<1):
         raise ValueError("attempt must be a positive integer")
@@ -3627,6 +3648,9 @@ def _06a_task_detail(service,project_id,run_id,task_id,*,attempt=None,after=0,li
         raise KeyError("task not found in run")
     attempts=service.store.dag_attempts(run_id,task_id=task_id,attempt=attempt)
     handoffs=[h for h in service.store.dag_handoffs(run_id,task_id=task_id)]
+    # The HTTP route keeps the default and never serves raw execution text. Only trusted
+    # in-process consumers that must evaluate the real output (08A node refs) opt out.
+    scrub=_redact_dag_detail if redact else (lambda value,depth=0: value)
     all_events=row["events"]
     evs=[e for e in all_events if (e["detail"].get("task_id")==task_id or
                                    e["detail"].get("stage_id")==task_id)]
@@ -3636,7 +3660,7 @@ def _06a_task_detail(service,project_id,run_id,task_id,*,attempt=None,after=0,li
     page=evs[:limit]
     has_more=len(evs)>limit
     nxt=page[-1]["sequence"] if page else after
-    items=_redact_dag_detail(page)
+    items=scrub(page)
     logs=[{"sequence":e["sequence"],"kind":e["kind"],
            "text":"%s %s"%(e["kind"],_dag_digest(e["detail"])[:12]),"detail":e["detail"]}
           for e in items]
@@ -3644,14 +3668,15 @@ def _06a_task_detail(service,project_id,run_id,task_id,*,attempt=None,after=0,li
     downstream=sorted(k for k,ps in deps.items() if task_id in ps)
     return _jsonable({
         "run_id":run_id,"project_id":project_id,"plan_digest":dr["plan_digest"],
-        "run_state":row["state"],"task_id":task_id,"node":_redact_dag_detail(node),
-        "task":_redact_dag_detail(t),"status":t["status"],"attempt":t["attempt"],
-        "input_refs":_redact_dag_detail(node.get("input_refs") if node.get("input_refs") is not None else node.get("inputs")),
-        "bound_inputs":_redact_dag_detail(node.get("bound_inputs") or node.get("inputs")),
-        "parameters":_redact_dag_detail(node.get("parameters")),"output":_redact_dag_detail(t.get("output")),
+        "run_state":row["state"],"task_id":task_id,"node":scrub(node),
+        "task":scrub(t),"status":t["status"],"attempt":t["attempt"],
+        "input_refs":scrub(node.get("input_refs") if node.get("input_refs") is not None else node.get("inputs")),
+        "bound_inputs":scrub(node.get("bound_inputs") or node.get("inputs")),
+        "parameters":scrub(node.get("parameters")),"output":scrub(t.get("output")),
         "receipt_digest":t.get("receipt_digest"),
         "upstream":deps.get(task_id,[]),"downstream":downstream,
-        "attempts":[_dag_attempt_brief(a) for a in attempts],"handoffs":handoffs,
+        "attempts":[_dag_attempt_brief(a,redact=redact) for a in attempts],
+        "handoffs":[_redact_handoff_row(h) for h in handoffs] if redact else handoffs,
         "events":items,"logs":logs,"next":nxt,"next_cursor":nxt,"has_more":has_more,
         "after":after,"last_sequence":all_events[-1]["sequence"] if all_events else 0,
         "training_authorized":False,"autostart":False,
