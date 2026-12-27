@@ -61,3 +61,10 @@ Python `test_r6_objective_api.py` 3 项与 01B 相同（目标草稿→revision 
 - **焦点（focus）**：`App.tsx` 有 `focusObjectiveEditor`（目标编辑聚焦回调），vendored `browser.mjs` 有 `:focus-visible` 样式与 Chat 发送后 `draft.focus()`，但本轮测试**未在真实浏览器测量键盘焦点顺序/焦点可见性** → **NOT_RUN**（SSR HTML 不含焦点行为）。
 - **真实浏览器挂载/卸载与 Element 异常回退**：`mountList/mountChat/mountDag` 的浏览器 DOM 挂载、`destroy()` 清理监听器、以及 `failed` 只读回退在真实浏览器中的渲染，本轮均未跑浏览器验证 → **NOT_RUN**（仅代码审阅与 SSR/纯视图测试）。
 - **独立 review**：`review=recommended`。本文不宣称独立 review；本地 git/docs 未见 01C 专项独立审查记录，远端 PR review 状态未查询（NOT_RUN）。
+
+## 最终独立复审（候选 `28eba54`）
+
+独立复审（只读；12 个路由纯函数探针全部 PASS，另含 Chat 15 / 血缘 12）：01C **PASS（P0=0 / P1=0 / P2=0 / P3=1）**。上文「本文不宣称独立 review」为历史声明，由本节取代。
+
+- 复审确认：project+route→view 完整；五入口、项目切换（`key={id:page}` 重置子树 + epoch/abort 防跨项目泄漏）、目标编辑、旧路由迁移全部在位；hash 严格优先于 `?page=`，alias 与 run 深链映射正确，非法 ID（`..`、`p%2F%2Fx`、`<script>`）一律归一为 null。
+- **P3-4（已处理）**：本文件此前如实声明双宽度 390 截图本轮 NOT_RUN、27/27 为历史转引。终审后在候选 `f0d5d0b` 以真实 uvicorn + 官方 `apps/web/dist` 重跑 `r6_shell_browser.py`：**27/27 PASS**（1280 / 390，含 `mobile-no-page-overflow`、`element-remount-no-fallback`、`model-import-card-lineage`、旧深链与回到现代首页），零 page error / console error / 请求失败。最终候选上的复跑结果见 `10C-integration-delivery.md`。

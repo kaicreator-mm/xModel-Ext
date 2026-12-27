@@ -77,6 +77,20 @@ class R6HandoffApiTests(unittest.TestCase):
         self.assertEqual(len(after["quarantine_history"]), 1)
         self.assertEqual(len(self.client.get(self.base + "/datasets?studio=true").json()["items"]), 1)
 
+        # Re-previewing the restored bytes lifts the quarantine (here as a new heuristic draft,
+        # because the accepted draft carried an explicit user mapping); the original accept
+        # then replays its true earlier success instead of being refused forever.
+        lifted = self.client.post(self.base + "/handoffs/preview", json={"handoff_id": handoff_id, "return_dir": str(ret), "note_text": "按 README 映射"})
+        self.assertEqual(lifted.status_code, 200, lifted.text)
+        self.assertEqual(lifted.json()["state"], "READY_FOR_CONFIRMATION")
+        self.assertIn(lifted.json()["mapping_revision"], (2, 3))
+        self.assertIsNone(self.client.get(self.base + f"/handoffs/{handoff_id}").json()["quarantine"])
+        recovered = self.client.post(self.base + "/handoffs/accept", json={"handoff_id": handoff_id, "manifest_digest": revised.json()["manifest_digest"], "mapping_revision": 2, "confirmed": True, "request_key": "accept-1"})
+        self.assertEqual(recovered.status_code, 200, recovered.text)
+        self.assertTrue(recovered.json()["idempotent_replay"])
+        self.assertEqual(recovered.json()["dataset_revision"], 1)
+        self.assertEqual(len(self.client.get(self.base + "/datasets?studio=true").json()["items"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

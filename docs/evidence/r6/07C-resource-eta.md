@@ -376,3 +376,12 @@ const resourceClient = useMemo(() => createResourceEtaClient(), []);
 
 - **P3-4（记录，未改）**：设备监控对未知 `device_uuid` 不返回 404，而是给出派生的空闲视图（`NO_QUEUED_JOBS`；无伪造峰值 / 任务 / 租约，authority 标志全 False）；共享设备队列按 07B 不变量全局呈现，逐任务带 `project_id` 标注。后续建议：`ResourceMonitorPanel` 显式标注 / 过滤他项目任务条目，并对完全无队列且无租约记录的 UUID 区分「未知设备」。
 - 复审确认：ETA 只来自真实进度观察，无观察即 `INSUFFICIENT_SAMPLES` → `UNKNOWN`（`low/high/point=null`）；终态无 `finished_at` 绝不显示 `KNOWN 0s`；监控只读 SQLite，不调用 `nvidia-smi`，`runnable/gpu_allocated/queue_mutated` 恒 False。
+
+## 旅程复活与挂载面板离线映射缺陷（`0d262e8`）
+
+在当前树上重跑 `r6_07c_browser.py`（上次通过绑定 `ff43590`）暴露两层问题，均已处理：
+
+1. **旅程自 `6bfd3f1` 起被静默遮蔽**：统一集成把 07C 生产路由注册进 `create_app`，FastAPI 按注册顺序匹配，旅程后注册的夹具路由（合成遥测喂给真实 store/manager）不再被命中，服务端 ETA 恒 `INSUFFICIENT_SAMPLES`，旅程在启动断言处失败。旅程现把三条夹具路由移到路由表前端；生产路由由 `tests/workflow/test_r6_resource_eta.py`、`r6-resource-eta.test.tsx` 与 `r6_unified_web_browser.py`（冷启动 UNKNOWN / 跨项目 / estimate 负例）覆盖。本文件 §5 的 36/36 记录自 `6bfd3f1` 起即不可复现，此事实此前未被声明。
+2. **真实 UI 缺陷（已修复）**：挂载的 `ResourceEtaPanel` 与 `DeviceMonitorPanel` 以 `offline={st.online !== false}` 传参，语义反转——网络中断（`online=false`）渲染「请求未通过（HTTP 4xx / 服务拒绝，服务在线非离线）」告警，而 4xx 反而渲染「离线 / 连接中断」告警。该接线同样由 `6bfd3f1` 引入；视图层测试直接传 `offline` prop，故 18 个用例全绿却未触及接线，只有浏览器旅程能到达。现经 `offlineFromFetchState()` 单点映射（仅 `online === false` 判离线），并补回归：reducer 状态 → 映射 → 视图告警分支，以及真实 poller + client 在 `fetch` 拒绝时判离线、在 404 时判在线。修复后旅程 route-abort、Chromium 原生 `set_offline`、恢复在线三步均通过。
+
+说明：这是在终审（R4 判 07C 仅 P3-4 记录项）之后、由复活陈旧旅程发现的缺陷，未经独立复审；处置证据为旅程与单测本身。

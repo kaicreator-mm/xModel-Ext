@@ -148,3 +148,8 @@ npm --prefix apps/web run build
   --evidence D:\xDev\_tmp\xModel-Ext-i106-r6-k3\08a-evidence-rerun \
   --summary-json <临时路径>/08A-browser-report.json
 ```
+
+## 浏览器报告代码身份绑定与最终候选复跑
+
+- 独立复审（R5）P3-b：此前 `08A-browser-report.json` 没有任何代码身份字段。`r6_08a_browser.py` 现把 `git_head` / `git_tree` / `git_dirty_tracked_files` / 脚本与 `dist/index.html` 的 SHA-256 / 相关前后端源文件 SHA-256 写入报告 `code_identity`，摘要 JSON 同步携带。
+- 在候选 `f0d5d0b`（tree `70772dd2…`）复跑：1280 **23/23**、390 **23/23**，HTTP 边界 3 项（FIT 角色数据集 400 `INVALID_EVAL_ROLE`、holdout 路径 400 `FORBIDDEN_DATASET_PATH`、跨项目 run 404），`route_mocks=0`。真实 COMET / GPU / 模型下载 / 付费 API 均 NOT_RUN，边界不变。最终候选上的复跑结果见 `10C-integration-delivery.md`。

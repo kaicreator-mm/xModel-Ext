@@ -46,3 +46,11 @@ This proves the real rclone/Drive transfer and readback for a synthetic prompt p
 - **03B-F2（P3，已修复）**：`export_handoff(direction=...)` 与提示词已绑定方向矛盾时静默重绑 schema，而 `PROMPT.md` 仍写原方向，交接包自相矛盾。修复：矛盾方向拒绝 `DIRECTION_REBIND_CONFLICTS_PROMPT`；提示词未绑定方向时仍可显式指定。Web 端导出不传 direction，不受影响。
 - 复审确认无需修改：导出与接收强制 `confirmed=True`、prompt digest 绑定、回传目录越界/符号链接/隐藏目录拒绝、指令性 README 只打标不执行、敌意 LLM 映射提议全拒、非 FIT 行隔离、坏行默认拒绝、rclone 三重门、Node 桥仅 pin 校验后加载、子进程环境白名单不带 API key。
 - NOT_RUN 不变：真实 Gemini 调用（代码中不存在 Gemini 客户端）；真实 Drive 往返仅由上文 2026-12-26 补充段记载，本轮未复跑。
+
+### 03B-F1 修复的收紧（`0d262e8`）
+
+复审方自己的探针在其持久化 state 目录上重放时暴露了首版修复的一个可用性死角：目录恢复为原字节后，内容幂等的预览不会新建设计稿，交接仍停留在 `QUARANTINED`，于是同键重放被一律拒绝、无法再成功。处理：
+
+- 干净的内容幂等预览现在同样解除 accept 期漂移隔离（不新建设计稿版本，不改写隔离历史）；
+- 活动隔离期间的拒绝按原隔离类别抛出：漂移类抛 `HandoffDriftError`（与首次检测同类、同码），其余抛 `HandoffConflict`；
+- 复审方 23 个 03B 探针（含 P11 / P11b）与 7 个 HTTP 探针在其原 state 目录上重放：缺陷复现用例 H03 不再复现（重放得 409 `DIRECTORY_DRIFT_QUARANTINED`），其余全部 PASS。

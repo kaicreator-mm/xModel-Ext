@@ -1038,6 +1038,7 @@ class R6HandoffTests(unittest.TestCase):
         self.assertEqual(a2["acceptance_id"], a1["acceptance_id"])
 
         # Drifted directory: the same request_key is quarantined exactly like a fresh accept.
+        original_bytes = (ret / "data.jsonl").read_bytes()
         with (ret / "data.jsonl").open("ab") as f:
             f.write('{"zh_src":"extra","my_tgt":"ပို"}\n'.encode("utf-8"))
         with self.assertRaises(h.HandoffDriftError) as cd:
@@ -1049,14 +1050,30 @@ class R6HandoffTests(unittest.TestCase):
         self.assertEqual(hd["status"], "QUARANTINED")
         self.assertEqual(len(hd["quarantine_history"]), 1)
 
-        # The active quarantine keeps refusing (replay and new key alike) until a clean
-        # re-preview, without stacking duplicate quarantine events.
-        with self.assertRaises(h.HandoffConflict) as cq:
+        # The active quarantine keeps refusing (replay and new key alike) with the drift
+        # error class, without stacking duplicate quarantine events.
+        with self.assertRaises(h.HandoffDriftError) as cq:
             self.accept(d, request_key="req-replay", registry=reg)
         self.assertEqual(cq.exception.code, "DIRECTORY_DRIFT_QUARANTINED")
-        with self.assertRaises(h.HandoffError):
+        with self.assertRaises(h.HandoffDriftError):
             self.accept(d, request_key="req-after-quarantine", registry=reg)
         self.assertEqual(len(h.get_handoff("p1", hid, state_root=self.state_root)["quarantine_history"]), 1)
+        self.assertEqual([i["revision"] for i in reg.list_datasets("p1")["items"]], [1])
+
+        # Restoring the exact previewed bytes and re-previewing lifts the quarantine even
+        # though the preview is content-idempotent (no new mapping revision); the original
+        # same-key accept then replays its true earlier success again.
+        (ret / "data.jsonl").write_bytes(original_bytes)
+        lifted = h.preview_return("p1", hid, str(ret), state_root=self.state_root, clock=self.clock)
+        self.assertTrue(lifted["idempotent_replay"])
+        self.assertEqual(lifted["mapping_revision"], d["mapping_revision"])
+        hd2 = h.get_handoff("p1", hid, state_root=self.state_root)
+        self.assertNotEqual(hd2["status"], "QUARANTINED")
+        self.assertIsNone(hd2["quarantine"])
+        self.assertEqual(len(hd2["quarantine_history"]), 1, "lifting never rewrites history")
+        a3 = self.accept(d, request_key="req-replay", registry=reg)
+        self.assertTrue(a3["idempotent_replay"])
+        self.assertEqual(a3["acceptance_id"], a1["acceptance_id"])
         self.assertEqual([i["revision"] for i in reg.list_datasets("p1")["items"]], [1])
 
     # ------------------------------------------------------------------

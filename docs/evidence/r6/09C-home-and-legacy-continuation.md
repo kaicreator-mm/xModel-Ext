@@ -139,3 +139,7 @@
   - 08A `no_gain` 对照使用服务端协议场景（页面明确标含工程夹具证据、`real_comet/real_gpu=NOT_RUN`）；
   - 手工采纳不等于质量、手机可用或部署资格（页面明确标 `mobile_usable=false`、`quality_qualified=false`、`base_replaced=false`）；
   - 09C 独立 Review（`recommended`）未在本 Builder 上下文内执行或自审宣称通过。
+
+## 旅程对齐 09C P2 收尾后的行为（`0d262e8`）
+
+`r6_09c_browser.py` 仍断言 P2 收尾（`ea8c1c6`）之前的首页经验卡片：`experience-repairing-tag` 含「修复中」且入口按钮禁用。该占位自 `ea8c1c6` 起已被「正式入口可用」的启用链接取代（见 `09C-p2-closure.md` 与 `r6_09c_review2_browser.py`），旧脚本在当前树必然失败。断言改为：经验卡片可见、入口为启用的 `<a>` 且 `href` 指向正式面板路由、卡片文本不含「修复中 / 暂不可用」、首页不挂载经验面板且零 09B advisor 请求。此后 1280 / 390 两宽全部检查 PASS。

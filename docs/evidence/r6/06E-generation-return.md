@@ -324,3 +324,13 @@ PYTHONPATH="C:/Users/cc/AppData/Local/Temp/pytest_py313_shim" \
   --evidence "D:/xDev/_tmp/xModel-Ext-i106-r6-k3/06e-browser-evidence-rerun" \
   --state-dir "D:/xDev/_tmp/xModel-Ext-i106-r6-k3/06e-browser-state-rerun"
 ```
+
+## 旅程对齐统一集成后的行为（`0d262e8`）
+
+`r6_06e_browser.py` 上次通过绑定 `740e640` / `77b8f4b`；在当前树重跑时三处陈旧期望被纠正，无产品缺陷：
+
+- **harness 项目恢复**：官方 `<App />` 挂载在 harness 内会对落地 URL 做一次性规范化（`history.replaceState`），把 `?project=` 折进 hash 路径，刷新后 harness 读不到项目而显示「缺少 project / runId / dagHandoffId 参数」。harness 现与 App 用同一解析器 hash 优先取项目，其余上下文参数仍在 query 中保留。
+- **「离开 harness」断言**：统一集成后官方 App 自身为 Gemini 交接任务挂载同一 `GenerationReturnPanel`，页面内出现 `gen06e-panel` 是预期；断言改为证明官方根 URL、harness 专属挂载位不存在、官方 06B 面板存在。
+- **重启窗口内的只读查询**：统一首页会对每个最近计划发 `GET /plans/{id}/runs?limit=1`；在旅程刻意做的后端原地重启窗口内，Vite 开发代理对这两条只读请求返回自身的 500（生产构建无此代理）。它们按 `stage` 标记单独计数并写入报告 `restart_window_proxy_errors`，其余任何非 2xx 仍视为意外。旅程另在失败时记录阶段名、harness 面板文本与离开断言的诊断字段。
+
+重跑（1280 / 390）100 项全部 PASS，`state=PASS`；真实 Drive / Gemini / GPU 仍为 NOT_RUN，边界不变。

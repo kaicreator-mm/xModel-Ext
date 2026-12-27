@@ -2475,6 +2475,15 @@ def preview_return(project_id, handoff_id, return_dir=None, *, state_root, sourc
             if same:
                 out = dict(latest)
                 out["idempotent_replay"] = True
+                # A clean re-preview of identical content must also lift an active
+                # quarantine raised at accept time (directory drift), otherwise a user who
+                # restores the exact previewed bytes could never accept again.
+                if draft_body["state"] != "QUARANTINED" and handoff["status"] == "QUARANTINED":
+                    db.execute(
+                        "UPDATE handoffs SET status=?, quarantine_json=NULL, active_draft_json=?,"
+                        " active_context_json=?, updated_at=? WHERE project_id=? AND handoff_id=?",
+                        (draft_body["state"], latest_row["record_json"],
+                         latest_row["context_json"], now, project_id, handoff_id))
                 db.execute("COMMIT")
                 return out
 
@@ -2758,15 +2767,21 @@ def _quarantine_return_drift(db, project_id, handoff_id, handoff, draft, drift_i
 def _refuse_active_quarantine(handoff):
     """An actively quarantined handoff never answers accept with success, replays included.
 
-    Only a fresh preview of a clean directory clears the quarantine.
+    Only a fresh clean preview lifts the quarantine. Drift-type quarantines keep raising
+    HandoffDriftError so callers see the same class as the original detection.
     """
     quarantine = handoff["quarantine_json"]
     if handoff["status"] != "QUARANTINED" or not quarantine:
         return
-    raise HandoffConflict("回传处于隔离状态，拒绝接收；请重新预览干净目录后再确认",
-                          code=quarantine.get("code") or "QUARANTINED",
-                          details={"quarantine": quarantine},
-                          repair_prompt=quarantine.get("repair_prompt"))
+    code = quarantine.get("code") or "QUARANTINED"
+    error_class = HandoffDriftError if code in _DRIFT_QUARANTINE_CODES else HandoffConflict
+    raise error_class("回传处于隔离状态，拒绝接收；请重新预览干净目录后再确认",
+                      code=code,
+                      details={"quarantine": quarantine},
+                      repair_prompt=quarantine.get("repair_prompt"))
+
+
+_DRIFT_QUARANTINE_CODES = frozenset({"DIRECTORY_DRIFT_QUARANTINED", "CROSS_PROJECT_HANDOFF"})
 
 
 def accept_return(project_id, handoff_id, *, manifest_digest, mapping_revision, confirmed=False,

@@ -80,3 +80,7 @@
 - 未运行 GPU 训练/推理、真实 COMET、真实 Drive/Gemini 网络同步（沿用各域本地合成/CPU 工程验证边界）；本冒烟不重复跑 08B LoRA 合并与量化训练全流程（由 08B 自身测试覆盖），验证的是正式 `create_app` 路由挂载、候选面板入口与项目隔离。
 - `Attempt/restart` 语义为窗口内观测代数/显式 attempt 与 `job.attempt` 的保守最大值口径；纯显式 `intervals` 未给 `activity` 时保持 unknown（未分类）而不回退 training。
 - 共享工位中 `IterationPanel.tsx`、`templates/*`、`contracts/advisor.py`、`experience_advisor*` 等改动/未跟踪文件均属并行 09B builder；`candidates.py` 的 P2 修复由 08B builder 完成并已在本工作树验证兼容。本任务未对上述文件做任何写入。
+
+## 后续更正：07C 审查 P2 修复引入的离线告警接线反转
+
+本文件 §3 记录的 07C P2 修复（`6bfd3f1`）在挂载面板处以 `offline={st.online !== false}` 接线，语义反转：网络中断渲染「HTTP 4xx / 服务拒绝，服务在线」告警，4xx 渲染「离线 / 连接中断」告警。当时的 19/17 用例只覆盖 reducer 与直接传 prop 的视图，未覆盖接线；能够到达接线的 `r6_07c_browser.py` 又因生产路由先注册而被遮蔽，故该缺陷未被本文件的自验证发现。已在 `0d262e8` 修复并补回归，详见 `07C-resource-eta.md` 末节。
