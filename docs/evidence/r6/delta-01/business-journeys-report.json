@@ -1,0 +1,2147 @@
+{
+  "schema": "xmodel.r6.delta.business-loop-browser.v1",
+  "state": "PASS",
+  "base_url": "http://127.0.0.1:52111",
+  "state_root": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\business-loop-state-20261228-044744",
+  "browser_executable": "C:\\Users\\cc\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe",
+  "browser_version": "151.0.7922.34",
+  "build": {
+    "command": [
+      "C:\\Users\\cc\\AppData\\Local\\fnm_multishells\\8792_1798408287557\\node.EXE",
+      "D:\\xDev\\xModel-Ext\\xModel-Ext-i106-r6-k3\\apps\\web\\node_modules\\vite\\bin\\vite.js",
+      "build",
+      "--outDir",
+      "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\dist",
+      "--emptyOutDir"
+    ],
+    "dist": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\dist",
+    "log": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\dist-vite-build.log",
+    "index_sha256": "0c939e01b59739beae5e2dd0a84c160cc50fedcbd22ab2431616f9c6cad63e1b"
+  },
+  "dist_index_sha256": "0c939e01b59739beae5e2dd0a84c160cc50fedcbd22ab2431616f9c6cad63e1b",
+  "code_identity": {
+    "git_head": "183aec5c29442a0f06b8b06a269dc665cb0c03d8",
+    "files_sha256": {
+      "tests/ui/integration/r6_delta_business_loop_browser.py": "411bd5164a70730b1b29cec3fd166bfecf241c419bb8c2df23e418c9a145f470",
+      "tests/api/test_r6_real_cpu_closed_loop_api.py": "1353d3c937790f2f13caa0294229e61db044514ad91e1a3a4fa08857f1ec1caf",
+      "apps/web/src/RunPreflight.tsx": "9b7d781b4e1d9bb563248a2d2d8ed29ba3213be1c5d75120c79586bce5e7e8b4",
+      "apps/web/src/RunWorkbench.tsx": "f08edc86c983a004cfe1c47c0952f25ca8642142b6b89b42d69040837eb3140d",
+      "apps/web/src/executionCoverage.tsx": "350082f3b5a55f9f01e79a65763d7e3895ad3314529337661c794293edfe927b",
+      "apps/web/src/models/ModelDetail.tsx": "0cda601fad6c832f9f38306266104dac8c4f8e28611e936e67f9c4fca85fa0e3",
+      "apps/web/src/models/ModelsPage.tsx": "c8406f34f975999a2aa2568f1ba02faa6f0f27f9edef0e2f3413d88563e6f1e5",
+      "apps/web/src/models/sections.tsx": "d853b9c846d490e7d796ffd5f9d0cdef0c85e05f75a0cc56b542963da785da06",
+      "apps/web/src/datasets/DatasetsPage.tsx": "898671c91d5d02abc0c7ddeb9abcc3f14f72c0ba31d785fe2a1651acf35e02f4",
+      "apps/web/src/templates/ExperienceAdvisorPanel.tsx": "2a2b55e342e85e5f590c2829f910a1f3be885a3791389f354ba92c088b92ddeb",
+      "src/xmodel_ext/models/lineage.py": "6260882a152f23751c0fb86c26d72626746dd3c3725cc6669a00c87d91f6da62",
+      "src/xmodel_ext/workflow/handlers.py": "b39a0bbf5ec7e01077896972026cfc012d072928d0ba52daadc0a3ee775df024",
+      "src/xmodel_ext/workflow/service.py": "0f19c0f2177a2a615254fca4dc770dd9e056cce96bbd41a50c9a305c2b809edf",
+      "src/xmodel_ext/workflow/coverage.py": "61e4d826ce97453b93ba949d63820f6079f7e08d728fee13e9e9341157396d63"
+    },
+    "files_sha256_after": {
+      "tests/ui/integration/r6_delta_business_loop_browser.py": "411bd5164a70730b1b29cec3fd166bfecf241c419bb8c2df23e418c9a145f470",
+      "tests/api/test_r6_real_cpu_closed_loop_api.py": "1353d3c937790f2f13caa0294229e61db044514ad91e1a3a4fa08857f1ec1caf",
+      "apps/web/src/RunPreflight.tsx": "9b7d781b4e1d9bb563248a2d2d8ed29ba3213be1c5d75120c79586bce5e7e8b4",
+      "apps/web/src/RunWorkbench.tsx": "f08edc86c983a004cfe1c47c0952f25ca8642142b6b89b42d69040837eb3140d",
+      "apps/web/src/executionCoverage.tsx": "350082f3b5a55f9f01e79a65763d7e3895ad3314529337661c794293edfe927b",
+      "apps/web/src/models/ModelDetail.tsx": "0cda601fad6c832f9f38306266104dac8c4f8e28611e936e67f9c4fca85fa0e3",
+      "apps/web/src/models/ModelsPage.tsx": "c8406f34f975999a2aa2568f1ba02faa6f0f27f9edef0e2f3413d88563e6f1e5",
+      "apps/web/src/models/sections.tsx": "d853b9c846d490e7d796ffd5f9d0cdef0c85e05f75a0cc56b542963da785da06",
+      "apps/web/src/datasets/DatasetsPage.tsx": "898671c91d5d02abc0c7ddeb9abcc3f14f72c0ba31d785fe2a1651acf35e02f4",
+      "apps/web/src/templates/ExperienceAdvisorPanel.tsx": "2a2b55e342e85e5f590c2829f910a1f3be885a3791389f354ba92c088b92ddeb",
+      "src/xmodel_ext/models/lineage.py": "6260882a152f23751c0fb86c26d72626746dd3c3725cc6669a00c87d91f6da62",
+      "src/xmodel_ext/workflow/handlers.py": "b39a0bbf5ec7e01077896972026cfc012d072928d0ba52daadc0a3ee775df024",
+      "src/xmodel_ext/workflow/service.py": "0f19c0f2177a2a615254fca4dc770dd9e056cce96bbd41a50c9a305c2b809edf",
+      "src/xmodel_ext/workflow/coverage.py": "61e4d826ce97453b93ba949d63820f6079f7e08d728fee13e9e9341157396d63"
+    },
+    "changed_during_run": []
+  },
+  "scope": {
+    "training": "REAL_CPU_TRAINING_CPU_FIXTURE_TINY_LLAMA",
+    "gpu": "NOT_RUN",
+    "gpu_training": "NOT_RUN",
+    "formal_research_training": "NOT_RUN",
+    "model_quality": "FIXTURE_NOT_QUALITY_EVIDENCE",
+    "paid_api_calls": 0,
+    "mocks": 0,
+    "honest_loop_outcome": {
+      "winner": "J@3200",
+      "reason": "NO_GAIN_RETAIN_J",
+      "negative_result": false,
+      "note": "honest selection outcome of the tiny random-init CPU fixture; NOT quality evidence"
+    }
+  },
+  "training": "REAL_CPU_TRAINING_CPU_FIXTURE_TINY_LLAMA",
+  "gpu": "NOT_RUN",
+  "model_quality": "FIXTURE_NOT_QUALITY_EVIDENCE",
+  "paid_api_calls": 0,
+  "mocks": 0,
+  "ids": {
+    "project_id": "01bb7442d5b74f66b1e247fe7d92242d",
+    "imported_model": {
+      "id": "tiny-llama-f03db3ae736f",
+      "revision": 1,
+      "digest": "208b215e75f30966d366b8a578fbce72d315cf550937d157c82d25bc61516470"
+    },
+    "remote_acquired_model": {
+      "source": "sshleifer/tiny-gpt2",
+      "id": "sshleifer-tiny-gpt2-b9550c3c8908",
+      "revision": 1,
+      "acquisition_id": "7bfcb6fc7e39475d91e95d06abc0b4ab"
+    },
+    "dataset_history": {
+      "id": "fit-history-097d036c20b9",
+      "revision": 1
+    },
+    "dataset_mobile": {
+      "id": "fit-mobile-8c5e9c4cd8be",
+      "revision": 1
+    },
+    "admitted_views": [
+      {
+        "digest": "09c0aa2f438c",
+        "direction": "my-zh",
+        "admitted": true
+      },
+      {
+        "digest": "7f1da12b490a",
+        "direction": "zh-my",
+        "admitted": true
+      },
+      {
+        "digest": "15ae465f4068",
+        "direction": "my-zh",
+        "admitted": true
+      },
+      {
+        "digest": "ac5c4858d0f4",
+        "direction": "zh-my",
+        "admitted": true
+      }
+    ],
+    "template_id": "Hy-MT3-1-8B-R41-1",
+    "plan_id": "plan-9b6b935b73e4f1bdc281",
+    "run_success_loop": "37d3d00349d4da31b64b431b65ef82c6",
+    "loop_elapsed_s": 30.8,
+    "loop_decision": {
+      "winner": "J@3200",
+      "reason": "NO_GAIN_RETAIN_J",
+      "negative_result": false
+    },
+    "registered_adapter": "r6-C25-37d3d003",
+    "merged_model": "r6-C25-37d3d003-merged",
+    "run_recovery_loop": "014b90296c80b79d8e6759f24ca20807"
+  },
+  "journey_counts": {
+    "J01@1280": {
+      "PASS": 7,
+      "FAIL": 0
+    },
+    "J01R@1280": {
+      "PASS": 5,
+      "FAIL": 0
+    },
+    "J02@1280": {
+      "PASS": 6,
+      "FAIL": 0
+    },
+    "J03@1280": {
+      "PASS": 3,
+      "FAIL": 0
+    },
+    "J04@1280": {
+      "PASS": 16,
+      "FAIL": 0
+    },
+    "J05@1280": {
+      "PASS": 21,
+      "FAIL": 0
+    },
+    "J06@1280": {
+      "PASS": 8,
+      "FAIL": 0
+    },
+    "J07@1280": {
+      "PASS": 9,
+      "FAIL": 0
+    },
+    "J01@390": {
+      "PASS": 7,
+      "FAIL": 0
+    },
+    "J01R@390": {
+      "PASS": 2,
+      "FAIL": 0
+    },
+    "J02@390": {
+      "PASS": 3,
+      "FAIL": 0
+    },
+    "J03@390": {
+      "PASS": 3,
+      "FAIL": 0
+    },
+    "J04@390": {
+      "PASS": 9,
+      "FAIL": 0
+    },
+    "J05@390": {
+      "PASS": 5,
+      "FAIL": 0
+    },
+    "J07@390": {
+      "PASS": 1,
+      "FAIL": 0
+    }
+  },
+  "checks": [
+    {
+      "name": "P0-create-project-from-ui",
+      "state": "PASS",
+      "detail": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/home"
+    },
+    {
+      "name": "P0-server-has-created-project",
+      "state": "PASS",
+      "detail": "01bb7442d5b74f66b1e247fe7d92242d"
+    },
+    {
+      "name": "J01-1280-preview-local-usable",
+      "state": "PASS",
+      "detail": {
+        "state": "PREVIEW_READY",
+        "usable": true
+      },
+      "journey": "J01",
+      "width": "1280"
+    },
+    {
+      "name": "J01-1280-preview-shows-state-tags",
+      "state": "PASS",
+      "detail": "可用（字节已在本地）\nstate=PREVIEW_READY\nusable=true\n获取不可用：文件已在本地：无需获取，可直接校验并登记\n预览：PREVIEW_READY · usable=true\n{\n  \"acquisition\": {\n    \"available\": false,\n    \"file_count\": 8,\n    \"reason\": \"ALREADY_LOCAL\",\n  ",
+      "journey": "J01",
+      "width": "1280"
+    },
+    {
+      "name": "J01-1280-commit-navigates-to-model-detail",
+      "state": "PASS",
+      "detail": {
+        "id": "tiny-llama-f03db3ae736f",
+        "revision": 1,
+        "digest": "208b215e75f30966d366b8a578fbce72d315cf550937d157c82d25bc61516470"
+      },
+      "journey": "J01",
+      "width": "1280"
+    },
+    {
+      "name": "J01-1280-detail-real-identity-and-no-training",
+      "state": "PASS",
+      "detail": {
+        "model_id": "tiny-llama-f03db3ae736f",
+        "has_flags": true
+      },
+      "journey": "J01",
+      "width": "1280"
+    },
+    {
+      "name": "J01-1280-detail-file-list-nonempty",
+      "state": "PASS",
+      "detail": {
+        "rows": 9
+      },
+      "journey": "J01",
+      "width": "1280"
+    },
+    {
+      "name": "J01-1280-model-in-list-filtered-by-entity-id",
+      "state": "PASS",
+      "detail": {
+        "filtered": true,
+        "card_head": "模型列表（1 / 1）\n全 部\n基 座\nAdapter\n量 化\n模型\t类型\tmodel_type\t精度类型\t状态\t详情\n\n模型\n\t\n类型\n\t\nmodel_type\n\t\n精度类型\n\t\n状态\n\t\n详情\n\ntiny-llama\t基础权重\tllama\tF32\tREGISTERED\t\n查看详情与血缘",
+        "committed_id": "tiny-llama-f03db3ae736f"
+      },
+      "journey": "J01",
+      "width": "1280"
+    },
+    {
+      "name": "J01-1280-list-row-opens-committed-entity-detail",
+      "state": "PASS",
+      "detail": {
+        "card_model_id": "tiny-llama",
+        "committed_id": "tiny-llama-f03db3ae736f"
+      },
+      "journey": "J01",
+      "width": "1280"
+    },
+    {
+      "name": "J01R-1280-remote-preview-readonly-metadata",
+      "state": "PASS",
+      "detail": {
+        "state": "REMOTE_METADATA_ONLY",
+        "usable": false,
+        "remote": {
+          "error": null,
+          "http_status": null,
+          "provider": "huggingface",
+          "reachable": true,
+          "reason": null,
+          "restricted": false
+        },
+        "commit": "5f91d94bd9cd7190a9f3216ff93cd1dd95f2c7be",
+        "file_count": 9,
+        "total_bytes": 4734064
+      },
+      "journey": "J01R",
+      "width": "1280"
+    },
+    {
+      "name": "J01R-1280-confirm-modal-states-files-and-size",
+      "state": "PASS",
+      "detail": "将从远端获取 9 个文件 （共 4.5 MiB）到服务端本地缓存。\n获取是你显式确认的操作：仅把文件复制到服务端本地缓存；不登记、不训练，training_authorized 与 download_authorized 恒为 false。",
+      "journey": "J01R",
+      "width": "1280"
+    },
+    {
+      "name": "J01R-1280-acquire-202-ACQUIRING",
+      "state": "PASS",
+      "detail": {
+        "status": 202,
+        "state": "ACQUIRING"
+      },
+      "journey": "J01R",
+      "width": "1280"
+    },
+    {
+      "name": "J01R-1280-acquisition-LOCALIZED-integrity-verified",
+      "state": "PASS",
+      "detail": {
+        "ui_localized": true,
+        "state": "LOCALIZED",
+        "integrity": {
+          "checked_files": 9,
+          "problems": [],
+          "verified": true
+        },
+        "bytes": 4734064
+      },
+      "journey": "J01R",
+      "width": "1280"
+    },
+    {
+      "name": "J01R-1280-remote-model-registered-from-cache",
+      "state": "PASS",
+      "detail": {
+        "status": 200,
+        "id": "sshleifer-tiny-gpt2-b9550c3c8908",
+        "revision": 1
+      },
+      "journey": "J01R",
+      "width": "1280"
+    },
+    {
+      "name": "J02-1280-history-preview-registration-not-admission",
+      "state": "PASS",
+      "detail": "导入预览 · fit-history.jsonl\nPREVIEW_READY\n可用（字节已在本地）\nusable=true\ntrainable=true\n该预览可登记为不可变候选版本（登记 ≠ 准入 ≠ 训练）\n登记后生成新的 DatasetRevision；原始字节按内容寻址保存，不覆盖任何已有版本。\n数据准入：候选 · 未准入（UNKNOWN）\n质量检查通过不等于训练准入：本页不授予训练授权，training_authorized 恒为 false\n数据集 ID（登记目标）\nfit-history-097d036c20b9\n\t\n总行数\n3\n\t\n有效行\n3\n\n\n坏行\n0\n\t\n总字节\n3.8 ",
+      "journey": "J02",
+      "width": "1280"
+    },
+    {
+      "name": "J02-1280-history-detail-banner-unknown-not-admitted",
+      "state": "PASS",
+      "detail": "数据准入：候选 · 未准入（UNKNOWN）\n质量检查通过不等于训练准入：本页不授予训练授权，training_authorized 恒为 false",
+      "journey": "J02",
+      "width": "1280"
+    },
+    {
+      "name": "J02-1280-history-detail-directions-visible",
+      "state": "PASS",
+      "detail": {
+        "dataset": "fit-history-097d036c20b9",
+        "has_directions": true,
+        "distribution_head": "分布（逐来源统计，坏行单列）\n总行数\n3\n\t\n有效行\n3\n\t\n坏行\n0\n\n\n跳过空行\n0\n\t\n角色 UNLABELED\n3\nadmission_status：PENDING_VERIFICATION × 3\ndomain：business × 3\nfamily_id：sf1 × 1sf2 × 1sf3 × 1\nkind：text × 3\nschema_version：1.0.0 × 3\nsemantic_id：s1 × 1s2 × 1s3 × 1\nsplit：train × 3\nstate：candidate × 3"
+      },
+      "journey": "J02",
+      "width": "1280"
+    },
+    {
+      "name": "J02-1280-history-boundary-note-no-training-grant",
+      "state": "PASS",
+      "detail": true,
+      "journey": "J02",
+      "width": "1280"
+    },
+    {
+      "name": "J02-1280-mobile-preview-registration-not-admission",
+      "state": "PASS",
+      "detail": "导入预览 · fit-mobile.jsonl\nPREVIEW_READY\n可用（字节已在本地）\nusable=true\ntrainable=true\n该预览可登记为不可变候选版本（登记 ≠ 准入 ≠ 训练）\n登记后生成新的 DatasetRevision；原始字节按内容寻址保存，不覆盖任何已有版本。\n数据准入：候选 · 未准入（UNKNOWN）\n质量检查通过不等于训练准入：本页不授予训练授权，training_authorized 恒为 false\n数据集 ID（登记目标）\nfit-mobile-8c5e9c4cd8be\n\t\n总行数\n3\n\t\n有效行\n3\n\n\n坏行\n0\n\t\n总字节\n3.8 Ki",
+      "journey": "J02",
+      "width": "1280"
+    },
+    {
+      "name": "J02-1280-hmac-admission-all-4-views-accepted-via-http",
+      "state": "PASS",
+      "detail": [
+        {
+          "digest": "09c0aa2f438c",
+          "direction": "my-zh",
+          "admitted": true
+        },
+        {
+          "digest": "7f1da12b490a",
+          "direction": "zh-my",
+          "admitted": true
+        },
+        {
+          "digest": "15ae465f4068",
+          "direction": "my-zh",
+          "admitted": true
+        },
+        {
+          "digest": "ac5c4858d0f4",
+          "direction": "zh-my",
+          "admitted": true
+        }
+      ],
+      "journey": "J02",
+      "width": "1280"
+    },
+    {
+      "name": "J03-1280-r41-template-listed",
+      "state": "PASS",
+      "detail": {
+        "listed": true,
+        "template_id": "Hy-MT3-1-8B-R41-1",
+        "title": "Hy-MT3-1.8B-R41.1",
+        "saved_rows": 1
+      },
+      "journey": "J03",
+      "width": "1280"
+    },
+    {
+      "name": "J03-1280-arm-and-d-branch-nodes-visible",
+      "state": "PASS",
+      "detail": {
+        "opened": true,
+        "seen_nodes": [
+          "A1",
+          "A2",
+          "B1",
+          "C0",
+          "C25",
+          "C50",
+          "C_select",
+          "C_smoke",
+          "D1",
+          "D2",
+          "E1",
+          "E2"
+        ],
+        "missing": [],
+        "arms_in_template_metadata": [
+          "C0",
+          "C25",
+          "C50"
+        ],
+        "designer_head": "模板 · 训练方式 · 评测方式 · 预设（四页签共用 Chat / 表单草案架构）\nChat 与表单读写同一个 proposal（01D DraftRevision）；宿主侧栏编辑、de-ui 显示；保存前强制校验，修改派生新版本（版本只增不改）；冲突保留本地草案，绝不自动执行或自动采纳。\n页签：模板\nintent: template\nsession: template-designer\nCha"
+      },
+      "journey": "J03",
+      "width": "1280"
+    },
+    {
+      "name": "J03-1280-r41-parameters-visible",
+      "state": "PASS",
+      "detail": true,
+      "journey": "J03",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-load-assets-real-catalog",
+      "state": "PASS",
+      "detail": {
+        "tag": "05C 正式计划实例化与预检 · compiler_for_service（plans 页正式入口）\nbindings + overrides → PlanRevision + Preflight（CPU 预检，不探测/不驻留 CUDA，不"
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-preflight-ready",
+      "state": "PASS",
+      "detail": {
+        "state": "READY",
+        "digest": "d7951fed0e54284c"
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-server-coverage-ready-12-nodes",
+      "state": "PASS",
+      "detail": {
+        "status": "READY",
+        "nodes": [
+          "A1",
+          "A2",
+          "B1",
+          "C0",
+          "C25",
+          "C50",
+          "C_select",
+          "C_smoke",
+          "D1",
+          "D2",
+          "E1",
+          "E2"
+        ]
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-coverage-summary-path-complete",
+      "state": "PASS",
+      "detail": "执行路径完整：所有必经节点均有真实 handler，可派发执行。（必经 9 个节点、可选 3 个）\n模式 native_hf\n可存模板 是\n可建计划 是\n可派发 是\n覆盖摘要 ba9314be5dfd2249…",
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-coverage-nodes-list-12",
+      "state": "PASS",
+      "detail": {
+        "A1": true,
+        "A2": true,
+        "B1": true,
+        "C_smoke": true,
+        "C0": true,
+        "C25": true,
+        "C50": true,
+        "C_select": true,
+        "D1": true,
+        "D2": true,
+        "E1": true,
+        "E2": true
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-coverage-node-handlers-visible",
+      "state": "PASS",
+      "detail": {
+        "A1": true,
+        "A2": true,
+        "B1": true,
+        "C_smoke": true,
+        "C0": true,
+        "C25": true,
+        "C50": true,
+        "C_select": true,
+        "E1": true,
+        "E2": true
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-coverage-testids-present",
+      "state": "PASS",
+      "detail": {
+        "summary": 1,
+        "node_status_tags": 12,
+        "missing_alerts": 0,
+        "waiting_alerts": 0
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-coverage-real-implementation-for-all-ready-nodes",
+      "state": "PASS",
+      "detail": {
+        "真实实现": 12,
+        "ready_nodes": 12,
+        "statuses": {
+          "A1": "READY",
+          "A2": "READY",
+          "B1": "READY",
+          "C0": "READY",
+          "C25": "READY",
+          "C50": "READY",
+          "C_select": "READY",
+          "C_smoke": "READY",
+          "D1": "READY",
+          "D2": "READY",
+          "E1": "READY",
+          "E2": "READY"
+        }
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-coverage-policy-skip-d-branch",
+      "state": "PASS",
+      "detail": {
+        "D1": "READY",
+        "D2": "READY"
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-pin-POST-plans-200-with-coverage",
+      "state": "PASS",
+      "detail": {
+        "keys": [
+          "autostart",
+          "blockers",
+          "changes",
+          "confirmation",
+          "confirmation_reasons",
+          "confirmation_valid",
+          "confirmation_verified",
+          "cost_range",
+          "diff",
+          "execution_coverage",
+          "field_errors",
+          "pinned_revision"
+        ]
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-confirm-200-server-receipt",
+      "state": "PASS",
+      "detail": 200,
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-submit-202-HOLD-no-autostart",
+      "state": "PASS",
+      "detail": {
+        "state": "HOLD",
+        "runnable": false,
+        "training_authorized": false,
+        "autostart": false
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-cpu-engineering-dispatch-refused-409",
+      "state": "PASS",
+      "detail": {
+        "status": 409,
+        "code": "EXECUTION_COVERAGE_INCOMPLETE"
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-refused-dispatch-coverage-missing-nodes-ui",
+      "state": "PASS",
+      "detail": "缺少实现的节点：A1、A2、B1、C0、C25、C50、C_select、C_smoke、E1、E2",
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-refused-dispatch-HANDLER_NOT_AVAILABLE-reason-code",
+      "state": "PASS",
+      "detail": {
+        "count": 12
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J04-1280-refused-dispatch-created-no-dag-run",
+      "state": "PASS",
+      "detail": {
+        "dag_materialized": false
+      },
+      "journey": "J04",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-native-hf-dispatch-202",
+      "state": "PASS",
+      "detail": {
+        "status": 202,
+        "keys": [
+          "admission_scope",
+          "adoption_status",
+          "application_runnable",
+          "application_training_evidence",
+          "artifact_status",
+          "autostart",
+          "autostart_enabled",
+          "available_actions",
+          "cancel_available",
+          "cancel_requested"
+        ]
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-real-cpu-loop-completes",
+      "state": "PASS",
+      "detail": {
+        "state": "COMPLETE",
+        "outcome": "SUCCEEDED",
+        "elapsed_s": 30.8,
+        "detail": "DAG complete: 10 succeeded, 2 policy skipped"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-loop-no-gpu-training-flags",
+      "state": "PASS",
+      "detail": {
+        "training_authorized": false,
+        "gpu_allocated": false,
+        "native_training": true
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-all-12-node-statuses",
+      "state": "PASS",
+      "detail": {
+        "A1": "SUCCEEDED",
+        "A2": "SUCCEEDED",
+        "B1": "SUCCEEDED",
+        "C_smoke": "SUCCEEDED",
+        "C0": "SUCCEEDED",
+        "C25": "SUCCEEDED",
+        "C50": "SUCCEEDED",
+        "C_select": "SUCCEEDED",
+        "D1": "SKIPPED",
+        "D2": "SKIPPED",
+        "E1": "SUCCEEDED",
+        "E2": "SUCCEEDED"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-honest-decision-shape",
+      "state": "PASS",
+      "detail": {
+        "winner": "J@3200",
+        "reason": "NO_GAIN_RETAIN_J",
+        "adoption": "HUMAN_DECISION_ONLY",
+        "negative_result": false,
+        "candidates_considered": [
+          "C25",
+          "C50"
+        ]
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-e2-retains-baseline-no-adoption",
+      "state": "PASS",
+      "detail": {
+        "artifact_kind": "BASE_WEIGHTS",
+        "merge": {
+          "reason": "RETAIN_BASELINE",
+          "status": "SKIPPED"
+        },
+        "negative_result": false
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-06b-panel-no-training-no-gpu",
+      "state": "PASS",
+      "detail": " 游标 created_at DESC, run_id DESC）。\n本项目尚未发现固定计划；可在上方输入 planId 或 runId 深链加载，或使用下方 05C 面板实例化并派发计划。\nplanId=plan-9b6b935b73e4f1bdc281\nplan.state=READY\nrun.state=COMPLETE\ngeneration=1\ntraining_authorized=false\ngpu_allocated=false\nplan_digest=d7951fed0e54284cb9063bc293f016464ad0d04b47dbf859729121451d40abd1",
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-node-C_smoke-attempts-and-receipts-in-ui",
+      "state": "PASS",
+      "detail": {
+        "node": "C_smoke",
+        "receipts_head": "A1 · attempt=1 · output_digest=3bc1d2af053ca6ce… · artifact=dag-artifacts/d52816b8712b6921cf922460223a810d.json (10184B, sha256=290e6f1d5488…)\nA2 · attempt=1 · output_digest=0a6163d104f23b72… · artifa"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-node-C0-attempts-and-receipts-in-ui",
+      "state": "PASS",
+      "detail": {
+        "node": "C0",
+        "receipts_head": "A1 · attempt=1 · output_digest=3bc1d2af053ca6ce… · artifact=dag-artifacts/d52816b8712b6921cf922460223a810d.json (10184B, sha256=290e6f1d5488…)\nA2 · attempt=1 · output_digest=0a6163d104f23b72… · artifa"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-c-select-decision-in-ui",
+      "state": "PASS",
+      "detail": {
+        "sel_ok": true,
+        "head": "{\n  \"outputs\": {\n    \"artifacts\": {\n      \"reference_report\": {\n        \"bytes\": 6837,\n        \"path\": \"handlers/C_select/attempt-1/reference-report.json\",\n        \"sha256\": \"419cc21e1deee7d9f5865767530fc4287ff387acd63de6c6a95e8aeb3f8b1b90\"\n      },\n      \"reference_training\": {\n        \"bytes\": 130",
+        "expected": {
+          "winner": "J@3200",
+          "reason": "NO_GAIN_RETAIN_J",
+          "negative_result": false
+        }
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-e2-outcome-in-ui",
+      "state": "PASS",
+      "detail": {
+        "e2_ok": true,
+        "needle": "RETAIN_BASELINE"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-d1-policy-skip-reason-in-ui",
+      "state": "PASS",
+      "detail": {
+        "detail_head": "任务详情：输入 / 输出 / 参数 / 上下游 / 尝试 / 检查点\n当前任务：\nD1\nSKIPPED\n全部尝试（当前 attempt=0）\n重试选中任务\n在该节点打开独立评测（08A）\n输入引用（input_refs）\n{\n  \"fit\": \"input.fit\",\n  \"selection\": \"C_select.decision\"\n}\n绑定输入（bound_inputs）\n{\n  \"fit\": {\n    \"dataset_ref\": {\n      \"digest\": \"ebe549c2a315de4807785b55603a15ae0782a8b554221ecb25e124f015"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-merge-receipt-register-then-merge",
+      "state": "PASS",
+      "detail": {
+        "steps": [
+          "REGISTER_ADAPTER",
+          "MERGE",
+          "QUANTIZE"
+        ]
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-merged-model-registered-in-registry",
+      "state": "PASS",
+      "detail": {
+        "adapter_name": "r6-C25-37d3d003",
+        "merged_name": "r6-C25-37d3d003-merged",
+        "merged_ref_id": "mg-13bced1a8e87829dc812",
+        "names": [
+          "r6-C25-37d3d003",
+          "r6-C25-37d3d003-merged",
+          "r6-C25-37d3d003-merged-q4"
+        ]
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-model-list-shows-adapter-and-merged",
+      "state": "PASS",
+      "detail": {
+        "adapter": "r6-C25-37d3d003",
+        "merged": "r6-C25-37d3d003-merged"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-merged-detail-identity-and-no-training",
+      "state": "PASS",
+      "detail": {
+        "model_id": "r6-C25-37d3d003-merged"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-merged-detail-lineage-parent-chain",
+      "state": "PASS",
+      "detail": {
+        "lineage_complete_banner": true
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-merged-detail-training-source-run-id",
+      "state": "PASS",
+      "detail": {
+        "training_source": "训练来源（登记与血缘记录的产出运行）\nGGUF_Q4_0\nrun_id=ctr-d259b2b8400642d08c4db48cc9938f1a · task=ctr-d259b2b8400642d08c4db48cc9938f1a-q4\n训练运行（xModel-Ext 执行计划）\nrun_id=37d3d00349d4da31b64b431b65ef82c6 · 获胜 C25 · 选择节点 E1",
+        "server_producing": [
+          {
+            "transform": "MERGE_FP16",
+            "parent_ref": {
+              "project_id": "01bb7442d5b74f66b1e247fe7d92242d",
+              "kind": "model",
+              "id": "adp-2a7f2298d70a6b8a6f39",
+              "revision": 1,
+              "digest": "0794c6a77dbfa89dbe388659497db38149d13354cd0de1f39f0fd59b969892de"
+            },
+            "run_id": "ctr-3d87072c8e2843bf9fb3fce45519ff36",
+            "task_id": "ctr-3d87072c8e2843bf9fb3fce45519ff36-fp16",
+            "recipe_digest": null,
+            "source": {
+              "run_id": "37d3d00349d4da31b64b431b65ef82c6",
+              "winner": "C25",
+              "selection": "E1"
+            }
+          }
+        ]
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-09b-search-finds-loop-experience",
+      "state": "PASS",
+      "detail": {
+        "matched": 12,
+        "exp_ok": true,
+        "runexp_head": "Experience ID\tRun\t终态\t质量状态\tFact 数\n\nExperience ID\n\t\nRun\n\t\n终态\n\t\n质量状态\n\t\nFact 数\n\nd40c7c89418388fefa650933d2d07b9bb4dcb564c9f6e7acedc551846bbfe8c7\t37d3d00349d4da31…\tSUCCEEDED\tUNEVALUATED\t12"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-09b-run-experience-outcome-retrievable",
+      "state": "PASS",
+      "detail": {
+        "run_prefix": "37d3d00349d4",
+        "expected_quality": "(non-negative branch)",
+        "runexp_head": "Experience ID\tRun\t终态\t质量状态\tFact 数\n\nExperience ID\n\t\nRun\n\t\n终态\n\t\n质量状态\n\t\nFact 数\n\nd40c7c89418388fefa650933d2d07b9bb4dcb564c9f6e7acedc551846bbfe8c7\t37d3d00349d4da31…\tSUCCEEDED\tUNEVALUATED\t12"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J05-1280-09b-c-select-negative-fact-retrievable",
+      "state": "PASS",
+      "detail": {
+        "facts_ok": true,
+        "head": "极性\t任务 / 运行\t参数摘要\t硬件与新鲜度\tFact 摘要\n\n极性\n\t\n任务 / 运行\n\t\n参数摘要\n\t\n硬件与新鲜度\n\t\nFact 摘要\n\n上下文/未知\t\nA1\nrun 37d3d00349d4…\n\tadapter=\"continue_J_weights_reset_optimizer\", alpha=64, d1_max_fit_per_direction=1000, d1_target_p"
+      },
+      "journey": "J05",
+      "width": "1280"
+    },
+    {
+      "name": "J06-1280-handler-artifacts-on-disk",
+      "state": "PASS",
+      "detail": {
+        "A1": [
+          "progress.json"
+        ],
+        "B1": [
+          "fit-rows.jsonl"
+        ],
+        "C_smoke": [],
+        "C0": [
+          "progress.json"
+        ],
+        "C25": [
+          "progress.json"
+        ],
+        "C50": [
+          "progress.json"
+        ],
+        "C_select": [
+          "reference-report.json",
+          "reference-training.json",
+          "winner-report.json",
+          "winner-training.json"
+        ],
+        "E1": [
+          "reference-report.json",
+          "reference-training.json",
+          "winner-report.json",
+          "winner-training.json"
+        ],
+        "E2": []
+      },
+      "journey": "J06",
+      "width": "1280"
+    },
+    {
+      "name": "J06-1280-selection-report-artifacts-exist",
+      "state": "PASS",
+      "detail": {
+        "c_select_files": [
+          "reference-report.json",
+          "reference-training.json",
+          "winner-report.json",
+          "winner-training.json"
+        ],
+        "e1_files": [
+          "reference-report.json",
+          "reference-training.json",
+          "winner-report.json",
+          "winner-training.json"
+        ]
+      },
+      "journey": "J06",
+      "width": "1280"
+    },
+    {
+      "name": "J06-1280-no-wrong-adoption-e2-outcome",
+      "state": "PASS",
+      "detail": {
+        "adoption": "RETAIN_BASELINE",
+        "merge": "SKIPPED",
+        "retained": true
+      },
+      "journey": "J06",
+      "width": "1280"
+    },
+    {
+      "name": "J06-1280-decision-human-decision-only-training-unauthorized",
+      "state": "PASS",
+      "detail": {
+        "adoption": "HUMAN_DECISION_ONLY",
+        "training_authorized": false
+      },
+      "journey": "J06",
+      "width": "1280"
+    },
+    {
+      "name": "J06-1280-experience-in-ledger-mirrors-decision",
+      "state": "PASS",
+      "detail": {
+        "count": 1,
+        "outcome": "SUCCEEDED",
+        "has_negative_result": false,
+        "expected": false
+      },
+      "journey": "J06",
+      "width": "1280"
+    },
+    {
+      "name": "J06-1280-experience-retrievable-by-advisor",
+      "state": "PASS",
+      "detail": {
+        "items": 12,
+        "run_experiences": 1,
+        "expected_negative": false
+      },
+      "journey": "J06",
+      "width": "1280"
+    },
+    {
+      "name": "J06-1280-ui-shows-training-unauthorized-everywhere",
+      "state": "PASS",
+      "detail": {
+        "panel_head": "06B 执行计划与任务详情 · planId → DAG + task detail\n数据源：06A /plans、/plans/{id}/runs、/runs/{id}、/tasks/{task}、/logs 与 /actions（含 generation CAS）\n仅呈现服务端持久化读模型与用户显式操作：不自动训练、不分配 GPU、不触发环境探针（training_authorized=fal"
+      },
+      "journey": "J06",
+      "width": "1280"
+    },
+    {
+      "name": "J06-1280-zero-gpu-leases",
+      "state": "PASS",
+      "detail": {
+        "gpu_leases": 0
+      },
+      "journey": "J06",
+      "width": "1280"
+    },
+    {
+      "name": "J07-1280-dispatch-202-before-fault",
+      "state": "PASS",
+      "detail": 202,
+      "journey": "J07",
+      "width": "1280"
+    },
+    {
+      "name": "J07-1280-run-interrupted",
+      "state": "PASS",
+      "detail": {
+        "state": "INTERRUPTED",
+        "detail": "worker exited without verified native terminal receipt"
+      },
+      "journey": "J07",
+      "width": "1280"
+    },
+    {
+      "name": "J07-1280-committed-tasks-attempt-1-each-before-resume",
+      "state": "PASS",
+      "detail": {
+        "A1": 1,
+        "A2": 1,
+        "B1": 1,
+        "C_smoke": 1,
+        "C0": 1
+      },
+      "journey": "J07",
+      "width": "1280"
+    },
+    {
+      "name": "J07-1280-c0-interrupt-visible-in-ui-attempts",
+      "state": "PASS",
+      "detail": "attempt\t状态\t资源/租约代\t开始\t结束\t错误 / 回执摘要\n\nattempt\n\t\n状态\n\t\n资源/租约代\n\t\n开始\n\t\n结束\n\t\n错误 / 回执摘要\n\n1\tINTERRUPTED\tcpu / lease_gen=1 / worker_gen=1\t2026-12-27 22:20:06 UTC\t2026-12-27 22:20:08 UTC\tSTALE_LEASE_OR_WORKERattempt lease or worker generation superseded · —",
+      "journey": "J07",
+      "width": "1280"
+    },
+    {
+      "name": "J07-1280-resume-button-enabled-when-interrupted",
+      "state": "PASS",
+      "detail": true,
+      "journey": "J07",
+      "width": "1280"
+    },
+    {
+      "name": "J07-1280-committed-tasks-not-reexecuted",
+      "state": "PASS",
+      "detail": {
+        "A1": [
+          [
+            1,
+            "SUCCEEDED"
+          ]
+        ],
+        "A2": [
+          [
+            1,
+            "SUCCEEDED"
+          ]
+        ],
+        "B1": [
+          [
+            1,
+            "SUCCEEDED"
+          ]
+        ],
+        "C_smoke": [
+          [
+            1,
+            "SUCCEEDED"
+          ]
+        ]
+      },
+      "journey": "J07",
+      "width": "1280"
+    },
+    {
+      "name": "J07-1280-c0-attempt1-interrupted-attempt2-succeeded",
+      "state": "PASS",
+      "detail": {
+        "C0": [
+          [
+            1,
+            "INTERRUPTED"
+          ],
+          [
+            2,
+            "SUCCEEDED"
+          ]
+        ]
+      },
+      "journey": "J07",
+      "width": "1280"
+    },
+    {
+      "name": "J07-1280-resumed-run-terminal-succeeded",
+      "state": "PASS",
+      "detail": true,
+      "journey": "J07",
+      "width": "1280"
+    },
+    {
+      "name": "J07-1280-c0-two-attempt-rows-in-ui",
+      "state": "PASS",
+      "detail": [
+        "2\tSUCCEEDED\tcpu / lease_gen=1 / worker_gen=2\t2026-12-27 22:20:13 UTC\t2026-12-27 22:20:29 UTC\t7b2769016de5c179a7",
+        "1\tINTERRUPTED\tcpu / lease_gen=1 / worker_gen=1\t2026-12-27 22:20:06 UTC\t2026-12-27 22:20:08 UTC\tSTALE_LEASE_OR_WORKERattempt lease or worker generation superseded · —"
+      ],
+      "journey": "J07",
+      "width": "1280"
+    },
+    {
+      "name": "1280-no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "1280-no-unexpected-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "1280-no-unexpected-request-failures",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "mobile-390-nav-visible",
+      "state": "PASS",
+      "detail": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/home"
+    },
+    {
+      "name": "mobile-390-home-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J01-390-preview-local-usable",
+      "state": "PASS",
+      "detail": {
+        "state": "PREVIEW_READY",
+        "usable": true
+      },
+      "journey": "J01",
+      "width": "390"
+    },
+    {
+      "name": "J01-390-preview-shows-state-tags",
+      "state": "PASS",
+      "detail": "可用（字节已在本地）\nstate=PREVIEW_READY\nusable=true\n获取不可用：文件已在本地：无需获取，可直接校验并登记\n预览：PREVIEW_READY · usable=true\n{\n  \"acquisition\": {\n    \"available\": false,\n    \"file_count\": 8,\n    \"reason\": \"ALREADY_LOCAL\",\n  ",
+      "journey": "J01",
+      "width": "390"
+    },
+    {
+      "name": "J01-390-commit-navigates-to-model-detail",
+      "state": "PASS",
+      "detail": {
+        "id": "tiny-llama-f03db3ae736f",
+        "revision": 1,
+        "digest": "208b215e75f30966d366b8a578fbce72d315cf550937d157c82d25bc61516470"
+      },
+      "journey": "J01",
+      "width": "390"
+    },
+    {
+      "name": "J01-390-detail-real-identity-and-no-training",
+      "state": "PASS",
+      "detail": {
+        "model_id": "tiny-llama-f03db3ae736f",
+        "has_flags": true
+      },
+      "journey": "J01",
+      "width": "390"
+    },
+    {
+      "name": "J01-390-detail-file-list-nonempty",
+      "state": "PASS",
+      "detail": {
+        "rows": 9
+      },
+      "journey": "J01",
+      "width": "390"
+    },
+    {
+      "name": "J01-390-model-in-list-filtered-by-entity-id",
+      "state": "PASS",
+      "detail": {
+        "filtered": true,
+        "card_head": "模型列表（1 / 5）\n全 部\n基 座\nAdapter\n量 化\n模型\t类型\tmodel_type\t精度类型\t状态\t详情\n\n模型\n\t\n类型\n\t\nmodel_type\n\t\n精度类型\n\t\n状态\n\t\n详情\n\ntiny-llama\t基础权重\tllama\tF32\tREGISTERED\t\n查看详情与血缘",
+        "committed_id": "tiny-llama-f03db3ae736f"
+      },
+      "journey": "J01",
+      "width": "390"
+    },
+    {
+      "name": "J01-390-list-row-opens-committed-entity-detail",
+      "state": "PASS",
+      "detail": {
+        "card_model_id": "tiny-llama",
+        "committed_id": "tiny-llama-f03db3ae736f"
+      },
+      "journey": "J01",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-models-list-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J01R-390-already-localized-no-second-transfer",
+      "state": "PASS",
+      "detail": {
+        "acquisition": {
+          "available": false,
+          "file_count": 9,
+          "reason": "ALREADY_LOCAL",
+          "total_bytes": 4734064
+        },
+        "ui": "获取不可用：文件已在本地：无需获取，可直接校验并登记",
+        "preview": "可用（字节已在本地）\nstate=PREVIEW_READY\nusable=true\n远端状态：远端可达（Hugging Face）\n已本地化\n该预览的字节已获取到本地缓存（获取 ≠ 登记 ≠ 准入）\n获取不可用：文件已在本地：无需获取，可直接校验并登记\n预览：PREVIEW_READY · usable=true\n{"
+      },
+      "journey": "J01R",
+      "width": "390"
+    },
+    {
+      "name": "J01R-390-commit-from-local-cache-idempotent",
+      "state": "PASS",
+      "detail": {
+        "status": 200,
+        "id": "sshleifer-tiny-gpt2-b9550c3c8908",
+        "revision": 1,
+        "acquire_requests": 0,
+        "prior": {
+          "id": "sshleifer-tiny-gpt2-b9550c3c8908",
+          "revision": 1
+        }
+      },
+      "journey": "J01R",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-models-remote-acquired-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "mobile-390-models-list-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J02-390-preview-registration-not-admission",
+      "state": "PASS",
+      "detail": "导入预览 · fit-mobile.jsonl\nPREVIEW_READY\n可用（字节已在本地）\nusable=true\ntrainable=true\n该预览可登记为不可变候选版本（登记 ≠ 准入 ≠ 训练）\n登记后生成新的 DatasetRevision；原始字节按内容寻址保存，不覆盖任何已有版本。\n数据准入：候选 · 未准入（UNKNOWN）\n质量检查通过不等于训练准入：本页不授予训练授权，t",
+      "journey": "J02",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-datasets-import-preview-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J02-390-history-detail-unknown-and-directions",
+      "state": "PASS",
+      "detail": {
+        "banner": "数据准入：候选 · 未准入（UNKNOWN）\n质量检查通过不等于训练准入：本页不授予训练授权，training_authorized 恒为 false",
+        "body_has_directions": true
+      },
+      "journey": "J02",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-dataset-detail-history-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J02-390-mobile-detail-unknown-and-directions",
+      "state": "PASS",
+      "detail": {
+        "banner": "数据准入：候选 · 未准入（UNKNOWN）\n质量检查通过不等于训练准入：本页不授予训练授权，training_authorized 恒为 false",
+        "body_has_directions": true
+      },
+      "journey": "J02",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-dataset-detail-mobile-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J03-390-r41-template-listed",
+      "state": "PASS",
+      "detail": {
+        "listed": true,
+        "template_id": "Hy-MT3-1-8B-R41-1",
+        "title": "Hy-MT3-1.8B-R41.1",
+        "saved_rows": 1
+      },
+      "journey": "J03",
+      "width": "390"
+    },
+    {
+      "name": "J03-390-arm-and-d-branch-nodes-visible",
+      "state": "PASS",
+      "detail": {
+        "opened": true,
+        "seen_nodes": [
+          "A1",
+          "A2",
+          "B1",
+          "C0",
+          "C25",
+          "C50",
+          "C_select",
+          "C_smoke",
+          "D1",
+          "D2",
+          "E1",
+          "E2"
+        ],
+        "missing": [],
+        "arms_in_template_metadata": [
+          "C0",
+          "C25",
+          "C50"
+        ],
+        "designer_head": "模板 · 训练方式 · 评测方式 · 预设（四页签共用 Chat / 表单草案架构）\nChat 与表单读写同一个 proposal（01D DraftRevision）；宿主侧栏编辑、de-ui 显示；保存前强制校验，修改派生新版本（版本只增不改）；冲突保留本地草案，绝不自动执行或自动采纳。\n页签：模板\nintent: template\nsession: template-designer\nCha"
+      },
+      "journey": "J03",
+      "width": "390"
+    },
+    {
+      "name": "J03-390-r41-parameters-visible",
+      "state": "PASS",
+      "detail": true,
+      "journey": "J03",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-templates-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J04-390-load-assets-real-catalog",
+      "state": "PASS",
+      "detail": {
+        "tag": "05C 正式计划实例化与预检 · compiler_for_service（plans 页正式入口）\nbindings + overrides → PlanRevision + Preflight（CPU 预检，不探测/不驻留 CUDA，不"
+      },
+      "journey": "J04",
+      "width": "390"
+    },
+    {
+      "name": "J04-390-preflight-ready",
+      "state": "PASS",
+      "detail": {
+        "state": "READY",
+        "digest": "d7951fed0e54284c"
+      },
+      "journey": "J04",
+      "width": "390"
+    },
+    {
+      "name": "J04-390-server-coverage-ready-12-nodes",
+      "state": "PASS",
+      "detail": {
+        "status": "READY",
+        "nodes": [
+          "A1",
+          "A2",
+          "B1",
+          "C0",
+          "C25",
+          "C50",
+          "C_select",
+          "C_smoke",
+          "D1",
+          "D2",
+          "E1",
+          "E2"
+        ]
+      },
+      "journey": "J04",
+      "width": "390"
+    },
+    {
+      "name": "J04-390-coverage-summary-path-complete",
+      "state": "PASS",
+      "detail": "执行路径完整：所有必经节点均有真实 handler，可派发执行。（必经 9 个节点、可选 3 个）\n模式 native_hf\n可存模板 是\n可建计划 是\n可派发 是\n覆盖摘要 ba9314be5dfd2249…",
+      "journey": "J04",
+      "width": "390"
+    },
+    {
+      "name": "J04-390-coverage-nodes-list-12",
+      "state": "PASS",
+      "detail": {
+        "A1": true,
+        "A2": true,
+        "B1": true,
+        "C_smoke": true,
+        "C0": true,
+        "C25": true,
+        "C50": true,
+        "C_select": true,
+        "D1": true,
+        "D2": true,
+        "E1": true,
+        "E2": true
+      },
+      "journey": "J04",
+      "width": "390"
+    },
+    {
+      "name": "J04-390-coverage-node-handlers-visible",
+      "state": "PASS",
+      "detail": {
+        "A1": true,
+        "A2": true,
+        "B1": true,
+        "C_smoke": true,
+        "C0": true,
+        "C25": true,
+        "C50": true,
+        "C_select": true,
+        "E1": true,
+        "E2": true
+      },
+      "journey": "J04",
+      "width": "390"
+    },
+    {
+      "name": "J04-390-coverage-testids-present",
+      "state": "PASS",
+      "detail": {
+        "summary": 1,
+        "node_status_tags": 12,
+        "missing_alerts": 0,
+        "waiting_alerts": 0
+      },
+      "journey": "J04",
+      "width": "390"
+    },
+    {
+      "name": "J04-390-coverage-real-implementation-for-all-ready-nodes",
+      "state": "PASS",
+      "detail": {
+        "真实实现": 12,
+        "ready_nodes": 12,
+        "statuses": {
+          "A1": "READY",
+          "A2": "READY",
+          "B1": "READY",
+          "C0": "READY",
+          "C25": "READY",
+          "C50": "READY",
+          "C_select": "READY",
+          "C_smoke": "READY",
+          "D1": "READY",
+          "D2": "READY",
+          "E1": "READY",
+          "E2": "READY"
+        }
+      },
+      "journey": "J04",
+      "width": "390"
+    },
+    {
+      "name": "J04-390-coverage-policy-skip-d-branch",
+      "state": "PASS",
+      "detail": {
+        "D1": "READY",
+        "D2": "READY"
+      },
+      "journey": "J04",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-plans-coverage-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J05-390-c-select-decision-visible",
+      "state": "PASS",
+      "detail": {
+        "reason": "NO_GAIN_RETAIN_J",
+        "winner": "J@3200",
+        "outputs_head": "{\n  \"outputs\": {\n    \"artifacts\": {\n      \"reference_report\": {\n        \"bytes\": 6837,\n        \"path\": \"handlers/C_select/attempt-1/reference-report.json\",\n        \"sha256\": \"419cc21e1deee7d9f58657675"
+      },
+      "journey": "J05",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-run-c-select-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J05-390-e2-outcome",
+      "state": "PASS",
+      "detail": {
+        "needle": "RETAIN_BASELINE"
+      },
+      "journey": "J05",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-run-e2-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J05-390-merged-model-in-list",
+      "state": "PASS",
+      "detail": "r6-C25-37d3d003-merged",
+      "journey": "J05",
+      "width": "390"
+    },
+    {
+      "name": "J05-390-merged-detail-training-source",
+      "state": "PASS",
+      "detail": {
+        "training_source_visible": true
+      },
+      "journey": "J05",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-merged-model-detail-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J05-390-09b-run-experience-outcome",
+      "state": "PASS",
+      "detail": {
+        "expected_quality": "(non-negative branch)"
+      },
+      "journey": "J05",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-experience-09b-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "J07-390-c0-attempts-2-rows",
+      "state": "PASS",
+      "detail": [
+        "2\tSUCCEEDED\tcpu / lease_gen=1 / worker_gen=2\t2026-12-27 22:20:13 UTC\t2026-12-27 22:20:29 UTC\t7b2769016de5c179a7",
+        "1\tINTERRUPTED\tcpu / lease_gen=1 / worker_gen=1\t2026-12-27 22:20:06 UTC\t2026-12-27 22:20:08 UTC\tSTALE_LEASE_OR_WORKERattempt lease or worker generation superseded · —"
+      ],
+      "journey": "J07",
+      "width": "390"
+    },
+    {
+      "name": "mobile-390-run-recovery-c0-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "mobile-390-experience-legacy-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "mobile-390-experience-legacy-second-no-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390,
+        "contentScrollWidth": 390,
+        "passes": 1,
+        "clip_tolerance_px": 8
+      }
+    },
+    {
+      "name": "390-no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "390-no-unexpected-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "390-no-unexpected-request-failures",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "videos-valid-ebml-and-nonempty",
+      "state": "PASS",
+      "detail": {
+        "1280": 24431012,
+        "390": 3786251
+      }
+    },
+    {
+      "name": "global-no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "global-no-unexpected-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "global-no-unexpected-request-failures",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "zero-http-5xx-across-entire-journey",
+      "state": "PASS",
+      "detail": []
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "j01-1280-model-detail",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j01-1280-model-detail.png",
+      "sha256": "974aa6a3482aac272e507c534e2eacecaf03196107c280aba10193391ebee3f1",
+      "bytes": 379737,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/models/tiny-llama-f03db3ae736f?revision=1&digest=208b215e75f30966d366b8a578fbce72d315cf550937d157c82d25bc61516470"
+    },
+    {
+      "name": "j01-1280-model-list",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j01-1280-model-list.png",
+      "sha256": "8611df741c72cba44fca56eb5e3eba1499b56103c53a3de3d45e457b53ba3157",
+      "bytes": 379331,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/models/tiny-llama-f03db3ae736f?revision=1&digest=208b215e75f30966d366b8a578fbce72d315cf550937d157c82d25bc61516470"
+    },
+    {
+      "name": "j01r-1280-remote-acquired-registered",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j01r-1280-remote-acquired-registered.png",
+      "sha256": "4bd2ca1ed9dbbf7e8cd1b46659b88489fcd8dc87f6a3719fa8cb244b54320efc",
+      "bytes": 39755,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/models/sshleifer-tiny-gpt2-b9550c3c8908?revision=1&digest=9688b96495365c8cd81bf5c6ab155e218ba28a6e44fe3e10d9af8a615edf3b31"
+    },
+    {
+      "name": "j02-1280-history-detail",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j02-1280-history-detail.png",
+      "sha256": "9e37d14ef7c30e76eea363b57badc6e329e08931707e448f23cda088f4a1be07",
+      "bytes": 549274,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/datasets/fit-history-097d036c20b9?revision=1&file=fa859dd2af04045fcd715a21b"
+    },
+    {
+      "name": "j03-1280-template-designer-r41",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j03-1280-template-designer-r41.png",
+      "sha256": "b7bfc2f92c29f8536c93248f247cb275773135275a296b11d7e97782d3d9b80a",
+      "bytes": 1015148,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/templates"
+    },
+    {
+      "name": "j04-1280-coverage-panel",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j04-1280-coverage-panel.png",
+      "sha256": "6a55078f3bf827cc1464f69ccc318521ded2cb689945f1cf39d543306a767cc6",
+      "bytes": 1656311,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans"
+    },
+    {
+      "name": "j04-1280-hold-intent",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j04-1280-hold-intent.png",
+      "sha256": "e30a51240e3caa251a171d00dbe65251895f05c15ad819499f337301ec2303f1",
+      "bytes": 1661065,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans"
+    },
+    {
+      "name": "j04-1280-refused-dispatch-coverage",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j04-1280-refused-dispatch-coverage.png",
+      "sha256": "5478cab8bf1fe3b80662d6a9a7fc270841e755d3f823a6e014abb21039dcbb9d",
+      "bytes": 2044130,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans"
+    },
+    {
+      "name": "j05-1280-c-select-negative-decision",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j05-1280-c-select-negative-decision.png",
+      "sha256": "a917aeb4646a586d45db340a9243e6108304eba69b000b59c8bc60d12341333e",
+      "bytes": 2336861,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans/plan-9b6b935b73e4f1bdc281/runs/37d3d00349d4da31b64b431b65ef82c6/tasks/C_select"
+    },
+    {
+      "name": "j05-1280-06b-complete-nodes",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j05-1280-06b-complete-nodes.png",
+      "sha256": "43009544d7854ded345ff9bcfdae19542033bd61fb3bb60ba518b62d25f51502",
+      "bytes": 2336329,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans/plan-9b6b935b73e4f1bdc281/runs/37d3d00349d4da31b64b431b65ef82c6/tasks/D1"
+    },
+    {
+      "name": "j05-1280-merged-model-detail",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j05-1280-merged-model-detail.png",
+      "sha256": "1940a8493c31769c6472b11b333f49d3a25b296bbc657df2e8ea68af64a4506b",
+      "bytes": 420224,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/models/q4-5c7eefd8ba80d3c0e587?revision=1&digest=7e7e1521dfa1c8b9a575db7285048615df935ba1739218899745e30606be7ea9"
+    },
+    {
+      "name": "j05-1280-09b-experience-negative",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j05-1280-09b-experience-negative.png",
+      "sha256": "e415f8f89c96a27533329304f3f95840f11aed123c38d13961e5193426cae82a",
+      "bytes": 1043916,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/templates"
+    },
+    {
+      "name": "j07-1280-interrupted-c0",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j07-1280-interrupted-c0.png",
+      "sha256": "d9fef9b6b810845810267f4a970d76f955f9c94b5eba4596a93a45def950ff96",
+      "bytes": 1297066,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans/plan-9b6b935b73e4f1bdc281/runs/014b90296c80b79d8e6759f24ca20807/tasks/C0"
+    },
+    {
+      "name": "j07-1280-resumed-complete-c0-attempts",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j07-1280-resumed-complete-c0-attempts.png",
+      "sha256": "c936f57c27094edc7fcb042a58ff4edbe7497bdb009f854f9eb7328b65c0f9c2",
+      "bytes": 1315339,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans/plan-9b6b935b73e4f1bdc281/runs/014b90296c80b79d8e6759f24ca20807/tasks/C0"
+    },
+    {
+      "name": "j01-390-model-detail",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j01-390-model-detail.png",
+      "sha256": "49d0519b462be5df3131106afc50640fb2dd9bcda5fd54830ed7de508a07a310",
+      "bytes": 276479,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/models/tiny-llama-f03db3ae736f?revision=1&digest=208b215e75f30966d366b8a578fbce72d315cf550937d157c82d25bc61516470"
+    },
+    {
+      "name": "j01-390-model-list",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j01-390-model-list.png",
+      "sha256": "4ab514f1b1f87e1aef74c8cb3325260571c793384642d3f6c0d868b56e633c3a",
+      "bytes": 275815,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/models/tiny-llama-f03db3ae736f?revision=1&digest=208b215e75f30966d366b8a578fbce72d315cf550937d157c82d25bc61516470"
+    },
+    {
+      "name": "j01r-390-remote-already-local-registered",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j01r-390-remote-already-local-registered.png",
+      "sha256": "f3085c8db373dc23a219c2d1186cf5f588e47e4410a76a046cdc8b4c0aa0be25",
+      "bytes": 284002,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/models/sshleifer-tiny-gpt2-b9550c3c8908?revision=1&digest=9688b96495365c8cd81bf5c6ab155e218ba28a6e44fe3e10d9af8a615edf3b31"
+    },
+    {
+      "name": "j03-390-template-designer-r41",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j03-390-template-designer-r41.png",
+      "sha256": "8173ceb4200ab0a42da870049b7acf383141714ace34612f8e892ec3f6be332b",
+      "bytes": 1000387,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/templates"
+    },
+    {
+      "name": "j04-390-coverage-panel",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\screenshots\\j04-390-coverage-panel.png",
+      "sha256": "c17155b6b60c26f825f0b12a9d7b915042ea7369dbf5e1c382c8044bf358ade2",
+      "bytes": 1629922,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans/plan-9b6b935b73e4f1bdc281/runs/014b90296c80b79d8e6759f24ca20807/tasks/A1"
+    }
+  ],
+  "dom_snapshots": [
+    {
+      "name": "j02-1280-history-detail-dom",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\dom\\j02-1280-history-detail-dom.html",
+      "sha256": "dc726179520bee881fe76d0af34a9efe5a20f22372614811dce0154ad121ce59",
+      "bytes": 616483,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/datasets/fit-history-097d036c20b9?revision=1&file=fa859dd2af04045fcd715a21b"
+    },
+    {
+      "name": "j03-1280-template-designer-dom",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\dom\\j03-1280-template-designer-dom.html",
+      "sha256": "d0d8d45e7d2bcdd2638681825dbe923ccf33a1d1f9741e06df2a601543049603",
+      "bytes": 749593,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/templates"
+    },
+    {
+      "name": "j04-1280-refused-dispatch-coverage-dom",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\dom\\j04-1280-refused-dispatch-coverage-dom.html",
+      "sha256": "a161a9832f116799932ea6757ee3e4377eeae30d1bae6966fe3f09823badace0",
+      "bytes": 837128,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans"
+    },
+    {
+      "name": "j05-1280-merged-model-detail-dom",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\dom\\j05-1280-merged-model-detail-dom.html",
+      "sha256": "2993cf9e2e3eaecb2396cbd7f6b4b13e9db81f08a3644f4db7df29c5457c135b",
+      "bytes": 631304,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/models/q4-5c7eefd8ba80d3c0e587?revision=1&digest=7e7e1521dfa1c8b9a575db7285048615df935ba1739218899745e30606be7ea9"
+    },
+    {
+      "name": "j07-1280-resumed-dom",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\dom\\j07-1280-resumed-dom.html",
+      "sha256": "972fb13587ece955109641fd8250a0ddcfbb459396a5958144b3bf1796383f6a",
+      "bytes": 820498,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/plans/plan-9b6b935b73e4f1bdc281/runs/014b90296c80b79d8e6759f24ca20807/tasks/C0"
+    },
+    {
+      "name": "j03-390-template-designer-dom",
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\dom\\j03-390-template-designer-dom.html",
+      "sha256": "66edd23a9693d21a3fe5e944440e22055ad3d551a283b566cb8cf1bcf47972d5",
+      "bytes": 758068,
+      "url": "http://127.0.0.1:52111/#/projects/01bb7442d5b74f66b1e247fe7d92242d/templates"
+    }
+  ],
+  "videos": {
+    "1280": {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\video\\delta-business-loop-1280.webm",
+      "bytes": 24431012,
+      "sha256": "8a7cb30b1ffd1872d46782e44c40971175873b568fef9bb8240f65995005cb4c",
+      "webm_ebml_magic_hex": "1a45dfa3"
+    },
+    "390": {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\journeys\\business-loop\\video\\delta-business-loop-390.webm",
+      "bytes": 3786251,
+      "sha256": "df30906d389d174bec49be2dbfeeaa54a9167acb53a1cd79294ecfd307742b03",
+      "webm_ebml_magic_hex": "1a45dfa3"
+    }
+  },
+  "console_errors_unexpected": [],
+  "console_all_errors": [
+    {
+      "page": "1280",
+      "text": "Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "url": "http://127.0.0.1:52111/api/v1/projects/01bb7442d5b74f66b1e247fe7d92242d/plans/plan-9b6b935b73e4f1bdc281/runs/37d3d00349d4da31b64b431b65ef82c6/dispatch"
+    }
+  ],
+  "page_errors": [],
+  "request_failures_unexpected": [],
+  "expected_negative_http_responses": [
+    {
+      "page": "1280",
+      "method": "POST",
+      "url": "http://127.0.0.1:52111/api/v1/projects/01bb7442d5b74f66b1e247fe7d92242d/plans/plan-9b6b935b73e4f1bdc281/runs/37d3d00349d4da31b64b431b65ef82c6/dispatch",
+      "status": 409
+    }
+  ],
+  "http_5xx_all": [],
+  "http_4xx_non_window_urls": [],
+  "horizontal_overflow_390": {
+    "home": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "models-list": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      },
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "models-remote-acquired": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "datasets-import-preview": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "dataset-detail-history": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "dataset-detail-mobile": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "templates": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "plans-coverage": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "run-c-select": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "run-e2": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "merged-model-detail": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "experience-09b": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "run-recovery-c0": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "experience-legacy": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ],
+    "experience-legacy-second": [
+      {
+        "pass": 1,
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "contentScrollWidth": 390,
+        "pass_ok": true
+      }
+    ]
+  },
+  "tracked_legacy_ui_defects": [],
+  "network_api_calls_count": 379,
+  "playwright_browsers_bridge": {
+    "PLAYWRIGHT_BROWSERS_PATH": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\delta01-pw-browsers",
+    "ffmpeg_binary_path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\delta-01\\delta01-pw-browsers\\ffmpeg-1013\\ffmpeg-win64.exe",
+    "ffmpeg_source_local_binary": "D:\\Application\\ffmpeg\\bin\\ffmpeg.EXE",
+    "ffmpeg_expected_folder": "ffmpeg-1013",
+    "supports_libvpx_vp9": true,
+    "network_downloads": 0
+  },
+  "merged_model_training_block": {
+    "state": "PARTIAL",
+    "producing": [
+      {
+        "transform": "MERGE_FP16",
+        "parent_ref": {
+          "project_id": "01bb7442d5b74f66b1e247fe7d92242d",
+          "kind": "model",
+          "id": "adp-2a7f2298d70a6b8a6f39",
+          "revision": 1,
+          "digest": "0794c6a77dbfa89dbe388659497db38149d13354cd0de1f39f0fd59b969892de"
+        },
+        "run_id": "ctr-3d87072c8e2843bf9fb3fce45519ff36",
+        "task_id": "ctr-3d87072c8e2843bf9fb3fce45519ff36-fp16",
+        "recipe_digest": null,
+        "source": {
+          "run_id": "37d3d00349d4da31b64b431b65ef82c6",
+          "winner": "C25",
+          "selection": "E1"
+        }
+      }
+    ]
+  },
+  "network_api_calls": 379
+}

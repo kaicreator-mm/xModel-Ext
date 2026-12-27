@@ -1,0 +1,342 @@
+{
+ "schema": "xmodel.r6.handler-coverage-matrix.v1",
+ "coverage": {
+  "schema": "xmodel.r6.execution-coverage.v1",
+  "execution_mode": "native_hf",
+  "status": "MISSING_IMPLEMENTATION",
+  "startable": false,
+  "template_savable": true,
+  "plan_creatable": null,
+  "plan_startable": false,
+  "required": [
+   "A1",
+   "A2",
+   "B1",
+   "C0",
+   "C25",
+   "C_select",
+   "C_smoke",
+   "E1",
+   "E2"
+  ],
+  "optional": [
+   "C50",
+   "D1",
+   "D2"
+  ],
+  "missing": [
+   {
+    "node_id": "A1",
+    "capability": "model.batch_equivalence",
+    "handler": "model.batch_equivalence",
+    "resolution": [
+     "handler model.batch_equivalence 在 native_hf 模式不可用：切换到提供该 handler 的执行模式，或显式绑定工程 handler 做工程回放（不代表真实执行）。"
+    ]
+   },
+   {
+    "node_id": "A2",
+    "capability": "evaluation.score_candidates",
+    "handler": "evaluation.score_candidates",
+    "resolution": [
+     "handler evaluation.score_candidates 在 native_hf 模式不可用：切换到提供该 handler 的执行模式，或显式绑定工程 handler 做工程回放（不代表真实执行）。"
+    ]
+   },
+   {
+    "node_id": "B1",
+    "capability": "data.admit_fit",
+    "handler": "data.admit_fit",
+    "resolution": [
+     "handler data.admit_fit 在 native_hf 模式不可用：切换到提供该 handler 的执行模式，或显式绑定工程 handler 做工程回放（不代表真实执行）。"
+    ]
+   },
+   {
+    "node_id": "C0",
+    "capability": "training.j_continue",
+    "handler": "training.j_continue",
+    "resolution": [
+     "handler training.j_continue 在 native_hf 模式不可用：切换到提供该 handler 的执行模式，或显式绑定工程 handler 做工程回放（不代表真实执行）。"
+    ]
+   },
+   {
+    "node_id": "C25",
+    "capability": "training.j_continue",
+    "handler": "training.j_continue",
+    "resolution": [
+     "handler training.j_continue 在 native_hf 模式不可用：切换到提供该 handler 的执行模式，或显式绑定工程 handler 做工程回放（不代表真实执行）。"
+    ]
+   },
+   {
+    "node_id": "C_select",
+    "capability": "selection.winner",
+    "handler": "selection.winner",
+    "resolution": [
+     "handler selection.winner 在 native_hf 模式不可用：切换到提供该 handler 的执行模式，或显式绑定工程 handler 做工程回放（不代表真实执行）。"
+    ]
+   },
+   {
+    "node_id": "C_smoke",
+    "capability": "model.reload_smoke",
+    "handler": "model.reload_smoke",
+    "resolution": [
+     "handler model.reload_smoke 在 native_hf 模式不可用：切换到提供该 handler 的执行模式，或显式绑定工程 handler 做工程回放（不代表真实执行）。"
+    ]
+   },
+   {
+    "node_id": "E1",
+    "capability": "selection.winner",
+    "handler": "selection.winner",
+    "resolution": [
+     "handler selection.winner 在 native_hf 模式不可用：切换到提供该 handler 的执行模式，或显式绑定工程 handler 做工程回放（不代表真实执行）。"
+    ]
+   },
+   {
+    "node_id": "E2",
+    "capability": "model.merge_quantize",
+    "handler": "model.merge_quantize",
+    "resolution": [
+     "handler model.merge_quantize 在 native_hf 模式不可用：切换到提供该 handler 的执行模式，或显式绑定工程 handler 做工程回放（不代表真实执行）。"
+    ]
+   }
+  ],
+  "waiting": [],
+  "placeholder_nodes": [],
+  "training_authorized": false,
+  "gpu_allocated": false,
+  "coverage_digest": "73bc2d54a4d0656292f1d4bc2e636049ddc4c375d349b85651bb830475ac2f03"
+ },
+ "matrix": [
+  {
+   "node_id": "A1",
+   "required_capability": "model.batch_equivalence",
+   "handler": "model.batch_equivalence",
+   "backend": "cpu",
+   "dependencies": [],
+   "inputs": {
+    "data": "input.dev",
+    "model": "input.base",
+    "protocol": "input.protocol"
+   },
+   "outputs": [
+    "report"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  },
+  {
+   "node_id": "A2",
+   "required_capability": "evaluation.score_candidates",
+   "handler": "evaluation.score_candidates",
+   "backend": "cpu",
+   "dependencies": [
+    "A1"
+   ],
+   "inputs": {
+    "data": "input.dev",
+    "model": "input.base",
+    "protocol": "input.protocol"
+   },
+   "outputs": [
+    "report"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  },
+  {
+   "node_id": "B1",
+   "required_capability": "data.admit_fit",
+   "handler": "data.admit_fit",
+   "backend": "cpu",
+   "dependencies": [],
+   "inputs": {
+    "data": "input.fit"
+   },
+   "outputs": [
+    "fit",
+    "receipt"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  },
+  {
+   "node_id": "C0",
+   "required_capability": "training.j_continue",
+   "handler": "training.j_continue",
+   "backend": "native_hf",
+   "dependencies": [
+    "C_smoke"
+   ],
+   "inputs": {
+    "fit": "input.fit",
+    "model": "input.base"
+   },
+   "outputs": [
+    "model",
+    "receipt",
+    "report"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  },
+  {
+   "node_id": "C25",
+   "required_capability": "training.j_continue",
+   "handler": "training.j_continue",
+   "backend": "native_hf",
+   "dependencies": [
+    "C0"
+   ],
+   "inputs": {
+    "fit": "input.fit",
+    "model": "input.base"
+   },
+   "outputs": [
+    "model",
+    "receipt",
+    "report"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  },
+  {
+   "node_id": "C50",
+   "required_capability": "training.j_continue",
+   "handler": "training.j_continue",
+   "backend": "native_hf",
+   "dependencies": [
+    "C25"
+   ],
+   "inputs": {
+    "fit": "input.fit",
+    "model": "input.base"
+   },
+   "outputs": [
+    "model",
+    "receipt",
+    "report"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  },
+  {
+   "node_id": "C_select",
+   "required_capability": "selection.winner",
+   "handler": "selection.winner",
+   "backend": "cpu",
+   "dependencies": [
+    "A1",
+    "C0",
+    "C25",
+    "C50"
+   ],
+   "inputs": {
+    "candidate": [
+     "C25.report",
+     "C50.report"
+    ],
+    "control": "C0.report",
+    "protocol": "input.protocol",
+    "reference": "A1.report"
+   },
+   "outputs": [
+    "decision"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  },
+  {
+   "node_id": "C_smoke",
+   "required_capability": "model.reload_smoke",
+   "handler": "model.reload_smoke",
+   "backend": "cpu",
+   "dependencies": [
+    "B1"
+   ],
+   "inputs": {
+    "fit": "B1.fit",
+    "model": "input.base"
+   },
+   "outputs": [
+    "model",
+    "receipt"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  },
+  {
+   "node_id": "D1",
+   "required_capability": "data.mine_fit_errors",
+   "handler": "r41.d1.mine_fit_errors",
+   "backend": "cpu",
+   "dependencies": [
+    "C_select"
+   ],
+   "inputs": {
+    "fit": "input.fit",
+    "selection": "C_select.decision"
+   },
+   "outputs": [
+    "fit",
+    "pairs"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "IMPLEMENTED_NOT_EXECUTED"
+  },
+  {
+   "node_id": "D2",
+   "required_capability": "training.preference_pair",
+   "handler": "r41.d2.preference_pair",
+   "backend": "cpu",
+   "dependencies": [
+    "D1"
+   ],
+   "inputs": {
+    "data": "D1.pairs",
+    "model": "input.base"
+   },
+   "outputs": [
+    "model",
+    "report"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "IMPLEMENTED_NOT_EXECUTED"
+  },
+  {
+   "node_id": "E1",
+   "required_capability": "selection.winner",
+   "handler": "selection.winner",
+   "backend": "cpu",
+   "dependencies": [
+    "C_select",
+    "D2"
+   ],
+   "inputs": {
+    "candidate": "D2.report",
+    "protocol": "input.protocol",
+    "reference": "C_select.decision"
+   },
+   "outputs": [
+    "decision"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  },
+  {
+   "node_id": "E2",
+   "required_capability": "model.merge_quantize",
+   "handler": "model.merge_quantize",
+   "backend": "cpu",
+   "dependencies": [
+    "E1"
+   ],
+   "inputs": {
+    "selection": "E1.decision"
+   },
+   "outputs": [
+    "artifact",
+    "receipt"
+   ],
+   "implementation_status": "IMPLEMENTED",
+   "verification_status": "EXECUTED_REAL: run c7ad9a5b38c081078305aecc68f992f3 (CPU_FIXTURE, 33.9s)"
+  }
+ ]
+}
