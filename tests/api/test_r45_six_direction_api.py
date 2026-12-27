@@ -199,6 +199,9 @@ class SixDirectionApiTests(unittest.TestCase):
 
     def tearDown(self):
         self.client.close()
+        # Stop the shared run supervisor before deleting the temp dir: it touches the state
+        # store while idle, and on Windows an open handle makes cleanup fail (WinError 32).
+        self.svc.close()
         self._td.cleanup()
 
     def base(self, pid=None):

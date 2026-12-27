@@ -2878,7 +2878,9 @@ export function DagExecutionView({state,actions,disabled=false,generationClient}
 
       {state.taskError&&<Alert type="error" showIcon style={{marginBottom:8}} message={`任务 ${state.selectedTaskId??""} 详情加载失败`}
         description={state.taskError} data-testid="dag-task-error"/>}
-      {state.taskLoading&&!td&&<div data-testid="dag-task-loading" style={{margin:"8px 0"}}>正在从 /runs/{state.runId}/tasks/{state.selectedTaskId} 读取任务详情…</div>}
+      {/* The request path carries an unbreakable "/runs/<32-hex>/tasks/" token wider than a 390px
+          column (content extent 408px while this transient line is visible): let it wrap. */}
+      {state.taskLoading&&!td&&<div data-testid="dag-task-loading" style={{margin:"8px 0",overflowWrap:"anywhere"}}>正在从 /runs/{state.runId}/tasks/{state.selectedTaskId} 读取任务详情…</div>}
 
       {!state.selectedTaskId&&!planNodeOnly&&<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
         description="尚未选择任务：点击 DAG 节点、快速选点按钮或阶段列表中的任务查看输入输出、参数、上下游、尝试与检查点。"/>}

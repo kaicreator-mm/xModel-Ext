@@ -1119,6 +1119,8 @@ export type RunPreflightAction =
   | {type: "preview/start"}
   | {type: "preview/success"; payload: PlanPreviewPayload; signature: string; requestKey: string; epoch: number}
   | {type: "preview/failure"; message: string; fieldErrors: PreflightFieldError[]; epoch: number}
+  | {type: "save/start"; epoch: number}
+  | {type: "save/end"; epoch: number}
   | {type: "confirm/set"; confirmed: boolean}
   | {type: "confirm/start"}
   | {type: "confirm/success"; confirmation: PlanConfirmationData; epoch: number}
@@ -1191,6 +1193,13 @@ export function runPreflightReducer(state: RunPreflightState, action: RunPreflig
         confirmed: false, requestKey: null, busy: null,
         error: action.message, fieldErrors: action.fieldErrors, notice: null,
       };
+    // POST /plans in flight: the confirm checkbox and every request button stay locked, so a
+    // confirmation can never target the unsaved preview plan (404 PLAN_NOT_FOUND race).
+    case "save/start":
+      return {...state, busy: "save", error: null};
+    case "save/end":
+      if (action.epoch !== state.epoch) return state;
+      return {...state, busy: state.busy === "save" ? null : state.busy};
     case "confirm/set":
       return {
         ...state,
@@ -1725,12 +1734,15 @@ export function createRunPreflightController(options: CreateRunPreflightControll
 
     async save(opts) {
       const state = getState();
-      if (typeof client.savePlan !== "function") return false;
+      if (disposed || typeof client.savePlan !== "function") return false;
+      if (state.busy !== null) return false;
       const built = buildPlanPreviewInput({...state, projectId: options.project ?? state.projectId});
       if (!built.ok) {
         dispatch({type: "notice/set", message: built.error});
         return false;
       }
+      const epoch = state.epoch;
+      dispatch({type: "save/start", epoch});
       try {
         const pid = options.project ?? state.projectId;
         const currentCred = getState().fitCredential;
@@ -1765,6 +1777,8 @@ export function createRunPreflightController(options: CreateRunPreflightControll
         const info = errInfo(err);
         dispatch({type: "notice/set", message: `保存计划版本失败：${info.message}`});
         return false;
+      } finally {
+        if (!disposed) dispatch({type: "save/end", epoch});
       }
     },
 

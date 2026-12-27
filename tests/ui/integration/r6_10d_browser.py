@@ -613,25 +613,102 @@ def main():
         page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter(
             has_text=option_label).first.click()
 
+    CLIP_TOLERANCE_PX = 8   # observed invisible Chromium layout artifact at 390px: 2-8px, no offender element
+
+    # One JS task measures AND (when the document or the unclipped content exceeds the tolerance)
+    # scans the DOM, so a transient element cannot vanish between the measurement and the scan.
+    # The R6 shell clips the main content horizontally, so that clip is NOT a legitimate clipping
+    # ancestor here (it is the hardening whose hidden content the scan must expose); table scroll
+    # containers and every other clipping box are. Each box whose content is wider than itself
+    # lists the descendant(s) sticking out of it; when no element box reaches past the viewport
+    # and no box spills, a subtree bisect (hide one descendant at a time) names the culprit.
+    MEASURE_AND_SCAN_JS = "(" + """function(tol) {
+      const content = document.querySelector('.r6-shell .ant-layout-content');
+      const m = {scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
+                 contentScrollWidth: content ? content.scrollWidth : null};
+      const clippedReal = (m.contentScrollWidth || 0) > 390 + tol;
+      if (m.scrollWidth <= 390 && !clippedReal) return {metrics: m};
+      const clip = new Set(['auto','scroll','hidden','clip']);
+      const desc = e => ({tag: e.tagName, cls: String(e.className || '').slice(0,80), testid: e.getAttribute('data-testid'),
+        text: (e.textContent || '').trim().slice(0,80), left: Math.round(e.getBoundingClientRect().left),
+        right: Math.round(e.getBoundingClientRect().right), width: Math.round(e.getBoundingClientRect().width)});
+      const clippedByAncestor = e => {
+        let p = e.parentElement;
+        while (p && p !== document.body && p !== content) {
+          const s = getComputedStyle(p);
+          if (clip.has(s.overflowX) || clip.has(s.overflow)) return true;
+          p = p.parentElement;
+        }
+        return false;
+      };
+      const unclipped = [], spill = [];
+      for (const e of document.querySelectorAll('body *')) {
+        if (e.closest('.ant-select-dropdown')) continue;
+        const r = e.getBoundingClientRect();
+        if (r.width > 0 && (r.right > 391 || r.width > 390) && !clippedByAncestor(e)) unclipped.push(desc(e));
+        const cs = getComputedStyle(e);
+        if (e !== content && !(clip.has(cs.overflowX) || clip.has(cs.overflow)) && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1) {
+          const sticks = ch => { const cr = ch.getBoundingClientRect(); return cr.width > 0 && cr.right > r.right + 1; };
+          const sticking = [...e.querySelectorAll('*')].filter(sticks);
+          const leaf = sticking.filter(ch => ![...ch.querySelectorAll('*')].some(sticks));
+          spill.push({box: desc(e), sw: e.scrollWidth, cw: e.clientWidth, whiteSpace: cs.whiteSpace,
+                      offenders: (leaf.length ? leaf : sticking).slice(0, 4).map(desc)});
+        }
+      }
+      const bisect = [];
+      if (clippedReal && unclipped.length === 0) {
+        const label = e => e.tagName + (e.id ? '#' + e.id : '') + '.' + String(e.className || '').replace(/[ ]+/g, '.').slice(0, 90)
+          + (e.getAttribute('data-testid') ? '[' + e.getAttribute('data-testid') + ']' : '')
+          + ' :: ' + (e.textContent || '').trim().slice(0, 60);
+        const walk = (node, depth) => {
+          if (!(node instanceof Element)) return;
+          const before = content.scrollWidth;
+          const prev = node.style.getPropertyValue('display'), prevPrio = node.style.getPropertyPriority('display');
+          node.style.setProperty('display', 'none', 'important');
+          const after = content.scrollWidth;
+          node.style.setProperty('display', prev, prevPrio);
+          if (prev === '') node.style.removeProperty('display');
+          if (after < before) {
+            const r = node.getBoundingClientRect(), cs = getComputedStyle(node);
+            bisect.push({depth, el: label(node), before, after, rect: [Math.round(r.left), Math.round(r.right), Math.round(r.width)],
+                         sw: node.scrollWidth, cw: node.clientWidth, ov: cs.overflowX, pos: cs.position, transform: cs.transform,
+                         margin: cs.marginLeft + '/' + cs.marginRight});
+            if (depth < 16) for (const ch of node.children) walk(ch, depth + 1);
+          }
+        };
+        for (const ch of content.children) walk(ch, 1);
+      }
+      return {metrics: m, unclipped: unclipped.slice(0, 40), spilling: spill.slice(0, 12), bisect: bisect.slice(0, 60)};
+    }""" + ")"
+
     def assert_mobile_no_overflow(page, label, *, allow_legacy_defect=False):
-        m = page.evaluate("""() => ({scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth})""")
-        if m["scrollWidth"] > 390:
-            offenders = page.evaluate("""() => [...document.querySelectorAll('body *')].filter(e => {
-              if (e.closest('.ant-select-dropdown')) return false;
-              const r = e.getBoundingClientRect();
-              return r.width > 0 && (r.right > 391 || r.width > 390);
-            }).map(e => ({tag: e.tagName, cls: String(e.className || '').slice(0,80), testid: e.getAttribute('data-testid'), text: (e.textContent || '').trim().slice(0,80), left: Math.round(e.getBoundingClientRect().left), right: Math.round(e.getBoundingClientRect().right), width: Math.round(e.getBoundingClientRect().width)})).slice(0, 40)""")
-            (out / f"{label}-overflow-offenders.json").write_text(json.dumps({"metrics": m, "offenders": offenders}, ensure_ascii=False, indent=2), encoding="utf-8")
+        # document width alone can hide real content overflow behind the content clip: also
+        # record the unclipped content extent, and fail (with the offender elements) when it
+        # exceeds the tolerance.
+        res = page.evaluate(MEASURE_AND_SCAN_JS, CLIP_TOLERANCE_PX)
+        m = res["metrics"]
+        clipped_real = (m.get("contentScrollWidth") or 0) > 390 + CLIP_TOLERANCE_PX
+        if m["scrollWidth"] > 390 or clipped_real:
+            scan = {k: res.get(k, []) for k in ("unclipped", "spilling", "bisect")}
+            offenders = scan["unclipped"] or [o for s in scan["spilling"] for o in s["offenders"]]
+            bisect = scan["bisect"]
+            (out / f"{label}-overflow-offenders.json").write_text(json.dumps({"metrics": m, "clip_tolerance_px": CLIP_TOLERANCE_PX,
+                                                                           "offenders": offenders, **scan},
+                                                                           ensure_ascii=False, indent=2), encoding="utf-8")
             if allow_legacy_defect:
                 report.setdefault("tracked_legacy_ui_defects", []).append({
                     "defect": "legacy /legacy/artifacts experience/artifact page horizontal overflow at 390px",
-                    "page_label": label, "metrics": m,
+                    "page_label": label, "metrics": m, "hidden_by_content_clip": bool(clipped_real and m["scrollWidth"] <= 390),
                     "offenders_file": str(out / f"{label}-overflow-offenders.json"),
                     "offenders_sample": offenders[:12],
                     "note": "StudioPanels.tsx ExperienceTable / legacy artifact panel lacks horizontal scroll containment on 390px; recorded for integration fix, NOT counted as a 10D-owned section PASS.",
                 })
                 return m
-        check(f"{label}-scrollWidth-le-390", m["scrollWidth"] <= 390 and m["innerWidth"] == 390, m)
+        check(f"{label}-scrollWidth-le-390",
+              m["scrollWidth"] <= 390 and m["innerWidth"] == 390 and not clipped_real,
+              m if not clipped_real else {**m, "reason": "content wider than the viewport is hidden by overflow-x:clip",
+                                          "offenders": (res.get("unclipped") or [o for s in res.get("spilling", []) for o in s["offenders"]])[:5],
+                                          "bisect": (res.get("bisect") or [])[-4:]})
         return m
 
     run_root = Path(svc.root) / "runs"
@@ -1369,9 +1446,15 @@ def main():
                         mobile_nav_select(mpage, m_label)
                         mpage.wait_for_timeout(900)
                         w_m = mpage.evaluate("document.documentElement.scrollWidth")
-                        report["entries_sweep"].append({"entry": "mobile-390-" + m_label, "url": mpage.url, "scrollWidth": w_m})
+                        w_c = mpage.evaluate("""() => { const c = document.querySelector('.r6-shell .ant-layout-content'); return c ? c.scrollWidth : null; }""")
+                        report["entries_sweep"].append({"entry": "mobile-390-" + m_label, "url": mpage.url, "scrollWidth": w_m,
+                                                        "contentScrollWidth": w_c})
                         if m_label in ("模型库", "执行计划", "工作台"):
-                            check(f"mobile-390-entry-{m_label}-scrollWidth-le-390", w_m <= 390 and mpage.evaluate("window.innerWidth") == 390, w_m)
+                            check(f"mobile-390-entry-{m_label}-scrollWidth-le-390",
+                                  w_m <= 390 and mpage.evaluate("window.innerWidth") == 390
+                                  and (w_c or 0) <= 390 + CLIP_TOLERANCE_PX,
+                                  w_m if (w_c or 0) <= 390 + CLIP_TOLERANCE_PX else {"scrollWidth": w_m, "contentScrollWidth": w_c,
+                                                                                     "reason": "content wider than the viewport is hidden by overflow-x:clip"})
                     report["mobile_all_business_entries_widths"] = {e["entry"]: e["scrollWidth"] for e in report["entries_sweep"] if e["entry"].startswith("mobile-390-")}
 
                     check("390-no-page-errors", not [e for e in report["page_errors"] if e.get("page") == "390"],

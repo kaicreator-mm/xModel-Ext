@@ -34,7 +34,7 @@ import {ToolWorkspace} from "../../../apps/web/src/ToolWorkspace.tsx";
 import {toolClient} from "../../../apps/web/src/api.ts";
 import {
   RunPreflightHttpError, RunPreflightView, createRunPreflightClient, createRunPreflightController,
-  parsePlanPreviewPayload, runPreflightInitialState, runPreflightReducer, runSubmitGate,
+  parsePlanPreviewPayload, preflightConfirmGate, runPreflightInitialState, runPreflightReducer, runSubmitGate,
 } from "../../../apps/web/src/RunPreflight.tsx";
 import type {Dict, PlanConfirmationData, RunPreflightClient, RunPreflightState} from "../../../apps/web/src/RunPreflight.tsx";
 
@@ -210,6 +210,80 @@ test("setConfirmed(false) aborts in-flight confirmPlan and ignores late/out-of-o
   await new Promise(r => setTimeout(r, 30));
   assert.equal(state.confirmed, true);
   assert.equal(state.confirmation?.confirmation_id, "fresh-cid-B", "stale response must not overwrite newer confirmation");
+
+  controller.dispose();
+});
+
+test("save() locks the confirm gate while POST /plans is in flight (TEST DOUBLE: deferred savePlan)", async () => {
+  // Gate-chain regression: a confirmation issued during an in-flight save targeted the UNSAVED
+  // preview plan (404 PLAN_NOT_FOUND) and the checkbox stayed unchecked for good. The save now
+  // holds busy="save", which closes preflightConfirmGate and blocks runConfirm.
+  const PID = "proj-save-race";
+  const PD = "a".repeat(64), PFD = "b".repeat(64);
+  const planRaw = {
+    project_id: PID, plan_id: "plan-save-race-1", revision: 1, task_type: "fine_tuning",
+    state: "READY", plan_digest: PD, digest: PD, bindings: {}, overrides: {}, parameters: {},
+    graph: null,
+  };
+  const payload = parsePlanPreviewPayload({
+    plan: planRaw,
+    preflight: {
+      project_id: PID, plan_id: "plan-save-race-1", plan_revision: 1, plan_digest: PD,
+      preflight_digest: PFD, digest: PFD, task_type: "fine_tuning", state: "READY",
+      blockers: [], can_confirm: true, environment: {}, binding_report: {},
+      issues: [], field_errors: [],
+    },
+    confirmation: null, confirmation_valid: false,
+  }, PID);
+  let confirmCalls = 0;
+  const pendingSave: Array<{resolve: (raw: Dict) => void}> = [];
+  const client: RunPreflightClient = {
+    async previewPlan() { return payload; },
+    async savePlan() {
+      return new Promise<Dict>((resolve) => { pendingSave.push({resolve}); });
+    },
+    async confirmPlan() {
+      confirmCalls += 1;
+      return {
+        confirmation_id: "cid-after-save", project_id: PID, plan_id: "plan-save-race-1",
+        plan_digest: PD, preflight_digest: PFD, confirmed: true, revoked: false, actor: "HUMAN",
+      };
+    },
+    async submitRun() { return {runId: "never", raw: {}}; },
+  };
+  let state: RunPreflightState = runPreflightInitialState(PID, {taskType: "fine_tuning"});
+  let seq = 0;
+  const controller = createRunPreflightController({
+    project: PID, client,
+    getState: () => state,
+    dispatch: (a) => { state = runPreflightReducer(state, a); },
+    requestKeyFactory: () => `rk-save-${++seq}`,
+  });
+  assert.equal(await controller.preview(), true);
+  assert.equal(state.busy, null);
+
+  const saving = controller.save();
+  assert.equal(pendingSave.length, 1, "save issued POST /plans");
+  assert.equal(state.busy, "save");
+  assert.equal(preflightConfirmGate(state).ok, false, "confirm gate closed while the save is in flight");
+  assert.equal(await controller.save(), false, "no second save while one is in flight");
+
+  controller.setConfirmed(true); // the checkbox path during the save
+  await new Promise(r => setTimeout(r, 30));
+  assert.equal(confirmCalls, 0, "no /confirm may be issued against the unsaved preview plan");
+  assert.equal(state.confirmed, false);
+  assert.equal(state.busy, "save", "ignored confirm must not release the save lock");
+
+  pendingSave[0]!.resolve(planRaw);
+  assert.equal(await saving, true);
+  assert.equal(state.busy, null, "save completion releases the lock");
+  assert.equal(preflightConfirmGate(state).ok, true);
+
+  controller.setConfirmed(true); // now the confirm targets the stored plan
+  await waitForIdle(() => state);
+  assert.equal(confirmCalls, 1);
+  assert.equal(state.confirmed, true);
+  assert.equal(state.confirmation?.confirmation_id, "cid-after-save");
 
   controller.dispose();
 });
