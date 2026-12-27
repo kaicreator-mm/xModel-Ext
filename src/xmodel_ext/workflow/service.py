@@ -2649,7 +2649,10 @@ def _redact_dag_detail(value,depth=0):
         out={}
         for k,v in value.items():
             kl=str(k).lower()
-            if any(s in kl for s in _REDACT_SUBSTRINGS):
+            # Token-count COUNTERS keep their numeric values (the client's safeTokenCountKey
+            # exemption); anything else under a sensitive key name is redacted whole.
+            if any(s in kl for s in _REDACT_SUBSTRINGS) and not (
+                    kl in _DAG_SAFE_TOKEN_COUNT_KEYS and (v is None or type(v) in (int,float))):
                 out[str(k)]="***REDACTED***"
             else:
                 out[str(k)]=_redact_dag_detail(v,depth+1)
@@ -2659,6 +2662,10 @@ def _redact_dag_detail(value,depth=0):
     if isinstance(value,str):
         return _redact_log_text(value)
     return value
+
+
+_DAG_SAFE_TOKEN_COUNT_KEYS=frozenset({"supervised_tokens","max_tokens","token_count","tokens",
+                                      "n_tokens","num_tokens","tokens_used","total_tokens"})
 
 
 # ---------------------------------------------------------------------------
@@ -3504,7 +3511,7 @@ def _dag_run_view(service,run_id,*,base=None,replayed=None):
             "id":tid,"task_id":tid,"position":t["position"],"kind":t["kind"],
             "capability":n.get("capability"),"status":st,"attempt":t["attempt"],
             "lease_generation":t["lease_generation"],"receipt_digest":t["receipt_digest"],
-            "outputs":outputs,"output":t.get("output"),
+            "outputs":_redact_dag_detail(outputs),"output":_redact_dag_detail(t.get("output")),
             "code":(t["output"].get("code") if isinstance(t.get("output"),dict) else None),"policy_skip":st=="SKIPPED","succeeded":st=="SUCCEEDED",
             "skip_reason":t["skip_reason"],"block_reason":t["block_reason"],
             "wait_reason":t["wait_reason"],"handoff_id":t["handoff_id"],
@@ -3572,21 +3579,24 @@ def _dag_run_view(service,run_id,*,base=None,replayed=None):
     # matched by dag_tasks.receipt_digest) rather than only the first stage_receipts row.
     cur_receipts=store.dag_stage_receipts(run_id)
     view["stages"]=[{"stage_id":t["task_id"],"task_id":t["task_id"],
-                     "attempt":t["attempt"],"receipt":cur_receipts[t["task_id"]]}
+                     "attempt":t["attempt"],"receipt":_redact_dag_detail(cur_receipts[t["task_id"]])}
                     for t in store.dag_tasks(run_id)
                     if t["status"]=="SUCCEEDED" and t["task_id"] in cur_receipts]
     return _jsonable(view)
 
 
 def _dag_attempt_brief(a):
-    return {"attempt_id":a["attempt_id"],"attempt":a["attempt"],"task_id":a["task_id"],
-            "status":a["status"],"worker_generation":a["worker_generation"],
-            "lease_generation":a["lease_generation"],"resource_kind":a["resource_kind"],
-            "input_digest":a["input_digest"],"output_digest":a["output_digest"],
-            "receipt_digest":a["receipt_digest"],"artifact_path":a["artifact_path"],
-            "error_type":a["error_type"],"error_detail":a["error_detail"],
-            "started_at":a["started_at"],"finished_at":a["finished_at"],
-            "expires_at":a["expires_at"]}
+    # Delta review (06B): attempt error strings and artifact paths are server-facing log
+    # text too; they pass the same value redaction as event details.
+    return _redact_dag_detail(
+        {"attempt_id":a["attempt_id"],"attempt":a["attempt"],"task_id":a["task_id"],
+         "status":a["status"],"worker_generation":a["worker_generation"],
+         "lease_generation":a["lease_generation"],"resource_kind":a["resource_kind"],
+         "input_digest":a["input_digest"],"output_digest":a["output_digest"],
+         "receipt_digest":a["receipt_digest"],"artifact_path":a["artifact_path"],
+         "error_type":a["error_type"],"error_detail":a["error_detail"],
+         "started_at":a["started_at"],"finished_at":a["finished_at"],
+         "expires_at":a["expires_at"]})
 
 
 def _dag_run_summary_view(service,run_id):
@@ -3635,10 +3645,10 @@ def _06a_task_detail(service,project_id,run_id,task_id,*,attempt=None,after=0,li
     return _jsonable({
         "run_id":run_id,"project_id":project_id,"plan_digest":dr["plan_digest"],
         "run_state":row["state"],"task_id":task_id,"node":_redact_dag_detail(node),
-        "task":t,"status":t["status"],"attempt":t["attempt"],
-        "input_refs":node.get("input_refs") if node.get("input_refs") is not None else node.get("inputs"),
-        "bound_inputs":node.get("bound_inputs") or node.get("inputs"),
-        "parameters":node.get("parameters"),"output":t.get("output"),
+        "task":_redact_dag_detail(t),"status":t["status"],"attempt":t["attempt"],
+        "input_refs":_redact_dag_detail(node.get("input_refs") if node.get("input_refs") is not None else node.get("inputs")),
+        "bound_inputs":_redact_dag_detail(node.get("bound_inputs") or node.get("inputs")),
+        "parameters":_redact_dag_detail(node.get("parameters")),"output":_redact_dag_detail(t.get("output")),
         "receipt_digest":t.get("receipt_digest"),
         "upstream":deps.get(task_id,[]),"downstream":downstream,
         "attempts":[_dag_attempt_brief(a) for a in attempts],"handoffs":handoffs,

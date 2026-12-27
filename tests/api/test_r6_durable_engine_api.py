@@ -340,6 +340,49 @@ class DurableEngineApiTests(unittest.TestCase):
         self.assertEqual(gpu_leases, 0, "zero GPU leases allocated by default CPU engineering mode")
         self.assertEqual(gpu_jobs, 0, "zero GPU jobs enqueued by default CPU engineering mode")
 
+    def test_run_read_models_redact_secrets_in_outputs_receipts_and_attempt_errors(self):
+        # Delta review follow-up (06B): worker-produced outputs, stage receipts and attempt
+        # error strings are server-facing text too, while token-count counters stay numeric.
+        from xmodel_ext.workflow import service as service_mod
+        nodes = [eng_node("s", params={"emit": {"tag": "s", "note": "token=supersecret123 password=hunter2",
+                                                 "max_tokens": 512, "tokens_used": 7}})]
+        info = self._pin_custom_plan(nodes, "api-redact-outputs")
+        hold = self._hold(info, "rk-redact")
+        disp_url = f"{self.base}/plans/{info['plan_id']}/runs/{hold['run_id']}/dispatch"
+        r = self.client.post(disp_url, json={"confirmed": True, "background": True})
+        self.assertEqual(r.status_code, 202, r.text)
+        done = self._wait_run(hold["run_id"], ("COMPLETE", "FAILED"))
+        self.assertEqual(done["state"], "COMPLETE", done.get("detail"))
+        rid = hold["run_id"]
+        for path in (f"/runs/{rid}", f"/runs/{rid}/tasks/s", f"/runs/{rid}/logs"):
+            resp = self.client.get(self.base + path, params={"limit": 200})
+            self.assertEqual(resp.status_code, 200, resp.text)
+            self.assertNotIn("supersecret123", resp.text, path)
+            self.assertNotIn("hunter2", resp.text, path)
+        run = self.client.get(self.base + f"/runs/{rid}").json()
+        task = next(t for t in run["tasks"] if t["task_id"] == "s")
+        emitted = task["outputs"]
+        self.assertEqual(emitted["max_tokens"], 512)
+        self.assertEqual(emitted["tokens_used"], 7)
+        self.assertEqual(emitted["note"], "token=***REDACTED*** password=***REDACTED***")
+        self.assertEqual(task["output"]["outputs"]["note"], emitted["note"])
+        receipt_text = json.dumps(run["stages"][0]["receipt"], ensure_ascii=False)
+        self.assertNotIn("supersecret123", receipt_text)
+        self.assertIn('"max_tokens": 512', receipt_text)
+        detail = self.client.get(self.base + f"/runs/{rid}/tasks/s").json()
+        self.assertEqual(detail["output"]["outputs"]["note"], emitted["note"])
+        self.assertEqual(detail["task"]["output"]["outputs"]["note"], emitted["note"])
+        self.assertEqual(detail["parameters"]["emit"]["note"], emitted["note"])
+        self.assertEqual(detail["node"]["parameters"]["emit"]["note"], emitted["note"])
+        self.assertTrue(detail["attempts"] and detail["attempts"][0]["error_detail"] is None)
+        base = {"attempt_id": "a1", "attempt": 1, "task_id": "s", "status": "FAILED", "worker_generation": 1,
+                "lease_generation": 1, "resource_kind": "cpu", "input_digest": None, "output_digest": None,
+                "receipt_digest": None, "artifact_path": None, "error_type": "DagTaskFailed",
+                "started_at": 1.0, "finished_at": 2.0, "expires_at": None}
+        brief = service_mod._redact_dag_detail(service_mod._dag_attempt_brief(
+            {**base, "error_detail": "RuntimeError: hf_token=supersecret123"}))
+        self.assertEqual(brief["error_detail"], "RuntimeError: hf_token=***REDACTED***")
+
     def test_full_http_dag_branches_external_wait_actions_cursors_and_background_supervisor(self):
         nodes = [
             eng_node("a", params={"emit": {"branch": "a", "value": 10}}),

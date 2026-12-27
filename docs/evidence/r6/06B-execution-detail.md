@@ -34,3 +34,11 @@
 
 - **P2-1（已修复，`f0d5d0b`）**：服务端日志脱敏只按敏感键名匹配，值内嵌密钥（`token=…`、`api_key=…`、Bearer、`sk-` / `ghp_` / `AKIA`、URL userinfo、PEM 块）从 `/runs/{id}/logs`、`/runs/{id}/tasks/{task}`、`/runs/{id}` 原样返回。浏览器端有 `redactLogText` 第二层补偿（UI 实测安全），但脚本、导出等非浏览器消费方可见明文。现服务端在 `_redact_dag_detail` 的字符串叶子上套用与客户端逐 pattern 等价的脱敏。回归：`tests/api/test_r6_durable_engine_api.py`（三端点九类密钥零泄漏、非密文保留）；`tests/workflow/test_r6_durable_engine_review.py::ServerLogRedactionParityTests`（冻结自 `redactLogText` 的向量，Python / TS 输出逐字一致且幂等）；前端 live 用例的前置断言同步改为「原始 HTTP 已不含密钥」。
 - 复审确认：数据全部来自真实持久状态；动作绑定不可伪造（项目边界 404、`expected_generation` 事务内 CAS、双 cancel 幂等、过期 retry 拒绝、重复 request_key 幂等）；URL 同步不改写精确版本深链；派发选项白名单、不夹带授权 / 凭证；工程 CPU 夹具恒 `training_authorized:false`；全库无 `dangerouslySetInnerHTML` / `innerHTML` / `eval`。
+
+### 增量复审后的补全（终审后第四个提交）
+
+独立增量复审判定 P2-1 关闭，同时指出同类残留（P3）：`attempts[].error_detail` 与 `/runs/{id}` 的 `stages[].receipt` 不经服务端脱敏，引擎异常串里的密钥会到达非浏览器消费方；另指出服务端按键脱敏缺少客户端 `safeTokenCountKey` 的数值豁免（装饰性过度脱敏）。处理：
+
+- 服务端脱敏覆盖面扩到读模型里全部由执行产生的文本：任务 `outputs` / `output`、`stages[].receipt`、`attempts`（经 `_dag_attempt_brief` 单点）、任务详情的 `task` / `parameters` / `input_refs` / `bound_inputs`；`handoffs` 行刻意保持原样（其中的 payload 与 cursor 是需要原样回传的服务端数据，不是执行日志）。
+- 键名脱敏加入与客户端一致的 token 计数豁免：`supervised_tokens` / `max_tokens` / `token_count` / `tokens` / `n_tokens` / `num_tokens` / `tokens_used` / `total_tokens` 为数值或 `null` 时保留，其余敏感键名仍整体脱敏。
+- 回归：`tests/api/test_r6_durable_engine_api.py::test_run_read_models_redact_secrets_in_outputs_receipts_and_attempt_errors`（真实 CPU 运行后在 `/runs/{id}`、`/runs/{id}/tasks/{task}`、`/runs/{id}/logs` 三处零泄漏，计数键保留数值，attempt 错误串脱敏）。
