@@ -1031,8 +1031,13 @@ export function CandidateModelsPanel(props: CandidateModelsPanelProps) {
         </Card>
 
         {props.onOpenModelRevision && detail && (
-          <Button size="small" data-testid="open-official-model-detail" onClick={() => props.onOpenModelRevision?.(detail.ref)}>
-            跳转正式 02B 模型详情页（{detail.ref.id}）
+          // The model id makes this label wider than a 390px column: a nowrap button here
+          // pushed the main content to 407px (hidden by the content clip), so let it wrap.
+          <Button size="small" data-testid="open-official-model-detail" onClick={() => props.onOpenModelRevision?.(detail.ref)}
+                  style={{whiteSpace: "normal", height: "auto", textAlign: "left", maxWidth: "100%"}}>
+            跳转正式 02B 模型详情页
+            <br />
+            <Typography.Text type="secondary" style={{fontSize: 12}}>{detail.ref.id}</Typography.Text>
           </Button>
         )}
         {overviewError && overview && (

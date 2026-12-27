@@ -615,16 +615,37 @@ def main():
         # Also scan when the document is clipped but the unclipped content extent exceeds the
         # tolerance: a real offender must never hide behind overflow-x:clip (review R-02).
         if m["scrollWidth"] > 390 or (m.get("contentScrollWidth") or 0) > 390 + CLIP_TOLERANCE_PX:
-            offenders = page.evaluate("""() => [...document.querySelectorAll('body *')].filter(e => {
-              if (e.closest('.ant-select-dropdown')) return false;
-              const r = e.getBoundingClientRect();
-              return r.width > 0 && (r.right > 391 || r.width > 390);
-            }).map(e => ({tag: e.tagName, cls: String(e.className || '').slice(0,80), testid: e.getAttribute('data-testid'), text: (e.textContent || '').trim().slice(0,80), left: Math.round(e.getBoundingClientRect().left), right: Math.round(e.getBoundingClientRect().right), width: Math.round(e.getBoundingClientRect().width)})).slice(0, 40)""")
-            # document-level culprits: elements extending past the viewport whose ancestor
-            # chain has no overflow clipping. Containers that are exactly viewport-wide are
-            # skipped (right <= 392) so the scan reaches the real offender.
+            # Shared rule: the layout content's own overflow-x:clip is the hardening whose hidden
+            # content these scans must expose, so it does NOT count as a clipping ancestor;
+            # table scroll containers and every other clipping box do.
+            offenders = page.evaluate("""() => {
+              const clip = new Set(['auto','scroll','hidden','clip']);
+              const content = document.querySelector('.r6-shell .ant-layout-content');
+              const clippedByAncestor = e => {
+                let p = e.parentElement;
+                while (p && p !== document.body && p !== content) {
+                  const s = getComputedStyle(p);
+                  if (clip.has(s.overflowX) || clip.has(s.overflow)) return true;
+                  p = p.parentElement;
+                }
+                return false;
+              };
+              return [...document.querySelectorAll('body *')].filter(e => {
+                if (e.closest('.ant-select-dropdown') || clippedByAncestor(e)) return false;
+                const r = e.getBoundingClientRect();
+                return r.width > 0 && (r.right > 391 || r.width > 390);
+              }).map(e => ({tag: e.tagName, cls: String(e.className || '').slice(0,80), testid: e.getAttribute('data-testid'), text: (e.textContent || '').trim().slice(0,80), left: Math.round(e.getBoundingClientRect().left), right: Math.round(e.getBoundingClientRect().right), width: Math.round(e.getBoundingClientRect().width)})).slice(0, 40)
+            }""")
+            # document-level culprits + content spilling out of its own box. Every spilling
+            # box lists the descendant(s) sticking out of it, which names the offender even
+            # when the offender itself does not spill (e.g. a nowrap button wider than its column).
             doc_culprits, widest, spill = page.evaluate("""() => {
               const clip = new Set(['auto','scroll','hidden','clip']);
+              const content = document.querySelector('.r6-shell .ant-layout-content');
+              const desc = e => ({tag: e.tagName, cls: String(e.className || '').slice(0,80),
+                testid: e.getAttribute('data-testid'), text: (e.textContent || '').trim().slice(0,60),
+                left: Math.round(e.getBoundingClientRect().left), right: Math.round(e.getBoundingClientRect().right),
+                width: Math.round(e.getBoundingClientRect().width)});
               const out = [];
               const spill = [];
               let widest = [];
@@ -633,30 +654,28 @@ def main():
                 const r = e.getBoundingClientRect();
                 widest.push({tag: e.tagName, cls: String(e.className || '').slice(0,60),
                   testid: e.getAttribute('data-testid'), right: Math.round(r.right), w: Math.round(r.width)});
-                // text/content spilling out of a box that does not clip it (text nodes are
-                // invisible to the element scans above)
                 const cs = getComputedStyle(e);
-                const spills = e.scrollWidth > e.clientWidth + 1
-                  && !clip.has(cs.overflowX) && !clip.has(cs.overflow)
-                  && e.scrollWidth > 391;
-                if (spills) {
+                const clips = clip.has(cs.overflowX) || clip.has(cs.overflow);
+                if (e !== content && !clips && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1) {
+                  const sticks = ch => { const cr = ch.getBoundingClientRect(); return cr.width > 0 && cr.right > r.right + 1; };
+                  const sticking = [...e.querySelectorAll('*')].filter(sticks);
+                  const leaf = sticking.filter(ch => ![...ch.querySelectorAll('*')].some(sticks));
                   spill.push({tag: e.tagName, cls: String(e.className || '').slice(0,80),
                     testid: e.getAttribute('data-testid'), text: (e.textContent || '').trim().slice(0,60),
-                    sw: e.scrollWidth, cw: e.clientWidth, whiteSpace: cs.whiteSpace});
+                    sw: e.scrollWidth, cw: e.clientWidth, whiteSpace: cs.whiteSpace,
+                    offenders: (leaf.length ? leaf : sticking).slice(0, 4).map(desc)});
                 }
                 if (!(r.width > 0 && r.right > 392)) continue;
                 let p = e.parentElement, clipped = false;
-                while (p && p !== document.body) {
+                while (p && p !== document.body && p !== content) {
                   const s = getComputedStyle(p);
                   if (clip.has(s.overflowX) || clip.has(s.overflow)) { clipped = true; break; }
                   p = p.parentElement;
                 }
-                if (!clipped) out.push({tag: e.tagName, cls: String(e.className || '').slice(0,80),
-                  testid: e.getAttribute('data-testid'), text: (e.textContent || '').trim().slice(0,60),
-                  left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width)});
+                if (!clipped) out.push(desc(e));
               }
               widest.sort((a, b) => b.right - a.right);
-              spill.sort((a, b) => b.sw - a.sw);
+              spill.sort((a, b) => (b.sw - b.cw) - (a.sw - a.cw));
               return [out.slice(0, 40), widest.slice(0, 6), spill.slice(0, 12)];
             }""")
         return m, offenders, {"unclipped": doc_culprits, "widest_elements": widest,
@@ -678,8 +697,9 @@ def main():
                     json.dumps({"metrics": m, "offenders": offenders, **culprits},
                                ensure_ascii=False, indent=2), encoding="utf-8")
                 entry["offenders_file"] = str(out / fname)
-                entry["top_offenders"] = (culprits["spilling_content"] or culprits["unclipped"]
-                                          or culprits["widest_elements"])[:8]
+                # leaves sticking out of a spilling box first: they name the offender
+                entry["top_offenders"] = ([o for s in culprits["spilling_content"] for o in s.get("offenders", [])]
+                                          or culprits["unclipped"] or culprits["widest_elements"])[:8]
             results.append(entry)
             if ok and m.get("contentScrollWidth") and m["contentScrollWidth"] > 390:
                 entry["note"] = ("document scrollWidth is clipped by .r6-shell .ant-layout-content overflow-x:clip "
@@ -858,12 +878,55 @@ def main():
                     # ---------- J01R: remote asset acquisition through the real UI (P1-01) ----------
                     REMOTE_MODEL = "sshleifer/tiny-gpt2"   # the same public tiny asset the real HF import test uses (4.7 MB)
 
+                    def j01_remote_already_local(page, width, pv):
+                        """Bytes acquired + committed by the 1280 pass: the page must offer no second
+                        transfer (no acquire button, zero POST /imports/acquire) and register from the
+                        local cache; the commit is idempotent (same entity and revision)."""
+                        acquire_requests = []
+                        on_request = lambda r: acquire_requests.append(r.url) if (r.method == "POST" and r.url.endswith("/imports/acquire")) else None
+                        page.on("request", on_request)
+                        try:
+                            page.wait_for_timeout(600)
+                            unavailable = page.get_by_test_id("models-acquire-unavailable")
+                            ui_text = unavailable.inner_text() if unavailable.count() else None
+                            preview_text = tid_text(page, "models-preview")
+                            check(f"J01R-{width}-already-localized-no-second-transfer",
+                                  unavailable.count() == 1 and bool(ui_text) and "无需获取" in ui_text
+                                  and page.get_by_test_id("acquire-button").count() == 0
+                                  and "state=PREVIEW_READY" in preview_text and "usable=true" in preview_text,
+                                  {"acquisition": pv.get("acquisition"), "ui": (ui_text or "")[:160],
+                                   "preview": preview_text[:160]}, "J01R", width)
+                            wait_until(page, lambda: page.get_by_role("button", name="校验并登记不可变版本").is_enabled(),
+                                       60, "commit from the local cache is enabled")
+                            with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/imports/commit"), timeout=60000) as cm_info:
+                                page.get_by_role("button", name="校验并登记不可变版本").click()
+                            committed = cm_info.value.json()
+                            prior = ids.get("remote_acquired_model") or {}
+                            check(f"J01R-{width}-commit-from-local-cache-idempotent",
+                                  cm_info.value.status == 200 and committed.get("state") == "REGISTERED"
+                                  and committed.get("bytes_verified") is True and not acquire_requests
+                                  and (not prior or (committed.get("id") == prior.get("id")
+                                                     and committed.get("revision") == prior.get("revision"))),
+                                  {"status": cm_info.value.status, "id": committed.get("id"),
+                                   "revision": committed.get("revision"), "acquire_requests": len(acquire_requests),
+                                   "prior": {k: prior.get(k) for k in ("id", "revision")}}, "J01R", width)
+                            mobile_measure(page, "models-remote-acquired") if width == "390" else None
+                            snap(page, f"j01r-{width}-remote-already-local-registered")
+                            return committed
+                        finally:
+                            page.remove_listener("request", on_request)
+
                     def j01_remote(page, width):
                         """Remote HF asset: read-only preview -> explicit acquire -> LOCALIZED -> commit.
+                        When the bytes were already acquired and committed by an earlier pass of this
+                        journey (application cache), the UI must offer no second transfer and the
+                        commit must register from the local cache.
                         Needs the network; when Hugging Face is unreachable the step is recorded
                         honestly as NOT_RUN with the actual response and never counted as PASS."""
+                        # At 390 the nav Select already sits on 模型库 (list and detail share one
+                        # value), so re-selecting it does not navigate off a detail route: go by hash.
                         if width == "390":
-                            mobile_nav_select(page, "模型库")
+                            page.goto(base_url + f"/#/projects/{pidA}/models", wait_until="domcontentloaded")
                         else:
                             page.get_by_role("menuitem", name="模型库", exact=True).click()
                         page.get_by_label("模型来源").wait_for(timeout=20000)
@@ -872,13 +935,17 @@ def main():
                             page.get_by_role("button", name="生成导入预览").click()
                         pv = pv_info.value.json()
                         acq = pv.get("acquisition") or {}
-                        if pv.get("state") not in ("REMOTE_METADATA_ONLY", "PREVIEW_READY") or acq.get("available") is not True:
+                        already_local = (pv.get("state") == "PREVIEW_READY" and pv.get("usable") is True
+                                         and acq.get("available") is not True)
+                        if pv.get("state") not in ("REMOTE_METADATA_ONLY", "PREVIEW_READY") or not (already_local or acq.get("available") is True):
                             report.setdefault("not_run_steps", []).append({
                                 "step": f"J01R-{width}-remote-acquire", "state": "NOT_RUN",
                                 "reason": "remote metadata preview did not reach REMOTE_METADATA_ONLY/acquisition.available",
                                 "preview_response": {k: pv.get(k) for k in ("state", "usable", "acquisition", "remote")}})
                             print(f"  [NOT_RUN] J01R-{width}-remote-acquire: {pv.get('state')} / {acq.get('available')}", flush=True)
                             return None
+                        if already_local:
+                            return j01_remote_already_local(page, width, pv)
                         check(f"J01R-{width}-remote-preview-readonly-metadata",
                               acq.get("available") is True and pv.get("usable") is False
                               and (pv.get("remote") or {}).get("reachable") is True,
@@ -886,19 +953,27 @@ def main():
                                "commit": pv.get("commit"), "file_count": pv.get("file_count"),
                                "total_bytes": pv.get("total_bytes")}, "J01R", width)
                         page.get_by_test_id("acquire-button").wait_for(timeout=15000)
-                        page.get_by_test_id("acquire-button").click()
-                        page.get_by_role("button", name="确认获取到本地").wait_for(timeout=10000)
                         with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/imports/acquire"), timeout=60000) as acq_info:
-                            page.get_by_role("button", name="确认获取到本地").click()
+                            page.get_by_test_id("acquire-button").click()
+                            # The explicit confirmation modal (a real browser click must open it).
+                            page.get_by_test_id("acquire-confirm").wait_for(timeout=10000)
+                            check(f"J01R-{width}-confirm-modal-states-files-and-size",
+                                  "个文件" in tid_text(page, "acquire-confirm") and "服务端本地缓存" in tid_text(page, "acquire-confirm"),
+                                  tid_text(page, "acquire-confirm")[:200], "J01R", width)
+                            page.get_by_test_id("acquire-confirm-ok").click()
                         rec = acq_info.value.json()
                         check(f"J01R-{width}-acquire-202-ACQUIRING",
                               acq_info.value.status == 202 and rec.get("state") in ("ACQUIRING", "LOCALIZED"),
                               {"status": acq_info.value.status, "state": rec.get("state")}, "J01R", width)
-                        wait_until(page, lambda: page.get_by_test_id("models-acquire-localized").count() > 0
-                                   or page.get_by_test_id("models-acquire-failed").count() > 0
-                                   or page.get_by_test_id("models-acquire-verify-failed").count() > 0,
-                                   180, "remote asset localized in the UI")
-                        localized = page.get_by_test_id("models-acquire-localized").count() > 0
+                        # The page polls the record and, once LOCALIZED, re-previews from the local
+                        # cache (PREVIEW_READY/usable=true, commit enabled). Failure states end the wait.
+                        wait_until(page, lambda: ("usable=true" in tid_text(page, "models-preview")
+                                                  and "state=PREVIEW_READY" in tid_text(page, "models-preview"))
+                                   or page.get_by_test_id("acquire-error").count() > 0
+                                   or page.get_by_test_id("acquire-integrity-alert").count() > 0,
+                                   240, "remote asset localized and re-previewed from the local cache")
+                        page.wait_for_timeout(800)
+                        localized = "usable=true" in tid_text(page, "models-preview") and "state=PREVIEW_READY" in tid_text(page, "models-preview")
                         final = http_get(f"/api/v1/projects/{pidA}/imports/acquisitions/{rec['acquisition_id']}")
                         check(f"J01R-{width}-acquisition-LOCALIZED-integrity-verified",
                               localized and final.get("state") == "LOCALIZED"

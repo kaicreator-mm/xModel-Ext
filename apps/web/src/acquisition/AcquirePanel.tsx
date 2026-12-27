@@ -3,7 +3,7 @@
  * import page and the dataset import page.
  *
  * Flow: preview says `acquisition.available` (permission to ask) → the user
- * clicks 获取到本地 → Modal.confirm states file count / total size (and blocks
+ * clicks 获取到本地 → a controlled confirm modal states file count / total size (and blocks
  * when over the server budget) → POST imports/acquire with `confirm: true` and
  * a fresh request_key → poll GET imports/acquisitions/{id} every 700 ms until
  * the record leaves ACQUIRING. LOCALIZED triggers `onLocalized` so the page
@@ -193,26 +193,29 @@ export interface AcquireSectionProps {
 
 export function AcquireSection({acquisition, files, record, submitting, actionError, onDismissActionError, submitAcquire, testIdPrefix = "acquire"}: AcquireSectionProps) {
   const overBudget = acquisition.within_budget === false;
-  function openConfirm() {
-    Modal.confirm({
-      title: "确认获取到本地？",
-      icon: null,
-      okText: "确认获取到本地",
-      cancelText: "取消",
-      okButtonProps: {danger: overBudget, disabled: overBudget},
-      content: <Space direction="vertical" size="small" style={{width: "100%"}}>
-        <Typography.Text>
-          将从远端获取 <Typography.Text strong>{acquisition.file_count}</Typography.Text> 个文件
-          （共 <Typography.Text strong>{formatAssetBytes(acquisition.total_bytes)}</Typography.Text>）到服务端本地缓存。
-        </Typography.Text>
-        {overBudget && <Alert type="error" showIcon data-testid="acquire-budget-block"
-          message={`该来源共 ${formatAssetBytes(acquisition.total_bytes)}，超过服务端获取预算 ${formatAssetBytes(acquisition.budget_bytes ?? null)}；需运维调高服务端预算（max_acquire_bytes）后才能获取。`}/>}
-        {acquisition.sizes_known === false && <Typography.Text type="warning">服务端未报告全部文件大小，实际大小可能不同。</Typography.Text>}
-        <Typography.Text type="secondary">{ACQUIRE_BOUNDARY_COPY}</Typography.Text>
-      </Space>,
-      onOk: () => { void submitAcquire().catch(() => undefined); },
-    });
+  // A controlled <Modal> instead of the static Modal.confirm: the static method renders into a
+  // detached root that never appeared in the real browser (React 19 + antd 5 in this app), so the
+  // acquire button did nothing; found by the business-loop Chromium journey (J01R).
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  function onConfirmOk() {
+    void submitAcquire().then(() => setConfirmOpen(false)).catch(() => undefined);
   }
+  const confirmContent = <Space direction="vertical" size="small" style={{width: "100%"}}>
+    <Typography.Text>
+      将从远端获取 <Typography.Text strong>{acquisition.file_count}</Typography.Text> 个文件
+      （共 <Typography.Text strong>{formatAssetBytes(acquisition.total_bytes)}</Typography.Text>）到服务端本地缓存。
+    </Typography.Text>
+    {overBudget && <Alert type="error" showIcon data-testid="acquire-budget-block"
+      message={`该来源共 ${formatAssetBytes(acquisition.total_bytes)}，超过服务端获取预算 ${formatAssetBytes(acquisition.budget_bytes ?? null)}；需运维调高服务端预算（max_acquire_bytes）后才能获取。`}/>}
+    {acquisition.sizes_known === false && <Typography.Text type="warning">服务端未报告全部文件大小，实际大小可能不同。</Typography.Text>}
+    <Typography.Text type="secondary">{ACQUIRE_BOUNDARY_COPY}</Typography.Text>
+  </Space>;
+  const confirmModal = <Modal open={confirmOpen} title="确认获取到本地？" okText="确认获取到本地" cancelText="取消"
+    okButtonProps={{danger: overBudget, disabled: overBudget, loading: submitting, "data-testid": "acquire-confirm-ok"}}
+    cancelButtonProps={{"data-testid": "acquire-confirm-cancel"}}
+    onOk={onConfirmOk} onCancel={() => { if (!submitting) setConfirmOpen(false); }} destroyOnClose>
+    <div data-testid="acquire-confirm">{confirmContent}</div>
+  </Modal>;
   if (!acquisition.available) {
     const reason = acquisition.reason ?? "";
     return <div data-testid={`${testIdPrefix}-unavailable`}>
@@ -239,10 +242,12 @@ export function AcquireSection({acquisition, files, record, submitting, actionEr
       </div>)}
     </div>
     <Space wrap size={8}>
-      <Button type="primary" data-testid="acquire-button" loading={submitting} onClick={openConfirm}>获取到本地</Button>
+      <Button type="primary" data-testid="acquire-button" loading={submitting} disabled={overBudget}
+        onClick={() => setConfirmOpen(true)}>获取到本地</Button>
       {acquisition.repair === true && <Tag color="orange">将修复本地已有缓存（repair）</Tag>}
     </Space>
     <Typography.Text type="secondary">{ACQUIRE_BOUNDARY_COPY}</Typography.Text>
+    {confirmModal}
     {record && <AcquisitionStateBlock record={record} onRetry={record.state === "FAILED" ? () => { void submitAcquire().catch(() => undefined); } : undefined} retrying={submitting} testIdPrefix={testIdPrefix}/>}
   </Space>;
 }
