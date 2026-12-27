@@ -153,3 +153,11 @@ npm --prefix apps/web run build
 
 - 独立复审（R5）P3-b：此前 `08A-browser-report.json` 没有任何代码身份字段。`r6_08a_browser.py` 现把 `git_head` / `git_tree` / `git_dirty_tracked_files` / 脚本与 `dist/index.html` 的 SHA-256 / 相关前后端源文件 SHA-256 写入报告 `code_identity`，摘要 JSON 同步携带。
 - 在候选 `f0d5d0b`（tree `70772dd2…`）复跑：1280 **23/23**、390 **23/23**，HTTP 边界 3 项（FIT 角色数据集 400 `INVALID_EVAL_ROLE`、holdout 路径 400 `FORBIDDEN_DATASET_PATH`、跨项目 run 404），`route_mocks=0`。真实 COMET / GPU / 模型下载 / 付费 API 均 NOT_RUN，边界不变。最终候选上的复跑结果见 `10C-integration-delivery.md`。
+
+## 终审后增量：读模型脱敏引入的节点引用回归与修复（`b6253e0`）
+
+- **现象**：终审后第四个提交 `bf2d947`（把读模型里全部由执行产生的字段纳入服务端脱敏）在全量 Python 分片 3 上出现 1 个失败：`tests/api/test_r6_independent_evaluation_api.py::IndependentEvaluationApiTests::test_model_library_and_dag_nodes_share_same_service`——`POST /evaluation/compare` 用 `node_output` 引用读取 DAG 任务输出时返回 400 `invalid resource measurement`。同一用例在 `28eba54`、`f0d5d0b`、`763a6af` 均通过。`bf2d947` 因此作废，不作为候选；独立增量复审（Delta-4）对该提交「消费方不经 view」的结论不完整，这个失败是反例。
+- **根因**：`src/xmodel_ext/evaluation/independent.py` 的 `_node_resolver` 经 `app_service.dag_run_task_detail()` 在进程内读节点输出。`bf2d947` 起该方法默认把 `output` / `task` / `parameters` 整体脱敏，键名含 `token` 的数值 `generated_tokens`（不在客户端安全 token 计数键集合内）被整体替换为 `***REDACTED***`，`evaluation/directional.py` 对 `latency_ms` / `generated_tokens` / `peak_vram_bytes` 的资源测量校验随之失败。
+- **修复**：`dag_run_task_detail(..., redact=True)` 保留 HTTP 默认脱敏；只有受信任的进程内消费方（08A 节点解析器）显式 `redact=False` 读取真实产出。HTTP 路由 `GET /api/v1/projects/{pid}/runs/{run_id}/tasks/{task_id}` 只传显式分页参数，客户端无法请求原始文本。
+- **回归**：原失败用例恢复通过；新增 `tests/api/test_r6_durable_engine_api.py::test_task_detail_redacts_handoff_payloads_while_trusted_read_keeps_real_values`，直接断言节点解析器读到真实的 `generated_tokens` 与预测文本，同时任务详情与 `GET /dag-handoffs/{id}` 的载荷已脱敏。
+- **边界**：`redact=False` 只服务于进程内评测读取；评测结果（scorecard / decision）沿用原有不变量，不回显原始预测文本。真实 COMET、GPU 与模型质量仍未评估。

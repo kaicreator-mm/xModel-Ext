@@ -1,0 +1,33 @@
+# R6 full Python regression — candidate ac8780e
+
+head=ac8780e8d9b452546c07e30aa939d831bbaf4e8e tree=c482b8641c5e383ebcda4ad6111c1c52272ca0e5 dirty=0
+run window (local): 2026-12-27, chain started before 10:28:40; the 4 shards ran in parallel from chain start and all finished by 10:37:37 (clean committed tree; dirty=0 above)
+runner: _tmp/xModel-Ext-i106-r6-k3/full-suite/shard_runner.py <i> 4 — reuses tests/run_full_suite.py discover_suite() unchanged (same discovery and module loading); shard i runs every 4th module suite so the 4 shards cover exactly the official suite
+command: PYTHONPATH=src .venv/Scripts/python.exe shard_runner.py <i> 4   (cwd = repo root)
+
+== shard 0/4 (py-shard-0.log, 387 lines)
+SHARD 0/4 files=77/147 tests=374
+Ran 374 tests in 259.447s
+OK (skipped=1)
+RESULT shard=0/4 run=374 failures=0 errors=0 skipped=1
+== shard 1/4 (py-shard-1.log, 1319 lines)
+SHARD 1/4 files=77/147 tests=346
+Ran 346 tests in 341.185s
+OK (skipped=1)
+RESULT shard=1/4 run=346 failures=0 errors=0 skipped=1
+== shard 2/4 (py-shard-2.log, 340 lines)
+SHARD 2/4 files=77/147 tests=424
+Ran 424 tests in 570.392s
+OK (skipped=1)
+RESULT shard=2/4 run=424 failures=0 errors=0 skipped=1
+== shard 3/4 (py-shard-3.log, 399 lines)
+SHARD 3/4 files=77/147 tests=367
+Ran 367 tests in 381.184s
+OK
+RESULT shard=3/4 run=367 failures=0 errors=0 skipped=0
+
+== totals: run=1511 failures=0 errors=0 skipped=3
+
+== delta vs b6253e0 (1509 tests): +2, no test removed or renamed; skip set identical (3 existing environment-dependent skips)
+   6761814: tests/models/test_r6_model_imports.py::R6ModelImportTests::test_publish_rename_retries_transient_windows_lock_only
+   6761814: tests/data/test_r6_dataset_imports.py::R6DatasetImportTests::test_publish_rename_retries_transient_windows_lock_only (ac8780e restores the def line of the neighbouring test it had merged into)

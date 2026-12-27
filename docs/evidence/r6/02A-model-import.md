@@ -69,3 +69,12 @@
 - **大模型真实规模与权重加载 NOT_RUN**：分片体积/摘要核对基于合成小 safetensors；未扫描真实 1.8B/7B 多 GB 模型目录，未做模型前向加载或 GPU 验证。
 - **浏览器端导入点击流程本轮未重跑**：`ModelsPage.tsx` 导入卡片有实现，且他任务 `r6_shell_browser.py` 含浏览器导入断言，但本轮未启动 Chromium（浏览器点击级导入证据本轮 NOT_RUN；HTTP 层已由 `test_model_import_list_and_detail` 实测 PASS）。
 - **独立 review**：`review=required`。后续基础节点独立复审结论 **PASS（P0=0 / P1=0）**。P3-b：远端元数据预览曾把「未扫描」写成 `missing_shards` 非空，已改为 `missing_shards=[]`（仅本地扫描能确立缺失；提交 `a2d87d4`，测试 `test_r6_model_imports.py`）并经复审方独立 VERIFIED。本文其余内容仍为 Builder 测试证据。
+
+## 8. 终审后增量：发布重命名的 Windows 瞬时锁重试（`6761814`）
+
+- **现象**：最终候选 soak 期间（10D 旅程在 `b6253e0` 上重跑 15 次），1 次在播种阶段失败：`POST /imports/commit` → 500，服务端 `PermissionError: [WinError 5] 拒绝访问`，位置是 `_publish_model_revision` 里把暂存目录原子改名为发布目录的 `os.rename(stage_dir → published_dir)`。Windows 的杀毒 / 索引器会短暂持有新写入目录树的句柄。
+- **既有做法**：`workflow/state.py::_rename_no_replace`（06A 检查点发布）与 `models/registry/candidates.py` 两处（08B 候选发布）已对这种瞬时 `PermissionError` 做有界重试；02A 模型发布与 03A 数据集发布（`data/typed_registry.py` 同一模式）此前没有。
+- **修复**：两处发布点改为最多 6 次尝试，只对 `PermissionError` 退避重试（0.05s × n，总计 ≤ 0.75s），暂存目录复用；其他 `OSError` 不重试；持续拒绝仍原样抛出——事务回滚、`finally` 清理暂存与发布目录、`request_key` 不被消费。
+- **回归**：`tests/models/test_r6_model_imports.py::test_publish_rename_retries_transient_windows_lock_only`（前 2 次拒绝后成功：rename 3 次、sleep 2 次、恰 1 个修订、无暂存残留；持续拒绝：sleep 5 次、无残留、同 `request_key` 事后可提交；`OSError(28)`：rename 1 次、sleep 0 次）。数据集侧的同构用例见 `03A-dataset-import.md`。
+- **独立复审**：Delta-6 判定重试语义正确且安全，12 处 `os.rename` / `os.replace` 清点后目录发布点已全覆盖（P0=P1=P2=0）；复审报的 P3 是协调者插入数据集测试时吞掉了旧测试的 `def` 行，已在 `ac8780e` 恢复并经 Delta-7 复核。
+- **边界**：真实的杀毒句柄竞争未做定向复现（以故障注入替代）；文件级 `os.replace` / `os.rename`（回执、提示包文件）仍不重试，失败即任务失败（fail closed），复审员判定为合理。

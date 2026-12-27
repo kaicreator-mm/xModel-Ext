@@ -1,0 +1,54 @@
+{
+  "schema": "xmodel.r6.method-browser.v1",
+  "state": "PASS",
+  "checks": [
+    {
+      "name": "method-schema-and-source",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "effective-config-real",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "method-chat-persisted",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "protocol-version-persisted",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "mobile-width",
+      "state": "PASS",
+      "detail": {
+        "width": 390
+      }
+    },
+    {
+      "name": "no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-console-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-request-failures",
+      "state": "PASS",
+      "detail": []
+    }
+  ],
+  "console_errors": [],
+  "page_errors": [],
+  "request_failures": [],
+  "gpu": "NOT_RUN",
+  "drive": "NOT_RUN",
+  "model_quality": "NOT_RUN"
+}

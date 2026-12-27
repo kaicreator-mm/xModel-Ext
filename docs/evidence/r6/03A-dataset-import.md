@@ -136,3 +136,9 @@ P3 处置（全部已收）：
 | 9 | `qualityState` 已解析未渲染 | **已修**：详情身份区显示质量检查原值；旅程断言 `QUARANTINED` / `CLEAN_CANDIDATE` |
 
 复审方 NOT_RUN：真实远端 HF/GitHub 来源与 Parquet/TXT/多分片来源的前端旅程；20 万行 / 64 MiB 规模的前端性能；`react-dom/client` 交互运行时（jsdom 不可用，effect 级竞态靠纯逻辑推演 + 真实 Chromium 覆盖）；03C 训练准入 / 下载链路。
+
+## 8. 终审后增量：发布重命名的 Windows 瞬时锁重试（`6761814`）与测试定义恢复（`ac8780e`）
+
+- **现象与修复**：与 02A 同源——数据集发布（`data/typed_registry.py` 把暂存目录改名为发布目录）在 Windows 上可因杀毒 / 索引器的瞬时句柄而 `PermissionError [WinError 5]`。`6761814` 起与模型发布一样只对 `PermissionError` 做最多 6 次退避重试，其他错误不重试、持续拒绝失败关闭（事务回滚、暂存清理、`request_key` 未消费）。详见 `02A-model-import.md` §8。
+- **回归**：`tests/data/test_r6_dataset_imports.py::test_publish_rename_retries_transient_windows_lock_only`（前 2 次拒绝后成功：rename 3 次、sleep 2 次、修订 1、无暂存残留；持续拒绝：sleep 5 次、无残留、同 `request_key` 事后可提交）。
+- **测试定义恢复**：插入上述用例时，协调者误把 `test_commit_requires_clean_external_admission_and_blocks_bad_data` 的 `def` 行当作编辑锚点吞掉，使旧测试体并入新测试（断言仍在执行，但具名测试消失；本文件 §4 对旧测试名的引用随之失效）。`ac8780e` 补回该行：模块具名测试 17 → 18，相对 `b6253e0` 的差异为纯插入，旧测试函数体逐字节不变（Delta-7 复核）。

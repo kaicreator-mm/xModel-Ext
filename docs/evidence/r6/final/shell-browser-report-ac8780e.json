@@ -1,0 +1,165 @@
+{
+  "schema": "xmodel.r6.browser-smoke.v1",
+  "url": "http://127.0.0.1:4173",
+  "browser": "Chrome 159 / Chromium",
+  "viewports": [
+    1280,
+    390
+  ],
+  "checks": [
+    {
+      "name": "home-five-entries",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "empty-project-home",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "objective-revision-persisted",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "local-draft-not-llm",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "draft-confirm-not-execute",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "draft-survives-refresh",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "confirmed-draft-survives-refresh",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "entry-模型库",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "entry-数据集",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "entry-训练模板",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "entry-执行计划",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "entry-训练环境",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "settings-no-secrets",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "model-import-card-lineage",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "model-card-layers",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "element-remount-no-fallback",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "de-ui-list-mounted",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "de-ui-dag-mounted",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "desktop-width",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "mobile-no-page-overflow",
+      "state": "PASS",
+      "detail": {
+        "scrollWidth": 390
+      }
+    },
+    {
+      "name": "mobile-project-control",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "mobile-page-navigation",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "legacy-deep-link",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "return-to-modern-home",
+      "state": "PASS",
+      "detail": null
+    },
+    {
+      "name": "no-page-errors",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-request-failures",
+      "state": "PASS",
+      "detail": []
+    },
+    {
+      "name": "no-console-errors",
+      "state": "PASS",
+      "detail": []
+    }
+  ],
+  "console": [],
+  "page_errors": [],
+  "request_failures": [],
+  "expected_aborts": [
+    {
+      "url": "http://127.0.0.1:4173/api/v1/projects/bd64d2437337411cb61b7f4550c1c4a6/candidate-models",
+      "failure": "net::ERR_ABORTED"
+    },
+    {
+      "url": "http://127.0.0.1:4173/api/v1/projects/bd64d2437337411cb61b7f4550c1c4a6/datasets?studio=true",
+      "failure": "net::ERR_ABORTED"
+    }
+  ],
+  "state": "PASS",
+  "gpu": "NOT_RUN",
+  "drive": "NOT_RUN",
+  "model_quality": "NOT_RUN"
+}

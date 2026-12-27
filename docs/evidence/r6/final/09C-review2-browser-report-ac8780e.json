@@ -1,0 +1,813 @@
+{
+  "schema": "xmodel.r6.09c-final-review-fix-verification-browser.v1",
+  "state": "PASS",
+  "work_dir": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\09c-review2-work",
+  "build": {
+    "dist": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\09c-review2-work\\dist",
+    "index_sha256": "0685a6441fdc1259388c1e26569b88b1506b4f5ae2e5073c279687e8b6d8271f"
+  },
+  "script_sha256": "3dd658f1a88dd701cf7876d3bb586d7b292359c3374cc9a1139a7e51fc1db951",
+  "fault_injection_declared": [
+    "A 目标 GET 在 fault_window 内返回 HTTP 500（保持目标错误态，验证三个重试按钮各自发出真实 App objective GET）",
+    "A 目标 GET 在 route 内 sleep 2.5s 后 continue_（真实响应只延迟送达），用于验证加载中 Spin 且无警告/重试按钮",
+    "主动访问 revision=999（真实后端 404）与不匹配 plan_digest（真实 r1 响应被前端摘要核对拒绝）作负例，均在白名单窗口内"
+  ],
+  "source_sha256": {
+    "apps/web/src/App.tsx": "6bf43bc43f1e010ef429b0d8387b4f96a4e3ab691928f681a7943416e49ab952",
+    "apps/web/src/RunWorkbench.tsx": "4ecc1d961720e3b8f88cc20e86f6b198ad4a2a707a3be5c81b15c6b2d6d91419",
+    "apps/web/src/home/routeContinuation.ts": "dfbc7555a8c99f6da6dd3d768c97d78730c90eeb20e5e6509cd48dfe282debc0",
+    "apps/web/src/home/objectiveSummary.ts": "6f1964e11fe107b25a17fb5ce2bf68fdc1d8ac2a39b6d33b644825b32a28a679",
+    "apps/web/src/home/experienceEntry.ts": "337868df9e99f4355920dd1ad07c00f381c439d5352c979ce2c3d693920805b4",
+    "apps/web/src/home/ObjectiveSummaryDashboard.tsx": "cc35e678b2c00098b57c0e03d69e6ddda900565f59b2aa8463ea79815f057419",
+    "apps/web/src/home/LegacyContinuationBar.tsx": "c9b5bb6e827b7812db590398d4bf0b7287f804c65f34f8474fc17ac1bc20bb73",
+    "tests/ui/integration/r6-home-summary-09c-review.test.tsx": "accf2c2ad59b6fe88b629233a07bb36c23001810fe2164374f4eead1ae4ffc8c"
+  },
+  "widths": {
+    "1280": {
+      "checks": [
+        {
+          "name": "spa-jump-0-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-0-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-1-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-1-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-2-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/evaluation/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-2-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/evaluation/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-3-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-3-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-4-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-4-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-5-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/evaluation/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-5-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/evaluation/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "retry-btn-card-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 13,
+            "after": 14
+          }
+        },
+        {
+          "name": "retry-btn-next-action-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 14,
+            "after": 15
+          }
+        },
+        {
+          "name": "retry-btn-blocker-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 15,
+            "after": 16
+          }
+        },
+        {
+          "name": "retry-recovers-real-objective-once-server-healthy",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "loading-renders-Spin-and-no-warning-or-retry",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "loading-spin-clears-when-objective-loaded",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "plan-rows-dedup-by-planDigest-keep-both-r1-r2-digests",
+          "pass": true,
+          "detail": [
+            "8e5dccec399f52cf9a4fe850e68f60e3ddff05354fe6c3cfd8c5e7906fbebd6d",
+            "b43799421ea413d683137a4c251e331533447130b5ee26800b0d002a535aa15b"
+          ]
+        },
+        {
+          "name": "r1-row-link-carries-revision-and-plan_digest",
+          "pass": true,
+          "detail": {
+            "href": "#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436?revision=1&plan_digest=b43799421ea413d683137a4c251e331533447130b5ee26800b0d002a535aa15b",
+            "text": "查看计划版本 r1 快照"
+          }
+        },
+        {
+          "name": "r1-revision-link-dagPlan-loads-exact-r1-and-digest-match",
+          "pass": true,
+          "detail": [
+            "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436?revision=1"
+          ]
+        },
+        {
+          "name": "plan-revision-note-does-not-imply-lower-workbench-pinned",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "r1-deep-link-query-survives-run-workbench-sync",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/?revision=1&plan_digest=b43799421ea413d683137a4c251e331533447130b5ee26800b0d002a535aa15b#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+          }
+        },
+        {
+          "name": "negative1-wrong-digest-10x-never-unmounts-never-loses-query",
+          "pass": true,
+          "detail": [
+            {
+              "mode": "spa-hash-race",
+              "iteration": 0,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 1,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 2,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 3,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 4,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 5,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "full-reload",
+              "iteration": 0,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "full-reload",
+              "iteration": 1,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "full-reload",
+              "iteration": 2,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "full-reload",
+              "iteration": 3,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            }
+          ]
+        },
+        {
+          "name": "unknown-revision-404-never-shows-latest-r2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "final-plans-page-no-horizontal-overflow",
+          "pass": true,
+          "detail": {
+            "doc": 1280,
+            "win": 1280
+          }
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-http-errors",
+          "pass": true,
+          "detail": []
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "http_errors_unexpected": [],
+      "screenshots": [
+        "09C-review2-home-1280.png"
+      ],
+      "http_expected_negative": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436",
+          "status": 404
+        }
+      ],
+      "console_expected_fault": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "experience_journey": {
+        "checks": [
+          {
+            "name": "home-experience-no-hardcoded-unavailable-entry-enabled-and-zero-api-calls",
+            "pass": true,
+            "detail": {
+              "card": "经验（09B 正式入口与旧版种子库分列）\n正式入口可用\n09B 经验检索、建议与模板提取\n已接入训练模板页的正式 ExperienceAdvisorPanel（支持全局检索与计划内查看）；点击后进入当前项目的训练模板路由，由用户在面板内显式检索、生成建议或提取模板（首页不预取、不自动执行）。\n打开经验检索与提取（正式面板）\n09A 事实与运行经验由正式面板按需读取；首页只提供项目内路由入口，不在首页发起经验检索请求。\n旧版内置经验库（种子库，非本项目运行事实）\n旧入口「产物与",
+              "entry_href": "#/projects/6c5b5ced49c84e6ba003b4511a69f364/templates",
+              "plan_href": "#/projects/6c5b5ced49c84e6ba003b4511a69f364/templates",
+              "advisor_reqs_on_home": [
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/decisions?limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/experiences?scope=global&limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/decisions?limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/experiences?scope=global&limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/experiences?scope=plan&plan_id=plan-03fc8ade786cd767d436&limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/experience-advisor/decisions?limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/experience-advisor/experiences?scope=global&limit=50"
+                }
+              ]
+            }
+          },
+          {
+            "name": "home-experience-entry-layout-no-overflow",
+            "pass": true,
+            "detail": {
+              "doc": 1280,
+              "win": 1280
+            }
+          },
+          {
+            "name": "formal-advisor-route-mounted-real-search-200-project-B",
+            "pass": true,
+            "detail": {
+              "url": "http://127.0.0.1:58050/#/projects/6c5b5ced49c84e6ba003b4511a69f364/templates",
+              "search_status": 200
+            }
+          },
+          {
+            "name": "plan-row-experience-entry-opens-panel-and-plan-search-200",
+            "pass": true,
+            "detail": {
+              "status": 200,
+              "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/experiences?scope=plan&plan_id=plan-03fc8ade786cd767d436&limit=50"
+            }
+          },
+          {
+            "name": "project-switch-on-advisor-route-uses-only-new-project-and-resets-scope",
+            "pass": true,
+            "detail": {
+              "url": "http://127.0.0.1:58050/#/projects/9bf232c4e9d54ca99e37d340f797fea3/templates",
+              "advisor_reqs_after_switch": [
+                "http://127.0.0.1:58050/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/experience-advisor/decisions?limit=50",
+                "http://127.0.0.1:58050/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/experience-advisor/experiences?scope=global&limit=50"
+              ]
+            }
+          },
+          {
+            "name": "experience-journey-zero-page-console-http-errors",
+            "pass": true,
+            "detail": {
+              "page_errors": [],
+              "console_errors": [],
+              "http_errors": [],
+              "advisor_bad_resps": []
+            }
+          }
+        ],
+        "page_errors": [],
+        "console_errors_unexpected": [],
+        "http_errors_unexpected": [],
+        "screenshots": [
+          "09C-p2-home-experience-card-1280.png",
+          "09C-p2-experience-advisor-1280.png"
+        ],
+        "state": "PASS"
+      },
+      "state": "PASS",
+      "passed_count": 29,
+      "total_count": 29
+    },
+    "390": {
+      "checks": [
+        {
+          "name": "spa-jump-0-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-0-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-1-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-1-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-2-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/evaluation/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-2-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/evaluation/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-3-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-3-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-4-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-4-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/runs/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "spa-jump-5-B-to-A-no-reload-project-preserved",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/#/legacy/evaluation/9bf232c4e9d54ca99e37d340f797fea3",
+            "marker": "alive"
+          }
+        },
+        {
+          "name": "reload-after-jump-5-still-project-A",
+          "pass": true,
+          "detail": "http://127.0.0.1:58050/#/legacy/evaluation/9bf232c4e9d54ca99e37d340f797fea3"
+        },
+        {
+          "name": "retry-btn-card-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 13,
+            "after": 14
+          }
+        },
+        {
+          "name": "retry-btn-next-action-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 14,
+            "after": 15
+          }
+        },
+        {
+          "name": "retry-btn-blocker-issued-objective-get",
+          "pass": true,
+          "detail": {
+            "before": 15,
+            "after": 16
+          }
+        },
+        {
+          "name": "retry-recovers-real-objective-once-server-healthy",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "loading-renders-Spin-and-no-warning-or-retry",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "loading-spin-clears-when-objective-loaded",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "plan-rows-dedup-by-planDigest-keep-both-r1-r2-digests",
+          "pass": true,
+          "detail": [
+            "8e5dccec399f52cf9a4fe850e68f60e3ddff05354fe6c3cfd8c5e7906fbebd6d",
+            "b43799421ea413d683137a4c251e331533447130b5ee26800b0d002a535aa15b"
+          ]
+        },
+        {
+          "name": "r1-row-link-carries-revision-and-plan_digest",
+          "pass": true,
+          "detail": {
+            "href": "#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436?revision=1&plan_digest=b43799421ea413d683137a4c251e331533447130b5ee26800b0d002a535aa15b",
+            "text": "查看计划版本 r1 快照"
+          }
+        },
+        {
+          "name": "r1-revision-link-dagPlan-loads-exact-r1-and-digest-match",
+          "pass": true,
+          "detail": [
+            "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436?revision=1"
+          ]
+        },
+        {
+          "name": "plan-revision-note-does-not-imply-lower-workbench-pinned",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "r1-deep-link-query-survives-run-workbench-sync",
+          "pass": true,
+          "detail": {
+            "url": "http://127.0.0.1:58050/?revision=1&plan_digest=b43799421ea413d683137a4c251e331533447130b5ee26800b0d002a535aa15b#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+          }
+        },
+        {
+          "name": "negative1-wrong-digest-10x-never-unmounts-never-loses-query",
+          "pass": true,
+          "detail": [
+            {
+              "mode": "spa-hash-race",
+              "iteration": 0,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 1,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 2,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 3,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 4,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "spa-hash-race",
+              "iteration": 5,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "full-reload",
+              "iteration": 0,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "full-reload",
+              "iteration": 1,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "full-reload",
+              "iteration": 2,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            },
+            {
+              "mode": "full-reload",
+              "iteration": 3,
+              "pass": true,
+              "url": "http://127.0.0.1:58050/?revision=1&plan_digest=eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee#/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436"
+            }
+          ]
+        },
+        {
+          "name": "unknown-revision-404-never-shows-latest-r2",
+          "pass": true,
+          "detail": null
+        },
+        {
+          "name": "final-plans-page-no-horizontal-overflow",
+          "pass": true,
+          "detail": {
+            "doc": 390,
+            "win": 390
+          }
+        },
+        {
+          "name": "zero-page-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-console-errors",
+          "pass": true,
+          "detail": []
+        },
+        {
+          "name": "zero-unexpected-http-errors",
+          "pass": true,
+          "detail": []
+        }
+      ],
+      "page_errors": [],
+      "console_errors_unexpected": [],
+      "http_errors_unexpected": [],
+      "screenshots": [
+        "09C-review2-home-390.png"
+      ],
+      "http_expected_negative": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/objectives/default",
+          "status": 500
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/plans/plan-03fc8ade786cd767d436",
+          "status": 404
+        }
+      ],
+      "console_expected_fault": [
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "experience_journey": {
+        "checks": [
+          {
+            "name": "home-experience-no-hardcoded-unavailable-entry-enabled-and-zero-api-calls",
+            "pass": true,
+            "detail": {
+              "card": "经验（09B 正式入口与旧版种子库分列）\n正式入口可用\n09B 经验检索、建议与模板提取\n已接入训练模板页的正式 ExperienceAdvisorPanel（支持全局检索与计划内查看）；点击后进入当前项目的训练模板路由，由用户在面板内显式检索、生成建议或提取模板（首页不预取、不自动执行）。\n打开经验检索与提取（正式面板）\n09A 事实与运行经验由正式面板按需读取；首页只提供项目内路由入口，不在首页发起经验检索请求。\n旧版内置经验库（种子库，非本项目运行事实）\n旧入口「产物与",
+              "entry_href": "#/projects/6c5b5ced49c84e6ba003b4511a69f364/templates",
+              "plan_href": "#/projects/6c5b5ced49c84e6ba003b4511a69f364/templates",
+              "advisor_reqs_on_home": [
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/decisions?limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/experiences?scope=global&limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/decisions?limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/experiences?scope=global&limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/experiences?scope=plan&plan_id=plan-03fc8ade786cd767d436&limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/experience-advisor/decisions?limit=50"
+                },
+                {
+                  "method": "GET",
+                  "url": "http://127.0.0.1:58050/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/experience-advisor/experiences?scope=global&limit=50"
+                }
+              ]
+            }
+          },
+          {
+            "name": "home-experience-entry-layout-no-overflow",
+            "pass": true,
+            "detail": {
+              "doc": 390,
+              "win": 390
+            }
+          },
+          {
+            "name": "formal-advisor-route-mounted-real-search-200-project-B",
+            "pass": true,
+            "detail": {
+              "url": "http://127.0.0.1:58050/#/projects/6c5b5ced49c84e6ba003b4511a69f364/templates",
+              "search_status": 200
+            }
+          },
+          {
+            "name": "plan-row-experience-entry-opens-panel-and-plan-search-200",
+            "pass": true,
+            "detail": {
+              "status": 200,
+              "url": "http://127.0.0.1:58050/api/v1/projects/6c5b5ced49c84e6ba003b4511a69f364/experience-advisor/experiences?scope=plan&plan_id=plan-03fc8ade786cd767d436&limit=50"
+            }
+          },
+          {
+            "name": "project-switch-on-advisor-route-uses-only-new-project-and-resets-scope",
+            "pass": true,
+            "detail": {
+              "url": "http://127.0.0.1:58050/#/projects/9bf232c4e9d54ca99e37d340f797fea3/templates",
+              "advisor_reqs_after_switch": [
+                "http://127.0.0.1:58050/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/experience-advisor/decisions?limit=50",
+                "http://127.0.0.1:58050/api/v1/projects/9bf232c4e9d54ca99e37d340f797fea3/experience-advisor/experiences?scope=global&limit=50"
+              ]
+            }
+          },
+          {
+            "name": "experience-journey-zero-page-console-http-errors",
+            "pass": true,
+            "detail": {
+              "page_errors": [],
+              "console_errors": [],
+              "http_errors": [],
+              "advisor_bad_resps": []
+            }
+          }
+        ],
+        "page_errors": [],
+        "console_errors_unexpected": [],
+        "http_errors_unexpected": [],
+        "screenshots": [
+          "09C-p2-home-experience-card-390.png",
+          "09C-p2-experience-advisor-390.png"
+        ],
+        "state": "PASS"
+      },
+      "state": "PASS",
+      "passed_count": 29,
+      "total_count": 29
+    }
+  },
+  "seed": {
+    "pid_a": "9bf232c4e9d54ca99e37d340f797fea3",
+    "pid_b": "6c5b5ced49c84e6ba003b4511a69f364",
+    "plan_id_b": "plan-03fc8ade786cd767d436",
+    "pdg1": "b43799421ea413d683137a4c251e331533447130b5ee26800b0d002a535aa15b",
+    "pdg2": "8e5dccec399f52cf9a4fe850e68f60e3ddff05354fe6c3cfd8c5e7906fbebd6d",
+    "plan_revision_r2": 2
+  }
+}

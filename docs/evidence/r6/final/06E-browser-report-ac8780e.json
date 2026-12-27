@@ -1,0 +1,1053 @@
+{
+  "schema": "xmodel.r6.06e-browser.v1",
+  "state": "PASS",
+  "task": "06E 生成计划与回传集成",
+  "chromium_executable": "C:\\Users\\cc\\AppData\\Local\\ms-playwright\\chromium-1234\\chrome-win64\\chrome.exe",
+  "api_base_url": "http://127.0.0.1:63293",
+  "vite_base_url": "http://127.0.0.1:63294",
+  "widths": [
+    {
+      "width": 1280,
+      "height": 900,
+      "run_id": "2814e2c0e43207ba928f23082a813c38",
+      "checks_before": 2,
+      "exchange_handoff_id": "ho8c727269c480d307",
+      "dag_handoff_id": "",
+      "rev_after_preview": 2,
+      "rev_after_revise": 3,
+      "dataset_id": "dsf4baa65c70d4b2a3cb4c603d",
+      "dataset_revision": 1,
+      "execution_backlink_href": "/?page=plans&project=345995604d7b4906b9cf96c29bd64932&planId=plan-93be1f1c882012551dea&runId=2814e2c0e43207ba928f23082a813c38&taskId=external_generate",
+      "scroll_widths": {
+        "doc": 1280,
+        "win": 1280,
+        "harness": 1260
+      },
+      "http_error_responses": [
+        {
+          "status": 400,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/handoffs/ho7168eda2ecc6baf8",
+          "stage": "wrong_handoff_negatives",
+          "t": 1798345118.259
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.615
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-7e90a57a71346be7fdf4/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.615
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-649a6a4c0cfb99826685/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.616
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-ff6d2ccc1b659fb3859f/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.616
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-fadbaaf850e22f989128/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.617
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-f821288c9e487ac24691/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.617
+        }
+      ],
+      "restart_window_proxy_errors": [
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.615
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-7e90a57a71346be7fdf4/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.615
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-649a6a4c0cfb99826685/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.616
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-ff6d2ccc1b659fb3859f/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.616
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-fadbaaf850e22f989128/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.617
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-f821288c9e487ac24691/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345127.617
+        }
+      ],
+      "page_errors": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "failed_requests": [
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/candidate-models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/evaluation/runs?limit=5 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=8 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/environments?limit=20 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/candidate-models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/evaluation/runs?limit=5 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=8 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/environments?limit=20 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-f821288c9e487ac24691/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-fadbaaf850e22f989128/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs/2814e2c0e43207ba928f23082a813c38 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=50 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/candidate-models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/evaluation/runs?limit=5 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=8 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/environments?limit=20 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-7e90a57a71346be7fdf4/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-649a6a4c0cfb99826685/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-ff6d2ccc1b659fb3859f/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-fadbaaf850e22f989128/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-f821288c9e487ac24691/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/candidate-models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/evaluation/runs?limit=5 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=8 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/environments?limit=20 net::ERR_ABORTED"
+      ]
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "run_id": "f07fc981f5a69e7317d286bac12b6a5a",
+      "checks_before": 50,
+      "exchange_handoff_id": "ho1ebe2387ea718748",
+      "dag_handoff_id": "",
+      "rev_after_preview": 2,
+      "rev_after_revise": 3,
+      "dataset_id": "ds2dcb9e378c0d55a1e6af0236",
+      "dataset_revision": 1,
+      "execution_backlink_href": "/?page=plans&project=345995604d7b4906b9cf96c29bd64932&planId=plan-8591d3ed3b16c27152f8&runId=f07fc981f5a69e7317d286bac12b6a5a&taskId=external_generate",
+      "scroll_widths": {
+        "doc": 390,
+        "win": 390,
+        "harness": 370
+      },
+      "http_error_responses": [
+        {
+          "status": 400,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/handoffs/ho7168eda2ecc6baf8",
+          "stage": "wrong_handoff_negatives",
+          "t": 1798345132.904
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-f821288c9e487ac24691/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.413
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-7e90a57a71346be7fdf4/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.413
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-649a6a4c0cfb99826685/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.414
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.415
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-ff6d2ccc1b659fb3859f/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.415
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-fadbaaf850e22f989128/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.416
+        }
+      ],
+      "restart_window_proxy_errors": [
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-f821288c9e487ac24691/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.413
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-7e90a57a71346be7fdf4/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.413
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-649a6a4c0cfb99826685/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.414
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.415
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-ff6d2ccc1b659fb3859f/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.415
+        },
+        {
+          "status": 500,
+          "url": "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-fadbaaf850e22f989128/runs?limit=1",
+          "stage": "host_restart_continuation",
+          "t": 1798345142.416
+        }
+      ],
+      "page_errors": [],
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 400 (Bad Request)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+        "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+      ],
+      "failed_requests": [
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/candidate-models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/evaluation/runs?limit=5 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=8 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/environments?limit=20 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/candidate-models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/evaluation/runs?limit=5 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=8 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/environments?limit=20 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-649a6a4c0cfb99826685/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-ff6d2ccc1b659fb3859f/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-fadbaaf850e22f989128/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs/f07fc981f5a69e7317d286bac12b6a5a net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=50 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/candidate-models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/evaluation/runs?limit=5 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=8 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/environments?limit=20 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-f821288c9e487ac24691/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-7e90a57a71346be7fdf4/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-649a6a4c0cfb99826685/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-ff6d2ccc1b659fb3859f/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-fadbaaf850e22f989128/runs?limit=1 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/workspace net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/candidate-models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/models net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/evaluation/runs?limit=5 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans?limit=8 net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/runs net::ERR_ABORTED",
+        "http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/environments?limit=20 net::ERR_ABORTED"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "seed_internal_real_hold",
+      "ok": true,
+      "detail": "LOCAL_TEACHER_NOT_CONFIGURED",
+      "width": null
+    },
+    {
+      "name": "seed_internal_offline_candidate",
+      "ok": true,
+      "detail": "f93feb88ab08ca2c9c528edd07be7b1623d2fe086069e1d3ee40c5b5caab23be",
+      "width": null
+    },
+    {
+      "name": "1280:harness_panel_and_official_app_mounted",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:official_app_actually_rendered",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:internal_panel_shared_header",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:slot_released_in_ui",
+      "ok": true,
+      "detail": "执行槽释放判定（run.owner）：null（owner=null，未占用运行执行槽；外部等待与终态均已释放）",
+      "width": 1280
+    },
+    {
+      "name": "1280:gpu_not_held_in_ui",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:no_unverified_prompt_download_button_before_export",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:export_disabled_before_confirm",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:prompt_concrete_ids_rendered",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:remote_not_synced_and_not_drive_verified",
+      "ok": true,
+      "detail": "远程状态：文件夹交接 · 远程未同步 · real_drive_verified=false",
+      "width": 1280
+    },
+    {
+      "name": "1280:browser_downloaded_PROMPT_md_byte_identical",
+      "ok": true,
+      "detail": "sha256=446ade2202e52bbc7d2a399b4a62f0b32c583a5a41e87c16e2d533fb99490210",
+      "width": 1280
+    },
+    {
+      "name": "1280:wrong_handoff_same_project_rejected_and_binding_unchanged",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:cross_project_handoff_rejected_in_browser",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:no_dataset_created_after_wrong_handoff_attempts",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:task_still_waiting_external_after_negatives",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:recovered_clean_state_after_negatives",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:bad_return_unmapped_required_target_shown",
+      "ok": true,
+      "detail": "未映射必填字段：target",
+      "width": 1280
+    },
+    {
+      "name": "1280:bad_return_manifest_file_diff_shown",
+      "ok": true,
+      "detail": "清单文件核对：FILE_SET_MISMATCH（匹配 1，缺失 0， 清单外 1，哈希不符 0）",
+      "width": 1280
+    },
+    {
+      "name": "1280:accept_blocked_on_bad_diff",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:repair_prompt_contains_bound_handoff_and_schema",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:repair_prompt_escapes_script_not_executed",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:repair_prompt_downloaded_file_nonempty",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:external_wait_still_holds_after_repair_no_auto_advance",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:dirty_mapping_blocks_accept",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:revise_created_new_mapping_revision_with_diff",
+      "ok": true,
+      "detail": "字段与映射差异\n\n期望字段：source, target\n\n观测列：my, zh, zh_alt\n\n未映射必填字段：无\n\n未知源列：无 · 未使用观测列：zh\n\n映射版本差异：新增 0（无）· 移除 0（无）· 变更 1\n\n清单文件核对：VERIFIED（匹配 1，缺失 0， 清单外 0，哈希不符 0）",
+      "width": 1280
+    },
+    {
+      "name": "1280:server_http_409_rejects_stale_mapping_revision",
+      "ok": true,
+      "detail": "status=409 code=STALE_MAPPING_REVISION",
+      "width": 1280
+    },
+    {
+      "name": "1280:accept_created_dataset_revision_and_completed_run",
+      "ok": true,
+      "detail": "dsf4baa65c70d4b2a3cb4c603d r1",
+      "width": 1280
+    },
+    {
+      "name": "1280:dataset_result_shows_no_training_authority_and_no_drive_claim",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:dataset_file_preview_drilldown_shows_real_rows",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:duplicate_return_reuses_same_dataset_revision",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:dataset_revision_history_single_version",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:run_complete_owner_null_and_gpu_false",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:external_attempt_resource_kind_external_zero_lease",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:reload_recovers_persisted_dataset_and_ids",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:independent_twin_run_unaffected_still_waiting",
+      "ok": true,
+      "detail": "WAITING_EXTERNAL",
+      "width": 1280
+    },
+    {
+      "name": "1280:official_app_backlink_selected_exact_task",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:official_app_backlink_shows_dataset_in_task_output",
+      "ok": true,
+      "detail": "{\n  \"outputs\": {\n    \"acceptance_id\": \"ac-51a2ea789d335a864231\",\n    \"bad_row_count\": 0,\n    \"content_digest\": \"cb1607c0bfc98403e32860d4e1b5a6a4755467dc198b9a45852580e17a85ae52\",\n    \"data_admission\":",
+      "width": 1280
+    },
+    {
+      "name": "1280:left_harness_into_official_app",
+      "ok": true,
+      "detail": "{'url': 'http://127.0.0.1:63294/#/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-93be1f1c882012551dea/runs/2814e2c0e43207ba928f23082a813c38/tasks/external_generate', 'harness_slots': 0, 'gen06e_panels': 1, 'dag_06b_panels': 1}",
+      "width": 1280
+    },
+    {
+      "name": "1280:hash_deep_link_also_loads_exact_task_in_official_app",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:return_to_harness_still_shows_accepted_dataset",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:no_horizontal_overflow_at_width",
+      "ok": true,
+      "detail": "{'doc': 1280, 'win': 1280, 'harness': 1260}",
+      "width": 1280
+    },
+    {
+      "name": "1280:real_host_service_restarted_same_port",
+      "ok": true,
+      "detail": "new uvicorn process-serving thread on port 63293, fresh ApplicationService instance",
+      "width": 1280
+    },
+    {
+      "name": "1280:run_still_waiting_external_after_host_restart",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:after_restart_recovers_exact_same_exchange_handoff_id",
+      "ok": true,
+      "detail": "ho11824b4e80b2d6b8",
+      "width": 1280
+    },
+    {
+      "name": "1280:accept_after_restart_completes_run_and_creates_revision",
+      "ok": true,
+      "detail": "ds181bf65064b7127fae44caf1",
+      "width": 1280
+    },
+    {
+      "name": "1280:restart_path_distinct_from_main_dataset",
+      "ok": true,
+      "detail": "True",
+      "width": 1280
+    },
+    {
+      "name": "1280:zero_page_errors",
+      "ok": true,
+      "detail": "[]",
+      "width": 1280
+    },
+    {
+      "name": "1280:only_expected_negative_http_400_and_matching_console_logs",
+      "ok": true,
+      "detail": "http_errors=[{'status': 400, 'url': 'http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/handoffs/ho7168eda2ecc6baf8', 'stage': 'wrong_handoff_negatives', 't': 1798345118.259}, {'status': 500, 'url': 'http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs?limit=1', 'stage': 'host_restart_continuation', 't': 1798345127.615}, {'status': 500, 'url': 'http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-7e90a57a71346be7fdf4/runs?limit=1', 'stage': 'host_restart_continuation', 't': 1798345127.615",
+      "width": 1280
+    },
+    {
+      "name": "1280:zero_nonbenign_failed_requests",
+      "ok": true,
+      "detail": "[]",
+      "width": 1280
+    },
+    {
+      "name": "390:harness_panel_and_official_app_mounted",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:official_app_actually_rendered",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:internal_panel_shared_header",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:slot_released_in_ui",
+      "ok": true,
+      "detail": "执行槽释放判定（run.owner）：null（owner=null，未占用运行执行槽；外部等待与终态均已释放）",
+      "width": 390
+    },
+    {
+      "name": "390:gpu_not_held_in_ui",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:no_unverified_prompt_download_button_before_export",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:export_disabled_before_confirm",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:prompt_concrete_ids_rendered",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:remote_not_synced_and_not_drive_verified",
+      "ok": true,
+      "detail": "远程状态：文件夹交接 · 远程未同步 · real_drive_verified=false",
+      "width": 390
+    },
+    {
+      "name": "390:browser_downloaded_PROMPT_md_byte_identical",
+      "ok": true,
+      "detail": "sha256=4ff33331d69049562762f44c8e422a2811493b4e485f116ac359b76a13c9a860",
+      "width": 390
+    },
+    {
+      "name": "390:wrong_handoff_same_project_rejected_and_binding_unchanged",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:cross_project_handoff_rejected_in_browser",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:no_dataset_created_after_wrong_handoff_attempts",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:task_still_waiting_external_after_negatives",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:recovered_clean_state_after_negatives",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:bad_return_unmapped_required_target_shown",
+      "ok": true,
+      "detail": "未映射必填字段：target",
+      "width": 390
+    },
+    {
+      "name": "390:bad_return_manifest_file_diff_shown",
+      "ok": true,
+      "detail": "清单文件核对：FILE_SET_MISMATCH（匹配 1，缺失 0， 清单外 1，哈希不符 0）",
+      "width": 390
+    },
+    {
+      "name": "390:accept_blocked_on_bad_diff",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:repair_prompt_contains_bound_handoff_and_schema",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:repair_prompt_escapes_script_not_executed",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:repair_prompt_downloaded_file_nonempty",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:external_wait_still_holds_after_repair_no_auto_advance",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:dirty_mapping_blocks_accept",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:revise_created_new_mapping_revision_with_diff",
+      "ok": true,
+      "detail": "字段与映射差异\n\n期望字段：source, target\n\n观测列：my, zh, zh_alt\n\n未映射必填字段：无\n\n未知源列：无 · 未使用观测列：zh\n\n映射版本差异：新增 0（无）· 移除 0（无）· 变更 1\n\n清单文件核对：VERIFIED（匹配 1，缺失 0， 清单外 0，哈希不符 0）",
+      "width": 390
+    },
+    {
+      "name": "390:server_http_409_rejects_stale_mapping_revision",
+      "ok": true,
+      "detail": "status=409 code=STALE_MAPPING_REVISION",
+      "width": 390
+    },
+    {
+      "name": "390:accept_created_dataset_revision_and_completed_run",
+      "ok": true,
+      "detail": "ds2dcb9e378c0d55a1e6af0236 r1",
+      "width": 390
+    },
+    {
+      "name": "390:dataset_result_shows_no_training_authority_and_no_drive_claim",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:dataset_file_preview_drilldown_shows_real_rows",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:duplicate_return_reuses_same_dataset_revision",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:dataset_revision_history_single_version",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:run_complete_owner_null_and_gpu_false",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:external_attempt_resource_kind_external_zero_lease",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:reload_recovers_persisted_dataset_and_ids",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:independent_twin_run_unaffected_still_waiting",
+      "ok": true,
+      "detail": "WAITING_EXTERNAL",
+      "width": 390
+    },
+    {
+      "name": "390:official_app_backlink_selected_exact_task",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:official_app_backlink_shows_dataset_in_task_output",
+      "ok": true,
+      "detail": "{\n  \"outputs\": {\n    \"acceptance_id\": \"ac-f3b5d8d356078e79fe4b\",\n    \"bad_row_count\": 0,\n    \"content_digest\": \"db282c0f4f52252df51a89de56d45398bb61a5334ee391aa118ae62058b017f7\",\n    \"data_admission\":",
+      "width": 390
+    },
+    {
+      "name": "390:left_harness_into_official_app",
+      "ok": true,
+      "detail": "{'url': 'http://127.0.0.1:63294/#/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-8591d3ed3b16c27152f8/runs/f07fc981f5a69e7317d286bac12b6a5a/tasks/external_generate', 'harness_slots': 0, 'gen06e_panels': 1, 'dag_06b_panels': 1}",
+      "width": 390
+    },
+    {
+      "name": "390:hash_deep_link_also_loads_exact_task_in_official_app",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:return_to_harness_still_shows_accepted_dataset",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:no_horizontal_overflow_at_width",
+      "ok": true,
+      "detail": "{'doc': 390, 'win': 390, 'harness': 370}",
+      "width": 390
+    },
+    {
+      "name": "390:real_host_service_restarted_same_port",
+      "ok": true,
+      "detail": "new uvicorn process-serving thread on port 63293, fresh ApplicationService instance",
+      "width": 390
+    },
+    {
+      "name": "390:run_still_waiting_external_after_host_restart",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:after_restart_recovers_exact_same_exchange_handoff_id",
+      "ok": true,
+      "detail": "ho210e49729d09acd1",
+      "width": 390
+    },
+    {
+      "name": "390:accept_after_restart_completes_run_and_creates_revision",
+      "ok": true,
+      "detail": "ds1a568494788a0d3b1b70dd3a",
+      "width": 390
+    },
+    {
+      "name": "390:restart_path_distinct_from_main_dataset",
+      "ok": true,
+      "detail": "True",
+      "width": 390
+    },
+    {
+      "name": "390:zero_page_errors",
+      "ok": true,
+      "detail": "[]",
+      "width": 390
+    },
+    {
+      "name": "390:only_expected_negative_http_400_and_matching_console_logs",
+      "ok": true,
+      "detail": "http_errors=[{'status': 400, 'url': 'http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/handoffs/ho7168eda2ecc6baf8', 'stage': 'wrong_handoff_negatives', 't': 1798345132.904}, {'status': 500, 'url': 'http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-f821288c9e487ac24691/runs?limit=1', 'stage': 'host_restart_continuation', 't': 1798345142.413}, {'status': 500, 'url': 'http://127.0.0.1:63294/api/v1/projects/345995604d7b4906b9cf96c29bd64932/plans/plan-7e90a57a71346be7fdf4/runs?limit=1', 'stage': 'host_restart_continuation', 't': 1798345142.413",
+      "width": 390
+    },
+    {
+      "name": "390:zero_nonbenign_failed_requests",
+      "ok": true,
+      "detail": "[]",
+      "width": 390
+    },
+    {
+      "name": "http_directory_drift_quarantined_and_no_dataset",
+      "ok": true,
+      "detail": "status=409 body_code=DIRECTORY_DRIFT_QUARANTINED quarantine=DIRECTORY_DRIFT_QUARANTINED",
+      "width": null
+    },
+    {
+      "name": "http_directory_drift_external_wait_still_parked",
+      "ok": true,
+      "detail": "",
+      "width": null
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\06E-draft-diff-1280.png",
+      "sha256": "6aae82eb1622213e3e581f0416f7d317a061f4ceff8c7958f786f3b27c31b275",
+      "width": 1280
+    },
+    {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\06E-accepted-1280.png",
+      "sha256": "9736c97e4cc3658611d0ebecbd0867726f1d84cf3c4d0e91b8962f47aaea5aac",
+      "width": 1280
+    },
+    {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\06E-backlink-official-06b-1280.png",
+      "sha256": "66b2034fcc354e079733a479b6478b8e1d4d3f671da5bd3d76adff3104c9c31f",
+      "width": 1280
+    },
+    {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\06E-after-restart-accepted-1280.png",
+      "sha256": "87691e812a6d9145c0a5d4de36580a39408cf8aa1c20bb36182d841ba3324830",
+      "width": 1280
+    },
+    {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\06E-draft-diff-390.png",
+      "sha256": "3223e052b22f4a73c7b5b78cb4c363ce829a2783e9c783fbf91fd46e49723d4f",
+      "width": 390
+    },
+    {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\06E-accepted-390.png",
+      "sha256": "c2432f56ee6a7c7db75a0869461f466c2176fe4b436c0b9f1521cfc08c9a36ca",
+      "width": 390
+    },
+    {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\06E-backlink-official-06b-390.png",
+      "sha256": "a75c28b4d28e69a0f564592b724c80d45d49d5b3e9e7e7e9a11f518101b9b86e",
+      "width": 390
+    },
+    {
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\06E-after-restart-accepted-390.png",
+      "sha256": "07b7ceda7181b919dafd37b01e10fe3dd97be62bd667f8c059ba38b82fc2dd12",
+      "width": 390
+    }
+  ],
+  "downloads_verified": [
+    {
+      "kind": "PROMPT.md",
+      "width": 1280,
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\PROMPT-1280-ho8c727269c480d307.md",
+      "sha256": "446ade2202e52bbc7d2a399b4a62f0b32c583a5a41e87c16e2d533fb99490210",
+      "matches_outbox": true
+    },
+    {
+      "kind": "repair.md",
+      "width": 1280,
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\repair-1280-ho8c727269c480d307.md",
+      "sha256": "b16ac79f52ca30a91420862d842862edc078aca406825d4a27ea69685661d237"
+    },
+    {
+      "kind": "PROMPT.md",
+      "width": 390,
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\PROMPT-390-ho1ebe2387ea718748.md",
+      "sha256": "4ff33331d69049562762f44c8e422a2811493b4e485f116ac359b76a13c9a860",
+      "matches_outbox": true
+    },
+    {
+      "kind": "repair.md",
+      "width": 390,
+      "path": "D:\\xDev\\_tmp\\xModel-Ext-i106-r6-k3\\gates-ac8780e\\06e-evidence\\repair-390-ho1ebe2387ea718748.md",
+      "sha256": "e4c053f41339ab89e090d87eef9912645a50997a19110365a5cec0c871bd4d89"
+    }
+  ],
+  "real_drive_verified": false,
+  "drive_sync_attempted": false,
+  "drive_sync_status": "NOT_RUN_NO_AUTHORIZED_DRIVE_RETURN_UPLOAD_IN_06E",
+  "gemini_api_called": false,
+  "real_gemini_generation": "NOT_RUN_NO_AUTHORIZED_GEMINI_CREDENTIALS_AND_NO_PAID_API",
+  "paid_api_called": false,
+  "gpu_or_cuda_probed": false,
+  "jsdom_used": false,
+  "mounted_with": {
+    "harness": "official <App /> mounted + GenerationReturnPanel at RunWorkbench-sibling slot inside React.StrictMode",
+    "backlink_destination": "official apps/web/index.html -> src/main.tsx -> <App /> -> ToolWorkspace -> RunWorkbenchPanel -> DagExecutionPanel"
+  },
+  "internal_generation_evidence": {
+    "default_unbound_service": {
+      "state": "HOLD",
+      "hold_reason": "LOCAL_TEACHER_NOT_CONFIGURED",
+      "version_id": null,
+      "candidate": null,
+      "training_authorized": false
+    },
+    "explicit_offline_fixture_adapter": {
+      "provider_label": "OfflineTeacherAdapter(offline-fixture-teacher) deterministic synthetic pairs; NOT a real LLM",
+      "state": "COMPLETE",
+      "version_id": "f93feb88ab08ca2c9c528edd07be7b1623d2fe086069e1d3ee40c5b5caab23be",
+      "typed_ref": {
+        "asset_id": "1a930a4b8f9e9499d39522d617588f6c9dc8b7a02802f69d95a2140886e2ec1a",
+        "namespace": "application",
+        "project": "345995604d7b4906b9cf96c29bd64932",
+        "role": "FIT",
+        "version_id": "f93feb88ab08ca2c9c528edd07be7b1623d2fe086069e1d3ee40c5b5caab23be",
+        "view": "TYPED_FIT_CANDIDATE"
+      },
+      "template_digest": "b758954437e0f520f7ec414b36e4e3ba9b38638426f6568b1f9ab25ba03df37b",
+      "data_admission": "UNKNOWN",
+      "training_authorized": false
+    },
+    "real_llm_generation": "NOT_RUN"
+  },
+  "errors": [],
+  "project_id": "345995604d7b4906b9cf96c29bd64932",
+  "other_project_id": "805f0f0e11d64cfbbd02bd85f1f00620",
+  "seeded_slot_facts_before_browser": {
+    "1280": {
+      "state": "WAITING_EXTERNAL",
+      "owner": null,
+      "gpu_allocated": false
+    },
+    "390": {
+      "state": "WAITING_EXTERNAL",
+      "owner": null,
+      "gpu_allocated": false
+    }
+  },
+  "vite_proxy_health_status": 200,
+  "independent_runs_final": {
+    "wrong_ref": "WAITING_EXTERNAL"
+  },
+  "summary": {
+    "checks_total": 100,
+    "checks_passed": 100,
+    "checks_failed": 0,
+    "failed_names": [],
+    "duration_seconds": 60.477,
+    "screenshots_count": 8,
+    "downloads_verified_count": 4
+  }
+}

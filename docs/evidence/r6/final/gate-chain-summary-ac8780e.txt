@@ -1,0 +1,31 @@
+# R6 gate chain — candidate ac8780e (run.sh + any rerun scripts; see notes file)
+head=ac8780e8d9b452546c07e30aa939d831bbaf4e8e tree=c482b8641c5e383ebcda4ad6111c1c52272ca0e5 dirty=0
+
+10:28:40 npm-test exit=0
+10:28:56 tsc exit=0
+10:29:34 build exit=0
+10:37:36 py-shard-0 exit=0
+10:37:36 py-shard-1 exit=0
+10:37:37 py-shard-2 exit=0
+10:37:37 py-shard-3 exit=0
+10:38:14 03a exit=0
+10:38:57 unified exit=0
+10:40:15 09b exit=0
+10:41:12 09c exit=0
+10:42:45 09c-review2 exit=0
+10:43:57 09c-review1 exit=0
+10:45:59 10d exit=0
+10:46:49 08a exit=0
+10:48:05 06b exit=0
+10:49:10 06e exit=0
+10:49:33 07c exit=0
+10:50:24 fit-credential exit=0
+10:51:03 shell exit=1
+10:51:27 method exit=0
+10:51:48 plan exit=0
+10:52:09 generation exit=0
+10:53:17 08b exit=0
+10:53:18 check-py exit=0
+10:53:18 diff-check exit=0
+DONE 10:53:18
+10:54:41 shell rerun(approved-root=output-dir) exit=0
