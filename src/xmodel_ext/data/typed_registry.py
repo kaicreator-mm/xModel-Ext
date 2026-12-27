@@ -24,6 +24,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import time
 import uuid
 from ..contracts import canonical,digest,loads,require,ContractError,DIRECTIONS,ROLES
 from ..contracts.identity import sha256,nonempty,namespace as _identity_namespace
@@ -3610,7 +3611,17 @@ class DatasetImportMixin:
                 pub_root = Path(self.root) / "revisions" / pid
                 pub_root.mkdir(parents=True, exist_ok=True)
                 published_dir = pub_root / f"{uid}-r{next_rev}-{uuid.uuid4().hex[:12]}"
-                os.rename(str(stage_dir), str(published_dir))
+                # Windows AV/indexer handles can briefly lock the freshly written tree
+                # (WinError 5): retry the atomic publish rename with bounded backoff, as the
+                # checkpoint and 08B candidate publishes do. Other errors never retry.
+                for attempt in range(6):
+                    try:
+                        os.rename(str(stage_dir), str(published_dir))
+                        break
+                    except PermissionError:
+                        if attempt == 5 or not stage_dir.exists():
+                            raise
+                        time.sleep(0.05 * (attempt + 1))
 
                 created_at = datetime.now(timezone.utc).isoformat()
                 db.execute(

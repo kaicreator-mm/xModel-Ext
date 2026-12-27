@@ -577,6 +577,50 @@ class R6ModelImportTests(unittest.TestCase):
         rev = self.store.commit(p, project_id="proj", request_key="tx-fail")
         self.assertEqual(rev.ref.revision, 1)
 
+    def test_publish_rename_retries_transient_windows_lock_only(self):
+        # Soak finding (10D reruns): Windows can deny the staging -> published directory
+        # rename for a moment (WinError 5, AV/indexer handle). Only PermissionError is
+        # retried; a persistent denial still fails closed and leaves the key unused.
+        from unittest import mock
+        real_rename = os.rename
+        calls = []
+
+        def flaky_rename(src, dst):
+            calls.append(os.path.basename(str(src)))
+            if len(calls) <= 2:
+                raise PermissionError(13, "Access is denied (simulated WinError 5)")
+            return real_rename(src, dst)
+
+        model_dir = self.make_local_model("lock-model")
+        p = self.store.preview(str(model_dir), project_id="proj")
+        with mock.patch("xmodel_ext.models.registry.os.rename", side_effect=flaky_rename), \
+                mock.patch("xmodel_ext.models.registry.time.sleep") as sleep:
+            rev = self.store.commit(p, project_id="proj", request_key="lock-1")
+        self.assertEqual(rev.ref.revision, 1)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(len(self.store.model_revisions("proj", rev.ref.id)), 1)
+        self.assertEqual(list((self.state_root / "staging").glob(".staging-*")), [])
+
+        p2 = self.store.preview(str(self.make_local_model("lock-model-b")), project_id="proj")
+        with mock.patch("xmodel_ext.models.registry.os.rename", side_effect=PermissionError(13, "denied")), \
+                mock.patch("xmodel_ext.models.registry.time.sleep") as sleep:
+            with self.assertRaises(PermissionError):
+                self.store.commit(p2, project_id="proj", request_key="lock-2")
+        self.assertEqual(sleep.call_count, 5)
+        self.assertEqual(list((self.state_root / "staging").glob(".staging-*")), [])
+        # Other errors are never retried and the transaction still rolls back.
+        p3 = self.store.preview(str(self.make_local_model("lock-model-c")), project_id="proj")
+        with mock.patch("xmodel_ext.models.registry.os.rename", side_effect=OSError(28, "No space left")) as ren, \
+                mock.patch("xmodel_ext.models.registry.time.sleep") as sleep:
+            with self.assertRaises(OSError):
+                self.store.commit(p3, project_id="proj", request_key="lock-3")
+        self.assertEqual(ren.call_count, 1)
+        self.assertEqual(sleep.call_count, 0)
+        # Neither failed request_key was consumed: both commits succeed once the lock is gone.
+        self.assertEqual(self.store.commit(p2, project_id="proj", request_key="lock-2").ref.revision, 1)
+        self.assertEqual(self.store.commit(p3, project_id="proj", request_key="lock-3").ref.revision, 1)
+
     def test_module_level_functions_with_registry_root(self):
         model_dir = self.make_local_model("module-level")
         root = self.base / "module-registry"

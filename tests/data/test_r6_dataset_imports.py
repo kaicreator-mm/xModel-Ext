@@ -239,7 +239,40 @@ class R6DatasetImportTests(unittest.TestCase):
         self.assertEqual(detail["usage_history"], [])
         self.assertIsInstance(detail["repair_history"], list)
 
-    def test_commit_requires_clean_external_admission_and_blocks_bad_data(self):
+    def test_publish_rename_retries_transient_windows_lock_only(self):
+        # Soak finding (10D reruns, same class as the 02A model publish): Windows can deny
+        # the staging -> published directory rename for a moment (WinError 5). Only
+        # PermissionError is retried; a persistent denial fails closed with the key unused.
+        from unittest import mock
+        d = self.src / "lock-dataset"
+        self.write_jsonl(d / "data.jsonl", self.sample_rows(3))
+        real_rename = os.rename
+        calls = []
+
+        def flaky_rename(src, dst):
+            calls.append(os.path.basename(str(src)))
+            if len(calls) <= 2:
+                raise PermissionError(13, "Access is denied (simulated WinError 5)")
+            return real_rename(src, dst)
+
+        p = self.reg.preview(str(d), project_id="proj")
+        with mock.patch("xmodel_ext.data.typed_registry.os.rename", side_effect=flaky_rename), \
+                mock.patch("xmodel_ext.data.typed_registry.time.sleep") as sleep:
+            rev = self.reg.commit(p, project_id="proj", request_key="lock-1")
+        self.assertEqual(rev.ref.revision, 1)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual(list((self.state_root / "staging").glob(".staging-*")), [])
+
+        self.write_jsonl(self.src / "lock-dataset-2" / "data.jsonl", self.sample_rows(2))
+        p2 = self.reg.preview(str(self.src / "lock-dataset-2"), project_id="proj")
+        with mock.patch("xmodel_ext.data.typed_registry.os.rename", side_effect=PermissionError(13, "denied")), \
+                mock.patch("xmodel_ext.data.typed_registry.time.sleep") as sleep:
+            with self.assertRaises(PermissionError):
+                self.reg.commit(p2, project_id="proj", request_key="lock-2")
+        self.assertEqual(sleep.call_count, 5)
+        self.assertEqual(list((self.state_root / "staging").glob(".staging-*")), [])
+        self.assertEqual(self.reg.commit(p2, project_id="proj", request_key="lock-2").ref.revision, 1)
         p_file = self.src / "bad.jsonl"
         raw = (
             (json.dumps(self.sample_rows(1)[0]) + "\n").encode("utf-8")
