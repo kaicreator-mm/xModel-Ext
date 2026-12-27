@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+out=/home/cc/.cache/mt-pruning/hij-18b-20261224
+run=/home/cc/.cache/mt-pruning/r39-r2-v25-queue-20261223
+src=/home/cc/worktrees/mt-pruning-r39r2-v25-recovery/scripts/r39_r2_v25_recovery
+py=/home/cc/venvs/mt-r39-dense-r1/bin/python
+model=/home/cc/.cache/mt-pruning/r39-r1-hf/hy-mt3-1.8b
+lease=/home/cc/.cache/mt-pruning/hij-18b-20261224/lease-idle-baseline.sh
+export R39_RUN_DIR="$run" R39_BASE_RECORDS="$run/evaluation/base/records.json" HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+for arm in H I J; do
+ echo "$(date -u +%FT%TZ) START $arm"
+ "$py" "$src/train.py" --prepared "$run/prepared" --plan "$out/$arm" --model "$model" --output "$out/$arm/train" --arm reviewed_augmented
+ "$lease" run --holder mt-hij --project mt-pruning-platform --batch "$arm" --kind gpu --max-minutes 180 --unit "r39-hij-train-${arm,,}" -- "$py" "$src/train.py" --prepared "$run/prepared" --plan "$out/$arm" --model "$model" --output "$out/$arm/train" --arm reviewed_augmented --execute
+ "$lease" run --holder mt-hij --project mt-pruning-platform --batch "dev-$arm" --kind gpu --max-minutes 90 --unit "r39-hij-dev-${arm,,}" -- "$py" "$src/evaluate.py" --name "hij-20261224-${arm,,}" --adapter "$out/$arm/train/adapter"
+ echo "$(date -u +%FT%TZ) COMPLETE $arm"
+done
+echo "$(date -u +%FT%TZ) COMPLETE ALL"

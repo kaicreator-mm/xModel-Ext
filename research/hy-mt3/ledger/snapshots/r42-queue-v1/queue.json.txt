@@ -1,0 +1,21 @@
+{
+  "window_hours": null,
+  "evaluation": [
+    "mobile:m64:j",
+    "legacy:m64:j",
+    "mobile:lr2:j",
+    "legacy:lr2:j",
+    "mobile:j2:j",
+    "legacy:j2:j"
+  ],
+  "training": [
+    "m64lr2",
+    "m96",
+    "m64clip2"
+  ],
+  "prerequisite": {
+    "m96": "m96probe"
+  },
+  "scope": "Exploratory Dev only. Fixed R39 fit. No Test or holdout.",
+  "policy": "Require six complete paired evaluations. Hold M64 extensions for clear mobile COMET regression or no positive mobile metric. Defer combination to last for negative LR2 COMET in both directions. No automatic promotion."
+}

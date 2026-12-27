@@ -1,0 +1,45 @@
+"""CPU-only token and adapter diagnostics. No test panel access."""
+import json, re, sys
+from collections import defaultdict
+from r40 import ROOT, Q, SRC, CACHE, REF, verify
+from safetensors import safe_open
+import torch
+torch.set_num_threads(2)
+sys.path.insert(0,str(SRC.parent/"r39_r2_admission"))
+from shrink_report import compare
+verify(REF,"034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3")
+data=Q/"prepared/fit_tokens.jsonl"
+verify(data,"bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa")
+lengths=defaultdict(list)
+for x in map(json.loads,data.open()):
+    if x["split"]!="fit": raise ValueError("non-fit")
+    for k in ("prompt_ids","response_ids"):
+        lengths[x["direction"]+" "+k].append(len(x[k]))
+report={"tokens":{},"arms":{}}
+for k,v in lengths.items():
+    v.sort()
+    report["tokens"][k]=dict(n=len(v),p50=v[len(v)//2],p95=v[int(.95*len(v))],over512=sum(t>512 for t in v))
+for arm in "FHIJ":
+    root=Q/"recovery/training/f-longer" if arm=="F" else CACHE/"hij-18b-20261224"/arm/"train"
+    result=report["arms"][arm]={}
+    if not (root/"receipt.json").exists():
+        result["status"]="waiting for training receipt"
+        continue
+    cfg=json.loads((root/"adapter/adapter_config.json").read_text())
+    scale=cfg["lora_alpha"]/cfg["r"]
+    result["delta_frobenius"]={}
+    with safe_open(root/"adapter/adapter_model.safetensors",framework="pt",device="cpu") as tensors:
+        for k in tensors.keys():
+            if not k.endswith(".lora_A.weight"): continue
+            A=tensors.get_tensor(k).float()
+            B=tensors.get_tensor(k.replace(".lora_A.",".lora_B.")).float()
+            result["delta_frobenius"][k.split(".lora_A")[0]]=float(((A@A.T)*(B.T@B)).sum().clamp_min(0).sqrt())*scale
+    result["status"]="adapter available"
+    if arm=="F": continue
+    ev=Q/"recovery/evaluation"/("hij-20261224-"+arm.lower())
+    if (ev/"receipt.json").exists():
+        meta=json.loads((ev/"receipt.json").read_text())
+        verify(ev/"records.json",meta["records_sha256"])
+        verify(root/"adapter/adapter_model.safetensors",meta["adapter_sha256"]["adapter_model.safetensors"])
+        result["vs_F"]=compare(REF,ev/"records.json")
+print(json.dumps(report,indent=2))

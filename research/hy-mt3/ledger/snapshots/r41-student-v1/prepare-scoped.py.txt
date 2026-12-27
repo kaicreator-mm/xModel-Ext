@@ -1,0 +1,11 @@
+import plan
+def scoped(folder):
+ a=plan.read(folder/'admission.json')
+ plan.check(a['scope']=='research-only-short-proxy-v1' and a['training_admitted'] and a['release_ready'] is False,'scope')
+ plan.verify(folder/'fit.jsonl',a['sha256'])
+ plan.verify(folder/'review.md',a['review_sha256'])
+ return plan.lines(folder/'fit.jsonl')
+plan.admitted=scoped
+j=plan.prepare('c25')
+plan.command(j)
+print('PREPARED',j,flush=True)

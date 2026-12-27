@@ -1,0 +1,1768 @@
+{
+  "r402-luna-v1/jobs/j2/output/receipt.json": {
+    "sha256": "0ce9117121191eceabca359d3a0fd9bd79cb598fb81c7ea435150bdcadebd0bf",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9145.2,
+      "peak_mib": 7044.876953125,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "4f49fce31d3f09ccf8aee83c736bbf980f0ec6f6a8a5693a419362232d6fa258",
+      "plan_sha256": "b836f64254ce63ff99b4203baa42f209bf5851a5e48bceb9a73e2b510a75bc4a",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "6e0940c30435151b8b23468f1394b4d611baec53ee6dcf1f6b2113149e4943bd",
+      "steps_sha256": "204c6469237e882e3bd35b9f40d3fc8f36b5ebdc3ec56f501c5981db47ecfbe0"
+    }
+  },
+  "r402-luna-v1/jobs/j2/training.json": {
+    "sha256": "4742e865c39a94dff8c0f60fc9ecb129b45aecd91ac691484028ae749ab6dcca",
+    "data": {
+      "clip_rate": 0.9921875,
+      "last_loss": 0.36203590710530986,
+      "tokens": 6056379
+    }
+  },
+  "r402-luna-v1/jobs/m64/output/receipt.json": {
+    "sha256": "1d0326487cfb4b712d2426f3db9e0f0e645f63ff7409880a61dee8645409177b",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9264.8,
+      "peak_mib": 7046.90771484375,
+      "trainable": 63963136,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "b7127675c2a0a29014027a41a9bb7bf8e1424fa3e779c23eb6fcfea03cc23396",
+      "plan_sha256": "076ccfd1093ca579cdc91b8bc9096ba2e86227012de7fc86d9dd9e7fa3ebad1f",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "67d77bc29cebc905c620f6433b10c8ee926f8c9503990817b4caea92320acc95",
+      "steps_sha256": "04b3a3c268bc25f5e5028fdfc66c1eca6f19ae894f40a75c912e1491f18ea018"
+    }
+  },
+  "r402-luna-v1/jobs/m64/training.json": {
+    "sha256": "295b3406d5e277199350c70fb69272f1eab6ecc7cbdf53c0b84846fb0f4731b7",
+    "data": {
+      "clip_rate": 0.9990625,
+      "last_loss": 0.31419897777726874,
+      "tokens": 6056379
+    }
+  },
+  "r402-luna-v1/jobs/w50/output/receipt.json": {
+    "sha256": "aa5ecfbc4da1431a89ba47cf74470213a01744c0d8f45f16d1c79f4c22a9dfcc",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9287.5,
+      "peak_mib": 6611.72021484375,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "219fa3f8b3fe43734d3c98bfd24e20267740049c4f7dccd1cb02a9ba9b6d6e09",
+      "plan_sha256": "734c91ebd816f68c74280781e546ea184175c23ddf7930ccbbf9e7974bc50bb6",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "ad1fa3f860517b25677071c8d2439ee03d3a6b06f042dfda32f7ac1f1636087b",
+      "steps_sha256": "bab8bcb4915a06a8bcbe63798af9e0b58f11aa4af46fba54a2c19e7f4ed8c87e"
+    }
+  },
+  "r402-luna-v1/jobs/w50/training.json": {
+    "sha256": "a6645efcb87fec1014e30ef6b6a87f6adccc603dd6aa687d0accf8b085fa1444",
+    "data": {
+      "clip_rate": 1,
+      "last_loss": 0.5463977383798919,
+      "tokens": 6056379
+    }
+  },
+  "r402-luna-v1/jobs/w60/output/receipt.json": {
+    "sha256": "7bb61da85ec84a85c4f84c2e2e09e057e270d0bb3672f3d2b2ab3414ca5e6e44",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9108.9,
+      "peak_mib": 6611.18994140625,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "fbc7b923408fa798aa7f4ab15881bc0ed31433b2963e6a38981f76169fbd0375",
+      "plan_sha256": "fdec5dcbadad558328a95a846782bcd62ccc45d5f6e6bd8d91c4790d27ebcae5",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "feceffff39c2375247bdf495a968abbc7c4f72ba28034b4f94c293febef1680b",
+      "steps_sha256": "1ac9d5248fce3a98c43282a32ee6b891483407b2aa1bcff9105926f11109f9d6"
+    }
+  },
+  "r402-luna-v1/jobs/w60/training.json": {
+    "sha256": "357d70c6f1056147334a99a2b0ac384b174b8f958d1c86e87d9c7bc2666d61a6",
+    "data": {
+      "clip_rate": 1,
+      "last_loss": 0.47563000938273037,
+      "tokens": 6056379
+    }
+  },
+  "r402-luna-v1/jobs/lr2/output/receipt.json": {
+    "sha256": "5d69bc93fa2ca46063b23238a685637a8fd990dc400557bb2f9160ad592827c5",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9252.9,
+      "peak_mib": 7230.681640625,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "38d31765fd4226f37e804638882735ed0e641b5a2271188acc5e6f1d5899a6d6",
+      "plan_sha256": "7ac8ba0917d66efac9bb4a21af8fb64e8598c568d24579ac5694ea517f7f3579",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "8c1835ea4a90be8ffdb2259258277a0b16f811bf71743944073b65ffc52cbc06",
+      "steps_sha256": "64effc96d8f1964e6c0baa67a48aa7fc06f3cec181701c7acf9f90ea96a3545c"
+    }
+  },
+  "r402-luna-v1/jobs/lr2/training.json": {
+    "sha256": "6b67cf0852afa826ad445e9d092765f23ce83def2e06ad924d42696e23e80162",
+    "data": {
+      "clip_rate": 1,
+      "last_loss": 0.44103642722126096,
+      "tokens": 6056379
+    }
+  },
+  "r402-luna-v1/jobs/smoke/output/receipt.json": {
+    "sha256": "ae8a33fcae0b2a19a2b961f93144af5b245c416ede6e52d4cac65fb74c0a4f29",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 4,
+      "seconds": 13.5,
+      "peak_mib": 5218.8916015625,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "7dc94fe4ca4c9b69b63475ec4a3c7cf8a62c88055a2a657cc36f18933a10ac6e",
+      "plan_sha256": "aa89588d658bc4e1339984ad826a01bf4fd8b93e3ec91dec24a801ffdb93acad",
+      "schedule_sha256": "7079bfd7d1b74bdd9bcad39ba177c32637df12bb248ffbfaf4e19926f6dfb7e3",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "6a9ad3fe9f6824f5c305b2065a24dd795135159e69d1aaf3f57eef018878417c",
+      "steps_sha256": "7c8bf9137e05330ec5b0275802c29bd5cea0545b6a64f0f2fdafb8a88468c1a4"
+    }
+  },
+  "r402-luna-v1/jobs/smoke/training.json": {
+    "sha256": "bd74e4b57be51ccd192bb3842d0af0798d4fb5dff60bd55d9bd9f387420acabd",
+    "data": {
+      "clip_rate": 1,
+      "last_loss": 0.8671372127719223,
+      "tokens": 7671
+    }
+  },
+  "r402-luna-v1/jobs/curve/output/receipt.json": {
+    "sha256": "b81a27440f390c45e226fbe259221191c4fba27bcbd1d44749b8f7f84b5b72f8",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 4800,
+      "seconds": 13810,
+      "peak_mib": 7231.650390625,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "b03dcfd9d3a4f5dfbee261f070c0dd41651e310a9590ca9d3ba78b47ffe40df1",
+      "plan_sha256": "d603eb788f35b5760e457ba38dae3eae9d741ad0dd4a4ca1c17b857c140f3463",
+      "schedule_sha256": "fc753bdeb03b4d92fc2023708984e7845c821cb596f6312a3aa3d87ef87dd602",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "2dfbc151466801c007364fb73ccbe2bc7f8360d9877250e6230082d547f8e40d",
+      "steps_sha256": "a6325b65dfdead0fb2b92e039357dea1a2c2485666f8ec19870f3db36f596246"
+    }
+  },
+  "r402-luna-v1/jobs/curve/training.json": {
+    "sha256": "19bcdd4f5f58d19edf7738dfe1e2bd487050f550f09c9f9bb41eeb0c5bba5da3",
+    "data": {
+      "clip_rate": 0.995,
+      "last_loss": 0.26917116695840376,
+      "tokens": 9079384
+    }
+  },
+  "r402-luna-v1/eval/mobile/curve/vs-j.json": {
+    "sha256": "e4c69188c680731ac7a6abc8e5973fc283414112a10c0bafb3aa5deddfa45a52",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 22.33624153263211,
+            "comet": 0.8730867303013802,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 23.18748796362627,
+            "comet": 0.8753711443543434,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.4312152931681734,
+            -0.27381350719394854
+          ],
+          "comet95": [
+            -0.005629826439917079,
+            0.0011140964671969593
+          ],
+          "wins": 177
+        },
+        "zh-my": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 46.973310328225104,
+            "comet": 0.872425732254982,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.78178406638375,
+            "comet": 0.8772701307535171,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.5190442125039695,
+            0.9139756673869778
+          ],
+          "comet95": [
+            -0.009299439007043808,
+            -0.0002535019993782275
+          ],
+          "wins": 209
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "cc5a935cf0528502d7d281a2a0b10baae62f1951467141703288fcfb69c97814",
+      "control": "a153f84975c4715303d45610dbf5cd1de148e5517c860594a3988611d76ddb77"
+    }
+  },
+  "r402-luna-v1/eval/mobile/7t/vs-j.json": {
+    "sha256": "b4ac45907871a67d592ea30c3b014484dc1955f0185a1d598c1501d2cb42da6f",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 26.279754099780288,
+            "comet": 0.8918109407424927,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 23.18748796362627,
+            "comet": 0.8753711443543434,
+            "caps": 0
+          },
+          "chrfpp95": [
+            2.0203541403599794,
+            4.149898659068221
+          ],
+          "comet95": [
+            0.011310687120258787,
+            0.021507580824196335
+          ],
+          "wins": 317
+        },
+        "zh-my": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 49.6406198327775,
+            "comet": 0.8868520975708961,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.78178406638375,
+            "comet": 0.8772701307535171,
+            "caps": 0
+          },
+          "chrfpp95": [
+            1.7706524191734374,
+            3.973568541540892
+          ],
+          "comet95": [
+            0.004065213578939417,
+            0.015032340979576158
+          ],
+          "wins": 300
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "12d18286f3cf4b1a5601a2ab856a4ff47029df204090fa9d8477cc480aec1f01",
+      "control": "a153f84975c4715303d45610dbf5cd1de148e5517c860594a3988611d76ddb77"
+    }
+  },
+  "r402-luna-v1/eval/mobile/m64/vs-j.json": {
+    "sha256": "04e4ba5599a5d3ed10905fd7a5e7cbb6889b725177af17f41a3976e658b02ba9",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 23.06469811530456,
+            "comet": 0.8759899526834488,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 23.18748796362627,
+            "comet": 0.8753711443543434,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.6430796501243812,
+            0.3934048244546325
+          ],
+          "comet95": [
+            -0.002221526670455909,
+            0.00395062764585013
+          ],
+          "wins": 164
+        },
+        "zh-my": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 47.369532731352976,
+            "comet": 0.8782697665691376,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.78178406638375,
+            "comet": 0.8772701307535171,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.0656478274754839,
+            1.2136969987131068
+          ],
+          "comet95": [
+            -0.0030218660622834707,
+            0.004888698399066882
+          ],
+          "wins": 227
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "9ac021a0498784f4af0e18be268909c45daf234f41016cea3be29c96c71aed3f",
+      "control": "a153f84975c4715303d45610dbf5cd1de148e5517c860594a3988611d76ddb77"
+    }
+  },
+  "r402-luna-v1/eval/pilot/smoke@2/vs-j.json": {
+    "sha256": "6c0d57b8be1391f85747f92689e6ce4c7d380c5c23b612a0f3462fb99bdbdd7b",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 18.32965064525657,
+            "comet": 0.8411794137954712,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -6.314857272109125,
+            1.3966448019861069
+          ],
+          "comet95": [
+            -0.03805253416299815,
+            0.0034591180086136135
+          ],
+          "wins": 9
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 42.36820835804233,
+            "comet": 0.837083466053009,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -12.732603764468326,
+            -2.883644613656702
+          ],
+          "comet95": [
+            -0.08481493121385573,
+            -0.005660283923149023
+          ],
+          "wins": 9
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "5ec94c469cc3dc5a97d539602fde91293909662b6d028e8e5ee7cf72a23db3dd",
+      "control": "6825d4987ac3e48ced8d9a39d07d403ac87525c94c0f19544ba1df445146c91e"
+    }
+  },
+  "r402-luna-v1/eval/pilot/curve/vs-j.json": {
+    "sha256": "4319ef925aa537e0a2e10563d4f9bd75407596fe9de8b93b9bb57aaa578467ce",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 21.08678895025557,
+            "comet": 0.8576465225219727,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -2.547164910642385,
+            3.4119147228525977
+          ],
+          "comet95": [
+            -0.004852487027645111,
+            0.006244163751602162
+          ],
+          "wins": 14
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 49.84280512244747,
+            "comet": 0.8660947513580323,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -3.0903432023437567,
+            3.110063605391354
+          ],
+          "comet95": [
+            -0.047125665247440315,
+            0.010891725003719406
+          ],
+          "wins": 10
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "d217a18079fd14a095b2a0a82e0eb9c827f911aa0abcf47ddc917c8825d0b10c",
+      "control": "6825d4987ac3e48ced8d9a39d07d403ac87525c94c0f19544ba1df445146c91e"
+    }
+  },
+  "r402-luna-v1/eval/pilot/7t/vs-j.json": {
+    "sha256": "affecf8d3ce30be22e81767d7cf872564af7b53535599fb1c6744779e3766ace",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 24.79364272734057,
+            "comet": 0.876285252571106,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.6739376443806889,
+            8.38231757934341
+          ],
+          "comet95": [
+            0.007606993913650578,
+            0.032187709391117
+          ],
+          "wins": 20
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 55.93279455537251,
+            "comet": 0.8879971981048584,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            1.206401568780827,
+            10.645925427068635
+          ],
+          "comet95": [
+            -0.023700055658817352,
+            0.03972781246900554
+          ],
+          "wins": 15
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "4bfe6cd3c3bd13061813a36ad22ac0b88fe5033c38b2492fd9e5c2664f1ef38a",
+      "control": "6825d4987ac3e48ced8d9a39d07d403ac87525c94c0f19544ba1df445146c91e"
+    }
+  },
+  "r402-luna-v1/eval/pilot/w60/vs-j.json": {
+    "sha256": "86c39f688ee6b133c47dc715898573a8237786e11dce13307456cf1389eec113",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 20.893813219912456,
+            "comet": 0.8559772419929504,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.3508537254977888,
+            0.7834380871630268
+          ],
+          "comet95": [
+            -0.006085865437984531,
+            0.0033579620122909
+          ],
+          "wins": 5
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 50.17126769984818,
+            "comet": 0.8701396346092224,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.4797611608015158,
+            1.7092386297757964
+          ],
+          "comet95": [
+            -0.026093260705471043,
+            0.0072657198309898805
+          ],
+          "wins": 7
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "48331096ba840a2143250661421e6401a79f389aa36e5736bd723d975f619eea",
+      "control": "6825d4987ac3e48ced8d9a39d07d403ac87525c94c0f19544ba1df445146c91e"
+    }
+  },
+  "r402-luna-v1/eval/pilot/w50/vs-j.json": {
+    "sha256": "8af6c790719fca805c6d4b6e3946d1f1e4840bcab74494c7a4608835b1614580",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 20.424673209416287,
+            "comet": 0.8581635880470276,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -2.070010596761882,
+            0.7528935588539609
+          ],
+          "comet95": [
+            -0.004764678955078061,
+            0.006399160265922595
+          ],
+          "wins": 8
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 46.99395748075986,
+            "comet": 0.8644798493385315,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -4.977874489856994,
+            -0.9623423982133946
+          ],
+          "comet95": [
+            -0.03058791214227684,
+            0.0017804337739944723
+          ],
+          "wins": 6
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "84b44c964619e567800d39556404899a6788c59f6ce8cf0ef8f5a4e3e109afe9",
+      "control": "6825d4987ac3e48ced8d9a39d07d403ac87525c94c0f19544ba1df445146c91e"
+    }
+  },
+  "r402-luna-v1/eval/pilot/m64/vs-j.json": {
+    "sha256": "d51ea63289782ea88c42eb885a70c3578aa4617a4b1d5b695fc52e839701881f",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 23.858444444887894,
+            "comet": 0.8615896415710449,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            0.20959009101494205,
+            7.047711617368337
+          ],
+          "comet95": [
+            -0.003833199024200437,
+            0.011807287752628265
+          ],
+          "wins": 14
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 50.62440624999207,
+            "comet": 0.8736926412582398,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.628337802604163,
+            2.674115810852894
+          ],
+          "comet95": [
+            -0.04359001934528342,
+            0.020569410979747824
+          ],
+          "wins": 12
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "b6c7932f69a4d65a52e345121e23dd99567e6a68407e5ae1e482bee5a70bd1da",
+      "control": "6825d4987ac3e48ced8d9a39d07d403ac87525c94c0f19544ba1df445146c91e"
+    }
+  },
+  "r402-luna-v1/eval/pilot/j2/vs-j.json": {
+    "sha256": "f9953e815ab560edd76032f205a01310e9ec18c0f0b85ce27aa578a663bc8694",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 21.95674580927424,
+            "comet": 0.8559169411659241,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -2.1624170657904616,
+            5.474907359740153
+          ],
+          "comet95": [
+            -0.016579923152923497,
+            0.010660702049732212
+          ],
+          "wins": 10
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 50.06731996887799,
+            "comet": 0.8692583608627319,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.944733300260631,
+            2.1819245009001995
+          ],
+          "comet95": [
+            -0.04012391281127934,
+            0.013527112662792272
+          ],
+          "wins": 5
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "48223107cc1d220ad089a898e4206b4806c12493e4366dc8590a6825025e7f88",
+      "control": "6825d4987ac3e48ced8d9a39d07d403ac87525c94c0f19544ba1df445146c91e"
+    }
+  },
+  "r402-luna-v1/eval/legacy/curve@3200/vs-j.json": {
+    "sha256": "02bcfec4b45555dc489f21089a7ef351d6f526d3997e154ca4fbbebf267b4f88",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 75,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 41.607493913218214,
+            "comet": 0.8942386293411255,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 41.518872921239904,
+            "comet": 0.8994491442044577,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.7234396663946208,
+            0.9270835295748214
+          ],
+          "comet95": [
+            -0.01444473427490907,
+            0.0017740329901377004
+          ],
+          "wins": 20
+        },
+        "zh-my": {
+          "rows": 72,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 46.62751329778753,
+            "comet": 0.8711227046118842,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.89180016982733,
+            "comet": 0.8711885437369347,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.7840486902606398,
+            0.9875954839597356
+          ],
+          "comet95": [
+            -0.006608007316078457,
+            0.005877063135305946
+          ],
+          "wins": 39
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "bee03ca8536ecb08fc9a17344a9a15d209dc7740a92218d148ac6de8b187be67",
+      "control": "12d1bf134e113a00d14d588f1b18979aef24a51c442b179650446b85e6002906"
+    }
+  },
+  "r402-luna-v1/eval/legacy/curve/vs-j.json": {
+    "sha256": "8a3ff5d4d6e23bd2c0054e7eed64c61066ce30a5632a45d34d232db8c37efbb7",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 75,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 40.76670024123963,
+            "comet": 0.8952586404482523,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 41.518872921239904,
+            "comet": 0.8994491442044577,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -4.460664717907413,
+            2.457185938932941
+          ],
+          "comet95": [
+            -0.00897780557473506,
+            0.00033275635043775225
+          ],
+          "wins": 25
+        },
+        "zh-my": {
+          "rows": 72,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 47.37297047368625,
+            "comet": 0.8700920467575392,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.89180016982733,
+            "comet": 0.8711885437369347,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.9395809720541132,
+            2.0227777293982
+          ],
+          "comet95": [
+            -0.009315716868473397,
+            0.005713136548149367
+          ],
+          "wins": 32
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "8a8a60a9ffd13d890466c39efac86f9064c51cb8fb59a8a1c13171895238bc33",
+      "control": "12d1bf134e113a00d14d588f1b18979aef24a51c442b179650446b85e6002906"
+    }
+  },
+  "r402-luna-v1/eval/legacy/curve@1600/vs-j.json": {
+    "sha256": "130b19d68ea3f0e3ebe03496d27c00530505bf32d054b72696e889206ebb358b",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 75,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 40.519607800662335,
+            "comet": 0.8977557182312011,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 41.518872921239904,
+            "comet": 0.8994491442044577,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -4.694098422007526,
+            2.39968533166382
+          ],
+          "comet95": [
+            -0.0070310739179452325,
+            0.003398053627947128
+          ],
+          "wins": 28
+        },
+        "zh-my": {
+          "rows": 72,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 44.70903733748434,
+            "comet": 0.8690236517124705,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.89180016982733,
+            "comet": 0.8711885437369347,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -4.310854422663796,
+            -0.25871174985125717
+          ],
+          "comet95": [
+            -0.00960773897490329,
+            0.0033592424302389713
+          ],
+          "wins": 35
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "831d66aab5d9147fe1076201f07195855ee115b51ae28edefb7824c9e2449bb7",
+      "control": "12d1bf134e113a00d14d588f1b18979aef24a51c442b179650446b85e6002906"
+    }
+  },
+  "r402-luna-v1/eval/legacy/curve@2400/vs-j.json": {
+    "sha256": "f6bf9b8e3812913fbc9e4bafa3f4c58bf93063c07e20608674a6e0c65cdfd626",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 75,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 41.328423166762065,
+            "comet": 0.8979416902860006,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 41.518872921239904,
+            "comet": 0.8994491442044577,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.52748980963851,
+            1.1492864375334437
+          ],
+          "comet95": [
+            -0.004543334941069299,
+            0.0016100937873525262
+          ],
+          "wins": 28
+        },
+        "zh-my": {
+          "rows": 72,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 46.02502249972799,
+            "comet": 0.8688511956069205,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.89180016982733,
+            "comet": 0.8711885437369347,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -3.3679465372339648,
+            1.011812521789961
+          ],
+          "comet95": [
+            -0.009601214859220619,
+            0.00494503078685293
+          ],
+          "wins": 37
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "9923de08f3292d4edd1ddb27373eadb338fadf7297c6551bac14ea0a7416abe1",
+      "control": "12d1bf134e113a00d14d588f1b18979aef24a51c442b179650446b85e6002906"
+    }
+  },
+  "r402-luna-v1/eval/legacy/m64/vs-j.json": {
+    "sha256": "2fa5b835f8e5406579a113280e302144a5ce7c8c86eed5f37d35b80e383efdf3",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 75,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 40.52022174509596,
+            "comet": 0.8978740421930949,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 41.518872921239904,
+            "comet": 0.8994491442044577,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -2.72101714401844,
+            1.0037881703445135
+          ],
+          "comet95": [
+            -0.005794959583065693,
+            0.003021206749522184
+          ],
+          "wins": 24
+        },
+        "zh-my": {
+          "rows": 72,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 46.860506792167946,
+            "comet": 0.8706145228611099,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.89180016982733,
+            "comet": 0.8711885437369347,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.970481964216868,
+            1.6406630030505498
+          ],
+          "comet95": [
+            -0.007726897149198303,
+            0.006321351756415671
+          ],
+          "wins": 36
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "b48a5a150bc662a754f68fe4e799e392b4bab89acc0c541b7b880245bacd12b9",
+      "control": "12d1bf134e113a00d14d588f1b18979aef24a51c442b179650446b85e6002906"
+    }
+  },
+  "r402-luna-v1/eval/legacy/curve@4000/vs-j.json": {
+    "sha256": "b05739ad66ba5d6f701fc55f8c2c5e655eb97efb4ed9f1425035d661fdc7face",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 75,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 40.69690102602036,
+            "comet": 0.8968215330441793,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 41.518872921239904,
+            "comet": 0.8994491442044577,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -3.489619656265839,
+            1.5502437675352754
+          ],
+          "comet95": [
+            -0.00906530673175612,
+            0.0029240655057407995
+          ],
+          "wins": 30
+        },
+        "zh-my": {
+          "rows": 72,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 47.396798845275235,
+            "comet": 0.8716698553827074,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.89180016982733,
+            "comet": 0.8711885437369347,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.839698931274848,
+            1.9141442362245102
+          ],
+          "comet95": [
+            -0.010854728702401778,
+            0.00853735339113608
+          ],
+          "wins": 37
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "20a6f1d3a06eb77fba8aef0d5f7f82de3195dcea46b392d2d80435493e5b237b",
+      "control": "12d1bf134e113a00d14d588f1b18979aef24a51c442b179650446b85e6002906"
+    }
+  },
+  "r402-luna-v1/jobs/j0/plan.json": {
+    "sha256": "ce58ab54a880722f6f5ec78a3a7280b1ac4d855288b68f0f1507242c00b99060",
+    "data": {
+      "settings": {
+        "steps": 3200,
+        "snapshots": [
+          800,
+          1600,
+          2400
+        ]
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [
+        800,
+        1600,
+        2400
+      ],
+      "trainer_sha256": "60df124368956df89da9c4d055c50a9a82bb6bdf66a1a4d78e5eef858dcf97a4",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r402-luna-v1/jobs/curve/plan.json": {
+    "sha256": "d603eb788f35b5760e457ba38dae3eae9d741ad0dd4a4ca1c17b857c140f3463",
+    "data": {
+      "settings": {
+        "steps": 4800,
+        "snapshots": [
+          800,
+          1600,
+          2400,
+          3200,
+          4000
+        ]
+      },
+      "steps": 4800,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [
+        800,
+        1600,
+        2400,
+        3200,
+        4000
+      ],
+      "trainer_sha256": "60df124368956df89da9c4d055c50a9a82bb6bdf66a1a4d78e5eef858dcf97a4",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r402-luna-v1/jobs/smoke/plan.json": {
+    "sha256": "aa89588d658bc4e1339984ad826a01bf4fd8b93e3ec91dec24a801ffdb93acad",
+    "data": {
+      "settings": {
+        "steps": 4,
+        "snapshots": [
+          2
+        ]
+      },
+      "steps": 4,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [
+        2
+      ],
+      "trainer_sha256": "60df124368956df89da9c4d055c50a9a82bb6bdf66a1a4d78e5eef858dcf97a4",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r402-luna-v1/jobs/lr2/plan.json": {
+    "sha256": "7ac8ba0917d66efac9bb4a21af8fb64e8598c568d24579ac5694ea517f7f3579",
+    "data": {
+      "settings": {
+        "lr": 0.00002
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00002,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "60df124368956df89da9c4d055c50a9a82bb6bdf66a1a4d78e5eef858dcf97a4",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r402-luna-v1/jobs/w60/plan.json": {
+    "sha256": "fdec5dcbadad558328a95a846782bcd62ccc45d5f6e6bd8d91c4790d27ebcae5",
+    "data": {
+      "settings": {
+        "weight": 0.6
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.6,
+          "my-zh": 0.4
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "60df124368956df89da9c4d055c50a9a82bb6bdf66a1a4d78e5eef858dcf97a4",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r402-luna-v1/jobs/w50/plan.json": {
+    "sha256": "734c91ebd816f68c74280781e546ea184175c23ddf7930ccbbf9e7974bc50bb6",
+    "data": {
+      "settings": {
+        "weight": 0.5
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.5,
+          "my-zh": 0.5
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "60df124368956df89da9c4d055c50a9a82bb6bdf66a1a4d78e5eef858dcf97a4",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r402-luna-v1/jobs/m64/plan.json": {
+    "sha256": "076ccfd1093ca579cdc91b8bc9096ba2e86227012de7fc86d9dd9e7fa3ebad1f",
+    "data": {
+      "settings": {
+        "mlp": 64
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 64,
+          "up_proj": 64,
+          "down_proj": 64
+        }
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "60df124368956df89da9c4d055c50a9a82bb6bdf66a1a4d78e5eef858dcf97a4",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r402-luna-v1/jobs/j2/plan.json": {
+    "sha256": "b836f64254ce63ff99b4203baa42f209bf5851a5e48bceb9a73e2b510a75bc4a",
+    "data": {
+      "settings": {
+        "seed": 2
+      },
+      "steps": 3200,
+      "seed": 2,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "60df124368956df89da9c4d055c50a9a82bb6bdf66a1a4d78e5eef858dcf97a4",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  }
+}

@@ -1,0 +1,1 @@
+{"m96clip2":{"mlp":96,"clip":2.0},"m64clip15":{"mlp":64,"clip":1.5},"m64clip2w60":{"mlp":64,"clip":2.0,"weight":0.6}}

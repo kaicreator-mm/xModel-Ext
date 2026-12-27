@@ -1,0 +1,62 @@
+import collections, hashlib, json, random, sys
+from pathlib import Path
+root=Path("/home/cc/worktrees/mt-pruning-r39r2-v25-recovery")
+sys.path.insert(0,str(root/"scripts/r39_r2_admission"))
+import paired_audit as a
+s=a.p01_scores
+run=Path("/home/cc/.cache/mt-pruning/r39-r2-v25-queue-20261223")
+rec=run/"recovery"
+ref=Path("/home/cc/.cache/mt-pruning/r39r2-d-vs-7b-20261223")
+out=rec/"analysis-efg"
+def sha(p):
+ h=hashlib.sha256()
+ with p.open("rb") as f:
+  for b in iter(lambda:f.read(1048576),b""): h.update(b)
+ return h.hexdigest()
+def load(p,expected):
+ assert sha(p)==expected, str(p)
+ rows=json.loads(p.read_text())
+ d={r["key"]:r for r in rows}
+ assert len(d)==len(rows)==147
+ return d
+r7=json.loads((ref/"7b-fp16.receipt.json").read_text())
+models={"7B":load(ref/"7b-fp16.records.json",r7["records_sha256"])}
+for name,folder in [("D","d-zh-focus"),("E","e-repeat"),("F","f-longer"),("G","g-seed2")]:
+ p=rec/"evaluation"/folder
+ receipt=json.loads((p/"receipt.json").read_text())
+ assert receipt["panel_sha256"]==r7["panel_sha256"]
+ models[name]=load(p/"records.json",receipt["records_sha256"])
+base=models["7B"]
+for m,rows in models.items():
+ assert rows.keys()==base.keys()
+ for k,x in rows.items():
+  for field in ("direction","family","source_sha256","text_reference","screen"):
+   assert x[field]==base[k][field],(m,k,field)
+def score_pair(left,right,direction):
+ x=models[left]; y=models[right]
+ keys=[k for k in sorted(x) if x[k]["direction"]==direction]
+ groups=collections.defaultdict(list)
+ stats=[]
+ for k in keys:
+  b,c=x[k],y[k]
+  sb=s.segment_statistics(b["text"],b["text_reference"])
+  sc=s.segment_statistics(c["text"],c["text_reference"])
+  stats.append((sb,sc)); groups[b["family"]].append((sb,sc))
+ sums=[([sum(v) for v in zip(*(x[0] for x in g))],[sum(v) for v in zip(*(x[1] for x in g))]) for g in groups.values()]
+ rng=random.Random(42); boot=[]
+ for _ in range(1000):
+  g=[rng.choice(sums) for _ in sums]
+  l=[sum(v) for v in zip(*(z[0] for z in g))]
+  r=[sum(v) for v in zip(*(z[1] for z in g))]
+  boot.append(s.corpus_chrfpp([r])-s.corpus_chrfpp([l]))
+ boot.sort()
+ sl=s.corpus_chrfpp([v[0] for v in stats]); sr=s.corpus_chrfpp([v[1] for v in stats])
+ return {"rows":len(keys),"families":len(groups),"left_corpus":sl,"right_corpus":sr,"right_minus_left":sr-sl,"paired_family_95":[boot[24],boot[974]],"left_digit_flags":sum(bool(x[k]["digit_multiset_diff"]) for k in keys),"right_digit_flags":sum(bool(y[k]["digit_multiset_diff"]) for k in keys),"right_budget_hits":sum(y[k]["finish"]=="budget" for k in keys),"right_sentence_wins":sum(y[k]["chrfpp"]>x[k]["chrfpp"] for k in keys),"right_sentence_losses":sum(y[k]["chrfpp"]<x[k]["chrfpp"] for k in keys)}
+comparisons={}
+for l,r in [("7B","D"),("7B","E"),("7B","F"),("7B","G"),("D","E"),("D","F"),("D","G"),("F","G")]:
+ comparisons[l+" -> "+r]={d:score_pair(l,r,d) for d in ("my-zh","zh-my")}
+result={"status":"complete_exploratory","method":"project corpus chrF++ and paired family bootstrap 1000 resamples, seed 42","panel_sha256":r7["panel_sha256"],"comparisons":comparisons,"limitations":["same-lineage development panel used for selection","no protected holdout","digit flags are heuristic","F and G are 3200-step runs from base, seeds 0 and 2"]}
+out.mkdir(exist_ok=False)
+(out/"comparison.json").write_text(json.dumps(result,indent=2)+"\n")
+print(json.dumps(comparisons))
+

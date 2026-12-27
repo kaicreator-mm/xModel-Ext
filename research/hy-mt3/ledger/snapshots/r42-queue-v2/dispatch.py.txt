@@ -1,0 +1,45 @@
+from pathlib import Path
+import os,sys,time,subprocess,json,fcntl
+root=Path(__file__).resolve().parent
+os.chdir(root)
+def event(task,status):
+ row=dict(time=time.strftime('%FT%T%z'),task=task,status=status)
+ print(row,flush=True)
+ with open('events.jsonl','a') as f:print(json.dumps(row),file=f)
+def execute(task):
+ for attempt in range(2):
+  event(task,'START')
+  rc=subprocess.call([sys.executable,'-u','worker.py',task])
+  if rc==0:event(task,'PASS');return True
+  event(task,'EXIT_'+str(rc))
+  if attempt==0:time.sleep(15)
+ return False
+def read(path):return json.loads(Path(path).read_text())
+def main():
+ lock=open('dispatch.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ subprocess.run(['sha256sum','--quiet','-c','SHA256SUMS'],check=True)
+ old=root.parent/'r402-luna-v1'/'eval'
+ for panel in ['mobile','legacy']:
+  folder=old/panel/'m64'
+  vs=read(folder/'vs-j.json')
+  if vs['candidate']!=read(folder/'receipt.json')['inputs'] or vs['control']!=read(old/panel/'j'/'receipt.json')['inputs']:raise ValueError('comparison binding')
+  event(panel+':m64:j','REUSED')
+ m=read(old/'mobile/m64/vs-j.json')['metrics']
+ if any(v['comet95'][1]<0 for v in m.values()) or not any(v['candidate'][k]>v['control'][k] for v in m.values() for k in ['chrfpp','comet']):
+  event('training','HOLD_M64');return 0
+ todo=read('queue.json')['tasks'];passed=set();ok=True
+ while todo:
+  t=todo.pop(0)
+  if t.startswith('pilot:') and t.split(':')[1] not in passed:
+   event(t,'BLOCKED_TRAIN');ok=False;continue
+  if t=='m96' and ('m96probe' not in passed or read('jobs/m96probe/training.json')['receipt']['peak_mib']>=15360):
+   event(t,'HOLD_PROBE');ok=False;continue
+  if not execute(t):ok=False;continue
+  passed.add(t)
+  if t=='screen:lr2:j':
+   scores=read('eval/screen/lr2/vs-j.json')['metrics']
+   if all(v['candidate']['comet']<v['control']['comet'] for v in scores.values()):
+    todo=todo[2:-1]+todo[:2]+todo[-1:];event('order',todo)
+ event('queue','COMPLETE' if ok else 'PARTIAL')
+ return int(not ok)
+if __name__=='__main__':sys.exit(main())

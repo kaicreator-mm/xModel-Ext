@@ -1,0 +1,1310 @@
+{
+  "r40-hymt18-v2/jobs/s0/output/receipt.json": {
+    "sha256": "d329fb14c039fcd0fe56ea901b12dbbae51b919217927d657183f7f0309beb05",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 400,
+      "seconds": 1119.5,
+      "peak_mib": 6965.82373046875,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "2141773813694d1b380d46dfa3b4dc39b80c0cec290ca348671ee0d0dace8bcc",
+      "plan_sha256": "951ff414061c46f8ef96aa1902f99146b49cec63a0c198e27166576e4ac3cc8a",
+      "schedule_sha256": "6fdbc2eb3bb4a3594219528dd85993d276e17d21a681146127b1bd535fd0c418",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "3c8bbdc8c70d00e513ed06229c478b7e66683fe63d5b7e04509cd557115a77ab",
+      "steps_sha256": "83f2d82d6f31d978582609fa09575acd11fd54873a2598284241be8620883cee"
+    }
+  },
+  "r40-hymt18-v2/jobs/j-seed1/output/receipt.json": {
+    "sha256": "6f32bd4cf5c9d9a799f5eaa125998020b5e98d798cccb5a901fb34066a3bf286",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9159.2,
+      "peak_mib": 6611.76708984375,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "205d2e0cce287054c12aa7c5d59f9386c24cef45c7bab5dc3aa0fc6069ecb7d1",
+      "plan_sha256": "fe6932efc1262e2e7ac709b28d7c7b4d7a20b5b0a61a217bde3b769ccbf2563a",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "b50a780386404c57ce2ab246b1c514ca214f48be2e0989ec62d14a495912ed9e",
+      "steps_sha256": "620e7681acaa0aa800f26c64715611ce6d8614f0e34da82e20a08cb7490bc62c"
+    }
+  },
+  "r40-hymt18-v2/jobs/s1/output/receipt.json": {
+    "sha256": "edbf71c75ff2413b433721f90ff41864f66758a6cfa2e0894129815090d5fc0d",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 400,
+      "seconds": 1123.3,
+      "peak_mib": 6773.82373046875,
+      "trainable": 26214400,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "dceb043dd3163f815dac4955ab3adb2cd48dbb756225e61f99a4f076f18e0aae",
+      "plan_sha256": "c785dd44a7708bc2aa295b8ac992c7edebbb2e06c5f4cf915b8658295b7d4e6d",
+      "schedule_sha256": "6fdbc2eb3bb4a3594219528dd85993d276e17d21a681146127b1bd535fd0c418",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "d47307b37830424d253a236da9861f5783f22731b4c524dcc49faa56001f7f1f",
+      "steps_sha256": "b1f6ac4cc8bb8248e24e387a53fc16699e4d8a94701efdf19366335130ef4ad1"
+    }
+  },
+  "r40-hymt18-v2/jobs/s3-full/output/receipt.json": {
+    "sha256": "f237162166add751e7e3831e4217284c094258a9bf6e4e6853523cc92aa4fa5c",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9151,
+      "peak_mib": 6611.18994140625,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "a90d9ccd5176abd362d77c259e5b7cb845f4ee78565b1bbd023dee0b9bc2a3e4",
+      "plan_sha256": "2b3ab6e757f91f081ad32e956937ce657d52f55ad10e11c662a2ab4698e3f20a",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "1eabd8bdde18cd9731da9e1d1c0a78a04856e6cddb31457dc3fa689c0e7f3d2e",
+      "steps_sha256": "e2550a325dde2557f3be7595e1a216f1be6d5aa9a794496eb9d11aab9cd3d40b"
+    }
+  },
+  "r40-hymt18-v2/jobs/s2/output/receipt.json": {
+    "sha256": "d4dc8851558500fd442d32ebe9b0de3276335545405ceeadd1746776b9d7056d",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 400,
+      "seconds": 1106,
+      "peak_mib": 6861.82373046875,
+      "trainable": 31981568,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "38e1ba651455116a9196c84a93e14791c5f022a43ef00c221cc05ab2e42490e6",
+      "plan_sha256": "5a21cb3bd60d72f0d1624d022bc3a0f936c81f2ba5f99ffc6a0daa77d5f35b06",
+      "schedule_sha256": "6fdbc2eb3bb4a3594219528dd85993d276e17d21a681146127b1bd535fd0c418",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "645c111cac48da2ac8c35242cc1c0a4635dc4ecd8c0edaab0c4892fc166585e8",
+      "steps_sha256": "3970341824f4f064a06680e0a6a1431ff30ab5fb204e18bb1881aef731cd9ed1"
+    }
+  },
+  "r40-hymt18-v2/jobs/s3/output/receipt.json": {
+    "sha256": "dff5d158e6fbcc7ba9b2ac63347a31f1264cb164c7936159833b2a2084ff2ab7",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 400,
+      "seconds": 1163.3,
+      "peak_mib": 6965.82373046875,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "bc12963c396ab06601418b75de9ec5fc53c914715025adcf86c7a3c23217636e",
+      "plan_sha256": "ef9d4793c6b959ba6139dfe51eab6357468ce1e107273c90b8b0d24b105f5632",
+      "schedule_sha256": "6fdbc2eb3bb4a3594219528dd85993d276e17d21a681146127b1bd535fd0c418",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "9b10d61375101a1960f92f0af77c1fa93294471b7ce50d970456370183627d80",
+      "steps_sha256": "112fe1f82ad5104598524fc4dfdecf280f5158fbdb266244608cb26a350b294f"
+    }
+  },
+  "r40-hymt18-v2/jobs/s1-full/output/receipt.json": {
+    "sha256": "131e2002a43453789e2e01fd92c7e30df92c907df51fc799b84fc23300174604",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9382.8,
+      "peak_mib": 6581.1337890625,
+      "trainable": 26214400,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "47c1b6c135dcf28560a226c88e6b4035eea5c5243a89278a162b700c545cf6ab",
+      "plan_sha256": "2543f90232e893976eb34e66361cd436cdb0af5deef33e4c70515eab6073b2ad",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "cafd38624d2aebff777a5c7bb8c08fae8c2ea8e80b0c68281334cfc55d8580fd",
+      "steps_sha256": "bdbe1da6b4b03726fb5c26b65cb4e99b9a08da909c1b864f4c6e0240d485ae0f"
+    }
+  },
+  "r40-hymt18-v2/jobs/s4-full/output/receipt.json": {
+    "sha256": "2ed0246ecba077157659f622b77e790beb6275ba9ce4376a302db19379958005",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9060.3,
+      "peak_mib": 6419.93994140625,
+      "trainable": 26214400,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "7bd839f24e55677f4ba70dfc113f11d23ff6605bc03e7e60043a0949645dd8e6",
+      "plan_sha256": "7975ee025c5bd8046bdffcea6332880e878ddb0c27808a16bec7639aab5dc254",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "3cb97aad49786d15b0de17700ef1eee1a03dd37193561b86acd4f6e5d48d4574",
+      "steps_sha256": "8ac22674d1d1bcb4adad8d493ecb3567c27cd7b8d97a9f56c7ff7ee2b1b75468"
+    }
+  },
+  "r40-hymt18-v2/jobs/s4-full/vs-F.json": {
+    "sha256": "d5ae0f4e388db595b26cf3ec27d2031d3fb2edc2879c3f6b94de50da4e2c694a",
+    "data": {
+      "scope": "historical dev only",
+      "base_sha256": "034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3",
+      "candidate_sha256": "0534b287699b4334b498ab1d0187de959ef8081bef373483d1b8ae7fe39d9a7a",
+      "valid_direction": "both",
+      "directions": {
+        "my-zh": {
+          "rows": 75,
+          "sentence_delta": 1.7756719360560302,
+          "corpus_delta": 2.6347076079626675,
+          "improved": 41,
+          "worsened": 25,
+          "tied": 9,
+          "reference_chars": 3102,
+          "base_chars": 2876,
+          "candidate_chars": 2914,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 11,
+          "candidate_digit_flags": 6,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -0.7280670589068858,
+              4.922650296543802
+            ],
+            "corpus_95": [
+              -0.7549103159646435,
+              6.043614280358547
+            ]
+          }
+        },
+        "zh-my": {
+          "rows": 72,
+          "sentence_delta": 0.9387705875453543,
+          "corpus_delta": 0.8843185150757336,
+          "improved": 39,
+          "worsened": 33,
+          "tied": 0,
+          "reference_chars": 11889,
+          "base_chars": 12510,
+          "candidate_chars": 12098,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 8,
+          "candidate_digit_flags": 6,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -0.5686202330111786,
+              2.5631230058366743
+            ],
+            "corpus_95": [
+              -0.6134610897000243,
+              2.4565662089174296
+            ]
+          }
+        }
+      }
+    }
+  },
+  "r40-hymt18-v2/jobs/s1-full/vs-F.json": {
+    "sha256": "458fd1196f14838cc2b79b2f295cd2ee17213fc0ff2f1401ede2dab69133f251",
+    "data": {
+      "scope": "historical dev only",
+      "base_sha256": "034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3",
+      "candidate_sha256": "5d4f66c1d5e7b3b66ed2ac364308d54daed228ae450c9b1a67dfb639c5eeb091",
+      "valid_direction": "both",
+      "directions": {
+        "my-zh": {
+          "rows": 75,
+          "sentence_delta": 1.8239790350882887,
+          "corpus_delta": 2.5461375019298913,
+          "improved": 44,
+          "worsened": 21,
+          "tied": 10,
+          "reference_chars": 3102,
+          "base_chars": 2876,
+          "candidate_chars": 2917,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 11,
+          "candidate_digit_flags": 6,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -0.6509118987119109,
+              4.916762086459771
+            ],
+            "corpus_95": [
+              -1.0869096452804357,
+              6.222480392190313
+            ]
+          }
+        },
+        "zh-my": {
+          "rows": 72,
+          "sentence_delta": 0.6856459147098865,
+          "corpus_delta": 0.8520422919789965,
+          "improved": 38,
+          "worsened": 34,
+          "tied": 0,
+          "reference_chars": 11889,
+          "base_chars": 12510,
+          "candidate_chars": 12037,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 8,
+          "candidate_digit_flags": 6,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -0.705936853349214,
+              2.3282257262058588
+            ],
+            "corpus_95": [
+              -0.606008823929578,
+              2.439867159575776
+            ]
+          }
+        }
+      }
+    }
+  },
+  "r40-hymt18-v2/jobs/s3/vs-F.json": {
+    "sha256": "79859f360e77086386e94cf4b58d5689c93684be6020abcd8dfba634012421e8",
+    "data": {
+      "scope": "historical dev only",
+      "base_sha256": "034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3",
+      "candidate_sha256": "b7490ca7907b75ba4b2ba05c3f4be8ec9c15767b47969dbc034ee72b3dcd3da2",
+      "valid_direction": "both",
+      "directions": {
+        "my-zh": {
+          "rows": 75,
+          "sentence_delta": -0.6102904951443738,
+          "corpus_delta": -0.8321405386824949,
+          "improved": 33,
+          "worsened": 35,
+          "tied": 7,
+          "reference_chars": 3102,
+          "base_chars": 2876,
+          "candidate_chars": 2815,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 11,
+          "candidate_digit_flags": 10,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -2.4911452358593524,
+              1.1616921157701687
+            ],
+            "corpus_95": [
+              -2.8333847863034833,
+              1.00804166444523
+            ]
+          }
+        },
+        "zh-my": {
+          "rows": 72,
+          "sentence_delta": -2.199025114431865,
+          "corpus_delta": -2.2134314497973193,
+          "improved": 27,
+          "worsened": 44,
+          "tied": 1,
+          "reference_chars": 11889,
+          "base_chars": 12510,
+          "candidate_chars": 12511,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 8,
+          "candidate_digit_flags": 7,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -3.8696208572703736,
+              -0.397147608201907
+            ],
+            "corpus_95": [
+              -3.5005945151655737,
+              -0.921013632917834
+            ]
+          }
+        }
+      }
+    }
+  },
+  "r40-hymt18-v2/jobs/s2/vs-F.json": {
+    "sha256": "6e1713747d54018a90ebd4b6ad2c60ce190c5e593a3f3e8e19e0d02845fb5da9",
+    "data": {
+      "scope": "historical dev only",
+      "base_sha256": "034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3",
+      "candidate_sha256": "26401a511dd44d33f1f449461001a3ef6d24e7a1cb29c5541b6f66523d285f68",
+      "valid_direction": "both",
+      "directions": {
+        "my-zh": {
+          "rows": 75,
+          "sentence_delta": -1.008191169922607,
+          "corpus_delta": -1.2672251793364921,
+          "improved": 28,
+          "worsened": 38,
+          "tied": 9,
+          "reference_chars": 3102,
+          "base_chars": 2876,
+          "candidate_chars": 2796,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 11,
+          "candidate_digit_flags": 10,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -2.425447024589365,
+              0.45573439712523983
+            ],
+            "corpus_95": [
+              -2.8165051009471185,
+              0.1647957499369852
+            ]
+          }
+        },
+        "zh-my": {
+          "rows": 72,
+          "sentence_delta": -2.377953927195317,
+          "corpus_delta": -2.2238756623845575,
+          "improved": 27,
+          "worsened": 44,
+          "tied": 1,
+          "reference_chars": 11889,
+          "base_chars": 12510,
+          "candidate_chars": 12429,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 8,
+          "candidate_digit_flags": 8,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -4.223917035349186,
+              -0.2917763804557648
+            ],
+            "corpus_95": [
+              -3.575391960922822,
+              -0.939833519401482
+            ]
+          }
+        }
+      }
+    }
+  },
+  "r40-hymt18-v2/jobs/s3-full/vs-F.json": {
+    "sha256": "37bee4d647f8b0ee3d97e484f56d331cb7f863a4b2a0939f13e3831549250276",
+    "data": {
+      "scope": "historical dev only",
+      "base_sha256": "034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3",
+      "candidate_sha256": "8a4d8f0ce79caa687107a5758a9630c81d4b16faeda1e12e134667422e88052c",
+      "valid_direction": "both",
+      "directions": {
+        "my-zh": {
+          "rows": 75,
+          "sentence_delta": 1.6823990470584536,
+          "corpus_delta": 2.956652122913823,
+          "improved": 48,
+          "worsened": 22,
+          "tied": 5,
+          "reference_chars": 3102,
+          "base_chars": 2876,
+          "candidate_chars": 2939,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 11,
+          "candidate_digit_flags": 7,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -0.5065839589945742,
+              4.105293156741285
+            ],
+            "corpus_95": [
+              0.5260748295923818,
+              4.74627945874429
+            ]
+          }
+        },
+        "zh-my": {
+          "rows": 72,
+          "sentence_delta": 1.8155232399917702,
+          "corpus_delta": 2.6062461738166576,
+          "improved": 42,
+          "worsened": 28,
+          "tied": 2,
+          "reference_chars": 11889,
+          "base_chars": 12510,
+          "candidate_chars": 12156,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 8,
+          "candidate_digit_flags": 8,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              0.5642606104042897,
+              3.277881289718508
+            ],
+            "corpus_95": [
+              0.2826405813744586,
+              5.296238608492892
+            ]
+          }
+        }
+      }
+    }
+  },
+  "r40-hymt18-v2/jobs/s1/vs-F.json": {
+    "sha256": "68442d6a1bc336b178085021d295cd018fc14c77ae58c526eb2edd7f7bc5aa4e",
+    "data": {
+      "scope": "historical dev only",
+      "base_sha256": "034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3",
+      "candidate_sha256": "dc00c84cce5a226873d8fb7927b23433faba5ce2ef73b3742cf58787a7509289",
+      "valid_direction": "both",
+      "directions": {
+        "my-zh": {
+          "rows": 75,
+          "sentence_delta": 0.5968041374149251,
+          "corpus_delta": 0.13576047661719315,
+          "improved": 35,
+          "worsened": 31,
+          "tied": 9,
+          "reference_chars": 3102,
+          "base_chars": 2876,
+          "candidate_chars": 2834,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 11,
+          "candidate_digit_flags": 10,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -1.3710258744339483,
+              2.857051650746202
+            ],
+            "corpus_95": [
+              -2.3047838616056566,
+              2.911111798248328
+            ]
+          }
+        },
+        "zh-my": {
+          "rows": 72,
+          "sentence_delta": -1.6717474826369272,
+          "corpus_delta": -1.5259031439249995,
+          "improved": 29,
+          "worsened": 42,
+          "tied": 1,
+          "reference_chars": 11889,
+          "base_chars": 12510,
+          "candidate_chars": 12630,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 8,
+          "candidate_digit_flags": 7,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -3.207097213314748,
+              -0.06700810756959853
+            ],
+            "corpus_95": [
+              -2.613523681259693,
+              -0.46309651928988416
+            ]
+          }
+        }
+      }
+    }
+  },
+  "r40-hymt18-v2/jobs/j-seed1/vs-F.json": {
+    "sha256": "1badbff642ce74c9fb0ce2df6f7bd02f1996bfe5ddf4d70c819a2b0a07a6d2f6",
+    "data": {
+      "scope": "historical dev only",
+      "base_sha256": "034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3",
+      "candidate_sha256": "448d800965737be4a6fd0a643f299bbfe012487fab75ae9300ce57e0138a91dc",
+      "valid_direction": "both",
+      "directions": {
+        "my-zh": {
+          "rows": 75,
+          "sentence_delta": 3.2973994922843066,
+          "corpus_delta": 4.121117370601581,
+          "improved": 48,
+          "worsened": 20,
+          "tied": 7,
+          "reference_chars": 3102,
+          "base_chars": 2876,
+          "candidate_chars": 2944,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 11,
+          "candidate_digit_flags": 7,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              0.9200986821600337,
+              6.101899198704515
+            ],
+            "corpus_95": [
+              1.5737248940942266,
+              6.700553696835726
+            ]
+          }
+        },
+        "zh-my": {
+          "rows": 72,
+          "sentence_delta": 1.1722041661036944,
+          "corpus_delta": 1.472147107370624,
+          "improved": 41,
+          "worsened": 31,
+          "tied": 0,
+          "reference_chars": 11889,
+          "base_chars": 12510,
+          "candidate_chars": 12143,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 8,
+          "candidate_digit_flags": 7,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -0.15587217933410077,
+              2.5619250972016925
+            ],
+            "corpus_95": [
+              -0.16429205361522747,
+              2.7908148172062326
+            ]
+          }
+        }
+      }
+    }
+  },
+  "r40-hymt18-v2/jobs/s0/vs-F.json": {
+    "sha256": "42b3bca820a6f4e62f82aa816b4f1584eb2a9bc269b52f9618b3f9fdf9899590",
+    "data": {
+      "scope": "historical dev only",
+      "base_sha256": "034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3",
+      "candidate_sha256": "be0ff439dc87a5525a484039a16ac1d3430f724b9969ca6edf9200e3bf9c0b83",
+      "valid_direction": "both",
+      "directions": {
+        "my-zh": {
+          "rows": 75,
+          "sentence_delta": -0.49225613445038013,
+          "corpus_delta": -0.6689976185189082,
+          "improved": 34,
+          "worsened": 35,
+          "tied": 6,
+          "reference_chars": 3102,
+          "base_chars": 2876,
+          "candidate_chars": 2827,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 11,
+          "candidate_digit_flags": 10,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -2.3783915655830423,
+              1.3157035230127587
+            ],
+            "corpus_95": [
+              -2.6648824151207577,
+              1.1749335155892595
+            ]
+          }
+        },
+        "zh-my": {
+          "rows": 72,
+          "sentence_delta": -1.9838122706438226,
+          "corpus_delta": -2.1533933407506325,
+          "improved": 28,
+          "worsened": 43,
+          "tied": 1,
+          "reference_chars": 11889,
+          "base_chars": 12510,
+          "candidate_chars": 12514,
+          "base_budget_hits": 0,
+          "candidate_budget_hits": 0,
+          "base_digit_flags": 8,
+          "candidate_digit_flags": 8,
+          "family_bootstrap": {
+            "families": 12,
+            "repeats": 1000,
+            "sentence_95": [
+              -3.654008915504627,
+              -0.2117397722148327
+            ],
+            "corpus_95": [
+              -3.3255307444372306,
+              -0.9691937284978707
+            ]
+          }
+        }
+      }
+    }
+  },
+  "r40-hymt18-v2/jobs/s4-full/plan.json": {
+    "sha256": "7975ee025c5bd8046bdffcea6332880e878ddb0c27808a16bec7639aab5dc254",
+    "data": {
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1.5,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "my-zh": 0.25,
+          "zh-my": 0.75
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 16,
+          "up_proj": 16,
+          "down_proj": 16
+        }
+      },
+      "per_direction": 8,
+      "trainer_sha256": "e6382af33b36e162378e8c9afb20b6e191c72f7f1f6f7336de8ea373f95f03e7",
+      "planner_sha256": "b9626ad7c076090a51a25dab00ad5f2d9fae31b547c3d7c6384854967814a169",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r40-hymt18-v2/jobs/s1-full/plan.json": {
+    "sha256": "2543f90232e893976eb34e66361cd436cdb0af5deef33e4c70515eab6073b2ad",
+    "data": {
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "my-zh": 0.25,
+          "zh-my": 0.75
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 16,
+          "up_proj": 16,
+          "down_proj": 16
+        }
+      },
+      "per_direction": 8,
+      "trainer_sha256": "e6382af33b36e162378e8c9afb20b6e191c72f7f1f6f7336de8ea373f95f03e7",
+      "planner_sha256": "b9626ad7c076090a51a25dab00ad5f2d9fae31b547c3d7c6384854967814a169",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r40-hymt18-v2/jobs/s3/plan.json": {
+    "sha256": "ef9d4793c6b959ba6139dfe51eab6357468ce1e107273c90b8b0d24b105f5632",
+    "data": {
+      "steps": 400,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1.5,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "my-zh": 0.25,
+          "zh-my": 0.75
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "trainer_sha256": "e6382af33b36e162378e8c9afb20b6e191c72f7f1f6f7336de8ea373f95f03e7",
+      "planner_sha256": "b9626ad7c076090a51a25dab00ad5f2d9fae31b547c3d7c6384854967814a169",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r40-hymt18-v2/jobs/s2/plan.json": {
+    "sha256": "5a21cb3bd60d72f0d1624d022bc3a0f936c81f2ba5f99ffc6a0daa77d5f35b06",
+    "data": {
+      "steps": 400,
+      "seed": 0,
+      "recipe": {
+        "rank": 16,
+        "alpha": 32,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "my-zh": 0.25,
+          "zh-my": 0.75
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 32,
+          "up_proj": 32,
+          "down_proj": 32
+        }
+      },
+      "per_direction": 8,
+      "trainer_sha256": "e6382af33b36e162378e8c9afb20b6e191c72f7f1f6f7336de8ea373f95f03e7",
+      "planner_sha256": "b9626ad7c076090a51a25dab00ad5f2d9fae31b547c3d7c6384854967814a169",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r40-hymt18-v2/jobs/s3-full/plan.json": {
+    "sha256": "2b3ab6e757f91f081ad32e956937ce657d52f55ad10e11c662a2ab4698e3f20a",
+    "data": {
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1.5,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "my-zh": 0.25,
+          "zh-my": 0.75
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "trainer_sha256": "e6382af33b36e162378e8c9afb20b6e191c72f7f1f6f7336de8ea373f95f03e7",
+      "planner_sha256": "b9626ad7c076090a51a25dab00ad5f2d9fae31b547c3d7c6384854967814a169",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r40-hymt18-v2/jobs/s1/plan.json": {
+    "sha256": "c785dd44a7708bc2aa295b8ac992c7edebbb2e06c5f4cf915b8658295b7d4e6d",
+    "data": {
+      "steps": 400,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "my-zh": 0.25,
+          "zh-my": 0.75
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 16,
+          "up_proj": 16,
+          "down_proj": 16
+        }
+      },
+      "per_direction": 8,
+      "trainer_sha256": "e6382af33b36e162378e8c9afb20b6e191c72f7f1f6f7336de8ea373f95f03e7",
+      "planner_sha256": "b9626ad7c076090a51a25dab00ad5f2d9fae31b547c3d7c6384854967814a169",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r40-hymt18-v2/jobs/j-seed1/plan.json": {
+    "sha256": "fe6932efc1262e2e7ac709b28d7c7b4d7a20b5b0a61a217bde3b769ccbf2563a",
+    "data": {
+      "steps": 3200,
+      "seed": 1,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "my-zh": 0.25,
+          "zh-my": 0.75
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "trainer_sha256": "e6382af33b36e162378e8c9afb20b6e191c72f7f1f6f7336de8ea373f95f03e7",
+      "planner_sha256": "b9626ad7c076090a51a25dab00ad5f2d9fae31b547c3d7c6384854967814a169",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r40-hymt18-v2/jobs/s0/plan.json": {
+    "sha256": "951ff414061c46f8ef96aa1902f99146b49cec63a0c198e27166576e4ac3cc8a",
+    "data": {
+      "steps": 400,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "my-zh": 0.25,
+          "zh-my": 0.75
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "trainer_sha256": "e6382af33b36e162378e8c9afb20b6e191c72f7f1f6f7336de8ea373f95f03e7",
+      "planner_sha256": "b9626ad7c076090a51a25dab00ad5f2d9fae31b547c3d7c6384854967814a169",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  }
+}

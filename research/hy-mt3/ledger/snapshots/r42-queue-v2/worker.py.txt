@@ -1,0 +1,21 @@
+import os,sys,time,subprocess,uuid
+from pathlib import Path
+root=Path(__file__).resolve().parent
+task=sys.argv[1]
+base=root
+sys.path.insert(0,str(base))
+os.chdir(base)
+import run
+
+def lease(name,args):
+ while True:
+  mins=175
+
+  env=['HF_HUB_OFFLINE=1','TRANSFORMERS_OFFLINE=1','HF_HOME='+str(run.COM/'hf'),'OMP_NUM_THREADS=2','TOKENIZERS_PARALLELISM=false']
+  cmd=[str(run.L),'run','--holder','mt42','--project','mt-pruning-platform','--batch',name,'--kind','gpu','--max-minutes',str(mins),'--unit','mtstudio-job-'+uuid.uuid4().hex[:12],'--','/usr/bin/env',*env,*map(str,args)]
+  p=subprocess.run(cmd)
+  if p.returncode==75:time.sleep(30);continue
+  p.check_returncode();return
+run.lease=lease
+sys.argv=['run.py','--execute',task]
+run.main()

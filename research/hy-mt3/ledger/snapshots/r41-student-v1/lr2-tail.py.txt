@@ -1,0 +1,20 @@
+import os,time,sys,subprocess,uuid
+from pathlib import Path
+os.chdir(Path.home()/'.cache/mt-pruning/r402-luna-v1')
+sys.path.insert(0,os.getcwd())
+import run
+deadline=int(os.environ['R41_DEADLINE'])
+while subprocess.run(['systemctl','--user','is-active','--quiet','hyqueue-1798230068.service']).returncode==0:
+ if time.time()>=deadline:sys.exit(0)
+ time.sleep(30)
+def lease(name,args):
+ while True:
+  mins=min(175,(deadline-int(time.time())-120)//60)
+  if mins<5:raise TimeoutError('window exhausted')
+  cmd=[str(run.L),'run','--holder','mt40','--project','mt-pruning-platform','--batch',name,'--kind','gpu','--max-minutes',str(mins),'--unit','r402-'+uuid.uuid4().hex[:12],'--','/usr/bin/env','HF_HUB_OFFLINE=1','TRANSFORMERS_OFFLINE=1','HF_HOME='+str(run.COM/'hf'),'OMP_NUM_THREADS=2','TOKENIZERS_PARALLELISM=false',*map(str,args)]
+  p=subprocess.run(cmd)
+  if p.returncode==75:time.sleep(60);continue
+  p.check_returncode();return
+run.lease=lease
+sys.argv=['run.py','--execute','lr2']
+run.main()

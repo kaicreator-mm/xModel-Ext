@@ -1,0 +1,685 @@
+{
+  "r41-student-v1/jobs/c25/output/receipt.json": {
+    "sha256": "cbe721e410c9ec98122ea4fb156d1f85c12c0b6330bd5bf024a7c2e348c90977",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 800,
+      "seconds": 2188.4,
+      "peak_mib": 7200.697265625,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "87bd3743e2c0a83c288b721fc78a955f56e23326453a4f2450ae98b8a4211b75",
+      "plan_sha256": "3a3603f0cacf082e178a00ae190ec73708782484e3f1a12c1ea224f8bc42175d",
+      "schedule_sha256": "82fcd79003474dbaca2e7d777738d945553cfb6ec66e028e6944b08a92b44cb7",
+      "tokens_sha256": "d2c119056c51c180629fb1b2526881ed8b38e06c4210f9c6be761e37cf712c3d",
+      "config_sha256": "6176d7227a8e8a05567b631b08ca2cef6d8ea3c5fd8b611396195eb33182537a",
+      "steps_sha256": "98e867375d23396edf9e61d1456e57aa7cbf25ad39ad7d67430c6d74c23fecfa"
+    }
+  },
+  "r41-student-v1/jobs/c25/training.json": {
+    "sha256": "81ea8e59045e79486e5d60247d0a3fe9c96c9428a6bb5b035058c6adb5ea8d1e",
+    "data": {
+      "clip_rate": 1,
+      "last_loss": 0.3901710709719919,
+      "tokens": 1373092
+    }
+  },
+  "r41-student-v1/jobs/c0smoke/output/receipt.json": {
+    "sha256": "4ef38c94c6b6b1a02f2510d8e9c7266551ad61ae58c24b42f9fc11198062ef33",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 4,
+      "seconds": 12.9,
+      "peak_mib": 5574.16552734375,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "533387ff81f2a522a4a1905b65292ea241ec71430fb0888d233e02cec5cf056b",
+      "plan_sha256": "5bbe95184c8b6dddbd70ec57faa55cd9f2262b382e0a3b5117b14d6f7ee9342b",
+      "schedule_sha256": "7079bfd7d1b74bdd9bcad39ba177c32637df12bb248ffbfaf4e19926f6dfb7e3",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "7de2667513bc70bdeb3ae10670920aac06fcdde39d2ec923ab6d9d6e1a3172b5",
+      "steps_sha256": "efa87864ee6b72dedfb0cf1a9fe004d8634b63231b2c3dcdf3273d00b0f18222"
+    }
+  },
+  "r41-student-v1/jobs/c0smoke/training.json": {
+    "sha256": "4d15f3c691f4f01790718e638d539b5f3e5ae92093e9204276aac89fbd467726",
+    "data": {
+      "clip_rate": 1,
+      "last_loss": 0.44400485465303063,
+      "tokens": 7671
+    }
+  },
+  "r41-student-v1/jobs/c0/output/receipt.json": {
+    "sha256": "96e8f38a8c5af29a6a804dab3a924c2733537d0db48782d54d133cd83ee71725",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 800,
+      "seconds": 2241.5,
+      "peak_mib": 7199.19677734375,
+      "trainable": 38797312,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "0e58c68b08141cd6346f70745a1ab242a004204d2895a8e55047d6f6cb47d705",
+      "plan_sha256": "51accc8d580d93515384f28d5e3d7123d529cf26c5f8e51ee7ba0c4e7ac58a2f",
+      "schedule_sha256": "8730f5a99d53de0a138385738525f3b65dc92f152f026f4590fb208dc1f3cc69",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "542a17fc7e3d9134419d39cde3ea50ba33862c9e900037e57dd19af741dea15e",
+      "steps_sha256": "ecaca2281acc5bd648d1cc36e86ca1e38465df2a31f4f756576d50f8f8919309"
+    }
+  },
+  "r41-student-v1/jobs/c0/training.json": {
+    "sha256": "f7fc8bbdc24f31ce13c64a58ed467aee7bf768609d27a1758c23113c39a4c68b",
+    "data": {
+      "clip_rate": 0.9975,
+      "last_loss": 0.3258483089972287,
+      "tokens": 1510087
+    }
+  },
+  "r41-student-v1/eval/mobile/c0/vs-j.json": {
+    "sha256": "f98ea98d9c098ef482d0e6302eb3e6a0108cccb95251d7c867c54bcdd80c03cb",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 23.09695553549638,
+            "comet": 0.876857157111168,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 23.18748796362627,
+            "comet": 0.8753711443543434,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.5986223424998858,
+            0.3885441590739526
+          ],
+          "comet95": [
+            -0.001216319099068655,
+            0.004415107147395603
+          ],
+          "wins": 138
+        },
+        "zh-my": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 46.916188401329045,
+            "comet": 0.8753049874305725,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.78178406638375,
+            "comet": 0.8772701307535171,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.3394473260917877,
+            0.627042368187696
+          ],
+          "comet95": [
+            -0.005356465923786216,
+            0.0012797668009996823
+          ],
+          "wins": 169
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "255ec2ae1ad08e3401e7d2d40233fcbe41159a1b9e7985ac87709e4e7fcc3d97",
+      "control": "a153f84975c4715303d45610dbf5cd1de148e5517c860594a3988611d76ddb77"
+    }
+  },
+  "r41-student-v1/eval/mobile/c25/vs-j.json": {
+    "sha256": "96366bd1122772ce813eb8a38e88772da39b5cb7e2decc816b9b83106c4d861b",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 22.700768282361455,
+            "comet": 0.8751089550256729,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 23.18748796362627,
+            "comet": 0.8753711443543434,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.0016456814027603,
+            0.008254309591934341
+          ],
+          "comet95": [
+            -0.0024783940449356946,
+            0.0019910129040480455
+          ],
+          "wins": 141
+        },
+        "zh-my": {
+          "rows": 500,
+          "families": 500,
+          "candidate": {
+            "chrfpp": 47.181159474706035,
+            "comet": 0.8774635156393051,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.78178406638375,
+            "comet": 0.8772701307535171,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.13920208698323203,
+            0.9665939578036601
+          ],
+          "comet95": [
+            -0.003465378960967025,
+            0.00395786373019223
+          ],
+          "wins": 195
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "d20179bb347ce6ab4fc35c326ec78665843e345356733259df0071c82602a30b",
+      "control": "a153f84975c4715303d45610dbf5cd1de148e5517c860594a3988611d76ddb77"
+    }
+  },
+  "r41-student-v1/eval/pilot/c0@400/vs-j.json": {
+    "sha256": "ed5de413654afc8bf3106d0862b7077e6af4de9b40225b06462f153e95d6b855",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 21.621259550835173,
+            "comet": 0.859507565498352,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.7579820295153092,
+            3.668391355345926
+          ],
+          "comet95": [
+            -0.002369309544563222,
+            0.007934394717216464
+          ],
+          "wins": 10
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 49.12363537130654,
+            "comet": 0.8590963411331177,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -2.8124015618407405,
+            0.6684130052683701
+          ],
+          "comet95": [
+            -0.04758185029029844,
+            -0.000043474733829467655
+          ],
+          "wins": 5
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "439f7555f27c72cba3c12a60c95ec380d526b4ec2470c6ed35abc82430d7eea8",
+      "control": "6825d4987ac3e48ced8d9a39d07d403ac87525c94c0f19544ba1df445146c91e"
+    }
+  },
+  "r41-student-v1/eval/pilot/c25/vs-j.json": {
+    "sha256": "4b242922ba14ef0249e006d70644cd472536640758374f524023ad7f1874dab0",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 20.645288311165512,
+            "comet": 0.8529738521575928,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.920244605420014,
+            1.0253584393951984
+          ],
+          "comet95": [
+            -0.012195315778255382,
+            0.0014643582701682153
+          ],
+          "wins": 7
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 49.26084212572742,
+            "comet": 0.8701609444618225,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -3.225454526454788,
+            1.6564649769347355
+          ],
+          "comet95": [
+            -0.03767463326454162,
+            0.010297336518764471
+          ],
+          "wins": 12
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "3c7a882d14c103cfafcbccac800e0506ff274eaec891b86c838cab8ab79b05bc",
+      "control": "6825d4987ac3e48ced8d9a39d07d403ac87525c94c0f19544ba1df445146c91e"
+    }
+  },
+  "r41-student-v1/eval/legacy/c0/vs-j.json": {
+    "sha256": "d6b0f3c2dc5abf2419476b0b67a88fa2be5529b454dc7b18ac3c2170714984b0",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 75,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 40.67221602402199,
+            "comet": 0.898035638332367,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 41.518872921239904,
+            "comet": 0.8994491442044577,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -2.962348967151157,
+            0.7355130792214117
+          ],
+          "comet95": [
+            -0.003645511132620635,
+            0.0007129151098655598
+          ],
+          "wins": 20
+        },
+        "zh-my": {
+          "rows": 72,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 46.72207906670076,
+            "comet": 0.8691129171186023,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.89180016982733,
+            "comet": 0.8711885437369347,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.9166396203475968,
+            0.9267095644509313
+          ],
+          "comet95": [
+            -0.0073567036593305875,
+            0.0037181200666560176
+          ],
+          "wins": 25
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "d3b25c2afffdcab83b7b80d7e60b094c302f810a2215f851e1bbc18ba04852c6",
+      "control": "12d1bf134e113a00d14d588f1b18979aef24a51c442b179650446b85e6002906"
+    }
+  },
+  "r41-student-v1/eval/legacy/c25/vs-j.json": {
+    "sha256": "77408fdf5a6ba70f045e0682043bed1e19ba28e49b7e05287180b7f5259fcdee",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 75,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 41.33382160113474,
+            "comet": 0.899940177599589,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 41.518872921239904,
+            "comet": 0.8994491442044577,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -2.9649771046664872,
+            2.406966826603776
+          ],
+          "comet95": [
+            -0.002454166630903942,
+            0.003083785837171302
+          ],
+          "wins": 28
+        },
+        "zh-my": {
+          "rows": 72,
+          "families": 12,
+          "candidate": {
+            "chrfpp": 45.23684674094356,
+            "comet": 0.8698730766773224,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 46.89180016982733,
+            "comet": 0.8711885437369347,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -3.5315706032418435,
+            0.2756913473651948
+          ],
+          "comet95": [
+            -0.00607321709394455,
+            0.0037746422378419314
+          ],
+          "wins": 31
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "e1e19a6391914756a2d1a1294b7ea9a77431b5dc91586e1b22541b4aa3e53c91",
+      "control": "12d1bf134e113a00d14d588f1b18979aef24a51c442b179650446b85e6002906"
+    }
+  },
+  "r41-student-v1/jobs/c0/plan.json": {
+    "sha256": "51accc8d580d93515384f28d5e3d7123d529cf26c5f8e51ee7ba0c4e7ac58a2f",
+    "data": {
+      "settings": {
+        "steps": 800,
+        "lr": 0.00001,
+        "snapshots": [
+          400
+        ]
+      },
+      "steps": 800,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00001,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [
+        400
+      ],
+      "trainer_sha256": "5af1dfb6b2510d2bab0923f68de99c22444cb5179bda6bc45954d92fd5556928",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r41-student-v1/jobs/c0smoke/plan.json": {
+    "sha256": "5bbe95184c8b6dddbd70ec57faa55cd9f2262b382e0a3b5117b14d6f7ee9342b",
+    "data": {
+      "settings": {
+        "steps": 4,
+        "lr": 0.00001,
+        "snapshots": [
+          2
+        ]
+      },
+      "steps": 4,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00001,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [
+        2
+      ],
+      "trainer_sha256": "5af1dfb6b2510d2bab0923f68de99c22444cb5179bda6bc45954d92fd5556928",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r41-student-v1/jobs/c25/plan.json": {
+    "sha256": "3a3603f0cacf082e178a00ae190ec73708782484e3f1a12c1ea224f8bc42175d",
+    "data": {
+      "settings": {
+        "steps": 800,
+        "lr": 0.00001,
+        "snapshots": [
+          400
+        ],
+        "mix": [
+          25,
+          25
+        ],
+        "pool": "mobile"
+      },
+      "steps": 800,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00001,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "snapshots": [
+        400
+      ],
+      "trainer_sha256": "5af1dfb6b2510d2bab0923f68de99c22444cb5179bda6bc45954d92fd5556928",
+      "planner_sha256": "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "d2c119056c51c180629fb1b2526881ed8b38e06c4210f9c6be761e37cf712c3d",
+      "prepared_summary_sha256": "f8308762e70d8a0a662a40b7f611fe9540bf3d1908dacd605eadbc0875f1d0da",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  }
+}

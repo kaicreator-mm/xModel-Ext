@@ -1,0 +1,29 @@
+import os,sys,time,subprocess,uuid,json
+from pathlib import Path
+import run
+from plan import ROOT
+deadline=int(os.environ['R41_DEADLINE'])
+def lease(name,args):
+ while True:
+  mins=min(175,(deadline-int(time.time())-120)//60)
+  if mins<2:raise TimeoutError('queue deadline')
+  cmd=[str(run.L),'run','--holder','mt41','--project','mt-pruning-platform','--batch',name,'--kind','gpu','--max-minutes',str(mins),'--unit','mtstudio-job-'+uuid.uuid4().hex[:12],'--','/usr/bin/env','HF_HUB_OFFLINE=1','TRANSFORMERS_OFFLINE=1','HF_HOME='+str(run.COM/'hf'),'OMP_NUM_THREADS=2','TOKENIZERS_PARALLELISM=false',*map(str,args)]
+  p=subprocess.run(cmd)
+  if p.returncode==75:
+   time.sleep(30);continue
+  p.check_returncode();return
+run.lease=lease
+tasks=['mobile:c0:j','legacy:c0:j','pilot:c0@400:j','curve',
+       'legacy:curve@1600:j','legacy:curve@2400:j','legacy:curve@3200:j','legacy:curve@4000:j','legacy:curve:j',
+       'mobile:curve:j','w60','pilot:w60:j','w50','pilot:w50:j','m64','pilot:m64:j','j2','pilot:j2:j','lr2']
+for task in tasks:
+ if time.time()>=deadline-120:break
+ print('TASK',task,time.strftime('%FT%T%z'),flush=True)
+ try:
+  sys.argv=['run.py','--execute',task];run.main()
+  print('DONE',task,flush=True)
+ except Exception as e:
+  print('FAILED',task,repr(e),flush=True)
+  if isinstance(e,TimeoutError):break
+  if task=='lr2':raise
+print('QUEUE_END',time.strftime('%FT%T%z'),flush=True)

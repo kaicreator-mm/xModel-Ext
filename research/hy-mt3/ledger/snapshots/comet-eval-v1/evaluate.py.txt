@@ -1,0 +1,37 @@
+import argparse, json, os, pathlib, statistics
+p=argparse.ArgumentParser(description="Score frozen MT outputs with COMET and chrF++")
+p.add_argument("--input",required=True,help="JSONL with id, source, translation, reference; optional direction")
+p.add_argument("--output",required=True,help="New output directory")
+p.add_argument("--device",choices=["cpu","gpu"],default="cpu")
+p.add_argument("--batch-size",type=int,default=4)
+p.add_argument("--checkpoint",default="Unbabel/wmt22-comet-da")
+a=p.parse_args()
+from comet import download_model, load_from_checkpoint
+from sacrebleu.metrics import CHRF
+import sacrebleu
+import importlib.metadata as md
+rows=[json.loads(l) for l in open(a.input,encoding="utf8") if l.strip()]
+assert rows and all(all(isinstance(r.get(k),str) and r[k].strip() for k in ("source","translation","reference")) for r in rows)
+out=pathlib.Path(a.output)
+if out.exists(): raise SystemExit("output exists; choose a new path")
+if a.device=="gpu":
+ import torch
+ if not torch.cuda.is_available(): raise SystemExit("CUDA unavailable")
+model=load_from_checkpoint(download_model(a.checkpoint))
+data=[{"src":r["source"],"mt":r["translation"],"ref":r["reference"]} for r in rows]
+pred=model.predict(data,batch_size=a.batch_size,gpus=1 if a.device=="gpu" else 0)
+metric=CHRF(char_order=6,word_order=2,beta=2)
+out.mkdir(parents=True,exist_ok=False)
+groups={}
+with (out/"scores.jsonl").open("w",encoding="utf8") as f:
+ for r,score in zip(rows,pred.scores):
+  s=metric.sentence_score(r["translation"],[r["reference"]]).score
+  f.write(json.dumps({"id":r.get("id"),"direction":r.get("direction","all"),"comet":float(score),"chrfpp":s},ensure_ascii=False)+"\n")
+  groups.setdefault(r.get("direction","all"),[]).append((r,float(score)))
+def summarize(g):
+ ch=metric.corpus_score([r["translation"] for r,s in g],[[r["reference"] for r,s in g]]).score
+ return {"n":len(g),"comet_mean":statistics.mean(s for r,s in g),"chrfpp_corpus":ch,"chrf_signature":str(metric.get_signature())}
+summary={"checkpoint":a.checkpoint,"device":a.device,"versions":{x:md.version(x) for x in ["unbabel-comet","sacrebleu","torch","transformers"]},"directions":{k:summarize(v) for k,v in groups.items()}}
+(out/"summary.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf8")
+print(json.dumps(summary,ensure_ascii=False))
+

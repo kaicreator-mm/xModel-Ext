@@ -1,0 +1,21 @@
+import os,sys,time,subprocess,uuid
+from pathlib import Path
+root=Path(__file__).resolve().parent
+task=sys.argv[1]
+base=root.parent/'r402-luna-v1' if ':' in task else root
+sys.path.insert(0,str(base))
+os.chdir(base)
+import run
+end=int(os.environ['R42_END'])
+def lease(name,args):
+ while True:
+  mins=min(175,(end-int(time.time())-60)//60)
+  if mins<3:raise TimeoutError('window')
+  env=['HF_HUB_OFFLINE=1','TRANSFORMERS_OFFLINE=1','HF_HOME='+str(run.COM/'hf'),'OMP_NUM_THREADS=2','TOKENIZERS_PARALLELISM=false','R42_PAUSE_AT='+str(end-180)]
+  cmd=[str(run.L),'run','--holder','mt42','--project','mt-pruning-platform','--batch',name,'--kind','gpu','--max-minutes',str(mins),'--unit','mtstudio-job-'+uuid.uuid4().hex[:12],'--','/usr/bin/env',*env,*map(str,args)]
+  p=subprocess.run(cmd)
+  if p.returncode==75:time.sleep(30);continue
+  p.check_returncode();return
+run.lease=lease
+sys.argv=['run.py','--execute',task]
+run.main()

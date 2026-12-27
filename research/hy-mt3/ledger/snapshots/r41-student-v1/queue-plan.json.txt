@@ -1,0 +1,53 @@
+{
+  "window_hours": 12,
+  "running": [
+    "C0 mobile dev",
+    "C0 legacy dev",
+    "C0@400 pilot"
+  ],
+  "conditional": [
+    {
+      "task": "C25",
+      "requires": [
+        "approved mobile fit",
+        "validated mixed schedule"
+      ]
+    },
+    {
+      "task": "C50",
+      "requires": [
+        "C25 evaluation",
+        "1600 admitted per direction"
+      ]
+    },
+    {
+      "task": "D1",
+      "requires": [
+        "selected candidate",
+        "independent fit source families"
+      ]
+    },
+    {
+      "task": "D2 SFT/CPO/SimPO",
+      "requires": [
+        "reviewed preference pairs",
+        "validated trainer"
+      ]
+    },
+    {
+      "task": "E multi-seed and Q4",
+      "requires": [
+        "candidate selection",
+        "export validation"
+      ]
+    }
+  ],
+  "notes": "Shared GPU lease, resumable tasks, LR2 last. C50 requires at least 1600 admitted per direction and C25 evaluation. D/E remain conditional. Absolute cutoff 23:00 Asia/Rangoon.",
+  "deadline_epoch": 1798302600,
+  "deadline_local": "2026-12-26T23:00:00+06:30",
+  "last_task": "LR2 resume",
+  "minimum_window_end": "2026-12-26T16:31:21+06:30",
+  "scheduler": "studio-supervisor.py",
+  "admission": "inputs/mobile/admission.json",
+  "admission_scope": "research-only-short-proxy-v1"
+}

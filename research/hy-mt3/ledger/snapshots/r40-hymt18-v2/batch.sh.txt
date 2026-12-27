@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$HOME/.cache/mt-pruning/r40-hymt18-v2"
+PY=$HOME/venvs/mt-r39-dense-r1/bin/python
+export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+for x in s0 s1 s3 s2; do
+ echo "START $x $(date -Is)"
+ "$PY" r40.py "$x" --continue-job --execute
+ echo "DONE $x $(date -Is)"
+done

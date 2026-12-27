@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+end=4000000000
+systemd-run --user --unit=mtstudio-next42 --working-directory="$PWD" --setenv=R42_END="$end" -p Restart=on-abnormal -p RestartSec=30 -p StandardOutput="append:$PWD/dispatch.log" -p StandardError=inherit "$HOME/venvs/mt-r39-dense-r1/bin/python" -u "$PWD/dispatch.py"
+echo "R42 runs until completion"

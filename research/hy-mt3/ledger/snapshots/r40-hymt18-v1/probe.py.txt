@@ -1,0 +1,45 @@
+"""Probe F adapter tangent gradients on scheduled fit minibatches, without updating."""
+import json, re, statistics, pathlib
+import torch
+from peft import set_peft_model_state_dict
+from safetensors.torch import load_file
+
+def measure(model, rows, batches, tok, out, plan, plan_dir):
+    from train import digest, collate, sentence_loss
+    adapter = pathlib.Path(plan["probe"])
+    if digest(adapter) != plan["adapter_sha256"] or digest(pathlib.Path(__file__)) != plan["probe_sha256"]:
+        raise ValueError("probe identity")
+    state = load_file(str(adapter))
+    set_peft_model_state_dict(model, state)
+    from peft import get_peft_model_state_dict
+    got = get_peft_model_state_dict(model)
+    if set(got)!=set(state) or not all(torch.equal(v.cpu(),state[k]) for k,v in got.items()):
+        raise ValueError("F weights not restored")
+    model.eval()
+    params = [(int(re.search(r"layers\.(\d+)\.",n)[1]),p) for n,p in model.named_parameters() if p.requires_grad]
+    out.mkdir(parents=True)
+    result = [[] for _ in range(32)]
+    with (out/"layers.jsonl").open("x") as log:
+        for idx, batch in enumerate(batches):
+            vectors=[]
+            for direction in ["my-zh","zh-my"]:
+                model.zero_grad(set_to_none=True)
+                group=[rows[i] for i in batch if rows[i]["direction"]==direction]
+                for row in group:
+                    inp={k:torch.tensor(v,device="cuda") for k,v in collate([row],tok.eos_token_id).items()}
+                    with torch.autocast("cuda",dtype=torch.float16):
+                        logits=model(input_ids=inp["input_ids"],attention_mask=inp["attention_mask"],use_cache=False).logits
+                        loss=sentence_loss(logits,inp["labels"])/len(group)
+                    (loss*128).backward()
+                    del logits,loss
+                vectors.append([torch.cat([p.grad.flatten() for j,p in params if j==i]).float()/128 for i in range(32)])
+            for i,(a,b) in enumerate(zip(*vectors)):
+                u,v=float(a.norm()),float(b.norm())
+                if not (0<u<float("inf") and 0<v<float("inf")):
+                    raise ValueError("invalid gradient norm")
+                c=float(torch.dot(a,b)/(u*v))
+                result[i].append(c)
+                print(json.dumps(dict(batch=idx,layer=i,my_zh=u,zh_my=v,cosine=c),allow_nan=False),file=log)
+            log.flush()
+    report=[dict(layer=i,median=statistics.median(x),negative_fraction=sum(v<0 for v in x)/len(x)) for i,x in enumerate(result)]
+    (out/"probe.json").write_text(json.dumps(dict(plan=digest(plan_dir/"plan.json"),batches=len(batches),layers=report),indent=2))

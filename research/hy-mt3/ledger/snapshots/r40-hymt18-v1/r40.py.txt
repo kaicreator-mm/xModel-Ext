@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Build frozen jobs, train through the shared V100 lease and compare to F."""
+import argparse, hashlib, json, subprocess, sys, uuid, fcntl
+from pathlib import Path
+from train import digest
+
+ROOT=Path(__file__).resolve().parent
+CACHE=Path.home()/".cache/mt-pruning"
+Q=CACHE/"r39-r2-v25-queue-20261223"
+F=Q/"recovery/plans/f-longer"
+MODEL=CACHE/"r39-r1-hf/hy-mt3-1.8b"
+SRC=Path.home()/"worktrees/mt-pruning-r39r2-v25-recovery/scripts/r39_r2_v25_recovery"
+LEASE=CACHE/"hij-18b-20261224/lease-idle-baseline.sh"
+REF=Q/"recovery/evaluation/f-longer/records.json"
+BASE=Q/"evaluation/base/records.json"
+ARM="reviewed_augmented"
+
+def verify(p, sha):
+    if digest(p)!=sha:
+        raise ValueError(f"changed file {p}")
+
+def prepare(job,a):
+    plan=json.loads((F/"plan.json").read_text())
+    schedule=F/(ARM+".json")
+    verify(schedule,"863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6")
+    verify(Q/"prepared/fit_tokens.jsonl","bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa")
+    rec=plan["recipe"]
+    rank=16 if a.arch in ("F","I") else 32
+    ranks=[rank]*32
+    if a.ranks:
+        ranks=list(map(int,a.ranks.split(",")))
+        if len(ranks)!=32 or any(r not in (4,8,16,24,32,48,64) for r in ranks):
+            raise ValueError("need 32 supported ranks")
+    if a.arch in ("I","J"):
+        rec["modules"].extend(["gate_proj","up_proj","down_proj"])
+    rec.update(rank=rank,alpha=2*rank,layer_ranks=ranks,lr=a.lr,only=a.only)
+    steps=a.steps
+    batches=json.loads(schedule.read_text())
+    if a.probe:
+        if a.arch!="F" or a.ranks or a.only:
+            raise ValueError("probe requires F")
+        steps=24
+        batches=[batches[i*133] for i in range(steps)]
+        plan.update(probe=str(Q/"recovery/training/f-longer/adapter/adapter_model.safetensors"),
+                    adapter_sha256="ba6187ed885b40332534566485a3f20606d02d0274af98f055d700df259b8a83",
+                    probe_sha256=digest(ROOT/"probe.py"))
+    elif not 1<=steps<=3200:
+        raise ValueError("steps must be 1..3200")
+    else:
+        batches=batches[:steps]
+    if not 0<a.lr<=0.0001:
+        raise ValueError("invalid learning rate")
+    data=schedule.read_bytes() if steps==3200 else (json.dumps(batches,separators=(",",":"))+"\n").encode()
+    info={"schedule_sha256":hashlib.sha256(data).hexdigest(),"scheduled_draws":steps*16,
+          "used_draws":steps*(8 if a.only else 16),"pool_rows":24525}
+    plan.update(steps=steps,seed=a.seed,experiment=dict(name=a.name,arch=a.arch,steps=steps,
+        seed=a.seed,schedule_seed=0,tier="25K",mode="probe" if a.probe else "train"),
+        arms={ARM:info},trainer_sha256=digest(ROOT/"train.py"),checkpoint_sha256=digest(ROOT/"checkpoint.py"),
+        planner_sha256=digest(Path(__file__)),lease_sha256=digest(LEASE))
+    job.mkdir(parents=True)
+    (job/(ARM+".json")).write_bytes(data)
+    (job/"plan.json").write_text(json.dumps(plan,indent=2)+"\n")
+
+def lease(job,phase,cmd):
+    tag="mt40-"+phase+"-"+uuid.uuid4().hex[:10]
+    args=[str(LEASE),"run","--holder","mt40","--project","mt-pruning-platform","--batch",job.name,
+          "--kind","gpu","--max-minutes","175" if phase=="train" else "90","--unit",tag,"--",
+          "/usr/bin/env","HF_HUB_OFFLINE=1","TOKENIZERS_PARALLELISM=false","R39_RUN_DIR="+str(Q),
+          "R39_BASE_RECORDS="+str(BASE),sys.executable,*cmd]
+    print("lease",tag,flush=True)
+    subprocess.run(args,check=True)
+
+def run(job):
+    plan=json.loads((job/"plan.json").read_text())
+    verify(LEASE,plan["lease_sha256"])
+    verify(Path(__file__),plan["planner_sha256"])
+    verify(SRC/"evaluate.py","fac5a8b57a08402ee26084238d564c80086e73763939d6305000572aced9d707")
+    verify(BASE,"d8a1d48c584f65d1618c7eb18e85fc200b28609ac9b241f02bfa226d834d7220")
+    verify(REF,"034e69373564f6964604710ebe40de4b9981f8161a703c98f864270d9ce5fea3")
+    out=job/"output"
+    probe=bool(plan.get("probe"))
+    receipt=out/("probe.json" if probe else "receipt.json")
+    while not receipt.exists():
+        cmd=[ROOT/"train.py","--prepared",Q/"prepared","--plan",job,"--model",MODEL,"--output",out,"--arm",ARM,"--execute"]
+        if out.exists():
+            if probe or not (out/"checkpoint.pt").exists():
+                raise ValueError("incomplete without checkpoint, use a fresh job name")
+            cmd.append("--resume")
+        paused=out/"paused"
+        paused.unlink(missing_ok=True)
+        lease(job,"probe" if probe else "train",cmd)
+        if not receipt.exists() and not paused.exists():
+            raise RuntimeError("no completion or checkpoint pause")
+    result=json.loads(receipt.read_text())
+    verify(job/"plan.json",result["plan" if probe else "plan_sha256"])
+    if probe:
+        print(receipt)
+        return
+    verify(out/"adapter/adapter_model.safetensors",result["adapter_sha256"])
+    verify(out/"adapter/adapter_config.json",result["config_sha256"])
+    if (job/"vs-F.json").exists():
+        print("already compared",job)
+        return
+    name="r40-"+job.name+"-"+uuid.uuid4().hex[:8]
+    lease(job,"dev",[SRC/"evaluate.py","--name",name,"--adapter",out/"adapter"])
+    ev=Q/"recovery/evaluation"/name
+    facts=json.loads((ev/"receipt.json").read_text())
+    verify(ev/"records.json",facts["records_sha256"])
+    if facts["rows"]!=147 or facts["adapter_sha256"]["adapter_model.safetensors"]!=result["adapter_sha256"]:
+        raise ValueError("evaluation binding mismatch")
+    sys.path.insert(0,str(SRC.parent/"r39_r2_admission"))
+    from shrink_report import compare
+    report=compare(REF,ev/"records.json")
+    report.update(evaluation=str(ev),valid_direction=plan["recipe"]["only"] or "both",scope="historical dev only")
+    tmp=job/"vs-F.tmp"
+    tmp.write_text(json.dumps(report,indent=2))
+    tmp.replace(job/"vs-F.json")
+    print(job/"vs-F.json")
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser()
+    p.add_argument("name")
+    p.add_argument("--arch",choices=list("FHIJ"),default="F")
+    p.add_argument("--probe",action="store_true")
+    p.add_argument("--ranks")
+    p.add_argument("--lr",type=float,default=5e-5)
+    p.add_argument("--steps",type=int,default=3200)
+    p.add_argument("--seed",type=int,default=0)
+    p.add_argument("--only",choices=["zh-my","my-zh"])
+    p.add_argument("--execute",action="store_true")
+    p.add_argument("--continue-job",action="store_true")
+    a=p.parse_args()
+    if not a.name.replace("-","").isalnum() or not a.name.isascii():
+        p.error("use a short ASCII identifier")
+    job=ROOT/"jobs"/a.name
+    if a.continue_job:
+        if len(sys.argv)!=4 or not a.execute:
+            p.error("resume with NAME --continue-job --execute only")
+    else:
+        prepare(job,a)
+    print(job/"plan.json",flush=True)
+    if a.execute:
+        with (job/"run.lock").open("a") as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            run(job)

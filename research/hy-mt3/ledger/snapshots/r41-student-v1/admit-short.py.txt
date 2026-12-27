@@ -1,0 +1,29 @@
+import json,hashlib,collections,unicodedata
+from pathlib import Path
+from plan import ROOT,PRE, C, norm,read,lines,digest,save
+out=ROOT/'inputs/mobile'
+src=C/'r39-r2-data-catalog-v1/admission-final-v2'
+s=read(src/'summary.json')
+assert digest(src/'fit_reviewed.jsonl')==s['files']['fit_reviewed.jsonl']
+old=lines(PRE/'fit_tokens.jsonl')
+ids={x['id'] for x in old};groups={x['group'] for x in old}
+block=set()
+for p in [ROOT/'mobile-dev.jsonl',PRE/'panel.jsonl']:
+ for x in lines(p):
+  for k in ['source','reference']:block.add(norm(x[k]))
+seen=set();rows=[];counts=collections.Counter()
+for x in sorted(lines(src/'fit_reviewed.jsonl'),key=lambda x:x['id']):
+ if x['split']!='fit' or x['review']['verdict']!='ACCEPT' or x['direction'] not in ('zh-my','my-zh'):continue
+ if x['id'] in ids or x['group'] in groups:continue
+ a,b=x['source'],x['target']
+ if not (2<=len(a)<=100 and 2<=len(b)<=160) or '\n' in a+b:continue
+ pair=(norm(a),norm(b))
+ if not all(pair) or set(pair)&block or pair in seen:continue
+ seen.add(pair)
+ rows.append(dict(id=x['id'],direction=x['direction'],source=a,reference=b,split='fit',family=x['group'],training_admitted=True))
+ counts[x['direction']]+=1
+p=out/'fit.jsonl';p.write_text(''.join(json.dumps(x,ensure_ascii=False)+'\n' for x in rows))
+review=out/'review.md'
+review.write_text('# Research-only short sentence admission\n\nSource: R39 admission-final-v2, ACCEPT rows only. Existing Gemini review is inherited. Short general-domain sentences are a mobile-oriented proxy. Exact development overlap and existing fit IDs/groups excluded. Protected test text was not accessed. Protected test fingerprint comparison remains unverified. No release authorization.\n',encoding='utf8')
+save(out/'admission.json',dict(scope='research-only-short-proxy-v1',training_admitted=True,external_review='inherited Gemini ACCEPT',historical_checked='ID and group against R40 prepared fit',dev_disjoint='normalized exact source/reference',test_fingerprints_disjoint=None,release_ready=False,sha256=digest(p),review_sha256=digest(review),source_sha256=digest(src/'fit_reviewed.jsonl'),counts=dict(counts)))
+print(dict(counts))

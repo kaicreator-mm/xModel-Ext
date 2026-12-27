@@ -1,0 +1,61 @@
+from pathlib import Path
+from collections import defaultdict,Counter
+import json,gzip,statistics,re,hashlib,os
+from tokenizers import Tokenizer
+root=Path.home()/".cache/mt-pruning"
+q=root/"r39-r2-v25-queue-20261223"
+out=root/"r40-hymt18-v1"
+model=root/"r39-r1-hf/hy-mt3-1.8b"
+def sha(p):
+ h=hashlib.sha256()
+ with p.open("rb") as f:
+  for b in iter(lambda:f.read(1048576),b""):h.update(b)
+ return h.hexdigest()
+tokens=q/"prepared/fit_tokens.jsonl"
+assert sha(tokens)=="bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa"
+fit={x["id"]:x for x in map(json.loads,tokens.open()) if x["split"]=="fit"}
+tok=Tokenizer.from_file(str(model/"tokenizer.json"))
+stats=defaultdict(lambda:defaultdict(list))
+counts=defaultdict(Counter)
+matched=0
+with gzip.open(q/"subset_25k.jsonl.gz","rt") as f:
+ batch=[]
+ def process(batch):
+  global matched
+  enc=tok.encode_batch([s for x in batch for s in (x["source"],x["target"])],add_special_tokens=False)
+  for i,x in enumerate(batch):
+   a,b=enc[2*i:2*i+2]; t=fit[x["id"]]; d=x["direction"]; matched+=1
+   s=stats[d]
+   for k,v in {"source":len(a.ids),"target":len(b.ids),"prompt":len(t["prompt_ids"]),"response":len(t["response_ids"]),"total":len(t["prompt_ids"])+len(t["response_ids"])}.items():s[k].append(v)
+   for side,e in (("source",a),("target",b)):
+    counts[d][side+"_tokens"]+=len(e.ids)
+    counts[d][side+"_byte_tokens"]+=sum(bool(re.fullmatch(r"<0x[0-9A-Fa-f]{2}>",z)) for z in e.tokens)
+   counts[d]["response_equals_target_plus_one"]+=int(t["response_ids"][:-1]==b.ids)
+   counts[d]["response_over_512"]+=int(len(t["response_ids"])>512)
+   counts[d]["total_over_1024"]+=int(len(t["prompt_ids"])+len(t["response_ids"])>1024)
+ for l in f:
+  x=json.loads(l)
+  if x["id"] in fit:
+   batch.append(x)
+   if len(batch)==256:process(batch);batch=[]
+ if batch:process(batch)
+assert matched==len(fit),(matched,len(fit))
+def summarize(v):
+ v.sort();return {"n":len(v),"mean":round(statistics.mean(v),2),"p50":v[len(v)//2],"p95":v[min(len(v)-1,int(.95*len(v)))],"p99":v[min(len(v)-1,int(.99*len(v)))],"max":v[-1]}
+report={"scope":"fit only; raw text tokenized without special tokens; response includes training serialization","tokenizer_sha256":sha(model/"tokenizer.json"),"lengths":{d:{k:summarize(v) for k,v in s.items()} for d,s in stats.items()},"counts":dict(counts)}
+snap=json.loads((out/"snapshot.json").read_text())
+report["adapter"]={}
+for arm,a in snap["arms"].items():
+ mods=defaultdict(list)
+ for key,n in a.get("delta_frobenius",{}).items():mods[key.split(".")[-1]].append(n)
+ report["adapter"][arm]={"status":a["status"],"module_delta_frobenius":{k:summarize(v) for k,v in mods.items()}}
+p=root/"hij-18b-20261224/H/train/steps.jsonl"
+if p.exists():
+ rows=[]
+ for line in p.open():
+  try:rows.append(json.loads(line))
+  except json.JSONDecodeError:pass
+ report["H_training"]={"steps_logged":len(rows),"last_step":rows[-1]["step"],"last100_loss":round(statistics.mean(x["loss"] for x in rows[-100:]),5),"first100_loss":round(statistics.mean(x["loss"] for x in rows[:100]),5),"last100_supervised_tokens":sum(x["supervised_tokens"] for x in rows[-100:])}
+(out/"model-token-adapter-analysis.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+print("analysis complete",matched,flush=True)
+

@@ -1,0 +1,400 @@
+{
+  "0248ace8a0070f14d9833d3b58acf7fb9554523aed8d0d50ab3c8719293baf25": {
+    "path": "snapshots/hij-18b-20261224/run.sh.txt",
+    "origins": [
+      "hij-18b-20261224/run.sh"
+    ]
+  },
+  "c0a715107e5915f0441d11dafaf763f47205d8116afc83a0f37219b2eb01aa70": {
+    "path": "snapshots/r39-r2-7b-qlora-formal-20261224/controller.sh.txt",
+    "origins": [
+      "r39-r2-7b-qlora-formal-20261224/controller.sh"
+    ]
+  },
+  "6986e20c3db106d1b7d339f1abd81f6eeb47a84f1e78d7d16db9dfeb9b171ba0": {
+    "path": "snapshots/r39-r2-7b-qlora-formal-20261224/evaluate.py.txt",
+    "origins": [
+      "r39-r2-7b-qlora-formal-20261224/evaluate.py"
+    ]
+  },
+  "c7f3754577fb6c57bcaa622f46f243460260480159df3337f6397f8299a79bcd": {
+    "path": "snapshots/r39-r2-7b-qlora-formal-20261224/formal_train.py.txt",
+    "origins": [
+      "r39-r2-7b-qlora-formal-20261224/formal_train.py"
+    ]
+  },
+  "2cddb9e4098403f34a683dd18910573aa56687f7652f1dc194b5f1bb81b7aa00": {
+    "path": "snapshots/r39-r2-7b-qlora-formal-20261224/mt7b_common.py.txt",
+    "origins": [
+      "r39-r2-7b-qlora-formal-20261224/mt7b_common.py"
+    ]
+  },
+  "2f64d4dce7101e8e61bc36e4eee29e1ddc53403c746ebf2e231f904411148555": {
+    "path": "snapshots/r39-r2-7b-qlora-formal-20261224/preflight.py.txt",
+    "origins": [
+      "r39-r2-7b-qlora-formal-20261224/preflight.py"
+    ]
+  },
+  "e9d88ebc8c2f2f07b5396009eb44a80969097abc4dde5de7f7fe89909f1c2d03": {
+    "path": "snapshots/r39-r2-7b-qlora-formal-20261224/prepare.py.txt",
+    "origins": [
+      "r39-r2-7b-qlora-formal-20261224/prepare.py"
+    ]
+  },
+  "3696b3db1d325bac1dd44e75bb00def9ff01d11c99b7e0579fac65b299bc2161": {
+    "path": "snapshots/r39-r2-7b-qlora-formal-20261224/select_checkpoint.py.txt",
+    "origins": [
+      "r39-r2-7b-qlora-formal-20261224/select_checkpoint.py"
+    ]
+  },
+  "144f0a80b6e2711f64b5b2802781495556b4bbbb209a3dd89dce1f297744ddcb": {
+    "path": "snapshots/r40-hymt18-v1/analyze.py.txt",
+    "origins": [
+      "r40-hymt18-v1/analyze.py"
+    ]
+  },
+  "1dd7dac40b318c556aa705b88e2026b22e3f4a97e6cbc7fb70c02cf50df9ae9a": {
+    "path": "snapshots/r40-hymt18-v1/analyze_capacity.py.txt",
+    "origins": [
+      "r40-hymt18-v1/analyze_capacity.py"
+    ]
+  },
+  "db5b0ca0e09f1236aab2668fdf563cd37c5b324a8e0aa9f43533da4cf32a08ce": {
+    "path": "snapshots/r40-hymt18-v1/analyze_extended.py.txt",
+    "origins": [
+      "r40-hymt18-v1/analyze_extended.py"
+    ]
+  },
+  "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f": {
+    "path": "snapshots/r40-hymt18-v1/checkpoint.py.txt",
+    "origins": [
+      "r40-hymt18-v1/checkpoint.py",
+      "r40-hymt18-v2/checkpoint.py",
+      "r402-luna-v1/checkpoint.py",
+      "r41-student-v1/checkpoint.py",
+      "r42-queue-v1/checkpoint.py",
+      "r42-queue-v2/checkpoint.py",
+      "r43-queue-v1/checkpoint.py",
+      "r39_r2_v25_recovery/checkpoint.py"
+    ]
+  },
+  "abfc60645ac0a3007239422dfe55d9cfb51843ce2a2fdab1cbe2b91f128bab6f": {
+    "path": "snapshots/r40-hymt18-v1/probe.py.txt",
+    "origins": [
+      "r40-hymt18-v1/probe.py",
+      "r40-hymt18-v2/probe.py"
+    ]
+  },
+  "5721295db1139ded5bb207d7fb1dc17a101aec8b130c4c72553e79bbcd4dd6fc": {
+    "path": "snapshots/r40-hymt18-v1/r40.py.txt",
+    "origins": [
+      "r40-hymt18-v1/r40.py"
+    ]
+  },
+  "4ed065e3d1c7b6b3fd758e17c9e2bfb46647ae724e80e8555c43daa7a5e69eb4": {
+    "path": "snapshots/r40-hymt18-v1/train.py.txt",
+    "origins": [
+      "r40-hymt18-v1/train.py"
+    ]
+  },
+  "a8c5f274aa0583d38302f950b79a5eb80c331f55684c1caff5c8a5ab95c745ef": {
+    "path": "snapshots/r40-hymt18-v2/batch.sh.txt",
+    "origins": [
+      "r40-hymt18-v2/batch.sh"
+    ]
+  },
+  "1434347fd22ddb76013ef383448411f2139fd0f3a775c04d69b6cf810655d71f": {
+    "path": "snapshots/r40-hymt18-v2/followup.sh.txt",
+    "origins": [
+      "r40-hymt18-v2/followup.sh"
+    ]
+  },
+  "b9626ad7c076090a51a25dab00ad5f2d9fae31b547c3d7c6384854967814a169": {
+    "path": "snapshots/r40-hymt18-v2/r40.py.txt",
+    "origins": [
+      "r40-hymt18-v2/r40.py"
+    ]
+  },
+  "e6382af33b36e162378e8c9afb20b6e191c72f7f1f6f7336de8ea373f95f03e7": {
+    "path": "snapshots/r40-hymt18-v2/train.py.txt",
+    "origins": [
+      "r40-hymt18-v2/train.py"
+    ]
+  },
+  "e21608a0833cea19bee7903a01734083dac5947b7eda0f62a8b15c81a11b3b4f": {
+    "path": "snapshots/r402-luna-v1/compact.py.txt",
+    "origins": [
+      "r402-luna-v1/compact.py"
+    ]
+  },
+  "9446e80aced248c8bb7481adf4eee820bd614b1ffc3d74636395be37ad5e9686": {
+    "path": "snapshots/r402-luna-v1/compare.py.txt",
+    "origins": [
+      "r402-luna-v1/compare.py",
+      "r41-student-v1/compare.py",
+      "r42-queue-v1/compare.py",
+      "r42-queue-v2/compare.py",
+      "r43-queue-v1/compare.py"
+    ]
+  },
+  "e14acd1c90b86695c1003d37ce9a29d11edbcd68c7746e6e3dc01e03d6c5afd6": {
+    "path": "snapshots/r402-luna-v1/decode.py.txt",
+    "origins": [
+      "r402-luna-v1/decode.py",
+      "r41-student-v1/decode.py",
+      "r42-queue-v1/decode.py",
+      "r42-queue-v2/decode.py",
+      "r43-queue-v1/decode.py"
+    ]
+  },
+  "ee11c466f1343ef2e7e918baa6cd425e58bfb385b7b5d7d6a10f7fcb476426c6": {
+    "path": "snapshots/r402-luna-v1/plan.py.txt",
+    "origins": [
+      "r402-luna-v1/plan.py",
+      "r41-student-v1/plan.py"
+    ]
+  },
+  "fb81aaf48f5fd291e7b7189017612f19cdf43c072b126989b5f973baf7b250af": {
+    "path": "snapshots/r402-luna-v1/queue.sh.txt",
+    "origins": [
+      "r402-luna-v1/queue.sh",
+      "r41-student-v1/queue.sh"
+    ]
+  },
+  "ee520c84a728db826544ea143fc4993ca43e2949ef26e8e19a7be9cec27d7b4f": {
+    "path": "snapshots/r402-luna-v1/recipes.json.txt",
+    "origins": [
+      "r402-luna-v1/recipes.json"
+    ]
+  },
+  "fc53601083ab4e9af0bc30d27b909be9dc69c7fe2ef52232c45e8122296b6e4b": {
+    "path": "snapshots/r402-luna-v1/run.py.txt",
+    "origins": [
+      "r402-luna-v1/run.py",
+      "r41-student-v1/run.py"
+    ]
+  },
+  "9fcabc478f7ca7b2151e2afd61d588f750bd7dfc86cba70f8184f0b1b64dc21f": {
+    "path": "snapshots/r402-luna-v1/test_cpu.py.txt",
+    "origins": [
+      "r402-luna-v1/test_cpu.py",
+      "r42-queue-v1/test_cpu.py",
+      "r42-queue-v2/test_cpu.py"
+    ]
+  },
+  "60df124368956df89da9c4d055c50a9a82bb6bdf66a1a4d78e5eef858dcf97a4": {
+    "path": "snapshots/r402-luna-v1/train.py.txt",
+    "origins": [
+      "r402-luna-v1/train.py"
+    ]
+  },
+  "767e143e9b1c975e621d6b0a0a62db7dae15b9d73458feb490c077757389269a": {
+    "path": "snapshots/r41-student-v1/admit-short.py.txt",
+    "origins": [
+      "r41-student-v1/admit-short.py"
+    ]
+  },
+  "fd0680b9e52a58e7bbc2d1f2274d02c463c5ab4f864a865eab9e21a7a3491dfc": {
+    "path": "snapshots/r41-student-v1/j2-after-lr2.py.txt",
+    "origins": [
+      "r41-student-v1/j2-after-lr2.py"
+    ]
+  },
+  "c7f74fb7834eaedd2e8704d52e81aad009b3d209fa4589a4484059f47c556c7c": {
+    "path": "snapshots/r41-student-v1/lr2-tail.py.txt",
+    "origins": [
+      "r41-student-v1/lr2-tail.py"
+    ]
+  },
+  "0d273aeaf3625cafd39248956b767aeeb8ce7f2e039816b05c58d23f9b2da8a7": {
+    "path": "snapshots/r41-student-v1/prepare-scoped.py.txt",
+    "origins": [
+      "r41-student-v1/prepare-scoped.py"
+    ]
+  },
+  "2732573c482449d8c950fe9bec2e9c30183cede7fd6f6911878a286f76c364e7": {
+    "path": "snapshots/r41-student-v1/queue-continuous.py.txt",
+    "origins": [
+      "r41-student-v1/queue-continuous.py"
+    ]
+  },
+  "a7cbd3c15e296e922b25b7c4801fff0246c6b272f34223e6589c12fd47c84230": {
+    "path": "snapshots/r41-student-v1/queue-plan.json.txt",
+    "origins": [
+      "r41-student-v1/queue-plan.json"
+    ]
+  },
+  "9f8d29181252eddc6e4ddd9a1862928d53327e9db5604bb90ce42d919bf68a4b": {
+    "path": "snapshots/r41-student-v1/queue-r41.py.txt",
+    "origins": [
+      "r41-student-v1/queue-r41.py"
+    ]
+  },
+  "85a1c8abee1b274e8c52ac3aa49a454026cf450f91909b8d04525ad3c46f7c11": {
+    "path": "snapshots/r41-student-v1/recipes.json.txt",
+    "origins": [
+      "r41-student-v1/recipes.json"
+    ]
+  },
+  "5af1dfb6b2510d2bab0923f68de99c22444cb5179bda6bc45954d92fd5556928": {
+    "path": "snapshots/r41-student-v1/train.py.txt",
+    "origins": [
+      "r41-student-v1/train.py"
+    ]
+  },
+  "c4b18834d69e43734de12359b1a503d69d4cd79d542909857767aa9270cca80a": {
+    "path": "snapshots/r42-queue-v1/dispatch.py.txt",
+    "origins": [
+      "r42-queue-v1/dispatch.py"
+    ]
+  },
+  "6a909507ed44e87bfe86d934475c3ef1e282b4be5340a4e849b0d5e45a41bafe": {
+    "path": "snapshots/r42-queue-v1/plan.py.txt",
+    "origins": [
+      "r42-queue-v1/plan.py",
+      "r42-queue-v2/plan.py",
+      "r43-queue-v1/plan.py"
+    ]
+  },
+  "4349a8447e2777cd4bdd9fab511a8a20c5de8c5300f916bdf029fe38bc8ceb90": {
+    "path": "snapshots/r42-queue-v1/queue.json.txt",
+    "origins": [
+      "r42-queue-v1/queue.json"
+    ]
+  },
+  "908e2d3623bb690e4ed7c29717ab3bf6963288e0174a34d8703de661d74f1766": {
+    "path": "snapshots/r42-queue-v1/recipes.json.txt",
+    "origins": [
+      "r42-queue-v1/recipes.json",
+      "r42-queue-v2/recipes.json"
+    ]
+  },
+  "d9b1f36b031f8c7ae01155301f29b510d3fef8b9a1644ecc0eb4d081c3fd330b": {
+    "path": "snapshots/r42-queue-v1/run.py.txt",
+    "origins": [
+      "r42-queue-v1/run.py"
+    ]
+  },
+  "2ee14cb5135708e6ac0a484da34170b64772ccf3fbf4370ddf8f8ac68903c9a3": {
+    "path": "snapshots/r42-queue-v1/start.sh.txt",
+    "origins": [
+      "r42-queue-v1/start.sh"
+    ]
+  },
+  "775b0289f4ced43a0ebf3d0ad337ded8ecd9a205f1bc45a8c6d6cb68b75983f4": {
+    "path": "snapshots/r42-queue-v1/train.py.txt",
+    "origins": [
+      "r42-queue-v1/train.py",
+      "r42-queue-v2/train.py",
+      "r43-queue-v1/train.py"
+    ]
+  },
+  "604c75c94fa470f1ccaeb9b7ad83ab3bd1e9b92b4627a53c58e877b001364913": {
+    "path": "snapshots/r42-queue-v1/worker.py.txt",
+    "origins": [
+      "r42-queue-v1/worker.py"
+    ]
+  },
+  "fe0754b8abf28907b7adff9df8d7b616ad949efcd8d1bebd0524fc31a4cce889": {
+    "path": "snapshots/r42-queue-v2/dispatch.py.txt",
+    "origins": [
+      "r42-queue-v2/dispatch.py"
+    ]
+  },
+  "705f5a491a813a594a5e85bd9b4562d239f4eb3d747b83f3dc911ed871f3840b": {
+    "path": "snapshots/r42-queue-v2/queue.json.txt",
+    "origins": [
+      "r42-queue-v2/queue.json"
+    ]
+  },
+  "4bac8c9a0119246fd650f1f3afe423ff8384c1e46ef0c265d41f4b9d73a8d06b": {
+    "path": "snapshots/r42-queue-v2/run.py.txt",
+    "origins": [
+      "r42-queue-v2/run.py"
+    ]
+  },
+  "94fdcd964ab26106ad8458be12177b715409bf03146e44e21ad6f3608745cbbd": {
+    "path": "snapshots/r42-queue-v2/start.sh.txt",
+    "origins": [
+      "r42-queue-v2/start.sh"
+    ]
+  },
+  "107bf9caf5c71941ad0e218a89eeb17b1af1062f81b1b58da21d1cc3ecc48bde": {
+    "path": "snapshots/r42-queue-v2/worker.py.txt",
+    "origins": [
+      "r42-queue-v2/worker.py"
+    ]
+  },
+  "af7492586ab4bd97429e19788efe9624e2baa379e5e440d11fc702007a11aeb5": {
+    "path": "snapshots/r43-queue-v1/dispatch.py.txt",
+    "origins": [
+      "r43-queue-v1/dispatch.py"
+    ]
+  },
+  "5c536e2b7d8cafaf4f70ee3d92abbf002e940e67941bcb578a4c7669ec1ba484": {
+    "path": "snapshots/r43-queue-v1/queue.json.txt",
+    "origins": [
+      "r43-queue-v1/queue.json"
+    ]
+  },
+  "6e4a8286c42c5807aff00acd1a3d0e9ffa0e5e1123276f20f83ee7a8b0ef23a8": {
+    "path": "snapshots/r43-queue-v1/recipes.json.txt",
+    "origins": [
+      "r43-queue-v1/recipes.json"
+    ]
+  },
+  "f7d084b7405c9f83a27bf90f6eda3136592cb8ed503ab119fed30544a3a7bafd": {
+    "path": "snapshots/r43-queue-v1/run.py.txt",
+    "origins": [
+      "r43-queue-v1/run.py"
+    ]
+  },
+  "9cd7cbc37e5283e261669d0a416310085d21eac46a928b7a49830d71ecb2f827": {
+    "path": "snapshots/r43-queue-v1/start.sh.txt",
+    "origins": [
+      "r43-queue-v1/start.sh"
+    ]
+  },
+  "e7a67acf08fc31b570dc4c9e8fd42d0b97708f616ad99f1c6ab0c05f6cba4d8d": {
+    "path": "snapshots/r43-queue-v1/worker.py.txt",
+    "origins": [
+      "r43-queue-v1/worker.py"
+    ]
+  },
+  "00b1b19b953cb55f2bc26a06e5e3118e5c8de476c3f478c43e80a41ac254126a": {
+    "path": "snapshots/r39_r2_v25_queue/train.py.txt",
+    "origins": [
+      "r39_r2_v25_queue/train.py"
+    ]
+  },
+  "4ec52418bfed0da378310926f082960a868d68804ae42145a42aee25fd5ed387": {
+    "path": "snapshots/r39_r2_v25_queue/evaluate.py.txt",
+    "origins": [
+      "r39_r2_v25_queue/evaluate.py"
+    ]
+  },
+  "966d7dcdb79f4802a0536c30be7815ccd25229e2063e066346e4daaf3e46f01e": {
+    "path": "snapshots/r39_r2_v25_recovery/train.py.txt",
+    "origins": [
+      "r39_r2_v25_recovery/train.py"
+    ]
+  },
+  "fac5a8b57a08402ee26084238d564c80086e73763939d6305000572aced9d707": {
+    "path": "snapshots/r39_r2_v25_recovery/evaluate.py.txt",
+    "origins": [
+      "r39_r2_v25_recovery/evaluate.py"
+    ]
+  },
+  "2479ce9d7316d9515a104a524c3f1248e47f5b13ffd2242ec901db0e12bb37d4": {
+    "path": "snapshots/r39-r2-v25-queue-20261223/recovery/analysis-efg-script.py.txt",
+    "origins": [
+      "r39-r2-v25-queue-20261223/recovery/analysis-efg-script.py"
+    ]
+  },
+  "9080bce58663e5c3e3ee29c71c8234060986ccbe040e26809ba572bc2022591b": {
+    "path": "snapshots/comet-eval-v1/evaluate.py.txt",
+    "origins": [
+      "comet-eval-v1/evaluate.py"
+    ]
+  }
+}

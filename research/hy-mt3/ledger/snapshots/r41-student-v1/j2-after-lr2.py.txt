@@ -1,0 +1,22 @@
+import time,os,json,sys,subprocess
+from pathlib import Path
+root=Path(__file__).resolve().parent
+lr=root.parent/'r402-luna-v1/jobs/lr2/output/receipt.json'
+deadline=json.loads((root/'queue-plan.json').read_text())['deadline_epoch']
+while time.time()<deadline-180:
+ if lr.exists():
+  receipt=json.loads(lr.read_text())
+  if receipt.get('steps')==3200:
+   # The training receipt is written before the shared lease is released.
+   lease=Path.home()/'.cache/v100-shared-lease/lease.json'
+   if not lease.exists() and subprocess.run(['systemctl','--user','is-active','--quiet','mtstudio-supervisor']).returncode!=0:
+    break
+ time.sleep(20)
+else:
+ print('Deadline reached before LR2 completed',flush=True);sys.exit(1)
+env=dict(os.environ,WORK_DEADLINE=str(deadline))
+for task in ['j2','pilot:j2:j']:
+ print('START',task,time.strftime('%FT%T%z'),flush=True)
+ p=subprocess.run([sys.executable,'-u',str(root/'studio-worker.py'),'r402',task],env=env)
+ print('EXIT',task,p.returncode,flush=True)
+ if p.returncode:sys.exit(p.returncode)

@@ -1,0 +1,54 @@
+import json,sys,time,os,fcntl,subprocess
+from pathlib import Path
+root=Path(__file__).resolve().parent
+os.chdir(root)
+read=lambda p:Path(p).read_text()
+plan=json.loads(read('queue.json'))
+def order(scores):
+ mobile=scores['mobile','m64']
+ if any(v['comet95'][1]<0 for v in mobile.values()) or not any(v['candidate'][m]>v['control'][m] for v in mobile.values() for m in ['chrfpp','comet']):return []
+ jobs=plan['training'][:]
+ if all(v['candidate']['comet']<v['control']['comet'] for v in scores['mobile','lr2'].values()):jobs.append(jobs.pop(0))
+ return jobs
+def event(task,status):
+ row=dict(time=time.strftime('%FT%T%z'),task=task,status=status)
+ print(row,flush=True)
+ with open('events.jsonl','a') as f:print(json.dumps(row),file=f)
+def execute(task,end):
+ for i in range(2):
+  if False:
+   event(task,'DEFERRED');return False
+  event(task,'START')
+  rc=subprocess.call([sys.executable,'-u','worker.py',task],env=dict(os.environ,R42_END=str(end)))
+  if rc==0:
+   event(task,'PASS');return True
+  event(task,'EXIT_'+str(rc))
+  if i==0:time.sleep(15)
+ return False
+def main():
+ lock=open('dispatch.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ subprocess.run(['sha256sum','--quiet','-c','SHA256SUMS'],check=True)
+ end=int(os.environ['R42_END'])
+ 
+ scores={}
+ for task in plan['evaluation']:
+  if not execute(task,end):continue
+  panel,n,_=task.split(':')
+  folder=root.parent/'r402-luna-v1'/'eval'/panel/n
+  d=json.loads(read(folder/'vs-j.json'))['metrics']
+  if {k:v['rows'] for k,v in d.items()}==({'zh-my':500,'my-zh':500} if panel=='mobile' else {'zh-my':72,'my-zh':75}):scores[panel,n]=d
+ if len(scores)!=6:event('evaluation','INCOMPLETE');return 1
+ jobs=order(scores)
+ if not jobs:event('training','HOLD_M64');return 0
+ event('order',jobs);ok=True
+ for task in jobs:
+  if task in plan['prerequisite']:
+   probe=plan['prerequisite'][task]
+   if not execute(probe,end):ok=False;continue
+   r=json.loads(read('jobs/'+probe+'/training.json'))['receipt']
+   event(probe,[r['peak_mib'],r['seconds']/r['steps']])
+   if r['peak_mib']>=15360:event(task,'HOLD_MEMORY');ok=False;continue
+  if not execute(task,end):ok=False
+ event('queue','COMPLETE' if ok else 'PARTIAL')
+ return int(not ok)
+if __name__=='__main__':sys.exit(main())

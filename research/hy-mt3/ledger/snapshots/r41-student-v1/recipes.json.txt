@@ -1,0 +1,40 @@
+{
+  "c0smoke": {
+    "steps": 4,
+    "lr": 1e-05,
+    "snapshots": [
+      2
+    ]
+  },
+  "c0": {
+    "steps": 800,
+    "lr": 1e-05,
+    "snapshots": [
+      400
+    ]
+  },
+  "c25": {
+    "steps": 800,
+    "lr": 1e-05,
+    "snapshots": [
+      400
+    ],
+    "mix": [
+      25,
+      25
+    ],
+    "pool": "mobile"
+  },
+  "c50": {
+    "steps": 800,
+    "lr": 1e-05,
+    "snapshots": [
+      400
+    ],
+    "mix": [
+      50,
+      50
+    ],
+    "pool": "mobile"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "r39-r2-7b-qlora-formal-20261224/dev-summary.json": {
+    "sha256": "3afb32caee7403805d50382ff83d4ff15a6573588f919d2856f172cfe21051ac",
+    "data": {
+      "directions": {
+        "my-zh": {
+          "rows": 75,
+          "base": {
+            "chrfpp_corpus": 33.357384290294945,
+            "digit_flags": 7,
+            "budget_hits": 0,
+            "empty": 0
+          },
+          "tuned": {
+            "chrfpp_corpus": 42.72107113946097,
+            "digit_flags": 7,
+            "budget_hits": 0,
+            "empty": 0
+          },
+          "delta_chrfpp": 9.363686849166022
+        },
+        "zh-my": {
+          "rows": 72,
+          "base": {
+            "chrfpp_corpus": 42.35951352115294,
+            "digit_flags": 9,
+            "budget_hits": 1,
+            "empty": 0
+          },
+          "tuned": {
+            "chrfpp_corpus": 48.63300532145093,
+            "digit_flags": 8,
+            "budget_hits": 1,
+            "empty": 0
+          },
+          "delta_chrfpp": 6.27349180029799
+        }
+      },
+      "rows": 147,
+      "precision": "fp16 base plus LoRA",
+      "status": "COMPLETE",
+      "limitation": "development set used for checkpoint selection; exploratory comparison",
+      "records_sha256": "dc7480591d9cfcd3d920e1182c628ba975fb1383be9c74699d591eba6a43b0a3",
+      "baseline_records_sha256": "235c995bab31f4309f4989fc7ce5d519bbc39976c48f8c65d248d29f2a730bbe"
+    }
+  }
+}

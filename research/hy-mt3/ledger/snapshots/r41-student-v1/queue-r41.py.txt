@@ -1,0 +1,33 @@
+import os,sys,time,subprocess,uuid,json
+from pathlib import Path
+import run
+from plan import *
+deadline=int(os.environ['R41_DEADLINE'])
+def lease(name,args):
+ while True:
+  mins=min(170,(deadline-int(time.time())-120)//60)
+  if mins<2:raise TimeoutError('window exhausted')
+  cmd=[str(L),'run','--holder','mt41','--project','mt-pruning-platform','--batch',name,'--kind','gpu','--max-minutes',str(mins),'--unit','hyjob-'+uuid.uuid4().hex[:12],'--','/usr/bin/env','HF_HUB_OFFLINE=1','TRANSFORMERS_OFFLINE=1','HF_HOME='+str(COM/'hf'),'OMP_NUM_THREADS=2','TOKENIZERS_PARALLELISM=false',*map(str,args)]
+  p=subprocess.run(cmd)
+  if p.returncode==75:time.sleep(60);continue
+  p.check_returncode();return
+run.lease=lease
+def task(*args):
+ print('TASK',args,time.strftime('%Y-%m-%dT%H:%M:%S%z'),flush=True)
+ sys.argv=['run.py','--execute',*args]
+ run.main()
+ print('DONE',args,flush=True)
+try:
+ task('mobile:c0:j')
+ task('legacy:c0:j')
+ task('pilot:c0@400:j')
+ if (ROOT/'inputs/mobile/admission.json').exists():
+  admitted(ROOT/'inputs/mobile')
+  task('c25','pilot:c25:j','mobile:c25:j','legacy:c25:j')
+  print('C50 requires review of C25 and data capacity',flush=True)
+ else:
+  print('C25/C50 BLOCKED: no admitted mobile data; D/E conditional on candidate review',flush=True)
+ print('AVAILABLE_TASKS_COMPLETE',flush=True)
+except Exception as e:
+ print('STOPPED',repr(e),flush=True);raise
+

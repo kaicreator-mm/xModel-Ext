@@ -1,0 +1,6 @@
+{
+ "window_hours":null,
+ "completed_or_inflight":["mobile:m64:j","legacy:m64:j"],
+ "tasks":["m64clip2","pilot:m64clip2:j","screen:lr2:j","m64lr2","pilot:m64lr2:j","m96probe","m96","pilot:m96:j","screen:j2:j"],
+ "policy":"M64 mobile gate inherited. If both LR2 COMET deltas are negative, move combination and its pilot after M96. No automatic full evaluation or promotion. Fixed fit only."
+}

@@ -1,0 +1,32 @@
+from pathlib import Path
+import json,struct,statistics
+from safetensors import safe_open
+import torch
+torch.set_num_threads(2)
+root=Path.home()/".cache/mt-pruning"
+model=root/"r39-r1-hf/hy-mt3-1.8b/model.safetensors"
+out=root/"r40-hymt18-v1"
+with model.open("rb") as f:
+ n=struct.unpack("<Q",f.read(8))[0];header=json.loads(f.read(n))
+modules=("q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj")
+keys=[k for k in header if k.endswith(".weight") and any(k.endswith("."+m+".weight") for m in modules)]
+def module(k):return k.split(".")[-2]
+sizes={m:sum(sum(header[k]["shape"]) for k in keys if module(k)==m) for m in modules}
+arms={}
+for a,r,ms in [("F",16,modules[:4]),("H",32,modules[:4]),("I",16,modules),("J",32,modules)]:
+ arms[a]={"rank":r,"lora_parameters":sum(sizes[m]*r for m in ms),"modules":list(ms)}
+snap=json.loads((out/"snapshot.json").read_text())["arms"]["F"]["delta_frobenius"]
+ratios={}
+with safe_open(model,framework="pt",device="cpu") as f:
+ for k in keys:
+  if module(k) not in modules[:4]:continue
+  ak="base_model.model."+k.removesuffix(".weight")
+  if ak not in snap:continue
+  w=f.get_tensor(k).float()
+  norm=float(torch.linalg.vector_norm(w))
+  ratios[ak]={"base_norm":norm,"delta_over_base":snap[ak]/norm}
+def stats(v):return {"n":len(v),"mean":statistics.mean(v),"min":min(v),"max":max(v)}
+summary={m:stats([v["delta_over_base"] for k,v in ratios.items() if k.endswith("."+m)]) for m in modules[:4]}
+(out/"model-adapter-capacity.json").write_text(json.dumps({"arms":arms,"F_relative_delta":summary,"layers":ratios},indent=2)+"\n")
+print(json.dumps({"arms":arms,"F_relative_delta":summary}))
+

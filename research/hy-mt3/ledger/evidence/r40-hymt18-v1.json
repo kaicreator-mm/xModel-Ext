@@ -1,0 +1,77 @@
+{
+  "r40-hymt18-v1/jobs/probe-f/plan.json": {
+    "sha256": "286a507093cea7a19ecc390b8c14d4a57693799cf62b77c706878d4093492c9e",
+    "data": {
+      "steps": 24,
+      "seed": 0,
+      "recipe": {
+        "rank": 16,
+        "alpha": 32,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "my-zh": 0.25,
+          "zh-my": 0.75
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        "only": null
+      },
+      "per_direction": 8,
+      "trainer_sha256": "4ed065e3d1c7b6b3fd758e17c9e2bfb46647ae724e80e8555c43daa7a5e69eb4",
+      "planner_sha256": "5721295db1139ded5bb207d7fb1dc17a101aec8b130c4c72553e79bbcd4dd6fc",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  }
+}

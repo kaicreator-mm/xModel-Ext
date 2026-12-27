@@ -1,0 +1,28 @@
+from pathlib import Path
+import os,sys,time,subprocess,json,fcntl
+root=Path(__file__).resolve().parent
+os.chdir(root)
+def event(task,status):
+ row=dict(time=time.strftime('%FT%T%z'),task=task,status=status)
+ print(row,flush=True)
+ with open('events.jsonl','a') as f:print(json.dumps(row),file=f)
+def execute(task):
+ for attempt in range(2):
+  event(task,'START')
+  rc=subprocess.call([sys.executable,'-u','worker.py',task])
+  if rc==0:event(task,'PASS');return True
+  event(task,'EXIT_'+str(rc))
+  if attempt==0:time.sleep(15)
+ return False
+def read(path):return json.loads(Path(path).read_text())
+def main():
+ lock=open('dispatch.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+ subprocess.run(['sha256sum','--quiet','-c','SHA256SUMS'],check=True)
+ failed=set()
+ for task in read('queue.json')['tasks']:
+  if failed.intersection(task.split(':')[1:]):
+   event(task,'BLOCKED_TRAIN');continue
+  if not execute(task):failed.add(task)
+ event('queue','PARTIAL' if failed else 'COMPLETE')
+ return int(bool(failed))
+if __name__=='__main__':sys.exit(main())

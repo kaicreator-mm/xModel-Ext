@@ -1,0 +1,378 @@
+{
+  "r42-queue-v1/jobs/m64clip2/plan.json": {
+    "sha256": "7ad6282caecb2f45d55f09d3596459c89754dd90489866ae36ab3d669f617e2d",
+    "data": {
+      "settings": {
+        "mlp": 64,
+        "clip": 2
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 2,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 64,
+          "up_proj": 64,
+          "down_proj": 64
+        }
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "775b0289f4ced43a0ebf3d0ad337ded8ecd9a205f1bc45a8c6d6cb68b75983f4",
+      "planner_sha256": "6a909507ed44e87bfe86d934475c3ef1e282b4be5340a4e849b0d5e45a41bafe",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r42-queue-v1/jobs/m96probe/plan.json": {
+    "sha256": "f1201d7d9512d8c86fbfc33de8a04f26bc4804fcb79ada1305490e923b6b4a0c",
+    "data": {
+      "settings": {
+        "mlp": 96,
+        "steps": 8
+      },
+      "steps": 8,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 96,
+          "up_proj": 96,
+          "down_proj": 96
+        }
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "775b0289f4ced43a0ebf3d0ad337ded8ecd9a205f1bc45a8c6d6cb68b75983f4",
+      "planner_sha256": "6a909507ed44e87bfe86d934475c3ef1e282b4be5340a4e849b0d5e45a41bafe",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r42-queue-v1/jobs/m96/plan.json": {
+    "sha256": "c98e2f42eb5ee76f448d87e8bd0a5074f8f7f8c7c159d9d3f995b33457c5c91c",
+    "data": {
+      "settings": {
+        "mlp": 96
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 96,
+          "up_proj": 96,
+          "down_proj": 96
+        }
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "775b0289f4ced43a0ebf3d0ad337ded8ecd9a205f1bc45a8c6d6cb68b75983f4",
+      "planner_sha256": "6a909507ed44e87bfe86d934475c3ef1e282b4be5340a4e849b0d5e45a41bafe",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r42-queue-v1/jobs/m64lr2/plan.json": {
+    "sha256": "58a460cb07fbd09c8a5b8c2734e248463812c8744f1ab90b26eb4de0fb0628ef",
+    "data": {
+      "settings": {
+        "mlp": 64,
+        "lr": 0.00002
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00002,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 64,
+          "up_proj": 64,
+          "down_proj": 64
+        }
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "775b0289f4ced43a0ebf3d0ad337ded8ecd9a205f1bc45a8c6d6cb68b75983f4",
+      "planner_sha256": "6a909507ed44e87bfe86d934475c3ef1e282b4be5340a4e849b0d5e45a41bafe",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r42-queue-v1/events.jsonl": {
+    "sha256": "d6fa3a44fb06ca4bade0f7c6cae44c81be7dbefcbe717485bd3f1207c7e543e9",
+    "data": [
+      {
+        "time": "2026-12-27T00:57:07+0800",
+        "task": "mobile:m64:j",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T00:59:01+0800",
+        "task": "mobile:m64:j",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T01:55:25+0800",
+        "task": "mobile:m64:j",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T01:55:25+0800",
+        "task": "legacy:m64:j",
+        "status": "START"
+      }
+    ]
+  }
+}

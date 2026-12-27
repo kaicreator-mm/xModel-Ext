@@ -1,0 +1,847 @@
+{
+  "r42-queue-v2/jobs/m64lr2/output/receipt.json": {
+    "sha256": "85cb0da5fe7b785ac7d9b3d81b5e34df0fda65f79ca26cba29b0e2141c5e37ce",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9084.2,
+      "peak_mib": 7046.15869140625,
+      "trainable": 63963136,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "6bd4bf8a15a3d0e7d8f4fb019beed36790b66c6238ac0ec6ea21152f8affee9d",
+      "plan_sha256": "58a460cb07fbd09c8a5b8c2734e248463812c8744f1ab90b26eb4de0fb0628ef",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "7e961a1d557290abbc3e398283f4ddd72a2c413e9e222fd1612d68ec246886cf",
+      "steps_sha256": "3a2cf246747bcfaba75e6a7d764456a72f6154206d8229a2a355dd06f67dc42f"
+    }
+  },
+  "r42-queue-v2/jobs/m64lr2/training.json": {
+    "sha256": "c815c1f94dedb370e0d7990e1ef423571d1d992d2f627f14f565687b42e618a4",
+    "data": {
+      "clip_rate": 1,
+      "last_loss": 0.4045722323330119,
+      "tokens": 6056379
+    }
+  },
+  "r42-queue-v2/jobs/m96/output/receipt.json": {
+    "sha256": "f6276feaf5782b7b5fffc8aa57a3248036f574a3ee3a77725b6224d5ba17cb2a",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9247.4,
+      "peak_mib": 7393.78369140625,
+      "trainable": 89128960,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "702bc1e1cf3adfe88e58f5de0d4bcdb62c010b7f29f98222b255327fe6281b6d",
+      "plan_sha256": "c98e2f42eb5ee76f448d87e8bd0a5074f8f7f8c7c159d9d3f995b33457c5c91c",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "41251c199b3410461249f26dfa6e5c47bd60ea9c74ffd822484f734f694ad062",
+      "steps_sha256": "75bc82a3062138ac43ed40e10f6caad6f201f5fc6871fb2579dcdc6f4b3f8a7c"
+    }
+  },
+  "r42-queue-v2/jobs/m96/training.json": {
+    "sha256": "136fc7aff36db36502a3614d98e232165778f79e353b2cef80fdc99893099965",
+    "data": {
+      "clip_rate": 1,
+      "last_loss": 0.28098514876561237,
+      "tokens": 6056379
+    }
+  },
+  "r42-queue-v2/jobs/m96probe/output/receipt.json": {
+    "sha256": "c5615f128f06de976e9ff42943c6be42c2727995de74620790f65052b13546a0",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 8,
+      "seconds": 23.9,
+      "peak_mib": 6677.8017578125,
+      "trainable": 89128960,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "cd7d1fe1feeb4aebfd61edc28a7bb0f215d369550160c9584fdc964fc90303d4",
+      "plan_sha256": "f1201d7d9512d8c86fbfc33de8a04f26bc4804fcb79ada1305490e923b6b4a0c",
+      "schedule_sha256": "87d90b7dd7c62e231533a69e2fe6098f44a28a8ed49c794111e0f66660f2f0a1",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "664edae85431a7516548003d6127bf449f12e501570d4b00dad68c6e0deec6b6",
+      "steps_sha256": "5099868454ad81a0fa6e313e158a6f06449476d58c620bae19d5abf318bfa8f4"
+    }
+  },
+  "r42-queue-v2/jobs/m96probe/training.json": {
+    "sha256": "1330a4b41a028c52c0c2574ba1b63640ef666869437dbbef8d9e14f858179c1c",
+    "data": {
+      "clip_rate": 1,
+      "last_loss": 0.7358540431596339,
+      "tokens": 14596
+    }
+  },
+  "r42-queue-v2/jobs/m64clip2/output/receipt.json": {
+    "sha256": "0abe0c26e365de0f03a3ad9cea524e81a247859a9b8d141ebfb87431eb4bbb0b",
+    "data": {
+      "status": "COMPLETE_UNEVALUATED",
+      "arm": "reviewed_augmented",
+      "steps": 3200,
+      "seconds": 9266.3,
+      "peak_mib": 7046.97021484375,
+      "trainable": 63963136,
+      "model_sha256": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+      "adapter_sha256": "14a5a595c63fc877b180502729d563d16dfdb5aff620c663ccc33ad1bf050544",
+      "plan_sha256": "7ad6282caecb2f45d55f09d3596459c89754dd90489866ae36ab3d669f617e2d",
+      "schedule_sha256": "863694b24933c05eee3e6a1288e9aab7360e22ac5af0263ef1877d0c93a942d6",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "config_sha256": "afc08c8139af8d941f93d0d4af2a029775b636c26fbe04dc16844cd7fa7fdddc",
+      "steps_sha256": "2447a4b2dd8d09d0249a40190950411e7fb1f1644f42cfe69289894d7bd9bed6"
+    }
+  },
+  "r42-queue-v2/jobs/m64clip2/training.json": {
+    "sha256": "02cd5238bff5657a4670b447ae514bf7b9aeabf1b117f0ee4024bb812cdd739c",
+    "data": {
+      "clip_rate": 0.045,
+      "last_loss": 0.32169692454393956,
+      "tokens": 6056379
+    }
+  },
+  "r42-queue-v2/eval/pilot/m64clip2/vs-j.json": {
+    "sha256": "a7c2d8e1d18c21f0fc2664ae8d0b8b85be9ff26d4633c86588662bae8844ecf6",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 22.61675416284894,
+            "comet": 0.8567541885375977,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.3322801926873558,
+            6.121204637872062
+          ],
+          "comet95": [
+            -0.011867978274822189,
+            0.009485354483127612
+          ],
+          "wins": 14
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 50.59012882289841,
+            "comet": 0.884996280670166,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.4908805501244118,
+            2.616803979268248
+          ],
+          "comet95": [
+            -0.006654006361961353,
+            0.020351632356643695
+          ],
+          "wins": 12
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "3258383fc8ecab6c2e00ac13fc731caed5951063dcc7eee55c7ac7d4f17cd263",
+      "control": "600364ef5fea93839b0ee7c674ac21d48ace6144934aa7751e99a3c67940308c"
+    }
+  },
+  "r42-queue-v2/eval/pilot/m96/vs-j.json": {
+    "sha256": "94f34aac50e7d6f58866625e7860aa2f94a9516aa53406c90da363b4da128fb6",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 22.63499432418881,
+            "comet": 0.850555739402771,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.2002152977436453,
+            6.096755413265005
+          ],
+          "comet95": [
+            -0.023066412925720214,
+            0.0073787149786949
+          ],
+          "wins": 13
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 51.61376849266149,
+            "comet": 0.8835738754272461,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.3657255191127675,
+            3.504287889589012
+          ],
+          "comet95": [
+            -0.025874544680118617,
+            0.02608084821701051
+          ],
+          "wins": 13
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "fc356dbc81d3d09bfe2e9bf2c72e0f1316f7bb265b51a81f847d531f3d194faa",
+      "control": "600364ef5fea93839b0ee7c674ac21d48ace6144934aa7751e99a3c67940308c"
+    }
+  },
+  "r42-queue-v2/eval/pilot/m64lr2/vs-j.json": {
+    "sha256": "4e6cdfc883cd39ada65a84881efb3f0566c76be76792340cae728c8a1b0863f8",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 22.69888990063821,
+            "comet": 0.8567996025085449,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 20.968181916763733,
+            "comet": 0.8569375538825988,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -0.48496849588626983,
+            4.642460737077138
+          ],
+          "comet95": [
+            -0.006055648565292426,
+            0.004998186111450165
+          ],
+          "wins": 11
+        },
+        "zh-my": {
+          "rows": 25,
+          "families": 25,
+          "candidate": {
+            "chrfpp": 48.73519777225439,
+            "comet": 0.8751513552665711,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 49.936654933444004,
+            "comet": 0.8790184259414673,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -3.265878379778414,
+            1.0335102148724782
+          ],
+          "comet95": [
+            -0.021044714391231522,
+            0.012046244144439685
+          ],
+          "wins": 7
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "52b1bba6c8101eb38860a6ed5a910b3ad53f2c09edb23f97186506570418b1ef",
+      "control": "600364ef5fea93839b0ee7c674ac21d48ace6144934aa7751e99a3c67940308c"
+    }
+  },
+  "r42-queue-v2/eval/screen/lr2/vs-j.json": {
+    "sha256": "e6fccd101125762a0871fed2f5b6d808cc427d299c43cff4c7e4a66e17bc0b56",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 100,
+          "families": 100,
+          "candidate": {
+            "chrfpp": 21.664708448014984,
+            "comet": 0.860243421792984,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 21.567141103665584,
+            "comet": 0.8592417335510254,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.2340817135857343,
+            1.7857946376922313
+          ],
+          "comet95": [
+            -0.0066971516609192535,
+            0.011867088779807064
+          ],
+          "wins": 38
+        },
+        "zh-my": {
+          "rows": 100,
+          "families": 100,
+          "candidate": {
+            "chrfpp": 45.72059053016949,
+            "comet": 0.8801995021104813,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 48.42696484675666,
+            "comet": 0.8866495788097382,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -4.087235214057794,
+            -1.3283246936495055
+          ],
+          "comet95": [
+            -0.014181610122323041,
+            0.001282269716262809
+          ],
+          "wins": 42
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "7c96d56477982692b8c5fa1c8f9c44ea27e07ff0cec8c6ec62d13d892d5a4a79",
+      "control": "74ce3677edcfef993924c4942c17b1918ec9b0826214e4a4c9b638d51fbe39f4"
+    }
+  },
+  "r42-queue-v2/eval/screen/j2/vs-j.json": {
+    "sha256": "75f686501d091176d4a202dc27968cc6c84e81b8b1e33cd17a5189cf61498497",
+    "data": {
+      "metrics": {
+        "my-zh": {
+          "rows": 100,
+          "families": 100,
+          "candidate": {
+            "chrfpp": 21.608589269538008,
+            "comet": 0.8619255816936493,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 21.567141103665584,
+            "comet": 0.8592417335510254,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.2692807678917828,
+            1.4476866304430653
+          ],
+          "comet95": [
+            -0.006474415481090579,
+            0.015411603629589076
+          ],
+          "wins": 37
+        },
+        "zh-my": {
+          "rows": 100,
+          "families": 100,
+          "candidate": {
+            "chrfpp": 47.94392127761701,
+            "comet": 0.8811809265613556,
+            "caps": 0
+          },
+          "control": {
+            "chrfpp": 48.42696484675666,
+            "comet": 0.8866495788097382,
+            "caps": 0
+          },
+          "chrfpp95": [
+            -1.6714437377180644,
+            0.6691761608760456
+          ],
+          "comet95": [
+            -0.013827020704746307,
+            0.002013386547565463
+          ],
+          "wins": 38
+        }
+      },
+      "scope": "exploratory Dev only",
+      "candidate": "e44a41af291f629b864a33fae96994075c5c8417736afbfbc7f991e7c9703e26",
+      "control": "74ce3677edcfef993924c4942c17b1918ec9b0826214e4a4c9b638d51fbe39f4"
+    }
+  },
+  "r42-queue-v2/jobs/m64clip2/plan.json": {
+    "sha256": "7ad6282caecb2f45d55f09d3596459c89754dd90489866ae36ab3d669f617e2d",
+    "data": {
+      "settings": {
+        "mlp": 64,
+        "clip": 2
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 2,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 64,
+          "up_proj": 64,
+          "down_proj": 64
+        }
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "775b0289f4ced43a0ebf3d0ad337ded8ecd9a205f1bc45a8c6d6cb68b75983f4",
+      "planner_sha256": "6a909507ed44e87bfe86d934475c3ef1e282b4be5340a4e849b0d5e45a41bafe",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r42-queue-v2/jobs/m96probe/plan.json": {
+    "sha256": "f1201d7d9512d8c86fbfc33de8a04f26bc4804fcb79ada1305490e923b6b4a0c",
+    "data": {
+      "settings": {
+        "mlp": 96,
+        "steps": 8
+      },
+      "steps": 8,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 96,
+          "up_proj": 96,
+          "down_proj": 96
+        }
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "775b0289f4ced43a0ebf3d0ad337ded8ecd9a205f1bc45a8c6d6cb68b75983f4",
+      "planner_sha256": "6a909507ed44e87bfe86d934475c3ef1e282b4be5340a4e849b0d5e45a41bafe",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r42-queue-v2/jobs/m96/plan.json": {
+    "sha256": "c98e2f42eb5ee76f448d87e8bd0a5074f8f7f8c7c159d9d3f995b33457c5c91c",
+    "data": {
+      "settings": {
+        "mlp": 96
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00005,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 96,
+          "up_proj": 96,
+          "down_proj": 96
+        }
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "775b0289f4ced43a0ebf3d0ad337ded8ecd9a205f1bc45a8c6d6cb68b75983f4",
+      "planner_sha256": "6a909507ed44e87bfe86d934475c3ef1e282b4be5340a4e849b0d5e45a41bafe",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r42-queue-v2/jobs/m64lr2/plan.json": {
+    "sha256": "58a460cb07fbd09c8a5b8c2734e248463812c8744f1ab90b26eb4de0fb0628ef",
+    "data": {
+      "settings": {
+        "mlp": 64,
+        "lr": 0.00002
+      },
+      "steps": 3200,
+      "seed": 0,
+      "recipe": {
+        "rank": 32,
+        "alpha": 64,
+        "dropout": 0,
+        "lr": 0.00002,
+        "weight_decay": 0,
+        "microbatch": 4,
+        "clip": 1,
+        "warmup_share": 0.05,
+        "loss_weighting": "mean_of_sentence_means",
+        "modules": [
+          "q_proj",
+          "k_proj",
+          "v_proj",
+          "o_proj",
+          "gate_proj",
+          "up_proj",
+          "down_proj"
+        ],
+        "active_directions": [
+          "my-zh",
+          "zh-my"
+        ],
+        "direction_weights": {
+          "zh-my": 0.75,
+          "my-zh": 0.25
+        },
+        "max_supervised_tokens_per_microbatch": 512,
+        "layer_ranks": [
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "only": null,
+        "module_ranks": {
+          "gate_proj": 64,
+          "up_proj": 64,
+          "down_proj": 64
+        }
+      },
+      "per_direction": 8,
+      "snapshots": [],
+      "trainer_sha256": "775b0289f4ced43a0ebf3d0ad337ded8ecd9a205f1bc45a8c6d6cb68b75983f4",
+      "planner_sha256": "6a909507ed44e87bfe86d934475c3ef1e282b4be5340a4e849b0d5e45a41bafe",
+      "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+      "tokens_sha256": "bfce63d510bd825170ac1412cd5240cb8f14c6a1a4eba1db34ce6b283172adfa",
+      "prepared_summary_sha256": "0f8f2db342077e85731070968d473a431ce80e6d79dcb9453cfd52b4aba13ff0",
+      "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6"
+    }
+  },
+  "r42-queue-v2/events.jsonl": {
+    "sha256": "f66409f7c37e0bafa514fe4131c1d2b130b11e9885164210683ca8f72c541e9b",
+    "data": [
+      {
+        "time": "2026-12-27T02:12:46+0800",
+        "task": "mobile:m64:j",
+        "status": "REUSED"
+      },
+      {
+        "time": "2026-12-27T02:12:46+0800",
+        "task": "legacy:m64:j",
+        "status": "REUSED"
+      },
+      {
+        "time": "2026-12-27T02:12:46+0800",
+        "task": "m64clip2",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T04:47:37+0800",
+        "task": "m64clip2",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T04:47:37+0800",
+        "task": "pilot:m64clip2:j",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T04:50:57+0800",
+        "task": "pilot:m64clip2:j",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T04:50:57+0800",
+        "task": "screen:lr2:j",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T05:02:32+0800",
+        "task": "screen:lr2:j",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T05:02:32+0800",
+        "task": "m64lr2",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T07:34:20+0800",
+        "task": "m64lr2",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T07:34:20+0800",
+        "task": "pilot:m64lr2:j",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T07:37:21+0800",
+        "task": "pilot:m64lr2:j",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T07:37:21+0800",
+        "task": "m96probe",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T07:37:58+0800",
+        "task": "m96probe",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T07:37:58+0800",
+        "task": "m96",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T10:12:31+0800",
+        "task": "m96",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T10:12:31+0800",
+        "task": "pilot:m96:j",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T10:15:37+0800",
+        "task": "pilot:m96:j",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T10:15:37+0800",
+        "task": "screen:j2:j",
+        "status": "START"
+      },
+      {
+        "time": "2026-12-27T10:24:14+0800",
+        "task": "screen:j2:j",
+        "status": "PASS"
+      },
+      {
+        "time": "2026-12-27T10:24:14+0800",
+        "task": "queue",
+        "status": "COMPLETE"
+      }
+    ]
+  }
+}

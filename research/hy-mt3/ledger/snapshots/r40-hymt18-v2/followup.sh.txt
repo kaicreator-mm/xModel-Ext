@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$HOME/.cache/mt-pruning/r40-hymt18-v2"
+PY=$HOME/venvs/mt-r39-dense-r1/bin/python
+export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
+while systemctl --user is-active --quiet mt40-v2-screen.service; do sleep 30; done
+for x in s0 s1 s3 s2; do test -s "jobs/$x/vs-F.json"; done
+for x in s1-full s3-full s4-full j-seed1; do
+ echo "START $x $(date -Is)"
+ "$PY" r40.py "$x" --continue-job --execute
+ test -s "jobs/$x/vs-F.json"
+ echo "DONE $x $(date -Is)"
+done
+echo "FOLLOWUP_COMPLETE $(date -Is)"
