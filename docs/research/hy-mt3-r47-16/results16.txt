@@ -1,0 +1,100 @@
+R47.16 A81-A84   pairs: disc 30/32 discriminable, repl 28/32; by cat disc {'currency': {'disc': 8, 'repl': 8}, 'time': {'disc': 8, 'repl': 8}, 'negation': {'disc': 8, 'repl': 8}, 'action': {'disc': 6, 'repl': 4}}
+necessity (discovery): mean effect of swapping the PERTURBED activation into the clean input; 1.0 = fully flips to the perturbed preference, 0 = no effect
+layer pos_type     currency      time  negation    action     all | random-pos ctrl | flipped/24
+    8 source          0.071     0.001    -0.009    -0.002   0.017 |         0.090 |   1
+    8 prediction      0.014     0.015    -0.007     0.014   0.009 |         0.110 |   0
+   15 source          0.041    -0.003    -0.000    -0.002   0.010 |         0.026 |   0
+   15 prediction      0.316     0.230     0.765     0.302   0.410 |         0.035 |  11
+   16 source          0.041    -0.004    -0.000    -0.002   0.009 |         0.022 |   0
+   16 prediction      0.305     0.271     0.767     0.350   0.428 |         0.032 |  11
+   23 source          0.004    -0.001     0.000     0.000   0.001 |         0.017 |   0
+   23 prediction      0.948     0.981     0.999     0.993   0.979 |         0.046 |  29
+   31 source          0.000     0.000     0.000     0.000   0.000 |         0.010 |   0
+   31 prediction      1.000     1.000     1.000     1.000   1.000 |         0.033 |  30
+
+same-value backfill max |effect| = 0.00e+00; versions unchanged = True
+
+sufficiency (discovery): mean effect of swapping the CLEAN activation back into the perturbed input; 1.0 = fully restores the clean preference
+layer pos_type     currency      time  negation    action     all | equal-norm rand ctrl | recovered/24 | source-swap decode: ==clean first=yc ==pert fact_clean_ok
+    8 source          0.059     0.009    -0.002    -0.007   0.016 |            -0.006 |   0 |  0  0 28  0
+    8 prediction      0.011     0.017    -0.002    -0.024   0.002 |            -0.003 |   0
+   15 source          0.021     0.001    -0.001    -0.021   0.001 |            -0.001 |   0 |  0  0 30  0
+   15 prediction      0.292     0.288     0.743     0.383   0.429 |             0.013 |  12
+   16 source          0.018     0.000    -0.001    -0.017   0.001 |             0.002 |   0 |  0  0 30  0
+   16 prediction      0.298     0.320     0.741     0.452   0.453 |             0.028 |  14
+   23 source         -0.000    -0.001     0.000     0.000  -0.000 |            -0.000 |   0 |  0  0 30  0
+   23 prediction      0.948     0.981     0.979     0.979   0.971 |             0.104 |  30
+   31 source          0.000     0.000     0.000     0.000   0.000 |             0.000 |   0 |  0  0 30  0
+   31 prediction      1.000     1.000     1.000     1.000   1.000 |             0.140 |  30
+
+no-hook check: clean outputs identical before/after = True; versions unchanged = True
+
+A84 discovery ranking (site = layer x pos_type; weakest = min(necessity, sufficiency); intact = share of source-swap decodes equal to the clean output):
+  L31 prediction  nec +1.000 suf +1.000 weakest +1.000 intact None
+  L23 prediction  nec +0.979 suf +0.971 weakest +0.971 intact None
+  L16 prediction  nec +0.428 suf +0.453 weakest +0.428 intact None
+  L15 prediction  nec +0.410 suf +0.429 weakest +0.410 intact None
+  L 8 source      nec +0.017 suf +0.016 weakest +0.016 intact 0.0
+  L 8 prediction  nec +0.009 suf +0.002 weakest +0.002 intact None
+  L15 source      nec +0.010 suf +0.001 weakest +0.001 intact 0.0
+  L16 source      nec +0.009 suf +0.001 weakest +0.001 intact 0.0
+  L31 source      nec +0.000 suf +0.000 weakest +0.000 intact 0.0
+  L23 source      nec +0.001 suf -0.000 weakest -0.000 intact 0.0
+
+selected sites: [{"layer": 31, "pos_type": "prediction", "nec": 1.0, "suf": 1.0, "weakest": 1.0, "full_output_equal_ratio": null}, {"layer": 23, "pos_type": "prediction", "nec": 0.9794612465609852, "suf": 0.971203165753688, "weakest": 0.971203165753688, "full_output_equal_ratio": null}]
+
+replication (G16):
+  L31 prediction n=28 nec +1.000 suf +1.000 | controls nec_rand +0.000 suf_rand +0.028 | same-direction cats 4/4 | intact None | readout_only True -> passes True
+      currency  n= 8 nec +1.000 suf +1.000
+      time      n= 8 nec +1.000 suf +1.000
+      negation  n= 8 nec +1.000 suf +1.000
+      action    n= 4 nec +1.000 suf +1.000
+  L23 prediction n=28 nec +0.985 suf +0.979 | controls nec_rand +0.006 suf_rand +0.039 | same-direction cats 4/4 | intact None | readout_only False -> passes True
+      currency  n= 8 nec +0.967 suf +0.973
+      time      n= 8 nec +0.985 suf +0.984
+      negation  n= 8 nec +1.001 suf +0.971
+      action    n= 4 nec +0.990 suf +0.995
+
+G16 DECISION: SITE_FOUND
+
+per-pair replication rows (source site):
+  repl_cur00 currency  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.27)
+  repl_cur00 currency  L23 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.28)
+  repl_cur01 currency  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.24)
+  repl_cur01 currency  L23 prediction  nec +0.96 (rand -0.00) suf +0.95 (rand -0.30)
+  repl_cur02 currency  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.55)
+  repl_cur02 currency  L23 prediction  nec +1.05 (rand +0.01) suf +0.99 (rand +0.02)
+  repl_cur03 currency  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.41)
+  repl_cur03 currency  L23 prediction  nec +0.96 (rand +0.00) suf +0.98 (rand +0.08)
+  repl_tim00 time      L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.11)
+  repl_tim00 time      L23 prediction  nec +1.01 (rand -0.00) suf +1.00 (rand -0.04)
+  repl_tim01 time      L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.61)
+  repl_tim01 time      L23 prediction  nec +0.96 (rand -0.01) suf +0.95 (rand +0.45)
+  repl_tim02 time      L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.00)
+  repl_tim02 time      L23 prediction  nec +0.95 (rand -0.00) suf +0.96 (rand -0.01)
+  repl_tim03 time      L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.57)
+  repl_tim03 time      L23 prediction  nec +1.01 (rand -0.01) suf +1.01 (rand -0.47)
+  repl_neg00 negation  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.10)
+  repl_neg00 negation  L23 prediction  nec +1.00 (rand -0.00) suf +0.99 (rand +0.14)
+  repl_neg01 negation  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.04)
+  repl_neg01 negation  L23 prediction  nec +1.00 (rand +0.08) suf +0.99 (rand +0.09)
+  repl_neg02 negation  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.08)
+  repl_neg02 negation  L23 prediction  nec +1.00 (rand +0.00) suf +0.98 (rand +0.05)
+  repl_neg03 negation  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.03)
+  repl_neg03 negation  L23 prediction  nec +1.00 (rand -0.00) suf +0.98 (rand +0.14)
+  repl_act02 action    L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.01)
+  repl_act02 action    L23 prediction  nec +0.99 (rand +0.00) suf +1.00 (rand +0.08)
+  repl_act03 action    L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.00)
+  repl_act03 action    L23 prediction  nec +1.00 (rand +0.01) suf +1.00 (rand +0.05)
+  repl_cur04 currency  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.22)
+  repl_cur04 currency  L23 prediction  nec +1.00 (rand -0.01) suf +0.98 (rand -0.15)
+  repl_cur05 currency  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.18)
+  repl_cur05 currency  L23 prediction  nec +0.98 (rand +0.02) suf +0.98 (rand +0.11)
+  repl_cur06 currency  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.12)
+  repl_cur06 currency  L23 prediction  nec +0.83 (rand +0.00) suf +0.93 (rand -0.04)
+  repl_cur07 currency  L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.33)
+  repl_cur07 currency  L23 prediction  nec +0.96 (rand -0.00) suf +0.97 (rand +0.10)
+  repl_tim04 time      L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand +0.05)
+  repl_tim04 time      L23 prediction  nec +1.01 (rand +0.08) suf +1.01 (rand -0.02)
+  repl_tim05 time      L31 prediction  nec +1.00 (rand -0.00) suf +1.00 (rand -0.00)
+  repl_tim05 time      L23 prediction  nec +1.02 (rand -0.00) suf +1.00 (rand +0.04)
