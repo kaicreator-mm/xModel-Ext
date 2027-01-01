@@ -31,6 +31,7 @@ import json
 import re
 import shutil
 import subprocess
+import time
 import zipfile
 from pathlib import Path
 
@@ -99,23 +100,31 @@ def _gh_binary():
     return shutil.which("gh") or ("/usr/local/bin/gh" if Path("/usr/local/bin/gh").is_file() else None)
 
 
-def gh_api_get(api_path, timeout=45):
-    """Real GitHub API read via gh CLI. Returns (ok, parsed_json, error, raw_bytes)."""
+def gh_api_get(api_path, timeout=45, attempts=3):
+    """Real GitHub API read via gh CLI with bounded transport retries."""
     gh = _gh_binary()
     if not gh:
         return False, None, "gh-not-found", b""
-    try:
-        proc = subprocess.run([gh, "api", api_path], capture_output=True, timeout=timeout)
-    except Exception as exc:
-        return False, None, str(exc), b""
-    if proc.returncode != 0:
-        err = (proc.stderr or proc.stdout or b"").decode("utf-8", "replace")[-600:]
-        return False, None, err or f"gh api exit {proc.returncode}", b""
-    raw = proc.stdout or b""
-    try:
-        return True, json.loads(raw.decode("utf-8")), None, raw
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        return False, None, f"invalid gh api json: {exc}", raw
+    last_err = None
+    for attempt in range(max(1, attempts)):
+        try:
+            proc = subprocess.run([gh, "api", api_path], capture_output=True, timeout=timeout)
+        except Exception as exc:
+            last_err = str(exc)
+        else:
+            if proc.returncode == 0:
+                raw = proc.stdout or b""
+                try:
+                    return True, json.loads(raw.decode("utf-8")), None, raw
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    last_err = f"invalid gh api json: {exc}"
+            else:
+                last_err = (proc.stderr or proc.stdout or b"").decode("utf-8", "replace")[-600:]
+                if not last_err:
+                    last_err = f"gh api exit {proc.returncode}"
+        if attempt + 1 < attempts:
+            time.sleep(0.5 * (attempt + 1))
+    return False, None, last_err, b""
 
 
 def verify_remote_via_github_api(repo, ref, sha, final_rel_path, local_final_sha256,
@@ -443,8 +452,11 @@ def _validate_skip(task, record, root, archives_by_stage, problems):
     if not archive.get("zip_readback_ok") or not isinstance(archive_path, (str, Path)):
         problems.append(f"{task}:skip_archive_missing")
         return
+    ap = Path(archive_path)
+    if not ap.is_absolute():
+        ap = Path(root) / ap
     try:
-        with zipfile.ZipFile(archive_path) as zf:
+        with zipfile.ZipFile(ap) as zf:
             members = [n for n in zf.namelist() if n.endswith("/" + filename)]
             if len(members) != 1 or sha256_bytes(zf.read(members[0])) != expected_sha:
                 problems.append(f"{task}:skip_archive_member_mismatch")
@@ -475,7 +487,11 @@ def _receipt_conflicts(root, nodes):
 def _verify_archive(record, root, final_path, problems, *, manifest_members=None):
     stage = record.get("stage")
     raw_path = record.get("path")
-    path = Path(raw_path) if isinstance(raw_path, (str, Path)) and raw_path else Path("<invalid>")
+    if isinstance(raw_path, (str, Path)) and raw_path:
+        _raw = Path(raw_path)
+        path = _raw if _raw.is_absolute() else (Path(root) / _raw)
+    else:
+        path = Path("<invalid>")
     out = {"stage": stage, "path": str(raw_path), "exists": path.is_file(),
            "sha256": record.get("sha256"), "zip_readback_ok": False}
     prefix = f"archive:{stage}"
@@ -743,8 +759,11 @@ def _manifest_problems(manifest, final_path, final_bytes):
     raw_path = final_info.get("path")
     if not isinstance(raw_path, (str, Path)) or not raw_path:
         problems.append("final_json_path_invalid")
-    elif Path(raw_path).resolve() != final_path.resolve():
-        problems.append("final_json_path_mismatch")
+    else:
+        _p = Path(raw_path)
+        resolved = _p.resolve() if _p.is_absolute() else (final_path.parent.parent / _p).resolve()
+        if resolved != final_path.resolve():
+            problems.append("final_json_path_mismatch")
     expected_sha = str(final_info.get("sha256") or "")
     if not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
         problems.append("final_sha256_missing")
@@ -854,9 +873,10 @@ def _validate_manifest_handoff(manifest, root, remote_verifier=None, gh_get=None
         repo = remote.get("repo") or DEFAULT_REPO
         rel_path = remote.get("final_path") or DEFAULT_FINAL_REL_PATH
         if final_bytes is not None and re.fullmatch(r"[0-9a-f]{40}", str(sha or "")):
+            live_getter = gh_get or (lambda path: gh_api_get(path, timeout=20, attempts=2))
             live = verify_remote_via_github_api(
                 repo, ref, sha, rel_path, sha256_bytes(final_bytes), len(final_bytes),
-                git_blob_sha1(final_bytes), gh_get=gh_get)
+                git_blob_sha1(final_bytes), gh_get=live_getter)
         else:
             live = {"ok": False, "mismatch": False, "error": "missing_final_or_sha"}
         if live.get("ok"):
@@ -924,7 +944,7 @@ def _archive_record(root, stage):
         raise RuntimeError(f"{stage}: expected exactly one R47*.zip, found {len(zips)}")
     zp = zips[0]
     digests = _zip_member_digests(zp)
-    return {"stage": stage, "filename": zp.name, "path": str(zp),
+    return {"stage": stage, "filename": zp.name, "path": f"{stage}/{zp.name}",
             "sha256": _sha256_file(zp), "size": zp.stat().st_size,
             "member_digests": digests}
 
@@ -982,7 +1002,7 @@ def build_r47_handoff_manifest(r47_root, result_sha, *, result_ref=DEFAULT_RESUL
         "created_at_utc": C.now_utc(),
         "r47_result_ref": result_ref, "r47_result_sha": result_sha,
         "remote": remote_ev,
-        "final_json": {"path": str(final_path), "sha256": final_sha,
+        "final_json": {"path": "a97_100/final.json", "sha256": final_sha,
                        "size": len(final_bytes), "git_blob_oid": blob_oid},
         "archives": archives,
     }
