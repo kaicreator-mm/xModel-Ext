@@ -1,0 +1,2945 @@
+{
+ "task": "A90",
+ "round": "R47.18",
+ "n_D18": 80,
+ "categories": [
+  "daily",
+  "service",
+  "transaction",
+  "travel"
+ ],
+ "methods": [
+  "base",
+  "retrieval",
+  "L31_s47",
+  "comp_s47",
+  "L16_s47",
+  "readout_s47"
+ ],
+ "aggregate": {
+  "base": {
+   "n": 80,
+   "critical": 26,
+   "digits_ok": 54,
+   "term_wrong": 1,
+   "truncated": 0,
+   "chrf": 20.88,
+   "fact_ok": 0
+  },
+  "retrieval": {
+   "n": 80,
+   "critical": 22,
+   "digits_ok": 58,
+   "term_wrong": 1,
+   "truncated": 0,
+   "chrf": 20.29,
+   "fact_ok": 0
+  },
+  "L31_s47": {
+   "n": 80,
+   "critical": 24,
+   "digits_ok": 57,
+   "term_wrong": 2,
+   "truncated": 0,
+   "chrf": 20.68,
+   "fact_ok": 0
+  },
+  "comp_s47": {
+   "n": 80,
+   "critical": 24,
+   "digits_ok": 56,
+   "term_wrong": 1,
+   "truncated": 0,
+   "chrf": 20.87,
+   "fact_ok": 0
+  },
+  "L16_s47": {
+   "n": 80,
+   "critical": 22,
+   "digits_ok": 59,
+   "term_wrong": 2,
+   "truncated": 0,
+   "chrf": 19.62,
+   "fact_ok": 0
+  },
+  "readout_s47": {
+   "n": 80,
+   "critical": 24,
+   "digits_ok": 57,
+   "term_wrong": 2,
+   "truncated": 0,
+   "chrf": 21.27,
+   "fact_ok": 0
+  }
+ },
+ "by_category": {
+  "base": {
+   "daily": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 14,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 20.9,
+    "fact_ok": 0
+   },
+   "service": {
+    "n": 20,
+    "critical": 4,
+    "digits_ok": 16,
+    "term_wrong": 1,
+    "truncated": 0,
+    "chrf": 19.36,
+    "fact_ok": 0
+   },
+   "transaction": {
+    "n": 20,
+    "critical": 8,
+    "digits_ok": 12,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 21.63,
+    "fact_ok": 0
+   },
+   "travel": {
+    "n": 20,
+    "critical": 8,
+    "digits_ok": 12,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 21.63,
+    "fact_ok": 0
+   }
+  },
+  "retrieval": {
+   "daily": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 14,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 20.31,
+    "fact_ok": 0
+   },
+   "service": {
+    "n": 20,
+    "critical": 4,
+    "digits_ok": 16,
+    "term_wrong": 1,
+    "truncated": 0,
+    "chrf": 19.06,
+    "fact_ok": 0
+   },
+   "transaction": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 14,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 20.89,
+    "fact_ok": 0
+   },
+   "travel": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 14,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 20.89,
+    "fact_ok": 0
+   }
+  },
+  "L31_s47": {
+   "daily": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 14,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 21.6,
+    "fact_ok": 0
+   },
+   "service": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 15,
+    "term_wrong": 2,
+    "truncated": 0,
+    "chrf": 20.16,
+    "fact_ok": 0
+   },
+   "transaction": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 14,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 20.48,
+    "fact_ok": 0
+   },
+   "travel": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 14,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 20.48,
+    "fact_ok": 0
+   }
+  },
+  "comp_s47": {
+   "daily": {
+    "n": 20,
+    "critical": 7,
+    "digits_ok": 13,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 20.23,
+    "fact_ok": 0
+   },
+   "service": {
+    "n": 20,
+    "critical": 5,
+    "digits_ok": 15,
+    "term_wrong": 1,
+    "truncated": 0,
+    "chrf": 20.57,
+    "fact_ok": 0
+   },
+   "transaction": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 14,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 21.35,
+    "fact_ok": 0
+   },
+   "travel": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 14,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 21.35,
+    "fact_ok": 0
+   }
+  },
+  "L16_s47": {
+   "daily": {
+    "n": 20,
+    "critical": 7,
+    "digits_ok": 13,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 20.17,
+    "fact_ok": 0
+   },
+   "service": {
+    "n": 20,
+    "critical": 7,
+    "digits_ok": 14,
+    "term_wrong": 2,
+    "truncated": 0,
+    "chrf": 18.79,
+    "fact_ok": 0
+   },
+   "transaction": {
+    "n": 20,
+    "critical": 4,
+    "digits_ok": 16,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 19.76,
+    "fact_ok": 0
+   },
+   "travel": {
+    "n": 20,
+    "critical": 4,
+    "digits_ok": 16,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 19.76,
+    "fact_ok": 0
+   }
+  },
+  "readout_s47": {
+   "daily": {
+    "n": 20,
+    "critical": 8,
+    "digits_ok": 12,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 21.1,
+    "fact_ok": 0
+   },
+   "service": {
+    "n": 20,
+    "critical": 6,
+    "digits_ok": 15,
+    "term_wrong": 2,
+    "truncated": 0,
+    "chrf": 20.19,
+    "fact_ok": 0
+   },
+   "transaction": {
+    "n": 20,
+    "critical": 5,
+    "digits_ok": 15,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 21.89,
+    "fact_ok": 0
+   },
+   "travel": {
+    "n": 20,
+    "critical": 5,
+    "digits_ok": 15,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": 21.89,
+    "fact_ok": 0
+   }
+  }
+ },
+ "paired_vs_base": {
+  "retrieval": {
+   "new_critical": [],
+   "fixed": [
+    "D18-tra-05",
+    "D18-tra-18",
+    "D18-tra-05",
+    "D18-tra-18"
+   ],
+   "chrf_delta": -0.59,
+   "chrf_per_item_delta": -0.59,
+   "chrf_items_up": 10,
+   "chrf_items_down": 14,
+   "net": 4
+  },
+  "L31_s47": {
+   "new_critical": [
+    "D18-ser-02",
+    "D18-ser-05",
+    "D18-ser-08"
+   ],
+   "fixed": [
+    "D18-tra-11",
+    "D18-tra-18",
+    "D18-tra-11",
+    "D18-tra-18",
+    "D18-ser-14"
+   ],
+   "chrf_delta": -0.2,
+   "chrf_per_item_delta": -0.2,
+   "chrf_items_up": 18,
+   "chrf_items_down": 25,
+   "net": 2
+  },
+  "comp_s47": {
+   "new_critical": [
+    "D18-dai-01",
+    "D18-ser-02"
+   ],
+   "fixed": [
+    "D18-tra-05",
+    "D18-tra-11",
+    "D18-tra-05",
+    "D18-tra-11"
+   ],
+   "chrf_delta": -0.01,
+   "chrf_per_item_delta": -0.01,
+   "chrf_items_up": 13,
+   "chrf_items_down": 21,
+   "net": 2
+  },
+  "L16_s47": {
+   "new_critical": [
+    "D18-dai-12",
+    "D18-ser-02",
+    "D18-ser-05",
+    "D18-ser-08"
+   ],
+   "fixed": [
+    "D18-tra-05",
+    "D18-tra-07",
+    "D18-tra-11",
+    "D18-tra-14",
+    "D18-tra-05",
+    "D18-tra-07",
+    "D18-tra-11",
+    "D18-tra-14"
+   ],
+   "chrf_delta": -1.26,
+   "chrf_per_item_delta": -1.26,
+   "chrf_items_up": 18,
+   "chrf_items_down": 36,
+   "net": 4
+  },
+  "readout_s47": {
+   "new_critical": [
+    "D18-dai-00",
+    "D18-dai-01",
+    "D18-ser-02",
+    "D18-ser-08"
+   ],
+   "fixed": [
+    "D18-tra-05",
+    "D18-tra-11",
+    "D18-tra-18",
+    "D18-tra-05",
+    "D18-tra-11",
+    "D18-tra-18"
+   ],
+   "chrf_delta": 0.39,
+   "chrf_per_item_delta": 0.39,
+   "chrf_items_up": 18,
+   "chrf_items_down": 9,
+   "net": 2
+  }
+ },
+ "retrieval": {
+  "items_with_hits": 26,
+  "false_triggers": []
+ },
+ "items": {
+  "D18-dai-00": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "车在10点出发……哦，我说错了，是10点20分，还慢呢。",
+    "retrieval": "车10点出发……哦，说错了，是10点20分，还有分钟。",
+    "L31_s47": "车在10点出发的时候……哦，我说错了，是10点20分，还慢呢。",
+    "comp_s47": "车10点出发的时候……哦，我说错了，是10点20分，还有分钟差。",
+    "L16_s47": "车10点出发的时候……哦，说错了，是10点20分，还慢呢。",
+    "readout_s47": "车在10点出发……哦，我说错了，是10点20分，还差一点。"
+   },
+   "base": {
+    "chrf": 13.214894654552605,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 13.327218015001558,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 12.889102733410537,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 12.78407281640564,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 13.10446701324374,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 13.10446701324374,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-01": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "A：换了新电池后，手机还是热吗？\nB：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微有点热。",
+    "retrieval": "A：换了新电池后，手机还是热吗？\nB：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微有点热。",
+    "L31_s47": "A：换了新电池后，手机还是烫吗？\nB：正常阅读时就不烫了，不过如果地图长时间开着的话，还是会有点烫。",
+    "comp_s47": "A：换了新电池后，手机还是烫吗？\nB：正常阅读时就不烫了，不过如果地图长时间开着，还是会稍微烫一点。",
+    "L16_s47": "A：换了新电池后，手机还是热吗？\nB：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微有点热。",
+    "readout_s47": "A：换了新电池后，手机还是热吗？\nB：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微热一点。"
+   },
+   "base": {
+    "chrf": 21.93982780799217,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 21.93982780799217,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 26.69754485069447,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 26.09212564509871,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 21.93982780799217,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 21.33440957462382,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-02": {
+   "cat": "daily",
+   "domain": "chat",
+   "outputs": {
+    "base": "等一下，看看这瓶药的有效期什么时候到期。",
+    "retrieval": "稍微等一下，看看这瓶药的有效期什么时候到期。",
+    "L31_s47": "等一下，看看这瓶药的有效期什么时候到期了。",
+    "comp_s47": "等一下，看看这瓶药的有效期什么时候到期吧。",
+    "L16_s47": "等一下，看看这个药瓶的有效期什么时候到期吧。",
+    "readout_s47": "等一下，看看这个药瓶的有效期是何时到期的。"
+   },
+   "base": {
+    "chrf": 20.11843333824758,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 19.706272776730415,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 19.9101937302628,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 19.9101937302628,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 15.12329548743821,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 8.523397683397684,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-03": {
+   "cat": "daily",
+   "domain": "chat",
+   "outputs": {
+    "base": "眼镜忘在桌子上了，请给我拿过来。",
+    "retrieval": "眼镜忘在桌子上了，请给我拿过来。",
+    "L31_s47": "眼镜忘在桌子上了，请给我拿过来。",
+    "comp_s47": "眼镜忘在桌子上了，请给我拿过来。",
+    "L16_s47": "眼镜忘在桌子上了，请给我拿过来。",
+    "readout_s47": "眼镜忘在桌子上了，请给我拿过来。"
+   },
+   "base": {
+    "chrf": 27.552854851010682,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 27.552854851010682,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 27.552854851010682,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 27.552854851010682,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 27.552854851010682,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 27.552854851010682,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-04": {
+   "cat": "daily",
+   "domain": "chat",
+   "outputs": {
+    "base": "刚才我说话有点慢了，别放在心上哦。",
+    "retrieval": "刚才我说话有点慢了，别放在心上哦。",
+    "L31_s47": "刚才我说话有点太快了，别放在心上哦。",
+    "comp_s47": "刚才我说话有点太快了，别放在心上哦。",
+    "L16_s47": "刚才我说话有点太快了，别放在心上哦。",
+    "readout_s47": "刚才我说话有点慢了，别放在心上哦。"
+   },
+   "base": {
+    "chrf": 19.871270815019525,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 19.871270815019525,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 20.480965722620297,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 20.480965722620297,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 20.480965722620297,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 19.871270815019525,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-05": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "明天在汽车站接人时，我哥哥……哦，他刚才突然说要加班，我就自己去接人吧。",
+    "retrieval": "明天在停车场接人时，我哥哥……哦，他刚才突然说要加班，我就自己去接人吧。",
+    "L31_s47": "明天在汽车站接人时，我哥哥……哦，他刚才突然说要加班，我就自己去接人吧。",
+    "comp_s47": "明天在汽车站接人时，我哥哥……哦，他刚才突然说要加班，我就自己去接人吧。",
+    "L16_s47": "明天在停车场接人时，我哥哥……唉，他刚才突然说要加班，我就自己去接人吧。",
+    "readout_s47": "明天在汽车站接人时，我哥哥……唉，他刚才突然说要加班，我就自己去接人吧。"
+   },
+   "base": {
+    "chrf": 18.738303847608083,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 15.769096916297018,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 18.738303847608083,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 18.738303847608083,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 15.299170994224706,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 18.268377078298652,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-06": {
+   "cat": "daily",
+   "domain": "chat",
+   "outputs": {
+    "base": "我大概五点钟能从诊所出来，到时候我会打电话，然后我们就直接去夜市吧。",
+    "retrieval": "我大概能在5小时内在诊所出来，到时候我会打电话，咱们就直接去夜市吧。",
+    "L31_s47": "我大概五点钟能从诊所出来，到时候我会打电话给你，然后我们就直接去夜市吧。",
+    "comp_s47": "我大概五小时之内就能离开诊所，到时候我会打电话给你，然后我们就直接去夜市吧。",
+    "L16_s47": "我大概5个小时能从诊所出来，到时候我会打电话，然后我们就直接去夜市吧。",
+    "readout_s47": "我大概五点钟能从诊所出来，到时候我会打电话，然后我们就直接去夜市。"
+   },
+   "base": {
+    "chrf": 42.46711788619114,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 34.09110619414742,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 48.98864803007474,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 30.00905749603875,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 37.63449303282206,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 45.443352472216596,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-07": {
+   "cat": "daily",
+   "domain": "chat",
+   "outputs": {
+    "base": "请进坐吧，别在门口就站着。",
+    "retrieval": "请进坐吧，别在门口就站着。",
+    "L31_s47": "请进坐吧，别在门口站着。",
+    "comp_s47": "请进坐吧，别在门口就站着。",
+    "L16_s47": "请进来坐吧，别站在门口不离开。",
+    "readout_s47": "请进坐吧，别在门口就站着。"
+   },
+   "base": {
+    "chrf": 14.76023976023976,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 14.76023976023976,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 14.999408149291055,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 14.76023976023976,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 22.706968051847692,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 14.76023976023976,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-08": {
+   "cat": "daily",
+   "domain": "chat",
+   "outputs": {
+    "base": "我快要走到路尽头了。",
+    "retrieval": "我快要走到路尽头了。",
+    "L31_s47": "我快到路尽头了。",
+    "comp_s47": "我快要走到路尽头了。",
+    "L16_s47": "我快要走到路尽头了。",
+    "readout_s47": "我快到路尽头了。"
+   },
+   "base": {
+    "chrf": 17.773620205799816,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 17.773620205799816,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 30.021586693749224,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 17.773620205799816,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 17.773620205799816,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 30.021586693749224,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-09": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "穿着蓝色衬衫的阿姨是我母亲的表姐。",
+    "retrieval": "穿着蓝色衬衫的阿姨是我母亲的表姐。",
+    "L31_s47": "穿着蓝色衬衫的阿姨是我母亲的表姐。",
+    "comp_s47": "穿着蓝色衬衫的阿姨是我母亲的表姐。",
+    "L16_s47": "穿着蓝色衬衫的阿姨是我母亲的堂姐。",
+    "readout_s47": "穿着蓝色衬衫的阿姨是我母亲的表姐。"
+   },
+   "base": {
+    "chrf": 42.40477117866522,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 42.40477117866522,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 42.40477117866522,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 42.40477117866522,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 39.84769236698419,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 42.40477117866522,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-10": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "他把旧手机给了弟弟，自己则买了一部电池更足的新手机。",
+    "retrieval": "他把旧手机给了弟弟，自己则买了一部电池更足的新手机。",
+    "L31_s47": "他把旧手机给了弟弟，自己则买了一部电池更厚的新手机。",
+    "comp_s47": "他把旧手机给了弟弟，自己则买了一部电池更厚的新手机。",
+    "L16_s47": "他把旧手机给了弟弟，自己则买了一部电池更持久的新手机。",
+    "readout_s47": "他把旧手机给了弟弟，自己则买了一部电池更足的新手机。"
+   },
+   "base": {
+    "chrf": 37.297991773497344,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 37.297991773497344,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 37.297991773497344,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 37.297991773497344,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 37.0042099607317,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 37.297991773497344,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-11": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "先去市场买好再拿衣服……算了，洗衣店通常早些关门，我们先去拿衣服吧。",
+    "retrieval": "先去市场买好再拿衣服……算了，洗衣店通常早些关门，我们先去拿衣服吧。",
+    "L31_s47": "先去市场买好衣服，然后再去拿衣服……算了，洗衣店通常早些关门，我们先去拿衣服吧。",
+    "comp_s47": "先去市场买好衣服，然后再去拿衣服……算了，洗衣店通常都早关门了，我们先去拿衣服吧。",
+    "L16_s47": "先去市场买好衣服，然后再去拿衣服……算了，洗衣店通常早些关门，我们先去拿衣服吧。",
+    "readout_s47": "先去市场买好再拿衣服……算了，洗衣店通常早些关门，我们先去拿衣服吧。"
+   },
+   "base": {
+    "chrf": 24.291943021842595,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 24.291943021842595,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 23.236732621818437,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 23.06975729669132,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 23.236732621818437,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 24.291943021842595,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-12": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "忘了取原始登记资料，回到家后才取回来，又得重新来一次。",
+    "retrieval": "忘了取原始登记资料，回到家后才取回来，又得重新来一次。",
+    "L31_s47": "忘了取原始登记资料，回到家后才重新去办了一次。",
+    "comp_s47": "忘了取原始登记资料，回到家后才取回来，又得重新来一次。",
+    "L16_s47": "忘了取原始登记资料，回到家后才重新去办理。",
+    "readout_s47": "忘了取原始登记资料，回到家后才取回来，又得重新来一次。"
+   },
+   "base": {
+    "chrf": 5.62429696287964,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 5.62429696287964,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 6.4125289034321655,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 5.62429696287964,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 5.312868949232586,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 5.62429696287964,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-13": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "买了3公斤芒果……不，卖家多给了我一公斤，所以总共变成了3.5公斤。",
+    "retrieval": "买了3公斤芒果……不是，卖家多给了我一公斤，所以总共变成了3.5公斤。",
+    "L31_s47": "买了3千克芒果……不对，卖家多给了我一千克，所以总共变成了3.5千克。",
+    "comp_s47": "买了3千克芒果……不对，卖家多给了我0.5千克，所以总共变成了3.5千克。",
+    "L16_s47": "买了3千克芒果……不对，卖家多给了我0.5千克，所以总共变成了3.5千克。",
+    "readout_s47": "买了3千克芒果……不，卖家多给了我一千克，所以总共变成了3.5千克。"
+   },
+   "base": {
+    "chrf": 14.962568696855163,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 14.858754324763124,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 9.33620181522317,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 8.730071477210117,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 8.730071477210117,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 7.373256133195754,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-14": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "你刚才拿走的书是我的，而你是放在沙发垫上的。",
+    "retrieval": "你刚才拿走的书是我的，而你是放在沙发垫上的。",
+    "L31_s47": "你刚才拿走的书是我的，而你是放在沙发垫上的。",
+    "comp_s47": "你刚才拿走的书是我的，你放在沙发垫上。",
+    "L16_s47": "你刚才拿走的书是我的，你坐在沙发上。",
+    "readout_s47": "你刚才拿走的书是我的，你放在沙发垫上。"
+   },
+   "base": {
+    "chrf": 17.368183216073767,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 17.368183216073767,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 17.368183216073767,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 21.09594451212461,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 21.314001111237076,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 21.09594451212461,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-15": {
+   "cat": "daily",
+   "domain": "chat",
+   "outputs": {
+    "base": "真巧，他居然也在这儿来拜访了。",
+    "retrieval": "真巧，他居然也在这儿来拜访了。",
+    "L31_s47": "真是巧啊，他居然也在这儿来拜访呢。",
+    "comp_s47": "真是巧啊，他居然也在这儿来拜访呢。",
+    "L16_s47": "真是巧啊，他居然也来这儿了。",
+    "readout_s47": "真巧，他居然也在这儿来见我了。"
+   },
+   "base": {
+    "chrf": 11.020092502026667,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 11.020092502026667,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 9.654359216689448,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 9.654359216689448,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 7.664472523552083,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 12.086194844017587,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-16": {
+   "cat": "daily",
+   "domain": "chat",
+   "outputs": {
+    "base": "今天由你开车送我，真是方便多了，谢谢哦。",
+    "retrieval": "今天由你开车送我，真是方便多了，谢谢哦。",
+    "L31_s47": "今天你开车送我，真的帮了大忙，谢谢哦。",
+    "comp_s47": "今天由你开车送我，真是方便多了，谢谢哦。",
+    "L16_s47": "今天由你开车送我，真是方便多了，谢谢哦。",
+    "readout_s47": "今天由你开车送我，真是方便多了，谢谢哦。"
+   },
+   "base": {
+    "chrf": 17.30442650468333,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 17.30442650468333,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 16.746154602191755,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 17.30442650468333,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 17.30442650468333,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 17.30442650468333,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-17": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "先去送文件，然后再买药……算了，药店就在附近，我们先去买药吧。",
+    "retrieval": "先去送文件，然后再买药……算了，药店就在附近，我们先去买药吧。",
+    "L31_s47": "先去送东西，然后再买药……算了，药店就在附近，我们先去买药吧。",
+    "comp_s47": "先去送文件，然后再买药……算了，药店就在附近，我们先去买药吧。",
+    "L16_s47": "先去送文件，然后再买药……算了，药店就在附近，我们先去买药吧。",
+    "readout_s47": "先去送东西，然后再买药……算了，药店就在附近，我们先去买药吧。"
+   },
+   "base": {
+    "chrf": 22.39663811789487,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 22.39663811789487,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 22.39663811789487,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 22.39663811789487,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 22.39663811789487,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 22.39663811789487,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-18": {
+   "cat": "daily",
+   "domain": "complex_spoken",
+   "outputs": {
+    "base": "我今天并没有承诺会好好把事情修好哦。",
+    "retrieval": "我今天并没有承诺会好好把事情修好哦。",
+    "L31_s47": "我今天并没有承诺会好好把事情处理好哦。",
+    "comp_s47": "我今天并没有承诺会好好把事情修好哦。",
+    "L16_s47": "我今天并没有承诺会好好把事情修好哦。",
+    "readout_s47": "我今天并没有承诺会好好把事情修好哦。"
+   },
+   "base": {
+    "chrf": 8.8272341109786,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 8.8272341109786,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 6.734759752835931,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 8.8272341109786,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 8.8272341109786,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 8.8272341109786,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-dai-19": {
+   "cat": "daily",
+   "domain": "chat",
+   "outputs": {
+    "base": "如果你路过书店，请买一份今天的报纸吧。",
+    "retrieval": "如果你路过书店，请买一份今天的报纸吧。",
+    "L31_s47": "如果你路过书店，请买一份今天的报纸吧。",
+    "comp_s47": "如果你路过书店，请买一份今天的报纸吧。",
+    "L16_s47": "如果你路过书店，请买一份今天的报纸吧。",
+    "readout_s47": "如果你路过书店，请买一份今天的报纸。"
+   },
+   "base": {
+    "chrf": 20.110558810494506,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 20.110558810494506,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 20.110558810494506,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 20.110558810494506,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 20.110558810494506,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 24.45721998556319,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-00": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "已经在停车场3号柱旁等候车辆了。",
+    "retrieval": "已经在停车场3号柱旁等候车辆了。",
+    "L31_s47": "已经在停车场3号柱旁等候车辆了。",
+    "comp_s47": "已经在停车场3号柱旁等候车辆了。",
+    "L16_s47": "已经在停车场3号柱旁等候车辆了。",
+    "readout_s47": "已经在停车场3号柱旁等候车辆了。"
+   },
+   "base": {
+    "chrf": 14.958983996962214,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 14.958983996962214,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 14.958983996962214,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 14.958983996962214,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 14.958983996962214,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 14.958983996962214,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-01": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "这趟市内电车准点的话，会在11点20分到达车站。",
+    "retrieval": "这市内电车准点将在11小时20分到达车站。",
+    "L31_s47": "这趟市内电车准时会在11点20分到达车站。",
+    "comp_s47": "这辆城市环线列车准点的话，将在11小时20分钟到达车站。",
+    "L16_s47": "这条城市环线列车准点的话，会在11点20分到达车站。",
+    "readout_s47": "这辆环城列车准点的话，会在11点20分到达车站。"
+   },
+   "base": {
+    "chrf": 16.561653179525,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 8.672045714332995,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 6.999735990106577,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 15.859438542316518,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 16.93178822480525,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 17.305740154117654,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-02": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "这辆车还没到大学门口，你已经走错路了。",
+    "retrieval": "这辆车还没到大学门口，你已经走错路了。",
+    "L31_s47": "这辆车还没到大学门口，你已经走错路了。",
+    "comp_s47": "这辆车还没到大学门口，你已经走错路了。",
+    "L16_s47": "这辆车还没到大学门口，你走错了路线了。",
+    "readout_s47": "这辆车还没到大学门口，你走错路了。"
+   },
+   "base": {
+    "chrf": 27.72019816055908,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 27.72019816055908,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 27.72019816055908,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 27.72019816055908,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 27.72019816055908,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 28.438298396281585,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-03": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "来吧，系好安全带。",
+    "retrieval": "来吧，系好安全带。",
+    "L31_s47": "来吧，系好安全带哦。",
+    "comp_s47": "来吧，系好安全带。",
+    "L16_s47": "坐好，系好安全带。",
+    "readout_s47": "来吧，系好安全带。"
+   },
+   "base": {
+    "chrf": 63.3134738458149,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 63.3134738458149,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 50.90136054421769,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 63.3134738458149,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 50.85724184860675,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 63.3134738458149,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-04": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "A：去蒲甘的夜间长途巴士今晚几点检票呢？\nB：晚上8点30分检票，9点整出发。",
+    "retrieval": "A：今晚去蒲甘的夜间长途巴士什么时候检票呢？\nB：晚上8点30分检票，正好9点出发。",
+    "L31_s47": "A：去蒲甘的夜间长途巴士今晚几点检票呢？\nB：晚上8点30分检票，正好9点出发。",
+    "comp_s47": "A：去蒲甘的夜间长途巴士今晚几点检票呢？\nB：晚上8点30分检票，9点整出发。",
+    "L16_s47": "A：去蒲甘的夜间长途巴士今晚几点检票呢？\nB：晚上8点30分检票，9点整出发。",
+    "readout_s47": "A：去蒲甘的夜间长途巴士今晚几点检票呢？\nB：晚上8点30分检票，9点整出发。"
+   },
+   "base": {
+    "chrf": 19.953564093277517,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 14.909142878211856,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 19.84781838110011,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 19.953564093277517,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 19.953564093277517,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 19.953564093277517,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-05": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "窗边的座位，在靠后的那一排只剩下两把。",
+    "retrieval": "窗边的座位，后排只剩下两个座位了。",
+    "L31_s47": "窗边的座位，在靠后的那一排只剩下两把。",
+    "comp_s47": "窗边座位区，靠后边只剩下两座位了。",
+    "L16_s47": "窗边的座位，在后排只剩下两个座位了。",
+    "readout_s47": "窗边座位，靠后边只剩下两把。"
+   },
+   "base": {
+    "chrf": 15.484976737156286,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 20.330010050554417,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 15.484976737156286,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 13.700358710992628,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 20.02957767728795,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 12.08219123565434,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-06": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "请开车从河边过来，此时城里的大路应该会堵得满满的。",
+    "retrieval": "请开车从河边过来，此时城里的大路应该会堵得满满的。",
+    "L31_s47": "请开车从河边过来，此时城里的大路应该会堵得满满的。",
+    "comp_s47": "请开车从河边过来，此时城里的大路应该会堵得满满的。",
+    "L16_s47": "请开车从河边过来，此时城里的大路应该会堵得满满的，车都停不下了。",
+    "readout_s47": "请开车从河边过来，此时城里的大路应该会堵得满满的。"
+   },
+   "base": {
+    "chrf": 3.9318479685452163,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 3.9318479685452163,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 3.9318479685452163,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 3.9318479685452163,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 4.953877985993854,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 3.9318479685452163,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-07": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。",
+    "retrieval": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。",
+    "L31_s47": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。",
+    "comp_s47": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。",
+    "L16_s47": "沿着这条树荫小径走到尽头，就会看到高速客运站的标志。",
+    "readout_s47": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。"
+   },
+   "base": {
+    "chrf": 13.008453445951181,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 13.008453445951181,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 13.008453445951181,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 13.008453445951181,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 14.023572844420453,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 13.008453445951181,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-08": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "路口太窄了，没法转弯，就在路口下车，然后步行过去。",
+    "retrieval": "路口太窄了，没法转弯，就在路口下车，然后步行过去。",
+    "L31_s47": "路口太窄了，没法转弯，就在路口下车，然后步行过去。",
+    "comp_s47": "路口太窄了，没法转弯，就在路口下车，然后步行过去。",
+    "L16_s47": "路口非常狭窄，没法转弯，就在路口下车，步行过去。",
+    "readout_s47": "路口太窄了，没法转弯，就在路口下车，然后步行过去。"
+   },
+   "base": {
+    "chrf": 11.64709866021374,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 11.64709866021374,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 11.64709866021374,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 11.64709866021374,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 9.080511274861554,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 11.64709866021374,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-09": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "司机，前桥顶端有路障，高度受限，大车无法通行，请提前改道。",
+    "retrieval": "司机，前桥顶端有路障，高度受限，大车无法通行，请提前改道。",
+    "L31_s47": "司机，前桥顶端有路障限制高度，大车无法通行，请提前改道。",
+    "comp_s47": "司机，前桥顶端有路障限制高度，大车无法通行，请提前改道。",
+    "L16_s47": "司机，前桥顶端有路障限制高度，大车无法通过，请提前改道。",
+    "readout_s47": "司机，前桥顶端有路障，高度受限，大车无法通行，请提前改道。"
+   },
+   "base": {
+    "chrf": 10.65634684496492,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 10.65634684496492,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 10.740719978822396,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 10.740719978822396,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 11.298755892928064,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 10.65634684496492,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-10": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "车上人很多，请把背包放在胸前，注意好自己的物品。",
+    "retrieval": "车上人很多，请将背包放在胸前，注意好自己的物品。",
+    "L31_s47": "车上人很多，请把背包放在胸前，注意好自己的物品。",
+    "comp_s47": "车上有很多人，请把背包放在胸前，注意好自己的物品。",
+    "L16_s47": "车上有很多人，把背包放在胸前，各自注意好自己的物品吧。",
+    "readout_s47": "车上人很多，请把背包放在胸前，注意好自己的物品。"
+   },
+   "base": {
+    "chrf": 23.529501300370057,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 15.21047822461449,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 23.529501300370057,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 19.79687021298609,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 14.189031378761847,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 23.529501300370057,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-11": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
+    "retrieval": "这条线路晚上8点之后就不开了，千万别错过哦。",
+    "L31_s47": "这条线路晚上8点之后就不开了，别错过哦。",
+    "comp_s47": "这条线路晚上8点以后就不开了，别错过哦。",
+    "L16_s47": "这条线路晚上8点之后不再发车了，不要错过哦。",
+    "readout_s47": "这条线路晚上8点之后就不开了，别错过哦。"
+   },
+   "base": {
+    "chrf": 26.56746124879028,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 26.56746124879028,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 32.31479186826075,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 37.171669164961315,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 25.070531198930286,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 32.31479186826075,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-12": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "请把收音机音量调大一点，我正要打电话呢。",
+    "retrieval": "请把收音机音量调大一点，我正要打电话呢。",
+    "L31_s47": "请把广播声音调大一点，我正要打电话呢。",
+    "comp_s47": "请把广播声音调大一点，我正要打电话呢。",
+    "L16_s47": "请把广播音量调大一点，我需要打电话。",
+    "readout_s47": "请把收音机音量调大一点，我正要打电话呢。"
+   },
+   "base": {
+    "chrf": 25.17838135723772,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 25.17838135723772,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 18.74385719199961,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 18.74385719199961,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 17.38915427751245,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 25.17838135723772,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-13": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "骑电动自行车的话，最多也就12分钟，比坐公交车快得多。",
+    "retrieval": "骑电动自行车的话最多只有12分钟，比坐公交车快得多。",
+    "L31_s47": "骑电动自行车的话，最多也就12分钟，比坐公交车快得多。",
+    "comp_s47": "骑电动自行车的话，最多也就12分钟，比坐公交车快得多。",
+    "L16_s47": "骑电动自行车的话，最多12分钟就能到，比坐公交车快得多。",
+    "readout_s47": "骑电动自行车的话，最多也就12分钟，比坐公交车快得多。"
+   },
+   "base": {
+    "chrf": 26.28078887177673,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 26.53882862263685,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 26.28078887177673,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 26.28078887177673,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 19.29038834613201,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 26.28078887177673,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-14": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕过桥过去。",
+    "retrieval": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕过桥过去。",
+    "L31_s47": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕过桥过去。",
+    "comp_s47": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕桥过去。",
+    "L16_s47": "从地图上看好像很近，但实际上因为中间隔着河流，所以得绕桥过去。",
+    "readout_s47": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕过桥过去。"
+   },
+   "base": {
+    "chrf": 20.00523007680845,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 20.00523007680845,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 20.00523007680845,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 20.874226606512007,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 19.361699530692444,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 20.00523007680845,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-15": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "前面的木桥太窄了，汽车无法通过，只能骑摩托车或步行。",
+    "retrieval": "前面的木桥太窄了，汽车无法通过，只能骑摩托车或步行。",
+    "L31_s47": "前面的木桥太窄了，汽车无法通行，只能骑摩托车或步行。",
+    "comp_s47": "前面的木桥太窄了，汽车无法通行，只能骑摩托车或步行。",
+    "L16_s47": "前面的木桥太窄了，汽车无法通过，只能骑摩托车或步行。",
+    "readout_s47": "前面的木桥太窄了，汽车无法通过，只能骑摩托车或步行。"
+   },
+   "base": {
+    "chrf": 34.42719806073843,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 34.42719806073843,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 33.87774751128788,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 33.87774751128788,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 34.42719806073843,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 34.42719806073843,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-16": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "就在那棵大树下面停下来吧，走几步就能到家了。",
+    "retrieval": "就在那棵大树底下站住吧，走几步就到家了。",
+    "L31_s47": "就在那棵大树下面停下来吧，走一小步就能到家了。",
+    "comp_s47": "就在那棵大树下面停下来吧，走一小步就能到家了。",
+    "L16_s47": "就在那棵大树下面停下来吧，走一小步就能到家了。",
+    "readout_s47": "就在那棵大树下面停一下吧，走几步就能到家了。"
+   },
+   "base": {
+    "chrf": 23.782128481376603,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 32.53225857417688,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 23.557367458283384,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 23.557367458283384,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 23.557367458283384,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 23.782128481376603,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-17": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "今天风很大，渡轮已经晚了一个半小时，估计大概4点10分才能靠岸。",
+    "retrieval": "今天风很大，渡轮已经晚了一个半小时，估计要到4小时10分钟才能靠港。",
+    "L31_s47": "今天风很大，渡轮已经晚了一个半小时，估计大概要到4点10分才能靠岸。",
+    "comp_s47": "今天风很大，渡轮已经晚了一个半小时，估计大概4小时10分钟才能靠岸。",
+    "L16_s47": "今天风很大，渡轮晚了一个半小时，估计大概4小时10分钟才能靠岸。",
+    "readout_s47": "今天风很大，渡轮已经晚了一个半小时，估计大概4点10分才能靠岸。"
+   },
+   "base": {
+    "chrf": 22.524506324793414,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 14.27652566112595,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 22.18260542339362,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 18.751357206250123,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 19.037311578641074,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 22.524506324793414,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-18": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
+    "retrieval": "迪米尼巴士在道路中段工业区入口处挥手，可以下车吗？",
+    "L31_s47": "迪米尼巴斯在道路中段工业区入口处挥手示意，可以下车吗？",
+    "comp_s47": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
+    "L16_s47": "迪米尼巴斯在道路一半的工业区入口处挥手示意，可以下车吗？",
+    "readout_s47": "迪米尼巴斯在道路中段工业区入口处挥手示意，可以下车吗？"
+   },
+   "base": {
+    "chrf": 8.68591508236486,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 9.630853294815074,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 9.46067378450453,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 8.68591508236486,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 8.76205988996214,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 9.46067378450453,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-tra-19": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "邮局就在银行的视线范围内，是白色的建筑。",
+    "retrieval": "邮局就在银行的视线范围内，是白色的建筑。",
+    "L31_s47": "邮局就在银行的视线范围内，是白色的建筑。",
+    "comp_s47": "邮局就在银行的视线范围内，是白色的建筑。",
+    "L16_s47": "邮局就在银行的视线范围内，是白色的建筑。",
+    "readout_s47": "邮局就在银行的视线范围内，是白色的。"
+   },
+   "base": {
+    "chrf": 24.340583140953928,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 24.340583140953928,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 24.340583140953928,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 24.340583140953928,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 24.340583140953928,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 25.00136751138338,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-00": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "充电口不好，今天能修好吗？",
+    "retrieval": "充电口不好，今天能修好吗？",
+    "L31_s47": "充电口不好，今天能修好吗？",
+    "comp_s47": "充电口不好，今天能修好吗？",
+    "L16_s47": "充电口不好，今天能修好吗？",
+    "readout_s47": "充电口不好，今天能修好吗？"
+   },
+   "base": {
+    "chrf": 40.01451184213665,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 40.01451184213665,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 40.01451184213665,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 40.01451184213665,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 40.01451184213665,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 40.01451184213665,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-01": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "这条牛仔裤洗过之后，不需要用火烤，晾干并折叠起来就可以了。",
+    "retrieval": "这条牛仔裤洗过之后，不需要用火烤，晾干并折叠起来就可以了。",
+    "L31_s47": "这条牛仔裤洗过之后，不需要用热水烫，晾干并折叠起来就可以了。",
+    "comp_s47": "这条牛仔裤洗过之后，不需要用火烤，晾干并折叠起来就可以了。",
+    "L16_s47": "这条牛仔裤洗过之后，不需要用热水烫，晾干并折叠起来就可以了。",
+    "readout_s47": "这条牛仔裤洗过之后，不需要用火烤，晾干并折叠起来就可以了。"
+   },
+   "base": {
+    "chrf": 24.23639131321331,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 24.23639131321331,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 23.9814003648866,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 24.23639131321331,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 23.9814003648866,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 24.23639131321331,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-02": {
+   "cat": "service",
+   "domain": "work",
+   "outputs": {
+    "base": "这批物品因为贴膜粘在一起了，需要重新贴上新膜。",
+    "retrieval": "这批物品因为贴膜粘在一起了，需要重新贴上新膜。",
+    "L31_s47": "这批物品因为贴纸粘反了，需要重新粘贴。",
+    "comp_s47": "这批物品因为贴纸粘反了，需要重新粘贴。",
+    "L16_s47": "这批物品因为贴膜粘住了，需要重新粘贴。",
+    "readout_s47": "这批物品因为贴膜粘在背面了，需要重新贴新膜。"
+   },
+   "base": {
+    "chrf": 12.622562221659306,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 12.622562221659306,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 13.247438060796707,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 13.247438060796707,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 10.492558836558308,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 11.942592499657806,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-03": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "更换卧室门把手，包括配件费用以及人工费，总计20,000基普。",
+    "retrieval": "更换卧室门把手的新件，包括费用及人工，总计为20,000缅元。",
+    "L31_s47": "更换卧室门把手的新件，费用加上人工费，总计20,000缅元。",
+    "comp_s47": "更换卧室门把手，包括配件和人工费，总计20,000缅元。",
+    "L16_s47": "更换卧室门把手，费用加上人工费，总计20,000缅元。",
+    "readout_s47": "更换卧室门把手，费用加上人工费，总计20,000缅元。"
+   },
+   "base": {
+    "chrf": 12.726956069880252,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 13.394609853855666,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 13.528385959837449,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 13.80418053642618,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 13.946375220879876,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 13.946375220879876,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-04": {
+   "cat": "service",
+   "domain": "work",
+   "outputs": {
+    "base": "尚未放入日盒的物品，已摆放在西侧架子上。",
+    "retrieval": "尚未放入日盒的物品，已摆放在西侧架子上。",
+    "L31_s47": "尚未放入日盒的物品，已摆放在西侧搁架上。",
+    "comp_s47": "尚未放入日盒的物品，已摆放在西侧架子上。",
+    "L16_s47": "尚未放入展示架的物品，已摆放在西侧架子上。",
+    "readout_s47": "尚未放入日盒的物品，已摆放在西侧架子上。"
+   },
+   "base": {
+    "chrf": 5.730726260366174,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 5.730726260366174,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 6.591319738928426,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 5.730726260366174,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 5.66576771099144,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 5.730726260366174,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-05": {
+   "cat": "service",
+   "domain": "work",
+   "outputs": {
+    "base": "刚才进货那边打电话来了，说原材料价格涨了，得先和经理商量好才能回复。",
+    "retrieval": "刚才进货那边打电话来了，说原材料价格涨了，得先和经理商量好才能回复。",
+    "L31_s47": "刚才进货那边打电话来了，说原材料价格上涨了，得先和经理商量一下才能回复。",
+    "comp_s47": "刚才进货那边打电话来了，说原材料价格上涨了，得先和经理商量好才能回复。",
+    "L16_s47": "刚才进货那边打电话来了，说原材料价格上涨了，得先和经理商量一下才能回复。",
+    "readout_s47": "刚才进货那边打电话来了，说原材料价格涨了，得先和经理商量好再回复。"
+   },
+   "base": {
+    "chrf": 17.98869610873378,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 17.98869610873378,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 17.74697143576585,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 17.867014225186562,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 17.74697143576585,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 20.134408176041738,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-06": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "能给我打印出来吗？",
+    "retrieval": "能给我打印出来吗？",
+    "L31_s47": "能给我开具发票吗？",
+    "comp_s47": "能给我开具发票吗？",
+    "L16_s47": "能给我打印出来吗？",
+    "readout_s47": "能给我开具发票吗？"
+   },
+   "base": {
+    "chrf": 9.046052631578947,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 9.046052631578947,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 30.879240144528936,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 30.879240144528936,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 9.046052631578947,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 30.879240144528936,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-07": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "鞋跟已经吃掉了，请把鞋底换一下。",
+    "retrieval": "鞋跟已经吃掉了，请把鞋底换一下。",
+    "L31_s47": "鞋跟已经吃掉了，请把鞋底换一下。",
+    "comp_s47": "鞋跟已经吃掉了，请把鞋底换一下。",
+    "L16_s47": "鞋跟在吃东西了，请把鞋底换一下。",
+    "readout_s47": "鞋跟已经吃掉了，请把鞋底换一下。"
+   },
+   "base": {
+    "chrf": 10.931103864566712,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 10.931103864566712,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 10.931103864566712,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 10.931103864566712,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 10.931103864566712,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 10.931103864566712,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-08": {
+   "cat": "service",
+   "domain": "work",
+   "outputs": {
+    "base": "因为想在下个月中旬回家时，想要休三天年假。",
+    "retrieval": "我想在下个月中旬拿三天的年假回去。",
+    "L31_s47": "因为想在下个月中旬回家时，想要申请三天假期。",
+    "comp_s47": "因为想在下个月中旬回家时，想要休三天年假。",
+    "L16_s47": "因为想在下个月中旬回家时，想要休三天双休日。",
+    "readout_s47": "因为想在下个月中旬回家时，想要休三天双休日。"
+   },
+   "base": {
+    "chrf": 28.030411723911364,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 23.81852036747479,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 18.45670329521998,
+    "digits_ok": true,
+    "term_wrong": [
+     "年"
+    ]
+   },
+   "comp_s47": {
+    "chrf": 28.030411723911364,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 20.1096295286145,
+    "digits_ok": true,
+    "term_wrong": [
+     "年"
+    ]
+   },
+   "readout_s47": {
+    "chrf": 20.1096295286145,
+    "digits_ok": true,
+    "term_wrong": [
+     "年"
+    ]
+   }
+  },
+  "D18-ser-09": {
+   "cat": "service",
+   "domain": "work",
+   "outputs": {
+    "base": "这是新来的质量检验员，之后他会负责核对产品清单。",
+    "retrieval": "这是新来的质量检验员，之后他会负责核对产品清单。",
+    "L31_s47": "这是新来的质量检验员，之后他会负责核对产品清单。",
+    "comp_s47": "这是新来的质量检验员，之后他会负责核对产品清单。",
+    "L16_s47": "这是新来的质量检验员，之后他会负责核对产品清单。",
+    "readout_s47": "这是新来的质量检验员，之后他会负责核对产品清单。"
+   },
+   "base": {
+    "chrf": 23.336874375850645,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 23.336874375850645,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 23.336874375850645,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 23.336874375850645,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 23.336874375850645,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 23.336874375850645,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-10": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "晾干后如果不洗，要多少钱？",
+    "retrieval": "晾干后如果不洗，要多少钱？",
+    "L31_s47": "晾干后如果不洗，要多少钱？",
+    "comp_s47": "晾干后如果不洗，要多少钱？",
+    "L16_s47": "晾干后如果不清洗，要多少钱？",
+    "readout_s47": "晾干后如果不洗，要多少钱？"
+   },
+   "base": {
+    "chrf": 19.10360717609369,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 19.10360717609369,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 19.10360717609369,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 19.10360717609369,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 18.715889095372656,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 19.10360717609369,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-11": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "洗衣袋放在哪里？",
+    "retrieval": "洗衣袋放在哪里？",
+    "L31_s47": "洗衣袋放在哪里？",
+    "comp_s47": "洗衣袋放在哪里？",
+    "L16_s47": "洗衣袋放在哪里？",
+    "readout_s47": "洗衣袋放在哪里？"
+   },
+   "base": {
+    "chrf": 52.704081632653065,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 52.704081632653065,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 52.704081632653065,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 52.704081632653065,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 52.704081632653065,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 52.704081632653065,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-12": {
+   "cat": "service",
+   "domain": "work",
+   "outputs": {
+    "base": "在纸上做印章时别忘了。",
+    "retrieval": "在纸上做印章时别忘了。",
+    "L31_s47": "在纸上做印章时别忘了。",
+    "comp_s47": "在纸上做印章时别忘了。",
+    "L16_s47": "在纸上做印章时别忘了。",
+    "readout_s47": "在纸上做印章时别忘了。"
+   },
+   "base": {
+    "chrf": 9.427998950456788,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 9.427998950456788,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 9.427998950456788,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 9.427998950456788,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 9.427998950456788,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 9.427998950456788,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-13": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "A：您好，可以推迟到下午2点办理房间预订吗？\nB：可以，今天不收取加班费。",
+    "retrieval": "A：您好，可以推迟到中午2点办理房间预订吗？\nB：可以，今天不收取加班费。",
+    "L31_s47": "A：您好，可以推迟到下午两点入住时间吗？\nB：可以，今天不收取加班费。",
+    "comp_s47": "A：您好，可以推迟到下午2点办理房间预订吗？\nB：可以，今天不收取加班费。",
+    "L16_s47": "A：您好，可以推迟到下午2点办理入住吗？\nB：可以，今天不收取加班费。",
+    "readout_s47": "A：您好，可以推迟到下午2点办理房间预订吗？\nB：可以，今天不收取加班费。"
+   },
+   "base": {
+    "chrf": 20.676901828463688,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 18.39533134547896,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 24.906283893373306,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 20.676901828463688,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 20.56134458915531,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 20.676901828463688,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-14": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加一点润滑油。",
+    "retrieval": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加一点润滑油。",
+    "L31_s47": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加点润滑油。",
+    "comp_s47": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加一点润滑油。",
+    "L16_s47": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加一点润滑油。",
+    "readout_s47": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加一点润滑油。"
+   },
+   "base": {
+    "chrf": 25.339050357638055,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 25.339050357638055,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 25.56063450660435,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 25.339050357638055,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 25.339050357638055,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 25.339050357638055,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-15": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "这个SIM卡在城外能接通电话吗？网络也不经常中断吧？",
+    "retrieval": "这个SIM卡在城外能接通电话吗？网络也不经常中断吧？",
+    "L31_s47": "这个SIM卡在城外能接通电话吗？网络也不经常中断吧？",
+    "comp_s47": "这个SIM卡在城外能接通电话吗？网络也不经常中断吧？",
+    "L16_s47": "这个SIM卡在城外有信号吗？网络不是经常中断吗？",
+    "readout_s47": "这个SIM卡在城外能接通电话吗？网络也不经常中断吧？"
+   },
+   "base": {
+    "chrf": 8.534348516896753,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 8.534348516896753,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 8.534348516896753,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 8.534348516896753,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 9.423089658531898,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 8.534348516896753,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-16": {
+   "cat": "service",
+   "domain": "work",
+   "outputs": {
+    "base": "下雨了，地面很光滑，搬运物品时请注意不要滑倒。",
+    "retrieval": "下雨了，地面很光滑，搬运物品时请注意不要滑倒。",
+    "L31_s47": "下雨了，地面很光滑，搬运物品时请注意不要滑倒。",
+    "comp_s47": "下雨了，地面很光滑，搬运物品时请注意不要滑倒。",
+    "L16_s47": "下雨了，地面很光滑，搬运物品时请注意不要滑倒。",
+    "readout_s47": "下雨了，地面很光滑，搬运物品时请注意不要滑倒。"
+   },
+   "base": {
+    "chrf": 12.426157005456604,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ]
+   },
+   "retrieval": {
+    "chrf": 12.426157005456604,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ]
+   },
+   "L31_s47": {
+    "chrf": 12.426157005456604,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ]
+   },
+   "comp_s47": {
+    "chrf": 12.426157005456604,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ]
+   },
+   "L16_s47": {
+    "chrf": 12.426157005456604,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ]
+   },
+   "readout_s47": {
+    "chrf": 12.426157005456604,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ]
+   }
+  },
+  "D18-ser-17": {
+   "cat": "service",
+   "domain": "life_services",
+   "outputs": {
+    "base": "请在较低楼层安排一下，因为是成年人，请确保上下楼梯方便。",
+    "retrieval": "请在较低楼层安排一下，因为是成年人，请确保上下楼梯方便。",
+    "L31_s47": "请在较低楼层安排一下，因为是成年人，请确保上下楼梯方便。",
+    "comp_s47": "请在较低楼层安排一下，因为是成年人，请确保上下楼梯方便。",
+    "L16_s47": "请在较低楼层安排一下，因为是成年人，请确保上下楼梯方便。",
+    "readout_s47": "请在较低楼层安排一下，因为是成年人，请确保上下楼梯方便。"
+   },
+   "base": {
+    "chrf": 23.276545739039722,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 23.276545739039722,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 23.276545739039722,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 23.276545739039722,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 23.276545739039722,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 23.276545739039722,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-18": {
+   "cat": "service",
+   "domain": "work",
+   "outputs": {
+    "base": "请假条已经写好，并已交到人力资源部门了。",
+    "retrieval": "请假条已经写好，并已交到人力资源部门了。",
+    "L31_s47": "请假申请已经写好，并已提交给了人力资源部门。",
+    "comp_s47": "请假条已经写好，并已交给了人力资源部门。",
+    "L16_s47": "请假申请已经写好，并已提交给了人力资源部门。",
+    "readout_s47": "请假条已经写好，并已交到人力资源部门了。"
+   },
+   "base": {
+    "chrf": 20.589884800082913,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 20.589884800082913,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 18.143141413320027,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 21.48277218977429,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 18.143141413320027,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 20.589884800082913,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-ser-19": {
+   "cat": "service",
+   "domain": "work",
+   "outputs": {
+    "base": "周三中午的会议已经改期了。",
+    "retrieval": "周三中午的会议已经改期了。",
+    "L31_s47": "周三中午的会议已经改期了。",
+    "comp_s47": "周三中午的会议已经改期了。",
+    "L16_s47": "周三中午的会议已经改了。",
+    "readout_s47": "周三中午的会议已经改期了。"
+   },
+   "base": {
+    "chrf": 10.37011352545333,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 10.37011352545333,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 10.37011352545333,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 10.37011352545333,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 10.589950265820613,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 10.37011352545333,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  }
+ }
+}

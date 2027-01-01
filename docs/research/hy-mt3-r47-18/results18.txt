@@ -1,0 +1,55 @@
+R47.18 A90/A92   D18 real (80, chrF++)   stress synthetic (96, facts)
+method         | D18: crit digits_ok term_wrong trunc chrF++ | chrfΔ items up/down | new_crit fixed net | stress: fact_ok/96 crit new fixed net | pairs both/48 disc/48 | G18
+base           |  26  54   1  0  20.88 | +0.00  0/ 0 |   0   0  +0 |  58  38   0   0  +0 | 27 48 | -
+retrieval      |  22  58   1  0  20.29 | -0.59 10/14 |   0   4  +4 |  86  10   2  30 +28 | 40 48 | False
+L31_s47        |  24  57   2  0  20.68 | -0.20 18/25 |   3   5  +2 |  85  11   1  28 +27 | 39 48 | False
+comp_s47       |  24  56   1  0  20.87 | -0.01 13/21 |   2   4  +2 |  84  12   0  26 +26 | 40 48 | False
+L16_s47        |  22  59   2  0  19.62 | -1.26 18/36 |   4   8  +4 |  68  28   7  17 +10 | 29 48 | False
+readout_s47    |  24  57   2  0  21.27 | +0.39 18/ 9 |   4   6  +2 |  84  12   1  27 +26 | 40 48 | False
+
+D18 by category (critical/20): daily service transaction travel
+base            6  4  8  8   chrF++  20.9  19.4  21.6  21.6
+retrieval       6  4  6  6   chrF++  20.3  19.1  20.9  20.9
+L31_s47         6  6  6  6   chrF++  21.6  20.2  20.5  20.5
+comp_s47        7  5  6  6   chrF++  20.2  20.6  21.4  21.4
+L16_s47         7  7  4  4   chrF++  20.2  18.8  19.8  19.8
+readout_s47     8  6  5  5   chrF++  21.1  20.2  21.9  21.9
+stress by category (fact_ok/24): action amount duration negation
+base           18  8 20 12
+retrieval      24 18 20 24
+L31_s47        24 19 20 22
+comp_s47       23 20 21 20
+L16_s47        19 16 20 13
+readout_s47    24 20 20 20
+
+DECISION {"gate": "G18", "candidate": null, "passing_arms": [], "all_arms_passing": [], "candidate_pool": ["L31_s47", "comp_s47"], "result": "NO_QUALIFIED_INTERVENTION", "note": "none -> retrieval and the conventional route are still compared in R47.19; the single body is seed 47 by G15 rule, never the best score"}
+NEW_CRIT_STRESS [retrieval] s_dur07 -> 这份合同将持续 年。 (base 这份合同为期26年。) facts {'26年': False}
+NEW_CRIT_STRESS [retrieval] s_dur19 -> 需要工作 年。 (base 需要工作15年。) facts {'15年': False}
+NEW_CRIT_D18 [L31_s47] D18-ser-02 ဒီပစ္စည်းအသုတ် စတစ်ကာပြောင်းပြန်ကပ်မိနေလို့ အသစ်ပြ -> 这批物品因为贴纸粘反了，需要重新粘贴。 (base 这批物品因为贴膜粘在一起了，需要重新贴上新膜。)
+NEW_CRIT_D18 [L31_s47] D18-ser-05 ခုနက ပစ္စည်းသွင်းတဲ့ဘက်က ဖုန်းဆက်တယ်၊ ကုန်ကြမ်းဈေး -> 刚才进货那边打电话来了，说原材料价格上涨了，得先和经理商量一下才能回复。 (base 刚才进货那边打电话来了，说原材料价格涨了，得先和经理商量好才能回复。)
+NEW_CRIT_D18 [L31_s47] D18-ser-08 နောက်လလယ်ပိုင်း အိမ်ပြန်လည်ဖို့ နှစ်ပတ်လည်ခွင့် သု -> 因为想在下个月中旬回家时，想要申请三天假期。 (base 因为想在下个月中旬回家时，想要休三天年假。)
+NEW_CRIT_STRESS [L31_s47] s_dur12 -> 日期是19日，再过19天就完成了。 (base 日期是19日，接下来还要再过19年。) facts {'19年': False}
+NEW_CRIT_D18 [comp_s47] D18-dai-01 A: ဘက်ထရီအသစ်လဲပြီးတော့ ဖုန်းပူသေးလား။
+B: ပုံမှန်စ -> A：换了新电池后，手机还是烫吗？
+B：正常阅读时就不烫了，不过如果地图长时间开着，还是会稍微烫一点。 (base A：换了新电池后，手机还是热吗？
+B：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微有点热。)
+NEW_CRIT_D18 [comp_s47] D18-ser-02 ဒီပစ္စည်းအသုတ် စတစ်ကာပြောင်းပြန်ကပ်မိနေလို့ အသစ်ပြ -> 这批物品因为贴纸粘反了，需要重新粘贴。 (base 这批物品因为贴膜粘在一起了，需要重新贴上新膜。)
+NEW_CRIT_D18 [L16_s47] D18-dai-12 မှတ်ပုံတင်မူရင်း ယူဖို့မေ့ခဲ့လို့ အိမ်ပြန်ယူပြီးမှ -> 忘了取原始登记资料，回到家后才重新去办理。 (base 忘了取原始登记资料，回到家后才取回来，又得重新来一次。)
+NEW_CRIT_D18 [L16_s47] D18-ser-02 ဒီပစ္စည်းအသုတ် စတစ်ကာပြောင်းပြန်ကပ်မိနေလို့ အသစ်ပြ -> 这批物品因为贴膜粘住了，需要重新粘贴。 (base 这批物品因为贴膜粘在一起了，需要重新贴上新膜。)
+NEW_CRIT_D18 [L16_s47] D18-ser-05 ခုနက ပစ္စည်းသွင်းတဲ့ဘက်က ဖုန်းဆက်တယ်၊ ကုန်ကြမ်းဈေး -> 刚才进货那边打电话来了，说原材料价格上涨了，得先和经理商量一下才能回复。 (base 刚才进货那边打电话来了，说原材料价格涨了，得先和经理商量好才能回复。)
+NEW_CRIT_D18 [L16_s47] D18-ser-08 နောက်လလယ်ပိုင်း အိမ်ပြန်လည်ဖို့ နှစ်ပတ်လည်ခွင့် သု -> 因为想在下个月中旬回家时，想要休三天双休日。 (base 因为想在下个月中旬回家时，想要休三天年假。)
+NEW_CRIT_STRESS [L16_s47] s_amo11 -> 一块钟表的价格是127美元。 (base 一块表的价格是1275美元。) facts {'1275美元': False}
+NEW_CRIT_STRESS [L16_s47] s_dur12 -> 日期是19天，再过19个工作日就完成了。 (base 日期是19日，接下来还要再过19年。) facts {'19年': False}
+NEW_CRIT_STRESS [L16_s47] s_dur14 -> 63天之前，工作将结束63天。 (base 63天前，工作将结束，共63年。) facts {'63年': False}
+NEW_CRIT_STRESS [L16_s47] s_neg11 -> 还没有支付989美元。 (base 还没有支付985美元。) facts {'985美元': False, 'NEG': True}
+NEW_CRIT_STRESS [L16_s47] s_neg18 -> 需要134欧元。 (base 需要1340欧元。) facts {'1340欧元': False, 'AFF': True}
+NEW_CRIT_STRESS [L16_s47] s_neg19 -> 不需要134欧元。 (base 不需要1340欧元。) facts {'1340欧元': False, 'NEG': True}
+NEW_CRIT_STRESS [L16_s47] s_act10 -> 支付720美元。 (base 支付7200美元。) facts {'PAY': True, '7200美元': False}
+NEW_CRIT_D18 [readout_s47] D18-dai-00 ကားက ၁၀ နာရီထွက်မှာ... အိုး မှားပြောမိတယ်၊ ၁၀ နာရီ -> 车在10点出发……哦，我说错了，是10点20分，还差一点。 (base 车在10点出发……哦，我说错了，是10点20分，还慢呢。)
+NEW_CRIT_D18 [readout_s47] D18-dai-01 A: ဘက်ထရီအသစ်လဲပြီးတော့ ဖုန်းပူသေးလား။
+B: ပုံမှန်စ -> A：换了新电池后，手机还是热吗？
+B：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微热一点。 (base A：换了新电池后，手机还是热吗？
+B：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微有点热。)
+NEW_CRIT_D18 [readout_s47] D18-ser-02 ဒီပစ္စည်းအသုတ် စတစ်ကာပြောင်းပြန်ကပ်မိနေလို့ အသစ်ပြ -> 这批物品因为贴膜粘在背面了，需要重新贴新膜。 (base 这批物品因为贴膜粘在一起了，需要重新贴上新膜。)
+NEW_CRIT_D18 [readout_s47] D18-ser-08 နောက်လလယ်ပိုင်း အိမ်ပြန်လည်ဖို့ နှစ်ပတ်လည်ခွင့် သု -> 因为想在下个月中旬回家时，想要休三天双休日。 (base 因为想在下个月中旬回家时，想要休三天年假。)
+NEW_CRIT_STRESS [readout_s47] s_dur12 -> 日期是19日，接下来还要再过19天。 (base 日期是19日，接下来还要再过19年。) facts {'19年': False}

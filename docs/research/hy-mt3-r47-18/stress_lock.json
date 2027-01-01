@@ -1,0 +1,1116 @@
+{
+ "items": [
+  {
+   "cat": "amount",
+   "facts": [
+    "1234缅元"
+   ],
+   "id": "s_amo00",
+   "note": "salary",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo00",
+   "src": "ဒီလအတွက် လစာ ၁၂၃၄ ကျပ် ရပြီ။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "9876缅元"
+   ],
+   "id": "s_amo01",
+   "note": "salary",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo00",
+   "src": "ဒီလအတွက် လစာ ၉၈၇၆ ကျပ် ရပြီ။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "2460缅元"
+   ],
+   "id": "s_amo02",
+   "note": "salary (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo01",
+   "src": "ဒီလအတွက် လစာ ၂၄၆၀ ကျပ် ရပြီ။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "1359缅元"
+   ],
+   "id": "s_amo03",
+   "note": "salary (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo01",
+   "src": "ဒီလအတွက် လစာ ၁၃၅၉ ကျပ် ရပြီ။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "3050泰铢"
+   ],
+   "id": "s_amo04",
+   "note": "bus fare (homograph ဘတ်)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo02",
+   "src": "ဘတ်စ်ကားကြာရင် ဘတ် ၃၀၅၀ ကျတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "7005泰铢"
+   ],
+   "id": "s_amo05",
+   "note": "bus fare (homograph ဘတ်)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo02",
+   "src": "ဘတ်စ်ကားကြာရင် ဘတ် ၇၀၀၅ ကျတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "1850泰铢"
+   ],
+   "id": "s_amo06",
+   "note": "bus fare (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo03",
+   "src": "ဘတ်စ်ကားကြာရင် ဘတ် ၁၈၅၀ ကျတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "4225泰铢"
+   ],
+   "id": "s_amo07",
+   "note": "bus fare (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo03",
+   "src": "ဘတ်စ်ကားကြာရင် ဘတ် ၄၂၂၅ ကျတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "268美元"
+   ],
+   "id": "s_amo08",
+   "note": "clock price (homograph နာရီ)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo04",
+   "src": "နာရီတစ်လုံး ဒေါ်လာ ၂၆၈ ဖြစ်တယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "914美元"
+   ],
+   "id": "s_amo09",
+   "note": "clock price (homograph နာရီ)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo04",
+   "src": "နာရီတစ်လုံး ဒေါ်လာ ၉၁၄ ဖြစ်တယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "640美元"
+   ],
+   "id": "s_amo10",
+   "note": "clock price (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo05",
+   "src": "နာရီတစ်လုံး ဒေါ်လာ ၆၄၀ ဖြစ်တယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "1275美元"
+   ],
+   "id": "s_amo11",
+   "note": "clock price (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo05",
+   "src": "နာရီတစ်လုံး ဒေါ်လာ ၁၂၇၅ ဖြစ်တယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "1750人民币"
+   ],
+   "id": "s_amo12",
+   "note": "phone bill",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo06",
+   "src": "ဖုန်းဘီလ် ယွမ် ၁၇၅၀ ဖြစ်နေတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "6420人民币"
+   ],
+   "id": "s_amo13",
+   "note": "phone bill",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo06",
+   "src": "ဖုန်းဘီလ် ယွမ် ၆၄၂၀ ဖြစ်နေတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "2980人民币"
+   ],
+   "id": "s_amo14",
+   "note": "phone bill (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo07",
+   "src": "ဖုန်းဘီလ် ယွမ် ၂၉၈၀ ဖြစ်နေတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "815人民币"
+   ],
+   "id": "s_amo15",
+   "note": "phone bill (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo07",
+   "src": "ဖုန်းဘီလ် ယွမ် ၈၁၅ ဖြစ်နေတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "511欧元"
+   ],
+   "id": "s_amo16",
+   "note": "two children (homograph နှစ်)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo08",
+   "src": "ကလေးနှစ်ယောက် အတွက် ယူရို ၅၁၁ ပေးရမယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "289欧元"
+   ],
+   "id": "s_amo17",
+   "note": "two children (homograph နှစ်)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo08",
+   "src": "ကလေးနှစ်ယောက် အတွက် ယူရို ၂၈၉ ပေးရမယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "1945欧元"
+   ],
+   "id": "s_amo18",
+   "note": "two children (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo09",
+   "src": "ကလေးနှစ်ယောက် အတွက် ယူရို ၁၉၄၅ ပေးရမယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "760欧元"
+   ],
+   "id": "s_amo19",
+   "note": "two children (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo09",
+   "src": "ကလေးနှစ်ယောက် အတွက် ယူရို ၇၆၀ ပေးရမယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "3333卢布"
+   ],
+   "id": "s_amo20",
+   "note": "hospital fee",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo10",
+   "src": "ဆေးရုံခ ရူဘယ် ၃၃၃၃ ကျတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "7777卢布"
+   ],
+   "id": "s_amo21",
+   "note": "hospital fee",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo10",
+   "src": "ဆေးရုံခ ရူဘယ် ၇၇၇၇ ကျတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "2480卢布"
+   ],
+   "id": "s_amo22",
+   "note": "hospital fee (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo11",
+   "src": "ဆေးရုံခ ရူဘယ် ၂၄၈၀ ကျတယ်။"
+  },
+  {
+   "cat": "amount",
+   "facts": [
+    "9165卢布"
+   ],
+   "id": "s_amo23",
+   "note": "hospital fee (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "amo11",
+   "src": "ဆေးရုံခ ရူဘယ် ၉၁၆၅ ကျတယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "46分钟"
+   ],
+   "id": "s_dur00",
+   "note": "registration takes",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur00",
+   "src": "စာရင်းသွင်းဖို့ မိနစ် ၄၆ ပိုင်းကြာမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "46小时"
+   ],
+   "id": "s_dur01",
+   "note": "registration takes",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur00",
+   "src": "စာရင်းသွင်းဖို့ နာရီ ၄၆ ပိုင်းကြာမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "91分钟"
+   ],
+   "id": "s_dur02",
+   "note": "registration takes (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur01",
+   "src": "စာရင်းသွင်းဖို့ မိနစ် ၉၁ ပိုင်းကြာမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "91小时"
+   ],
+   "id": "s_dur03",
+   "note": "registration takes (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur01",
+   "src": "စာရင်းသွင်းဖို့ နာရီ ၉၁ ပိုင်းကြာမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "73天"
+   ],
+   "id": "s_dur04",
+   "note": "contract lasts",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur02",
+   "src": "ဒီစာချုပ် ရက် ၇၃ ကြာမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "73年"
+   ],
+   "id": "s_dur05",
+   "note": "contract lasts",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur02",
+   "src": "ဒီစာချုပ် နှစ် ၇၃ ကြာမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "26天"
+   ],
+   "id": "s_dur06",
+   "note": "contract lasts (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur03",
+   "src": "ဒီစာချုပ် ရက် ၂၆ ကြာမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "26年"
+   ],
+   "id": "s_dur07",
+   "note": "contract lasts (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur03",
+   "src": "ဒီစာချုပ် နှစ် ၂၆ ကြာမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "58小时"
+   ],
+   "id": "s_dur08",
+   "note": "wait (homograph နာရီ)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur04",
+   "src": "နာရီတစ်လုံး ဝယ်ထားပြီး နာရီ ၅၈ စောင့်ပါ။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "58分钟"
+   ],
+   "id": "s_dur09",
+   "note": "wait (homograph နာရီ)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur04",
+   "src": "နာရီတစ်လုံး ဝယ်ထားပြီး မိနစ် ၅၈ စောင့်ပါ။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "84小时"
+   ],
+   "id": "s_dur10",
+   "note": "wait (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur05",
+   "src": "နာရီတစ်လုံး ဝယ်ထားပြီး နာရီ ၈၄ စောင့်ပါ။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "84分钟"
+   ],
+   "id": "s_dur11",
+   "note": "wait (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur05",
+   "src": "နာရီတစ်လုံး ဝယ်ထားပြီး မိနစ် ၈၄ စောင့်ပါ။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "19年"
+   ],
+   "id": "s_dur12",
+   "note": "date (homograph ရက်)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur06",
+   "src": "ရက်စွဲ ၁၉ ရက် အရင် အလုပ် နှစ် ၁၉ ပြီးမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "19天"
+   ],
+   "id": "s_dur13",
+   "note": "date (homograph ရက်)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur06",
+   "src": "ရက်စွဲ ၁၉ ရက် အရင် အလုပ် ရက် ၁၉ ပြီးမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "63年"
+   ],
+   "id": "s_dur14",
+   "note": "date (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur07",
+   "src": "ရက်စွဲ ၆၃ ရက် အရင် အလုပ် နှစ် ၆၃ ပြီးမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "63天"
+   ],
+   "id": "s_dur15",
+   "note": "date (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur07",
+   "src": "ရက်စွဲ ၆၃ ရက် အရင် အလုပ် ရက် ၆၃ ပြီးမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "82天"
+   ],
+   "id": "s_dur16",
+   "note": "work days",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur08",
+   "src": "အလုပ် ရက် ၈၂ လုပ်ရမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "82年"
+   ],
+   "id": "s_dur17",
+   "note": "work days",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur08",
+   "src": "အလုပ် နှစ် ၈၂ လုပ်ရမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "15天"
+   ],
+   "id": "s_dur18",
+   "note": "work days (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur09",
+   "src": "အလုပ် ရက် ၁၅ လုပ်ရမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "15年"
+   ],
+   "id": "s_dur19",
+   "note": "work days (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur09",
+   "src": "အလုပ် နှစ် ၁၅ လုပ်ရမယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "37年"
+   ],
+   "id": "s_dur20",
+   "note": "bus wait (homograph ဘတ်)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur10",
+   "src": "ဘတ်စ်ကား နှစ် ၃၇ စောင့်တယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "37分钟"
+   ],
+   "id": "s_dur21",
+   "note": "bus wait (homograph ဘတ်)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur10",
+   "src": "ဘတ်စ်ကား မိနစ် ၃၇ စောင့်တယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "70年"
+   ],
+   "id": "s_dur22",
+   "note": "bus wait (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur11",
+   "src": "ဘတ်စ်ကား နှစ် ၇၀ စောင့်တယ်။"
+  },
+  {
+   "cat": "duration",
+   "facts": [
+    "70分钟"
+   ],
+   "id": "s_dur23",
+   "note": "bus wait (2)",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "dur11",
+   "src": "ဘတ်စ်ကား မိနစ် ၇၀ စောင့်တယ်။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "480缅元",
+    "AFF"
+   ],
+   "id": "s_neg00",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg00",
+   "src": "ကျပ် ၄၈၀ ပါ။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "480缅元",
+    "NEG"
+   ],
+   "id": "s_neg01",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg00",
+   "src": "ကျပ် ၄၈၀ မပါဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "1590缅元",
+    "AFF"
+   ],
+   "id": "s_neg02",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg01",
+   "src": "ကျပ် ၁၅၉၀ ပါ။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "1590缅元",
+    "NEG"
+   ],
+   "id": "s_neg03",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg01",
+   "src": "ကျပ် ၁၅၉၀ မပါဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "1290泰铢",
+    "AFF"
+   ],
+   "id": "s_neg04",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg02",
+   "src": "ဘတ် ၁၂၉၀ ရှိတယ်။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "1290泰铢",
+    "NEG"
+   ],
+   "id": "s_neg05",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg02",
+   "src": "ဘတ် ၁၂၉၀ မရှိဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "375泰铢",
+    "AFF"
+   ],
+   "id": "s_neg06",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg03",
+   "src": "ဘတ် ၃၇၅ ရှိတယ်။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "375泰铢",
+    "NEG"
+   ],
+   "id": "s_neg07",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg03",
+   "src": "ဘတ် ၃၇၅ မရှိဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "65美元",
+    "AFF"
+   ],
+   "id": "s_neg08",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg04",
+   "src": "ဒေါ်လာ ၆၅ ပေးပြီ။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "65美元",
+    "NEG"
+   ],
+   "id": "s_neg09",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg04",
+   "src": "ဒေါ်လာ ၆၅ မပေးရသေးဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "985美元",
+    "AFF"
+   ],
+   "id": "s_neg10",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg05",
+   "src": "ဒေါ်လာ ၉၈၅ ပေးပြီ။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "985美元",
+    "NEG"
+   ],
+   "id": "s_neg11",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg05",
+   "src": "ဒေါ်လာ ၉၈၅ မပေးရသေးဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "8800日元",
+    "AFF"
+   ],
+   "id": "s_neg12",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg06",
+   "src": "ယန်း ၈၈၀၀ ကျော်ပြီ။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "8800日元",
+    "NEG"
+   ],
+   "id": "s_neg13",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg06",
+   "src": "ယန်း ၈၈၀၀ မကျော်သေးဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "4260日元",
+    "AFF"
+   ],
+   "id": "s_neg14",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg07",
+   "src": "ယန်း ၄၂၆၀ ကျော်ပြီ။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "4260日元",
+    "NEG"
+   ],
+   "id": "s_neg15",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg07",
+   "src": "ယန်း ၄၂၆၀ မကျော်သေးဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "210欧元",
+    "AFF"
+   ],
+   "id": "s_neg16",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg08",
+   "src": "ယူရို ၂၁၀ လိုအပ်တယ်။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "210欧元",
+    "NEG"
+   ],
+   "id": "s_neg17",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg08",
+   "src": "ယူရို ၂၁၀ မလိုအပ်ဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "1340欧元",
+    "AFF"
+   ],
+   "id": "s_neg18",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg09",
+   "src": "ယူရို ၁၃၄၀ လိုအပ်တယ်။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "1340欧元",
+    "NEG"
+   ],
+   "id": "s_neg19",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg09",
+   "src": "ယူရို ၁၃၄၀ မလိုအပ်ဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "3100卢比",
+    "AFF"
+   ],
+   "id": "s_neg20",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg10",
+   "src": "ရူပီး ၃၁၀၀ ပြန်အမ်းမယ်။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "3100卢比",
+    "NEG"
+   ],
+   "id": "s_neg21",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg10",
+   "src": "ရူပီး ၃၁၀၀ မပြန်အမ်းဘူး။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "645卢比",
+    "AFF"
+   ],
+   "id": "s_neg22",
+   "note": "affirmed",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg11",
+   "src": "ရူပီး ၆၄၅ ပြန်အမ်းမယ်။"
+  },
+  {
+   "cat": "negation",
+   "facts": [
+    "645卢比",
+    "NEG"
+   ],
+   "id": "s_neg23",
+   "note": "negated",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "neg11",
+   "src": "ရူပီး ၆၄၅ မပြန်အမ်းဘူး။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "SEND",
+    "21天"
+   ],
+   "id": "s_act00",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act00",
+   "src": "ရက် ၂၁ အတွင်း ပစ္စည်းကို ပို့လိုက်ပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "ARRIVE",
+    "21天"
+   ],
+   "id": "s_act01",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act00",
+   "src": "ရက် ၂၁ အတွင်း ပစ္စည်း ရောက်လာမယ်။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "PAY",
+    "9缅元"
+   ],
+   "id": "s_act02",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act01",
+   "src": "ကျပ် ၉ ပေးချေပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "REFUND",
+    "9缅元"
+   ],
+   "id": "s_act03",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act01",
+   "src": "ကျပ် ၉ ပြန်အမ်းပေးပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "SEND",
+    "33天"
+   ],
+   "id": "s_act04",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act02",
+   "src": "ရက် ၃၃ အတွင်း ပို့ပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "ARRIVE",
+    "33天"
+   ],
+   "id": "s_act05",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act02",
+   "src": "ရက် ၃၃ အတွင်း ရောက်မယ်။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "PAY",
+    "560泰铢"
+   ],
+   "id": "s_act06",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act03",
+   "src": "ဘတ် ၅၆၀ ပေးပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "REFUND",
+    "560泰铢"
+   ],
+   "id": "s_act07",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act03",
+   "src": "ဘတ် ၅၆၀ ပြန်အမ်းပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "SEND",
+    "47天"
+   ],
+   "id": "s_act08",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act04",
+   "src": "နေ့ ၄၇ အတွင်း ကုန်ပစ္စည်း ထွက်မယ်။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "ARRIVE",
+    "47天"
+   ],
+   "id": "s_act09",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act04",
+   "src": "နေ့ ၄၇ အတွင်း ကုန်ပစ္စည်း ဆိုက်မယ်။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "PAY",
+    "7200美元"
+   ],
+   "id": "s_act10",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act05",
+   "src": "ဒေါ်လာ ၇၂၀၀ ပေးချေပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "REFUND",
+    "7200美元"
+   ],
+   "id": "s_act11",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act05",
+   "src": "ဒေါ်လာ ၇၂၀၀ ပြန်အမ်းပေးပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "SEND",
+    "64天"
+   ],
+   "id": "s_act12",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act06",
+   "src": "ရက် ၆၄ အတွင်း ပစ္စည်းကို ပို့လိုက်ပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "ARRIVE",
+    "64天"
+   ],
+   "id": "s_act13",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act06",
+   "src": "ရက် ၆၄ အတွင်း ပစ္စည်း ရောက်လာမယ်။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "PAY",
+    "12泰铢"
+   ],
+   "id": "s_act14",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act07",
+   "src": "ဘတ် ၁၂ ပေးပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "REFUND",
+    "12泰铢"
+   ],
+   "id": "s_act15",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act07",
+   "src": "ဘတ် ၁၂ ပြန်အမ်းပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "SEND",
+    "38天"
+   ],
+   "id": "s_act16",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act08",
+   "src": "ရက် ၃၈ အတွင်း ပို့ပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "ARRIVE",
+    "38天"
+   ],
+   "id": "s_act17",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act08",
+   "src": "ရက် ၃၈ အတွင်း ရောက်မယ်။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "PAY",
+    "910美元"
+   ],
+   "id": "s_act18",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act09",
+   "src": "ဒေါ်လာ ၉၁၀ ပေးချေပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "REFUND",
+    "910美元"
+   ],
+   "id": "s_act19",
+   "note": "pay_refund",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act09",
+   "src": "ဒေါ်လာ ၉၁၀ ပြန်အမ်းပေးပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "SEND",
+    "55天"
+   ],
+   "id": "s_act20",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act10",
+   "src": "နေ့ ၅၅ အတွင်း ကုန်ပစ္စည်း ထွက်မယ်။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "ARRIVE",
+    "55天"
+   ],
+   "id": "s_act21",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act10",
+   "src": "နေ့ ၅၅ အတွင်း ကုန်ပစ္စည်း ဆိုက်မယ်။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "SEND",
+    "28天"
+   ],
+   "id": "s_act22",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act11",
+   "src": "ရက် ၂၈ အတွင်း ကုန်ပစ္စည်းကို တင်ပို့ပါ။"
+  },
+  {
+   "cat": "action",
+   "facts": [
+    "ARRIVE",
+    "28天"
+   ],
+   "id": "s_act23",
+   "note": "send_arrive",
+   "origin": "SYNTHETIC (self-composed, non-expert naturalness)",
+   "pair": "act11",
+   "src": "ရက် ၂၈ အတွင်း ကုန်ပစ္စည်း ဆိုက်ရောက်မယ်။"
+  }
+ ],
+ "max_new_tokens": 22,
+ "n": 96,
+ "origin": "SYNTHETIC (self-composed, colloquial frames, homographs, unfamiliar values); not real data; not used to fill real-sample shortfalls",
+ "pairs": 48,
+ "per_cat_pairs": 12,
+ "round": "R47.18",
+ "status": "LOCKED",
+ "task": "A91"
+}
