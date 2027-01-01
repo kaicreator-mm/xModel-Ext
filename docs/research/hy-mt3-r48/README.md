@@ -18,7 +18,7 @@
 | `trainlib.py` | Q07 配方短训、LoRA 等参数预算、建 LoRA 前随机种子与初始化身份记录、SplitEmbedding 旧行冻结、TD 蒸馏、检查点/恢复 |
 | `handlers_r48.py` | R48 的 22 个节点（C00–C14、G01–G07）实现；C13 区分 adaptive_rank/gradient/causal/circuit/mechanism_incremental_gain；G06/G07 建 LoRA 前设种子并记录初始化身份 |
 | `handlers_r49.py` | R49 的 20 个节点（C01–C08、G01–G12）实现；条件分支由调度器 gate 决定 SKIPPED 或执行 |
-| `tests/` | 176 项单元/最小真实 handler 回归，含静态未定义名、DAG 输入可达性、R44 负向身份、真实 R47 格式与清单绑定、机制选层不优于梯度负向回归、参数初始化可复现、安全边界恢复、三种子、真实联合/消融资格、部署负向路径、GPU 租约竞争及 R47 未完独立执行 |
+| `tests/` | 178 项单元/最小真实 handler 回归，含静态未定义名、DAG 输入可达性、R44 负向身份、真实 R47 格式与清单绑定、机制选层不优于梯度负向回归、参数初始化可复现、安全边界恢复、三种子、真实联合/消融资格、部署负向路径、GPU 租约竞争及 R47 未完独立执行 |
 
 ## 实现验证（非正式实验结论）
 
@@ -37,8 +37,8 @@
 
 ```bash
 python scheduler.py --root ~/.cache/mt-pruning/r48-r49-v1 \
-  --dag ~/.cache/mt-pruning/r48-r49-v1/code-r3-delta/hy-mt3-r48-r49-dag.json \
-  --runner ~/.cache/mt-pruning/r48-r49-v1/code-r3-delta/node_runner.py \
+  --dag ~/.cache/mt-pruning/r48-r49-v1/code-r3-<sha>/hy-mt3-r48-r49-dag.json \
+  --runner ~/.cache/mt-pruning/r48-r49-v1/code-r3-<sha>/node_runner.py \
   --cpu-workers 2 --gpu-workers 1
 
 # 编排端构建独立 R47.20 handoff 清单（真实 GitHub API 读取 + 本地产物绑定）
@@ -49,7 +49,7 @@ python3 handoff.py --r47-root ~/.cache/mt-pruning/r47-nnp \
 # 安全节点边界恢复（暂停旧调度器、等待在跑节点结束、重置失败节点后只启动一个新调度器）
 python3 recover.py --root ~/.cache/mt-pruning/r48-r49-v1 \
   --old-scheduler-pid <pid> --reset-tasks R48G03,R48G06 \
-  --code-dir ~/.cache/mt-pruning/r48-r49-v1/code-r3-delta \
+  --code-dir ~/.cache/mt-pruning/r48-r49-v1/code-r3-<sha> \
   --python ~/venvs/mt-r39-dense-r1/bin/python
 ```
 
