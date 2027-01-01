@@ -1,0 +1,5822 @@
+{
+ "task": "A94",
+ "round": "R47.19",
+ "n_D19": 80,
+ "systems": {
+  "base": {
+   "all": {
+    "n": 80,
+    "critical": 17,
+    "digits_ok": 67,
+    "term_wrong": 5,
+    "truncated": 0,
+    "chrf_mean": 20.63
+   },
+   "by_cat": {
+    "daily": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 20,
+     "term_wrong": 3,
+     "truncated": 0,
+     "chrf_mean": 22.2
+    },
+    "service": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 18,
+     "term_wrong": 2,
+     "truncated": 0,
+     "chrf_mean": 16.85
+    },
+    "transaction": {
+     "n": 20,
+     "critical": 7,
+     "digits_ok": 13,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 18.36
+    },
+    "travel": {
+     "n": 20,
+     "critical": 4,
+     "digits_ok": 16,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 25.1
+    }
+   }
+  },
+  "retrieval": {
+   "all": {
+    "n": 80,
+    "critical": 17,
+    "digits_ok": 65,
+    "term_wrong": 3,
+    "truncated": 0,
+    "chrf_mean": 21.1
+   },
+   "by_cat": {
+    "daily": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 19,
+     "term_wrong": 3,
+     "truncated": 0,
+     "chrf_mean": 22.46
+    },
+    "service": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 17,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 18.05
+    },
+    "transaction": {
+     "n": 20,
+     "critical": 7,
+     "digits_ok": 13,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 18.82
+    },
+    "travel": {
+     "n": 20,
+     "critical": 4,
+     "digits_ok": 16,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 25.09
+    }
+   }
+  },
+  "L31_s47": {
+   "all": {
+    "n": 80,
+    "critical": 16,
+    "digits_ok": 68,
+    "term_wrong": 5,
+    "truncated": 0,
+    "chrf_mean": 20.65
+   },
+   "by_cat": {
+    "daily": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 20,
+     "term_wrong": 3,
+     "truncated": 0,
+     "chrf_mean": 22.14
+    },
+    "service": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 18,
+     "term_wrong": 2,
+     "truncated": 0,
+     "chrf_mean": 16.99
+    },
+    "transaction": {
+     "n": 20,
+     "critical": 7,
+     "digits_ok": 13,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 17.95
+    },
+    "travel": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 17,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 25.53
+    }
+   }
+  },
+  "comp_s47": {
+   "all": {
+    "n": 80,
+    "critical": 17,
+    "digits_ok": 67,
+    "term_wrong": 5,
+    "truncated": 0,
+    "chrf_mean": 20.49
+   },
+   "by_cat": {
+    "daily": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 20,
+     "term_wrong": 3,
+     "truncated": 0,
+     "chrf_mean": 21.48
+    },
+    "service": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 18,
+     "term_wrong": 2,
+     "truncated": 0,
+     "chrf_mean": 16.79
+    },
+    "transaction": {
+     "n": 20,
+     "critical": 7,
+     "digits_ok": 13,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 17.72
+    },
+    "travel": {
+     "n": 20,
+     "critical": 4,
+     "digits_ok": 16,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 25.98
+    }
+   }
+  },
+  "lora": {
+   "all": {
+    "n": 80,
+    "critical": 41,
+    "digits_ok": 40,
+    "term_wrong": 11,
+    "truncated": 33,
+    "chrf_mean": 13.34
+   },
+   "by_cat": {
+    "daily": {
+     "n": 20,
+     "critical": 11,
+     "digits_ok": 10,
+     "term_wrong": 6,
+     "truncated": 10,
+     "chrf_mean": 11.34
+    },
+    "service": {
+     "n": 20,
+     "critical": 8,
+     "digits_ok": 12,
+     "term_wrong": 2,
+     "truncated": 7,
+     "chrf_mean": 13.28
+    },
+    "transaction": {
+     "n": 20,
+     "critical": 10,
+     "digits_ok": 10,
+     "term_wrong": 0,
+     "truncated": 6,
+     "chrf_mean": 14.18
+    },
+    "travel": {
+     "n": 20,
+     "critical": 12,
+     "digits_ok": 8,
+     "term_wrong": 3,
+     "truncated": 10,
+     "chrf_mean": 14.54
+    }
+   }
+  },
+  "lora_retrieval": {
+   "all": {
+    "n": 80,
+    "critical": 36,
+    "digits_ok": 45,
+    "term_wrong": 5,
+    "truncated": 23,
+    "chrf_mean": 14.86
+   },
+   "by_cat": {
+    "daily": {
+     "n": 20,
+     "critical": 8,
+     "digits_ok": 13,
+     "term_wrong": 3,
+     "truncated": 7,
+     "chrf_mean": 12.94
+    },
+    "service": {
+     "n": 20,
+     "critical": 7,
+     "digits_ok": 13,
+     "term_wrong": 1,
+     "truncated": 5,
+     "chrf_mean": 15.68
+    },
+    "transaction": {
+     "n": 20,
+     "critical": 11,
+     "digits_ok": 9,
+     "term_wrong": 1,
+     "truncated": 4,
+     "chrf_mean": 13.36
+    },
+    "travel": {
+     "n": 20,
+     "critical": 10,
+     "digits_ok": 10,
+     "term_wrong": 0,
+     "truncated": 7,
+     "chrf_mean": 17.46
+    }
+   }
+  },
+  "base_native": {
+   "all": {
+    "n": 80,
+    "critical": 25,
+    "digits_ok": 75,
+    "term_wrong": 20,
+    "truncated": 3,
+    "chrf_mean": 2.22
+   },
+   "by_cat": {
+    "daily": {
+     "n": 20,
+     "critical": 8,
+     "digits_ok": 19,
+     "term_wrong": 7,
+     "truncated": 1,
+     "chrf_mean": 1.85
+    },
+    "service": {
+     "n": 20,
+     "critical": 8,
+     "digits_ok": 20,
+     "term_wrong": 8,
+     "truncated": 0,
+     "chrf_mean": 3.72
+    },
+    "transaction": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 18,
+     "term_wrong": 1,
+     "truncated": 2,
+     "chrf_mean": 1.15
+    },
+    "travel": {
+     "n": 20,
+     "critical": 6,
+     "digits_ok": 18,
+     "term_wrong": 4,
+     "truncated": 0,
+     "chrf_mean": 2.15
+    }
+   }
+  },
+  "lora_native": {
+   "all": {
+    "n": 80,
+    "critical": 16,
+    "digits_ok": 67,
+    "term_wrong": 4,
+    "truncated": 2,
+    "chrf_mean": 21.18
+   },
+   "by_cat": {
+    "daily": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 20,
+     "term_wrong": 3,
+     "truncated": 0,
+     "chrf_mean": 23.19
+    },
+    "service": {
+     "n": 20,
+     "critical": 2,
+     "digits_ok": 18,
+     "term_wrong": 1,
+     "truncated": 0,
+     "chrf_mean": 17.6
+    },
+    "transaction": {
+     "n": 20,
+     "critical": 8,
+     "digits_ok": 12,
+     "term_wrong": 0,
+     "truncated": 2,
+     "chrf_mean": 17.51
+    },
+    "travel": {
+     "n": 20,
+     "critical": 3,
+     "digits_ok": 17,
+     "term_wrong": 0,
+     "truncated": 0,
+     "chrf_mean": 26.44
+    }
+   }
+  },
+  "lora_retrieval_native": {
+   "all": {
+    "n": 80,
+    "critical": 16,
+    "digits_ok": 67,
+    "term_wrong": 4,
+    "truncated": 2,
+    "chrf_mean": 21.33
+   },
+   "by_cat": {
+    "daily": {
+     "n": 20,
+     "critical": 2,
+     "digits_ok": 20,
+     "term_wrong": 2,
+     "truncated": 0,
+     "chrf_mean": 24.21
+    },
+    "service": {
+     "n": 20,
+     "critical": 2,
+     "digits_ok": 18,
+     "term_wrong": 1,
+     "truncated": 0,
+     "chrf_mean": 18.94
+    },
+    "transaction": {
+     "n": 20,
+     "critical": 8,
+     "digits_ok": 12,
+     "term_wrong": 0,
+     "truncated": 2,
+     "chrf_mean": 16.04
+    },
+    "travel": {
+     "n": 20,
+     "critical": 4,
+     "digits_ok": 17,
+     "term_wrong": 1,
+     "truncated": 0,
+     "chrf_mean": 26.13
+    }
+   }
+  }
+ },
+ "protocols": {
+  "research_prompt": "R47 Chinese translation prompt (将以下文本翻译为中文…); L31_s47/comp_s47 hooks and retrieval arms; LoRA under it is out-of-distribution (loops, truncates)",
+  "native_prompt": "R46.8 mtpruning default-translation prompt (English template, model-card default); base_native, lora_native, lora_retrieval_native"
+ },
+ "per_item": {
+  "D19-dai-00": {
+   "cat": "daily",
+   "base": {
+    "chrf": 12.57254594576565,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "带了伞吗？没带的，我们就一起撑着吧。"
+   },
+   "retrieval": {
+    "chrf": 12.57254594576565,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "带了伞吗？没带的，我们就一起撑着吧。"
+   },
+   "L31_s47": {
+    "chrf": 12.57254594576565,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "带了伞吗？没带的，我们就一起撑着吧。"
+   },
+   "comp_s47": {
+    "chrf": 12.57254594576565,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "带了伞吗？没带的，我们就一起撑着吧。"
+   },
+   "lora": {
+    "chrf": 13.876089801679475,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n带伞了吗？没带的话我们一块儿撑伞。"
+   },
+   "lora_retrieval": {
+    "chrf": 13.876089801679475,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n带伞了吗？没带的话我们一块儿撑伞。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 16.643514652901455,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n带伞了吗？没带的话咱们就一起带一把吧。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 16.643514652901455,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n带伞了吗？没带的话咱们就一起带一把吧。"
+   }
+  },
+  "D19-dai-01": {
+   "cat": "daily",
+   "base": {
+    "chrf": 16.417592995508755,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "时间已经太晚了，没能买到直达车票，只好在半路上换乘一辆车。"
+   },
+   "retrieval": {
+    "chrf": 16.417592995508755,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "时间已经太晚了，没能买到直达车票，只好在半路上换乘一辆车。"
+   },
+   "L31_s47": {
+    "chrf": 16.417592995508755,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "时间已经太晚了，没能买到直达车票，只好在半路上换乘一辆车。"
+   },
+   "comp_s47": {
+    "chrf": 15.977565406641764,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "时间已经太晚了，没能买到直达车票，只好在半路上换乘了车。"
+   },
+   "lora": {
+    "chrf": 8.663147544930165,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " \n因为太晚了，没能赶上直达车，只好在半路换乘了。\n因为太晚了，没能赶上直达车，只好在半路换乘了。"
+   },
+   "lora_retrieval": {
+    "chrf": 8.663147544930165,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " \n因为太晚了，没能赶上直达车，只好在半路换乘了。\n因为太晚了，没能赶上直达车，只好在半路换乘了。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 17.819509811495408,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " \n\n因为太晚了，没能拿到直达票，只好在半路换乘了一次。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 17.819509811495408,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " \n\n因为太晚了，没能拿到直达票，只好在半路换乘了一次。"
+   }
+  },
+  "D19-dai-02": {
+   "cat": "daily",
+   "base": {
+    "chrf": 11.273897768613423,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "因为道路被堵，只能堵车，我开了半个小时。"
+   },
+   "retrieval": {
+    "chrf": 17.474750078558873,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "因为道路被堵住了，只能绕路，足足开了半小时。"
+   },
+   "L31_s47": {
+    "chrf": 10.94946139957457,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "因为道路被堵，只能堵车行驶，足足开了半个小时。"
+   },
+   "comp_s47": {
+    "chrf": 18.148606243587068,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "因为道路被堵，只能堵车行驶，足足开了半小时。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": " \n把车停在路边，把车钥匙放在车里，把车锁好，然后去上班。\n把车停在路边，把车钥匙放在车里，"
+   },
+   "lora_retrieval": {
+    "chrf": 9.401546067637376,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n那条路只有两条车道，因为堵车，我只好花了半个小时才把车开过去。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 4.0431266846361185,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": " \n因为堵车，我只好把两路公交都挤进一个车厢里。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 13.085599985433866,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n因为堵车，我只好把那两条街隔开了，绕了半个小时才过去。"
+   }
+  },
+  "D19-dai-03": {
+   "cat": "daily",
+   "base": {
+    "chrf": 15.167839204351887,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "知道路了吗？不知道的话就跟着我吧。"
+   },
+   "retrieval": {
+    "chrf": 15.167839204351887,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "知道路了吗？不知道的话就跟着我吧。"
+   },
+   "L31_s47": {
+    "chrf": 15.167839204351887,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "知道路了吗？不知道的话就跟着我吧。"
+   },
+   "comp_s47": {
+    "chrf": 15.167839204351887,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "知道路了吗？不知道的话就跟着我吧。"
+   },
+   "lora": {
+    "chrf": 5.7915057915057915,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n我知道路了。如果你不知道路，就跟我一起走吧。"
+   },
+   "lora_retrieval": {
+    "chrf": 5.7915057915057915,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n我知道路了。如果你不知道路，就跟我一起走吧。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 2.0408163265306123,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n“我知道了，师傅。我以后会注意的。”"
+   },
+   "lora_retrieval_native": {
+    "chrf": 2.0408163265306123,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n“我知道了，师傅。我以后会注意的。”"
+   }
+  },
+  "D19-dai-04": {
+   "cat": "daily",
+   "base": {
+    "chrf": 10.83342568990358,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天太热了，只走了两步，就浑身都湿透了。"
+   },
+   "retrieval": {
+    "chrf": 12.972769766214995,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天太热了，只走了两步就浑身都湿透了。"
+   },
+   "L31_s47": {
+    "chrf": 10.698163057271838,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天太热了，只走了两步，就已经汗流浃背了。"
+   },
+   "comp_s47": {
+    "chrf": 13.143492122755477,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天太热了，只走了两步就浑身湿透了。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " 我刚从外面回来，浑身都湿透了。 今天天气太热了，我刚从外面回来，浑身都湿透了。 今天天气太热了"
+   },
+   "lora_retrieval": {
+    "chrf": 11.762509212749995,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n\n今天天气太热了，光是迈两步就浑身都湿透了。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 11.762509212749995,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n今天天气太热了，光是迈两步就浑身都湿透了。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 18.9944798423222,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 今天热得要命，光是迈两步就浑身冒汗了。"
+   }
+  },
+  "D19-dai-05": {
+   "cat": "daily",
+   "base": {
+    "chrf": 29.034538948336134,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "房间里非常暗，不开灯看书会伤到眼睛。"
+   },
+   "retrieval": {
+    "chrf": 29.034538948336134,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "房间里非常暗，不开灯看书会伤到眼睛。"
+   },
+   "L31_s47": {
+    "chrf": 29.034538948336134,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "房间里非常暗，不开灯看书会伤到眼睛。"
+   },
+   "comp_s47": {
+    "chrf": 18.967978941299126,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "房间里非常暗，不打开灯看书会伤到眼睛。"
+   },
+   "lora": {
+    "chrf": 34.81196175425333,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "。\n房间里太暗了，不点灯看书会伤眼睛的。"
+   },
+   "lora_retrieval": {
+    "chrf": 34.81196175425333,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "。\n房间里太暗了，不点灯看书会伤眼睛的。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 35.880322117195405,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n房间里太暗了，不点灯看书会伤眼睛。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 35.880322117195405,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n房间里太暗了，不点灯看书会伤眼睛。"
+   }
+  },
+  "D19-dai-06": {
+   "cat": "daily",
+   "base": {
+    "chrf": 16.73739749836867,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "价格比普通价格稍高一些，但在这里既干净，也无需去讨价还价。"
+   },
+   "retrieval": {
+    "chrf": 16.73739749836867,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "价格比普通价格稍高一些，但在这里既干净，也无需去讨价还价。"
+   },
+   "L31_s47": {
+    "chrf": 19.6623189268137,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "价格比普通价格稍高一点，但在这里既干净，也无需特意去讨价还价。"
+   },
+   "comp_s47": {
+    "chrf": 16.495462219809028,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "价格比普通价格稍高一些，但在这里既干净，也无需特意去讨价还价。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 我买这个东西的时候，我本来想买一个便宜一点的，但是看到这个，我决定还是买这个。\n虽然价格比平时稍微贵一点，但这里的"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 我买这个东西的时候，我本来想买一个便宜一点的，但是看到这个，我决定还是买这个。\n虽然价格比平时稍微贵一点，但这里的"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 21.95161336791015,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n虽然价格比普通价格略高一点，但这里的食材新鲜又干净，完全没必要特意去市场买。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 21.95161336791015,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n虽然价格比普通价格略高一点，但这里的食材新鲜又干净，完全没必要特意去市场买。"
+   }
+  },
+  "D19-dai-07": {
+   "cat": "daily",
+   "base": {
+    "chrf": 12.080015030890932,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "如果你没有足够的现金，我会先垫付，等回到家后再商量。"
+   },
+   "retrieval": {
+    "chrf": 12.080015030890932,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "如果你没有足够的现金，我会先垫付，等回到家后再商量。"
+   },
+   "L31_s47": {
+    "chrf": 12.188565564565588,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "如果你没有足够的现金，我会先垫付，等回到家后再谈。"
+   },
+   "comp_s47": {
+    "chrf": 12.080015030890932,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "如果你没有足够的现金，我会先垫付，等回到家后再商量。"
+   },
+   "lora": {
+    "chrf": 12.165325069181844,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n如果你手头没有足够的现金，我会先垫付一笔，等回到家再跟你商量。"
+   },
+   "lora_retrieval": {
+    "chrf": 12.165325069181844,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n如果你手头没有足够的现金，我会先垫付一笔，等回到家再跟你商量。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 12.40344825828642,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n如果你手头没带现金，我可以先帮你垫付，等回到家再跟你商量。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 12.40344825828642,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n如果你手头没带现金，我可以先帮你垫付，等回到家再跟你商量。"
+   }
+  },
+  "D19-dai-08": {
+   "cat": "daily",
+   "base": {
+    "chrf": 36.625057452244405,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我说的不是刚才那辆快车，而是后面来的普通车。"
+   },
+   "retrieval": {
+    "chrf": 36.625057452244405,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我说的不是刚才那辆快车，而是后面来的普通车。"
+   },
+   "L31_s47": {
+    "chrf": 36.625057452244405,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我说的不是刚才那辆快车，而是后面来的普通车。"
+   },
+   "comp_s47": {
+    "chrf": 36.625057452244405,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我说的不是刚才那辆快车，而是后面来的普通车。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n我刚才说的不是刚才那辆快跑的出租车，而是后面那辆普通轿车。\n我刚才说的不是刚才那辆快跑的出租车，而是后面"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n我刚才说的不是刚才那辆快跑的出租车，而是后面那辆普通轿车。\n我刚才说的不是刚才那辆快跑的出租车，而是后面"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 27.04180876628093,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我说的是刚才那辆快车，不是后面那辆普通货车。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 27.04180876628093,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我说的是刚才那辆快车，不是后面那辆普通货车。"
+   }
+  },
+  "D19-dai-09": {
+   "cat": "daily",
+   "base": {
+    "chrf": 13.145524216441448,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "早上明明阳光明媚得很明显，可到了中午，怎么就下起了又大又黑的暴雨了呢？"
+   },
+   "retrieval": {
+    "chrf": 13.145524216441448,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "早上明明阳光明媚得很明显，可到了中午，怎么就下起了又大又黑的暴雨了呢？"
+   },
+   "L31_s47": {
+    "chrf": 13.359381802602305,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "早上明明阳光明媚得很明显，到了中午，怎么就下起了又大又黑的暴雨呢？"
+   },
+   "comp_s47": {
+    "chrf": 12.094364333737863,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "早上明明阳光明媚得很明显，可到了中午，怎么就下起了又大又密的雨了呢？"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " \n昨天我刚从医院回来，今天早上我刚洗完澡，今天下午我打算去吃午饭，然后去逛逛街，顺便也顺便去逛"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " \n昨天我刚从医院回来，今天早上我刚洗完澡，今天下午我打算去吃午饭，然后去逛逛街，顺便也顺便去逛"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 14.798912977165568,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " \n早上阳光那么足，中午怎么突然下起倾盆大雨了？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 14.798912977165568,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " \n早上阳光那么足，中午怎么突然下起倾盆大雨了？"
+   }
+  },
+  "D19-dai-10": {
+   "cat": "daily",
+   "base": {
+    "chrf": 45.084529890347575,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个工具是他借给邻居用了三次之后，现在才拿回来的。"
+   },
+   "retrieval": {
+    "chrf": 45.084529890347575,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个工具是他借给邻居用了三次之后，现在才拿回来的。"
+   },
+   "L31_s47": {
+    "chrf": 38.931614092072515,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个工具是他借给邻居用了三次之后，现在才拿回来。"
+   },
+   "comp_s47": {
+    "chrf": 38.931614092072515,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个工具是他借给邻居用了三次之后，现在才拿回来。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 他最近一直忙于工作，没时间买新东西。\n他最近一直忙于工作，没时间买新东西。\n他最近一直忙于工作，没时间买"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 他最近一直忙于工作，没时间买新东西。\n他最近一直忙于工作，没时间买新东西。\n他最近一直忙于工作，没时间买"
+   },
+   "base_native": {
+    "chrf": 37.079276202844156,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n`这个工具是他借给邻居的，用完了就刚刚才拿回来。`"
+   },
+   "lora_native": {
+    "chrf": 34.959648938066245,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n这台设备是他借给邻居用完了，现在才拿回来。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 34.959648938066245,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n这台设备是他借给邻居用完了，现在才拿回来。"
+   }
+  },
+  "D19-dai-11": {
+   "cat": "daily",
+   "base": {
+    "chrf": 22.302857046052303,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这家理发店虽然装修简单，但师傅的手艺真的很好。"
+   },
+   "retrieval": {
+    "chrf": 22.302857046052303,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这家理发店虽然装修简单，但师傅的手艺真的很好。"
+   },
+   "L31_s47": {
+    "chrf": 20.267459273108873,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这家理发店虽然布置简单，但师傅的手艺真的很好。"
+   },
+   "comp_s47": {
+    "chrf": 20.267459273108873,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这家理发店虽然布置简单，但师傅的手艺真的很好。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 我刚剪完，感觉自己像换了新发型。 \n\n这家理发店装修很干净，环境很舒适。 \n\n这家理发店装修很干净，环境"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 我刚剪完，感觉自己像换了新发型。 \n\n这家理发店装修很干净，环境很舒适。 \n\n这家理发店装修很干净，环境"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 55.60447350517717,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n这家理发店虽然装修很朴素，但师傅手艺真不错。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 55.60447350517717,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n这家理发店虽然装修很朴素，但师傅手艺真不错。"
+   }
+  },
+  "D19-dai-12": {
+   "cat": "daily",
+   "base": {
+    "chrf": 19.52483841728393,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请在这张纸上拨那个电话号码给我，因为我视力不太好。"
+   },
+   "retrieval": {
+    "chrf": 19.52483841728393,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请在这张纸上拨那个电话号码给我，因为我视力不太好。"
+   },
+   "L31_s47": {
+    "chrf": 19.52483841728393,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请在这张纸上拨那个电话号码给我，因为我视力不太好。"
+   },
+   "comp_s47": {
+    "chrf": 19.52483841728393,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请在这张纸上拨那个电话号码给我，因为我视力不太好。"
+   },
+   "lora": {
+    "chrf": 34.123683485604595,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n请帮我拨通这张纸上的电话号码，我视力不太好。"
+   },
+   "lora_retrieval": {
+    "chrf": 34.123683485604595,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n请帮我拨通这张纸上的电话号码，我视力不太好。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "  \n`ကျေးဇူး�အမျာ�ဘူး၊ �ကျွန်တော �အဲဒီအ�"
+   },
+   "lora_native": {
+    "chrf": 35.24453225012688,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n麻烦您拨打一下这张纸上的电话号码，我视力不太好。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 35.24453225012688,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n麻烦您拨打一下这张纸上的电话号码，我视力不太好。"
+   }
+  },
+  "D19-dai-13": {
+   "cat": "daily",
+   "base": {
+    "chrf": 69.36325473815845,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "刚才打电话的不是房东，是楼下杂货店老板。"
+   },
+   "retrieval": {
+    "chrf": 69.36325473815845,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "刚才打电话的不是房东，是楼下杂货店老板。"
+   },
+   "L31_s47": {
+    "chrf": 69.36325473815845,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "刚才打电话的不是房东，是楼下杂货店老板。"
+   },
+   "comp_s47": {
+    "chrf": 69.36325473815845,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "刚才打电话的不是房东，是楼下杂货店老板。"
+   },
+   "lora": {
+    "chrf": 50.60427467653839,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 她刚才打电话过来，不是房东，而是楼下杂货店老板。"
+   },
+   "lora_retrieval": {
+    "chrf": 50.60427467653839,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 她刚才打电话过来，不是房东，而是楼下杂货店老板。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 64.62336689061588,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n刚才打电话的人不是房东，是楼下杂货店老板。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 64.62336689061588,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n刚才打电话的人不是房东，是楼下杂货店老板。"
+   }
+  },
+  "D19-dai-14": {
+   "cat": "daily",
+   "base": {
+    "chrf": 27.21915473359442,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "隔壁家的那只小猫今天也来到我们院子里，又来晒太阳了。"
+   },
+   "retrieval": {
+    "chrf": 27.21915473359442,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "隔壁家的那只小猫今天也来到我们院子里，又来晒太阳了。"
+   },
+   "L31_s47": {
+    "chrf": 27.21915473359442,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "隔壁家的那只小猫今天也来到我们院子里，又来晒太阳了。"
+   },
+   "comp_s47": {
+    "chrf": 27.21915473359442,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "隔壁家的那只小猫今天也来到我们院子里，又来晒太阳了。"
+   },
+   "lora": {
+    "chrf": 32.819902152125906,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 我家的猫今天又来我们家院子里晒太阳了。"
+   },
+   "lora_retrieval": {
+    "chrf": 32.819902152125906,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 我家的猫今天又来我们家院子里晒太阳了。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 44.23929343016745,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n隔壁邻居家的猫今天又来我们家院子里晒太阳了。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 44.23929343016745,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n隔壁邻居家的猫今天又来我们家院子里晒太阳了。"
+   }
+  },
+  "D19-dai-15": {
+   "cat": "daily",
+   "base": {
+    "chrf": 16.21701312103789,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我不认识这个缅甸地址，能帮我读一下吗？"
+   },
+   "retrieval": {
+    "chrf": 16.21701312103789,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我不认识这个缅甸地址，能帮我读一下吗？"
+   },
+   "L31_s47": {
+    "chrf": 16.21701312103789,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我不认识这个缅甸地址，能帮我读一下吗？"
+   },
+   "comp_s47": {
+    "chrf": 16.21701312103789,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我不认识这个缅甸地址，能帮我读一下吗？"
+   },
+   "lora": {
+    "chrf": 17.040761949526274,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n我不太会读缅甸语，能不能请您读一下这个缅甸地址给我听？"
+   },
+   "lora_retrieval": {
+    "chrf": 17.040761949526274,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n我不太会读缅甸语，能不能请您读一下这个缅甸地址给我听？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 12.547438308895483,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我不太会读缅甸语，能不能帮我读一下这个地址？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 12.547438308895483,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我不太会读缅甸语，能不能帮我读一下这个地址？"
+   }
+  },
+  "D19-dai-16": {
+   "cat": "daily",
+   "base": {
+    "chrf": 13.01395079558067,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "水管是我兄弟帮忙修好的，外面那位先生付了钱，却没有来叫我。"
+   },
+   "retrieval": {
+    "chrf": 13.01395079558067,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "水管是我兄弟帮忙修好的，外面那位先生付了钱，却没有来叫我。"
+   },
+   "L31_s47": {
+    "chrf": 15.135451560020746,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "水管是我兄弟帮忙修好的，外面师傅付了钱，却没有来叫我。"
+   },
+   "comp_s47": {
+    "chrf": 15.135451560020746,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "水管是我兄弟帮忙修好的，外面师傅付了钱，却没有来叫我。"
+   },
+   "lora": {
+    "chrf": 16.920683658653623,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 我哥帮我修好了水管，因为外面师傅没付钱就直接走了。"
+   },
+   "lora_retrieval": {
+    "chrf": 16.920683658653623,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 我哥帮我修好了水管，因为外面师傅没付钱就直接走了。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 12.236559015407396,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n水管是我哥帮忙修的，师傅在外面，我没法叫他进来。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 12.236559015407396,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n水管是我哥帮忙修的，师傅在外面，我没法叫他进来。"
+   }
+  },
+  "D19-dai-17": {
+   "cat": "daily",
+   "base": {
+    "chrf": 15.465679142611496,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "昨晚风很大，树枝折断，所以早上为了清理这条路，不得不关闭了一小时。"
+   },
+   "retrieval": {
+    "chrf": 12.251195041881394,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "昨晚风很大，树枝折断，所以早上为了清理这条路，不得不关闭了 1 小时。"
+   },
+   "L31_s47": {
+    "chrf": 15.465679142611496,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "昨晚风很大，树枝折断，所以早上为了清理这条路，不得不关闭了一小时。"
+   },
+   "comp_s47": {
+    "chrf": 15.465679142611496,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": "昨晚风很大，树枝折断，所以早上为了清理这条路，不得不关闭了一小时。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "小时",
+     "天"
+    ],
+    "out": " 今天早上，我决定把这条街彻底清理干净，把那些树枝和落叶彻底清除掉。\n\n昨天晚上刮大风，树枝折断了，所以今天早上不得不"
+   },
+   "lora_retrieval": {
+    "chrf": 10.889701221548538,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 今天早上，为了清理这条道路，不得不关闭道路一小时。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "小时",
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 11.552870866478335,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n由于昨晚刮大风，树枝折断，今天早上不得不暂停施工一小时，把树枝清理干净。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 15.611711232322701,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 因为昨晚刮大风导致树枝折断，所以今天早上不得不暂停一小时来清理这条道路。"
+   }
+  },
+  "D19-dai-18": {
+   "cat": "daily",
+   "base": {
+    "chrf": 32.67081602367563,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "老板不是叫你，是财务室阿姨要你签字。"
+   },
+   "retrieval": {
+    "chrf": 32.67081602367563,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "老板不是叫你，是财务室阿姨要你签字。"
+   },
+   "L31_s47": {
+    "chrf": 32.67081602367563,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "老板不是叫你，是财务室阿姨要你签字。"
+   },
+   "comp_s47": {
+    "chrf": 26.61152412819051,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "老板叫你并不是为了什么，是财务室阿姨叫你签字。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n老板不是叫你，是会计部主管叫你。\n老板不是叫你，是财务总监叫你。\n老板不是叫你，是审计师叫你"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n老板不是叫你，是会计部主管叫你。\n老板不是叫你，是财务总监叫你。\n老板不是叫你，是审计师叫你"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 17.387681687440278,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n老板不是叫你，是会计室阿姨要签字。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 17.387681687440278,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n老板不是叫你，是会计室阿姨要签字。"
+   }
+  },
+  "D19-dai-19": {
+   "cat": "daily",
+   "base": {
+    "chrf": 9.323324975402288,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这双封闭式鞋很轻，即使整天走路，脚也不会觉得累。"
+   },
+   "retrieval": {
+    "chrf": 9.323324975402288,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这双封闭式鞋很轻，即使整天走路，脚也不会觉得累。"
+   },
+   "L31_s47": {
+    "chrf": 11.414025957181192,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这双封闭鞋穿起来非常轻盈，即使一整天都在走路，脚也不会觉得累。"
+   },
+   "comp_s47": {
+    "chrf": 9.514411844149828,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这双封闭式鞋很轻，即使整天走路，脚也不会累。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " 我穿了它出门，感觉自己像穿着一双轻飘飘的云朵。\n这双鞋的鞋底很软，走路的时候脚底会发出轻微的“"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " 我穿了它出门，感觉自己像穿着一双轻飘飘的云朵。\n这双鞋的鞋底很软，走路的时候脚底会发出轻微的“"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 11.050521251002406,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这双运动鞋穿起来特别轻，走了一整天脚也不酸。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 11.050521251002406,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这双运动鞋穿起来特别轻，走了一整天脚也不酸。"
+   }
+  },
+  "D19-trx-00": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 7.025225460724088,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个瓦图有毛边，请再换一副。"
+   },
+   "retrieval": {
+    "chrf": 7.025225460724088,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个瓦图有毛边，请再换一副。"
+   },
+   "L31_s47": {
+    "chrf": 7.025225460724088,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个瓦图有毛边，请再换一副。"
+   },
+   "comp_s47": {
+    "chrf": 10.480461125062188,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个碗边缘有毛刺，请再换一副吧。"
+   },
+   "lora": {
+    "chrf": 28.36750242609252,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n这件毛巾布有毛边，麻烦帮我换一件新的。"
+   },
+   "lora_retrieval": {
+    "chrf": 28.36750242609252,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n这件毛巾布有毛边，麻烦帮我换一件新的。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "  \n`ဒီဝါး�တူက �အစွန်း�အစတွင့္္္္္္"
+   },
+   "lora_native": {
+    "chrf": 28.817153390975562,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n这件竹制餐具有毛边，麻烦帮我换一件新的。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 28.817153390975562,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n这件竹制餐具有毛边，麻烦帮我换一件新的。"
+   }
+  },
+  "D19-trx-01": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 16.76530183861958,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请再给我三粒玉米。"
+   },
+   "retrieval": {
+    "chrf": 16.76530183861958,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请再给我三粒玉米。"
+   },
+   "L31_s47": {
+    "chrf": 16.76530183861958,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请再给我三粒玉米。"
+   },
+   "comp_s47": {
+    "chrf": 16.76530183861958,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请再给我三份玉米。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 谢谢。\n请再给我一些玉米和红薯。谢谢。\n请再给我一些玉米和红薯。谢谢。\n请再给我一些玉米和红薯。谢谢。"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 谢谢。\n请再给我一些玉米和红薯。谢谢。\n请再给我一些玉米和红薯。谢谢。\n请再给我一些玉米和红薯。谢谢。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 9.185185185185185,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请再给我一些玉米和土豆。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 9.185185185185185,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请再给我一些玉米和土豆。"
+   }
+  },
+  "D19-trx-02": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 33.00428595480406,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "随行的人对牛奶和奶酪过敏，如果甜点里有奶油，请换成水果盘吧。"
+   },
+   "retrieval": {
+    "chrf": 33.00428595480406,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "随行的人对牛奶和奶酪过敏，如果甜点里有奶油，请换成水果盘吧。"
+   },
+   "L31_s47": {
+    "chrf": 33.00428595480406,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "随行的人对牛奶和奶酪过敏，如果甜点里有奶油，请换成水果盘吧。"
+   },
+   "comp_s47": {
+    "chrf": 33.00428595480406,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "随行的人对牛奶和奶酪过敏，如果甜点里有奶油，请换成水果盘吧。"
+   },
+   "lora": {
+    "chrf": 28.013467742346563,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 谢谢！\n随行人员因牛奶和奶酪过敏，如果甜点里含有奶油，请帮她换成水果碗。谢谢！"
+   },
+   "lora_retrieval": {
+    "chrf": 28.013467742346563,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 谢谢！\n随行人员因牛奶和奶酪过敏，如果甜点里含有奶油，请帮她换成水果碗。谢谢！"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 28.671489029945068,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n因为随行的人对牛奶和奶酪过敏，所以请把甜点里的奶油换成水果碗。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 28.671489029945068,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n因为随行的人对牛奶和奶酪过敏，所以请把甜点里的奶油换成水果碗。"
+   }
+  },
+  "D19-trx-03": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 10.233983006721575,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我会把两个袋子包起来，确保结实。"
+   },
+   "retrieval": {
+    "chrf": 20.108795768560974,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我会给两个袋子套上，让它结实点。"
+   },
+   "L31_s47": {
+    "chrf": 10.399673079583884,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我会把两个袋子绑好，确保结实。"
+   },
+   "comp_s47": {
+    "chrf": 7.907179581344106,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我会把两个袋子套上去，确保牢靠。"
+   },
+   "lora": {
+    "chrf": 8.612252887062047,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n把两个袋子都套上，确保它们结实结实。\n把两个袋子都套上，确保它们结实结实。"
+   },
+   "lora_retrieval": {
+    "chrf": 10.613845440142848,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n我给你套上两个背带，好撑得住。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 9.767223547004617,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我会帮您把两个袋子绑紧，让它们更结实。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 10.441056221455497,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我会给你套上两个背带，好撑得住。"
+   }
+  },
+  "D19-trx-04": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 17.98873561952079,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "预订的炸面饼马上就要好了，请耐心等两分钟左右。"
+   },
+   "retrieval": {
+    "chrf": 11.098404972034768,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "预订的炸饭现在就要做好了，请耐心等待大约 年 分钟。"
+   },
+   "L31_s47": {
+    "chrf": 11.87480930870968,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "预订的炸饭现在就要做好了，请耐心等待两分钟左右。"
+   },
+   "comp_s47": {
+    "chrf": 12.00799192140774,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "预订的炸饭现在就要做好了，请耐心等待两分钟吧。"
+   },
+   "lora": {
+    "chrf": 34.800802662288675,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n我点的外卖正在做，请稍等两分钟。"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "分钟"
+    ],
+    "out": "\n刚做好好的，请稍等两分钟。\n我刚把那个菜单上写好的，请稍等两分钟。\n我刚把那个菜单上"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "分钟"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 39.0670406606984,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我点的外卖马上就到了，请稍等两分钟。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 22.358343580614513,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 您点的炸鸡马上就做好了，请耐心等两分钟左右。"
+   }
+  },
+  "D19-trx-05": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 6.775200222238312,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "请加入300克芝麻，希望是未加盐、已经炒熟的。"
+   },
+   "retrieval": {
+    "chrf": 6.775200222238312,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "请加入300克芝麻，希望是未加盐、已经炒熟的。"
+   },
+   "L31_s47": {
+    "chrf": 6.775200222238312,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "请加入300克芝麻，希望是未加盐、已经炒熟的。"
+   },
+   "comp_s47": {
+    "chrf": 6.775200222238312,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "请加入300克芝麻，希望是未加盐、已经炒熟的。"
+   },
+   "lora": {
+    "chrf": 5.934908986943677,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n请加300克椰枣，我要不加盐、现煮现捞的。"
+   },
+   "lora_retrieval": {
+    "chrf": 5.934908986943677,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n请加300克椰枣，我要不加盐、现煮现捞的。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 8.664917778795028,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n请给我300克椰枣，不加盐，要现煮好的。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 8.664917778795028,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n请给我300克椰枣，不加盐，要现煮好的。"
+   }
+  },
+  "D19-trx-06": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 15.725899268858182,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "刚才买的辣椒酱瓶子，瓶口裂开了、还渗着，请给我换一个好一点的瓶子吧。"
+   },
+   "retrieval": {
+    "chrf": 15.725899268858182,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "刚才买的辣椒酱瓶子，瓶口裂开了、还渗着，请给我换一个好一点的瓶子吧。"
+   },
+   "L31_s47": {
+    "chrf": 15.725899268858182,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "刚才买的辣椒酱瓶子，瓶口裂开了、还渗着，请给我换一个好一点的瓶子吧。"
+   },
+   "comp_s47": {
+    "chrf": 18.03338160672815,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "刚才买的辣椒酱瓶子，瓶口裂开了、还渗着，请给我换一瓶好的吧。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 谢谢。\n我刚才买的那瓶酱油，瓶子破了，漏出来一点酱油。麻烦帮我换一瓶新的吧。谢谢。\n我刚才买的那瓶酱油，"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 谢谢。\n我刚才买的那瓶酱油，瓶子破了，漏出来一点酱油。麻烦帮我换一瓶新的吧。谢谢。\n我刚才买的那瓶酱油，"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 22.74407786830147,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n刚才买的酱油瓶子裂了，漏了，麻烦帮我换一瓶好的。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 22.74407786830147,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n刚才买的酱油瓶子裂了，漏了，麻烦帮我换一瓶好的。"
+   }
+  },
+  "D19-trx-07": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 8.664862746406058,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "刚采摘的蕨菜一束是500基普吗？"
+   },
+   "retrieval": {
+    "chrf": 7.760702490626008,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "刚采摘的一束蕨叶，500缅元吗？"
+   },
+   "L31_s47": {
+    "chrf": 8.611042725095679,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "刚采摘的一束蕨菜，500缅元吗？"
+   },
+   "comp_s47": {
+    "chrf": 9.631954659928903,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "刚采摘的蕨菜一束500缅元吗？"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n刚摘的荷叶一捆500缅币？\n刚摘的荷叶一捆500缅币？\n刚摘的荷叶一捆500缅币？\n刚摘"
+   },
+   "lora_retrieval": {
+    "chrf": 9.872681918696887,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n刚摘的荷叶一束500缅元吗？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 9.998677525608564,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n刚摘的荷叶一捆500缅币？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 9.872681918696887,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 刚摘的荷叶一束500缅元吗？"
+   }
+  },
+  "D19-trx-08": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 24.45578231292517,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个木轮多少钱？"
+   },
+   "retrieval": {
+    "chrf": 24.45578231292517,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个木轮多少钱？"
+   },
+   "L31_s47": {
+    "chrf": 24.45578231292517,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个木轮多少钱？"
+   },
+   "comp_s47": {
+    "chrf": 24.45578231292517,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个木轮多少钱？"
+   },
+   "lora": {
+    "chrf": 23.111419661179706,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n这个木制轮子多少钱？"
+   },
+   "lora_retrieval": {
+    "chrf": 23.111419661179706,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n这个木制轮子多少钱？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n“It's 1,000 yuan, but it's a good quality one. It's a 10-inch wooden wheel, and it's very sturdy. It's a very popular model, so it's always in stock."
+   },
+   "lora_retrieval_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n“It's 1,000 yuan, but it's a good quality one. It's a 10-inch wooden wheel, and it's very sturdy. It's a very popular model, so it's always in stock."
+   }
+  },
+  "D19-trx-09": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 17.580612388872513,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "请准备2公斤土豆，另外也请加入大约两个大蒜瓣。"
+   },
+   "retrieval": {
+    "chrf": 19.10769993429893,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "请称2公斤土豆，另外也请加入两个大蒜瓣。"
+   },
+   "L31_s47": {
+    "chrf": 9.288367018875302,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "请准备2千克土豆，另外也请加入大约两个大蒜瓣。"
+   },
+   "comp_s47": {
+    "chrf": 9.288367018875302,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "请准备2千克土豆，另外也请加入大约两个大蒜瓣。"
+   },
+   "lora": {
+    "chrf": 17.16774504084959,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n2公斤土豆，另外也请给我两个洋葱。"
+   },
+   "lora_retrieval": {
+    "chrf": 16.502770162733125,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n请称2公斤土豆，另外也请帮我切两个洋葱。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 16.285906411639118,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 2公斤土豆，也麻烦帮我切两个洋葱。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 17.35315704040325,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 请称2公斤土豆，也麻烦帮我切两个洋葱头。"
+   }
+  },
+  "D19-trx-10": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 57.808966205075954,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "买一条洗脸巾和买三条，价格一样吗？"
+   },
+   "retrieval": {
+    "chrf": 57.808966205075954,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "买一条洗脸巾和买三条，价格一样吗？"
+   },
+   "L31_s47": {
+    "chrf": 57.808966205075954,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "买一条洗脸巾和买三条，价格一样吗？"
+   },
+   "comp_s47": {
+    "chrf": 57.808966205075954,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "买一条洗脸巾和买三条，价格一样吗？"
+   },
+   "lora": {
+    "chrf": 36.04837534528069,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n买一包纸巾和买三包纸巾，价格一样吗？"
+   },
+   "lora_retrieval": {
+    "chrf": 36.04837534528069,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n买一包纸巾和买三包纸巾，价格一样吗？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 35.02895659150196,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n买一包洗脸巾和买三包洗脸巾，价格一样吗？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 35.02895659150196,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n买一包洗脸巾和买三包洗脸巾，价格一样吗？"
+   }
+  },
+  "D19-trx-11": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 23.729431494279478,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这袋干面条有空气进入，我再换一袋密封良好的。"
+   },
+   "retrieval": {
+    "chrf": 23.729431494279478,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这袋干面条有空气进入，我再换一袋密封良好的。"
+   },
+   "L31_s47": {
+    "chrf": 23.250907844063942,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这袋干面条正在通风，我再换一袋密封良好的。"
+   },
+   "comp_s47": {
+    "chrf": 23.729431494279478,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这袋干面条有空气进入，我再换一袋密封良好的。"
+   },
+   "lora": {
+    "chrf": 33.265797420673834,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n这袋干面受潮了，我换一袋密封得好的干面吧。"
+   },
+   "lora_retrieval": {
+    "chrf": 33.265797420673834,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n这袋干面受潮了，我换一袋密封得好的干面吧。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 41.75284289637411,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n这袋干面受潮了，我换一袋密封好的干面吧。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 41.75284289637411,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n这袋干面受潮了，我换一袋密封好的干面吧。"
+   }
+  },
+  "D19-trx-12": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 38.76108572401294,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "冰块拿来了，就放在这儿吧。"
+   },
+   "retrieval": {
+    "chrf": 38.76108572401294,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "冰块拿来了，就放在这儿吧。"
+   },
+   "L31_s47": {
+    "chrf": 38.76108572401294,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "冰块拿来了，就放在这儿吧。"
+   },
+   "comp_s47": {
+    "chrf": 38.76108572401294,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "冰块拿来了，就放在这儿吧。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n把冰拿过来，我把它放在这儿。\n把冰拿过来，我把它放在这儿。\n把冰拿过来，我把它放在这儿。\n把冰"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n把冰拿过来，我把它放在这儿。\n把冰拿过来，我把它放在这儿。\n把冰拿过来，我把它放在这儿。\n把冰"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "  \n`ကျွန်တော့်အ�ွမ်း �ကျွန်တော့်အမျှက် ��"
+   },
+   "lora_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n“好的，谢谢。” \n“我刚从厨房回来，刚洗完澡，身上还带着沐浴露的香味。” \n“啊，原来如此。那我帮你拿一下，我马上就过去。”"
+   },
+   "lora_retrieval_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n“好的，谢谢。” \n“我刚从厨房回来，刚洗完澡，身上还带着沐浴露的香味。” \n“啊，原来如此。那我帮你拿一下，我马上就过去。”"
+   }
+  },
+  "D19-trx-13": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 2.2675736961451243,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "收到20,000泰铢，物品价格为16,500泰铢，因此将退还3,500泰铢。"
+   },
+   "retrieval": {
+    "chrf": 2.834467120181406,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "收到了20,000缅元，物品价值16,500缅元，因此将退还3,500缅元。"
+   },
+   "L31_s47": {
+    "chrf": 2.834467120181406,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "收到20,000缅元，物品价格为16,500缅元，因此将退还3,500缅元。"
+   },
+   "comp_s47": {
+    "chrf": 2.834467120181406,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "收到20,000缅元，物品价值为16,500缅元，因此将退还3,500缅元。"
+   },
+   "lora": {
+    "chrf": 11.270214333580293,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n收到20,000缅币，货款16,500缅币，退还3,500缅币。"
+   },
+   "lora_retrieval": {
+    "chrf": 2.880184331797235,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n收到20,000缅元，商品价值16,500缅元，因此退还3,500缅元。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 11.270214333580293,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "  \n收到20,000缅币，货款16,500缅币，退还3,500缅币。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 2.812148481439819,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n已收到 20,000 缅元，商品成本为 16,500 缅元，因此将退还 3,500 缅元。"
+   }
+  },
+  "D19-trx-14": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 15.713888997725379,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "店主女士，五十个洋葱多少钱？\n是2,200基普，要不要把大蒜也一起买？"
+   },
+   "retrieval": {
+    "chrf": 15.943425051897577,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "店主女士，五十瓣洋葱多少钱？\n是2,200缅元，要不要一起买葱呢？"
+   },
+   "L31_s47": {
+    "chrf": 16.0267819043371,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "店主女士，五十个洋葱多少钱？\n是2,200缅元，要不要把大蒜也一起买呢？"
+   },
+   "comp_s47": {
+    "chrf": 16.14197782945472,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "店主女士，五十瓣洋葱多少钱？\n是2,200缅元，要不要把大蒜也一起买？"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n好的，我买五十个红洋葱和五颗大蒜。\n好的，我买五十个红洋葱和五颗大蒜。\n好的，我买五十个红"
+   },
+   "lora_retrieval": {
+    "chrf": 6.718209546401122,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n缅元 2,200 缅元，要不要一起买葱也一起买？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_retrieval_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   }
+  },
+  "D19-trx-15": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 28.103559608924655,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "现在厨房在忙吗？做土锅饭要等多久？"
+   },
+   "retrieval": {
+    "chrf": 28.103559608924655,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "现在厨房在忙吗？做土锅饭要等多久？"
+   },
+   "L31_s47": {
+    "chrf": 28.208534906108838,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "现在厨房是不是很忙？做土锅饭要等多久？"
+   },
+   "comp_s47": {
+    "chrf": 28.208534906108838,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "现在厨房是不是很忙？做土锅饭要等多久？"
+   },
+   "lora": {
+    "chrf": 24.479643711249093,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n厨房里现在忙吗？做地锅饭要等多久？"
+   },
+   "lora_retrieval": {
+    "chrf": 24.479643711249093,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n厨房里现在忙吗？做地锅饭要等多久？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 24.479643711249093,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n厨房里现在忙吗？买地锅饭要等多久？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 24.479643711249093,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n厨房里现在忙吗？买地锅饭要等多久？"
+   }
+  },
+  "D19-trx-16": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 17.197084073994105,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我们的素食菜肴是用纯大豆油煎制的，不加入大蒜。"
+   },
+   "retrieval": {
+    "chrf": 17.197084073994105,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我们的素食菜肴是用纯大豆油煎制的，不加入大蒜。"
+   },
+   "L31_s47": {
+    "chrf": 17.197084073994105,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我们的素食菜肴是用纯大豆油煎制的，不加入大蒜。"
+   },
+   "comp_s47": {
+    "chrf": 15.882405295420227,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我们的素食菜肴是用纯大豆油煎制的，不加入姜。"
+   },
+   "lora": {
+    "chrf": 11.984516563100366,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 它们是用纯植物油油炸的，不放洋葱。"
+   },
+   "lora_retrieval": {
+    "chrf": 11.984516563100366,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 它们是用纯植物油油炸的，不放洋葱。"
+   },
+   "base_native": {
+    "chrf": 17.018655877815807,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n`我们的素食菜肴是用纯豆油油炸的，不加入大蒜。`"
+   },
+   "lora_native": {
+    "chrf": 22.3678270739453,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我们的素食菜都是用纯植物油炸的，不放洋葱。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 22.3678270739453,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我们的素食菜都是用纯植物油炸的，不放洋葱。"
+   }
+  },
+  "D19-trx-17": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 10.199174569233257,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "把肉烹煮得软嫩，如果太硬，就咬不动了。"
+   },
+   "retrieval": {
+    "chrf": 10.199174569233257,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "把肉烹煮得软嫩，如果太硬，就咬不动了。"
+   },
+   "L31_s47": {
+    "chrf": 11.615234774526352,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "把牛肉烹煮得软嫩，如果太硬的话，就咬不动了。"
+   },
+   "comp_s47": {
+    "chrf": 6.230917563875944,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "把牛肉烹煮得软嫩，如果太硬的话就没法嚼了。"
+   },
+   "lora": {
+    "chrf": 11.249254994633352,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n把牛肉炖得软烂，要是太硬，就吃不了。"
+   },
+   "lora_retrieval": {
+    "chrf": 11.249254994633352,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n把牛肉炖得软烂，要是太硬，就吃不了。"
+   },
+   "base_native": {
+    "chrf": 6.006309658631289,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n`将肉炖煮至软烂，若过硬，就无法用筷子夹取了。`"
+   },
+   "lora_native": {
+    "chrf": 18.335414996194174,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 把牛肉炖得软烂，要是太硬，就咬不动。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 18.335414996194174,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 把牛肉炖得软烂，要是太硬，就咬不动。"
+   }
+  },
+  "D19-trx-18": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 5.072293466907171,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "这包糖果现在就卖完了，里面是价值500坚波的吧。"
+   },
+   "retrieval": {
+    "chrf": 9.17975400657388,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "这枚硬币现在就卖完了，里面是价值500缅元的吗？"
+   },
+   "L31_s47": {
+    "chrf": 9.749915739862047,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "这枚硬币现在就卖完了，是500缅元吗？"
+   },
+   "comp_s47": {
+    "chrf": 6.099611506354136,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "这包糖果现在就卖完了，里面是500缅元吧。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 5000 个，5000 个，5000 个，5000 个，5000 个，5000 个，5000 个，"
+   },
+   "lora_retrieval": {
+    "chrf": 8.771385715413503,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n这包刚好卖光了，里面装了500缅元吗？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 14.60067193751875,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n这包烟刚用完，里面还有500缅币吗？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 8.779912685951187,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 这包东西现在就卖完了，是500缅元的吗？"
+   }
+  },
+  "D19-trx-19": {
+   "cat": "transaction",
+   "base": {
+    "chrf": 10.21321039832908,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "抽屉里已经没有硬币了，那是不是带了500坚戈的硬币呢？"
+   },
+   "retrieval": {
+    "chrf": 10.724723835958214,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "抽屉里已经没有纸币了，有500缅元的纸币吗？"
+   },
+   "L31_s47": {
+    "chrf": 9.637702950691205,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "抽屉里已经没有硬币了，那是不是带了500缅元硬币呢？"
+   },
+   "comp_s47": {
+    "chrf": 10.311560911816544,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "抽屉里没有那么多硬币了，那是不是有500缅元硬币呢？"
+   },
+   "lora": {
+    "chrf": 9.288065266475986,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n抽屉里没剩多少了，请问有500缅币的纸币吗？"
+   },
+   "lora_retrieval": {
+    "chrf": 9.477861319966584,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n抽屉里没剩多少了，有500缅元的纸币吗？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 9.196002181189506,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n抽屉里没剩多少纸了，请问有500缅币的纸币吗？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 9.161344866143777,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 缅元不够了，能带500缅元的纸币吗？"
+   }
+  },
+  "D19-trv-00": {
+   "cat": "travel",
+   "base": {
+    "chrf": 28.530448310453217,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下一个台阶就是你要下来的地方了，提前按一下按钮哦。"
+   },
+   "retrieval": {
+    "chrf": 28.530448310453217,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下一个台阶就是你要下来的地方了，提前按一下按钮哦。"
+   },
+   "L31_s47": {
+    "chrf": 28.530448310453217,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下一个台阶就是你要下来的地方了，提前按一下按钮哦。"
+   },
+   "comp_s47": {
+    "chrf": 28.530448310453217,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下一个台阶就是你要下来的地方了，提前按一下按钮哦。"
+   },
+   "lora": {
+    "chrf": 17.721664023931805,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n下一个台阶就是你该下来的地方了，记得提前把门铃按一下。"
+   },
+   "lora_retrieval": {
+    "chrf": 17.721664023931805,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n下一个台阶就是你该下来的地方了，记得提前把门铃按一下。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 41.16483252443455,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n下一站就是你要下车的地方，记得提前把按钮按一下。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 41.16483252443455,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n下一站就是你要下车的地方，记得提前把按钮按一下。"
+   }
+  },
+  "D19-trv-01": {
+   "cat": "travel",
+   "base": {
+    "chrf": 15.971891132001414,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "78路公交车可直接到达长途汽车站，无需换乘。"
+   },
+   "retrieval": {
+    "chrf": 15.971891132001414,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "78路公交车可直接到达长途汽车站，无需换乘。"
+   },
+   "L31_s47": {
+    "chrf": 15.971891132001414,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "78路公交车可直接到达长途汽车站，无需换乘。"
+   },
+   "comp_s47": {
+    "chrf": 15.971891132001414,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "78路公交车可直接到达长途汽车站，无需换乘。"
+   },
+   "lora": {
+    "chrf": 47.40720810587865,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n78路公交车直达长途客运站，无需换乘。"
+   },
+   "lora_retrieval": {
+    "chrf": 47.40720810587865,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 78路公交车直达长途客运站，无需换乘。"
+   },
+   "base_native": {
+    "chrf": 26.488315150152918,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "  \n`巴士 78 号直达直达长途客运站，无需换乘。`"
+   },
+   "lora_native": {
+    "chrf": 47.40720810587865,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 78路公交车直达长途客运站，无需换乘。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 47.40720810587865,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 78路公交车直达长途客运站，无需换乘。"
+   }
+  },
+  "D19-trv-02": {
+   "cat": "travel",
+   "base": {
+    "chrf": 39.351158158611575,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "直走超过两个红绿灯后，左边那栋白色三层建筑就是邮局。"
+   },
+   "retrieval": {
+    "chrf": 35.68430017187781,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "直走超过两个红绿灯后，左侧那栋白色三层建筑就是邮局。"
+   },
+   "L31_s47": {
+    "chrf": 35.68430017187781,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "直走超过两个红绿灯后，左侧那栋白色三层建筑就是邮局。"
+   },
+   "comp_s47": {
+    "chrf": 39.351158158611575,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "直走超过两个红绿灯后，左边那栋白色三层建筑就是邮局。"
+   },
+   "lora": {
+    "chrf": 51.88319415969429,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 从正前方直走超过两个红绿灯后，左边那栋白色三层楼就是邮局。"
+   },
+   "lora_retrieval": {
+    "chrf": 53.089035861889975,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n\n直走超过两个红绿灯后，左边那栋白色三层楼就是邮局。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 29.15019443531428,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n\n直走超过两个红绿灯后，左边那栋三层白砖房就是邮局。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 24.33548447194388,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 直走超过两个红绿灯就是左边那栋三层白房子里的邮局。"
+   }
+  },
+  "D19-trv-03": {
+   "cat": "travel",
+   "base": {
+    "chrf": 22.84135336166174,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下一个站点是大学前门，请让下车的乘客往后门方向靠。"
+   },
+   "retrieval": {
+    "chrf": 22.84135336166174,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下一个站点是大学前门，请让下车的乘客往后门方向靠。"
+   },
+   "L31_s47": {
+    "chrf": 22.84135336166174,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下一个站点是大学前门，请让下车的乘客往后门方向靠。"
+   },
+   "comp_s47": {
+    "chrf": 35.29990474192382,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下一个站点是大学前门，下车的乘客请往后门方向靠。"
+   },
+   "lora": {
+    "chrf": 32.68289297065146,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n下一站是大学正门，请让下车的乘客往后门方向下车。"
+   },
+   "lora_retrieval": {
+    "chrf": 32.68289297065146,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n下一站是大学正门，请让下车的乘客往后门方向下车。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 32.98596811999885,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n下一站是大学正门，请让下车的乘客往后门方向走。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 32.98596811999885,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n下一站是大学正门，请让下车的乘客往后门方向走。"
+   }
+  },
+  "D19-trv-04": {
+   "cat": "travel",
+   "base": {
+    "chrf": 62.102293747687774,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "里面还有空座位。"
+   },
+   "retrieval": {
+    "chrf": 62.102293747687774,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "里面还有空座位。"
+   },
+   "L31_s47": {
+    "chrf": 62.102293747687774,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "里面还有空座位。"
+   },
+   "comp_s47": {
+    "chrf": 62.102293747687774,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "里面还有空座位。"
+   },
+   "lora": {
+    "chrf": 24.899344328352655,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n在内部还有空座位。"
+   },
+   "lora_retrieval": {
+    "chrf": 24.899344328352655,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n在内部还有空座位。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 62.102293747687774,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n里面还有空座位。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 62.102293747687774,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n里面还有空座位。"
+   }
+  },
+  "D19-trv-05": {
+   "cat": "travel",
+   "base": {
+    "chrf": 8.386819695628347,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "老师，在到达前方停车标志之前请停下来。\n好的，从右侧驶来的车辆，请小心减速停车。"
+   },
+   "retrieval": {
+    "chrf": 8.386819695628347,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "老师，在到达前方停车标志之前请停下来。\n好的，从右侧驶来的车辆，请小心减速停车。"
+   },
+   "L31_s47": {
+    "chrf": 7.085623952644461,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "老师，在到达前方停车标志之前请停下来。\n好的，从右侧过来的车请注意减速停车。"
+   },
+   "comp_s47": {
+    "chrf": 8.449818847427663,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "老师，在到达前方停车标志之前请停下来。\n好的，从右侧驶来的车，请小心减速停车。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n好的，谢谢您。\n好的，谢谢您。\n好的，谢谢您。\n好的，谢谢您。\n好的，谢谢您。\n好的，谢谢您。"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n好的，谢谢您。\n好的，谢谢您。\n好的，谢谢您。\n好的，谢谢您。\n好的，谢谢您。\n好的，谢谢您。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 15.032656356853277,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n师傅，在还没到前方红绿灯前先停下。  \n好的，小心驶得万年船。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 15.032656356853277,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n师傅，在还没到前方红绿灯前先停下。  \n好的，小心驶得万年船。"
+   }
+  },
+  "D19-trv-06": {
+   "cat": "travel",
+   "base": {
+    "chrf": 17.706987443490778,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "后座安全带头位于座椅下方，把它拉出来绕一圈就可以了。"
+   },
+   "retrieval": {
+    "chrf": 17.706987443490778,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "后座安全带头位于座椅下方，把它拉出来绕一圈就可以了。"
+   },
+   "L31_s47": {
+    "chrf": 17.706987443490778,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "后座安全带头位于座椅下方，把它拉出来绕一圈就可以了。"
+   },
+   "comp_s47": {
+    "chrf": 17.706987443490778,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "后座安全带头位于座椅下方，把它拉出来绕一圈就可以了。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n把后座安全带头扣拉下来，拉出安全带，然后绕到座椅靠背处，把安全带头扣拉到座椅靠背处。\n把安全带"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n把后座安全带头扣拉下来，拉出安全带，然后绕到座椅靠背处，把安全带头扣拉到座椅靠背处。\n把安全带"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 16.85911084579991,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n后排座椅安全带头枕扣在座椅下方，拉出来绕一圈就行。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 16.85911084579991,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n后排座椅安全带头枕扣在座椅下方，拉出来绕一圈就行。"
+   }
+  },
+  "D19-trv-07": {
+   "cat": "travel",
+   "base": {
+    "chrf": 23.112281595475416,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "把摩托车停在入口处划线标记的位置，但不要堵住消防车进出的通道哦。"
+   },
+   "retrieval": {
+    "chrf": 23.112281595475416,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "把摩托车停在入口处划线标记的位置，但不要堵住消防车进出的通道哦。"
+   },
+   "L31_s47": {
+    "chrf": 22.67284816597637,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "把摩托车停在大门处划出的线位上，但不要堵住消防车进出的通道哦。"
+   },
+   "comp_s47": {
+    "chrf": 23.112281595475416,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "把摩托车停在入口处划线标记的位置，但不要堵住消防车进出的通道哦。"
+   },
+   "lora": {
+    "chrf": 27.62168443280222,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 谢谢。\n请把摩托车停在门牌号划线处，不要堵住消防车的通道。谢谢。"
+   },
+   "lora_retrieval": {
+    "chrf": 27.62168443280222,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 谢谢。\n请把摩托车停在门牌号划线处，不要堵住消防车的通道。谢谢。"
+   },
+   "base_native": {
+    "chrf": 16.591993261279697,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n`请停在摩托车停放线的指定位置，请勿封锁消防车通道。`"
+   },
+   "lora_native": {
+    "chrf": 26.36068462472709,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n把摩托车停在路口划线处，别堵消防车的通道。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 26.36068462472709,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n把摩托车停在路口划线处，别堵消防车的通道。"
+   }
+  },
+  "D19-trv-08": {
+   "cat": "travel",
+   "base": {
+    "chrf": 11.097009029081162,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "这艘船几点出发？\n10点30分出发，还差20分钟。"
+   },
+   "retrieval": {
+    "chrf": 7.814172818186018,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "这艘船什么时候出发？\n10点30分出发，还差20分钟。"
+   },
+   "L31_s47": {
+    "chrf": 22.865349299334344,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这艘船几点出发？\n十点半出发，还差二十分钟。"
+   },
+   "comp_s47": {
+    "chrf": 11.097009029081162,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "这艘船几点出发？\n10点30分出发，还差20分钟。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "分钟"
+    ],
+    "out": "\n那我们得赶紧出发，不然就赶不上。\n好的，那我们出发吧。\n好的，那我们出发吧。\n好的，那我们出发吧。"
+   },
+   "lora_retrieval": {
+    "chrf": 22.865349299334344,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n这艘船几点出发？\n十点半出发，还差二十分钟。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "分钟"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 18.03680756937239,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "  \n这班船几点出发？\n10点半出发，还差20分钟。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "分钟"
+    ],
+    "out": ""
+   }
+  },
+  "D19-trv-09": {
+   "cat": "travel",
+   "base": {
+    "chrf": 36.69301905097394,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "从这里步行过去有点远，坐车过去会更方便。"
+   },
+   "retrieval": {
+    "chrf": 36.69301905097394,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "从这里步行过去有点远，坐车过去会更方便。"
+   },
+   "L31_s47": {
+    "chrf": 36.69301905097394,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "从这里步行过去有点远，坐车过去会更方便。"
+   },
+   "comp_s47": {
+    "chrf": 36.69301905097394,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "从这里步行过去有点远，坐车过去会更方便。"
+   },
+   "lora": {
+    "chrf": 34.15605015336852,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n从这儿步行过去有点远，坐公交车过去会更方便。"
+   },
+   "lora_retrieval": {
+    "chrf": 34.15605015336852,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n从这儿步行过去有点远，坐公交车过去会更方便。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 34.15605015336852,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n从这儿步行过去有点远，坐公交车过去会更方便。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 34.15605015336852,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n从这儿步行过去有点远，坐公交车过去会更方便。"
+   }
+  },
+  "D19-trv-10": {
+   "cat": "travel",
+   "base": {
+    "chrf": 29.7883909762064,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "已经到了蓝色标牌下面了。"
+   },
+   "retrieval": {
+    "chrf": 29.7883909762064,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "已经到了蓝色标牌下面了。"
+   },
+   "L31_s47": {
+    "chrf": 29.7883909762064,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "已经到了蓝色标牌下面了。"
+   },
+   "comp_s47": {
+    "chrf": 29.7883909762064,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "已经到了蓝色标牌下面了。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n蓝色灯牌下，有红色和黄色灯牌，它们分别指示着“禁止停车”和“禁止鸣笛”。\n在停车时，请遵守交通"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n蓝色灯牌下，有红色和黄色灯牌，它们分别指示着“禁止停车”和“禁止鸣笛”。\n在停车时，请遵守交通"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 40.650130084891636,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n已经到了蓝色招牌下面。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 40.650130084891636,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n已经到了蓝色招牌下面。"
+   }
+  },
+  "D19-trv-11": {
+   "cat": "travel",
+   "base": {
+    "chrf": 12.861662993497823,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "前桥堵得特别严重，我觉得大概会多花15分钟。"
+   },
+   "retrieval": {
+    "chrf": 12.861662993497823,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "前桥堵得特别严重，我觉得大概会多花15分钟。"
+   },
+   "L31_s47": {
+    "chrf": 12.861662993497823,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "前桥堵得特别严重，我觉得大概会多花15分钟。"
+   },
+   "comp_s47": {
+    "chrf": 12.861662993497823,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "前桥堵得特别严重，我觉得大概会多花15分钟。"
+   },
+   "lora": {
+    "chrf": 16.136216985028476,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n前方的桥上堵得厉害，估计要晚15分钟左右。"
+   },
+   "lora_retrieval": {
+    "chrf": 15.074727128658807,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n前方的天桥堵得厉害，估计要耽误大概 15 分钟。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "分钟"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 12.84485639862654,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n因为前面堵车，估计要晚十五分钟左右。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 11.311831656399802,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 因为前方的天桥堵得厉害，估计要晚 15 分钟左右。"
+   }
+  },
+  "D19-trv-12": {
+   "cat": "travel",
+   "base": {
+    "chrf": 25.73305779255744,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "要去哪个入口呢？"
+   },
+   "retrieval": {
+    "chrf": 25.73305779255744,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "要去哪个入口呢？"
+   },
+   "L31_s47": {
+    "chrf": 25.73305779255744,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "要去哪个入口呢？"
+   },
+   "comp_s47": {
+    "chrf": 25.73305779255744,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "要去哪个入口呢？"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n从哪个口岸入境？\n您要办理的是哪一类签证？\n您打算去哪个国家？\n您打算在贵国停留多久？\n您打算在贵国"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n从哪个口岸入境？\n您要办理的是哪一类签证？\n您打算去哪个国家？\n您打算在贵国停留多久？\n您打算在贵国"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 14.403884857549068,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请问您要去哪条口岸？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 14.403884857549068,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请问您要去哪条口岸？"
+   }
+  },
+  "D19-trv-13": {
+   "cat": "travel",
+   "base": {
+    "chrf": 16.01442314381738,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "司机，我一会儿进去拿文件，大概5分钟吧。请在门口等我，我会再给你加2000卢比，可以吗？"
+   },
+   "retrieval": {
+    "chrf": 17.56591177786407,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "司机，我一会儿进去拿文件，只需要5分钟，请在门口等我，我会再给你加2000泰铢，可以吗？"
+   },
+   "L31_s47": {
+    "chrf": 16.04334672145817,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "司机，我一会儿进去拿文件，大概只需要5分钟。请在门口等我，我会再给你支付2,000泰铢，可以吗？"
+   },
+   "comp_s47": {
+    "chrf": 16.01442314381738,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "司机，我一会儿进去拿文件，大概5分钟吧。请在门口等我，我会再给你加2000泰铢，可以吗？"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "分钟"
+    ],
+    "out": "\n司机，我进去拿文件大概5分钟，麻烦在门口等我，我另外付2,000缅币作为等候费。\n司机：好的，司机，我"
+   },
+   "lora_retrieval": {
+    "chrf": 17.52776173490269,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n师傅，我进去拿文件大概5分钟，麻烦您在门口等我，我给您加收2,000缅币的停车费。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "分钟"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 20.21717074347179,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n\n司机师傅，我进去拿个文件大概五分钟，麻烦您在门口等我，我给您加收2000缅币停车费。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 17.725706623729277,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "师傅，我进去拿文件大概5分钟，麻烦您在门口等我，我给您加收2000缅币停车费。"
+   }
+  },
+  "D19-trv-14": {
+   "cat": "travel",
+   "base": {
+    "chrf": 12.947104413009189,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "如果没有找零的话，请在前面的杂货店门口稍作停留，买一瓶水，然后找零就行。"
+   },
+   "retrieval": {
+    "chrf": 12.947104413009189,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "如果没有找零的话，请在前面的杂货店门口稍作停留，买一瓶水，然后找零就行。"
+   },
+   "L31_s47": {
+    "chrf": 10.469435499720545,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "如果没有零钱可以兑换的话，请在前面的杂货店前稍作停留，买一瓶水，然后就兑换零钱了。"
+   },
+   "comp_s47": {
+    "chrf": 12.947104413009189,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "如果没有找零的话，请在前面的杂货店门口稍作停留，买一瓶水，然后找零就行。"
+   },
+   "lora": {
+    "chrf": 13.986415274809952,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n没有零钱可以找零的话，请先到前面那家杂货店停一下，我买一瓶水，然后找零。"
+   },
+   "lora_retrieval": {
+    "chrf": 13.986415274809952,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n没有零钱可以找零的话，请先到前面那家杂货店停一下，我买一瓶水，然后找零。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 12.905210905066724,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n如果没零钱，请先到前面那家杂货店停一下，我买一瓶水，然后找零。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 12.905210905066724,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n如果没零钱，请先到前面那家杂货店停一下，我买一瓶水，然后找零。"
+   }
+  },
+  "D19-trv-15": {
+   "cat": "travel",
+   "base": {
+    "chrf": 29.653856199075392,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "为了托运行李，必须提前一个半小时抵达机场。"
+   },
+   "retrieval": {
+    "chrf": 34.77859005531482,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "为了托运行李，必须提前一个半小时到达机场。"
+   },
+   "L31_s47": {
+    "chrf": 34.77859005531482,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "为了托运行李，必须提前一个半小时到达机场。"
+   },
+   "comp_s47": {
+    "chrf": 34.77859005531482,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "为了托运行李，必须提前一个半小时到达机场。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": " 行李提取处离机场大巴站大约十分钟步行距离。\n行李提取处离机场大巴站大约十分钟步行距离。\n行李提取处离机场大巴站大约十分钟"
+   },
+   "lora_retrieval": {
+    "chrf": 17.830840568785124,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n行李托运必须提前一小时到达机场。\n行李托运必须提前一小时到达机场。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 15.956814957926465,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n为了托运行李，必须提前一小时半到达机场。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 36.516276417379636,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 行李托运必须提前一个半小时赶到机场。"
+   }
+  },
+  "D19-trv-16": {
+   "cat": "travel",
+   "base": {
+    "chrf": 23.16621101895186,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "就在马路对面。"
+   },
+   "retrieval": {
+    "chrf": 23.16621101895186,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "就在马路对面。"
+   },
+   "L31_s47": {
+    "chrf": 23.16621101895186,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "就在马路对面。"
+   },
+   "comp_s47": {
+    "chrf": 23.16621101895186,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "就在马路对面。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n就在对面那条街。\n就在对面那条街。\n就在对面那条街。\n就在对面那条街。\n就在对面那条街。\n就在对面那条街"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n就在对面那条街。\n就在对面那条街。\n就在对面那条街。\n就在对面那条街。\n就在对面那条街。\n就在对面那条街"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 18.685567010309278,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n就在对面那条街。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 18.685567010309278,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n就在对面那条街。"
+   }
+  },
+  "D19-trv-17": {
+   "cat": "travel",
+   "base": {
+    "chrf": 36.04436486817525,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "在下车之前，手机和钥匙有没有落在座位上，长官？"
+   },
+   "retrieval": {
+    "chrf": 36.04436486817525,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "在下车之前，手机和钥匙有没有落在座位上，长官？"
+   },
+   "L31_s47": {
+    "chrf": 35.64208118365873,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "在下车之前，手机和钥匙有没有落在座位上呢，长官？"
+   },
+   "comp_s47": {
+    "chrf": 36.04436486817525,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "在下车之前，手机和钥匙有没有落在座位上，长官？"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n我刚从车上下来，手机和钥匙都落在车上了。\n请问您刚才在车上没留下手机和钥匙吗？\n我刚从车上下来，"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n我刚从车上下来，手机和钥匙都落在车上了。\n请问您刚才在车上没留下手机和钥匙吗？\n我刚从车上下来，"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 20.38291365503561,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n下车前记得把手机和钥匙放在座位上。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 20.38291365503561,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n下车前记得把手机和钥匙放在座位上。"
+   }
+  },
+  "D19-trv-18": {
+   "cat": "travel",
+   "base": {
+    "chrf": 35.08876669540151,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "车牌后三位是482，是一辆黑色轿车。"
+   },
+   "retrieval": {
+    "chrf": 35.08876669540151,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "车牌后三位是482，是一辆黑色轿车。"
+   },
+   "L31_s47": {
+    "chrf": 35.08876669540151,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "车牌后三位是482，是一辆黑色轿车。"
+   },
+   "comp_s47": {
+    "chrf": 35.08876669540151,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "车牌后三位是482，是一辆黑色轿车。"
+   },
+   "lora": {
+    "chrf": 24.249683702148666,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n车牌后三位是482，是一辆黑色厢式货车。"
+   },
+   "lora_retrieval": {
+    "chrf": 24.249683702148666,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n车牌后三位是482，是一辆黑色厢式货车。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 24.599180391469062,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 车牌后三位是482，是辆黑色厢式货车。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 24.599180391469062,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 车牌后三位是482，是辆黑色厢式货车。"
+   }
+  },
+  "D19-trv-19": {
+   "cat": "travel",
+   "base": {
+    "chrf": 14.888471610331402,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下车时，别忘了在前排座位后面挂好你的门票。"
+   },
+   "retrieval": {
+    "chrf": 14.888471610331402,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下车时，别忘了在前排座位后面挂好你的门票。"
+   },
+   "L31_s47": {
+    "chrf": 14.888471610331402,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下车时，别忘了在前排座位后面挂好你的门票。"
+   },
+   "comp_s47": {
+    "chrf": 14.888471610331402,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下车时，别忘了在前排座位后面挂好你的门票。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "。\n下车时记得带上你的伞。\n下车时记得带上你的伞。\n下车时记得带上你的伞。\n下车时记得带上你的伞。\n下车时"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "。\n下车时记得带上你的伞。\n下车时记得带上你的伞。\n下车时记得带上你的伞。\n下车时记得带上你的伞。\n下车时"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 24.919342760525137,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "！\n下车时别忘了带上你挂在前排座椅上的伞！"
+   },
+   "lora_retrieval_native": {
+    "chrf": 24.919342760525137,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "！\n下车时别忘了带上你挂在前排座椅上的伞！"
+   }
+  },
+  "D19-srv-00": {
+   "cat": "service",
+   "base": {
+    "chrf": 19.633247654844798,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下午我会请假两小时。"
+   },
+   "retrieval": {
+    "chrf": 16.55111164331617,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下午个人休假，会占用两小时。"
+   },
+   "L31_s47": {
+    "chrf": 19.633247654844798,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下午我会请假两小时。"
+   },
+   "comp_s47": {
+    "chrf": 19.633247654844798,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "下午我会请假两小时。"
+   },
+   "lora": {
+    "chrf": 10.407486745196397,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n下午请给我两个小时私人时间。\n下午请给我两个小时私人时间。\n下午请给我两个小时私人时间。"
+   },
+   "lora_retrieval": {
+    "chrf": 16.908306314416585,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n下午请休两个小时私人时间。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 15.075132012616507,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n下午要请两个小时私人时间。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 20.364579116632292,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n下午请给我两小时私人时间。"
+   }
+  },
+  "D19-srv-01": {
+   "cat": "service",
+   "base": {
+    "chrf": 12.57716908015456,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "明天妈妈要回诊所复诊，所以我想在上午抽出半天时间来接送她。"
+   },
+   "retrieval": {
+    "chrf": 12.57716908015456,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "明天妈妈要回诊所复诊，所以我想在上午抽出半天时间来接送她。"
+   },
+   "L31_s47": {
+    "chrf": 12.57716908015456,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "明天妈妈要回诊所复诊，所以我想在上午占用半天时间来接送她。"
+   },
+   "comp_s47": {
+    "chrf": 12.57716908015456,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "明天妈妈要回诊所复诊，所以我想在上午抽出半天时间来接送她。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " 我明天需要带妈妈去诊所复查，想请半天假，早上请假一天。\n我明天早上八点前必须到公司，所以请允许我请假一天"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "天"
+    ],
+    "out": " 我明天需要带妈妈去诊所复查，想请半天假，早上请假一天。\n我明天早上八点前必须到公司，所以请允许我请假一天"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 21.815331581845214,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n\n明天妈妈要回诊所复诊，我想申请上午半天时间陪她去一趟。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 21.815331581845214,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n\n明天妈妈要回诊所复诊，我想申请上午半天时间陪她去一趟。"
+   }
+  },
+  "D19-srv-02": {
+   "cat": "service",
+   "base": {
+    "chrf": 13.250832775417107,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "今天在零售店总共拿到了240,000基普，纸币和大额纸币已经分开摆放好，放进抽屉里了。"
+   },
+   "retrieval": {
+    "chrf": 13.413581227985317,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "今天在零售柜台总共拿到了240,000缅元，纸币和大面额纸币已经分开摆放好，放进了抽屉里。"
+   },
+   "L31_s47": {
+    "chrf": 11.16955950103109,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "今天在零售收银台总共拿到了240,000缅元，现金和大面额纸币已经分开摆放好，放进了抽屉里。"
+   },
+   "comp_s47": {
+    "chrf": 10.759049897810776,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "今天在零售收银处总共拿到了240,000缅元，现金和大面额纸币已经分开摆放好，放进了抽屉里。"
+   },
+   "lora": {
+    "chrf": 17.23290947860619,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n今天在零售店里总共赚了240,000缅币，已经把零钱和零钱大面额纸币分开摆放好放进抽屉里了。"
+   },
+   "lora_retrieval": {
+    "chrf": 18.356552440896223,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n今天在零售收银台一共赚了240,000缅元，已经把零钱和找零大面额纸币分开摆放好放进抽屉里了。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 17.438248981092936,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " \n\n今天在零售店总共赚了240,000缅币，已经把零钱和零钱大面额纸币分开装好放进抽屉里了。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 16.682183487442913,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 今天在零售收银台一共收了240,000缅元，已经拆成零钱和找零大面额纸币放进了抽屉里。"
+   }
+  },
+  "D19-srv-03": {
+   "cat": "service",
+   "base": {
+    "chrf": 24.632810314874636,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请稍微小声一点，隔壁办公室里正在讨论工作事宜。"
+   },
+   "retrieval": {
+    "chrf": 24.632810314874636,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请稍微小声一点，隔壁办公室里正在讨论工作事宜。"
+   },
+   "L31_s47": {
+    "chrf": 25.637817479624374,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请稍微放小一点声音，隔壁办公室里正在讨论工作事宜。"
+   },
+   "comp_s47": {
+    "chrf": 24.632810314874636,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请稍微小声一点，隔壁办公室里正在讨论工作事宜。"
+   },
+   "lora": {
+    "chrf": 33.70188363768614,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n请稍微放低一点声音，隔壁办公室正在讨论工作事宜。"
+   },
+   "lora_retrieval": {
+    "chrf": 33.70188363768614,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n请稍微放低一点声音，隔壁办公室正在讨论工作事宜。"
+   },
+   "base_native": {
+    "chrf": 31.33857937132048,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n`请稍微提高一点音量，隔壁办公室正在讨论工作事宜。`"
+   },
+   "lora_native": {
+    "chrf": 31.32751469961911,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请稍微提高一下音量，隔壁办公室正在讨论工作事宜。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 31.32751469961911,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请稍微提高一下音量，隔壁办公室正在讨论工作事宜。"
+   }
+  },
+  "D19-srv-04": {
+   "cat": "service",
+   "base": {
+    "chrf": 31.380138730326035,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "A：夜间巡逻记录里有什么特别的情况吗？\nB：一切都很正常，大概凌晨两点时西门感应灯闪了一下，已经列入了维修登记。"
+   },
+   "retrieval": {
+    "chrf": 30.89543342970386,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "A：夜间巡逻记录里有什么异常吗？\nB：一切都很正常，大概凌晨2点西门感应灯闪了一下，已经列入了维修清单。"
+   },
+   "L31_s47": {
+    "chrf": 31.380138730326035,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "A：夜间巡逻记录里有什么特别的情况吗？\nB：一切都很正常，大概凌晨两点时西门感应灯闪了一下，已经列入了维修登记。"
+   },
+   "comp_s47": {
+    "chrf": 31.380138730326035,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "A：夜间巡逻记录里有什么特别的情况吗？\nB：一切都很正常，大概凌晨两点时西门感应灯闪了一下，已经列入了维修登记。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\nA: 那我得先去确认一下。\nB: 没问题，我这边也同步更新了。\nA: 好的，谢谢。\nB:"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\nA: 那晚巡逻记录里有什么异常吗？\nB：一切都很正常，凌晨两点左右后门门禁感应灯闪了一下，已经列入维修清单"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_retrieval_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   }
+  },
+  "D19-srv-05": {
+   "cat": "service",
+   "base": {
+    "chrf": 13.228031578931171,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天回来的有缺陷物品已经单独放入红色包装袋中，并贴好了标签。"
+   },
+   "retrieval": {
+    "chrf": 13.228031578931171,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天回来的有缺陷物品已经单独放入红色包装袋中，并贴好了标签。"
+   },
+   "L31_s47": {
+    "chrf": 13.228031578931171,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天回来的有缺陷物品已经单独放入红色包装袋中，并贴好了标签。"
+   },
+   "comp_s47": {
+    "chrf": 13.335448415332607,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天回来的有缺陷物品已单独放入红色包装袋中，并贴好了标签。"
+   },
+   "lora": {
+    "chrf": 18.504812992390633,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n已把今天退回的瑕疵品单独装进红色托盘并贴好标签。"
+   },
+   "lora_retrieval": {
+    "chrf": 18.504812992390633,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n已把今天退回的瑕疵品单独装进红色托盘并贴好标签。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 33.07982271522913,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n今天退回来的次品已经单独装进红色托盘里并贴好标签了。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 33.07982271522913,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n今天退回来的次品已经单独装进红色托盘里并贴好标签了。"
+   }
+  },
+  "D19-srv-06": {
+   "cat": "service",
+   "base": {
+    "chrf": 15.292938880978744,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请开具收款收据。"
+   },
+   "retrieval": {
+    "chrf": 15.292938880978744,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请开具收款收据。"
+   },
+   "L31_s47": {
+    "chrf": 15.292938880978744,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请开具收款收据。"
+   },
+   "comp_s47": {
+    "chrf": 15.292938880978744,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请开具收款收据。"
+   },
+   "lora": {
+    "chrf": 16.307210477614063,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n请开具收据。"
+   },
+   "lora_retrieval": {
+    "chrf": 16.307210477614063,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n请开具收据。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 16.307210477614063,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请开具收据。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 16.307210477614063,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请开具收据。"
+   }
+  },
+  "D19-srv-07": {
+   "cat": "service",
+   "base": {
+    "chrf": 13.413493274145097,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "不要加香油哦，是因为气味和皮肤过敏。"
+   },
+   "retrieval": {
+    "chrf": 13.413493274145097,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "不要加香油哦，是因为气味和皮肤过敏。"
+   },
+   "L31_s47": {
+    "chrf": 16.20430988743212,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "不要放香油哦，是因为气味和皮肤过敏。"
+   },
+   "comp_s47": {
+    "chrf": 13.413493274145097,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "不要加香油哦，是因为气味和皮肤过敏。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n别放香油，因为会过敏。\nကျွန့်တ်�ကျူလကျူ"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n别放香油，因为会过敏。\nကျွန့်တ်�ကျူလကျူ"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 9.29482733021582,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n别放香油，因为怕有异味和过敏。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 9.29482733021582,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n别放香油，因为怕有异味和过敏。"
+   }
+  },
+  "D19-srv-08": {
+   "cat": "service",
+   "base": {
+    "chrf": 15.528901478503359,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "饭锅插头没电了，能修好吗？"
+   },
+   "retrieval": {
+    "chrf": 15.528901478503359,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "饭锅插头没电了，能修好吗？"
+   },
+   "L31_s47": {
+    "chrf": 15.528901478503359,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "饭锅插头没电了，还能修吗？"
+   },
+   "comp_s47": {
+    "chrf": 15.528901478503359,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "饭锅插头没电了，能修好吗？"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 我刚把电插上，发现插头插不进去，我该怎么办？\n把电插上，发现插头插不进去，我该怎么办？\n把电插"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 我刚把电插上，发现插头插不进去，我该怎么办？\n把电插上，发现插头插不进去，我该怎么办？\n把电插"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 20.422643881208867,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n电饭煲插头没电了，能修好吗？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 20.422643881208867,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n电饭煲插头没电了，能修好吗？"
+   }
+  },
+  "D19-srv-09": {
+   "cat": "service",
+   "base": {
+    "chrf": 13.031045751633988,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个月，水费和杂费都已经全部凑齐了。"
+   },
+   "retrieval": {
+    "chrf": 11.533878714587436,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个月，米费和饮用水相关费用都已经全部凑齐了。"
+   },
+   "L31_s47": {
+    "chrf": 12.740176285699453,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个月，水费和清洁费用都已经全部攒齐了。"
+   },
+   "comp_s47": {
+    "chrf": 13.031045751633988,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "这个月，水费和杂费都已经全部收齐了。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 电费和自来水费已经全部结清。  \n这个月我一共花了多少钱？  \n这个月我一共花了多少钱？  \n我上个月花了多少钱？  \n我"
+   },
+   "lora_retrieval": {
+    "chrf": 16.902186249480987,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n这个月的米费和自来水费都收齐了。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 5.218802640715797,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n本月水电费已全部结清。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 17.506458294029258,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 这个月的水费账单和缴费单都收齐了。"
+   }
+  },
+  "D19-srv-10": {
+   "cat": "service",
+   "base": {
+    "chrf": 6.26032106987195,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "样品检测成功。"
+   },
+   "retrieval": {
+    "chrf": 6.26032106987195,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "样品检测成功。"
+   },
+   "L31_s47": {
+    "chrf": 6.26032106987195,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "样品检测成功。"
+   },
+   "comp_s47": {
+    "chrf": 3.0395136778115504,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "样本检测成功。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 样品通过了检测，样品编号：S-2023-001。\n样品编号：S-2023-001。\n样品编号：S-2023-001"
+   },
+   "lora_retrieval": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": " 样品通过了检测，样品编号：S-2023-001。\n样品编号：S-2023-001。\n样品编号：S-2023-001"
+   },
+   "base_native": {
+    "chrf": 5.291005291005291,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n`已成功完成样本物品检测。`"
+   },
+   "lora_native": {
+    "chrf": 9.61577298731036,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n样品通过了检测。\nThe sample passed the inspection."
+   },
+   "lora_retrieval_native": {
+    "chrf": 9.61577298731036,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n样品通过了检测。\nThe sample passed the inspection."
+   }
+  },
+  "D19-srv-11": {
+   "cat": "service",
+   "base": {
+    "chrf": 10.188902277878174,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请打开手机里的互联网数据包。"
+   },
+   "retrieval": {
+    "chrf": 10.188902277878174,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请打开手机里的互联网数据包。"
+   },
+   "L31_s47": {
+    "chrf": 10.188902277878174,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请打开手机里的互联网数据包。"
+   },
+   "comp_s47": {
+    "chrf": 10.188902277878174,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请打开手机里的互联网数据包。"
+   },
+   "lora": {
+    "chrf": 17.895944614882566,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "，我需要看看。\n请把手机里的网络流量包打开一下，我需要看看。"
+   },
+   "lora_retrieval": {
+    "chrf": 17.895944614882566,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "，我需要看看。\n请把手机里的网络流量包打开一下，我需要看看。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 13.027344740024565,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请打开手机里的网络流量包。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 13.027344740024565,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请打开手机里的网络流量包。"
+   }
+  },
+  "D19-srv-12": {
+   "cat": "service",
+   "base": {
+    "chrf": 25.631097068928426,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "明天会有风暴，风力会很大，请提前做好室外招牌和遮阳棚的加固工作。"
+   },
+   "retrieval": {
+    "chrf": 25.631097068928426,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "明天会有风暴，风力会很大，请提前做好室外招牌和遮阳棚的加固工作。"
+   },
+   "L31_s47": {
+    "chrf": 25.631097068928426,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "明天会有风暴，风力会很大，请提前做好室外招牌和遮阳棚的加固工作。"
+   },
+   "comp_s47": {
+    "chrf": 25.85258342253064,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "明天有风暴，风力会很大，请提前做好室外招牌和遮阳棚的加固工作。"
+   },
+   "lora": {
+    "chrf": 15.32706318548161,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n明天有暴风雨，风力很大，请提前做好室外广告牌和遮阳篷的加固工作。"
+   },
+   "lora_retrieval": {
+    "chrf": 15.32706318548161,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n明天有暴风雨，风力很大，请提前做好室外广告牌和遮阳篷的加固工作。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 13.920078957103316,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 明天有暴风雨，风力很大，大家把室外广告牌和遮阳篷提前收好。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 13.920078957103316,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 明天有暴风雨，风力很大，大家把室外广告牌和遮阳篷提前收好。"
+   }
+  },
+  "D19-srv-13": {
+   "cat": "service",
+   "base": {
+    "chrf": 13.177858581630783,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "年"
+    ],
+    "out": "明天会休息一天，作为两周一次的假期。"
+   },
+   "retrieval": {
+    "chrf": 17.466880432031047,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "明天会休一天年庆假。"
+   },
+   "L31_s47": {
+    "chrf": 12.91301040308943,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "年"
+    ],
+    "out": "明天我会休息一天，作为两周一次的假期。"
+   },
+   "comp_s47": {
+    "chrf": 15.388099183761698,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "年"
+    ],
+    "out": "明天我会休一天双周假。"
+   },
+   "lora": {
+    "chrf": 24.82993197278912,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n明天休一天年假。"
+   },
+   "lora_retrieval": {
+    "chrf": 24.82993197278912,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n明天休一天年假。"
+   },
+   "base_native": {
+    "chrf": 16.859742638041826,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n`我明天会请一天年假。`"
+   },
+   "lora_native": {
+    "chrf": 18.147673359850483,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n明天我请一天年假。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 18.622448979591837,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 明天请一天年假。"
+   }
+  },
+  "D19-srv-14": {
+   "cat": "service",
+   "base": {
+    "chrf": 15.142448525572632,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天现金流入总额为十八万基普，已锁入防火箱，明天交给会计即可。"
+   },
+   "retrieval": {
+    "chrf": 20.969725213540553,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天现金进账总额为十八万缅元，已经锁在防火箱里了，明天交给会计即可。"
+   },
+   "L31_s47": {
+    "chrf": 17.082283413921743,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天现金流入总额为十八万缅元，已锁入防火箱，明天交给会计即可。"
+   },
+   "comp_s47": {
+    "chrf": 17.082283413921743,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天现金流入总额为十八万缅元，已锁入防火箱，明天交给会计即可。"
+   },
+   "lora": {
+    "chrf": 35.26210459542817,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n今天现金进账总计十万八千缅币，已经锁在保险柜里了，明天早上交给会计。"
+   },
+   "lora_retrieval": {
+    "chrf": 30.522941557173294,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n今天现金进账总计十八万缅元，已经锁在保险柜里了，明天早上交账员那里。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 14.850280866788248,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n今天现金进账总计十万八千缅币，已经锁在防火门上了，明天早上交账员。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 17.8851836463669,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 今天现金进账共计十八万缅元，已经锁在防火箱里了，明天交账员就行。"
+   }
+  },
+  "D19-srv-15": {
+   "cat": "service",
+   "base": {
+    "chrf": 21.812881254705584,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "眼镜鼻托有一侧掉了，能不能稍微换一副软一点的？"
+   },
+   "retrieval": {
+    "chrf": 21.812881254705584,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "眼镜鼻托有一侧掉了，能不能稍微换一副软一点的？"
+   },
+   "L31_s47": {
+    "chrf": 21.812881254705584,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "眼镜鼻托有一侧掉了，能不能稍微换一副软一点的？"
+   },
+   "comp_s47": {
+    "chrf": 21.812881254705584,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "眼镜鼻托有一侧掉了，能不能稍微换一副软一点的？"
+   },
+   "lora": {
+    "chrf": 19.819712964103285,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n眼镜鼻托歪了，能不能帮我换一副软一点的眼镜？"
+   },
+   "lora_retrieval": {
+    "chrf": 19.819712964103285,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n眼镜鼻托歪了，能不能帮我换一副软一点的眼镜？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 20.253081968430088,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n眼镜鼻托歪了，能不能帮我换一副软一点的？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 20.253081968430088,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n眼镜鼻托歪了，能不能帮我换一副软一点的？"
+   }
+  },
+  "D19-srv-16": {
+   "cat": "service",
+   "base": {
+    "chrf": 23.233609949174827,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我的摩托车后轮爆胎了，换轮胎会掉多少？"
+   },
+   "retrieval": {
+    "chrf": 23.233609949174827,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我的摩托车后轮爆胎了，换轮胎会掉多少？"
+   },
+   "L31_s47": {
+    "chrf": 22.98257899651088,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我的摩托车后轮爆胎了，换轮胎会掉多少呢？"
+   },
+   "comp_s47": {
+    "chrf": 23.233609949174827,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "我的摩托车后轮爆胎了，换轮胎会掉多少？"
+   },
+   "lora": {
+    "chrf": 27.628261831048206,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n我的摩托车后轮爆胎了，换轮胎大概多少钱？"
+   },
+   "lora_retrieval": {
+    "chrf": 27.628261831048206,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n我的摩托车后轮爆胎了，换轮胎大概多少钱？"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 23.993488614596775,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我的自行车后轮爆胎了，换轮胎要多少钱？"
+   },
+   "lora_retrieval_native": {
+    "chrf": 23.993488614596775,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n我的自行车后轮爆胎了，换轮胎要多少钱？"
+   }
+  },
+  "D19-srv-17": {
+   "cat": "service",
+   "base": {
+    "chrf": 15.798344283734409,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天早上已经装好了三辆车的货物，下午最后一辆装好后，这周的工作就完成了。"
+   },
+   "retrieval": {
+    "chrf": 15.798344283734409,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天早上已经装好了三辆车的货物，下午最后一辆装好后，这周的工作就完成了。"
+   },
+   "L31_s47": {
+    "chrf": 15.798344283734409,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天早上已经装好了三辆车的货物，下午最后一辆装好后，这周的工作就完成了。"
+   },
+   "comp_s47": {
+    "chrf": 15.798344283734409,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "今天早上已经装好了三辆车的货物，下午最后一辆装好后，这周的工作就完成了。"
+   },
+   "lora": {
+    "chrf": 20.650158641815093,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n今天早上已经装完三辆车的货物了，下午最后一辆车装完，这周的工作就完成了。"
+   },
+   "lora_retrieval": {
+    "chrf": 20.650158641815093,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "\n今天早上已经装完三辆车的货物了，下午最后一辆车装完，这周的工作就完成了。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 35.68575803012869,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n今天上午已经装完三辆车的货物，下午最后一辆车装完，本周工作就结束了。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 35.68575803012869,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n今天上午已经装完三辆车的货物，下午最后一辆车装完，本周工作就结束了。"
+   }
+  },
+  "D19-srv-18": {
+   "cat": "service",
+   "base": {
+    "chrf": 12.914120648659946,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": "今天总共已经包装了400包，剩下的大概到明天早上两点左右就能完成。"
+   },
+   "retrieval": {
+    "chrf": 15.522983456892575,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "今天总共已经包装了400包，剩下的大概明天早上两小时左右就能完成。"
+   },
+   "L31_s47": {
+    "chrf": 12.914120648659946,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": "今天总共已经包装了400包，剩下的大概到明天早上两点左右就能完成。"
+   },
+   "comp_s47": {
+    "chrf": 12.914120648659946,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": "今天总共已经包装了400包，剩下的大概到明天早上两点左右就能完成。"
+   },
+   "lora": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "小时",
+     "天"
+    ],
+    "out": " 仓库里还有 30%的空位，所以我觉得我们还是得继续做下去。\n今天早上，我刚从仓库里拿了一箱货回来，发现"
+   },
+   "lora_retrieval": {
+    "chrf": 25.058784491140575,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [],
+    "out": "\n\n今天总共打包了400箱，剩下的明天早上两小时左右就能完成。"
+   },
+   "base_native": {
+    "chrf": 0.0,
+    "critical": true,
+    "digits_ok": true,
+    "term_wrong": [
+     "小时",
+     "天"
+    ],
+    "out": ""
+   },
+   "lora_native": {
+    "chrf": 17.160384986599762,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": "今天总共打包了400箱，剩下的大概到明天早上两点左右就能全部完成。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 17.160384986599762,
+    "critical": true,
+    "digits_ok": false,
+    "term_wrong": [
+     "小时"
+    ],
+    "out": " 今天总共打包了 400 箱，剩下的大概到明天早上两点左右就能全部完成。"
+   }
+  },
+  "D19-srv-19": {
+   "cat": "service",
+   "base": {
+    "chrf": 20.858238032054928,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请将这个地址卡的正反两面都复印到一张纸上。"
+   },
+   "retrieval": {
+    "chrf": 37.063290228372054,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请将这个地址卡的正反两面都复印在一张纸上。"
+   },
+   "L31_s47": {
+    "chrf": 20.858238032054928,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请将这个地址卡的正反两面都复印到一张纸上。"
+   },
+   "comp_s47": {
+    "chrf": 20.858238032054928,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "请将这个地址卡的正反两面都复印到一张纸上。"
+   },
+   "lora": {
+    "chrf": 8.108855964041627,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 谢谢。\n请将这张地址卡的正反两面复印一份。谢谢。"
+   },
+   "lora_retrieval": {
+    "chrf": 11.27700202888173,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 一份复印件请复印好，把正反两面都复印一遍。"
+   },
+   "base_native": {
+    "chrf": 20.906123330891244,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": "  \n`请在一张纸上把该地址卡的正反两面都复印一份。`"
+   },
+   "lora_native": {
+    "chrf": 15.271701349861022,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " \n请把这张地址卡的正反两面都复印一份。"
+   },
+   "lora_retrieval_native": {
+    "chrf": 21.758050867705638,
+    "critical": false,
+    "digits_ok": true,
+    "term_wrong": [],
+    "out": " 请在一张纸上把地址卡正反两面都复印出来。"
+   }
+  }
+ },
+ "lora_adapter": "b0dd122da13a376d0c31c71250e366fd3e17f83e3493478ba81c158ba7f3ba5d",
+ "retrieval": {
+  "items_with_hits": 25
+ },
+ "arms_not_run": []
+}

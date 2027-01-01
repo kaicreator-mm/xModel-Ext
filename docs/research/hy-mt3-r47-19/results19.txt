@@ -1,0 +1,14 @@
+R47.19 A94 systems on D19 (80 real): critical digits_ok term_wrong trunc chrF++ | by cat critical
+system          |  all | daily service transaction travel
+base            |  17  67   5  0  20.63 |  3  3  7  4
+retrieval       |  17  65   3  0  21.10 |  3  3  7  4
+L31_s47         |  16  68   5  0  20.65 |  3  3  7  3
+comp_s47        |  17  67   5  0  20.49 |  3  3  7  4
+lora            |  41  40  11 33  13.34 | 11  8 10 12
+lora_retrieval  |  36  45   5 23  14.86 |  8  7 11 10
+base_native     |  25  75  20  3   2.22 |  8  8  3  6
+lora_native     |  16  67   4  2  21.18 |  3  2  8  3
+lora_retrieval_native |  16  67   4  2  21.33 |  2  2  8  4
+
+DECISION {"decision": "NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED", "strongest": "lora_retrieval_native", "G19": {}}
+COST {"base": {"ttft_p50": 1.163, "ttft_p95": 1.671, "tok_s": 3.315, "rss": 10899.0, "prompt": 91.1}, "retrieval": {"ttft_p50": 1.238, "ttft_p95": 1.92, "tok_s": 3.209, "rss": 10899.0, "prompt": 96.6}, "hook:L16_s47": {"ttft_p50": 1.323, "ttft_p95": 2.108, "tok_s": 2.924, "rss": 10899.0, "prompt": 91.1}, "hook:readout_s47": {"ttft_p50": 1.757, "ttft_p95": 2.67, "tok_s": 2.439, "rss": 10899.0, "prompt": 91.1}, "hook:L31_s47": {"ttft_p50": 1.677, "ttft_p95": 2.627, "tok_s": 2.545, "rss": 10899.0, "prompt": 91.1}}
