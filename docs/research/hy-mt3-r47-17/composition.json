@@ -1,0 +1,48 @@
+{
+ "task": "A88",
+ "round": "R47.17",
+ "site": {
+  "layer": 23,
+  "pos_type": "prediction"
+ },
+ "G17": {
+  "47": {
+   "cross_comp": 53,
+   "cross_joint": 51,
+   "cross_sum_all": 53,
+   "diff": 2,
+   "new_critical_single_domain": [],
+   "reverse_equivalent": true,
+   "unload_exact": true,
+   "passes": true
+  },
+  "83": {
+   "cross_comp": 52,
+   "cross_joint": 50,
+   "cross_sum_all": 52,
+   "diff": 2,
+   "new_critical_single_domain": [],
+   "reverse_equivalent": true,
+   "unload_exact": true,
+   "passes": true
+  },
+  "131": {
+   "cross_comp": 54,
+   "cross_joint": 52,
+   "cross_sum_all": 54,
+   "diff": 2,
+   "new_critical_single_domain": [],
+   "reverse_equivalent": true,
+   "unload_exact": true,
+   "passes": true
+  }
+ },
+ "single_right_combined_wrong": {
+  "47": [],
+  "83": [
+   "x511"
+  ],
+  "131": []
+ },
+ "decision": "COMPOSITION_PASSES"
+}
