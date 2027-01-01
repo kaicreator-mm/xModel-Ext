@@ -1,0 +1,30 @@
+R47.15-20 FINAL (A100)
+node  status   note
+A77   DONE     R47.15
+A78   DONE     R47.15
+A79   DONE     R47.15
+A80   DONE     R47.15
+A81   DONE     R47.16
+A82   DONE     R47.16
+A83   DONE     R47.16
+A84   DONE     R47.16
+A85   DONE     R47.17 ran: G16 site found
+A86   DONE     R47.17 ran: G16 site found
+A87   DONE     R47.17 ran: G16 site found
+A88   DONE     R47.17 ran: G16 site found
+A89   DONE     R47.18
+A90   DONE     R47.18
+A91   DONE     R47.18
+A92   DONE     R47.18
+A93   DONE     R47.19
+A94   DONE     R47.19
+A95   DONE     R47.19
+A96   DONE     R47.19
+A97   SKIPPED  G19 negative (NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED): skip_on_negative per hy-mt3-r47-dag.json
+A98   SKIPPED  G19 negative (NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED): skip_on_negative per hy-mt3-r47-dag.json
+A99   SKIPPED  G19 negative (NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED): skip_on_negative per hy-mt3-r47-dag.json
+A100  DONE     this file
+
+gates {"G15": {"gate": "G15", "direction": "L31", "direction_basis": "layers passing G15 every seed; larger worst-seed net gain; tie -> L16", "single_body_seed": 47, "layers_passing": ["L31"], "readout_advantage": false, "retrieval_advantage": false, "hold_items": true, "hold": "HOLD if any main/diagnostic item is ambiguous/undetermined for an arm but not for base and it could flip the verdict (listed in pending.json)", "mechanism": {"readout_advantage": false, "readout_worst_net": 25, "l31_worst_net": 32, "l16_worst_net": 23, "retrieval_net": 35, "readout_ge_l31_every_seed": false, "retrieval_ge_all_arms": true, "readout_retains_clean": false}, "undetermined": false}, "G16": "SITE_FOUND", "G17": "COMPOSITION_PASSES", "G18": {"gate": "G18", "candidate": null, "passing_arms": [], "all_arms_passing": [], "candidate_pool": ["L31_s47", "comp_s47"], "result": "NO_QUALIFIED_INTERVENTION", "note": "none -> retrieval and the conventional route are still compared in R47.19; the single body is seed 47 by G15 rule, never the best score"}, "G19": "NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED", "G20": "SKIPPED"}
+verdict {"mechanism": {"g15_direction": "L31", "single_body_seed": 47, "readout_control_within_2_seeds": 2, "readout_worst_net": 25, "l31_worst_net": 32, "l16_worst_net": 23, "retrieval_net": 35, "note": "L31 gain is reproducible by an equal-parameter Rank-4 readout control at seeds 47/83 (within 2 points; strict G15 advantage_every_seed false because readout seed 131 broke 4 items) -> not evidence of internal knowledge rewriting; L16 intermediate arm adds role errors; source-position activation swaps have zero effect (R47.16); G16 site L23 prediction is a late last-token decision state"}, "intermediate_site": {"g16": "SITE_FOUND", "source_position_effect": "~0 at L8/15/16/23/31", "l23_prediction": {"nec": 0.985, "suf": 0.979}, "l31_prediction": "readout only"}, "composition": {"g17": "COMPOSITION_PASSES", "sum_vs_joint": [2, 2, 2], "note": "plus 2 pts over joint R2 at every seed; reverse-order equivalent; unload exact; retention projection no benefit; at a late prediction-position decision state, not a source-position knowledge module"}, "generalisation": {"g18": "NO_QUALIFIED_INTERVENTION", "D18_chrFpp": "see a89_92/generalization.json", "note": "no arm has zero new critical errors on both D18 and the stress set; stress big gains +26..+28 for retrieval/L31/comp (synthetic only)"}, "product": "NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED", "deployment": "SKIPPED (G19 no candidate)"}
+evidence {"R47-HyMT3-A77-A80": {"dir": "a77_80", "sha256": "d6103b74627d7cab05aeaa70d0a154e587f9471d076af5e411a73aff2fcc4869"}, "R47-HyMT3-A81-A84": {"dir": "a81_84", "sha256": "5bdda9dec98a15407681f654e5f2f7de5af4b125624ce8a2f2ea275ff3be11f3"}, "R47-HyMT3-A85-A88": {"dir": "a85_88", "sha256": "d5c373920beae742e291a90c827856e8392d6cd0614d8c342c2aafb00aea8117"}, "R47-HyMT3-A89-A92": {"dir": "a89_92", "sha256": "b3a95cabb90817e045ab47c8ea578555d7b4b6520527804565784fdfd8ed8852"}, "R47-HyMT3-A93-A96": {"dir": "a93_96", "sha256": "a55419c4fb6b777e67572ef2e207efd26419af4075b2bd2a3c3e909b093caa53"}}

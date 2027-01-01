@@ -1,0 +1,6 @@
+# 本地私有回执与中间产物，不入库
+progress.jsonl
+__pycache__/
+*.partial.*
+audit.json.tmp
+lock.json.tmp

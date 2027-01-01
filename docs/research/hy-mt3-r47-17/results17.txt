@@ -1,0 +1,41 @@
+R47.17 A85-A88  site = L23 prediction  (G16)
+A85 fits: cur_s47:r1/8192p/last 63/63 unit_s47:r1/8192p/last 48/48 joint_s47:r2/16384p/last 111/111 cur_s83:r1/8192p/last 63/63 unit_s83:r1/8192p/last 48/48 joint_s83:r2/16384p/last 111/111 cur_s131:r1/8192p/last 63/63 unit_s131:r1/8192p/last 48/48 joint_s131:r2/16384p/last 111/111
+
+A86/D17 (128 items: 64 cross, 16 currency-only, 16 unit-only, 16 conflict, 16 retain) pass/ok counts:
+seed  method            cross/64 cur/16 unit/16 conf/16 ret/16
+47    base               17    8    15      0    16
+47    cur_only_s47       41   16    12     15    16
+47    unit_only_s47      21    8    16      1    16
+47    sum_all_s47        53   16    16     16    16
+47    sum_domain_s47     53   16    16     16    16
+47    joint_s47          51   16    16     15    16
+     singles both right 17 -> combined wrong 0 []; single-right-combined-wrong []
+     sum_domain_s47 fails 11: [('x101', 'undetermined'), ('x301', 'undetermined'), ('x401', 'undetermined'), ('x411', 'undetermined'), ('x431', 'undetermined'), ('x501', 'undetermined'), ('x601', 'undetermined'), ('x611', 'ambiguous'), ('x701', 'undetermined'), ('x711', 'undetermined'), ('x721', 'undetermined')]
+     joint_s47 fails 13: [('x101', 'undetermined'), ('x130', 'field_error'), ('x301', 'undetermined'), ('x401', 'undetermined'), ('x411', 'undetermined'), ('x431', 'undetermined'), ('x501', 'ambiguous'), ('x601', 'undetermined'), ('x611', 'ambiguous'), ('x701', 'undetermined'), ('x711', 'undetermined'), ('x721', 'undetermined')]
+83    base               17    8    15      0    16
+83    cur_only_s83       41   16    14     16    16
+83    unit_only_s83      21    8    16      1    16
+83    sum_all_s83        52   16    16     15    16
+83    sum_domain_s83     52   16    16     15    16
+83    joint_s83          50   16    16     15    16
+     singles both right 16 -> combined wrong 1 ['x511']; single-right-combined-wrong ['x511']
+     sum_domain_s83 fails 12: [('x101', 'undetermined'), ('x301', 'undetermined'), ('x401', 'undetermined'), ('x411', 'undetermined'), ('x431', 'undetermined'), ('x501', 'undetermined'), ('x511', 'undetermined'), ('x521', 'undetermined'), ('x601', 'undetermined'), ('x611', 'ambiguous'), ('x701', 'undetermined'), ('x721', 'undetermined')]
+     joint_s83 fails 14: [('x101', 'undetermined'), ('x130', 'field_error'), ('x301', 'undetermined'), ('x401', 'undetermined'), ('x411', 'undetermined'), ('x431', 'undetermined'), ('x501', 'undetermined'), ('x521', 'undetermined'), ('x601', 'undetermined'), ('x611', 'ambiguous'), ('x701', 'undetermined'), ('x711', 'undetermined')]
+131   base               17    8    15      0    16
+131   cur_only_s131      41   16    12     15    16
+131   unit_only_s131     21    8    16      1    16
+131   sum_all_s131       54   16    16     15    16
+131   sum_domain_s131    54   16    16     15    16
+131   joint_s131         52   16    16     16    16
+     singles both right 17 -> combined wrong 0 []; single-right-combined-wrong []
+     sum_domain_s131 fails 10: [('x101', 'undetermined'), ('x301', 'undetermined'), ('x401', 'undetermined'), ('x411', 'undetermined'), ('x431', 'undetermined'), ('x501', 'undetermined'), ('x601', 'undetermined'), ('x611', 'ambiguous'), ('x701', 'undetermined'), ('x721', 'undetermined')]
+     joint_s131 fails 12: [('x101', 'undetermined'), ('x301', 'undetermined'), ('x401', 'undetermined'), ('x411', 'undetermined'), ('x431', 'undetermined'), ('x501', 'undetermined'), ('x510', 'field_error'), ('x601', 'undetermined'), ('x611', 'ambiguous'), ('x701', 'undetermined'), ('x711', 'undetermined'), ('x721', 'undetermined')]
+
+A87 rollback: subspace rank 16 n_train 48 energy_topK 0.955; unload_hash identical True
+projection (relative residual / cos with subspace): cur_s47 0.532/0.532, unit_s47 0.418/0.418, cur_s83 0.532/0.532, unit_s83 0.424/0.424, cur_s131 0.561/0.561, unit_s131 0.417/0.417
+seed 47: reverse_order_equivalent True; unload_identical True; retain_changed {'raw': 0, 'projected': 0}; conflict_ok {'raw': 16, 'projected': 15}
+seed 83: reverse_order_equivalent True; unload_identical True; retain_changed {'raw': 0, 'projected': 0}; conflict_ok {'raw': 15, 'projected': 11}
+seed 131: reverse_order_equivalent True; unload_identical True; retain_changed {'raw': 0, 'projected': 0}; conflict_ok {'raw': 15, 'projected': 14}
+
+G17: {"47": {"cross_comp": 53, "cross_joint": 51, "cross_sum_all": 53, "diff": 2, "new_critical_single_domain": [], "reverse_equivalent": true, "unload_exact": true, "passes": true}, "83": {"cross_comp": 52, "cross_joint": 50, "cross_sum_all": 52, "diff": 2, "new_critical_single_domain": [], "reverse_equivalent": true, "unload_exact": true, "passes": true}, "131": {"cross_comp": 54, "cross_joint": 52, "cross_sum_all": 54, "diff": 2, "new_critical_single_domain": [], "reverse_equivalent": true, "unload_exact": true, "passes": true}}
+DECISION: COMPOSITION_PASSES

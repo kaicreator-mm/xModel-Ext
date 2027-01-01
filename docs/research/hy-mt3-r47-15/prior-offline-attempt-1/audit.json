@@ -1,0 +1,42 @@
+{
+  "a77_acceptance": {
+    "audit_json_written": true,
+    "leakage_zero": false,
+    "lock_fully_frozen": false,
+    "lock_json_written": true,
+    "offline_tests_pass": true,
+    "recompute_executed": false,
+    "verdict": "NOT_PASS"
+  },
+  "base_sha": "b6899a75c5e09e018a637cdda03f8992cfb1303c",
+  "blocked_on": [
+    "private_package:R47-HyMT3-A73-A76.zip not present in this isolated checkout"
+  ],
+  "dag_sha256": "73556289e16070f24b4d68027cdec8038314b0caadac0043f6e59177c4159abd",
+  "generated_at": 1798786485.9112365,
+  "honesty": "no PASS is reported for unexecuted recomputation; pending counts from the offline rule are labelled indicative",
+  "leakage": {
+    "status": "NOT_RUN"
+  },
+  "offline_tests": {
+    "log": "test_report.txt",
+    "status": "PASS",
+    "tail": [
+      "  C:\\Users\\cc\\AppData\\Roaming\\Python\\Python314\\site-packages\\pytest_asyncio\\plugin.py:1216: DeprecationWarning: 'asyncio.get_event_loop_policy' is deprecated and slated for removal in Python 3.16",
+      "    return asyncio.get_event_loop_policy()",
+      "",
+      "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+      "67 passed, 1 warning in 1.57s"
+    ]
+  },
+  "package": {
+    "available": false
+  },
+  "policy_sha256": "de45136840dc436f4ef478eb32913f81e7562158653e85228b14098208b3cc57",
+  "recompute": null,
+  "round": "R47.15",
+  "schema": 1,
+  "scorer_sha256": "a6a76800302550b91662c23a3a3717f7323d5e07d11a42c0b67c8484c8af737d",
+  "status": "BLOCKED",
+  "task": "A77"
+}

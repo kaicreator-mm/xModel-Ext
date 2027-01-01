@@ -1,0 +1,8 @@
+...................................................................      [100%]
+============================== warnings summary ===============================
+docs/research/hy-mt3-r47-15/tests/test_audit.py::test_without_package_is_blocked
+  C:\Users\cc\AppData\Roaming\Python\Python314\site-packages\pytest_asyncio\plugin.py:1216: DeprecationWarning: 'asyncio.get_event_loop_policy' is deprecated and slated for removal in Python 3.16
+    return asyncio.get_event_loop_policy()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+67 passed, 1 warning in 1.57s

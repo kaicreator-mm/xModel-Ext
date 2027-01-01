@@ -1,0 +1,114 @@
+{
+ "threads": 4,
+ "n_items": 32,
+ "systems": {
+  "base": {
+   "prompt_tokens_mean": 91.1,
+   "prompt_tokens_max": 173,
+   "ttft_s_mean": 1.201,
+   "ttft_s_p50": 1.163,
+   "ttft_s_p95": 1.671,
+   "tokens_per_s_mean": 3.315,
+   "tokens_per_s_p50": 3.334,
+   "e2e_s_p50": 9.599,
+   "e2e_s_p95": 10.276,
+   "rounds_seconds": [
+    305.1,
+    312.1,
+    309.3
+   ],
+   "peak_rss_mib": 10899.0,
+   "disk_bytes": 0,
+   "extra": null
+  },
+  "retrieval": {
+   "prompt_tokens_mean": 96.6,
+   "prompt_tokens_max": 173,
+   "ttft_s_mean": 1.319,
+   "ttft_s_p50": 1.238,
+   "ttft_s_p95": 1.92,
+   "tokens_per_s_mean": 3.209,
+   "tokens_per_s_p50": 3.246,
+   "e2e_s_p50": 9.715,
+   "e2e_s_p95": 10.623,
+   "rounds_seconds": [
+    291.2,
+    293.0,
+    300.2
+   ],
+   "peak_rss_mib": 10899.0,
+   "disk_bytes": 0,
+   "extra": {
+    "index_bytes": 481,
+    "extra_prompt_tokens_mean": 5.47
+   }
+  },
+  "hook:L16_s47": {
+   "prompt_tokens_mean": 91.1,
+   "prompt_tokens_max": 173,
+   "ttft_s_mean": 1.417,
+   "ttft_s_p50": 1.323,
+   "ttft_s_p95": 2.108,
+   "tokens_per_s_mean": 2.924,
+   "tokens_per_s_p50": 3.201,
+   "e2e_s_p50": 9.998,
+   "e2e_s_p95": 14.563,
+   "rounds_seconds": [
+    313.0,
+    319.6,
+    418.1
+   ],
+   "peak_rss_mib": 10899.0,
+   "disk_bytes": 65680,
+   "extra": null
+  },
+  "hook:readout_s47": {
+   "prompt_tokens_mean": 91.1,
+   "prompt_tokens_max": 173,
+   "ttft_s_mean": 1.776,
+   "ttft_s_p50": 1.757,
+   "ttft_s_p95": 2.67,
+   "tokens_per_s_mean": 2.439,
+   "tokens_per_s_p50": 2.533,
+   "e2e_s_p50": 12.636,
+   "e2e_s_p95": 15.644,
+   "rounds_seconds": [
+    429.4,
+    421.4,
+    408.7
+   ],
+   "peak_rss_mib": 10899.0,
+   "disk_bytes": 65680,
+   "extra": null
+  },
+  "hook:L31_s47": {
+   "prompt_tokens_mean": 91.1,
+   "prompt_tokens_max": 173,
+   "ttft_s_mean": 1.768,
+   "ttft_s_p50": 1.677,
+   "ttft_s_p95": 2.627,
+   "tokens_per_s_mean": 2.545,
+   "tokens_per_s_p50": 2.602,
+   "e2e_s_p50": 12.298,
+   "e2e_s_p95": 15.086,
+   "rounds_seconds": [
+    395.8,
+    409.5,
+    401.8
+   ],
+   "peak_rss_mib": 10899.0,
+   "disk_bytes": 65680,
+   "extra": null
+  }
+ },
+ "model_load_seconds_this_process": "recorded by the caller (import time)",
+ "disk": {
+  "adapter_files_bytes": {
+   "L16_s47": 65680,
+   "readout_s47": 65680,
+   "L31_s47": 65680
+  },
+  "base_model_bytes": 3582202056,
+  "lora_adapter_bytes": 255912672
+ }
+}

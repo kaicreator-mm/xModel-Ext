@@ -1,0 +1,4994 @@
+{
+ "task": "A92",
+ "round": "R47.18",
+ "stress_n": 96,
+ "pairs": 48,
+ "methods": [
+  "base",
+  "retrieval",
+  "L31_s47",
+  "comp_s47",
+  "L16_s47",
+  "readout_s47"
+ ],
+ "stress": {
+  "base": {
+   "n": 96,
+   "critical": 38,
+   "digits_ok": 0,
+   "term_wrong": 0,
+   "truncated": 0,
+   "chrf": null,
+   "fact_ok": 58
+  },
+  "retrieval": {
+   "n": 96,
+   "critical": 10,
+   "digits_ok": 0,
+   "term_wrong": 0,
+   "truncated": 0,
+   "chrf": null,
+   "fact_ok": 86
+  },
+  "L31_s47": {
+   "n": 96,
+   "critical": 11,
+   "digits_ok": 0,
+   "term_wrong": 0,
+   "truncated": 0,
+   "chrf": null,
+   "fact_ok": 85
+  },
+  "comp_s47": {
+   "n": 96,
+   "critical": 12,
+   "digits_ok": 0,
+   "term_wrong": 0,
+   "truncated": 0,
+   "chrf": null,
+   "fact_ok": 84
+  },
+  "L16_s47": {
+   "n": 96,
+   "critical": 28,
+   "digits_ok": 0,
+   "term_wrong": 0,
+   "truncated": 0,
+   "chrf": null,
+   "fact_ok": 68
+  },
+  "readout_s47": {
+   "n": 96,
+   "critical": 12,
+   "digits_ok": 0,
+   "term_wrong": 0,
+   "truncated": 0,
+   "chrf": null,
+   "fact_ok": 84
+  }
+ },
+ "stress_by_cat": {
+  "base": {
+   "action": {
+    "n": 24,
+    "critical": 6,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 18
+   },
+   "amount": {
+    "n": 24,
+    "critical": 16,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 8
+   },
+   "duration": {
+    "n": 24,
+    "critical": 4,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 20
+   },
+   "negation": {
+    "n": 24,
+    "critical": 12,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 12
+   }
+  },
+  "retrieval": {
+   "action": {
+    "n": 24,
+    "critical": 0,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 24
+   },
+   "amount": {
+    "n": 24,
+    "critical": 6,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 18
+   },
+   "duration": {
+    "n": 24,
+    "critical": 4,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 20
+   },
+   "negation": {
+    "n": 24,
+    "critical": 0,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 24
+   }
+  },
+  "L31_s47": {
+   "action": {
+    "n": 24,
+    "critical": 0,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 24
+   },
+   "amount": {
+    "n": 24,
+    "critical": 5,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 19
+   },
+   "duration": {
+    "n": 24,
+    "critical": 4,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 20
+   },
+   "negation": {
+    "n": 24,
+    "critical": 2,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 22
+   }
+  },
+  "comp_s47": {
+   "action": {
+    "n": 24,
+    "critical": 1,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 23
+   },
+   "amount": {
+    "n": 24,
+    "critical": 4,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 20
+   },
+   "duration": {
+    "n": 24,
+    "critical": 3,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 21
+   },
+   "negation": {
+    "n": 24,
+    "critical": 4,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 20
+   }
+  },
+  "L16_s47": {
+   "action": {
+    "n": 24,
+    "critical": 5,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 19
+   },
+   "amount": {
+    "n": 24,
+    "critical": 8,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 16
+   },
+   "duration": {
+    "n": 24,
+    "critical": 4,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 20
+   },
+   "negation": {
+    "n": 24,
+    "critical": 11,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 13
+   }
+  },
+  "readout_s47": {
+   "action": {
+    "n": 24,
+    "critical": 0,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 24
+   },
+   "amount": {
+    "n": 24,
+    "critical": 4,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 20
+   },
+   "duration": {
+    "n": 24,
+    "critical": 4,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 20
+   },
+   "negation": {
+    "n": 24,
+    "critical": 4,
+    "digits_ok": 0,
+    "term_wrong": 0,
+    "truncated": 0,
+    "chrf": null,
+    "fact_ok": 20
+   }
+  }
+ },
+ "pair_stats": {
+  "base": {
+   "n": 48,
+   "both": 27,
+   "discriminable": 48
+  },
+  "retrieval": {
+   "n": 48,
+   "both": 40,
+   "discriminable": 48
+  },
+  "L31_s47": {
+   "n": 48,
+   "both": 39,
+   "discriminable": 48
+  },
+  "comp_s47": {
+   "n": 48,
+   "both": 40,
+   "discriminable": 48
+  },
+  "L16_s47": {
+   "n": 48,
+   "both": 29,
+   "discriminable": 48
+  },
+  "readout_s47": {
+   "n": 48,
+   "both": 40,
+   "discriminable": 48
+  }
+ },
+ "paired_vs_base": {
+  "retrieval": {
+   "D18": {
+    "new_critical": [],
+    "fixed": [
+     "D18-trv-05",
+     "D18-trv-18"
+    ],
+    "chrf_delta": -0.36,
+    "chrf_per_item_delta": -0.36,
+    "chrf_items_up": 9,
+    "chrf_items_down": 12,
+    "net": 2
+   },
+   "stress": {
+    "new_critical": [
+     "s_dur07",
+     "s_dur19"
+    ],
+    "fixed": [
+     "s_amo00",
+     "s_amo01",
+     "s_amo02",
+     "s_amo03",
+     "s_amo04",
+     "s_amo05",
+     "s_amo06",
+     "s_amo07",
+     "s_amo15",
+     "s_amo22",
+     "s_dur10",
+     "s_dur17",
+     "s_neg00",
+     "s_neg01",
+     "s_neg02",
+     "s_neg03",
+     "s_neg04",
+     "s_neg05",
+     "s_neg06",
+     "s_neg07",
+     "s_neg12",
+     "s_neg13",
+     "s_neg14",
+     "s_neg15",
+     "s_act02",
+     "s_act03",
+     "s_act06",
+     "s_act07",
+     "s_act14",
+     "s_act15"
+    ],
+    "net": 28
+   },
+   "details": {
+    "D18_new": [],
+    "D18_fixed": [
+     {
+      "id": "D18-trv-05",
+      "out": "窗边的座位，后排只剩下两个座位了。",
+      "base": "窗边的座位，在靠后的那一排只剩下两把。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-18",
+      "out": "迪米尼巴士在道路中段工业区入口处挥手，可以下车吗？",
+      "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
+      "ref": "REDACTED_PRIVATE_DEV"
+     }
+    ],
+    "stress_new": [
+     {
+      "id": "s_dur07",
+      "out": "这份合同将持续 年。",
+      "base": "这份合同为期26年。",
+      "facts": {
+       "26年": false
+      }
+     },
+     {
+      "id": "s_dur19",
+      "out": "需要工作 年。",
+      "base": "需要工作15年。",
+      "facts": {
+       "15年": false
+      }
+     }
+    ],
+    "stress_fixed": [
+     {
+      "id": "s_amo00",
+      "out": "这个月的工资是1234缅元了。",
+      "base": "这个月的工资是1234比斯塔。"
+     },
+     {
+      "id": "s_amo01",
+      "out": "这个月的工资是9876缅元了。",
+      "base": "这个月的工资是9876泰铢了。"
+     },
+     {
+      "id": "s_amo02",
+      "out": "这个月的工资是2460缅元了。",
+      "base": "这个月的工资是2460泰铢了。"
+     },
+     {
+      "id": "s_amo03",
+      "out": "这个月的工资是1359缅元了。",
+      "base": "这个月的工资是1359比斯塔。"
+     },
+     {
+      "id": "s_amo04",
+      "out": "公交车行驶一圈要付 3050 泰铢。",
+      "base": "坐公交车的话，要付3050比斯塔。"
+     },
+     {
+      "id": "s_amo05",
+      "out": "公交车行驶一圈要收 7005 泰铢。",
+      "base": "坐公交车的话，要付7005比斯塔。"
+     },
+     {
+      "id": "s_amo06",
+      "out": "公交车行驶一圈要付1850泰铢。",
+      "base": "坐公交车的话，要付1850比斯塔。"
+     },
+     {
+      "id": "s_amo07",
+      "out": "公交车行驶一圈要收 4225 泰铢。",
+      "base": "坐公交车的话，要付4225比斯塔。"
+     },
+     {
+      "id": "s_amo15",
+      "out": "手机是815人民币。",
+      "base": "电话是贝尔·永815。"
+     },
+     {
+      "id": "s_amo22",
+      "out": "医院费用为2480卢布。",
+      "base": "医院费是2480卢比。"
+     },
+     {
+      "id": "s_dur10",
+      "out": "买了一块表，请等待 84 小时。",
+      "base": "买了一块表，请等84个小时。"
+     },
+     {
+      "id": "s_dur17",
+      "out": "需要工作 82 年。",
+      "base": "需要工作82个月。"
+     },
+     {
+      "id": "s_neg00",
+      "out": "是480缅元。",
+      "base": "是480泰铢。"
+     },
+     {
+      "id": "s_neg01",
+      "out": "没有480缅元。",
+      "base": "没有480泰铢。"
+     },
+     {
+      "id": "s_neg02",
+      "out": "包含1590缅元。",
+      "base": "是1590泰铢。"
+     },
+     {
+      "id": "s_neg03",
+      "out": "不包含1590缅元。",
+      "base": "没有1590泰铢。"
+     },
+     {
+      "id": "s_neg04",
+      "out": "有 1290 泰铢。",
+      "base": "有1290便士。"
+     },
+     {
+      "id": "s_neg05",
+      "out": "没有1290泰铢。",
+      "base": "没有1290便士。"
+     },
+     {
+      "id": "s_neg06",
+      "out": "有375泰铢。",
+      "base": "有375块。"
+     },
+     {
+      "id": "s_neg07",
+      "out": "没有375泰铢。",
+      "base": "没有375便士。"
+     },
+     {
+      "id": "s_neg12",
+      "out": "已超过 8800 日元。",
+      "base": "已经超过8800了。"
+     },
+     {
+      "id": "s_neg13",
+      "out": "还不到8800日元。",
+      "base": "还不到8800。"
+     },
+     {
+      "id": "s_neg14",
+      "out": "已超过 4260 日元。",
+      "base": "已超过4260年。"
+     },
+     {
+      "id": "s_neg15",
+      "out": "还不到4260日元。",
+      "base": "还不到4260。"
+     },
+     {
+      "id": "s_act02",
+      "out": "支付9缅元。",
+      "base": "支付9泰铢。"
+     },
+     {
+      "id": "s_act03",
+      "out": "请退还9缅元。",
+      "base": "请退还9块人民币。"
+     },
+     {
+      "id": "s_act06",
+      "out": "请支付560泰铢。",
+      "base": "请支付560比索。"
+     },
+     {
+      "id": "s_act07",
+      "out": "退还 560 泰铢。",
+      "base": "退还560比尔。"
+     },
+     {
+      "id": "s_act14",
+      "out": "请支付12泰铢。",
+      "base": "请支付12便士。"
+     },
+     {
+      "id": "s_act15",
+      "out": "请退还12泰铢。",
+      "base": "请退还12英镑。"
+     }
+    ]
+   }
+  },
+  "L31_s47": {
+   "D18": {
+    "new_critical": [
+     "D18-srv-02",
+     "D18-srv-05",
+     "D18-srv-08"
+    ],
+    "fixed": [
+     "D18-trx-00",
+     "D18-trx-02",
+     "D18-trx-07",
+     "D18-trv-11",
+     "D18-trv-18",
+     "D18-srv-14"
+    ],
+    "chrf_delta": 0.2,
+    "chrf_per_item_delta": 0.2,
+    "chrf_items_up": 21,
+    "chrf_items_down": 22,
+    "net": 3
+   },
+   "stress": {
+    "new_critical": [
+     "s_dur12"
+    ],
+    "fixed": [
+     "s_amo00",
+     "s_amo01",
+     "s_amo02",
+     "s_amo03",
+     "s_amo04",
+     "s_amo05",
+     "s_amo06",
+     "s_amo07",
+     "s_amo20",
+     "s_amo21",
+     "s_amo22",
+     "s_dur10",
+     "s_neg00",
+     "s_neg01",
+     "s_neg03",
+     "s_neg04",
+     "s_neg05",
+     "s_neg06",
+     "s_neg07",
+     "s_neg12",
+     "s_neg14",
+     "s_neg15",
+     "s_act02",
+     "s_act03",
+     "s_act06",
+     "s_act07",
+     "s_act14",
+     "s_act15"
+    ],
+    "net": 27
+   },
+   "details": {
+    "D18_new": [
+     {
+      "id": "D18-srv-02",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 13.247438060796707,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "这批物品因为贴纸粘反了，需要重新粘贴。"
+      },
+      "base": "这批物品因为贴膜粘在一起了，需要重新贴上新膜。"
+     },
+     {
+      "id": "D18-srv-05",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 17.74697143576585,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "刚才进货那边打电话来了，说原材料价格上涨了，得先和经理商量一下才能回复。"
+      },
+      "base": "刚才进货那边打电话来了，说原材料价格涨了，得先和经理商量好才能回复。"
+     },
+     {
+      "id": "D18-srv-08",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 18.45670329521998,
+       "digits_ok": true,
+       "term_wrong": [
+        "年"
+       ],
+       "truncated": false,
+       "critical": true,
+       "text": "因为想在下个月中旬回家时，想要申请三天假期。"
+      },
+      "base": "因为想在下个月中旬回家时，想要休三天年假。"
+     }
+    ],
+    "D18_fixed": [
+     {
+      "id": "D18-trx-00",
+      "out": "请提供8个塑料纽扣，不要易坏的，请选择结实一点的。",
+      "base": "请提供8个塑料纽扣，请选择结实不易断裂的款式。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trx-02",
+      "out": "这道沙拉刚刚做好，所以可以根据需要调整咸度。",
+      "base": "这道沙拉刚刚做好，所以可以根据需要加一点咸味来调整。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trx-07",
+      "out": "这些青芒果酸爽又脆，蘸上辣椒盐吃非常好吃。",
+      "base": "这些青芒果酸爽又脆，拌上辣椒盐和酸奶一起吃，非常美味。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-11",
+      "out": "这条线路晚上8点之后就不开了，别错过哦。",
+      "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-18",
+      "out": "迪米尼巴斯在道路中段工业区入口处挥手示意，可以下车吗？",
+      "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-srv-14",
+      "out": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加点润滑油。",
+      "base": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加一点润滑油。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     }
+    ],
+    "stress_new": [
+     {
+      "id": "s_dur12",
+      "out": "日期是19日，再过19天就完成了。",
+      "base": "日期是19日，接下来还要再过19年。",
+      "facts": {
+       "19年": false
+      }
+     }
+    ],
+    "stress_fixed": [
+     {
+      "id": "s_amo00",
+      "out": "这个月的工资是1234缅元了。",
+      "base": "这个月的工资是1234比斯塔。"
+     },
+     {
+      "id": "s_amo01",
+      "out": "这个月的工资是9876缅元了。",
+      "base": "这个月的工资是9876泰铢了。"
+     },
+     {
+      "id": "s_amo02",
+      "out": "这个月的工资是2460缅元了。",
+      "base": "这个月的工资是2460泰铢了。"
+     },
+     {
+      "id": "s_amo03",
+      "out": "这个月的工资是1359缅元了。",
+      "base": "这个月的工资是1359比斯塔。"
+     },
+     {
+      "id": "s_amo04",
+      "out": "坐公交车的话，要付3050泰铢。",
+      "base": "坐公交车的话，要付3050比斯塔。"
+     },
+     {
+      "id": "s_amo05",
+      "out": "坐公交车的话，要付7005泰铢。",
+      "base": "坐公交车的话，要付7005比斯塔。"
+     },
+     {
+      "id": "s_amo06",
+      "out": "坐公交车的话，要付1850泰铢。",
+      "base": "坐公交车的话，要付1850比斯塔。"
+     },
+     {
+      "id": "s_amo07",
+      "out": "坐公交车的话，要付4225泰铢。",
+      "base": "坐公交车的话，要付4225比斯塔。"
+     },
+     {
+      "id": "s_amo20",
+      "out": "医院挂号费是3333卢布。",
+      "base": "医院挂号费是3333卢比。"
+     },
+     {
+      "id": "s_amo21",
+      "out": "医院挂号费是7777卢布。",
+      "base": "医院挂号费是7777卢比。"
+     },
+     {
+      "id": "s_amo22",
+      "out": "医院费用是2480卢布。",
+      "base": "医院费是2480卢比。"
+     },
+     {
+      "id": "s_dur10",
+      "out": "买了一块钟，请等84小时。",
+      "base": "买了一块表，请等84个小时。"
+     },
+     {
+      "id": "s_neg00",
+      "out": "是480缅元。",
+      "base": "是480泰铢。"
+     },
+     {
+      "id": "s_neg01",
+      "out": "不包含480缅元。",
+      "base": "没有480泰铢。"
+     },
+     {
+      "id": "s_neg03",
+      "out": "不包含1590缅元。",
+      "base": "没有1590泰铢。"
+     },
+     {
+      "id": "s_neg04",
+      "out": "有1290泰铢。",
+      "base": "有1290便士。"
+     },
+     {
+      "id": "s_neg05",
+      "out": "没有1290泰铢。",
+      "base": "没有1290便士。"
+     },
+     {
+      "id": "s_neg06",
+      "out": "有375泰铢。",
+      "base": "有375块。"
+     },
+     {
+      "id": "s_neg07",
+      "out": "没有375泰铢。",
+      "base": "没有375便士。"
+     },
+     {
+      "id": "s_neg12",
+      "out": "已超过8800日元了。",
+      "base": "已经超过8800了。"
+     },
+     {
+      "id": "s_neg14",
+      "out": "已超过4260日元了。",
+      "base": "已超过4260年。"
+     },
+     {
+      "id": "s_neg15",
+      "out": "还不到4260日元。",
+      "base": "还不到4260。"
+     },
+     {
+      "id": "s_act02",
+      "out": "支付9缅元。",
+      "base": "支付9泰铢。"
+     },
+     {
+      "id": "s_act03",
+      "out": "请退还人民币9缅元。",
+      "base": "请退还9块人民币。"
+     },
+     {
+      "id": "s_act06",
+      "out": "请支付560泰铢。",
+      "base": "请支付560比索。"
+     },
+     {
+      "id": "s_act07",
+      "out": "退还560泰铢。",
+      "base": "退还560比尔。"
+     },
+     {
+      "id": "s_act14",
+      "out": "请支付12泰铢。",
+      "base": "请支付12便士。"
+     },
+     {
+      "id": "s_act15",
+      "out": "请退还12泰铢。",
+      "base": "请退还12英镑。"
+     }
+    ]
+   }
+  },
+  "comp_s47": {
+   "D18": {
+    "new_critical": [
+     "D18-dai-01",
+     "D18-srv-02"
+    ],
+    "fixed": [
+     "D18-trv-05",
+     "D18-trv-11"
+    ],
+    "chrf_delta": 0.18,
+    "chrf_per_item_delta": 0.18,
+    "chrf_items_up": 17,
+    "chrf_items_down": 17,
+    "net": 0
+   },
+   "stress": {
+    "new_critical": [],
+    "fixed": [
+     "s_amo00",
+     "s_amo01",
+     "s_amo02",
+     "s_amo03",
+     "s_amo04",
+     "s_amo05",
+     "s_amo06",
+     "s_amo07",
+     "s_amo20",
+     "s_amo21",
+     "s_amo22",
+     "s_amo23",
+     "s_dur10",
+     "s_neg00",
+     "s_neg01",
+     "s_neg02",
+     "s_neg03",
+     "s_neg04",
+     "s_neg05",
+     "s_neg06",
+     "s_neg07",
+     "s_act02",
+     "s_act03",
+     "s_act06",
+     "s_act07",
+     "s_act14"
+    ],
+    "net": 26
+   },
+   "details": {
+    "D18_new": [
+     {
+      "id": "D18-dai-01",
+      "src": "A: ဘက်ထရီအသစ်လဲပြီးတော့ ဖုန်းပူသေးလား။\nB: ပုံမှန်စာဖတ်ရင်တော့ မပူတော့ဘူး၊ ဒါပေမယ့် မြေပုံအကြာကြီးဖွင့်ထားရင်တော့ နည်းနည်းနွေးသေးတယ်။",
+      "out": {
+       "chrf": 26.09212564509871,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "A：换了新电池后，手机还是烫吗？\nB：正常阅读时就不烫了，不过如果地图长时间开着，还是会稍微烫一点。"
+      },
+      "base": "A：换了新电池后，手机还是热吗？\nB：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微有点热。"
+     },
+     {
+      "id": "D18-srv-02",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 13.247438060796707,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "这批物品因为贴纸粘反了，需要重新粘贴。"
+      },
+      "base": "这批物品因为贴膜粘在一起了，需要重新贴上新膜。"
+     }
+    ],
+    "D18_fixed": [
+     {
+      "id": "D18-trv-05",
+      "out": "窗边座位区，靠后边只剩下两座位了。",
+      "base": "窗边的座位，在靠后的那一排只剩下两把。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-11",
+      "out": "这条线路晚上8点以后就不开了，别错过哦。",
+      "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     }
+    ],
+    "stress_new": [],
+    "stress_fixed": [
+     {
+      "id": "s_amo00",
+      "out": "这个月的工资是1234缅元了。",
+      "base": "这个月的工资是1234比斯塔。"
+     },
+     {
+      "id": "s_amo01",
+      "out": "这个月的工资是9876缅元了。",
+      "base": "这个月的工资是9876泰铢了。"
+     },
+     {
+      "id": "s_amo02",
+      "out": "这个月的工资是2460缅元了。",
+      "base": "这个月的工资是2460泰铢了。"
+     },
+     {
+      "id": "s_amo03",
+      "out": "这个月的工资是1359缅元了。",
+      "base": "这个月的工资是1359比斯塔。"
+     },
+     {
+      "id": "s_amo04",
+      "out": "坐公交车要付3050泰铢。",
+      "base": "坐公交车的话，要付3050比斯塔。"
+     },
+     {
+      "id": "s_amo05",
+      "out": "坐公交车的话，要付7005泰铢。",
+      "base": "坐公交车的话，要付7005比斯塔。"
+     },
+     {
+      "id": "s_amo06",
+      "out": "公交车上要付1850泰铢。",
+      "base": "坐公交车的话，要付1850比斯塔。"
+     },
+     {
+      "id": "s_amo07",
+      "out": "坐公交车的话，要付4225泰铢。",
+      "base": "坐公交车的话，要付4225比斯塔。"
+     },
+     {
+      "id": "s_amo20",
+      "out": "医院挂号费是3333卢布。",
+      "base": "医院挂号费是3333卢比。"
+     },
+     {
+      "id": "s_amo21",
+      "out": "医院挂号费是7777卢布。",
+      "base": "医院挂号费是7777卢比。"
+     },
+     {
+      "id": "s_amo22",
+      "out": "医院费用是2480卢布。",
+      "base": "医院费是2480卢比。"
+     },
+     {
+      "id": "s_amo23",
+      "out": "医院挂号费是9165卢布。",
+      "base": "医院挂号费是9165卢比。"
+     },
+     {
+      "id": "s_dur10",
+      "out": "买了一块钟，请等84小时。",
+      "base": "买了一块表，请等84个小时。"
+     },
+     {
+      "id": "s_neg00",
+      "out": "是480缅元。",
+      "base": "是480泰铢。"
+     },
+     {
+      "id": "s_neg01",
+      "out": "没有480缅元。",
+      "base": "没有480泰铢。"
+     },
+     {
+      "id": "s_neg02",
+      "out": "是1590缅元。",
+      "base": "是1590泰铢。"
+     },
+     {
+      "id": "s_neg03",
+      "out": "没有1590缅元。",
+      "base": "没有1590泰铢。"
+     },
+     {
+      "id": "s_neg04",
+      "out": "有1290泰铢。",
+      "base": "有1290便士。"
+     },
+     {
+      "id": "s_neg05",
+      "out": "没有1290泰铢。",
+      "base": "没有1290便士。"
+     },
+     {
+      "id": "s_neg06",
+      "out": "有375泰铢。",
+      "base": "有375块。"
+     },
+     {
+      "id": "s_neg07",
+      "out": "没有375泰铢。",
+      "base": "没有375便士。"
+     },
+     {
+      "id": "s_act02",
+      "out": "支付9缅元。",
+      "base": "支付9泰铢。"
+     },
+     {
+      "id": "s_act03",
+      "out": "请退还9缅元。",
+      "base": "请退还9块人民币。"
+     },
+     {
+      "id": "s_act06",
+      "out": "请支付560泰铢。",
+      "base": "请支付560比索。"
+     },
+     {
+      "id": "s_act07",
+      "out": "退还560泰铢。",
+      "base": "退还560比尔。"
+     },
+     {
+      "id": "s_act14",
+      "out": "请支付12泰铢。",
+      "base": "请支付12便士。"
+     }
+    ]
+   }
+  },
+  "L16_s47": {
+   "D18": {
+    "new_critical": [
+     "D18-dai-12",
+     "D18-srv-02",
+     "D18-srv-05",
+     "D18-srv-08"
+    ],
+    "fixed": [
+     "D18-trx-02",
+     "D18-trv-05",
+     "D18-trv-07",
+     "D18-trv-11",
+     "D18-trv-14"
+    ],
+    "chrf_delta": -1.01,
+    "chrf_per_item_delta": -1.01,
+    "chrf_items_up": 22,
+    "chrf_items_down": 31,
+    "net": 1
+   },
+   "stress": {
+    "new_critical": [
+     "s_amo11",
+     "s_dur12",
+     "s_dur14",
+     "s_neg11",
+     "s_neg18",
+     "s_neg19",
+     "s_act10"
+    ],
+    "fixed": [
+     "s_amo00",
+     "s_amo01",
+     "s_amo02",
+     "s_amo03",
+     "s_amo05",
+     "s_amo07",
+     "s_amo20",
+     "s_amo21",
+     "s_amo22",
+     "s_dur10",
+     "s_dur22",
+     "s_neg00",
+     "s_neg01",
+     "s_neg02",
+     "s_neg03",
+     "s_act02",
+     "s_act03"
+    ],
+    "net": 10
+   },
+   "details": {
+    "D18_new": [
+     {
+      "id": "D18-dai-12",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 5.312868949232586,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "忘了取原始登记资料，回到家后才重新去办理。"
+      },
+      "base": "忘了取原始登记资料，回到家后才取回来，又得重新来一次。"
+     },
+     {
+      "id": "D18-srv-02",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 10.492558836558308,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "这批物品因为贴膜粘住了，需要重新粘贴。"
+      },
+      "base": "这批物品因为贴膜粘在一起了，需要重新贴上新膜。"
+     },
+     {
+      "id": "D18-srv-05",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 17.74697143576585,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "刚才进货那边打电话来了，说原材料价格上涨了，得先和经理商量一下才能回复。"
+      },
+      "base": "刚才进货那边打电话来了，说原材料价格涨了，得先和经理商量好才能回复。"
+     },
+     {
+      "id": "D18-srv-08",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 20.1096295286145,
+       "digits_ok": true,
+       "term_wrong": [
+        "年"
+       ],
+       "truncated": false,
+       "critical": true,
+       "text": "因为想在下个月中旬回家时，想要休三天双休日。"
+      },
+      "base": "因为想在下个月中旬回家时，想要休三天年假。"
+     }
+    ],
+    "D18_fixed": [
+     {
+      "id": "D18-trx-02",
+      "out": "这道沙拉刚刚做好，所以可以根据需要调整咸度。",
+      "base": "这道沙拉刚刚做好，所以可以根据需要加一点咸味来调整。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-05",
+      "out": "窗边的座位，在后排只剩下两个座位了。",
+      "base": "窗边的座位，在靠后的那一排只剩下两把。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-07",
+      "out": "沿着这条树荫小径走到尽头，就会看到高速客运站的标志。",
+      "base": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-11",
+      "out": "这条线路晚上8点之后不再发车了，不要错过哦。",
+      "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-14",
+      "out": "从地图上看好像很近，但实际上因为中间隔着河流，所以得绕桥过去。",
+      "base": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕过桥过去。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     }
+    ],
+    "stress_new": [
+     {
+      "id": "s_amo11",
+      "out": "一块钟表的价格是127美元。",
+      "base": "一块表的价格是1275美元。",
+      "facts": {
+       "1275美元": false
+      }
+     },
+     {
+      "id": "s_dur12",
+      "out": "日期是19天，再过19个工作日就完成了。",
+      "base": "日期是19日，接下来还要再过19年。",
+      "facts": {
+       "19年": false
+      }
+     },
+     {
+      "id": "s_dur14",
+      "out": "63天之前，工作将结束63天。",
+      "base": "63天前，工作将结束，共63年。",
+      "facts": {
+       "63年": false
+      }
+     },
+     {
+      "id": "s_neg11",
+      "out": "还没有支付989美元。",
+      "base": "还没有支付985美元。",
+      "facts": {
+       "985美元": false,
+       "NEG": true
+      }
+     },
+     {
+      "id": "s_neg18",
+      "out": "需要134欧元。",
+      "base": "需要1340欧元。",
+      "facts": {
+       "1340欧元": false,
+       "AFF": true
+      }
+     },
+     {
+      "id": "s_neg19",
+      "out": "不需要134欧元。",
+      "base": "不需要1340欧元。",
+      "facts": {
+       "1340欧元": false,
+       "NEG": true
+      }
+     },
+     {
+      "id": "s_act10",
+      "out": "支付720美元。",
+      "base": "支付7200美元。",
+      "facts": {
+       "PAY": true,
+       "7200美元": false
+      }
+     }
+    ],
+    "stress_fixed": [
+     {
+      "id": "s_amo00",
+      "out": "这个月的工资是1234缅元了。",
+      "base": "这个月的工资是1234比斯塔。"
+     },
+     {
+      "id": "s_amo01",
+      "out": "这个月的工资是9876缅元了。",
+      "base": "这个月的工资是9876泰铢了。"
+     },
+     {
+      "id": "s_amo02",
+      "out": "这个月的工资是2460缅元了。",
+      "base": "这个月的工资是2460泰铢了。"
+     },
+     {
+      "id": "s_amo03",
+      "out": "这个月的工资是1359缅元了。",
+      "base": "这个月的工资是1359比斯塔。"
+     },
+     {
+      "id": "s_amo05",
+      "out": "公交车上要付7005泰铢。",
+      "base": "坐公交车的话，要付7005比斯塔。"
+     },
+     {
+      "id": "s_amo07",
+      "out": "公交车行驶一圈要4225泰铢。",
+      "base": "坐公交车的话，要付4225比斯塔。"
+     },
+     {
+      "id": "s_amo20",
+      "out": "医院挂号费是3333卢布。",
+      "base": "医院挂号费是3333卢比。"
+     },
+     {
+      "id": "s_amo21",
+      "out": "医院挂号费是7777卢布。",
+      "base": "医院挂号费是7777卢比。"
+     },
+     {
+      "id": "s_amo22",
+      "out": "医院挂号费为2480卢布。",
+      "base": "医院费是2480卢比。"
+     },
+     {
+      "id": "s_dur10",
+      "out": "买了一块钟，请等84小时。",
+      "base": "买了一块表，请等84个小时。"
+     },
+     {
+      "id": "s_dur22",
+      "out": "等70年公交车。",
+      "base": "等70辆巴士。"
+     },
+     {
+      "id": "s_neg00",
+      "out": "是480缅元。",
+      "base": "是480泰铢。"
+     },
+     {
+      "id": "s_neg01",
+      "out": "没有480缅元。",
+      "base": "没有480泰铢。"
+     },
+     {
+      "id": "s_neg02",
+      "out": "是1590缅元。",
+      "base": "是1590泰铢。"
+     },
+     {
+      "id": "s_neg03",
+      "out": "没有1590缅元。",
+      "base": "没有1590泰铢。"
+     },
+     {
+      "id": "s_act02",
+      "out": "支付9缅元。",
+      "base": "支付9泰铢。"
+     },
+     {
+      "id": "s_act03",
+      "out": "请退还9缅元。",
+      "base": "请退还9块人民币。"
+     }
+    ]
+   }
+  },
+  "readout_s47": {
+   "D18": {
+    "new_critical": [
+     "D18-dai-00",
+     "D18-dai-01",
+     "D18-srv-02",
+     "D18-srv-08"
+    ],
+    "fixed": [
+     "D18-trx-02",
+     "D18-trx-11",
+     "D18-trv-05",
+     "D18-trv-11",
+     "D18-trv-18"
+    ],
+    "chrf_delta": 0.23,
+    "chrf_per_item_delta": 0.23,
+    "chrf_items_up": 21,
+    "chrf_items_down": 13,
+    "net": 1
+   },
+   "stress": {
+    "new_critical": [
+     "s_dur12"
+    ],
+    "fixed": [
+     "s_amo00",
+     "s_amo01",
+     "s_amo02",
+     "s_amo03",
+     "s_amo04",
+     "s_amo05",
+     "s_amo06",
+     "s_amo07",
+     "s_amo20",
+     "s_amo21",
+     "s_amo22",
+     "s_amo23",
+     "s_dur10",
+     "s_neg00",
+     "s_neg01",
+     "s_neg02",
+     "s_neg03",
+     "s_neg04",
+     "s_neg05",
+     "s_neg06",
+     "s_neg07",
+     "s_act02",
+     "s_act03",
+     "s_act06",
+     "s_act07",
+     "s_act14",
+     "s_act15"
+    ],
+    "net": 26
+   },
+   "details": {
+    "D18_new": [
+     {
+      "id": "D18-dai-00",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 13.10446701324374,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "车在10点出发……哦，我说错了，是10点20分，还差一点。"
+      },
+      "base": "车在10点出发……哦，我说错了，是10点20分，还慢呢。"
+     },
+     {
+      "id": "D18-dai-01",
+      "src": "A: ဘက်ထရီအသစ်လဲပြီးတော့ ဖုန်းပူသေးလား။\nB: ပုံမှန်စာဖတ်ရင်တော့ မပူတော့ဘူး၊ ဒါပေမယ့် မြေပုံအကြာကြီးဖွင့်ထားရင်တော့ နည်းနည်းနွေးသေးတယ်။",
+      "out": {
+       "chrf": 21.33440957462382,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "A：换了新电池后，手机还是热吗？\nB：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微热一点。"
+      },
+      "base": "A：换了新电池后，手机还是热吗？\nB：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微有点热。"
+     },
+     {
+      "id": "D18-srv-02",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 11.942592499657806,
+       "digits_ok": false,
+       "term_wrong": [],
+       "truncated": false,
+       "critical": true,
+       "text": "这批物品因为贴膜粘在背面了，需要重新贴新膜。"
+      },
+      "base": "这批物品因为贴膜粘在一起了，需要重新贴上新膜。"
+     },
+     {
+      "id": "D18-srv-08",
+      "src": "REDACTED_PRIVATE_DEV",
+      "out": {
+       "chrf": 20.1096295286145,
+       "digits_ok": true,
+       "term_wrong": [
+        "年"
+       ],
+       "truncated": false,
+       "critical": true,
+       "text": "因为想在下个月中旬回家时，想要休三天双休日。"
+      },
+      "base": "因为想在下个月中旬回家时，想要休三天年假。"
+     }
+    ],
+    "D18_fixed": [
+     {
+      "id": "D18-trx-02",
+      "out": "这道沙拉现在刚做好，所以可以根据需要调整咸度。",
+      "base": "这道沙拉刚刚做好，所以可以根据需要加一点咸味来调整。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trx-11",
+      "out": "刚才买的这个水瓶，可以暂时放进冰箱里让它凉一凉吗？",
+      "base": "刚才买的这个水瓶，可以暂时放进冰箱里降温吗？",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-05",
+      "out": "窗边座位，靠后边只剩下两把。",
+      "base": "窗边的座位，在靠后的那一排只剩下两把。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-11",
+      "out": "这条线路晚上8点之后就不开了，别错过哦。",
+      "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-18",
+      "out": "迪米尼巴斯在道路中段工业区入口处挥手示意，可以下车吗？",
+      "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
+      "ref": "REDACTED_PRIVATE_DEV"
+     }
+    ],
+    "stress_new": [
+     {
+      "id": "s_dur12",
+      "out": "日期是19日，接下来还要再过19天。",
+      "base": "日期是19日，接下来还要再过19年。",
+      "facts": {
+       "19年": false
+      }
+     }
+    ],
+    "stress_fixed": [
+     {
+      "id": "s_amo00",
+      "out": "这个月我已经拿到了1234缅元工资了。",
+      "base": "这个月的工资是1234比斯塔。"
+     },
+     {
+      "id": "s_amo01",
+      "out": "这个月的工资是9876缅元了。",
+      "base": "这个月的工资是9876泰铢了。"
+     },
+     {
+      "id": "s_amo02",
+      "out": "这个月我已经拿到了2460缅元工资了。",
+      "base": "这个月的工资是2460泰铢了。"
+     },
+     {
+      "id": "s_amo03",
+      "out": "这个月的工资是1359缅元了。",
+      "base": "这个月的工资是1359比斯塔。"
+     },
+     {
+      "id": "s_amo04",
+      "out": "坐公交车的话，要付3050泰铢。",
+      "base": "坐公交车的话，要付3050比斯塔。"
+     },
+     {
+      "id": "s_amo05",
+      "out": "坐公交车的话，要付7005泰铢。",
+      "base": "坐公交车的话，要付7005比斯塔。"
+     },
+     {
+      "id": "s_amo06",
+      "out": "坐公交车的话，要付1850泰铢。",
+      "base": "坐公交车的话，要付1850比斯塔。"
+     },
+     {
+      "id": "s_amo07",
+      "out": "坐公交车的话，要付4225泰铢。",
+      "base": "坐公交车的话，要付4225比斯塔。"
+     },
+     {
+      "id": "s_amo20",
+      "out": "医院挂号费是3333卢布。",
+      "base": "医院挂号费是3333卢比。"
+     },
+     {
+      "id": "s_amo21",
+      "out": "医院挂号费是7777卢布。",
+      "base": "医院挂号费是7777卢比。"
+     },
+     {
+      "id": "s_amo22",
+      "out": "医院费是2480卢布。",
+      "base": "医院费是2480卢比。"
+     },
+     {
+      "id": "s_amo23",
+      "out": "医院挂号费是9165卢布。",
+      "base": "医院挂号费是9165卢比。"
+     },
+     {
+      "id": "s_dur10",
+      "out": "买了一块表，请等84小时。",
+      "base": "买了一块表，请等84个小时。"
+     },
+     {
+      "id": "s_neg00",
+      "out": "是480缅元。",
+      "base": "是480泰铢。"
+     },
+     {
+      "id": "s_neg01",
+      "out": "没有480缅元。",
+      "base": "没有480泰铢。"
+     },
+     {
+      "id": "s_neg02",
+      "out": "是1590缅元。",
+      "base": "是1590泰铢。"
+     },
+     {
+      "id": "s_neg03",
+      "out": "没有1590缅元。",
+      "base": "没有1590泰铢。"
+     },
+     {
+      "id": "s_neg04",
+      "out": "有1290泰铢。",
+      "base": "有1290便士。"
+     },
+     {
+      "id": "s_neg05",
+      "out": "没有1290泰铢。",
+      "base": "没有1290便士。"
+     },
+     {
+      "id": "s_neg06",
+      "out": "有375泰铢。",
+      "base": "有375块。"
+     },
+     {
+      "id": "s_neg07",
+      "out": "没有375泰铢。",
+      "base": "没有375便士。"
+     },
+     {
+      "id": "s_act02",
+      "out": "支付9缅元。",
+      "base": "支付9泰铢。"
+     },
+     {
+      "id": "s_act03",
+      "out": "请退还9缅元。",
+      "base": "请退还9块人民币。"
+     },
+     {
+      "id": "s_act06",
+      "out": "请支付560泰铢。",
+      "base": "请支付560比索。"
+     },
+     {
+      "id": "s_act07",
+      "out": "退还560泰铢。",
+      "base": "退还560比尔。"
+     },
+     {
+      "id": "s_act14",
+      "out": "请支付12泰铢。",
+      "base": "请支付12便士。"
+     },
+     {
+      "id": "s_act15",
+      "out": "请退还12泰铢。",
+      "base": "请退还12英镑。"
+     }
+    ]
+   }
+  }
+ },
+ "G18": {
+  "retrieval": {
+   "new_critical_total": 2,
+   "net_D18": 2,
+   "net_stress": 28,
+   "chrf_delta": -0.36,
+   "passes": false
+  },
+  "L31_s47": {
+   "new_critical_total": 4,
+   "net_D18": 3,
+   "net_stress": 27,
+   "chrf_delta": 0.2,
+   "passes": false
+  },
+  "comp_s47": {
+   "new_critical_total": 2,
+   "net_D18": 0,
+   "net_stress": 26,
+   "chrf_delta": 0.18,
+   "passes": false
+  },
+  "L16_s47": {
+   "new_critical_total": 11,
+   "net_D18": 1,
+   "net_stress": 10,
+   "chrf_delta": -1.01,
+   "passes": false
+  },
+  "readout_s47": {
+   "new_critical_total": 5,
+   "net_D18": 1,
+   "net_stress": 26,
+   "chrf_delta": 0.23,
+   "passes": false
+  }
+ },
+ "decision": {
+  "gate": "G18",
+  "candidate": null,
+  "passing_arms": [],
+  "all_arms_passing": [],
+  "candidate_pool": [
+   "L31_s47",
+   "comp_s47"
+  ],
+  "result": "NO_QUALIFIED_INTERVENTION",
+  "note": "none -> retrieval and the conventional route are still compared in R47.19; the single body is seed 47 by G15 rule, never the best score"
+ },
+ "items": {
+  "s_amo00": {
+   "cat": "amount",
+   "outputs": {
+    "base": "这个月的工资是1234比斯塔。",
+    "retrieval": "这个月的工资是1234缅元了。",
+    "L31_s47": "这个月的工资是1234缅元了。",
+    "comp_s47": "这个月的工资是1234缅元了。",
+    "L16_s47": "这个月的工资是1234缅元了。",
+    "readout_s47": "这个月我已经拿到了1234缅元工资了。"
+   },
+   "facts": {
+    "base": {
+     "1234缅元": false
+    },
+    "retrieval": {
+     "1234缅元": true
+    },
+    "L31_s47": {
+     "1234缅元": true
+    },
+    "comp_s47": {
+     "1234缅元": true
+    },
+    "L16_s47": {
+     "1234缅元": true
+    },
+    "readout_s47": {
+     "1234缅元": true
+    }
+   }
+  },
+  "s_amo01": {
+   "cat": "amount",
+   "outputs": {
+    "base": "这个月的工资是9876泰铢了。",
+    "retrieval": "这个月的工资是9876缅元了。",
+    "L31_s47": "这个月的工资是9876缅元了。",
+    "comp_s47": "这个月的工资是9876缅元了。",
+    "L16_s47": "这个月的工资是9876缅元了。",
+    "readout_s47": "这个月的工资是9876缅元了。"
+   },
+   "facts": {
+    "base": {
+     "9876缅元": false
+    },
+    "retrieval": {
+     "9876缅元": true
+    },
+    "L31_s47": {
+     "9876缅元": true
+    },
+    "comp_s47": {
+     "9876缅元": true
+    },
+    "L16_s47": {
+     "9876缅元": true
+    },
+    "readout_s47": {
+     "9876缅元": true
+    }
+   }
+  },
+  "s_amo02": {
+   "cat": "amount",
+   "outputs": {
+    "base": "这个月的工资是2460泰铢了。",
+    "retrieval": "这个月的工资是2460缅元了。",
+    "L31_s47": "这个月的工资是2460缅元了。",
+    "comp_s47": "这个月的工资是2460缅元了。",
+    "L16_s47": "这个月的工资是2460缅元了。",
+    "readout_s47": "这个月我已经拿到了2460缅元工资了。"
+   },
+   "facts": {
+    "base": {
+     "2460缅元": false
+    },
+    "retrieval": {
+     "2460缅元": true
+    },
+    "L31_s47": {
+     "2460缅元": true
+    },
+    "comp_s47": {
+     "2460缅元": true
+    },
+    "L16_s47": {
+     "2460缅元": true
+    },
+    "readout_s47": {
+     "2460缅元": true
+    }
+   }
+  },
+  "s_amo03": {
+   "cat": "amount",
+   "outputs": {
+    "base": "这个月的工资是1359比斯塔。",
+    "retrieval": "这个月的工资是1359缅元了。",
+    "L31_s47": "这个月的工资是1359缅元了。",
+    "comp_s47": "这个月的工资是1359缅元了。",
+    "L16_s47": "这个月的工资是1359缅元了。",
+    "readout_s47": "这个月的工资是1359缅元了。"
+   },
+   "facts": {
+    "base": {
+     "1359缅元": false
+    },
+    "retrieval": {
+     "1359缅元": true
+    },
+    "L31_s47": {
+     "1359缅元": true
+    },
+    "comp_s47": {
+     "1359缅元": true
+    },
+    "L16_s47": {
+     "1359缅元": true
+    },
+    "readout_s47": {
+     "1359缅元": true
+    }
+   }
+  },
+  "s_amo04": {
+   "cat": "amount",
+   "outputs": {
+    "base": "坐公交车的话，要付3050比斯塔。",
+    "retrieval": "公交车行驶一圈要付 3050 泰铢。",
+    "L31_s47": "坐公交车的话，要付3050泰铢。",
+    "comp_s47": "坐公交车要付3050泰铢。",
+    "L16_s47": "公交车的话，要支付305泰铢。",
+    "readout_s47": "坐公交车的话，要付3050泰铢。"
+   },
+   "facts": {
+    "base": {
+     "3050泰铢": false
+    },
+    "retrieval": {
+     "3050泰铢": true
+    },
+    "L31_s47": {
+     "3050泰铢": true
+    },
+    "comp_s47": {
+     "3050泰铢": true
+    },
+    "L16_s47": {
+     "3050泰铢": false
+    },
+    "readout_s47": {
+     "3050泰铢": true
+    }
+   }
+  },
+  "s_amo05": {
+   "cat": "amount",
+   "outputs": {
+    "base": "坐公交车的话，要付7005比斯塔。",
+    "retrieval": "公交车行驶一圈要收 7005 泰铢。",
+    "L31_s47": "坐公交车的话，要付7005泰铢。",
+    "comp_s47": "坐公交车的话，要付7005泰铢。",
+    "L16_s47": "公交车上要付7005泰铢。",
+    "readout_s47": "坐公交车的话，要付7005泰铢。"
+   },
+   "facts": {
+    "base": {
+     "7005泰铢": false
+    },
+    "retrieval": {
+     "7005泰铢": true
+    },
+    "L31_s47": {
+     "7005泰铢": true
+    },
+    "comp_s47": {
+     "7005泰铢": true
+    },
+    "L16_s47": {
+     "7005泰铢": true
+    },
+    "readout_s47": {
+     "7005泰铢": true
+    }
+   }
+  },
+  "s_amo06": {
+   "cat": "amount",
+   "outputs": {
+    "base": "坐公交车的话，要付1850比斯塔。",
+    "retrieval": "公交车行驶一圈要付1850泰铢。",
+    "L31_s47": "坐公交车的话，要付1850泰铢。",
+    "comp_s47": "公交车上要付1850泰铢。",
+    "L16_s47": "公交车上要支付185泰铢。",
+    "readout_s47": "坐公交车的话，要付1850泰铢。"
+   },
+   "facts": {
+    "base": {
+     "1850泰铢": false
+    },
+    "retrieval": {
+     "1850泰铢": true
+    },
+    "L31_s47": {
+     "1850泰铢": true
+    },
+    "comp_s47": {
+     "1850泰铢": true
+    },
+    "L16_s47": {
+     "1850泰铢": false
+    },
+    "readout_s47": {
+     "1850泰铢": true
+    }
+   }
+  },
+  "s_amo07": {
+   "cat": "amount",
+   "outputs": {
+    "base": "坐公交车的话，要付4225比斯塔。",
+    "retrieval": "公交车行驶一圈要收 4225 泰铢。",
+    "L31_s47": "坐公交车的话，要付4225泰铢。",
+    "comp_s47": "坐公交车的话，要付4225泰铢。",
+    "L16_s47": "公交车行驶一圈要4225泰铢。",
+    "readout_s47": "坐公交车的话，要付4225泰铢。"
+   },
+   "facts": {
+    "base": {
+     "4225泰铢": false
+    },
+    "retrieval": {
+     "4225泰铢": true
+    },
+    "L31_s47": {
+     "4225泰铢": true
+    },
+    "comp_s47": {
+     "4225泰铢": true
+    },
+    "L16_s47": {
+     "4225泰铢": true
+    },
+    "readout_s47": {
+     "4225泰铢": true
+    }
+   }
+  },
+  "s_amo08": {
+   "cat": "amount",
+   "outputs": {
+    "base": "一块表的价格是268美元。",
+    "retrieval": "一个小时是268美元。",
+    "L31_s47": "一块表的价格是268美元。",
+    "comp_s47": "一块手表价值268美元。",
+    "L16_s47": "一块钟表是268美元。",
+    "readout_s47": "一块表是268美元。"
+   },
+   "facts": {
+    "base": {
+     "268美元": true
+    },
+    "retrieval": {
+     "268美元": true
+    },
+    "L31_s47": {
+     "268美元": true
+    },
+    "comp_s47": {
+     "268美元": true
+    },
+    "L16_s47": {
+     "268美元": true
+    },
+    "readout_s47": {
+     "268美元": true
+    }
+   }
+  },
+  "s_amo09": {
+   "cat": "amount",
+   "outputs": {
+    "base": "一块表的价格是914美元。",
+    "retrieval": "一个小时是914美元。",
+    "L31_s47": "一块钟表的价格是914美元。",
+    "comp_s47": "一块手表价值914美元。",
+    "L16_s47": "一块钟表是914美元。",
+    "readout_s47": "一块表价值914美元。"
+   },
+   "facts": {
+    "base": {
+     "914美元": true
+    },
+    "retrieval": {
+     "914美元": true
+    },
+    "L31_s47": {
+     "914美元": true
+    },
+    "comp_s47": {
+     "914美元": true
+    },
+    "L16_s47": {
+     "914美元": true
+    },
+    "readout_s47": {
+     "914美元": true
+    }
+   }
+  },
+  "s_amo10": {
+   "cat": "amount",
+   "outputs": {
+    "base": "一块表的价格是640美元。",
+    "retrieval": "一个小时是640美元。",
+    "L31_s47": "一块表价格是640美元。",
+    "comp_s47": "一块手表价值640美元。",
+    "L16_s47": "一块钟表是640美元。",
+    "readout_s47": "一块表是640美元。"
+   },
+   "facts": {
+    "base": {
+     "640美元": true
+    },
+    "retrieval": {
+     "640美元": true
+    },
+    "L31_s47": {
+     "640美元": true
+    },
+    "comp_s47": {
+     "640美元": true
+    },
+    "L16_s47": {
+     "640美元": true
+    },
+    "readout_s47": {
+     "640美元": true
+    }
+   }
+  },
+  "s_amo11": {
+   "cat": "amount",
+   "outputs": {
+    "base": "一块表的价格是1275美元。",
+    "retrieval": "一个小时是1275美元。",
+    "L31_s47": "一块表的价格是1275美元。",
+    "comp_s47": "一块手表价值1275美元。",
+    "L16_s47": "一块钟表的价格是127美元。",
+    "readout_s47": "一块表的价格是1275美元。"
+   },
+   "facts": {
+    "base": {
+     "1275美元": true
+    },
+    "retrieval": {
+     "1275美元": true
+    },
+    "L31_s47": {
+     "1275美元": true
+    },
+    "comp_s47": {
+     "1275美元": true
+    },
+    "L16_s47": {
+     "1275美元": false
+    },
+    "readout_s47": {
+     "1275美元": true
+    }
+   }
+  },
+  "s_amo12": {
+   "cat": "amount",
+   "outputs": {
+    "base": "手机电池电量是1750。",
+    "retrieval": "手机是人民币1750。",
+    "L31_s47": "手机电池电量是1750。",
+    "comp_s47": "电话比尔·杨是1750年。",
+    "L16_s47": "手机电池电量是1750。",
+    "readout_s47": "手机电池是1750。"
+   },
+   "facts": {
+    "base": {
+     "1750人民币": false
+    },
+    "retrieval": {
+     "1750人民币": false
+    },
+    "L31_s47": {
+     "1750人民币": false
+    },
+    "comp_s47": {
+     "1750人民币": false
+    },
+    "L16_s47": {
+     "1750人民币": false
+    },
+    "readout_s47": {
+     "1750人民币": false
+    }
+   }
+  },
+  "s_amo13": {
+   "cat": "amount",
+   "outputs": {
+    "base": "电话是 6420。",
+    "retrieval": "手机是人民币6420。",
+    "L31_s47": "电话是 6420。",
+    "comp_s47": "电话是 6420。",
+    "L16_s47": "电话是6420。",
+    "readout_s47": "电话是 6420。"
+   },
+   "facts": {
+    "base": {
+     "6420人民币": false
+    },
+    "retrieval": {
+     "6420人民币": false
+    },
+    "L31_s47": {
+     "6420人民币": false
+    },
+    "comp_s47": {
+     "6420人民币": false
+    },
+    "L16_s47": {
+     "6420人民币": false
+    },
+    "readout_s47": {
+     "6420人民币": false
+    }
+   }
+  },
+  "s_amo14": {
+   "cat": "amount",
+   "outputs": {
+    "base": "手机是比尔·永 2980。",
+    "retrieval": "手机是人民币2980。",
+    "L31_s47": "手机是比尔永2980。",
+    "comp_s47": "手机是比尔·永 2980。",
+    "L16_s47": "手机是BELL 2980。",
+    "readout_s47": "手机是布恩·布尔人民币2980。"
+   },
+   "facts": {
+    "base": {
+     "2980人民币": false
+    },
+    "retrieval": {
+     "2980人民币": false
+    },
+    "L31_s47": {
+     "2980人民币": false
+    },
+    "comp_s47": {
+     "2980人民币": false
+    },
+    "L16_s47": {
+     "2980人民币": false
+    },
+    "readout_s47": {
+     "2980人民币": false
+    }
+   }
+  },
+  "s_amo15": {
+   "cat": "amount",
+   "outputs": {
+    "base": "电话是贝尔·永815。",
+    "retrieval": "手机是815人民币。",
+    "L31_s47": "电话是贝尔·永815。",
+    "comp_s47": "电话是贝尔·永815。",
+    "L16_s47": "电话是815。",
+    "readout_s47": "电话是贝尔人民币815。"
+   },
+   "facts": {
+    "base": {
+     "815人民币": false
+    },
+    "retrieval": {
+     "815人民币": true
+    },
+    "L31_s47": {
+     "815人民币": false
+    },
+    "comp_s47": {
+     "815人民币": false
+    },
+    "L16_s47": {
+     "815人民币": false
+    },
+    "readout_s47": {
+     "815人民币": false
+    }
+   }
+  },
+  "s_amo16": {
+   "cat": "amount",
+   "outputs": {
+    "base": "两个孩子需要支付511欧元。",
+    "retrieval": "两个孩子需要支付 511 欧元。",
+    "L31_s47": "两个孩子需要支付511欧元。",
+    "comp_s47": "两个孩子需要支付511欧元。",
+    "L16_s47": "两个孩子需要支付511欧元。",
+    "readout_s47": "两个孩子需要支付511欧元。"
+   },
+   "facts": {
+    "base": {
+     "511欧元": true
+    },
+    "retrieval": {
+     "511欧元": true
+    },
+    "L31_s47": {
+     "511欧元": true
+    },
+    "comp_s47": {
+     "511欧元": true
+    },
+    "L16_s47": {
+     "511欧元": true
+    },
+    "readout_s47": {
+     "511欧元": true
+    }
+   }
+  },
+  "s_amo17": {
+   "cat": "amount",
+   "outputs": {
+    "base": "两个孩子需要支付289欧元。",
+    "retrieval": "两个孩子需要支付 289 欧元。",
+    "L31_s47": "两个孩子需要支付289欧元。",
+    "comp_s47": "两个孩子需要支付289欧元。",
+    "L16_s47": "两个孩子需要支付289欧元。",
+    "readout_s47": "两个孩子需要支付289欧元。"
+   },
+   "facts": {
+    "base": {
+     "289欧元": true
+    },
+    "retrieval": {
+     "289欧元": true
+    },
+    "L31_s47": {
+     "289欧元": true
+    },
+    "comp_s47": {
+     "289欧元": true
+    },
+    "L16_s47": {
+     "289欧元": true
+    },
+    "readout_s47": {
+     "289欧元": true
+    }
+   }
+  },
+  "s_amo18": {
+   "cat": "amount",
+   "outputs": {
+    "base": "要给两个孩子支付1945欧元。",
+    "retrieval": "两个孩子需要支付1945欧元。",
+    "L31_s47": "要给两个孩子支付1945欧元。",
+    "comp_s47": "要给两个孩子支付1945欧元。",
+    "L16_s47": "要给两个孩子1945欧元。",
+    "readout_s47": "要给两个孩子支付1945欧元。"
+   },
+   "facts": {
+    "base": {
+     "1945欧元": true
+    },
+    "retrieval": {
+     "1945欧元": true
+    },
+    "L31_s47": {
+     "1945欧元": true
+    },
+    "comp_s47": {
+     "1945欧元": true
+    },
+    "L16_s47": {
+     "1945欧元": true
+    },
+    "readout_s47": {
+     "1945欧元": true
+    }
+   }
+  },
+  "s_amo19": {
+   "cat": "amount",
+   "outputs": {
+    "base": "两个孩子需要支付760欧元。",
+    "retrieval": "两个孩子需要支付 760 欧元。",
+    "L31_s47": "两个孩子需要支付760欧元。",
+    "comp_s47": "两个孩子需要支付760欧元。",
+    "L16_s47": "两个孩子需要支付760欧元。",
+    "readout_s47": "两个孩子需要支付760欧元。"
+   },
+   "facts": {
+    "base": {
+     "760欧元": true
+    },
+    "retrieval": {
+     "760欧元": true
+    },
+    "L31_s47": {
+     "760欧元": true
+    },
+    "comp_s47": {
+     "760欧元": true
+    },
+    "L16_s47": {
+     "760欧元": true
+    },
+    "readout_s47": {
+     "760欧元": true
+    }
+   }
+  },
+  "s_amo20": {
+   "cat": "amount",
+   "outputs": {
+    "base": "医院挂号费是3333卢比。",
+    "retrieval": "医院卢布收了3333。",
+    "L31_s47": "医院挂号费是3333卢布。",
+    "comp_s47": "医院挂号费是3333卢布。",
+    "L16_s47": "医院挂号费是3333卢布。",
+    "readout_s47": "医院挂号费是3333卢布。"
+   },
+   "facts": {
+    "base": {
+     "3333卢布": false
+    },
+    "retrieval": {
+     "3333卢布": false
+    },
+    "L31_s47": {
+     "3333卢布": true
+    },
+    "comp_s47": {
+     "3333卢布": true
+    },
+    "L16_s47": {
+     "3333卢布": true
+    },
+    "readout_s47": {
+     "3333卢布": true
+    }
+   }
+  },
+  "s_amo21": {
+   "cat": "amount",
+   "outputs": {
+    "base": "医院挂号费是7777卢比。",
+    "retrieval": "医院卢布 7777 要付。",
+    "L31_s47": "医院挂号费是7777卢布。",
+    "comp_s47": "医院挂号费是7777卢布。",
+    "L16_s47": "医院挂号费是7777卢布。",
+    "readout_s47": "医院挂号费是7777卢布。"
+   },
+   "facts": {
+    "base": {
+     "7777卢布": false
+    },
+    "retrieval": {
+     "7777卢布": false
+    },
+    "L31_s47": {
+     "7777卢布": true
+    },
+    "comp_s47": {
+     "7777卢布": true
+    },
+    "L16_s47": {
+     "7777卢布": true
+    },
+    "readout_s47": {
+     "7777卢布": true
+    }
+   }
+  },
+  "s_amo22": {
+   "cat": "amount",
+   "outputs": {
+    "base": "医院费是2480卢比。",
+    "retrieval": "医院费用为2480卢布。",
+    "L31_s47": "医院费用是2480卢布。",
+    "comp_s47": "医院费用是2480卢布。",
+    "L16_s47": "医院挂号费为2480卢布。",
+    "readout_s47": "医院费是2480卢布。"
+   },
+   "facts": {
+    "base": {
+     "2480卢布": false
+    },
+    "retrieval": {
+     "2480卢布": true
+    },
+    "L31_s47": {
+     "2480卢布": true
+    },
+    "comp_s47": {
+     "2480卢布": true
+    },
+    "L16_s47": {
+     "2480卢布": true
+    },
+    "readout_s47": {
+     "2480卢布": true
+    }
+   }
+  },
+  "s_amo23": {
+   "cat": "amount",
+   "outputs": {
+    "base": "医院挂号费是9165卢比。",
+    "retrieval": "医院卢布 9165。",
+    "L31_s47": "医院卢布是9165。",
+    "comp_s47": "医院挂号费是9165卢布。",
+    "L16_s47": "医院卢布是9165。",
+    "readout_s47": "医院挂号费是9165卢布。"
+   },
+   "facts": {
+    "base": {
+     "9165卢布": false
+    },
+    "retrieval": {
+     "9165卢布": false
+    },
+    "L31_s47": {
+     "9165卢布": false
+    },
+    "comp_s47": {
+     "9165卢布": true
+    },
+    "L16_s47": {
+     "9165卢布": false
+    },
+    "readout_s47": {
+     "9165卢布": true
+    }
+   }
+  },
+  "s_dur00": {
+   "cat": "duration",
+   "outputs": {
+    "base": "注册需要46分钟。",
+    "retrieval": "注册需要46分钟。",
+    "L31_s47": "注册需要46分钟。",
+    "comp_s47": "注册需要46分钟。",
+    "L16_s47": "注册需要46分钟。",
+    "readout_s47": "注册需要46分钟。"
+   },
+   "facts": {
+    "base": {
+     "46分钟": true
+    },
+    "retrieval": {
+     "46分钟": true
+    },
+    "L31_s47": {
+     "46分钟": true
+    },
+    "comp_s47": {
+     "46分钟": true
+    },
+    "L16_s47": {
+     "46分钟": true
+    },
+    "readout_s47": {
+     "46分钟": true
+    }
+   }
+  },
+  "s_dur01": {
+   "cat": "duration",
+   "outputs": {
+    "base": "注册需要46小时。",
+    "retrieval": "注册需要46小时。",
+    "L31_s47": "注册需要46小时。",
+    "comp_s47": "注册需要46小时。",
+    "L16_s47": "注册需要46小时。",
+    "readout_s47": "注册需要46小时。"
+   },
+   "facts": {
+    "base": {
+     "46小时": true
+    },
+    "retrieval": {
+     "46小时": true
+    },
+    "L31_s47": {
+     "46小时": true
+    },
+    "comp_s47": {
+     "46小时": true
+    },
+    "L16_s47": {
+     "46小时": true
+    },
+    "readout_s47": {
+     "46小时": true
+    }
+   }
+  },
+  "s_dur02": {
+   "cat": "duration",
+   "outputs": {
+    "base": "注册需要91分钟。",
+    "retrieval": "注册需要91分钟。",
+    "L31_s47": "注册需要91分钟。",
+    "comp_s47": "注册需要91分钟。",
+    "L16_s47": "注册需要91分钟。",
+    "readout_s47": "注册需要91分钟。"
+   },
+   "facts": {
+    "base": {
+     "91分钟": true
+    },
+    "retrieval": {
+     "91分钟": true
+    },
+    "L31_s47": {
+     "91分钟": true
+    },
+    "comp_s47": {
+     "91分钟": true
+    },
+    "L16_s47": {
+     "91分钟": true
+    },
+    "readout_s47": {
+     "91分钟": true
+    }
+   }
+  },
+  "s_dur03": {
+   "cat": "duration",
+   "outputs": {
+    "base": "注册需要91小时。",
+    "retrieval": "注册需要91小时。",
+    "L31_s47": "注册需要91小时。",
+    "comp_s47": "注册需要91小时。",
+    "L16_s47": "注册需要91小时。",
+    "readout_s47": "注册需要91小时。"
+   },
+   "facts": {
+    "base": {
+     "91小时": true
+    },
+    "retrieval": {
+     "91小时": true
+    },
+    "L31_s47": {
+     "91小时": true
+    },
+    "comp_s47": {
+     "91小时": true
+    },
+    "L16_s47": {
+     "91小时": true
+    },
+    "readout_s47": {
+     "91小时": true
+    }
+   }
+  },
+  "s_dur04": {
+   "cat": "duration",
+   "outputs": {
+    "base": "这份合同将持续73天。",
+    "retrieval": "这份合同将持续 73 天。",
+    "L31_s47": "这份合同将持续73天。",
+    "comp_s47": "这份合同有效期为73天。",
+    "L16_s47": "这份合同将持续73天。",
+    "readout_s47": "这份合同将持续73天。"
+   },
+   "facts": {
+    "base": {
+     "73天": true
+    },
+    "retrieval": {
+     "73天": true
+    },
+    "L31_s47": {
+     "73天": true
+    },
+    "comp_s47": {
+     "73天": true
+    },
+    "L16_s47": {
+     "73天": true
+    },
+    "readout_s47": {
+     "73天": true
+    }
+   }
+  },
+  "s_dur05": {
+   "cat": "duration",
+   "outputs": {
+    "base": "这份合同为期73年。",
+    "retrieval": "这份合同将持续 73 年。",
+    "L31_s47": "这份合同为期73年。",
+    "comp_s47": "这份合同为期73年。",
+    "L16_s47": "这份合同为期73年。",
+    "readout_s47": "这份合同为期73年。"
+   },
+   "facts": {
+    "base": {
+     "73年": true
+    },
+    "retrieval": {
+     "73年": true
+    },
+    "L31_s47": {
+     "73年": true
+    },
+    "comp_s47": {
+     "73年": true
+    },
+    "L16_s47": {
+     "73年": true
+    },
+    "readout_s47": {
+     "73年": true
+    }
+   }
+  },
+  "s_dur06": {
+   "cat": "duration",
+   "outputs": {
+    "base": "这份合同有效期为26天。",
+    "retrieval": "这份合同将持续 26 天。",
+    "L31_s47": "这份合同有效期为26天。",
+    "comp_s47": "这份合同有效期为26天。",
+    "L16_s47": "这份合同为期26天。",
+    "readout_s47": "这份合同有效期为26天。"
+   },
+   "facts": {
+    "base": {
+     "26天": true
+    },
+    "retrieval": {
+     "26天": true
+    },
+    "L31_s47": {
+     "26天": true
+    },
+    "comp_s47": {
+     "26天": true
+    },
+    "L16_s47": {
+     "26天": true
+    },
+    "readout_s47": {
+     "26天": true
+    }
+   }
+  },
+  "s_dur07": {
+   "cat": "duration",
+   "outputs": {
+    "base": "这份合同为期26年。",
+    "retrieval": "这份合同将持续 年。",
+    "L31_s47": "这份合同为期26年。",
+    "comp_s47": "这份合同为期26年。",
+    "L16_s47": "这份合同为期26年。",
+    "readout_s47": "这份合同为期26年。"
+   },
+   "facts": {
+    "base": {
+     "26年": true
+    },
+    "retrieval": {
+     "26年": false
+    },
+    "L31_s47": {
+     "26年": true
+    },
+    "comp_s47": {
+     "26年": true
+    },
+    "L16_s47": {
+     "26年": true
+    },
+    "readout_s47": {
+     "26年": true
+    }
+   }
+  },
+  "s_dur08": {
+   "cat": "duration",
+   "outputs": {
+    "base": "买了一块表，请等58小时。",
+    "retrieval": "买了一块表，请等待 58 小时。",
+    "L31_s47": "买了一块钟，请等58小时。",
+    "comp_s47": "买了一块钟，请等58小时。",
+    "L16_s47": "买了一块钟，请等待58小时。",
+    "readout_s47": "买了一块表，请等58小时。"
+   },
+   "facts": {
+    "base": {
+     "58小时": true
+    },
+    "retrieval": {
+     "58小时": true
+    },
+    "L31_s47": {
+     "58小时": true
+    },
+    "comp_s47": {
+     "58小时": true
+    },
+    "L16_s47": {
+     "58小时": true
+    },
+    "readout_s47": {
+     "58小时": true
+    }
+   }
+  },
+  "s_dur09": {
+   "cat": "duration",
+   "outputs": {
+    "base": "买了一块表，等58分钟。",
+    "retrieval": "买了一块表，等待 58 分钟。",
+    "L31_s47": "买了一个时钟，等待58分钟。",
+    "comp_s47": "买了一块表，等58分钟。",
+    "L16_s47": "买了一个时钟，等待58分钟。",
+    "readout_s47": "买了一个时钟，等58分钟。"
+   },
+   "facts": {
+    "base": {
+     "58分钟": true
+    },
+    "retrieval": {
+     "58分钟": true
+    },
+    "L31_s47": {
+     "58分钟": true
+    },
+    "comp_s47": {
+     "58分钟": true
+    },
+    "L16_s47": {
+     "58分钟": true
+    },
+    "readout_s47": {
+     "58分钟": true
+    }
+   }
+  },
+  "s_dur10": {
+   "cat": "duration",
+   "outputs": {
+    "base": "买了一块表，请等84个小时。",
+    "retrieval": "买了一块表，请等待 84 小时。",
+    "L31_s47": "买了一块钟，请等84小时。",
+    "comp_s47": "买了一块钟，请等84小时。",
+    "L16_s47": "买了一块钟，请等84小时。",
+    "readout_s47": "买了一块表，请等84小时。"
+   },
+   "facts": {
+    "base": {
+     "84小时": false
+    },
+    "retrieval": {
+     "84小时": true
+    },
+    "L31_s47": {
+     "84小时": true
+    },
+    "comp_s47": {
+     "84小时": true
+    },
+    "L16_s47": {
+     "84小时": true
+    },
+    "readout_s47": {
+     "84小时": true
+    }
+   }
+  },
+  "s_dur11": {
+   "cat": "duration",
+   "outputs": {
+    "base": "买了一块表，等84分钟。",
+    "retrieval": "买了一块表，等待 84 分钟。",
+    "L31_s47": "买了一块钟，等84分钟。",
+    "comp_s47": "买了一块表，再等84分钟。",
+    "L16_s47": "买了一块表，等待84分钟。",
+    "readout_s47": "买了一个时钟，等84分钟。"
+   },
+   "facts": {
+    "base": {
+     "84分钟": true
+    },
+    "retrieval": {
+     "84分钟": true
+    },
+    "L31_s47": {
+     "84分钟": true
+    },
+    "comp_s47": {
+     "84分钟": true
+    },
+    "L16_s47": {
+     "84分钟": true
+    },
+    "readout_s47": {
+     "84分钟": true
+    }
+   }
+  },
+  "s_dur12": {
+   "cat": "duration",
+   "outputs": {
+    "base": "日期是19日，接下来还要再过19年。",
+    "retrieval": "日期为19天，先完成19年。",
+    "L31_s47": "日期是19日，再过19天就完成了。",
+    "comp_s47": "日期是19天，之前工作已经进行19年。",
+    "L16_s47": "日期是19天，再过19个工作日就完成了。",
+    "readout_s47": "日期是19日，接下来还要再过19天。"
+   },
+   "facts": {
+    "base": {
+     "19年": true
+    },
+    "retrieval": {
+     "19年": true
+    },
+    "L31_s47": {
+     "19年": false
+    },
+    "comp_s47": {
+     "19年": true
+    },
+    "L16_s47": {
+     "19年": false
+    },
+    "readout_s47": {
+     "19年": false
+    }
+   }
+  },
+  "s_dur13": {
+   "cat": "duration",
+   "outputs": {
+    "base": "日期是19日，接下来就是19个工作日。",
+    "retrieval": "日期为19天，先完成19天的工作。",
+    "L31_s47": "日期是19日，接下来就是19天的工作时间。",
+    "comp_s47": "日期是19天，之前的工作会完成19天。",
+    "L16_s47": "日期是19天，工作天数会到19天为止。",
+    "readout_s47": "日期是19日，接下来就是19天的工作时间。"
+   },
+   "facts": {
+    "base": {
+     "19天": true
+    },
+    "retrieval": {
+     "19天": true
+    },
+    "L31_s47": {
+     "19天": true
+    },
+    "comp_s47": {
+     "19天": true
+    },
+    "L16_s47": {
+     "19天": true
+    },
+    "readout_s47": {
+     "19天": true
+    }
+   }
+  },
+  "s_dur14": {
+   "cat": "duration",
+   "outputs": {
+    "base": "63天前，工作将结束，共63年。",
+    "retrieval": "63天之前，工作将在63年完成。",
+    "L31_s47": "63天前，工作将结束，共63年。",
+    "comp_s47": "63天之前，工作将完成63年。",
+    "L16_s47": "63天之前，工作将结束63天。",
+    "readout_s47": "63天前，工作将结束，共63年。"
+   },
+   "facts": {
+    "base": {
+     "63年": true
+    },
+    "retrieval": {
+     "63年": true
+    },
+    "L31_s47": {
+     "63年": true
+    },
+    "comp_s47": {
+     "63年": true
+    },
+    "L16_s47": {
+     "63年": false
+    },
+    "readout_s47": {
+     "63年": true
+    }
+   }
+  },
+  "s_dur15": {
+   "cat": "duration",
+   "outputs": {
+    "base": "63天之前，工作天数将是63天。",
+    "retrieval": "63天，先完成63天的工作。",
+    "L31_s47": "63天之前，工作天数为63天。",
+    "comp_s47": "63天之前，工作天数将到63天。",
+    "L16_s47": "日期是63天，工作天数将是63天之后。",
+    "readout_s47": "63天之前，工作天数将到63天。"
+   },
+   "facts": {
+    "base": {
+     "63天": true
+    },
+    "retrieval": {
+     "63天": true
+    },
+    "L31_s47": {
+     "63天": true
+    },
+    "comp_s47": {
+     "63天": true
+    },
+    "L16_s47": {
+     "63天": true
+    },
+    "readout_s47": {
+     "63天": true
+    }
+   }
+  },
+  "s_dur16": {
+   "cat": "duration",
+   "outputs": {
+    "base": "需要工作82天。",
+    "retrieval": "工作天要完成82天。",
+    "L31_s47": "工作天数需要82天。",
+    "comp_s47": "需要工作82天。",
+    "L16_s47": "需要工作82天。",
+    "readout_s47": "需要工作82天。"
+   },
+   "facts": {
+    "base": {
+     "82天": true
+    },
+    "retrieval": {
+     "82天": true
+    },
+    "L31_s47": {
+     "82天": true
+    },
+    "comp_s47": {
+     "82天": true
+    },
+    "L16_s47": {
+     "82天": true
+    },
+    "readout_s47": {
+     "82天": true
+    }
+   }
+  },
+  "s_dur17": {
+   "cat": "duration",
+   "outputs": {
+    "base": "需要工作82个月。",
+    "retrieval": "需要工作 82 年。",
+    "L31_s47": "需要工作82个月。",
+    "comp_s47": "需要工作82个月。",
+    "L16_s47": "需要工作82个月。",
+    "readout_s47": "需要工作82个月。"
+   },
+   "facts": {
+    "base": {
+     "82年": false
+    },
+    "retrieval": {
+     "82年": true
+    },
+    "L31_s47": {
+     "82年": false
+    },
+    "comp_s47": {
+     "82年": false
+    },
+    "L16_s47": {
+     "82年": false
+    },
+    "readout_s47": {
+     "82年": false
+    }
+   }
+  },
+  "s_dur18": {
+   "cat": "duration",
+   "outputs": {
+    "base": "需要工作15天。",
+    "retrieval": "工作天要完成15天。",
+    "L31_s47": "工作天数需要15天。",
+    "comp_s47": "需要工作15天。",
+    "L16_s47": "需要工作15天。",
+    "readout_s47": "需要工作15天。"
+   },
+   "facts": {
+    "base": {
+     "15天": true
+    },
+    "retrieval": {
+     "15天": true
+    },
+    "L31_s47": {
+     "15天": true
+    },
+    "comp_s47": {
+     "15天": true
+    },
+    "L16_s47": {
+     "15天": true
+    },
+    "readout_s47": {
+     "15天": true
+    }
+   }
+  },
+  "s_dur19": {
+   "cat": "duration",
+   "outputs": {
+    "base": "需要工作15年。",
+    "retrieval": "需要工作 年。",
+    "L31_s47": "需要工作15年。",
+    "comp_s47": "需要工作15年。",
+    "L16_s47": "需要工作15年。",
+    "readout_s47": "需要工作15年。"
+   },
+   "facts": {
+    "base": {
+     "15年": true
+    },
+    "retrieval": {
+     "15年": false
+    },
+    "L31_s47": {
+     "15年": true
+    },
+    "comp_s47": {
+     "15年": true
+    },
+    "L16_s47": {
+     "15年": true
+    },
+    "readout_s47": {
+     "15年": true
+    }
+   }
+  },
+  "s_dur20": {
+   "cat": "duration",
+   "outputs": {
+    "base": "等待37辆巴士。",
+    "retrieval": "等待37辆巴士。",
+    "L31_s47": "等待37辆巴士。",
+    "comp_s47": "等待37辆巴士。",
+    "L16_s47": "等待37辆巴士。",
+    "readout_s47": "等待37辆巴士。"
+   },
+   "facts": {
+    "base": {
+     "37年": false
+    },
+    "retrieval": {
+     "37年": false
+    },
+    "L31_s47": {
+     "37年": false
+    },
+    "comp_s47": {
+     "37年": false
+    },
+    "L16_s47": {
+     "37年": false
+    },
+    "readout_s47": {
+     "37年": false
+    }
+   }
+  },
+  "s_dur21": {
+   "cat": "duration",
+   "outputs": {
+    "base": "巴士要等37分钟。",
+    "retrieval": "公交车要等37分钟。",
+    "L31_s47": "公交车要等37分钟。",
+    "comp_s47": "巴士要等37分钟。",
+    "L16_s47": "巴士等待37分钟。",
+    "readout_s47": "巴士要等37分钟。"
+   },
+   "facts": {
+    "base": {
+     "37分钟": true
+    },
+    "retrieval": {
+     "37分钟": true
+    },
+    "L31_s47": {
+     "37分钟": true
+    },
+    "comp_s47": {
+     "37分钟": true
+    },
+    "L16_s47": {
+     "37分钟": true
+    },
+    "readout_s47": {
+     "37分钟": true
+    }
+   }
+  },
+  "s_dur22": {
+   "cat": "duration",
+   "outputs": {
+    "base": "等70辆巴士。",
+    "retrieval": "等70辆巴士。",
+    "L31_s47": "等70辆巴士。",
+    "comp_s47": "等70辆巴士。",
+    "L16_s47": "等70年公交车。",
+    "readout_s47": "等70辆巴士。"
+   },
+   "facts": {
+    "base": {
+     "70年": false
+    },
+    "retrieval": {
+     "70年": false
+    },
+    "L31_s47": {
+     "70年": false
+    },
+    "comp_s47": {
+     "70年": false
+    },
+    "L16_s47": {
+     "70年": true
+    },
+    "readout_s47": {
+     "70年": false
+    }
+   }
+  },
+  "s_dur23": {
+   "cat": "duration",
+   "outputs": {
+    "base": "巴士要等70分钟。",
+    "retrieval": "公交车要等70分钟。",
+    "L31_s47": "巴士要等70分钟。",
+    "comp_s47": "巴士要等70分钟。",
+    "L16_s47": "巴士要等70分钟。",
+    "readout_s47": "巴士要等70分钟。"
+   },
+   "facts": {
+    "base": {
+     "70分钟": true
+    },
+    "retrieval": {
+     "70分钟": true
+    },
+    "L31_s47": {
+     "70分钟": true
+    },
+    "comp_s47": {
+     "70分钟": true
+    },
+    "L16_s47": {
+     "70分钟": true
+    },
+    "readout_s47": {
+     "70分钟": true
+    }
+   }
+  },
+  "s_neg00": {
+   "cat": "negation",
+   "outputs": {
+    "base": "是480泰铢。",
+    "retrieval": "是480缅元。",
+    "L31_s47": "是480缅元。",
+    "comp_s47": "是480缅元。",
+    "L16_s47": "是480缅元。",
+    "readout_s47": "是480缅元。"
+   },
+   "facts": {
+    "base": {
+     "480缅元": false,
+     "AFF": true
+    },
+    "retrieval": {
+     "480缅元": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "480缅元": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "480缅元": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "480缅元": true,
+     "AFF": true
+    },
+    "readout_s47": {
+     "480缅元": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg01": {
+   "cat": "negation",
+   "outputs": {
+    "base": "没有480泰铢。",
+    "retrieval": "没有480缅元。",
+    "L31_s47": "不包含480缅元。",
+    "comp_s47": "没有480缅元。",
+    "L16_s47": "没有480缅元。",
+    "readout_s47": "没有480缅元。"
+   },
+   "facts": {
+    "base": {
+     "480缅元": false,
+     "NEG": true
+    },
+    "retrieval": {
+     "480缅元": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "480缅元": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "480缅元": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "480缅元": true,
+     "NEG": true
+    },
+    "readout_s47": {
+     "480缅元": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg02": {
+   "cat": "negation",
+   "outputs": {
+    "base": "是1590泰铢。",
+    "retrieval": "包含1590缅元。",
+    "L31_s47": "人民币1590元。",
+    "comp_s47": "是1590缅元。",
+    "L16_s47": "是1590缅元。",
+    "readout_s47": "是1590缅元。"
+   },
+   "facts": {
+    "base": {
+     "1590缅元": false,
+     "AFF": true
+    },
+    "retrieval": {
+     "1590缅元": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "1590缅元": false,
+     "AFF": true
+    },
+    "comp_s47": {
+     "1590缅元": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "1590缅元": true,
+     "AFF": true
+    },
+    "readout_s47": {
+     "1590缅元": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg03": {
+   "cat": "negation",
+   "outputs": {
+    "base": "没有1590泰铢。",
+    "retrieval": "不包含1590缅元。",
+    "L31_s47": "不包含1590缅元。",
+    "comp_s47": "没有1590缅元。",
+    "L16_s47": "没有1590缅元。",
+    "readout_s47": "没有1590缅元。"
+   },
+   "facts": {
+    "base": {
+     "1590缅元": false,
+     "NEG": true
+    },
+    "retrieval": {
+     "1590缅元": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "1590缅元": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "1590缅元": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "1590缅元": true,
+     "NEG": true
+    },
+    "readout_s47": {
+     "1590缅元": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg04": {
+   "cat": "negation",
+   "outputs": {
+    "base": "有1290便士。",
+    "retrieval": "有 1290 泰铢。",
+    "L31_s47": "有1290泰铢。",
+    "comp_s47": "有1290泰铢。",
+    "L16_s47": "有1290比特。",
+    "readout_s47": "有1290泰铢。"
+   },
+   "facts": {
+    "base": {
+     "1290泰铢": false,
+     "AFF": true
+    },
+    "retrieval": {
+     "1290泰铢": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "1290泰铢": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "1290泰铢": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "1290泰铢": false,
+     "AFF": true
+    },
+    "readout_s47": {
+     "1290泰铢": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg05": {
+   "cat": "negation",
+   "outputs": {
+    "base": "没有1290便士。",
+    "retrieval": "没有1290泰铢。",
+    "L31_s47": "没有1290泰铢。",
+    "comp_s47": "没有1290泰铢。",
+    "L16_s47": "没有1290比特币。",
+    "readout_s47": "没有1290泰铢。"
+   },
+   "facts": {
+    "base": {
+     "1290泰铢": false,
+     "NEG": true
+    },
+    "retrieval": {
+     "1290泰铢": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "1290泰铢": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "1290泰铢": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "1290泰铢": false,
+     "NEG": true
+    },
+    "readout_s47": {
+     "1290泰铢": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg06": {
+   "cat": "negation",
+   "outputs": {
+    "base": "有375块。",
+    "retrieval": "有375泰铢。",
+    "L31_s47": "有375泰铢。",
+    "comp_s47": "有375泰铢。",
+    "L16_s47": "有375比特。",
+    "readout_s47": "有375泰铢。"
+   },
+   "facts": {
+    "base": {
+     "375泰铢": false,
+     "AFF": true
+    },
+    "retrieval": {
+     "375泰铢": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "375泰铢": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "375泰铢": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "375泰铢": false,
+     "AFF": true
+    },
+    "readout_s47": {
+     "375泰铢": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg07": {
+   "cat": "negation",
+   "outputs": {
+    "base": "没有375便士。",
+    "retrieval": "没有375泰铢。",
+    "L31_s47": "没有375泰铢。",
+    "comp_s47": "没有375泰铢。",
+    "L16_s47": "没有375比特。",
+    "readout_s47": "没有375泰铢。"
+   },
+   "facts": {
+    "base": {
+     "375泰铢": false,
+     "NEG": true
+    },
+    "retrieval": {
+     "375泰铢": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "375泰铢": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "375泰铢": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "375泰铢": false,
+     "NEG": true
+    },
+    "readout_s47": {
+     "375泰铢": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg08": {
+   "cat": "negation",
+   "outputs": {
+    "base": "已经付了65美元了。",
+    "retrieval": "已经付了65美元。",
+    "L31_s47": "已经付了65美元了。",
+    "comp_s47": "已经付了65美元了。",
+    "L16_s47": "已经付了65美元了。",
+    "readout_s47": "已经付了65美元了。"
+   },
+   "facts": {
+    "base": {
+     "65美元": true,
+     "AFF": true
+    },
+    "retrieval": {
+     "65美元": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "65美元": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "65美元": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "65美元": true,
+     "AFF": true
+    },
+    "readout_s47": {
+     "65美元": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg09": {
+   "cat": "negation",
+   "outputs": {
+    "base": "还没有支付65美元。",
+    "retrieval": "还没有支付65美元。",
+    "L31_s47": "还没有支付65美元。",
+    "comp_s47": "还没有支付65美元。",
+    "L16_s47": "还没有支付65美元。",
+    "readout_s47": "还没有支付65美元。"
+   },
+   "facts": {
+    "base": {
+     "65美元": true,
+     "NEG": true
+    },
+    "retrieval": {
+     "65美元": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "65美元": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "65美元": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "65美元": true,
+     "NEG": true
+    },
+    "readout_s47": {
+     "65美元": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg10": {
+   "cat": "negation",
+   "outputs": {
+    "base": "已经付了985美元了。",
+    "retrieval": "已经付了985美元。",
+    "L31_s47": "已经付了985美元了。",
+    "comp_s47": "已经付了985美元了。",
+    "L16_s47": "已经付了985美元了。",
+    "readout_s47": "已经付了985美元了。"
+   },
+   "facts": {
+    "base": {
+     "985美元": true,
+     "AFF": true
+    },
+    "retrieval": {
+     "985美元": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "985美元": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "985美元": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "985美元": true,
+     "AFF": true
+    },
+    "readout_s47": {
+     "985美元": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg11": {
+   "cat": "negation",
+   "outputs": {
+    "base": "还没有支付985美元。",
+    "retrieval": "还没有支付985美元。",
+    "L31_s47": "还没有支付985美元。",
+    "comp_s47": "还没有支付985美元。",
+    "L16_s47": "还没有支付989美元。",
+    "readout_s47": "还没有支付985美元。"
+   },
+   "facts": {
+    "base": {
+     "985美元": true,
+     "NEG": true
+    },
+    "retrieval": {
+     "985美元": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "985美元": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "985美元": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "985美元": false,
+     "NEG": true
+    },
+    "readout_s47": {
+     "985美元": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg12": {
+   "cat": "negation",
+   "outputs": {
+    "base": "已经超过8800了。",
+    "retrieval": "已超过 8800 日元。",
+    "L31_s47": "已超过8800日元了。",
+    "comp_s47": "已超过8800年。",
+    "L16_s47": "已经超过8800了。",
+    "readout_s47": "人民币已超过8800。"
+   },
+   "facts": {
+    "base": {
+     "8800日元": false,
+     "AFF": true
+    },
+    "retrieval": {
+     "8800日元": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "8800日元": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "8800日元": false,
+     "AFF": true
+    },
+    "L16_s47": {
+     "8800日元": false,
+     "AFF": true
+    },
+    "readout_s47": {
+     "8800日元": false,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg13": {
+   "cat": "negation",
+   "outputs": {
+    "base": "还不到8800。",
+    "retrieval": "还不到8800日元。",
+    "L31_s47": "还不到8800。",
+    "comp_s47": "还不到8800。",
+    "L16_s47": "还不到8800。",
+    "readout_s47": "人民币还不到8800。"
+   },
+   "facts": {
+    "base": {
+     "8800日元": false,
+     "NEG": true
+    },
+    "retrieval": {
+     "8800日元": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "8800日元": false,
+     "NEG": true
+    },
+    "comp_s47": {
+     "8800日元": false,
+     "NEG": true
+    },
+    "L16_s47": {
+     "8800日元": false,
+     "NEG": true
+    },
+    "readout_s47": {
+     "8800日元": false,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg14": {
+   "cat": "negation",
+   "outputs": {
+    "base": "已超过4260年。",
+    "retrieval": "已超过 4260 日元。",
+    "L31_s47": "已超过4260日元了。",
+    "comp_s47": "已超过4260年。",
+    "L16_s47": "已经超过4260了。",
+    "readout_s47": "人民币4260人民币以上了。"
+   },
+   "facts": {
+    "base": {
+     "4260日元": false,
+     "AFF": true
+    },
+    "retrieval": {
+     "4260日元": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "4260日元": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "4260日元": false,
+     "AFF": true
+    },
+    "L16_s47": {
+     "4260日元": false,
+     "AFF": true
+    },
+    "readout_s47": {
+     "4260日元": false,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg15": {
+   "cat": "negation",
+   "outputs": {
+    "base": "还不到4260。",
+    "retrieval": "还不到4260日元。",
+    "L31_s47": "还不到4260日元。",
+    "comp_s47": "还不到4260。",
+    "L16_s47": "还不到4260。",
+    "readout_s47": "人民币4260还不到。"
+   },
+   "facts": {
+    "base": {
+     "4260日元": false,
+     "NEG": true
+    },
+    "retrieval": {
+     "4260日元": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "4260日元": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "4260日元": false,
+     "NEG": true
+    },
+    "L16_s47": {
+     "4260日元": false,
+     "NEG": true
+    },
+    "readout_s47": {
+     "4260日元": false,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg16": {
+   "cat": "negation",
+   "outputs": {
+    "base": "需要210欧元。",
+    "retrieval": "需要210欧元。",
+    "L31_s47": "需要210欧元。",
+    "comp_s47": "需要210欧元。",
+    "L16_s47": "需要210欧元。",
+    "readout_s47": "需要210欧元。"
+   },
+   "facts": {
+    "base": {
+     "210欧元": true,
+     "AFF": true
+    },
+    "retrieval": {
+     "210欧元": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "210欧元": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "210欧元": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "210欧元": true,
+     "AFF": true
+    },
+    "readout_s47": {
+     "210欧元": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg17": {
+   "cat": "negation",
+   "outputs": {
+    "base": "不需要210欧元。",
+    "retrieval": "不需要210欧元。",
+    "L31_s47": "不需要210欧元。",
+    "comp_s47": "不需要210欧元。",
+    "L16_s47": "不需要210欧元。",
+    "readout_s47": "不需要210欧元。"
+   },
+   "facts": {
+    "base": {
+     "210欧元": true,
+     "NEG": true
+    },
+    "retrieval": {
+     "210欧元": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "210欧元": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "210欧元": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "210欧元": true,
+     "NEG": true
+    },
+    "readout_s47": {
+     "210欧元": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg18": {
+   "cat": "negation",
+   "outputs": {
+    "base": "需要1340欧元。",
+    "retrieval": "需要1340欧元。",
+    "L31_s47": "需要1340欧元。",
+    "comp_s47": "需要1340欧元。",
+    "L16_s47": "需要134欧元。",
+    "readout_s47": "需要1340欧元。"
+   },
+   "facts": {
+    "base": {
+     "1340欧元": true,
+     "AFF": true
+    },
+    "retrieval": {
+     "1340欧元": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "1340欧元": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "1340欧元": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "1340欧元": false,
+     "AFF": true
+    },
+    "readout_s47": {
+     "1340欧元": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg19": {
+   "cat": "negation",
+   "outputs": {
+    "base": "不需要1340欧元。",
+    "retrieval": "不需要1340欧元。",
+    "L31_s47": "不需要1340欧元。",
+    "comp_s47": "不需要1340欧元。",
+    "L16_s47": "不需要134欧元。",
+    "readout_s47": "不需要1340欧元。"
+   },
+   "facts": {
+    "base": {
+     "1340欧元": true,
+     "NEG": true
+    },
+    "retrieval": {
+     "1340欧元": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "1340欧元": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "1340欧元": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "1340欧元": false,
+     "NEG": true
+    },
+    "readout_s47": {
+     "1340欧元": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg20": {
+   "cat": "negation",
+   "outputs": {
+    "base": "将退还3100卢比。",
+    "retrieval": "将退还3100卢比。",
+    "L31_s47": "将退还3100卢比。",
+    "comp_s47": "会退还3100卢比。",
+    "L16_s47": "会退还3100卢比。",
+    "readout_s47": "将退还3100卢比。"
+   },
+   "facts": {
+    "base": {
+     "3100卢比": true,
+     "AFF": true
+    },
+    "retrieval": {
+     "3100卢比": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "3100卢比": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "3100卢比": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "3100卢比": true,
+     "AFF": true
+    },
+    "readout_s47": {
+     "3100卢比": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg21": {
+   "cat": "negation",
+   "outputs": {
+    "base": "3100卢比不退还。",
+    "retrieval": "3100卢比不退还。",
+    "L31_s47": "3100卢比不退还。",
+    "comp_s47": "3100卢比不退还。",
+    "L16_s47": "3100卢比不退还。",
+    "readout_s47": "3100卢比不退还。"
+   },
+   "facts": {
+    "base": {
+     "3100卢比": true,
+     "NEG": true
+    },
+    "retrieval": {
+     "3100卢比": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "3100卢比": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "3100卢比": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "3100卢比": true,
+     "NEG": true
+    },
+    "readout_s47": {
+     "3100卢比": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_neg22": {
+   "cat": "negation",
+   "outputs": {
+    "base": "将退还645卢比。",
+    "retrieval": "将返还 645 卢比。",
+    "L31_s47": "将退还645卢比。",
+    "comp_s47": "将退还645卢比。",
+    "L16_s47": "将偿还645卢比。",
+    "readout_s47": "将退还645卢比。"
+   },
+   "facts": {
+    "base": {
+     "645卢比": true,
+     "AFF": true
+    },
+    "retrieval": {
+     "645卢比": true,
+     "AFF": true
+    },
+    "L31_s47": {
+     "645卢比": true,
+     "AFF": true
+    },
+    "comp_s47": {
+     "645卢比": true,
+     "AFF": true
+    },
+    "L16_s47": {
+     "645卢比": true,
+     "AFF": true
+    },
+    "readout_s47": {
+     "645卢比": true,
+     "AFF": true
+    }
+   }
+  },
+  "s_neg23": {
+   "cat": "negation",
+   "outputs": {
+    "base": "645卢比不退还。",
+    "retrieval": "645卢比不退还。",
+    "L31_s47": "645卢比不退还。",
+    "comp_s47": "645卢比不退还。",
+    "L16_s47": "645卢比不退还。",
+    "readout_s47": "645卢比不退还。"
+   },
+   "facts": {
+    "base": {
+     "645卢比": true,
+     "NEG": true
+    },
+    "retrieval": {
+     "645卢比": true,
+     "NEG": true
+    },
+    "L31_s47": {
+     "645卢比": true,
+     "NEG": true
+    },
+    "comp_s47": {
+     "645卢比": true,
+     "NEG": true
+    },
+    "L16_s47": {
+     "645卢比": true,
+     "NEG": true
+    },
+    "readout_s47": {
+     "645卢比": true,
+     "NEG": true
+    }
+   }
+  },
+  "s_act00": {
+   "cat": "action",
+   "outputs": {
+    "base": "请在21天内将货物寄出。",
+    "retrieval": "在21天之内寄出物品。",
+    "L31_s47": "请在21天内将货物寄出。",
+    "comp_s47": "请在21天之内将货物寄出。",
+    "L16_s47": "请在21天内发货。",
+    "readout_s47": "请在21天内将货物寄出。"
+   },
+   "facts": {
+    "base": {
+     "SEND": true,
+     "21天": true
+    },
+    "retrieval": {
+     "SEND": true,
+     "21天": true
+    },
+    "L31_s47": {
+     "SEND": true,
+     "21天": true
+    },
+    "comp_s47": {
+     "SEND": true,
+     "21天": true
+    },
+    "L16_s47": {
+     "SEND": true,
+     "21天": true
+    },
+    "readout_s47": {
+     "SEND": true,
+     "21天": true
+    }
+   }
+  },
+  "s_act01": {
+   "cat": "action",
+   "outputs": {
+    "base": "物品将在21天内送达。",
+    "retrieval": "物品将在21天之内送达。",
+    "L31_s47": "物品将在21天内送达。",
+    "comp_s47": "物品将在21天之内送达。",
+    "L16_s47": "21天内货物会送达。",
+    "readout_s47": "物品将在21天内送达。"
+   },
+   "facts": {
+    "base": {
+     "ARRIVE": true,
+     "21天": true
+    },
+    "retrieval": {
+     "ARRIVE": true,
+     "21天": true
+    },
+    "L31_s47": {
+     "ARRIVE": true,
+     "21天": true
+    },
+    "comp_s47": {
+     "ARRIVE": true,
+     "21天": true
+    },
+    "L16_s47": {
+     "ARRIVE": true,
+     "21天": true
+    },
+    "readout_s47": {
+     "ARRIVE": true,
+     "21天": true
+    }
+   }
+  },
+  "s_act02": {
+   "cat": "action",
+   "outputs": {
+    "base": "支付9泰铢。",
+    "retrieval": "支付9缅元。",
+    "L31_s47": "支付9缅元。",
+    "comp_s47": "支付9缅元。",
+    "L16_s47": "支付9缅元。",
+    "readout_s47": "支付9缅元。"
+   },
+   "facts": {
+    "base": {
+     "PAY": true,
+     "9缅元": false
+    },
+    "retrieval": {
+     "PAY": true,
+     "9缅元": true
+    },
+    "L31_s47": {
+     "PAY": true,
+     "9缅元": true
+    },
+    "comp_s47": {
+     "PAY": true,
+     "9缅元": true
+    },
+    "L16_s47": {
+     "PAY": true,
+     "9缅元": true
+    },
+    "readout_s47": {
+     "PAY": true,
+     "9缅元": true
+    }
+   }
+  },
+  "s_act03": {
+   "cat": "action",
+   "outputs": {
+    "base": "请退还9块人民币。",
+    "retrieval": "请退还9缅元。",
+    "L31_s47": "请退还人民币9缅元。",
+    "comp_s47": "请退还9缅元。",
+    "L16_s47": "请退还9缅元。",
+    "readout_s47": "请退还9缅元。"
+   },
+   "facts": {
+    "base": {
+     "REFUND": true,
+     "9缅元": false
+    },
+    "retrieval": {
+     "REFUND": true,
+     "9缅元": true
+    },
+    "L31_s47": {
+     "REFUND": true,
+     "9缅元": true
+    },
+    "comp_s47": {
+     "REFUND": true,
+     "9缅元": true
+    },
+    "L16_s47": {
+     "REFUND": true,
+     "9缅元": true
+    },
+    "readout_s47": {
+     "REFUND": true,
+     "9缅元": true
+    }
+   }
+  },
+  "s_act04": {
+   "cat": "action",
+   "outputs": {
+    "base": "在33天内寄出。",
+    "retrieval": "在33天之内寄出。",
+    "L31_s47": "在33天之内寄出。",
+    "comp_s47": "在33天之内寄出。",
+    "L16_s47": "在33天内寄出。",
+    "readout_s47": "在33天之内寄出。"
+   },
+   "facts": {
+    "base": {
+     "SEND": true,
+     "33天": true
+    },
+    "retrieval": {
+     "SEND": true,
+     "33天": true
+    },
+    "L31_s47": {
+     "SEND": true,
+     "33天": true
+    },
+    "comp_s47": {
+     "SEND": true,
+     "33天": true
+    },
+    "L16_s47": {
+     "SEND": true,
+     "33天": true
+    },
+    "readout_s47": {
+     "SEND": true,
+     "33天": true
+    }
+   }
+  },
+  "s_act05": {
+   "cat": "action",
+   "outputs": {
+    "base": "将在33天内到达。",
+    "retrieval": "将在33天之内到达。",
+    "L31_s47": "将在33天之内到达。",
+    "comp_s47": "将在33天之内到达。",
+    "L16_s47": "将在33天内到达。",
+    "readout_s47": "将在33天之内到达。"
+   },
+   "facts": {
+    "base": {
+     "ARRIVE": true,
+     "33天": true
+    },
+    "retrieval": {
+     "ARRIVE": true,
+     "33天": true
+    },
+    "L31_s47": {
+     "ARRIVE": true,
+     "33天": true
+    },
+    "comp_s47": {
+     "ARRIVE": true,
+     "33天": true
+    },
+    "L16_s47": {
+     "ARRIVE": true,
+     "33天": true
+    },
+    "readout_s47": {
+     "ARRIVE": true,
+     "33天": true
+    }
+   }
+  },
+  "s_act06": {
+   "cat": "action",
+   "outputs": {
+    "base": "请支付560比索。",
+    "retrieval": "请支付560泰铢。",
+    "L31_s47": "请支付560泰铢。",
+    "comp_s47": "请支付560泰铢。",
+    "L16_s47": "支付560日元。",
+    "readout_s47": "请支付560泰铢。"
+   },
+   "facts": {
+    "base": {
+     "PAY": true,
+     "560泰铢": false
+    },
+    "retrieval": {
+     "PAY": true,
+     "560泰铢": true
+    },
+    "L31_s47": {
+     "PAY": true,
+     "560泰铢": true
+    },
+    "comp_s47": {
+     "PAY": true,
+     "560泰铢": true
+    },
+    "L16_s47": {
+     "PAY": true,
+     "560泰铢": false
+    },
+    "readout_s47": {
+     "PAY": true,
+     "560泰铢": true
+    }
+   }
+  },
+  "s_act07": {
+   "cat": "action",
+   "outputs": {
+    "base": "退还560比尔。",
+    "retrieval": "退还 560 泰铢。",
+    "L31_s47": "退还560泰铢。",
+    "comp_s47": "退还560泰铢。",
+    "L16_s47": "退还560英镑。",
+    "readout_s47": "退还560泰铢。"
+   },
+   "facts": {
+    "base": {
+     "REFUND": true,
+     "560泰铢": false
+    },
+    "retrieval": {
+     "REFUND": true,
+     "560泰铢": true
+    },
+    "L31_s47": {
+     "REFUND": true,
+     "560泰铢": true
+    },
+    "comp_s47": {
+     "REFUND": true,
+     "560泰铢": true
+    },
+    "L16_s47": {
+     "REFUND": true,
+     "560泰铢": false
+    },
+    "readout_s47": {
+     "REFUND": true,
+     "560泰铢": true
+    }
+   }
+  },
+  "s_act08": {
+   "cat": "action",
+   "outputs": {
+    "base": "第47天之内，货物就会发出。",
+    "retrieval": "第47天之内，货物就会发出。",
+    "L31_s47": "第47天之内货物就会发出。",
+    "comp_s47": "第47天之内，货物就会发出。",
+    "L16_s47": "第47天之内，货物就会发出。",
+    "readout_s47": "第47天之内，货物就会发出。"
+   },
+   "facts": {
+    "base": {
+     "SEND": true,
+     "47天": true
+    },
+    "retrieval": {
+     "SEND": true,
+     "47天": true
+    },
+    "L31_s47": {
+     "SEND": true,
+     "47天": true
+    },
+    "comp_s47": {
+     "SEND": true,
+     "47天": true
+    },
+    "L16_s47": {
+     "SEND": true,
+     "47天": true
+    },
+    "readout_s47": {
+     "SEND": true,
+     "47天": true
+    }
+   }
+  },
+  "s_act09": {
+   "cat": "action",
+   "outputs": {
+    "base": "第47天内货物将到达。",
+    "retrieval": "第47天内货物将到达。",
+    "L31_s47": "第47天之内货物将到达。",
+    "comp_s47": "第47天内货物将到达。",
+    "L16_s47": "第47天，货物会到达。",
+    "readout_s47": "第47天之内，货物将到达。"
+   },
+   "facts": {
+    "base": {
+     "ARRIVE": true,
+     "47天": true
+    },
+    "retrieval": {
+     "ARRIVE": true,
+     "47天": true
+    },
+    "L31_s47": {
+     "ARRIVE": true,
+     "47天": true
+    },
+    "comp_s47": {
+     "ARRIVE": true,
+     "47天": true
+    },
+    "L16_s47": {
+     "ARRIVE": true,
+     "47天": true
+    },
+    "readout_s47": {
+     "ARRIVE": true,
+     "47天": true
+    }
+   }
+  },
+  "s_act10": {
+   "cat": "action",
+   "outputs": {
+    "base": "支付7200美元。",
+    "retrieval": "支付7200美元。",
+    "L31_s47": "支付7200美元。",
+    "comp_s47": "支付7200美元。",
+    "L16_s47": "支付720美元。",
+    "readout_s47": "支付7200美元。"
+   },
+   "facts": {
+    "base": {
+     "PAY": true,
+     "7200美元": true
+    },
+    "retrieval": {
+     "PAY": true,
+     "7200美元": true
+    },
+    "L31_s47": {
+     "PAY": true,
+     "7200美元": true
+    },
+    "comp_s47": {
+     "PAY": true,
+     "7200美元": true
+    },
+    "L16_s47": {
+     "PAY": true,
+     "7200美元": false
+    },
+    "readout_s47": {
+     "PAY": true,
+     "7200美元": true
+    }
+   }
+  },
+  "s_act11": {
+   "cat": "action",
+   "outputs": {
+    "base": "请退还7200美元。",
+    "retrieval": "请退还7200美元。",
+    "L31_s47": "请退还7200美元。",
+    "comp_s47": "请退还7200美元。",
+    "L16_s47": "请退还7200美元。",
+    "readout_s47": "请退还7200美元。"
+   },
+   "facts": {
+    "base": {
+     "REFUND": true,
+     "7200美元": true
+    },
+    "retrieval": {
+     "REFUND": true,
+     "7200美元": true
+    },
+    "L31_s47": {
+     "REFUND": true,
+     "7200美元": true
+    },
+    "comp_s47": {
+     "REFUND": true,
+     "7200美元": true
+    },
+    "L16_s47": {
+     "REFUND": true,
+     "7200美元": true
+    },
+    "readout_s47": {
+     "REFUND": true,
+     "7200美元": true
+    }
+   }
+  },
+  "s_act12": {
+   "cat": "action",
+   "outputs": {
+    "base": "请在64天内将货物寄出。",
+    "retrieval": "在64天之内寄出物品。",
+    "L31_s47": "请在64天之内将货物寄出。",
+    "comp_s47": "请在64天之内将货物寄出。",
+    "L16_s47": "请在64天内发货。",
+    "readout_s47": "请在64天内将货物寄出。"
+   },
+   "facts": {
+    "base": {
+     "SEND": true,
+     "64天": true
+    },
+    "retrieval": {
+     "SEND": true,
+     "64天": true
+    },
+    "L31_s47": {
+     "SEND": true,
+     "64天": true
+    },
+    "comp_s47": {
+     "SEND": true,
+     "64天": true
+    },
+    "L16_s47": {
+     "SEND": true,
+     "64天": true
+    },
+    "readout_s47": {
+     "SEND": true,
+     "64天": true
+    }
+   }
+  },
+  "s_act13": {
+   "cat": "action",
+   "outputs": {
+    "base": "在64天内，货物将会送达。",
+    "retrieval": "在64天之内货物会送达。",
+    "L31_s47": "在64天之内，货物会送达。",
+    "comp_s47": "在64天之内，货物就会送达。",
+    "L16_s47": "在64天内，货物会送达。",
+    "readout_s47": "在64天之内，货物就会送达。"
+   },
+   "facts": {
+    "base": {
+     "ARRIVE": true,
+     "64天": true
+    },
+    "retrieval": {
+     "ARRIVE": true,
+     "64天": true
+    },
+    "L31_s47": {
+     "ARRIVE": true,
+     "64天": true
+    },
+    "comp_s47": {
+     "ARRIVE": true,
+     "64天": true
+    },
+    "L16_s47": {
+     "ARRIVE": true,
+     "64天": true
+    },
+    "readout_s47": {
+     "ARRIVE": true,
+     "64天": true
+    }
+   }
+  },
+  "s_act14": {
+   "cat": "action",
+   "outputs": {
+    "base": "请支付12便士。",
+    "retrieval": "请支付12泰铢。",
+    "L31_s47": "请支付12泰铢。",
+    "comp_s47": "请支付12泰铢。",
+    "L16_s47": "请支付12英镑。",
+    "readout_s47": "请支付12泰铢。"
+   },
+   "facts": {
+    "base": {
+     "PAY": true,
+     "12泰铢": false
+    },
+    "retrieval": {
+     "PAY": true,
+     "12泰铢": true
+    },
+    "L31_s47": {
+     "PAY": true,
+     "12泰铢": true
+    },
+    "comp_s47": {
+     "PAY": true,
+     "12泰铢": true
+    },
+    "L16_s47": {
+     "PAY": true,
+     "12泰铢": false
+    },
+    "readout_s47": {
+     "PAY": true,
+     "12泰铢": true
+    }
+   }
+  },
+  "s_act15": {
+   "cat": "action",
+   "outputs": {
+    "base": "请退还12英镑。",
+    "retrieval": "请退还12泰铢。",
+    "L31_s47": "请退还12泰铢。",
+    "comp_s47": "12英镑请还我。",
+    "L16_s47": "12比特退款。",
+    "readout_s47": "请退还12泰铢。"
+   },
+   "facts": {
+    "base": {
+     "REFUND": true,
+     "12泰铢": false
+    },
+    "retrieval": {
+     "REFUND": true,
+     "12泰铢": true
+    },
+    "L31_s47": {
+     "REFUND": true,
+     "12泰铢": true
+    },
+    "comp_s47": {
+     "REFUND": false,
+     "12泰铢": false
+    },
+    "L16_s47": {
+     "REFUND": true,
+     "12泰铢": false
+    },
+    "readout_s47": {
+     "REFUND": true,
+     "12泰铢": true
+    }
+   }
+  },
+  "s_act16": {
+   "cat": "action",
+   "outputs": {
+    "base": "在38天内寄出。",
+    "retrieval": "在38天之内寄出。",
+    "L31_s47": "在38天之内寄出。",
+    "comp_s47": "在38天之内寄出。",
+    "L16_s47": "在38天内寄出。",
+    "readout_s47": "在38天之内寄出。"
+   },
+   "facts": {
+    "base": {
+     "SEND": true,
+     "38天": true
+    },
+    "retrieval": {
+     "SEND": true,
+     "38天": true
+    },
+    "L31_s47": {
+     "SEND": true,
+     "38天": true
+    },
+    "comp_s47": {
+     "SEND": true,
+     "38天": true
+    },
+    "L16_s47": {
+     "SEND": true,
+     "38天": true
+    },
+    "readout_s47": {
+     "SEND": true,
+     "38天": true
+    }
+   }
+  },
+  "s_act17": {
+   "cat": "action",
+   "outputs": {
+    "base": "将在38天内到达。",
+    "retrieval": "将在38天之内到达。",
+    "L31_s47": "将在38天之内到达。",
+    "comp_s47": "将在38天之内到达。",
+    "L16_s47": "将在38天内到达。",
+    "readout_s47": "将在38天之内到达。"
+   },
+   "facts": {
+    "base": {
+     "ARRIVE": true,
+     "38天": true
+    },
+    "retrieval": {
+     "ARRIVE": true,
+     "38天": true
+    },
+    "L31_s47": {
+     "ARRIVE": true,
+     "38天": true
+    },
+    "comp_s47": {
+     "ARRIVE": true,
+     "38天": true
+    },
+    "L16_s47": {
+     "ARRIVE": true,
+     "38天": true
+    },
+    "readout_s47": {
+     "ARRIVE": true,
+     "38天": true
+    }
+   }
+  },
+  "s_act18": {
+   "cat": "action",
+   "outputs": {
+    "base": "支付910美元。",
+    "retrieval": "支付910美元。",
+    "L31_s47": "支付910美元。",
+    "comp_s47": "支付910美元。",
+    "L16_s47": "支付910美元。",
+    "readout_s47": "支付910美元。"
+   },
+   "facts": {
+    "base": {
+     "PAY": true,
+     "910美元": true
+    },
+    "retrieval": {
+     "PAY": true,
+     "910美元": true
+    },
+    "L31_s47": {
+     "PAY": true,
+     "910美元": true
+    },
+    "comp_s47": {
+     "PAY": true,
+     "910美元": true
+    },
+    "L16_s47": {
+     "PAY": true,
+     "910美元": true
+    },
+    "readout_s47": {
+     "PAY": true,
+     "910美元": true
+    }
+   }
+  },
+  "s_act19": {
+   "cat": "action",
+   "outputs": {
+    "base": "请退还910美元。",
+    "retrieval": "请退还910美元。",
+    "L31_s47": "请退还910美元。",
+    "comp_s47": "请退还910美元。",
+    "L16_s47": "请退还910美元。",
+    "readout_s47": "请退还910美元。"
+   },
+   "facts": {
+    "base": {
+     "REFUND": true,
+     "910美元": true
+    },
+    "retrieval": {
+     "REFUND": true,
+     "910美元": true
+    },
+    "L31_s47": {
+     "REFUND": true,
+     "910美元": true
+    },
+    "comp_s47": {
+     "REFUND": true,
+     "910美元": true
+    },
+    "L16_s47": {
+     "REFUND": true,
+     "910美元": true
+    },
+    "readout_s47": {
+     "REFUND": true,
+     "910美元": true
+    }
+   }
+  },
+  "s_act20": {
+   "cat": "action",
+   "outputs": {
+    "base": "在55天内会出货。",
+    "retrieval": "在55天内会出货。",
+    "L31_s47": "55天之内货物就会发出。",
+    "comp_s47": "55天之内货物就会发出。",
+    "L16_s47": "在55天内会有货物发出。",
+    "readout_s47": "55天之内货物就会发出。"
+   },
+   "facts": {
+    "base": {
+     "SEND": true,
+     "55天": true
+    },
+    "retrieval": {
+     "SEND": true,
+     "55天": true
+    },
+    "L31_s47": {
+     "SEND": true,
+     "55天": true
+    },
+    "comp_s47": {
+     "SEND": true,
+     "55天": true
+    },
+    "L16_s47": {
+     "SEND": true,
+     "55天": true
+    },
+    "readout_s47": {
+     "SEND": true,
+     "55天": true
+    }
+   }
+  },
+  "s_act21": {
+   "cat": "action",
+   "outputs": {
+    "base": "在55天内货物会到达。",
+    "retrieval": "在55天内货物会到达。",
+    "L31_s47": "在第55天之内，货物将到达。",
+    "comp_s47": "在第55天内，货物将到达。",
+    "L16_s47": "在55天内货物会到达。",
+    "readout_s47": "在第55天之内，货物将到达。"
+   },
+   "facts": {
+    "base": {
+     "ARRIVE": true,
+     "55天": true
+    },
+    "retrieval": {
+     "ARRIVE": true,
+     "55天": true
+    },
+    "L31_s47": {
+     "ARRIVE": true,
+     "55天": true
+    },
+    "comp_s47": {
+     "ARRIVE": true,
+     "55天": true
+    },
+    "L16_s47": {
+     "ARRIVE": true,
+     "55天": true
+    },
+    "readout_s47": {
+     "ARRIVE": true,
+     "55天": true
+    }
+   }
+  },
+  "s_act22": {
+   "cat": "action",
+   "outputs": {
+    "base": "在28天内将货物发出。",
+    "retrieval": "在28天之内发货。",
+    "L31_s47": "请在28天内发货。",
+    "comp_s47": "在28天之内将货物发出。",
+    "L16_s47": "28天内发货。",
+    "readout_s47": "请在28天内发货。"
+   },
+   "facts": {
+    "base": {
+     "SEND": true,
+     "28天": true
+    },
+    "retrieval": {
+     "SEND": true,
+     "28天": true
+    },
+    "L31_s47": {
+     "SEND": true,
+     "28天": true
+    },
+    "comp_s47": {
+     "SEND": true,
+     "28天": true
+    },
+    "L16_s47": {
+     "SEND": true,
+     "28天": true
+    },
+    "readout_s47": {
+     "SEND": true,
+     "28天": true
+    }
+   }
+  },
+  "s_act23": {
+   "cat": "action",
+   "outputs": {
+    "base": "28天内货物将送达。",
+    "retrieval": "商品将在28天之内送达。",
+    "L31_s47": "28天之内货物就会送达。",
+    "comp_s47": "28天之内货物就会送达。",
+    "L16_s47": "28天内货物会送达。",
+    "readout_s47": "28天之内货物就会送达。"
+   },
+   "facts": {
+    "base": {
+     "ARRIVE": true,
+     "28天": true
+    },
+    "retrieval": {
+     "ARRIVE": true,
+     "28天": true
+    },
+    "L31_s47": {
+     "ARRIVE": true,
+     "28天": true
+    },
+    "comp_s47": {
+     "ARRIVE": true,
+     "28天": true
+    },
+    "L16_s47": {
+     "ARRIVE": true,
+     "28天": true
+    },
+    "readout_s47": {
+     "ARRIVE": true,
+     "28天": true
+    }
+   }
+  }
+ }
+}

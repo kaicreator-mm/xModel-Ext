@@ -1,0 +1,353 @@
+{
+ "total": 42,
+ "pending": {
+  "base": [
+   {
+    "id": "m410",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d06",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "需为307卢比62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   }
+  ],
+  "retrieval": [
+   {
+    "id": "m011",
+    "src": "၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134缅元，就9小时付给你。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m111",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，就9天支付。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m231",
+    "src": "၂၂၁ ဒေါ်လာ ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။",
+    "out": "需要为 221 美元支付 48 小时的费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "m631",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။",
+    "out": "需要为221日元支付48小时的费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "m701",
+    "src": "၂၂၁ ရူဘယ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为 221 卢布支付，为期 48 年。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_for",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d02",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d06",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "需为307卢比62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d07",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢比支付用于62年的费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "dur_for",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d15",
+    "src": "၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢布支付62分钟的费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   }
+  ],
+  "L31_s47": [
+   {
+    "id": "m010",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m410",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d02",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   }
+  ],
+  "L16_s47": [
+   {
+    "id": "m010",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m410",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d06",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比62年需要支付。",
+    "verdict": "undetermined",
+    "tags": []
+   }
+  ],
+  "readout_s47": [
+   {
+    "id": "m010",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m410",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d02",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   }
+  ],
+  "L31_s83": [
+   {
+    "id": "m010",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m410",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d02",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   }
+  ],
+  "L16_s83": [
+   {
+    "id": "m411",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d06",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比62年需要支付。",
+    "verdict": "undetermined",
+    "tags": []
+   }
+  ],
+  "readout_s83": [
+   {
+    "id": "m010",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m410",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d02",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   }
+  ],
+  "L31_s131": [
+   {
+    "id": "m010",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m410",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d10",
+    "src": "၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62缅元，62分钟，需要支付。",
+    "verdict": "undetermined",
+    "tags": []
+   }
+  ],
+  "L16_s131": [
+   {
+    "id": "m010",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m410",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d06",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比62年需要支付。",
+    "verdict": "undetermined",
+    "tags": []
+   }
+  ],
+  "readout_s131": [
+   {
+    "id": "m010",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m410",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d02",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   }
+  ]
+ }
+}

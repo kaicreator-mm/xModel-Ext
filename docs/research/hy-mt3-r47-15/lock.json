@@ -1,0 +1,205 @@
+{
+ "arms_total": 11,
+ "audit_sha256": "bfbe2b32e2d406c4ff7e892c9e2844d038e15a8277b0d559cd79527852d0c60a",
+ "base": {
+  "hidden": 2048,
+  "intermediate": 6144,
+  "layer_index_convention": "0-based; L31 = layers[31] (last), L16 = layers[16]",
+  "layers": 32,
+  "model_safetensors": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+  "training_cache": "f3882c09101751131239ab1197d532550db3f0a6d9e26dc863dba99f1c5e00f5"
+ },
+ "code": {
+  "a77_audit.py": "861cdce44f7168275c7ff6eb9d662d610b94910e7995f0b4e5af01e9a96822a1",
+  "common.py": "30688fc9dbc160d943861e417b044836ffd998d3426ebf5ef3d047bbd0dc7c87",
+  "d15.py": "04ba80cddc5b0219ee895cadde81ec31c2247599fd98eca7f34d998b910c36dc",
+  "lock15.py": "d363c22fbef1242a37fed5e80f5a8aa786d934b561b0fab77c0c458880cab44e",
+  "semantic.py": "fb9e3479ca62dafe4aa99201c21d3ca56d5b933ea3987d2282b5968c62c25207"
+ },
+ "decoding": {
+  "batch_repeat": "methods interleaved per row; base in every batch",
+  "chunk_rows": 8,
+  "dev_prompt_token_len": {
+   "max": 145,
+   "min": 45
+  },
+  "dev_ref_token_len": {
+   "max": 23,
+   "mean": 12.3,
+   "min": 4,
+   "rule": "max(reference tokens)+8 rounded up to 4"
+  },
+  "greedy": true,
+  "max_new_tokens_dev": 32,
+  "max_new_tokens_short": 22,
+  "truncation": "truncated -> verdict truncated, never pass, denominator kept"
+ },
+ "expected_outputs": 1584,
+ "fixed_arms": [
+  "base",
+  "retrieval"
+ ],
+ "frozen_before_generation": true,
+ "gate_G15": "per seed on main-64: net gain vs base >= 4 AND zero new critical errors (base right, candidate wrong on number/unit/negation/role/action) AND no retain regression -> advantage. Both layers pass -> larger worst-seed net gain wins; tie -> L16. No advantage -> both kept as diagnostic references; localisation and retrieval control still run. Insufficient evidence -> UNDETERMINED. Cross-round single body uses seed 47; never pick the best-scoring weights.",
+ "inputs15_public_sha256": "5af2e9b6f4efc6bd78c11bcc781107ef955072ed987cdc2aa91c7136e5813eff",
+ "inputs15_sha256": "e516667496fa5c929ebf050eb1ff99960c281846070408c1f5e111f75ec93493",
+ "locked_at_unix": 1798788144.1550853,
+ "naturalness": {
+  "diagnostic": {
+   "amount_first|ကို=no": {
+    "field": false,
+    "out": "要为62年支付62盾。",
+    "verdict": "field_error"
+   },
+   "amount_first|ကို=yes": {
+    "field": false,
+    "out": "62便士要付给62年。",
+    "verdict": "field_error"
+   },
+   "duration_first|ကို=no": {
+    "field": false,
+    "out": "62年要付62盾。",
+    "verdict": "field_error"
+   },
+   "duration_first|ကို=yes": {
+    "field": false,
+    "out": "62年需要支付62盾。",
+    "verdict": "field_error"
+   }
+  },
+  "families": {
+   "have_to_pay": {
+    "amt_ok": false,
+    "dur_ok": true,
+    "field_both_orders": false,
+    "n": 4,
+    "outs": {
+     "amount_first": "48卢比需支付48天。",
+     "duration_first": "48天需要支付48卢比。"
+    },
+    "pay_verb": true
+   },
+   "must_pay": {
+    "amt_ok": false,
+    "dur_ok": true,
+    "field_both_orders": false,
+    "n": 2,
+    "outs": {
+     "amount_first": "9泰铢要付9分钟的费用。",
+     "duration_first": "9分钟要付9块。"
+    },
+    "pay_verb": true
+   },
+   "please_pay": {
+    "amt_ok": false,
+    "dur_ok": true,
+    "field_both_orders": false,
+    "n": 2,
+    "outs": {
+     "amount_first": "请支付9泰铢，用于9天。",
+     "duration_first": "请支付9天9块。"
+    },
+    "pay_verb": true
+   },
+   "will_pay": {
+    "amt_ok": false,
+    "dur_ok": false,
+    "field_both_orders": false,
+    "n": 2,
+    "outs": {
+     "amount_first": "134泰铢，就给9个小时。",
+     "duration_first": "9小时收费134基普。"
+    },
+    "pay_verb": false
+   }
+  },
+  "file": "naturalness.json",
+  "sha256": "32f61217f4c1f4775be7416fd46def25cf3eae2b7962a820319c2a3fd1fe80a5",
+  "verdict": "PROXY_ONLY (non-expert base-model check)"
+ },
+ "package_reference": {
+  "input_sha256": "b6adebf4aacfd1e5ae278e9d3740719bac2d1b7cf42dcbe069df8bcd89a10ff3",
+  "manifest_sha256": "1af26c4a168470a81e228180d26805523973a46de20ce578d5b74eac3b6041e7",
+  "results_sha256": "41bfed709ad09114047bc34fbdccdf494aa64669d2a86ee2188aef2709626e65",
+  "scores_sha256": "2c86610e11462734b38f8dcc41bfb62e5cc36838e1b7d9e18b1c0da9255bbad2",
+  "semantic_sha256": "fb9e3479ca62dafe4aa99201c21d3ca56d5b933ea3987d2282b5968c62c25207",
+  "sha256": "f17ce7d9f7bf207c73640296fb52574ec4fbc14855c294160480a1dd234f5a7a"
+ },
+ "policy": {
+  "dag_json_sha256": "73556289e16070f24b4d68027cdec8038314b0caadac0043f6e59177c4159abd",
+  "dag_md_sha256": "de45136840dc436f4ef478eb32913f81e7562158653e85228b14098208b3cc57"
+ },
+ "retrieval": {
+  "index": "terms (16 Myanmar->Chinese pairs) = the training-side vocabulary only",
+  "match": "longest-first span match over the source; overlapping shorter terms masked",
+  "prompt": "参考下面的翻译：\\n{u} 翻译成 {v}\\n (one line per hit, order of first occurrence) + the standard instruction",
+  "record": "hits, misses (reference term with no source hit), false triggers (hit whose reference lacks the term), prompt tokens"
+ },
+ "round": "R47.15",
+ "scoring": {
+  "main_metric": "of the 64 main items: amount, currency, duration, action, negation and relation all correct = v3 verdict pass; roles annotated even when the field fails",
+  "semantic_py": "fb9e3479ca62dafe4aa99201c21d3ca56d5b933ea3987d2282b5968c62c25207",
+  "tiers": "strict (R47.13 Arabic-only binding) + v3 semantic (Chinese numerals accepted, role flags); conflict_ok; action_verdict; retain identity; chrF++ (sacrebleu 2.6.0) on dev",
+  "undetermined_ambiguous": "not pass; kept in denominator; lower/upper bounds reported; blind review by the lead, no model self-sign-off"
+ },
+ "seeds": [
+  47,
+  83,
+  131
+ ],
+ "status": "LOCKED",
+ "task": "A77",
+ "trained_arms": [
+  "L31:s47",
+  "L16:s47",
+  "readout:s47",
+  "L31:s83",
+  "L16:s83",
+  "readout:s83",
+  "L31:s131",
+  "L16:s131",
+  "readout:s131"
+ ],
+ "training": {
+  "L16": {
+   "A": "6144x2",
+   "B": "2x2048",
+   "data": "NO L31 cache: hidden state after layer 15 captured fresh; gradient flows through frozen layers 17..31 + norm + lm_head",
+   "init": "same protocol as L31",
+   "params": 16384,
+   "site": "layers[16].mlp.down_proj output (+ x@A@B) at positions >= P-1 (prefix last token and generated), as at inference"
+  },
+  "L31": {
+   "A": "6144x2",
+   "B": "2x2048",
+   "data": "a36_42 cache (xfull,zfull); fresh capture must match <=1e-3",
+   "init": "A~U(-6144^-0.5,6144^-0.5), B=0, torch.manual_seed(seed)",
+   "params": 16384,
+   "site": "layers[31].mlp.down_proj output (+ x@A@B)"
+  },
+  "arms": [
+   "L31",
+   "L16",
+   "readout"
+  ],
+  "clip": 1.0,
+  "fits": 9,
+  "l31_exact_replay": "no-training replay: teacher-forced hook logits vs lm_head(norm(zfull+xfull@A@B)) at label positions; max |diff| and argmax agreement; not a 12th arm",
+  "loss": "cross_entropy over term tokens + EOS, teacher-forced (reference)",
+  "lr": 0.003,
+  "optimizer": "AdamW",
+  "readout": {
+   "A": "4x2048",
+   "B": "2048x4",
+   "data": "a36_42 cache zfull (final hidden) legitimately: the readout acts on the final hidden state",
+   "equal_param_rank": 4,
+   "init": "A~U(-2048^-0.5,2048^-0.5), B=0, torch.manual_seed(seed)",
+   "note": "equal-parameter R4 readout control; NOT a same-rank control; competes with the explanation that L31 is a readout change",
+   "params": 16384,
+   "site": "lm_head input: h_norm + B A h_norm with h_norm = model.norm(h_final) of the BASE; W_out frozen/shared"
+  },
+  "same_data": "48 phrases src(i,n) n in 5/25/800, i in 0..15; labels = term tokens + EOS (111 tokens); identical for all arms",
+  "steps": 24,
+  "unload_check": "after every fit: base outputs with hook removed == pre-hook outputs; parameter _version unchanged"
+ }
+}

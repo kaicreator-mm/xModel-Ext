@@ -1,0 +1,94 @@
+{
+  "audit_sha256": "b2e175647f0ac5d7b8c63085a845c7123583e838aff34510f5b3ca6bd45b44ee",
+  "base_sha": "b6899a75c5e09e018a637cdda03f8992cfb1303c",
+  "blocked_on": [
+    "private_package:R47-HyMT3-A73-A76.zip",
+    "training_cache:a61_64_48_phrase (private, read-only)",
+    "d15:synthetic sources present,template naturalness NOT_VERIFIED,fixture config cannot produce LOCKED"
+  ],
+  "frozen_before_generation": {
+    "arm_count": 11,
+    "d15": {
+      "counts": {
+        "action": 16,
+        "correction": 12,
+        "dev": 20,
+        "diagnostic": 16,
+        "main": 64,
+        "retain": 16
+      },
+      "path": "d15_offline.json",
+      "sha256": "42a7a28c04a9c209178ad82bdc8e13109e62b313967bc4e618a80bd71c9c1548",
+      "status": "PARTIAL"
+    },
+    "dag": {
+      "path": "hy-mt3-r47-dag.json",
+      "sha256": "73556289e16070f24b4d68027cdec8038314b0caadac0043f6e59177c4159abd"
+    },
+    "expected_cells": 1584,
+    "fixed_arms": [
+      "base",
+      "retrieval"
+    ],
+    "methods": [
+      "base",
+      "retrieval",
+      "L31",
+      "L16",
+      "readout"
+    ],
+    "package": {
+      "status": "UNAVAILABLE"
+    },
+    "policy": {
+      "path": "hy-mt3-r47-dag.md",
+      "sha256": "de45136840dc436f4ef478eb32913f81e7562158653e85228b14098208b3cc57"
+    },
+    "scorers": {
+      "decoding": {
+        "exit_conditions": "frozen in package inputs",
+        "greedy": true,
+        "max_new_tokens": 22
+      },
+      "offline_strict_v3": {
+        "authority": "reimplementation; package scorer is authoritative for the A73-76 recompute",
+        "path": "scorer.py",
+        "pending_rule": "reimpl_v1",
+        "sha256": "a6a76800302550b91662c23a3a3717f7323d5e07d11a42c0b67c8484c8af737d",
+        "version": "a77-v3-reimpl-1"
+      }
+    },
+    "seeds": [
+      47,
+      83,
+      131
+    ],
+    "training": {
+      "clip": 1,
+      "l31_exact_replay": "no-training replay comparing W_out RMSNorm(h+dh) against hook output; not a 12th training arm",
+      "lora_params_each": 16384,
+      "loss": "same as L31 reference; L16 backprops through frozen second half, L31 cache reuse forbidden",
+      "lr": 0.003,
+      "optimizer": "AdamW",
+      "readout": "W_out B A h; A 4x2048, B 2048x4; 16384 params; only A/B trained; W_out frozen and shared; equal-param R4, NOT a rank control",
+      "steps": 24
+    },
+    "training_arms": [
+      "L31:seed47",
+      "L16:seed47",
+      "readout:seed47",
+      "L31:seed83",
+      "L16:seed83",
+      "readout:seed83",
+      "L31:seed131",
+      "L16:seed131",
+      "readout:seed131"
+    ]
+  },
+  "generated_at": 1798786485.9111981,
+  "note": "lock committed before any A78+ generation; negative gates never relax these values",
+  "round": "R47.15",
+  "schema": 1,
+  "status": "PARTIAL",
+  "task": "A77"
+}

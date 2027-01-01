@@ -1,0 +1,234 @@
+{
+ "task": "A100",
+ "round": "R47.20",
+ "base_sha": "20a80d9",
+ "planning_sha": "b6899a75c5e09e018a637cdda03f8992cfb1303c",
+ "pr": 143,
+ "branch": "docs/hy-mt3-r47-results",
+ "nodes": {
+  "A77": {
+   "status": "DONE",
+   "note": "R47.15"
+  },
+  "A78": {
+   "status": "DONE",
+   "note": "R47.15"
+  },
+  "A79": {
+   "status": "DONE",
+   "note": "R47.15"
+  },
+  "A80": {
+   "status": "DONE",
+   "note": "R47.15"
+  },
+  "A81": {
+   "status": "DONE",
+   "note": "R47.16"
+  },
+  "A82": {
+   "status": "DONE",
+   "note": "R47.16"
+  },
+  "A83": {
+   "status": "DONE",
+   "note": "R47.16"
+  },
+  "A84": {
+   "status": "DONE",
+   "note": "R47.16"
+  },
+  "A85": {
+   "status": "DONE",
+   "note": "R47.17 ran: G16 site found"
+  },
+  "A86": {
+   "status": "DONE",
+   "note": "R47.17 ran: G16 site found"
+  },
+  "A87": {
+   "status": "DONE",
+   "note": "R47.17 ran: G16 site found"
+  },
+  "A88": {
+   "status": "DONE",
+   "note": "R47.17 ran: G16 site found"
+  },
+  "A89": {
+   "status": "DONE",
+   "note": "R47.18"
+  },
+  "A90": {
+   "status": "DONE",
+   "note": "R47.18"
+  },
+  "A91": {
+   "status": "DONE",
+   "note": "R47.18"
+  },
+  "A92": {
+   "status": "DONE",
+   "note": "R47.18"
+  },
+  "A93": {
+   "status": "DONE",
+   "note": "R47.19"
+  },
+  "A94": {
+   "status": "DONE",
+   "note": "R47.19"
+  },
+  "A95": {
+   "status": "DONE",
+   "note": "R47.19"
+  },
+  "A96": {
+   "status": "DONE",
+   "note": "R47.19"
+  },
+  "A97": {
+   "status": "SKIPPED",
+   "note": "G19 negative (NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED): skip_on_negative per hy-mt3-r47-dag.json"
+  },
+  "A98": {
+   "status": "SKIPPED",
+   "note": "G19 negative (NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED): skip_on_negative per hy-mt3-r47-dag.json"
+  },
+  "A99": {
+   "status": "SKIPPED",
+   "note": "G19 negative (NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED): skip_on_negative per hy-mt3-r47-dag.json"
+  },
+  "A100": {
+   "status": "DONE",
+   "note": "this file"
+  }
+ },
+ "gates": {
+  "G15": {
+   "gate": "G15",
+   "direction": "L31",
+   "direction_basis": "layers passing G15 every seed; larger worst-seed net gain; tie -> L16",
+   "single_body_seed": 47,
+   "layers_passing": [
+    "L31"
+   ],
+   "readout_advantage": false,
+   "retrieval_advantage": false,
+   "hold_items": true,
+   "hold": "HOLD if any main/diagnostic item is ambiguous/undetermined for an arm but not for base and it could flip the verdict (listed in pending.json)",
+   "mechanism": {
+    "readout_advantage": false,
+    "readout_worst_net": 25,
+    "l31_worst_net": 32,
+    "l16_worst_net": 23,
+    "retrieval_net": 35,
+    "readout_ge_l31_every_seed": false,
+    "retrieval_ge_all_arms": true,
+    "readout_retains_clean": false
+   },
+   "undetermined": false
+  },
+  "G16": "SITE_FOUND",
+  "G17": "COMPOSITION_PASSES",
+  "G18": {
+   "gate": "G18",
+   "candidate": null,
+   "passing_arms": [],
+   "all_arms_passing": [],
+   "candidate_pool": [
+    "L31_s47",
+    "comp_s47"
+   ],
+   "result": "NO_QUALIFIED_INTERVENTION",
+   "note": "none -> retrieval and the conventional route are still compared in R47.19; the single body is seed 47 by G15 rule, never the best score"
+  },
+  "G19": "NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED",
+  "G20": "SKIPPED"
+ },
+ "verdict": {
+  "mechanism": {
+   "g15_direction": "L31",
+   "single_body_seed": 47,
+   "readout_control_within_2_seeds": 2,
+   "readout_worst_net": 25,
+   "l31_worst_net": 32,
+   "l16_worst_net": 23,
+   "retrieval_net": 35,
+   "note": "L31 gain is reproducible by an equal-parameter Rank-4 readout control at seeds 47/83 (within 2 points; strict G15 advantage_every_seed false because readout seed 131 broke 4 items) -> not evidence of internal knowledge rewriting; L16 intermediate arm adds role errors; source-position activation swaps have zero effect (R47.16); G16 site L23 prediction is a late last-token decision state"
+  },
+  "intermediate_site": {
+   "g16": "SITE_FOUND",
+   "source_position_effect": "~0 at L8/15/16/23/31",
+   "l23_prediction": {
+    "nec": 0.985,
+    "suf": 0.979
+   },
+   "l31_prediction": "readout only"
+  },
+  "composition": {
+   "g17": "COMPOSITION_PASSES",
+   "sum_vs_joint": [
+    2,
+    2,
+    2
+   ],
+   "note": "plus 2 pts over joint R2 at every seed; reverse-order equivalent; unload exact; retention projection no benefit; at a late prediction-position decision state, not a source-position knowledge module"
+  },
+  "generalisation": {
+   "g18": "NO_QUALIFIED_INTERVENTION",
+   "D18_chrFpp": "see a89_92/generalization.json",
+   "note": "no arm has zero new critical errors on both D18 and the stress set; stress big gains +26..+28 for retrieval/L31/comp (synthetic only)"
+  },
+  "product": "NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED",
+  "deployment": "SKIPPED (G19 no candidate)"
+ },
+ "evidence_index": {
+  "R47-HyMT3-A77-A80": {
+   "dir": "a77_80",
+   "sha256": "d6103b74627d7cab05aeaa70d0a154e587f9471d076af5e411a73aff2fcc4869"
+  },
+  "R47-HyMT3-A81-A84": {
+   "dir": "a81_84",
+   "sha256": "5bdda9dec98a15407681f654e5f2f7de5af4b125624ce8a2f2ea275ff3be11f3"
+  },
+  "R47-HyMT3-A85-A88": {
+   "dir": "a85_88",
+   "sha256": "d5c373920beae742e291a90c827856e8392d6cd0614d8c342c2aafb00aea8117"
+  },
+  "R47-HyMT3-A89-A92": {
+   "dir": "a89_92",
+   "sha256": "b3a95cabb90817e045ab47c8ea578555d7b4b6520527804565784fdfd8ed8852"
+  },
+  "R47-HyMT3-A93-A96": {
+   "dir": "a93_96",
+   "sha256": "a55419c4fb6b777e67572ef2e207efd26419af4075b2bd2a3c3e909b093caa53"
+  }
+ },
+ "files": {
+  "a77_80/audit.json": "bfbe2b32e2d406c4ff7e892c9e2844d038e15a8277b0d559cd79527852d0c60a",
+  "a77_80/lock.json": "7781bca4e3f0f78544ebf764cb9ead941f2f7d254f562e5fcb40b102fab42722",
+  "a77_80/fits.json": "ea117ee1877f64b82ad504099e7a23635d64494a539c9431f5fa4f2aa39f73f2",
+  "a77_80/paired.json": "0b3ea9be1d9f27e50d237b694eea4df648350194187b93797ad85b47158519fd",
+  "a77_80/results.txt": "1c0d7a01ae8fe77491fbd1092a454dc61ed50132b8d5a831334d789d8faa7c64",
+  "a81_84/pairs.json": "04f452b19fac15ee9f68db1eaf2a0385c22c3734a505661771bb51bc73541163",
+  "a81_84/loss_map.json": "0b64b8f6029f0ee1b8f27f2925b113ca65cb25ca4e9f69f28127b9e074054bc9",
+  "a81_84/rescue_map.json": "0f033c11e2857739c751d8e5c87df05a87960c9fd41d799cff3a1a47b77ef415",
+  "a81_84/sites.json": "b25d5fada4fa80e935a4b598b25dcb38080a2c19aee408f5f74cf260cd945dc4",
+  "a85_88/composition.json": "606fdd1b904d50cb034405c9956140794ffe3c9b32286d2939513fc00a8e14ea",
+  "a89_92/dev_lock.json": "73922b3019b70265f27cfe5bf4237971ba16a3e5c5310c2237e8939d5aa8b68a",
+  "a89_92/transfer.json": "d5f8489aa606dd677e1b3305614ae98abc1da88e49360741682e4ccc24634aea",
+  "a89_92/stress_lock.json": "d3c50d83af8ffb0029d0dd9378e69f2519a04fbf57514aa4fd19637ca00d9367",
+  "a89_92/generalization.json": "4150995ca611cc92eef18d222351cf4b970c2c9dadc67675296f6250b2440008",
+  "a93_96/baseline.json": "d3b69008349cf72994bdbcf59b3b2ef35fc561267521aa065cb47a387510b490",
+  "a93_96/systems.json": "d19933599677c32e5b1fe463b05eed77e49cf203645e98d2ec59f0b221bff65a",
+  "a93_96/cost.json": "777827d8aa198b67545c64767be802b4767e90586a66cf30fcda325236e0fa93",
+  "a93_96/selection.json": "656e10b3bcf0ea7371d7d91c155ed519c6a8a132a2d24433fd71c455619e7701"
+ },
+ "not_proven": [
+  "human / native-speaker semantic confirmation (all verdicts are rule-based screening)",
+  "frozen Independent Test (never touched)",
+  "real-device (phone) latency / memory (CPU proxy only)",
+  "template families beyond the four used",
+  "transfer to other models (7B / W25) in this DAG"
+ ]
+}

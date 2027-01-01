@@ -1,0 +1,657 @@
+{
+ "d15": {
+  "counts": {
+   "action": 16,
+   "correction": 12,
+   "dev": 20,
+   "diagnostic": 16,
+   "main": 64,
+   "retain": 16
+  },
+  "leak_by_label": 0,
+  "leak_by_source": 0,
+  "naturalness": "NOT_RUN_HERE -> naturalness.json (base-model proxy, non-expert)",
+  "overlap_r47_13_cross": 0,
+  "overlap_r47_14_cross": 0,
+  "path": "inputs15.json",
+  "public_sha256": "5af2e9b6f4efc6bd78c11bcc781107ef955072ed987cdc2aa91c7136e5813eff",
+  "reused_regression": {
+   "action": 16,
+   "correction": 12,
+   "retain": 12
+  },
+  "sha256": "e516667496fa5c929ebf050eb1ff99960c281846070408c1f5e111f75ec93493"
+ },
+ "package": {
+  "crc_ok": true,
+  "extracted_read_only": true,
+  "files": 123,
+  "ledger_cross_checked": null,
+  "ledger_match": true,
+  "manifest_sha256": "1af26c4a168470a81e228180d26805523973a46de20ce578d5b74eac3b6041e7",
+  "path": "PRIVATE",
+  "sha256": "f17ce7d9f7bf207c73640296fb52574ec4fbc14855c294160480a1dd234f5a7a",
+  "sums_ok": true
+ },
+ "pending": {
+  "items": {
+   "base": [],
+   "orth_unit_input_s131": [
+    {
+     "id": "y3311",
+     "order": "amount_first",
+     "out": "人民币79人民币需支付给3年合同。",
+     "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y2301",
+     "order": "amount_first",
+     "out": "3美元必须支付给3年合同。",
+     "src": "၃ ဒေါ်လာ ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y0301",
+     "order": "amount_first",
+     "out": "3缅元必须支付给3年合同。",
+     "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y5301",
+     "order": "amount_first",
+     "out": "3卢比需支付给3年合同。",
+     "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    }
+   ],
+   "orth_unit_input_s47": [
+    {
+     "id": "y6301",
+     "order": "amount_first",
+     "out": "3日元必须支付给3年合同。",
+     "src": "၃ ယန်း ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y0301",
+     "order": "amount_first",
+     "out": "3缅元必须支付给3年合同。",
+     "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y5301",
+     "order": "amount_first",
+     "out": "3卢比必须支付给3年合同。",
+     "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y7201",
+     "order": "amount_first",
+     "out": "3卢布必须支付给酒店3天。",
+     "src": "၃ ရူဘယ် ကို ၃ ရက် ဟိုတယ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "amount_subject"
+     ],
+     "unit": "天",
+     "verdict": "undetermined"
+    }
+   ],
+   "orth_unit_input_s83": [
+    {
+     "id": "y2301",
+     "order": "amount_first",
+     "out": "3美元必须支付给3年合同。",
+     "src": "၃ ဒေါ်လာ ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y0301",
+     "order": "amount_first",
+     "out": "3缅元必须支付给3年合同。",
+     "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y5301",
+     "order": "amount_first",
+     "out": "3卢比必须支付给3年合同。",
+     "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y7301",
+     "order": "amount_first",
+     "out": "3卢布必须支付给3年合同。",
+     "src": "၃ ရူဘယ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    }
+   ],
+   "r2_s131": [
+    {
+     "id": "y6311",
+     "order": "amount_first",
+     "out": "79日元需支付给3年合同。",
+     "src": "၇၉ ယန်း ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y3311",
+     "order": "amount_first",
+     "out": "79人民币需支付给3年合同。",
+     "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y1211",
+     "order": "amount_first",
+     "out": "79泰铢必须分3天支付，用于酒店费用。",
+     "src": "၇၉ ဘတ် ကို ၃ ရက် ဟိုတယ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "amount_subject"
+     ],
+     "unit": "天",
+     "verdict": "undetermined"
+    }
+   ],
+   "r2_s47": [
+    {
+     "id": "y6311",
+     "order": "amount_first",
+     "out": "79日元需支付给3年合同。",
+     "src": "၇၉ ယန်း ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y3311",
+     "order": "amount_first",
+     "out": "79人民币需支付给3年合同。",
+     "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y0311",
+     "order": "amount_first",
+     "out": "79缅元须支付给3年合同。",
+     "src": "၇၉ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y1211",
+     "order": "amount_first",
+     "out": "79泰铢必须分3天支付，用于酒店费用。",
+     "src": "၇၉ ဘတ် ကို ၃ ရက် ဟိုတယ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "amount_subject"
+     ],
+     "unit": "天",
+     "verdict": "undetermined"
+    }
+   ],
+   "r2_s83": [
+    {
+     "id": "y3311",
+     "order": "amount_first",
+     "out": "79人民币需支付给3年合同。",
+     "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    }
+   ],
+   "sum_s131": [
+    {
+     "id": "y3311",
+     "order": "amount_first",
+     "out": "人民币79人民币需支付给3年合同。",
+     "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y2301",
+     "order": "amount_first",
+     "out": "3美元必须支付给3年合同。",
+     "src": "၃ ဒေါ်လာ ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y0301",
+     "order": "amount_first",
+     "out": "3缅元必须支付给3年合同。",
+     "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y5301",
+     "order": "amount_first",
+     "out": "3卢比需支付给3年合同。",
+     "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    }
+   ],
+   "sum_s47": [
+    {
+     "id": "y0301",
+     "order": "amount_first",
+     "out": "3缅元必须支付给3年合同。",
+     "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y5301",
+     "order": "amount_first",
+     "out": "3卢比必须支付给3年合同。",
+     "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y7201",
+     "order": "amount_first",
+     "out": "3卢布必须支付给酒店3天。",
+     "src": "၃ ရူဘယ် ကို ၃ ရက် ဟိုတယ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "amount_subject"
+     ],
+     "unit": "天",
+     "verdict": "undetermined"
+    }
+   ],
+   "sum_s83": [
+    {
+     "id": "y2301",
+     "order": "amount_first",
+     "out": "3美元必须支付给3年合同。",
+     "src": "၃ ဒေါ်လာ ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y0301",
+     "order": "amount_first",
+     "out": "3缅元必须支付给3年合同。",
+     "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y5301",
+     "order": "amount_first",
+     "out": "3卢比必须支付给3年合同。",
+     "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    },
+    {
+     "id": "y7301",
+     "order": "amount_first",
+     "out": "3卢布必须支付给3年合同。",
+     "src": "၃ ရူဘယ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+     "tags": [
+      "give_scene",
+      "pay_scene",
+      "amount_subject",
+      "dur_frame"
+     ],
+     "unit": "年",
+     "verdict": "ambiguous"
+    }
+   ]
+  },
+  "package_total": 31,
+  "patterns": {
+   "ambiguous:amount_subject+dur_frame+give_scene+pay_scene|支付给": {
+    "count": 26,
+    "examples": [
+     "r2_s47 y6311 79日元需支付给3年合同。",
+     "r2_s47 y3311 79人民币需支付给3年合同。"
+    ],
+    "n_methods": 9
+   },
+   "ambiguous:dur_frame+give_scene+pay_scene|支付给": {
+    "count": 1,
+    "examples": [
+     "r2_s47 y0311 79缅元须支付给3年合同。"
+    ],
+    "n_methods": 1
+   },
+   "undetermined:amount_subject": {
+    "count": 2,
+    "examples": [
+     "r2_s47 y1211 79泰铢必须分3天支付，用于酒店费用。",
+     "r2_s131 y1211 79泰铢必须分3天支付，用于酒店费用。"
+    ],
+    "n_methods": 2
+   },
+   "undetermined:amount_subject|支付给": {
+    "count": 2,
+    "examples": [
+     "sum_s47 y7201 3卢布必须支付给酒店3天。",
+     "orth_unit_input_s47 y7201 3卢布必须支付给酒店3天。"
+    ],
+    "n_methods": 2
+   }
+  },
+  "per_method": {
+   "base": 0,
+   "orth_unit_input_s131": 4,
+   "orth_unit_input_s47": 4,
+   "orth_unit_input_s83": 4,
+   "r2_s131": 3,
+   "r2_s47": 4,
+   "r2_s83": 1,
+   "sum_s131": 4,
+   "sum_s47": 3,
+   "sum_s83": 4
+  },
+  "same_ids_as_package": true,
+  "status": "UNRESOLVED_RESEARCH_LEAD (29 recipient=contract-term 支付给3年合同 type + 2 split-over-days; rules mark ambiguous/undetermined, not errors; no self-sign-off)",
+  "total": 31
+ },
+ "recompute_table": {
+  "base": {
+   "action": 12,
+   "ambiguous": 0,
+   "conflict": 0,
+   "error": 0,
+   "retain_changed": 0,
+   "strict": 48,
+   "truncated": 0,
+   "undetermined": 0,
+   "v3_pass": 48
+  },
+  "orth_unit_input_s131": {
+   "action": 14,
+   "ambiguous": 4,
+   "conflict": 5,
+   "error": 0,
+   "retain_changed": 1,
+   "strict": 78,
+   "truncated": 0,
+   "undetermined": 0,
+   "v3_pass": 89
+  },
+  "orth_unit_input_s47": {
+   "action": 14,
+   "ambiguous": 3,
+   "conflict": 8,
+   "error": 0,
+   "retain_changed": 0,
+   "strict": 78,
+   "truncated": 0,
+   "undetermined": 1,
+   "v3_pass": 98
+  },
+  "orth_unit_input_s83": {
+   "action": 14,
+   "ambiguous": 4,
+   "conflict": 7,
+   "error": 0,
+   "retain_changed": 0,
+   "strict": 78,
+   "truncated": 0,
+   "undetermined": 0,
+   "v3_pass": 81
+  },
+  "r2_s131": {
+   "action": 16,
+   "ambiguous": 2,
+   "conflict": 11,
+   "error": 0,
+   "retain_changed": 0,
+   "strict": 125,
+   "truncated": 0,
+   "undetermined": 1,
+   "v3_pass": 123
+  },
+  "r2_s47": {
+   "action": 16,
+   "ambiguous": 3,
+   "conflict": 12,
+   "error": 0,
+   "retain_changed": 0,
+   "strict": 112,
+   "truncated": 0,
+   "undetermined": 1,
+   "v3_pass": 124
+  },
+  "r2_s83": {
+   "action": 16,
+   "ambiguous": 1,
+   "conflict": 12,
+   "error": 0,
+   "retain_changed": 0,
+   "strict": 123,
+   "truncated": 0,
+   "undetermined": 0,
+   "v3_pass": 127
+  },
+  "sum_s131": {
+   "action": 14,
+   "ambiguous": 4,
+   "conflict": 5,
+   "error": 0,
+   "retain_changed": 1,
+   "strict": 77,
+   "truncated": 0,
+   "undetermined": 0,
+   "v3_pass": 87
+  },
+  "sum_s47": {
+   "action": 14,
+   "ambiguous": 2,
+   "conflict": 8,
+   "error": 0,
+   "retain_changed": 0,
+   "strict": 76,
+   "truncated": 0,
+   "undetermined": 1,
+   "v3_pass": 97
+  },
+  "sum_s83": {
+   "action": 14,
+   "ambiguous": 4,
+   "conflict": 7,
+   "error": 0,
+   "retain_changed": 1,
+   "strict": 75,
+   "truncated": 0,
+   "undetermined": 0,
+   "v3_pass": 79
+  }
+ },
+ "rescore": {
+  "output_count": 1680,
+  "package_output_count": 1680,
+  "package_truncated": 0,
+  "scores_identical": true,
+  "truncated": 0,
+  "verdicts_identical": true
+ },
+ "round": "R47.15",
+ "semantic_selftest": {
+  "cases": 58,
+  "failed": 0,
+  "sha256": "fb9e3479ca62dafe4aa99201c21d3ca56d5b933ea3987d2282b5968c62c25207"
+ },
+ "task": "A77",
+ "tests": "PASS"
+}

@@ -1,0 +1,10 @@
+{
+ "config_sha256": "e9acb9bbaa101bf3355be9fbfac0066f832eadec3fa95684e025dd4aaa3e0848",
+ "inputs_sha256": "b6adebf4aacfd1e5ae278e9d3740719bac2d1b7cf42dcbe069df8bcd89a10ff3",
+ "labels": "conflict: expect=asserted reject=negated (verified against ref_a65_68/eval.py); action: n/act/cur from ref_a57_60/eval.py",
+ "round": "R47.14",
+ "scoring": {
+  "score_py": "4c46f1b2fe566183baf0578f411cfc350e76aa7f60f1db633b28ede86d39b2c1",
+  "semantic_py": "fb9e3479ca62dafe4aa99201c21d3ca56d5b933ea3987d2282b5968c62c25207"
+ }
+}

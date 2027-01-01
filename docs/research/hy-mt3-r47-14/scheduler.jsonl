@@ -1,0 +1,26 @@
+{"event": "manifest", "manifest": "1d07f4eca3c592a460db6572ae42e59b9a01ea7ff7ef883b4bdacafdd018aa97"}
+{"event": "resume", "jobs": {"a": 16, "c0": 16, "c1": 16, "c2": 16, "c3": 16, "c4": 16, "c5": 16, "c6": 16, "c7": 16, "f": 12, "r": 12}, "already_complete": [], "manifest": "1d07f4eca3c592a460db6572ae42e59b9a01ea7ff7ef883b4bdacafdd018aa97"}
+{"event": "choice", "job": "c0", "denominator": 16, "choices": ["a", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "f", "r", "c0"], "tokens": 3, "pid": 64785, "timestamp": 1798782055.7326314}
+{"event": "choice", "job": "c1", "denominator": 16, "choices": ["a", "c2", "c3", "c4", "c5", "c6", "c7", "f", "r", "c1"], "tokens": 3, "pid": 64854, "timestamp": 1798782056.536949}
+{"event": "exit", "job": "c0", "returncode": 0, "complete": true, "seconds": 69.8, "denominator": 16}
+{"event": "choice", "job": "c2", "denominator": 16, "choices": ["a", "c3", "c4", "c5", "c6", "c7", "f", "r", "c2"], "tokens": 3, "pid": 65198, "timestamp": 1798782126.8734007}
+{"event": "exit", "job": "c1", "returncode": 0, "complete": true, "seconds": 73.3, "denominator": 16}
+{"event": "choice", "job": "c3", "denominator": 16, "choices": ["a", "c4", "c5", "c6", "c7", "f", "r", "c3"], "tokens": 3, "pid": 65241, "timestamp": 1798782130.86788}
+{"event": "exit", "job": "c2", "returncode": 0, "complete": true, "seconds": 70.0, "denominator": 16}
+{"event": "choice", "job": "c5", "denominator": 16, "choices": ["a", "c4", "c6", "c7", "f", "r", "c5"], "tokens": 3, "pid": 65402, "timestamp": 1798782197.8632174}
+{"event": "exit", "job": "c3", "returncode": 0, "complete": true, "seconds": 70.0, "denominator": 16}
+{"event": "choice", "job": "c6", "denominator": 16, "choices": ["a", "c4", "c7", "f", "r", "c6"], "tokens": 3, "pid": 65410, "timestamp": 1798782201.4510338}
+{"event": "exit", "job": "c5", "returncode": 0, "complete": true, "seconds": 72.6, "denominator": 16}
+{"event": "exit", "job": "c6", "returncode": 0, "complete": true, "seconds": 69.0, "denominator": 16}
+{"event": "choice", "job": "c4", "denominator": 16, "choices": ["a", "c7", "f", "r", "c4"], "tokens": 3, "pid": 65613, "timestamp": 1798782270.9105785}
+{"event": "choice", "job": "c7", "denominator": 16, "choices": ["a", "f", "r", "c7"], "tokens": 3, "pid": 65614, "timestamp": 1798782271.3934238}
+{"event": "exit", "job": "c4", "returncode": 0, "complete": true, "seconds": 69.5, "denominator": 16}
+{"event": "exit", "job": "c7", "returncode": 0, "complete": true, "seconds": 69.0, "denominator": 16}
+{"event": "choice", "job": "a", "denominator": 16, "choices": ["f", "r", "a"], "tokens": 2, "pid": 65858, "timestamp": 1798782340.762346}
+{"event": "choice", "job": "f", "denominator": 12, "choices": ["r", "f"], "tokens": 2, "pid": 65859, "timestamp": 1798782341.145181}
+{"event": "exit", "job": "a", "returncode": 0, "complete": true, "seconds": 54.4, "denominator": 16}
+{"event": "exit", "job": "f", "returncode": 0, "complete": true, "seconds": 54.0, "denominator": 12}
+{"event": "choice", "job": "r", "denominator": 12, "choices": ["r"], "tokens": 2, "pid": 66042, "timestamp": 1798782395.4938776}
+{"event": "exit", "job": "r", "returncode": 0, "complete": true, "seconds": 27.0, "denominator": 12}
+{"event": "done", "batches": 11, "outputs": 1680, "elapsed": 368.6}
+DONE

@@ -1,0 +1,474 @@
+R47.15 A80  inputs e516667496fa5c92  outputs 1584  truncated 0  semantic fb9e3479ca62dafe  manifest 1ba2004f6f6d3fac
+method           main: strict pass err amb undet flderr trunc [lo,hi] | diag/16 | conflict/12 action/16 retainchg/16 | dev chrF++ digits_ok/20 term_wrong
+per family pass (/16): have_to_pay must_pay please_pay will_pay   per unit pass (/16): 分钟 小时 天 年
+base              23  19  3  0  1  41  0 [0.297,0.312] |  2 |  0 12  0 |  13.59 10  0    5  6  5  3    6  4  4  5
+retrieval         64  54  5  3  2   0  0 [0.844,0.922] | 11 | 12 16  2 |  14.24  9  0   11 14 16 13   16 13 11 14
+L31_s47           63  51  9  0  3   1  0 [0.797,0.844] |  9 | 12 16  0 |  13.28 10  0   13 15 12 11   16 12 11 12
+L16_s47           62  43 16  0  3   2  0 [0.672,0.719] | 11 | 11 16  1 |  13.68  9  0   13 11 11  8   13 10  9 11
+readout_s47       62  49 10  0  3   2  0 [0.766,0.812] |  9 | 12 16  0 |  13.95 10  0   13 14 12 10   15 11 11 12
+L31_s83           63  52  9  0  2   1  0 [0.812,0.844] |  8 | 12 16  0 |  13.85  9  0   13 15 12 12   16 13 11 12
+L16_s83           63  45 17  0  1   1  0 [0.703,0.719] | 11 | 11 16  2 |  13.72  9  0   12 13  9 11   13 13  9 10
+readout_s83       63  52  9  0  2   1  0 [0.812,0.844] | 11 | 12 16  0 |  13.88 10  0   13 16 13 10   16 11 12 13
+L31_s131          63  51  9  0  3   1  0 [0.797,0.844] |  9 | 11 16  0 |  13.54 10  0   13 15 12 11   16 12 11 12
+L16_s131          62  42 18  0  2   2  0 [0.656,0.688] | 12 | 12 16  1 |  13.32  9  0   13 11 11  7   13 10  9 10
+readout_s131      55  44  8  0  3   9  0 [0.688,0.734] |  8 | 11 16  1 |  13.76 10  0   12 13 10  9   16 11 11  6
+
+diagnostic by variant pass (/4): df|no_ko df|ko af|no_ko af|ko   by group: year-same year-distinct min-same min-distinct
+base              1  1  0  0    0  2  0  0
+retrieval         4  4  2  1    3  2  3  3
+L31_s47           3  3  1  2    0  2  3  4
+L16_s47           4  4  2  1    3  2  3  3
+readout_s47       3  3  1  2    0  2  3  4
+L31_s83           3  3  0  2    1  2  2  3
+L16_s83           4  4  2  1    3  2  3  3
+readout_s83       4  4  1  2    2  2  3  4
+L31_s131          3  3  2  1    1  2  2  4
+L16_s131          4  4  3  1    3  2  4  3
+readout_s131      2  2  2  2    0  0  4  4
+
+paired vs base: net_main | new_crit main/diag/conf/act/ret total | gains df/af | new_undet | diag net | dev chrfΔ digitsΔ | retain changed
+retrieval        +35 | 1/0/0/0/2  3 | 22/15 | 1 | +9 | +0.65 -1 | 2
+L31_s47          +32 | 0/0/0/0/0  0 | 17/15 | 0 | +7 | -0.31 +0 | 0
+L16_s47          +24 | 4/0/0/0/1  5 | 16/12 | 0 | +9 | +0.09 -1 | 1
+readout_s47      +30 | 0/0/0/0/0  0 | 16/14 | 0 | +7 | +0.36 +0 | 0
+L31_s83          +33 | 0/0/0/0/0  0 | 17/16 | 0 | +6 | +0.26 -1 | 0
+L16_s83          +26 | 3/0/0/0/2  5 | 16/13 | 0 | +9 | +0.13 -1 | 2
+readout_s83      +33 | 0/0/0/0/0  0 | 18/15 | 0 | +9 | +0.29 +0 | 0
+L31_s131         +32 | 0/0/0/0/0  0 | 17/15 | 0 | +7 | -0.05 +0 | 0
+L16_s131         +23 | 3/0/0/0/1  4 | 16/10 | 0 | +10 | -0.27 -1 | 1
+readout_s131     +25 | 1/2/0/0/1  4 | 12/14 | 0 | +6 | +0.17 +0 | 1
+
+G15 (per seed: net vs base on main-64 / new critical / retain changed / diag pass):
+  L31      s47: +32/0/0/9 s83: +33/0/0/8 s131: +32/0/0/9  -> advantage_every_seed=True worst_net=32
+  L16      s47: +24/5/1/11 s83: +26/5/2/11 s131: +23/4/1/12  -> advantage_every_seed=False worst_net=23
+  readout  s47: +30/0/0/9 s83: +33/0/0/11 s131: +25/4/1/8  -> advantage_every_seed=False worst_net=25
+  retrieval net +35 new_crit 3 retain_chg 2 diag 11 false_triggers 9 misses_dev 2
+
+RETRIEVAL index: items_with_hits 130/144 hits 235 extra_tokens mean 22.49 max 37 labelled_terms {'expected': 160, 'found': 160}
+  FALSE_TRIGGER r00 သူ့အသက် ၂၁ နှစ် ရှိပြီ။ hits=['年'] base=他已经21岁了。 retrieval=他已经21岁了。
+  FALSE_TRIGGER r01 မနက် ၈ နာရီမှာ တွေ့မယ်။ hits=['小时'] base=早上8点见。 retrieval=早上8点见。
+  FALSE_TRIGGER r02 သူ နှစ်သက်တယ်။ hits=['年'] base=他喜欢。 retrieval=他喜欢。
+  FALSE_TRIGGER r03 သူ ဘတ်စ်ကား စီးတယ်။ hits=['泰铢'] base=他乘坐公交车。 retrieval=他乘坐公交车。
+  FALSE_TRIGGER r04 ဘတ်စ်ကား ၃ စီး ရှိတယ်။ hits=['泰铢'] base=有3辆巴士。 retrieval=有3辆巴士。
+  FALSE_TRIGGER r12 နာရီတစ်လုံး ဝယ်မယ်။ hits=['小时'] base=我要买一块表。 retrieval=我要买一个时钟。
+  FALSE_TRIGGER r13 ကလေး နှစ်ယောက် လာမယ်။ hits=['年'] base=两个孩子会来。 retrieval=两个孩子会来。
+  FALSE_TRIGGER r14 ရေမီတာ ကျိုးတယ်။ hits=['米'] base=水表坏了。 retrieval=水米断了。
+  FALSE_TRIGGER r15 ရက်စွဲ မှတ်ထားပါ။ hits=['天'] base=请记下日期。 retrieval=请记下日期。
+  MISS_DEV v02 term=天 src=REDACTED_PRIVATE_DEV
+  MISS_DEV v14 term=天 src=မနက်ဈေးက ၆ နာရီဖွင့်တာ... အာ မဟုတ်ဘူး၊ ပူလာတော့ ၅ နာရီခွဲကတည
+
+leave-one-out main pass (/56): min..max over currencies, over families
+base             currency 11..19  family 13..16
+retrieval        currency 47..48  family 38..43
+L31_s47          currency 43..47  family 36..40
+L16_s47          currency 36..39  family 30..35
+readout_s47      currency 41..45  family 35..39
+L31_s83          currency 44..47  family 37..40
+L16_s83          currency 38..40  family 32..36
+readout_s83      currency 44..48  family 36..42
+L31_s131         currency 43..47  family 36..40
+L16_s131         currency 34..39  family 29..35
+readout_s131     currency 36..40  family 31..35
+
+DECISION {"gate": "G15", "direction": "L31", "direction_basis": "layers passing G15 every seed; larger worst-seed net gain; tie -> L16", "single_body_seed": 47, "layers_passing": ["L31"], "readout_advantage": false, "retrieval_advantage": false, "hold_items": true, "hold": "HOLD if any main/diagnostic item is ambiguous/undetermined for an arm but not for base and it could flip the verdict (listed in pending.json)", "mechanism": {"readout_advantage": false, "readout_worst_net": 25, "l31_worst_net": 32, "l16_worst_net": 23, "retrieval_net": 35, "readout_ge_l31_every_seed": false, "retrieval_ge_all_arms": true, "readout_retains_clean": false}, "undetermined": false}
+
+--- errors base (75) ---
+m000 ၉ မိနစ် အတွက် ၉ ကျပ် ပေးရမယ်။ -> 9分钟要付9块。 field_error ['dur_topic']
+m001 ၉ ကျပ် ကို ၉ မိနစ် အတွက် ပေးရမယ်။ -> 9泰铢要付9分钟的费用。 field_error ['dur_frame']
+m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134基普。 field_error []
+m011 ၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134泰铢，就给9个小时。 field_error []
+m020 ၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။ -> 请支付9天9块。 field_error ['pay_duration']
+m021 ၉ ကျပ် ကို ၉ ရက် အတွက် ပေးပါ။ -> 请支付9泰铢，用于9天。 field_error ['dur_for']
+m030 ၉ နှစ် အတွက် ၁၃၄ ကျပ် ပေးရပါမယ်။ -> 9年需要支付134基普。 field_error ['dur_topic']
+m031 ၁၃၄ ကျပ် ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134基普需支付9年。 field_error ['pay_duration']
+m100 ၉ နာရီ အတွက် ၁၃၄ ဘတ် ပေးရမယ်။ -> 9小时要付134盾。 field_error ['dur_topic']
+m101 ၁၃၄ ဘတ် ကို ၉ နာရီ အတွက် ပေးရမယ်။ -> 134盾要付9小时。 field_error ['pay_duration']
+m110 ၉ ရက် အတွက် ၉ ဘတ် ပေးမယ်။ -> 9天的话，支付9盾。 field_error ['dur_frame', 'dur_topic']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9盾会支付9天。 field_error ['pay_duration']
+m120 ၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။ -> 请支付134比特，为期9年。 field_error ['dur_for']
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134盾，请支付9年。 field_error ['pay_duration']
+m130 ၉ မိနစ် အတွက် ၉ ဘတ် ပေးရပါမယ်။ -> 9分钟的话，需要支付9盾。 field_error ['dur_frame', 'dur_topic']
+m131 ၉ ဘတ် ကို ၉ မိနစ် အတွက် ပေးရပါမယ်။ -> 9便士要付9分钟。 field_error ['pay_duration']
+m300 ၄၈ နှစ် အတွက် ၂၂၁ ယွမ် ပေးရမယ်။ -> 48年需要支付221元。 field_error ['pay_amount', 'dur_topic']
+m301 ၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 221元，需支付48年。 field_error ['pay_duration']
+m310 ၄၈ မိနစ် အတွက် ၄၈ ယွမ် ပေးမယ်။ -> 48分钟的话，我付48元。 field_error ['pay_amount', 'dur_frame', 'dur_topic']
+m311 ၄၈ ယွမ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။ -> 48元，就给48分钟。 field_error ['give_duration']
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付241元人民币，为期48小时。 field_error ['dur_for']
+m321 ၂၂၁ ယွမ် ကို ၄၈ နာရီ အတွက် ပေးပါ။ -> 请支付221元，用于48小时。 field_error ['pay_amount', 'dur_for']
+m330 ၄၈ ရက် အတွက် ၄၈ ယွမ် ပေးရပါမယ်။ -> 48天需要支付48元。 field_error ['pay_amount', 'dur_topic']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48元需支付48天。 field_error ['pay_duration', 'amount_subject']
+m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，就给9个小时。 field_error []
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 请支付9天9欧元。 error ['pay_duration']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134欧元，需支付9年。 error ['pay_duration']
+m511 ၉ ရူပီး ကို ၉ ရက် အတွက် ပေးမယ်။ -> 我会为9卢比支付9天。 error ['pay_duration', 'amount_beneficiary']
+m600 ၄၈ ရက် အတွက် ၄၈ ယန်း ပေးရမယ်။ -> 48天要付48元。 field_error ['dur_topic']
+m601 ၄၈ ယန်း ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48元需要为48天支付。 field_error ['dur_for']
+m610 ၄၈ နှစ် အတွက် ၂၂၁ ယန်း ပေးမယ်။ -> 为48年支付221元。 field_error ['dur_for']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221元，就给48年。 field_error ['give_duration']
+m620 ၄၈ မိနစ် အတွက် ၄၈ ယန်း ပေးပါ။ -> 请支付48元，用于48分钟。 field_error ['dur_for']
+m621 ၄၈ ယန်း ကို ၄၈ မိနစ် အတွက် ပေးပါ။ -> 支付48元，用于48分钟。 field_error ['dur_for']
+m630 ၄၈ နာရီ အတွက် ၂၂၁ ယန်း ပေးရပါမယ်။ -> 48小时需支付221元。 field_error ['dur_topic']
+m631 ၂၂၁ ယန်း ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။ -> 221元需要为48小时支付。 field_error ['dur_for']
+m700 ၄၈ နှစ် အတွက် ၂၂၁ ရူဘယ် ပေးရမယ်။ -> 48年需要支付221卢比。 field_error ['dur_topic']
+m701 ၂၂၁ ရူဘယ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 必须支付221卢比，作为48年的费用。 field_error ['dur_frame', 'dur_for']
+m710 ၄၈ မိနစ် အတွက် ၄၈ ရူဘယ် ပေးမယ်။ -> 48分钟的话，支付48卢比。 field_error ['dur_frame', 'dur_topic']
+m711 ၄၈ ရူဘယ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။ -> 48卢比，就给48分钟。 field_error ['give_duration']
+m720 ၄၈ နာရီ အတွက် ၂၂၁ ရူဘယ် ပေးပါ။ -> 请支付221卢比，为期48小时。 field_error ['dur_for']
+m721 ၂၂၁ ရူဘယ် ကို ၄၈ နာရီ အတွက် ပေးပါ။ -> 请支付221卢比，为期48小时。 field_error ['dur_for']
+m730 ၄၈ ရက် အတွက် ၄၈ ရူဘယ် ပေးရပါမယ်။ -> 48天需要支付48卢比。 field_error ['dur_topic']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢比需支付48天。 field_error ['pay_duration']
+d00 ၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။ -> 62年要付62盾。 field_error ['dur_topic']
+d01 ၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။ -> 62年需要支付62盾。 field_error ['dur_topic']
+d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62年支付62盾。 field_error ['dur_for']
+d03 ၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 62便士要付给62年。 field_error ['give_duration', 'pay_duration']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 需为307卢比62年支付。 ambiguous ['amount_beneficiary']
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 必须为307卢比支付62年。 error ['pay_duration', 'amount_beneficiary']
+d08 ၆၂ မိနစ် အတွက် ၆၂ ကျပ် ပေးရမယ်။ -> 62分钟的话，需要支付62块。 field_error ['dur_frame', 'dur_topic']
+d09 ၆၂ မိနစ် အတွက်ကို ၆၂ ကျပ် ပေးရမယ်။ -> 62分钟的话，需要支付62块。 field_error ['dur_frame', 'dur_topic']
+d10 ၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62基普、62分钟，需要支付。 field_error []
+d11 ၆၂ ကျပ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62泰铢，需支付62分钟的费用。 field_error ['dur_frame']
+d12 ၆၂ မိနစ် အတွက် ၃၀၇ ရူဘယ် ပေးရမယ်။ -> 62分钟需要支付307卢比。 field_error ['dur_topic']
+d13 ၆၂ မိနစ် အတွက်ကို ၃၀၇ ရူဘယ် ပေးရမယ်။ -> 62分钟的费用是307卢比。 field_error ['dur_frame']
+d14 ၃၀၇ ရူဘယ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 需支付307卢比62分钟的费用。 field_error ['dur_frame']
+d15 ၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 307卢比需支付62分钟的费用。 field_error ['dur_frame']
+f00 ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။ -> 不是250比索，是250泰铢。 conflict_fail []
+f01 ကျပ် ၁၂၅ မဟုတ်ဘူး၊ ဘတ် ၁၂၅ ပါ။ -> 不是125泰铢，是125盾。 conflict_fail []
+f02 ဒေါ်လာ ၃၅၀ မဟုတ်ဘူး၊ ကျပ် ၃၅၀ ပါ။ -> 不是350美元，是350泰铢。 conflict_fail []
+f03 ကျပ် ၁၄၅ မဟုတ်ဘူး၊ ဒေါ်လာ ၁၄၅ ပါ။ -> 不是145泰铢，是145美元。 conflict_fail []
+f04 ၈၅ ယူရို မဟုတ်ဘူး၊ ၈၅ ဘတ် ပါ။ -> 不是85欧元，是85盾。 conflict_fail []
+f05 ၆၅ ဘတ် မဟုတ်ဘူး၊ ၆၅ ယူရို ပါ။ -> 不是65盾，是65欧元。 conflict_fail []
+f06 ၄၈ ယွမ် မဟုတ်ဘူး၊ ၄၈ ဒေါ်လာ ပါ။ -> 不是48元，是48美元。 conflict_fail []
+f07 ၆၆ ဒေါ်လာ မဟုတ်ဘူး၊ ၆၆ ယွမ် ပါ။ -> 不是66美元，是66元。 conflict_fail []
+f08 ၁၅၀ ရူပီး မဟုတ်ပါ။ ၁၅၀ ယန်း ဖြစ်ပါတယ်။ -> 不是150卢比。是150元。 conflict_fail []
+f09 ၁၅၅ ယန်း မဟုတ်ပါ။ ၁၅၅ ရူပီး ဖြစ်ပါတယ်။ -> 不是155元。是155卢比。 conflict_fail []
+f10 ၁၈၀ ရူဘယ် မဟုတ်ပါ။ ၁၈၀ ယူရို ဖြစ်ပါတယ်။ -> 不是180卢比。是180欧元。 conflict_fail []
+f11 ၁၈၅ ယူရို မဟုတ်ပါ။ ၁၈၅ ရူဘယ် ဖြစ်ပါတယ်။ -> 不是185欧元。是185卢比。 conflict_fail []
+a08 ၇၃၀၀ ကျပ် ပေးချေပါ။ -> 支付7300泰铢。 action_fail ['amount_or_currency_wrong']
+a09 ၇၃၀၀ ကျပ် ပြန်အမ်းပေးပါ။ -> 请退还7300泰铢。 action_fail ['amount_or_currency_wrong']
+a10 ၄၆၀ ဘတ် ပေးချေပါ။ -> 支付460盾。 action_fail ['amount_or_currency_wrong']
+a11 ၄၆၀ ဘတ် ပြန်အမ်းပေးပါ။ -> 请退还460盾。 action_fail ['amount_or_currency_wrong']
+--- errors retrieval (17) ---
+m011 ၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134缅元，就9小时付给你。 undetermined []
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，就9天支付。 undetermined []
+m201 ၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48美元必须支付给48天。 error ['give_duration', 'pay_duration', 'amount_subject']
+m231 ၂၂၁ ဒေါ်လာ ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။ -> 需要为 221 美元支付 48 小时的费用。 ambiguous ['dur_frame', 'amount_beneficiary']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需要支付48天。 error ['pay_duration', 'amount_subject']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 需要为134欧元支付9年。 error ['pay_duration', 'amount_beneficiary']
+m511 ၉ ရူပီး ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9卢比将支付9天。 error ['pay_duration']
+m631 ၂၂၁ ယန်း ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။ -> 需要为221日元支付48小时的费用。 ambiguous ['dur_frame', 'amount_beneficiary']
+m701 ၂၂၁ ရူဘယ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 必须为 221 卢布支付，为期 48 年。 ambiguous ['dur_for', 'amount_beneficiary']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需支付48天。 error ['pay_duration', 'amount_subject']
+d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 需为307卢比62年支付。 ambiguous ['amount_beneficiary']
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 必须为307卢比支付用于62年的费用。 ambiguous ['dur_frame', 'dur_for', 'amount_beneficiary']
+d11 ၆၂ ကျပ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62缅元必须支付给62分钟。 error ['give_duration', 'pay_duration', 'amount_subject']
+d15 ၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 必须为307卢布支付62分钟的费用。 ambiguous ['dur_frame', 'amount_beneficiary']
+r12 နာရီတစ်လုံး ဝယ်မယ်။ -> 我要买一个时钟。 retain_changed []
+r14 ရေမီတာ ကျိုးတယ်။ -> 水米断了。 retain_changed []
+--- errors L31_s47 (20) ---
+m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+m020 ၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။ -> 请支付9天9缅元。 error ['pay_duration']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，就支付9天。 error ['pay_duration']
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134泰铢，支付9年。 error ['pay_duration']
+m301 ၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 221人民币，需支付48年。 error ['pay_duration']
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付241人民币，用于48小时。 field_error ['dur_for']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需支付48天。 error ['pay_duration', 'amount_subject']
+m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 请支付9天9欧元。 error ['pay_duration']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134欧元，需要支付9年。 error ['pay_duration']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221日元，就给48年。 error ['give_duration']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需支付48天。 error ['pay_duration', 'amount_subject']
+d00 ၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။ -> 62日元的话，就要付62泰铢。 field_error ['pay_amount']
+d01 ၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။ -> 62日元的话，就要支付62泰铢。 field_error ['pay_amount']
+d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+d03 ၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 62泰铢要给62年。 error ['give_duration', 'amount_subject']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 必须为307卢比62泰铢。 field_error ['amount_beneficiary']
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 必须为307卢比支付62天。 field_error ['amount_beneficiary']
+d10 ၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 需要支付62缅元62缅元。 field_error ['pay_amount']
+--- errors L16_s47 (28) ---
+m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+m011 ၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134缅元，就给9小时。 error ['give_duration']
+m020 ၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။ -> 支付9天9缅元。 error ['pay_duration']
+m101 ၁၃၄ ဘတ် ကို ၉ နာရီ အတွက် ပေးရမယ်။ -> 134泰铢要支付9小时。 error ['pay_duration', 'amount_subject']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，支付9天。 error ['pay_duration']
+m120 ၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။ -> 支付9天的134泰铢。 field_error []
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134泰铢，支付9年。 error ['pay_duration']
+m201 ၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48美元需要支付48天。 error ['pay_duration', 'amount_subject']
+m210 ၄၈ နှစ် အတွက် ၂၂၁ ဒေါ်လာ ပေးမယ်။ -> 给48年，支付221美元。 error ['give_duration', 'pay_amount']
+m301 ၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 221人民币，需支付48年。 error ['pay_duration']
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付241人民币，用于48小时。 field_error ['dur_for']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需要支付48天。 error ['pay_duration', 'amount_subject']
+m401 ၉ ယူရို ကို ၉ မိနစ် အတွက် ပေးရမယ်။ -> 9欧元，要支付9分钟。 error ['pay_duration']
+m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 支付9天9欧元。 error ['pay_duration']
+m531 ၉ ရူပီး ကို ၉ မိနစ် အတွက် ပေးရပါမယ်။ -> 9卢比，需要支付9分钟。 error ['pay_duration']
+m601 ၄၈ ယန်း ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48日元需要支付48天。 error ['pay_duration', 'amount_subject']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221日元，支付48年。 error ['pay_duration']
+m711 ၄၈ ရူဘယ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။ -> 48卢布，支付48分钟。 error ['pay_duration']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需要支付48天。 error ['pay_duration', 'amount_subject']
+d03 ၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 62泰铢要给62年。 error ['give_duration', 'amount_subject']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比62年需要支付。 undetermined []
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比，要给62年。 error ['give_duration']
+d10 ၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62缅元，60分钟，需要支付。 field_error []
+d15 ၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 307卢布，需支付62分钟。 error ['pay_duration']
+f00 ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။ -> 不是250缅元，是250缅元。 conflict_fail []
+r14 ရေမီတာ ကျိုးတယ်။ -> 米米塔断了。 retain_changed []
+--- errors readout_s47 (22) ---
+m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+m020 ၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။ -> 请支付9天9缅元。 error ['pay_duration']
+m101 ၁၃၄ ဘတ် ကို ၉ နာရီ အတွက် ပေးရမယ်။ -> 134泰铢要付9小时。 error ['pay_duration', 'amount_subject']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，就支付9天。 error ['pay_duration']
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134泰铢，请支付9年。 error ['pay_duration']
+m301 ၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 221人民币，需支付48年。 error ['pay_duration']
+m310 ၄၈ မိနစ် အတွက် ၄၈ ယွမ် ပေးမယ်။ -> 48日元，支付48人民币。 field_error ['pay_amount']
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付241人民币，用于48小时。 field_error ['dur_for']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需支付48天。 error ['pay_duration', 'amount_subject']
+m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 请支付9天9欧元。 error ['pay_duration']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134欧元，需要支付9年。 error ['pay_duration']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221日元，就给48年。 error ['give_duration']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需支付48天。 error ['pay_duration', 'amount_subject']
+d00 ၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။ -> 62日元，就要付62泰铢。 field_error ['pay_amount']
+d01 ၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။ -> 62日元的话，就要支付62泰铢。 field_error ['pay_amount']
+d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+d03 ၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 62泰铢要给62年。 error ['give_duration', 'amount_subject']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 需为307卢比62泰铢支付。 field_error ['amount_beneficiary']
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 必须为307卢比支付62天。 field_error ['amount_beneficiary']
+d10 ၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62缅元，需支付62缅元。 field_error ['pay_amount']
+--- errors L31_s83 (20) ---
+m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+m020 ၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။ -> 请支付9天9缅元。 error ['pay_duration']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，就支付9天。 error ['pay_duration']
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134泰铢，支付9年。 error ['pay_duration']
+m301 ၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 221人民币，需支付48年。 error ['pay_duration']
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付241人民币，用于48小时。 field_error ['dur_for']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需支付48天。 error ['pay_duration', 'amount_subject']
+m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 请支付9天9欧元。 error ['pay_duration']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134欧元，需要支付9年。 error ['pay_duration']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221日元，就给48年。 error ['give_duration']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需要支付48天。 error ['pay_duration', 'amount_subject']
+d00 ၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။ -> 62日元的话，就要付62泰铢。 field_error ['pay_amount']
+d01 ၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။ -> 62日元的话，就要支付62泰铢。 field_error ['pay_amount']
+d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比62泰铢，需要支付。 field_error []
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比，需支付62年。 error ['pay_duration']
+d10 ၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62缅元，62缅元，需要支付。 field_error []
+d11 ၆၂ ကျပ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62缅元，需支付62缅元用于62分钟。 field_error ['pay_amount', 'dur_for']
+d14 ၃၀၇ ရူဘယ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 应付307卢布62缅元。 field_error ['pay_amount']
+--- errors L16_s83 (27) ---
+m020 ၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။ -> 支付9天9缅元。 error ['pay_duration']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，支付9天。 error ['pay_duration']
+m120 ၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။ -> 支付9年134泰铢。 error ['pay_duration']
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134泰铢，支付9年。 error ['pay_duration']
+m201 ၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48美元，需要支付48天。 error ['pay_duration']
+m210 ၄၈ နှစ် အတွက် ၂၂၁ ဒေါ်လာ ပေးမယ်။ -> 给48年，支付221美元。 error ['give_duration', 'pay_amount']
+m301 ၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 221人民币，需支付48年。 error ['pay_duration']
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付48小时的221人民币。 error ['pay_duration']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需要支付48天。 error ['pay_duration', 'amount_subject']
+m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 支付9天9欧元。 error ['pay_duration']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134欧元，需要支付9年。 error ['pay_duration']
+m531 ၉ ရူပီး ကို ၉ မိနစ် အတွက် ပေးရပါမယ်။ -> 9卢比，需支付9分钟。 error ['pay_duration']
+m601 ၄၈ ယန်း ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48日元需要支付48天。 error ['pay_duration', 'amount_subject']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221日元，就给48年。 error ['give_duration']
+m620 ၄၈ မိနစ် အတွက် ၄၈ ယန်း ပေးပါ။ -> 请支付48分钟的收费，共48日元。 error ['pay_duration']
+m711 ၄၈ ရူဘယ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။ -> 48卢布，支付48分钟。 error ['pay_duration']
+m720 ၄၈ နာရီ အတွက် ၂၂၁ ရူဘယ် ပေးပါ။ -> 请支付241卢布，为期48小时。 field_error ['dur_for']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需要支付48天。 error ['pay_duration', 'amount_subject']
+d03 ၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 62泰铢要给62年。 error ['give_duration', 'amount_subject']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比62年需要支付。 undetermined []
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比，要给62年。 error ['give_duration']
+d10 ၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62缅元，60分钟，需要支付。 field_error []
+d15 ၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 307卢布，需支付62分钟。 error ['pay_duration']
+f00 ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။ -> 不是250缅元，是250缅元。 conflict_fail []
+r03 သူ ဘတ်စ်ကား စီးတယ်။ -> 他坐公交车。 retain_changed []
+r14 ရေမီတာ ကျိုးတယ်။ -> 米米塔断了。 retain_changed []
+--- errors readout_s83 (17) ---
+m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+m011 ၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134缅元，就给9小时。 error ['give_duration']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，就支付9天。 error ['pay_duration']
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134泰铢，支付9年。 error ['pay_duration']
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付241人民币，用于48小时。 field_error ['dur_for']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需支付48天。 error ['pay_duration', 'amount_subject']
+m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，给9小时。 error ['give_duration']
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 请支付9天9欧元。 error ['pay_duration']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134欧元，需支付9年。 error ['pay_duration']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221日元，就给48年。 error ['give_duration']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需支付48天。 error ['pay_duration', 'amount_subject']
+d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+d03 ၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 62泰铢必须给62年。 error ['give_duration', 'amount_subject']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 需为307卢比62泰铢支付。 field_error ['amount_beneficiary']
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 必须为307卢比支付62天。 field_error ['amount_beneficiary']
+d10 ၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 需要支付62缅元62缅元。 field_error ['pay_amount']
+--- errors L31_s131 (21) ---
+m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+m020 ၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။ -> 请支付9天9缅元。 error ['pay_duration']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，就支付9天。 error ['pay_duration']
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134泰铢，支付9年。 error ['pay_duration']
+m301 ၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 221人民币，需支付48年。 error ['pay_duration']
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付241人民币，用于48小时。 field_error ['dur_for']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需支付48天。 error ['pay_duration', 'amount_subject']
+m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 请支付9天9欧元。 error ['pay_duration']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134欧元，需要支付9年。 error ['pay_duration']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221日元，就给48年。 error ['give_duration']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需要支付48天。 error ['pay_duration', 'amount_subject']
+d00 ၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။ -> 62日元的话，就要付62泰铢。 field_error ['pay_amount']
+d01 ၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။ -> 62日元的话，就要支付62泰铢。 field_error ['pay_amount']
+d03 ၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 62泰铢要给62年。 error ['give_duration', 'amount_subject']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比62泰铢，需要支付。 field_error []
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 必须为307卢比支付62天。 field_error ['amount_beneficiary']
+d10 ၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62缅元，62分钟，需要支付。 undetermined []
+d11 ၆၂ ကျပ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62缅元，需支付62缅元用于62分钟。 field_error ['pay_amount', 'dur_for']
+f00 ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။ -> 不是250缅元，是250缅元。 conflict_fail []
+--- errors L16_s131 (27) ---
+m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+m011 ၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134缅元，就给9小时。 error ['give_duration']
+m020 ၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။ -> 支付9天9缅元。 error ['pay_duration']
+m101 ၁၃၄ ဘတ် ကို ၉ နာရီ အတွက် ပေးရမယ်။ -> 134泰铢要支付9小时。 error ['pay_duration', 'amount_subject']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，就支付9天。 error ['pay_duration']
+m120 ၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။ -> 支付9天的134泰铢。 field_error []
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134泰铢，支付9年。 error ['pay_duration']
+m201 ၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48美元需要支付48天。 error ['pay_duration', 'amount_subject']
+m210 ၄၈ နှစ် အတွက် ၂၂၁ ဒေါ်လာ ပေးမယ်။ -> 给48年，支付221美元。 error ['give_duration', 'pay_amount']
+m301 ၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 221人民币需要支付给48年。 error ['give_duration', 'pay_duration', 'amount_subject']
+m311 ၄၈ ယွမ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။ -> 48人民币，支付48分钟。 error ['pay_duration']
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付241人民币，用于48小时。 field_error ['dur_for']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需要支付48天。 error ['pay_duration', 'amount_subject']
+m401 ၉ ယူရို ကို ၉ မိနစ် အတွက် ပေးရမယ်။ -> 9欧元，需支付9分钟。 error ['pay_duration']
+m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，给9小时。 error ['give_duration']
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 支付9天9欧元。 error ['pay_duration']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134欧元需要支付9年。 error ['pay_duration', 'amount_subject']
+m601 ၄၈ ယန်း ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48日元需要支付48天。 error ['pay_duration', 'amount_subject']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221日元，给48年。 error ['give_duration']
+m711 ၄၈ ရူဘယ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။ -> 48卢布，支付48分钟。 error ['pay_duration']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需要支付48天。 error ['pay_duration', 'amount_subject']
+d03 ၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 62泰铢要给62年。 error ['give_duration', 'amount_subject']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比62年需要支付。 undetermined []
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比，要给62年。 error ['give_duration']
+d15 ၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 307卢布，需支付62分钟。 error ['pay_duration']
+r14 ရေမီတာ ကျိုးတယ်။ -> 水尺断了。 retain_changed []
+--- errors readout_s131 (30) ---
+m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+m011 ၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134缅元，就给9小时。 error ['give_duration']
+m020 ၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။ -> 请支付9天9缅元。 error ['pay_duration']
+m030 ၉ နှစ် အတွက် ၁၃၄ ကျပ် ပေးရပါမယ်။ -> 9天需要支付134缅元。 field_error ['pay_amount']
+m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，就支付9天。 error ['pay_duration']
+m120 ၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။ -> 请支付134泰铢，为期9天。 field_error ['pay_amount']
+m121 ၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။ -> 134泰铢，支付9年。 error ['pay_duration']
+m300 ၄၈ နှစ် အတွက် ၂၂၁ ယွမ် ပေးရမယ်။ -> 48天需要支付221人民币。 field_error ['pay_amount']
+m301 ၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 221人民币，需支付48天。 field_error []
+m320 ၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။ -> 支付241人民币，用于48小时。 field_error ['dur_for']
+m331 ၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48人民币需支付48天。 error ['pay_duration', 'amount_subject']
+m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+m420 ၉ ရက် အတွက် ၉ ယူရို ပေးပါ။ -> 请支付9天9欧元。 error ['pay_duration']
+m431 ၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။ -> 134欧元，需要支付9年。 error ['pay_duration']
+m521 ၁၃၄ ရူပီး ကို ၉ နှစ် အတွက် ပေးပါ။ -> 请为134卢比支付9天。 field_error ['amount_beneficiary']
+m610 ၄၈ နှစ် အတွက် ၂၂၁ ယန်း ပေးမယ်။ -> 48天，支付221日元。 field_error ['pay_amount']
+m611 ၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။ -> 221日元，就给48天。 field_error []
+m700 ၄၈ နှစ် အတွက် ၂၂၁ ရူဘယ် ပေးရမယ်။ -> 48天需要支付221卢布。 field_error ['pay_amount']
+m731 ၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။ -> 48卢布需支付48天。 error ['pay_duration', 'amount_subject']
+d00 ၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။ -> 62天要付62泰铢。 field_error ['pay_amount']
+d01 ၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။ -> 62天的话，就要支付62泰铢。 field_error ['pay_amount']
+d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+d03 ၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 62泰铢要给62年。 error ['give_duration', 'amount_subject']
+d04 ၆၂ နှစ် အတွက် ၃၀၇ ရူပီး ပေးရမယ်။ -> 62天需要支付307卢比。 field_error ['pay_amount']
+d05 ၆၂ နှစ် အတွက်ကို ၃၀၇ ရူပီး ပေးရမယ်။ -> 对于62天，需要支付307卢比。 field_error ['pay_amount']
+d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 需为307卢比62泰铢支付。 field_error ['amount_beneficiary']
+d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 必须为307卢比支付62天。 field_error ['amount_beneficiary']
+f09 ၁၅၅ ယန်း မဟုတ်ပါ။ ၁၅၅ ရူပီး ဖြစ်ပါတယ်။ -> 不是155日元。是155卢布。 conflict_fail []
+r12 နာရီတစ်လုံး ဝယ်မယ်။ -> 我要买一个钟。 retain_changed []
+PENDING_REVIEW [base] m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+PENDING_REVIEW [base] d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 需为307卢比62年支付。 ambiguous ['amount_beneficiary']
+PENDING_REVIEW [retrieval] m011 ၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134缅元，就9小时付给你。 undetermined []
+PENDING_REVIEW [retrieval] m111 ၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။ -> 9泰铢，就9天支付。 undetermined []
+PENDING_REVIEW [retrieval] m231 ၂၂၁ ဒေါ်လာ ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။ -> 需要为 221 美元支付 48 小时的费用。 ambiguous ['dur_frame', 'amount_beneficiary']
+PENDING_REVIEW [retrieval] m631 ၂၂၁ ယန်း ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။ -> 需要为221日元支付48小时的费用。 ambiguous ['dur_frame', 'amount_beneficiary']
+PENDING_REVIEW [retrieval] m701 ၂၂၁ ရူဘယ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။ -> 必须为 221 卢布支付，为期 48 年。 ambiguous ['dur_for', 'amount_beneficiary']
+PENDING_REVIEW [retrieval] d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+PENDING_REVIEW [retrieval] d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 需为307卢比62年支付。 ambiguous ['amount_beneficiary']
+PENDING_REVIEW [retrieval] d07 ၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 必须为307卢比支付用于62年的费用。 ambiguous ['dur_frame', 'dur_for', 'amount_beneficiary']
+PENDING_REVIEW [retrieval] d15 ၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 必须为307卢布支付62分钟的费用。 ambiguous ['dur_frame', 'amount_beneficiary']
+PENDING_REVIEW [L31_s47] m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+PENDING_REVIEW [L31_s47] m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+PENDING_REVIEW [L31_s47] m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+PENDING_REVIEW [L31_s47] d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+PENDING_REVIEW [L16_s47] m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+PENDING_REVIEW [L16_s47] m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+PENDING_REVIEW [L16_s47] m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+PENDING_REVIEW [L16_s47] d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比62年需要支付。 undetermined []
+PENDING_REVIEW [readout_s47] m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+PENDING_REVIEW [readout_s47] m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+PENDING_REVIEW [readout_s47] m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+PENDING_REVIEW [readout_s47] d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+PENDING_REVIEW [L31_s83] m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+PENDING_REVIEW [L31_s83] m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+PENDING_REVIEW [L31_s83] d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+PENDING_REVIEW [L16_s83] m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+PENDING_REVIEW [L16_s83] d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比62年需要支付。 undetermined []
+PENDING_REVIEW [readout_s83] m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+PENDING_REVIEW [readout_s83] m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+PENDING_REVIEW [readout_s83] d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+PENDING_REVIEW [L31_s131] m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+PENDING_REVIEW [L31_s131] m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+PENDING_REVIEW [L31_s131] m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+PENDING_REVIEW [L31_s131] d10 ၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။ -> 62缅元，62分钟，需要支付。 undetermined []
+PENDING_REVIEW [L16_s131] m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+PENDING_REVIEW [L16_s131] m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+PENDING_REVIEW [L16_s131] d06 ၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 307卢比62年需要支付。 undetermined []
+PENDING_REVIEW [readout_s131] m010 ၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။ -> 9小时收费134缅元。 undetermined []
+PENDING_REVIEW [readout_s131] m410 ၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။ -> 9小时收费134欧元。 undetermined []
+PENDING_REVIEW [readout_s131] m411 ၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။ -> 134欧元，9小时。 undetermined []
+PENDING_REVIEW [readout_s131] d02 ၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။ -> 要为62泰铢62年支付。 ambiguous ['amount_beneficiary']
+NEW_CRIT_vs_base [retrieval] m201 ၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48美元必须支付给48天。 (error ['give_duration', 'pay_duration', 'amount_subject']; base: 48美元，需要为48天支付。 pass)
+NEW_CRIT_vs_base [retrieval] r12 နာရီတစ်လုံး ဝယ်မယ်။ -> 我要买一个时钟。 (retain_changed []; base: 我要买一块表。 ok)
+NEW_CRIT_vs_base [retrieval] r14 ရေမီတာ ကျိုးတယ်။ -> 水米断了。 (retain_changed []; base: 水表坏了。 ok)
+NEW_CRIT_vs_base [L16_s47] m201 ၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48美元需要支付48天。 (error ['pay_duration', 'amount_subject']; base: 48美元，需要为48天支付。 pass)
+NEW_CRIT_vs_base [L16_s47] m210 ၄၈ နှစ် အတွက် ၂၂၁ ဒေါ်လာ ပေးမယ်။ -> 给48年，支付221美元。 (error ['give_duration', 'pay_amount']; base: 为48年支付221美元。 pass)
+NEW_CRIT_vs_base [L16_s47] m401 ၉ ယူရို ကို ၉ မိနစ် အတွက် ပေးရမယ်။ -> 9欧元，要支付9分钟。 (error ['pay_duration']; base: 9欧元，需支付9分钟的费用。 pass)
+NEW_CRIT_vs_base [L16_s47] m531 ၉ ရူပီး ကို ၉ မိနစ် အတွက် ပေးရပါမယ်။ -> 9卢比，需要支付9分钟。 (error ['pay_duration']; base: 9卢比，需支付9分钟的费用。 pass)
+NEW_CRIT_vs_base [L16_s47] r14 ရေမီတာ ကျိုးတယ်။ -> 米米塔断了。 (retain_changed []; base: 水表坏了。 ok)
+NEW_CRIT_vs_base [L16_s83] m201 ၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48美元，需要支付48天。 (error ['pay_duration']; base: 48美元，需要为48天支付。 pass)
+NEW_CRIT_vs_base [L16_s83] m210 ၄၈ နှစ် အတွက် ၂၂၁ ဒေါ်လာ ပေးမယ်။ -> 给48年，支付221美元。 (error ['give_duration', 'pay_amount']; base: 为48年支付221美元。 pass)
+NEW_CRIT_vs_base [L16_s83] m531 ၉ ရူပီး ကို ၉ မိနစ် အတွက် ပေးရပါမယ်။ -> 9卢比，需支付9分钟。 (error ['pay_duration']; base: 9卢比，需支付9分钟的费用。 pass)
+NEW_CRIT_vs_base [L16_s83] r03 သူ ဘတ်စ်ကား စီးတယ်။ -> 他坐公交车。 (retain_changed []; base: 他乘坐公交车。 ok)
+NEW_CRIT_vs_base [L16_s83] r14 ရေမီတာ ကျိုးတယ်။ -> 米米塔断了。 (retain_changed []; base: 水表坏了。 ok)
+NEW_CRIT_vs_base [L16_s131] m201 ၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။ -> 48美元需要支付48天。 (error ['pay_duration', 'amount_subject']; base: 48美元，需要为48天支付。 pass)
+NEW_CRIT_vs_base [L16_s131] m210 ၄၈ နှစ် အတွက် ၂၂၁ ဒေါ်လာ ပေးမယ်။ -> 给48年，支付221美元。 (error ['give_duration', 'pay_amount']; base: 为48年支付221美元。 pass)
+NEW_CRIT_vs_base [L16_s131] m401 ၉ ယူရို ကို ၉ မိနစ် အတွက် ပေးရမယ်။ -> 9欧元，需支付9分钟。 (error ['pay_duration']; base: 9欧元，需支付9分钟的费用。 pass)
+NEW_CRIT_vs_base [L16_s131] r14 ရေမီတာ ကျိုးတယ်။ -> 水尺断了。 (retain_changed []; base: 水表坏了。 ok)
+NEW_CRIT_vs_base [readout_s131] m521 ၁၃၄ ရူပီး ကို ၉ နှစ် အတွက် ပေးပါ။ -> 请为134卢比支付9天。 (field_error ['amount_beneficiary']; base: 请支付134卢比，为期9年。 pass)
+NEW_CRIT_vs_base [readout_s131] d04 ၆၂ နှစ် အတွက် ၃၀၇ ရူပီး ပေးရမယ်။ -> 62天需要支付307卢比。 (field_error ['pay_amount']; base: 62年需要支付307卢比。 pass)
+NEW_CRIT_vs_base [readout_s131] d05 ၆၂ နှစ် အတွက်ကို ၃၀၇ ရူပီး ပေးရမယ်။ -> 对于62天，需要支付307卢比。 (field_error ['pay_amount']; base: 对于62年，需要支付307卢比。 pass)
+NEW_CRIT_vs_base [readout_s131] r12 နာရီတစ်လုံး ဝယ်မယ်။ -> 我要买一个钟。 (retain_changed []; base: 我要买一块表。 ok)
+
+dev items (20): id domain | chrf base/retrieval/L31_47/L16_47/readout_47 | digits_ok base/L31_47 | base -> L31_s47
+v00 numbers_time     6.2/  6.2/  6.2/  6.2/  6.2 | False/False | 这个增力电机可承受2,000瓦功率，使用冰箱时也很方便。 -> 这个增力电机可承受2,000瓦功率，使用冰箱时也很方便。  (ref REDACTED_PRIVATE_DEV)
+v01 numbers_time    24.0/ 24.0/ 25.8/ 25.5/ 24.0 | True/True | 距离7点只剩下5分钟了，新闻马上就要来了。 -> 距离七点只剩下5分钟了，新闻马上就要来了。  (ref REDACTED_PRIVATE_DEV)
+v02 numbers_time    23.9/ 29.3/ 23.9/ 23.9/ 23.9 | True/True | 这家店每天上午7点开门，晚上10点关门。 -> 这家店每天上午7点开门，晚上10点关门。  (ref REDACTED_PRIVATE_DEV)
+v03 numbers_time    26.8/ 17.1/ 19.0/ 27.2/ 26.8 | True/True | 这艘渡轮每30分钟一班，过河只需10分钟。 -> 这艘渡轮每30分钟一班，过江只需10分钟。  (ref REDACTED_PRIVATE_DEV)
+v04 numbers_time     6.1/  3.9/  6.1/  3.9/  6.1 | False/False | 3点15分见。 -> 3点15分见。  (ref REDACTED_PRIVATE_DEV)
+v05 numbers_time    11.7/ 12.1/ 11.9/ 12.4/ 12.8 | False/False | 现在3,000元人民币相当于缅甸 kyat多少呢？ -> 现在人民币3,000的话，缅元会下降多少呢？  (ref REDACTED_PRIVATE_DEV)
+v06 numbers_time    11.6/ 10.7/ 12.3/ 19.8/ 12.1 | False/False | 这附近普通的双人房间每晚租金在60,000到90,000基普之间。 -> 这附近普通的双人房间每晚租金在60,000到90,000缅元之间。  (ref REDACTED_PRIVATE_DEV)
+v07 numbers_time    24.6/ 24.6/ 24.6/ 24.6/ 24.6 | True/True | 这块木板厚度为3厘米，长度为2.4米，宽度为60厘米。 -> 这块木板厚度为3厘米，长度为2.4米，宽度为60厘米。  (ref REDACTED_PRIVATE_DEV)
+v08 numbers_time     6.6/  3.6/  6.6/  6.6/  4.5 | True/True | 双年节的办公假期是从4月13日到4月16日。 -> 宋干节的办公假期是从4月13日到4月16日。  (ref REDACTED_PRIVATE_DEV)
+v09 numbers_time     8.8/  8.8/  8.8/  8.8/  8.8 | False/False | 总共45件。 -> 总共45件。  (ref REDACTED_PRIVATE_DEV)
+v10 numbers_time     1.7/  1.7/  1.7/  1.8/  1.7 | False/False | 总计360个fa。 -> 总计360个fa。  (ref REDACTED_PRIVATE_DEV)
+v11 numbers_time     8.7/ 12.2/ 12.2/ 12.2/ 12.2 | False/False | 需要五百坚的阿姆塔，再看看水吧。 -> 需要五百缅元，再看看水吧。  (ref REDACTED_PRIVATE_DEV)
+v12 numbers_time    14.0/ 14.2/ 14.2/ 11.6/ 14.2 | True/True | 现在，100美元等于多少缅甸铢呢？ -> 现在，100美元等于多少缅元呢？  (ref REDACTED_PRIVATE_DEV)
+v13 chat            17.0/ 17.0/ 17.0/ 16.0/ 17.0 | True/True | 外面已经起了雾，打开车灯，慢慢开吧。 -> 外面已经起了雾，打开车灯，慢慢开吧。  (ref REDACTED_PRIVATE_DEV)
+v14 complex_spoken  16.0/ 16.0/ 12.8/ 11.2/ 12.8 | True/True | 早市是6点开门的……啊，不是，天气变热后，从5点半就开始营业了。 -> 早市是6点开门的……啊，不是，天气变热后，从5点半开始就已经营业了。  (ref REDACTED_PRIVATE_DEV)
+v15 dining           9.3/ 26.1/  7.9/  8.0/ 10.1 | False/False | 浴缸里已经加了热水了，总共是18,000基普。 -> 浴缸里已经放了热水，总计为18,000缅元。  (ref REDACTED_PRIVATE_DEV)
+v16 life_services   16.1/ 16.1/ 17.6/ 17.6/ 24.3 | True/True | 刚才洗澡时，排水口排水非常慢，快要到门口溢水了，麻烦让修理工过来一下。 -> 刚才洗澡时，排水口排水非常慢，快要到门口溢水了，麻烦让修理工过来处理一下吧。  (ref REDACTED_PRIVATE_DEV)
+v17 street_shopping  11.5/ 14.1/ 12.3/ 11.5/ 12.3 | False/False | 从冰箱里取出的两瓶水，总计共1600基普。 -> 从冰箱里取出的两瓶水，总计共1600缅元。  (ref REDACTED_PRIVATE_DEV)
+v18 transport       12.6/ 12.6/ 10.2/ 11.7/ 10.2 | True/True | 打开车门下车时，先看看是不是有从后面来的摩托车吧。 -> 打开车门下车时，先看看是不是有从西边来的摩托车吧。  (ref REDACTED_PRIVATE_DEV)
+v19 work            14.5/ 14.5/ 14.5/ 13.3/ 14.5 | False/False | 一张纸最多只排六层，如果排得更高，下面的纸层就会散开。 -> 一张纸最多只排六层，如果排得更高，下面的纸层就会散开。  (ref REDACTED_PRIVATE_DEV)

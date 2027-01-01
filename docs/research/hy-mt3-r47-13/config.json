@@ -1,0 +1,77 @@
+{
+  "round": "R47.13",
+  "tasks": [
+    "A69",
+    "A70",
+    "A71",
+    "A72"
+  ],
+  "status": "planned",
+  "reference_commit": "80a5fd1a3dccc5aa0febb5420e231b3d7ab1a639",
+  "reference_archive": "R47-HyMT3-A65-A68.zip",
+  "reference_sha256": "de4263c24be8308d40657e9b9e70da88957e75503a7f9473da96b0107b85ee61",
+  "scheduler": "MiniCPM5-2B-Q4_K_M",
+  "max_workers": 2,
+  "cuda": false,
+  "paid_api": false,
+  "independent_test": false,
+  "currencies": [
+    "缅元",
+    "泰铢",
+    "美元",
+    "人民币",
+    "欧元",
+    "卢比",
+    "日元",
+    "卢布"
+  ],
+  "units": [
+    "分钟",
+    "小时",
+    "天",
+    "年"
+  ],
+  "values": [
+    [
+      17,
+      17
+    ],
+    [
+      17,
+      263
+    ]
+  ],
+  "orders": [
+    "duration_first",
+    "amount_first"
+  ],
+  "methods": [
+    "base",
+    "sum",
+    "orth_unit_input",
+    "orth_money_input",
+    "orth_unit_output",
+    "r2"
+  ],
+  "counts": {
+    "cross": 128,
+    "conflict": 12,
+    "retain": 12
+  },
+  "sha256": {
+    "model.safetensors": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+    "tokenizer.json": "b475bbef1b0b2fd57dcb865332b546475bd1ede2deb3bb91bafd0c047a8a530a",
+    "config.json": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6",
+    "chat_template.jinja": "b7491ec0e9c869dfce20f2176758099bf248d979dd05530ede99deb21698acee",
+    "money.safetensors": "b284890680154fb607a603ec5a8b1262bca872c3bd7eb8fe91676cb8b0931224",
+    "r2.safetensors": "086269dd83f290725875f90e17957156a1c82b005fde73b6118700c8e97c55a5",
+    "sum.safetensors": "14cf83ff1b6de18675388feb76c657e1893416114ddaf99bff8162e9731f12ca",
+    "unit.safetensors": "1a0f89a2fc52550c21d528fe4976942c42dd6e7f90982d49f0a4c00b84e1e2cd",
+    "agent.py": "bf779da0c317dc42622387a5a7132a3007c4e8169d5f5241ff358466f21cb65d",
+    "common.py": "30688fc9dbc160d943861e417b044836ffd998d3426ebf5ef3d047bbd0dc7c87",
+    "eval.py": "b5451b796515d636114cbda7562c81f3e61c4844f489a577cb7b6237206be2d3",
+    "score.py": "40e2ea3776a851b5ced0d1778675ef4068616a0631487ece5e3c7e684f017aee",
+    "run.sh": "0c4d567869fd8f07ca9604be6f4a8ff5022779a9e85e952842665d911bcebde8",
+    "server.sh": "fc007e4627ef3c363ac56f2c5ca9b9237aeac3dbac4688504047ee126f517ed3"
+  }
+}
