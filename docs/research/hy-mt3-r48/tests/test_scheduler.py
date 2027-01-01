@@ -8,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from scheduler import Scheduler, FileLock, read_json, atomic_write_json, now_utc  # noqa: E402
+from scheduler import Scheduler, FileLock, read_json, main as scheduler_main  # noqa: E402
 
 FAKE = HERE / "fake_runner.py"
 
@@ -317,6 +317,31 @@ class TestScheduler(BaseCase):
             time.sleep(0.02)
             s.poll_children()
         self.assertEqual(read_json(self.root / "receipts" / "T1.json")["status"], "DONE")
+    def test_reset_task_archives_failed_receipt_and_survives_restart(self):
+        tasks = [{"id": "T1", "queue": "CPU", "depends": [], "gate": "always"}]
+        self.set_dag(tasks, {"Q_CPU": ["T1"]})
+        self.set_plan({"T1": {"status": "FAILED", "note": "boom"}})
+        self.assertEqual(self.sched().run(), 4)
+        rc = scheduler_main(["--root", str(self.root), "--dag", str(self.dag_path),
+                             "--runner", str(FAKE), "--reset-task", "T1"])
+        self.assertEqual(rc, 0)
+        self.assertFalse((self.root / "receipts" / "T1.json").exists())
+        archived = self.root / "receipts" / "T1.before-reset-attempt-1.json"
+        self.assertEqual(read_json(archived)["status"], "FAILED")
+        restarted = self.sched()
+        self.assertEqual(restarted.state["tasks"]["T1"]["status"], "PENDING")
+        self.assertEqual(restarted.state["tasks"]["T1"]["attempt"], 2)
+
+    def test_unknown_result_status_fails_closed(self):
+        tasks = [{"id": "T1", "queue": "CPU", "depends": [], "gate": "always"}]
+        self.set_dag(tasks, {"Q_CPU": ["T1"]})
+        self.set_plan({"T1": {"status": "UNVERIFIED", "note": "unknown state"}})
+        s = self.sched()
+        self.assertEqual(s.run(), 4)
+        receipt = read_json(self.root / "receipts" / "T1.json")
+        self.assertEqual(receipt["status"], "FAILED")
+        self.assertEqual(receipt["error"], "invalid_status")
+        self.assertIn("invalid result status", receipt["note"])
 
 
 if __name__ == "__main__":

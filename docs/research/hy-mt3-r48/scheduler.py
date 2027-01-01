@@ -25,7 +25,6 @@ import datetime as _dt
 import errno
 import json
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -35,6 +34,7 @@ SCHEMA = "hy-mt3-r48-r49-scheduler-v1"
 DEFAULT_DAG_NAME = "hy-mt3-r48-r49-dag.json"
 TERMINAL = {"DONE", "SKIPPED"}
 BLOCKING = {"FAILED", "BLOCKED", "HOLD"}
+RESULT_STATUSES = TERMINAL | BLOCKING
 
 
 # --------------------------------------------------------------------------- utils
@@ -394,8 +394,10 @@ class Scheduler:
         for tid, rec in st["tasks"].items():
             rc = self._read_receipt(tid)
             if rc:
-                rec.update({"status": rc["status"], "attempt": rc.get("attempt", rec.get("attempt", 1)),
-                            "note": rc.get("note", ""), "attempt_dir": rc.get("attempt_dir"),
+                rec.update({"status": rc["status"] if rc.get("status") in RESULT_STATUSES else "FAILED",
+                            "attempt": rc.get("attempt", rec.get("attempt", 1)),
+                            "note": rc.get("note", "") if rc.get("status") in RESULT_STATUSES else "invalid receipt status",
+                            "attempt_dir": rc.get("attempt_dir"),
                             "metrics": rc.get("metrics", {}), "artifacts": rc.get("artifacts", {}),
                             "updated": rc.get("time_utc", now_utc())})
             elif rec.get("status") == "RUNNING":
@@ -579,7 +581,13 @@ class Scheduler:
         result = read_json(adir / "result.json")
         duration = round(time.time() - info["started"], 1)
         if result and result.get("task") == tid:
-            status = result.get("status", "FAILED")
+            status = result.get("status")
+            if status not in RESULT_STATUSES:
+                status = "FAILED"
+                result["note"] = f"invalid result status: {result.get('status')!r}"
+                result["error"] = "invalid_status"
+            else:
+                result.setdefault("note", "")
             # scheduler only ever records DONE for a zero exit; non-zero is FAILED even with a stale result
             if rc != 0 and status == "DONE":
                 status = "FAILED"
@@ -774,8 +782,15 @@ def main(argv=None):
             print("LOCK_CONFLICT", file=sys.stderr); return 3
         try:
             rec = sch.state["tasks"][a.reset_task]
-            rec["status"] = "PENDING"; rec["attempt"] = int(rec.get("attempt", 0)) + 1
-            rec["updated"] = now_utc(); rec["note"] = "manual reset"
+            previous_attempt = int(rec.get("attempt", 0))
+            receipt_path = sch.receipts_dir / f"{a.reset_task}.json"
+            previous_receipt = sch._read_receipt(a.reset_task)
+            if previous_receipt:
+                archived = sch.receipts_dir / f"{a.reset_task}.before-reset-attempt-{previous_attempt}.json"
+                atomic_write_json(archived, previous_receipt)
+                receipt_path.unlink(missing_ok=True)
+            rec["status"] = "PENDING"; rec["attempt"] = previous_attempt + 1
+            rec["updated"] = now_utc(); rec["note"] = "manual reset; previous receipt archived"
             sch._save_state()
         finally:
             sch.release_root_lock()

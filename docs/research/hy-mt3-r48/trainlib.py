@@ -3,7 +3,8 @@
 
 Follows the frozen Q07 recipe mechanics (fp16 base + autocast fp16, fp32 trainable
 weights, GradScaler init_scale=1024, sentence-mean loss with direction weights
-zh-my 0.75 / my-zh 0.25, microbatch 4 or OOM-reduced equivalent accumulation).
+zh-my 0.75 / my-zh 0.25, microbatch 8 base or OOM-reduced halving ladder 4/2/1 on retries with
+partition-invariant weighted accumulation over one optimizer step per schedule batch).
 Supports:
   * LoRA schemes with per-layer ranks and an equal trainable-parameter budget
     (Q07 module ratio attn rank r, MLP rank 2r; 1 attn-rank unit per layer = 62464 params)
@@ -15,8 +16,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
-import re
 import time
 from pathlib import Path
 
@@ -34,6 +33,7 @@ UNIT_COST = ATTN_RANK_COST + 2 * MLP_RANK_COST  # 62464 params per attn-rank uni
 MODULES_ATTN = ["q_proj", "k_proj", "v_proj", "o_proj"]
 MODULES_MLP = ["gate_proj", "up_proj", "down_proj"]
 ALL_MODULES = MODULES_ATTN + MODULES_MLP
+ACCUMULATION_RULE = 'sum_of_part_row_means_weighted_by_part_rows_over_group_rows; direction_weights_applied_per_direction; partition_invariant_equivalent_accumulation; single_optimizer_step_per_schedule_batch'
 
 
 class SplitEmbedding(nn.Module):
@@ -202,8 +202,21 @@ def build_lora_model(spec, retry_level=0):
     model.enable_input_require_grads()
     model.config.use_cache = False
     model.requires_grad_(False)
-    layers = list(range(32)) if spec.get("layers") == "all" else list(spec["layers"])
-    units = allocate_rank_units(len(layers), int(spec.get("total_units", 256)))
+    explicit_units = spec.get("units_by_layer")
+    if explicit_units is not None:
+        umap = {}
+        for k, v in explicit_units.items():
+            lay, u = int(k), int(v)
+            if lay < 0 or lay >= 32 or u <= 0:
+                continue
+            umap[lay] = u
+        layers = sorted(umap)
+        units = [umap[L] for L in layers]
+        if "total_units" in spec and int(spec["total_units"]) != sum(units):
+            raise ValueError(f"total_units {spec['total_units']} != units_by_layer sum {sum(units)}")
+    else:
+        layers = list(range(32)) if spec.get("layers") == "all" else list(spec["layers"])
+        units = allocate_rank_units(len(layers), int(spec.get("total_units", 256)))
     rank_map = {}
     for lay, u in zip(layers, units):
         for m in MODULES_ATTN:
@@ -233,6 +246,7 @@ def build_lora_model(spec, retry_level=0):
     for p in trainable:
         p.data = p.data.float()
     meta = {"spec": spec, "layers": layers, "units": units, "total_units": sum(units),
+            "units_by_layer": {str(L): int(u) for L, u in zip(layers, units)},
             "trainable_lora_params": sum(p.numel() for p in trainable),
             "retry_level": retry_level, "rows": None}
     return model, tok, trainable, meta
@@ -258,7 +272,12 @@ def build_rows_base_model(n_new, init_rows, tok_dir=None, retry_level=0):
 
 
 def build_rows_plus_lora(n_new, init_rows, lora_spec, tok_dir=None, retry_level=0):
-    model, tok, trainable, meta = build_lora_model(lora_spec, retry_level)
+    from transformers import AutoTokenizer
+    model, _base_tok, trainable, meta = build_lora_model(lora_spec, retry_level)
+    tok_dir_used = str(tok_dir or modeling.Q04_DIR)
+    tok = AutoTokenizer.from_pretrained(tok_dir_used, local_files_only=True)
+    if len(tok) != ORIG_VOCAB + n_new:
+        raise ValueError(f"tokenizer size {len(tok)} != {ORIG_VOCAB}+{n_new}")
     base = model.get_base_model()
     # base old embedding is frozen; attach rows on the base model
     assert not base.get_input_embeddings().weight.requires_grad
@@ -273,12 +292,15 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
                steps=200, lr=1e-4, warmup_share=0.05, clip=1.0, microbatch=4,
                max_sup_tokens=512, direction_weights=None, rows_param=None,
                td_cache=None, td_layer=16, td_mode=None, td_dynamic=False,
-               nt_weight_fixed=1.0, save_adapter=True, log_fn=print, combined=True):
+               nt_weight_fixed=1.0, save_adapter=True, log_fn=print, combined=True,
+               row_lr=None, schedule_steps=None):
     """Train LoRA and/or new rows for `steps` steps on frozen schedule.
 
     td_cache: optional dict row_id -> dict(positions=list[int], vectors=Tensor[n,2048])
     td_mode: None | 'pure_td' | 'td_plus_ntp'
     td_dynamic: if True, NTP weight decays 1.0 -> 0.1 linearly (contract dynamic arm)
+    schedule_steps: optional full LR-schedule horizon when running a pilot segment (`steps` < schedule_steps)
+    so the pilot-to-full transition never restarts or re-decays the learning-rate schedule.
     """
     import random
     torch.manual_seed(seed)
@@ -291,13 +313,25 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
     params = list(trainable_params) + ([rows_param] if rows_param is not None else [])
     if not params:
         raise RuntimeError("no trainable parameters")
-    opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0)
+    if row_lr is not None and rows_param is not None:
+        groups = []
+        if trainable_params:
+            groups.append({"params": list(trainable_params), "lr": lr, "base_lr": lr})
+        groups.append({"params": [rows_param], "lr": float(row_lr), "base_lr": float(row_lr)})
+        opt = torch.optim.AdamW(groups, lr=lr, weight_decay=0.0)
+    else:
+        opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0)
+        for pg in opt.param_groups:
+            pg["base_lr"] = lr
+    base_lrs = [float(pg.get("base_lr", lr)) for pg in opt.param_groups]
     scaler = torch.amp.GradScaler("cuda", init_scale=1024)
     pad = tok.eos_token_id
     started = time.monotonic()
     last_loss = None
     ckpt = out_dir / "checkpoint.pt"
     start_step = 0
+    prior_seconds = 0.0
+    sched_steps = int(schedule_steps or steps)
     history = []
     log_path = out_dir / "steps.jsonl"
     # resume support
@@ -309,7 +343,20 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
         opt.load_state_dict(state["opt"])
         scaler.load_state_dict(state["scaler"])
         start_step = int(state["step"])
-        history = json.loads((out_dir / "history.json").read_text()) if (out_dir / "history.json").exists() else []
+        if state.get("history") is not None:
+            # Authoritative state embedded in the checkpoint itself (survives missing/stale sidecar).
+            history = list(state["history"])
+            prior_seconds = float(state.get("seconds", 0.0) or 0.0)
+        elif (out_dir / "history.json").exists():
+            hdata = json.loads((out_dir / "history.json").read_text())
+            if isinstance(hdata, dict):
+                history = list(hdata.get("history", []))
+                prior_seconds = float(hdata.get("seconds", 0.0) or 0.0)
+            else:
+                history = list(hdata)
+        else:
+            history = []
+        base_lrs = [float(pg.get("base_lr", b_lr)) for pg, b_lr in zip(opt.param_groups, base_lrs)]
         log_fn(f"resume from step {start_step}")
     td_mse_total = 0.0
     for step in range(start_step, steps):
@@ -322,13 +369,13 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
             by_direction[d].sort(key=lambda r: len(r["prompt_ids"]) + len(r["response_ids"]))
         # dynamic NTP weight: linearly 1.0 -> 0.1 over training
         if td_dynamic:
-            nt_w = 1.0 - 0.9 * (step / max(1, steps - 1))
+            nt_w = 1.0 - 0.9 * (step / max(1, sched_steps - 1))
         else:
             nt_w = float(nt_weight_fixed)
         opt.zero_grad(set_to_none=True)
-        cur_lr = rate(step, steps, warmup_share, lr)
-        for pg in opt.param_groups:
-            pg["lr"] = cur_lr
+        cur_lr = rate(step, sched_steps, warmup_share, lr)
+        for pg, b_lr in zip(opt.param_groups, base_lrs):
+            pg["lr"] = rate(step, sched_steps, warmup_share, b_lr)
         loss_value = 0.0
         td_value = 0.0
         comb_mode = bool(combined and microbatch >= 8)
@@ -424,7 +471,7 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
                                 td_loss = torch.stack(td_terms).mean()
                                 td_value += float(td_loss.detach())
                                 if comb_mode:
-                                    scale_td = 1.0
+                                    scale_td = (len(part) / max(1, len(group)))
                                 else:
                                     scale_td = (len(part) / len(group)) * (1.0 / max(1, len(by_direction)))
                                 if td_mode == "pure_td":
@@ -453,10 +500,20 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
             f.write(json.dumps(rec) + "\n")
         last_loss = loss_value
         if (step + 1) % 50 == 0:
-            _save_checkpoint(ckpt, model, opt, scaler, step + 1, rows_param)
+            ckpt_elapsed = time.monotonic() - started
+            ckpt_total_s = prior_seconds + ckpt_elapsed
+            _save_checkpoint(ckpt, model, opt, scaler, step + 1, rows_param,
+                             history=history, seconds=ckpt_total_s, session_seconds=ckpt_elapsed,
+                             schedule_steps=sched_steps, seed=seed, start_step=start_step,
+                             peak_mib=torch.cuda.max_memory_allocated() / 1048576, last_loss=last_loss)
             log_fn(f"step {step+1}/{steps} loss {loss_value:.4f} lr {cur_lr:.2e} grad {float(norm):.2f} td {td_value:.4f}")
-    seconds = time.monotonic() - started
-    _save_checkpoint(ckpt, model, opt, scaler, steps, rows_param)
+    session_seconds = time.monotonic() - started
+    total_seconds = prior_seconds + session_seconds
+    seconds = total_seconds
+    _save_checkpoint(ckpt, model, opt, scaler, steps, rows_param,
+                     history=history, seconds=total_seconds, session_seconds=session_seconds,
+                     schedule_steps=sched_steps, seed=seed, start_step=start_step,
+                     peak_mib=torch.cuda.max_memory_allocated() / 1048576, last_loss=last_loss)
     # save adapter + rows
     adapter_dir = out_dir / "adapter"
     if save_adapter and hasattr(model, "save_pretrained"):
@@ -469,16 +526,31 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
         from safetensors.torch import save_file
         rows_path = out_dir / "rows.safetensors"
         save_file({"rows": rows_param.detach().float().cpu()}, str(rows_path))
-    hist_path = out_dir / "history.json"
-    hist_path.write_text(json.dumps({"history": history, "steps": steps, "seed": seed,
-                                     "seconds": round(seconds, 1), "peak_mib": torch.cuda.max_memory_allocated() / 1048576,
-                                     "last_loss": last_loss}, indent=1), encoding="utf-8")
-    return {"seconds": round(seconds, 1), "steps": steps, "history": history,
+    # history.json was already atomically synced by _save_checkpoint with embedded checkpoint state.
+    return {"seconds": round(total_seconds, 1), "session_seconds": round(session_seconds, 1),
+            "prior_seconds": round(prior_seconds, 1), "schedule_steps": sched_steps,
+            "microbatch": int(microbatch), "effective_batch": (len(schedule[0]) if schedule else 0),
+            "accumulation_rule": ACCUMULATION_RULE,
+            "accumulation_mode": ("combined_weighted" if (combined and microbatch >= 8) else "per_direction_partitioned_weighted"),
+            "steps": steps, "history": history,
             "adapter_dir": str(adapter_dir), "rows_path": str(rows_path) if rows_path else None,
             "peak_mib": torch.cuda.max_memory_allocated() / 1048576}
 
 
-def _save_checkpoint(path, model, opt, scaler, step, rows_param=None):
+def _write_history_file(hist_path, payload):
+    import os
+    tmp = Path(str(hist_path) + f".tmp.{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(payload, indent=1))
+        f.flush()
+        os.fsync(f.fileno())
+    tmp.replace(hist_path)
+
+
+def _save_checkpoint(path, model, opt, scaler, step, rows_param=None, *,
+                     history=None, seconds=0.0, session_seconds=0.0, schedule_steps=None,
+                     seed=None, start_step=None, peak_mib=None, last_loss=None):
+    path = Path(path)
     tmp = Path(str(path) + ".tmp")
     # Save only trainable tensors (adapter LoRA params) plus optional new rows; base weights are immutable.
     model_state = {}
@@ -489,6 +561,22 @@ def _save_checkpoint(path, model, opt, scaler, step, rows_param=None):
              "opt": opt.state_dict(), "scaler": scaler.state_dict()}
     if rows_param is not None:
         state["rows"] = rows_param.detach().cpu()
+    hist_payload = None
+    if history is not None:
+        hist_payload = {"history": list(history), "steps": int(step), "seed": seed,
+                        "seconds": round(float(seconds or 0.0), 3),
+                        "session_seconds": round(float(session_seconds or 0.0), 3),
+                        "schedule_steps": schedule_steps, "start_step": start_step,
+                        "peak_mib": peak_mib, "last_loss": last_loss}
+        state["history"] = list(history)
+        state["seconds"] = float(seconds or 0.0)
+        state["session_seconds"] = float(session_seconds or 0.0)
+        state["schedule_steps"] = schedule_steps
+        state["seed"] = seed
+        state["start_step"] = start_step
+    if hist_payload is not None:
+        # Sync sidecar BEFORE publishing checkpoint so checkpoint is never older than its sidecar.
+        _write_history_file(path.parent / "history.json", hist_payload)
     torch.save(state, tmp)
     tmp.replace(path)
 

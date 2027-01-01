@@ -8,7 +8,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-import common as C  # noqa: E402
 from preflight import audit_r44_arm  # noqa: E402
 
 

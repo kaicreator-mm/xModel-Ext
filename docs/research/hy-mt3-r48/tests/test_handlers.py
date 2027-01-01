@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -53,12 +54,14 @@ def handler_inputs(module):
             fn = child.func
             if isinstance(fn, ast.Name) and fn.id in functions:
                 local_calls.add(fn.id)
-            if (isinstance(fn, ast.Attribute)
-                    and isinstance(fn.value, ast.Name) and fn.value.id == "ctx"
-                    and fn.attr in {"done_json", "done_artifact", "prior_status"}
-                    and child.args and isinstance(child.args[0], ast.Constant)
-                    and isinstance(child.args[0].value, str)):
-                reads.add(child.args[0].value)
+            is_ctx_read = (isinstance(fn, ast.Attribute)
+                           and isinstance(fn.value, ast.Name) and fn.value.id == "ctx"
+                           and fn.attr in {"done_json", "done_artifact", "prior_status", "_safe_done_json", "_safe_done_artifact"})
+            is_safe_read = isinstance(fn, ast.Name) and fn.id in {"_safe_done_json", "_safe_done_artifact"}
+            if (is_ctx_read or is_safe_read) and child.args:
+                task_arg = child.args[1] if is_safe_read and len(child.args) > 1 else child.args[0]
+                if isinstance(task_arg, ast.Constant) and isinstance(task_arg.value, str):
+                    reads.add(task_arg.value)
         direct[name] = reads
         calls[name] = local_calls
 
@@ -104,10 +107,11 @@ class TestHandlerIntegrity(unittest.TestCase):
 
     def test_all_handler_inputs_are_reachable_in_dag(self):
         import handlers_r49 as H49
+        import deployment as D
         spec = json.loads(DAG_PATH.read_text(encoding="utf-8"))
         dag = {"tasks": {t["id"]: t for t in spec["tasks"]}}
         missing = {}
-        for module in (H48, H49):
+        for module in (H48, H49, D):
             for task, inputs in handler_inputs(module).items():
                 unavailable = sorted(inputs - reachable(task, dag))
                 if unavailable:
@@ -170,6 +174,64 @@ class TestHandlerIntegrity(unittest.TestCase):
         predictions = ctx.written["predictions.json"]
         self.assertEqual(len(predictions["schemes"]), 7)
         self.assertTrue(all(s["total_units"] == 256 for s in predictions["schemes"].values()))
+    def test_r48_final_uses_validated_handoff_sha_everywhere(self):
+        import inspect
+        source = inspect.getsource(H48.task_R48C14)
+        self.assertNotIn('lock["r47_result_sha"]', source)
+        self.assertNotIn("lock['r47_result_sha']", source)
+        self.assertGreaterEqual(source.count('handoff["r47_result_sha"]') + source.count("handoff['r47_result_sha']"), 3)
+        self.assertIn('sha256_file(ctx.done_artifact("R48C01", "handoff.json"))', source)
+
+    def test_deployment_handlers_use_real_module_entry_points(self):
+        import handlers_r49 as H49
+        import deployment as D
+        ctx = object()
+        for task in ("R49C04", "R49G08", "R49G11", "R49C07"):
+            name = "task_" + task
+            with unittest.mock.patch.object(D, name, return_value={"status": "BLOCKED", "note": "probe"}) as delegated:
+                result = getattr(H49, name)(ctx)
+                self.assertEqual(result["status"], "BLOCKED")
+                delegated.assert_called_once_with(ctx)
+
+    def test_r49_final_binds_handoff_sha_and_real_deployment_outcomes(self):
+        import handlers_r49 as H49
+        import inspect
+        source = inspect.getsource(H49.task_R49C08)
+        self.assertNotIn('lock["r47_result_sha"]', source)
+        self.assertNotIn("lock['r47_result_sha']", source)
+        self.assertGreaterEqual(source.count('handoff["r47_result_sha"]') + source.count("handoff['r47_result_sha']"), 3)
+        self.assertIn('q4_doc.get("verification")', source)
+        self.assertIn('phone_doc.get("device_status")', source)
+
+    def test_adapter_loading_accepts_raw_base_and_peft_models(self):
+        class Wrapped:
+            def get_base_model(self):
+                return "raw-base"
+        raw = object()
+        self.assertIs(H48._base_for_adapter(raw), raw)
+        self.assertEqual(H48._base_for_adapter(Wrapped()), "raw-base")
+
+    def test_g03_oom_retries_actually_reduce_gradient_batch(self):
+        self.assertEqual(H48._r48g03_batch_sizes(1), (8, 4))
+        self.assertEqual(H48._r48g03_batch_sizes(2), (4, 2))
+        self.assertEqual(H48._r48g03_batch_sizes(3), (2, 1))
+        self.assertEqual(H48._r48g03_batch_sizes(4), (2, 1))
+
+    def test_node_runner_missing_or_unknown_status_fails_closed(self):
+        import node_runner as N
+        for returned in ({}, {"status": "UNVERIFIED"}, None):
+            with self.subTest(returned=returned), tempfile.TemporaryDirectory() as tmp:
+                dag = Path(tmp) / "dag.json"
+                dag.write_text(json.dumps({"tasks": [{"id": "R48C00", "queue": "CPU"}]}), encoding="utf-8")
+                argv = ["node_runner.py", "--task", "R48C00", "--root", str(Path(tmp) / "root"),
+                        "--attempt", "1", "--dag", str(dag)]
+                with unittest.mock.patch.object(N, "dispatch", return_value=returned), \
+                        unittest.mock.patch.object(sys, "argv", argv):
+                    rc = N.main()
+                result = json.loads((Path(tmp) / "root/tasks/R48C00/attempt-1/result.json").read_text())
+                self.assertEqual(rc, 1)
+                self.assertEqual(result["status"], "FAILED")
+
     def test_cpu_context_does_not_probe_cuda(self):
         from node_runner import Ctx
         with tempfile.TemporaryDirectory() as tmp:

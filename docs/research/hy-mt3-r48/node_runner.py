@@ -9,8 +9,6 @@ Writes attempt-local artifacts, then an atomic result.json consumed by the sched
 from __future__ import annotations
 
 import argparse
-import glob
-import hashlib
 import importlib.metadata
 import json
 import os
@@ -167,9 +165,16 @@ def main():
     status, note, err, retry = "FAILED", "", None, False
     try:
         ctx.log("START", json.dumps(ctx.env_facts(), ensure_ascii=False))
-        out = dispatch(a.task, ctx) or {}
-        status = out.get("status", "DONE")
-        note = out.get("note", "")
+        out = dispatch(a.task, ctx)
+        if not isinstance(out, dict):
+            raise TypeError("handler result must be a dict with an explicit valid status")
+        status = out.get("status")
+        if status not in S.RESULT_STATUSES:
+            status = "FAILED"
+            note = f"invalid handler status: {out.get('status')!r}"
+            err = note
+        else:
+            note = out.get("note", "")
         if out.get("metrics"):
             ctx.metrics.update(out["metrics"])
         if out.get("artifacts"):

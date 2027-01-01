@@ -4,7 +4,7 @@
   "status": "PLANNED",
   "entry": "R48C00",
   "external": {
-    "A100": "R47.20 final.json + archive + remote result commit"
+    "A100": "R47 results 分支远端 SHA + final.json 摘要与24节点终态 + G16/G19合法跳过证据 + 六阶段ZIP/SHA256SUMS回读"
   },
   "policy": "hy-mt3-r48-r49-dag.md",
   "cpu_workers": 2,
@@ -103,7 +103,7 @@
       ],
       "name": "核验上游",
       "work": "逐项验证 A77–100 终态、G16–20 分支、final.json 与 ZIP 摘要，绑定 R47_RESULT_SHA",
-      "accept": "handoff.json，24/24 对账",
+      "accept": "handoff.json，24/24 终态、合法跳过、远端SHA与6/6 ZIP回读",
       "gate": "always"
     },
     {
@@ -498,7 +498,8 @@
       "round": "R49.7",
       "queue": "GPU",
       "depends": [
-        "R49C04"
+        "R49C04",
+        "R48C01"
       ],
       "name": "词典知识注入",
       "work": "同样例比较无干预、检索、普通SFT及通过R47门槛的局部干预，记录误触和卸载恢复",

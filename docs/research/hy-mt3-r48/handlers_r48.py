@@ -10,7 +10,6 @@ import os
 import random
 import re
 import shutil
-import subprocess
 import sys
 import time
 import zipfile
@@ -27,6 +26,10 @@ R47_NNP = ROOT_CACHE / "r47-nnp"
 FIT_Q07 = M.FIT_TOKENS_Q07
 FIT_Q04 = M.FIT_TOKENS_Q04
 TOK_EOS = 120020
+
+
+def _base_for_adapter(model):
+    return model.get_base_model() if hasattr(model, "get_base_model") else model
 
 
 def _tok_q07():
@@ -116,105 +119,25 @@ def task_R48C00(ctx):
 
 # =========================================================================== R48C01
 def task_R48C01(ctx):
-    ready = C.read_json(ctx.root / "handoff" / "A100_READY.json")
-    if not ready or ready.get("status") != "DONE":
-        return {"status": "BLOCKED", "note": "A100_READY.json missing or not DONE"}
-    r47_sha = ready.get("r47_result_sha")
-    final_path = Path(ready.get("final_json_path", str(R47_NNP / "a97_100" / "final.json")))
-    checks = {}
-    problems = []
-    final = C.read_json(final_path)
-    checks["final_json_exists"] = final is not None
-    if final is None:
-        return {"status": "BLOCKED", "note": f"R47 final.json missing at {final_path}"}
-    checks["final_sha256"] = C.sha256_file(final_path)
-    if ready.get("final_sha256") and checks["final_sha256"] != ready["final_sha256"]:
-        problems.append("final.json sha mismatch vs staged A100_READY")
-    checks["remote_commit"] = r47_sha
-    # reconcile 24 node statuses from final.json / progress receipts
-    expected = [f"A{i}" for i in range(77, 101)]
-    statuses = {}
-    # flexible extraction
-    def crawl(o):
-        if isinstance(o, dict):
-            if "task" in o and isinstance(o["task"], str) and o["task"].startswith("A") and "status" in o:
-                statuses.setdefault(o["task"], o["status"])
-            for k, v in o.items():
-                if k in expected and isinstance(v, (str, dict)):
-                    if isinstance(v, str):
-                        statuses.setdefault(k, v)
-                    else:
-                        statuses.setdefault(k, v.get("status"))
-                crawl(v)
-        elif isinstance(o, list):
-            for v in o:
-                crawl(v)
-    crawl(final)
-    # receipts from every stage dir
-    receipt_status = {}
-    for sub in ("a77_80", "a81_84", "a85_88", "a89_92", "a93_96", "a97_100"):
-        p = R47_NNP / sub / "progress.jsonl"
-        if p.is_file():
-            for line in p.read_text(encoding="utf-8").splitlines():
-                if not line.strip():
-                    continue
-                try:
-                    d = json.loads(line)
-                except Exception:
-                    continue
-                t = str(d.get("task", ""))
-                if t in expected:
-                    receipt_status[t] = d.get("status")
-    merged = {}
-    for t in expected:
-        st_final = statuses.get(t)
-        st_rcpt = receipt_status.get(t)
-        if st_final is None and st_rcpt is None:
-            problems.append(f"{t}: no status")
-            merged[t] = None
-        elif st_final and st_rcpt and str(st_final) != str(st_rcpt):
-            problems.append(f"{t}: final={st_final} receipt={st_rcpt}")
-            merged[t] = st_final
-        else:
-            merged[t] = st_final or st_rcpt
-    allowed = set(["DONE", "SKIPPED"])
-    for t, st in merged.items():
-        if st not in allowed:
-            problems.append(f"{t}: non-terminal status {st}")
-    if merged.get("A100") != "DONE":
-        problems.append(f"A100 not DONE ({merged.get('A100')})")
-    # conditional A97-A99 may be SKIPPED
-    checks["statuses"] = merged
-    checks["reconciled"] = sum(1 for t in expected if merged.get(t) in allowed)
-    # archives: verify any zip/sha pairs referenced by final.json / ready
-    archives = ready.get("archives") or []
-    if not archives:
-        # discover stage zips and hash them
-        for z in sorted(R47_NNP.glob("a*/R47-HyMT3-*.zip")):
-            archives.append({"path": str(z), "sha256": C.sha256_file(z)})
-    arch_ok = []
-    for a in archives:
-        p = Path(a.get("path", ""))
-        ok = p.is_file() and (not a.get("sha256") or C.sha256_file(p) == a["sha256"])
-        arch_ok.append({"path": str(p), "exists": p.is_file(), "sha256": C.sha256_file(p) if p.is_file() else None, "ok": ok})
-        if not ok:
-            problems.append(f"archive check failed: {p}")
-    checks["archives"] = arch_ok
-    checks["ready_record"] = ready
-    out = {"schema": "hy-mt3-r48-handoff-v1", "task": "R48C01", "r47_result_sha": r47_sha,
-           "plan_sha": C.PLAN_SHA, "planning_pr": C.PLANNING_PR, "upstream_pr": C.UPSTREAM_PR,
-           "final_json": str(final_path), "final_sha256": checks["final_sha256"],
-           "nodes_expected": 24, "nodes_reconciled": checks["reconciled"],
-           "node_statuses": merged, "archives": arch_ok, "problems": problems,
-           "status": "DONE" if (not problems and checks["reconciled"] == 24) else ("FAILED" if problems else "BLOCKED"),
-           "time_utc": C.now_utc()}
+    import handoff as H
+    try:
+        ready = C.read_json(ctx.root / "handoff" / "A100_READY.json")
+    except (OSError, json.JSONDecodeError, TypeError) as exc:
+        ready = None
+        ready_error = f"ready_invalid:{type(exc).__name__}"
+    else:
+        ready_error = None
+    out = H.validate_a100_handoff(ready, R47_NNP)
+    if ready_error:
+        out["problems"].insert(0, ready_error)
+    out.update({"plan_sha": C.PLAN_SHA, "planning_pr": C.PLANNING_PR, "upstream_pr": C.UPSTREAM_PR})
     ctx.write_json("handoff.json", out)
-    if problems:
-        # distinguish missing vs mismatch: if final exists and A100 not DONE -> BLOCKED
-        status = "BLOCKED" if merged.get("A100") != "DONE" else "FAILED"
-        return {"status": status, "note": "; ".join(problems[:5]), "metrics": {"reconciled": checks["reconciled"]}}
-    return {"status": "DONE", "note": f"24/24 reconciled; R47_RESULT_SHA={r47_sha}",
-            "metrics": {"reconciled": 24, "archives": len(arch_ok)}}
+    if out["status"] != "DONE":
+        return {"status": out["status"], "note": "; ".join(out["problems"][:8]),
+                "metrics": {"reconciled": out["nodes_reconciled"], "problems": len(out["problems"])}}
+    return {"status": "DONE", "note": f"24/24 final nodes and 6/6 archives verified; R47_RESULT_SHA={out['r47_result_sha']}",
+            "metrics": {"reconciled": 24, "archives": len(out["archives"]),
+                        "archive_summary_sha256": out["archive_summary_sha256"]}}
 
 
 # =========================================================================== R48C02
@@ -393,6 +316,8 @@ def task_R48G01(ctx):
     rows_by_id = {r["id"]: r for r in rows}
     row_sha = {rid: C.sha256_obj(r) for rid, r in rows_by_id.items()}
     def valid_resume(rec):
+        if rec.get("arm") in ("base18", "m64clip2") and rec.get("new_ids") is None:
+            rec["new_ids"] = 0  # original-vocabulary arm: no expanded token can occur
         return (rec.get("contract_identity_sha256") == identity_sha
                 and rec.get("input_row_sha256") == row_sha.get(rec.get("id")))
     existing = {}
@@ -440,7 +365,7 @@ def task_R48G01(ctx):
                                "reference": r["reference"], "semantic_family": r["semantic_family"],
                                "domain": r["domain"], "arm": arm, "translation": d_["translation"],
                                "generated": None, "capped": d_["capped"], "ended": not d_["capped"],
-                               "new_ids": None, "seconds": float(d_["seconds"]),
+                               "new_ids": 0, "seconds": float(d_["seconds"]),
                                "contract_identity_sha256": C.sha256_obj(lock["identities"]),
                                "input_row_sha256": C.sha256_obj(r),
                                "reused_from": source, "reuse_identity_verified": True,
@@ -552,7 +477,8 @@ def task_R48G01(ctx):
             xs = [recs[r["id"]] for r in rows if r["direction"] == d]
             sc = [per_arm_scores.get(arm, {}).get(x["id"], {}) for x in xs]
             st[d] = {"rows": len(xs), "capped": sum(1 for x in xs if x["capped"]),
-                     "generated_tokens": sum(x["generated"] for x in xs),
+                                    "generated_tokens": sum(x["generated"] for x in xs if x.get("generated") is not None),
+                                    "generated_token_count_unverified": sum(x.get("generated") is None for x in xs),
                      "seconds": round(sum(x["seconds"] for x in xs), 1),
                      "comet_mean": sum((s.get("comet") or 0.0) for s in sc) / len(xs),
                      "chrfpp_mean": sum((s.get("chrfpp") or 0.0) for s in sc) / len(xs)}
@@ -564,7 +490,6 @@ def task_R48G01(ctx):
 
 # =========================================================================== R48C03
 def task_R48C03(ctx):
-    import sacrebleu
     import numpy as np
     lock = ctx.done_json("R48C02", "lock.json")
     bpath = ctx.done_artifact("R48G01", "baseline.jsonl")
@@ -1280,10 +1205,20 @@ def _chat_ids(tok, prompt_text):
     return tok.encode(rendered, add_special_tokens=False)
 
 
+def _r48g03_batch_sizes(attempt):
+    """Reduce memory, never the probe set, on OOM retries."""
+    if attempt <= 1:
+        return 8, 4
+    if attempt == 2:
+        return 4, 2
+    return 2, 1
+
+
 def task_R48G03(ctx):
     import numpy as np
     import torch
     import torch.nn.functional as F
+    activation_bs, gradient_bs = _r48g03_batch_sizes(int(ctx.attempt))
     lang = ctx.done_json("R48C06", "language.json")
     layers_to_mask = [4, 8, 16, 23, 31]
     k_units = 128
@@ -1318,8 +1253,8 @@ def task_R48G03(ctx):
             with torch.inference_mode():
                 for sp in ("discovery", "replication"):
                     for cat, items in lang["splits"][sp]["items"].items():
-                        for k in range(0, len(items), 8):
-                            batch = items[k:k + 8]
+                        for k in range(0, len(items), activation_bs):
+                            batch = items[k:k + activation_bs]
                             seqs, lens = [], []
                             for it in batch:
                                 ptxt = M.build_prompt_text(it["direction"], it["source"])
@@ -1401,8 +1336,8 @@ def task_R48G03(ctx):
                     for g in ("zh", "my"):
                         xs = [it for it in items if (("zh" if it["direction"] == "zh-my" else "my") == g)][:2]
                         sub.extend(xs)
-                    for k in range(0, len(sub), 4):
-                        batch = sub[k:k + 4]
+                    for k in range(0, len(sub), gradient_bs):
+                        batch = sub[k:k + gradient_bs]
                         seqs, plens, lab = [], [], []
                         for it in batch:
                             ptxt = M.build_prompt_text(it["direction"], it["source"])
@@ -1452,8 +1387,8 @@ def task_R48G03(ctx):
         def eval_loss(group_items, mask_layer=None, mask_idx=None, model=model):
             losses = []
             with torch.inference_mode():
-                for k in range(0, len(group_items), 8):
-                    batch = group_items[k:k + 8]
+                for k in range(0, len(group_items), activation_bs):
+                    batch = group_items[k:k + activation_bs]
                     seqs, plens, lab = [], [], []
                     for it in batch:
                         ptxt = M.build_prompt_text(it["direction"], it["source"])
@@ -1752,7 +1687,6 @@ def task_R48C08(ctx):
 # =========================================================================== R48G04
 def task_R48G04(ctx):
     import torch
-    import torch.nn.functional as F
     import trainlib as T
     from safetensors.torch import load_file
     lock = ctx.done_json("R48C02", "lock.json")
@@ -1898,7 +1832,6 @@ def task_R48G04(ctx):
 
 # =========================================================================== R48C09
 def task_R48C09(ctx):
-    import numpy as np
     rank = ctx.done_json("R48C08", "rank.json")
     lr_lines = C.read_jsonl(ctx.done_artifact("R48G04", "lr.jsonl"))
     lr_meta = ctx.done_json("R48G04", "lr_meta.json")
@@ -2141,7 +2074,6 @@ def task_R48C10(ctx):
 # =========================================================================== R48C11 (needs G05 done; keep separate below)
 # =========================================================================== R48G05
 def _greedy_module(model, tok, source, direction="my-zh", cap=16):
-    import torch
     ptxt = M.build_prompt_text(direction, source)
     rendered = tok.apply_chat_template([{"role": "user", "content": ptxt}],
                                        add_generation_prompt=True, tokenize=False)
@@ -2584,7 +2516,7 @@ def task_R48G06(ctx):
         tok, model, minfo = M.load_arm("base18")
         if adapter_dir_arg is not None:
             from peft import PeftModel
-            model = PeftModel.from_pretrained(model.get_base_model(), str(adapter_dir_arg), is_trainable=False).eval()
+            model = PeftModel.from_pretrained(_base_for_adapter(model), str(adapter_dir_arg), is_trainable=False).eval()
         dec = T.decoder_layers(model)
         vals = []
         with torch.inference_mode():
@@ -2647,7 +2579,7 @@ def task_R48G06(ctx):
     def ablate_effect(edge_list):
         tok, model, _ = M.load_arm("base18")
         from peft import PeftModel
-        model = PeftModel.from_pretrained(model.get_base_model(), str(adapter_dir), is_trainable=False).eval()
+        model = PeftModel.from_pretrained(_base_for_adapter(model), str(adapter_dir), is_trainable=False).eval()
         dec = T.decoder_layers(model)
         effects = []
         with torch.inference_mode():
@@ -2830,7 +2762,6 @@ def _score_outputs_against_base(ctx, arm, seed, records, base_scores, base_crit,
 
 
 def task_R48G07(ctx):
-    import numpy as np
     import torch
     import trainlib as T
     lock = ctx.done_json("R48C02", "lock.json")
@@ -3053,7 +2984,6 @@ def task_R48C13(ctx):
         n = len(x)
         rx = {k: i for i, k in enumerate(x)}
         ry = {k: i for i, k in enumerate(y)}
-        import math
         d = sum((rx[k] - ry[k]) ** 2 for k in rx if k in ry)
         m = sum(1 for k in rx if k in ry)
         return 1 - (6 * d) / (m * (m ** 2 - 1)) if m > 1 else None
@@ -3186,6 +3116,9 @@ class tempfile_dir:
 # =========================================================================== R48C14
 def task_R48C14(ctx):
     lock = ctx.done_json("R48C02", "lock.json")
+    handoff = ctx.done_json("R48C01", "handoff.json")
+    if handoff.get("status") != "DONE":
+        return {"status": "BLOCKED", "note": "validated R47 handoff required for R48 final"}
     gate = ctx.done_json("R48C13", "gate48.json")
     baseline = ctx.done_json("R48C03", "baseline.json")
     tokens = ctx.done_json("R48C05", "tokens.json")
@@ -3205,7 +3138,8 @@ def task_R48C14(ctx):
     # desensitized summary (no raw source/reference/translation text)
     summary = {
         "schema": "hy-mt3-r48-final-v1", "task": "R48C14", "status": "DONE",
-        "round": "R48", "plan_sha": C.PLAN_SHA, "r47_result_sha": lock["r47_result_sha"],
+        "round": "R48", "plan_sha": C.PLAN_SHA, "r47_result_sha": handoff["r47_result_sha"],
+        "r47_handoff_sha256": C.sha256_file(ctx.done_artifact("R48C01", "handoff.json")),
         "tasks": states,
         "hypotheses": {
             "H_mechanism_predicts_training": {"evidence": "R48G05/R48C11 localisation effects; R48G07 pilot", "gate48": {"rank_supported": gate["rank_supported"], "language_supported": gate["language_supported"]}},
@@ -3276,7 +3210,7 @@ def task_R48C14(ctx):
     ctx.write_json("R48-final.json", summary)
     # ledger snippets for Git sync (desensitized)
     md_lines = ["# Hy-MT3 R48 · 模型机制理解与训练策略发现", "",
-                f"- PLAN_SHA: `{C.PLAN_SHA}`", f"- R47_RESULT_SHA: `{lock['r47_result_sha']}`",
+                f"- PLAN_SHA: `{C.PLAN_SHA}`", f"- R47_RESULT_SHA: `{handoff['r47_result_sha']}`",
                 f"- fixed reference: `{baseline['fixed_reference']}`",
                 f"- short-training uniform scheme: 256 attn-rank units (15,990,784 LoRA params), 200 steps, effective batch 16, seed 47 (+83/131 for finalists)",
                 f"- rank gate: `{gate['rank_supported']}`; language gate: `{gate['language_supported']}`; dict admitted: `{errors['dict_admitted']}`",
@@ -3287,7 +3221,7 @@ def task_R48C14(ctx):
     md_lines += ["", "## Archives", ""] + [f"- `{a['zip']}` sha256 `{a['sha256']}` verified={a['verified']}" for a in archives]
     ctx.write_text("hy-mt3-r48.md", "\n".join(md_lines) + "\n")
     ledger = {"round": "R48", "tasks": "R48C01-R48C14+G01-G07", "plan_sha": C.PLAN_SHA,
-              "r47_result_sha": lock["r47_result_sha"], "result": "R48 complete; see R48-final.json",
+              "r47_result_sha": handoff["r47_result_sha"], "result": "R48 complete; see R48-final.json",
               "rank_supported": gate["rank_supported"], "language_supported": gate["language_supported"],
               "archives": [{"zip": os.path.basename(a["zip"]), "sha256": a["sha256"]} for a in archives],
               "limitations": summary["limits"]}
