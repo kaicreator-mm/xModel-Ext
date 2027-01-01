@@ -9,3 +9,8 @@
 | [0.1.0 PRD](product/0.1.x/PRD-0.1.0.md) | 当前受审范围与验收要求 |
 
 独立产品审查：[R2 ACCEPT_SCOPED](https://github.com/kaicreator-mm/xModel-Ext/issues/1#issuecomment-7712792090)。后续 L2、DAG、实际验证及发布文档在相应阶段建立，不预建空目录或虚构运行结果。
+
+## 模型研究记录
+
+- [Hy-MT3 1.8B 中缅特化路线](research/hy-mt3-1_8b-bilingual-specialization-roadmap.md)
+- [R47 神经网络编程与因果干预逐轮结果](research/hy-mt3-r47.md) · [机器可读清单](research/hy-mt3-r47.jsonl)
