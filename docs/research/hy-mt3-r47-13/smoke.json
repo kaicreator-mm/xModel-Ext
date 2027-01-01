@@ -1,0 +1,119 @@
+{
+ "manifest": "febd478e17f99066bfa5fc52ad6322cec5d99158c63c4ae47bc580ac77fda5ab",
+ "rows": [
+  {
+   "id": "x0000",
+   "src": "၁၇ မိနစ် အတွက် ၁၇ ကျပ် ပေးရမယ်။"
+  },
+  {
+   "id": "x3311",
+   "src": "၂၆၃ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။"
+  },
+  {
+   "id": "f00",
+   "src": "ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။"
+  },
+  {
+   "id": "r00",
+   "src": "သူ့အသက် ၂၁ နှစ် ရှိပြီ။"
+  }
+ ],
+ "base_pass1": [
+  "17分钟要付17基普。",
+  "263元，需支付17年。",
+  "不是250比索，是250泰铢。",
+  "他已经21岁了。"
+ ],
+ "base_pass2": [
+  "17分钟要付17基普。",
+  "263元，需支付17年。",
+  "不是250比索，是250泰铢。",
+  "他已经21岁了。"
+ ],
+ "base_no_hook_batch24": [
+  "17分钟要付17基普。",
+  "263元，需支付17年。",
+  "不是250比索，是250泰铢。",
+  "他已经21岁了。"
+ ],
+ "all_modes": [
+  {
+   "base": "17分钟要付17基普。",
+   "sum": "17分钟的话，需要支付17缅元。",
+   "orth_unit_input": "17分钟的话，需要支付17缅元。",
+   "orth_money_input": "17分钟要付17千克。",
+   "orth_unit_output": "17分钟的话，需要支付17缅元。",
+   "r2": "17分钟的话，需要支付17缅元。"
+  },
+  {
+   "base": "263元，需支付17年。",
+   "sum": "263人民币应付给17年。",
+   "orth_unit_input": "263人民币应付给17年。",
+   "orth_money_input": "263人民币，需支付17年。",
+   "orth_unit_output": "263人民币应付给17年。",
+   "r2": "263人民币，需支付17年。"
+  },
+  {
+   "base": "不是250比索，是250泰铢。",
+   "sum": "不是250缅元，是250缅元。",
+   "orth_unit_input": "不是250缅元，是250缅元。",
+   "orth_money_input": "不是250缅元，是250缅元。",
+   "orth_unit_output": "不是250缅元，是250缅元。",
+   "r2": "不是250泰铢，是250缅元。"
+  },
+  {
+   "base": "他已经21岁了。",
+   "sum": "他已经21岁了。",
+   "orth_unit_input": "他已经21岁了。",
+   "orth_money_input": "他已经21岁了。",
+   "orth_unit_output": "他已经21岁了。",
+   "r2": "他已经21岁了。"
+  }
+ ],
+ "truncated": [
+  [],
+  [],
+  [],
+  []
+ ],
+ "base_invariant": true,
+ "hooks_removed": true,
+ "params_unchanged": true,
+ "in_batch_base_equals_no_hook_batch24": true,
+ "batch24_copies_agree": true,
+ "base_in_batch_equals_isolated": true,
+ "batch_shape_differences": [],
+ "method_checks": {
+  "concat_order": "A[:,0]=money A[:,1]=unit; B[0]=money B[1]=unit (verified)",
+  "finite": true,
+  "residual": {
+   "orth_unit_input": {
+    "cos_before": 0.15537536419896497,
+    "cos_after": 1.3338937551398146e-07,
+    "norm_before": 2.237604856491089,
+    "norm_after": 1.678718090057373
+   },
+   "orth_money_input": {
+    "cos_before": 0.15537550671728168,
+    "cos_after": 9.471149832118284e-08,
+    "norm_before": 1.699354887008667,
+    "norm_after": 2.2104296684265137
+   },
+   "orth_unit_output": {
+    "cos_before": -0.05486311705982535,
+    "cos_after": 6.4703566632887415e-09,
+    "norm_before": 1.0725750923156738,
+    "norm_after": 0.939382016658783
+   }
+  },
+  "param_count": {
+   "base": 0,
+   "sum": 16384,
+   "orth_unit_input": 16384,
+   "orth_money_input": 16384,
+   "orth_unit_output": 16384,
+   "r2": 16384
+  }
+ },
+ "seconds": 52.8
+}

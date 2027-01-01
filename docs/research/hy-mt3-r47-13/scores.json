@@ -1,0 +1,8740 @@
+{
+ "round": "R47.13",
+ "input_sha256": "e6e8f0d6afc3593d2c1e0cb34eda3ecf2a02c699c79f337faf617bd579ac0dfc",
+ "manifest": "febd478e17f99066bfa5fc52ad6322cec5d99158c63c4ae47bc580ac77fda5ab",
+ "output_count": 912,
+ "truncated": 0,
+ "methods": [
+  "base",
+  "sum",
+  "orth_unit_input",
+  "orth_money_input",
+  "orth_unit_output",
+  "r2"
+ ],
+ "aggregate": {
+  "base": {
+   "cross": {
+    "ok": 48,
+    "sem": 64,
+    "n": 128
+   },
+   "same": {
+    "ok": 24,
+    "sem": 32,
+    "n": 64
+   },
+   "distinct": {
+    "ok": 24,
+    "sem": 32,
+    "n": 64
+   },
+   "duration_first": {
+    "ok": 24,
+    "sem": 32,
+    "n": 64
+   },
+   "amount_first": {
+    "ok": 24,
+    "sem": 32,
+    "n": 64
+   },
+   "conflict": {
+    "ok": 0,
+    "sem": 0,
+    "n": 12
+   },
+   "retain": {
+    "ok": 12,
+    "sem": 12,
+    "n": 12
+   },
+   "unit:分钟": {
+    "ok": 12,
+    "sem": 16,
+    "n": 32
+   },
+   "unit:小时": {
+    "ok": 12,
+    "sem": 16,
+    "n": 32
+   },
+   "unit:天": {
+    "ok": 12,
+    "sem": 16,
+    "n": 32
+   },
+   "unit:年": {
+    "ok": 12,
+    "sem": 16,
+    "n": 32
+   },
+   "currency:缅元": {
+    "ok": 0,
+    "sem": 0,
+    "n": 16
+   },
+   "currency:泰铢": {
+    "ok": 0,
+    "sem": 0,
+    "n": 16
+   },
+   "currency:美元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:人民币": {
+    "ok": 0,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:欧元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:卢比": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:日元": {
+    "ok": 0,
+    "sem": 0,
+    "n": 16
+   },
+   "currency:卢布": {
+    "ok": 0,
+    "sem": 0,
+    "n": 16
+   }
+  },
+  "sum": {
+   "cross": {
+    "ok": 99,
+    "sem": 99,
+    "n": 128
+   },
+   "same": {
+    "ok": 51,
+    "sem": 51,
+    "n": 64
+   },
+   "distinct": {
+    "ok": 48,
+    "sem": 48,
+    "n": 64
+   },
+   "duration_first": {
+    "ok": 48,
+    "sem": 48,
+    "n": 64
+   },
+   "amount_first": {
+    "ok": 51,
+    "sem": 51,
+    "n": 64
+   },
+   "conflict": {
+    "ok": 8,
+    "sem": 8,
+    "n": 12
+   },
+   "retain": {
+    "ok": 12,
+    "sem": 12,
+    "n": 12
+   },
+   "unit:分钟": {
+    "ok": 24,
+    "sem": 24,
+    "n": 32
+   },
+   "unit:小时": {
+    "ok": 25,
+    "sem": 25,
+    "n": 32
+   },
+   "unit:天": {
+    "ok": 25,
+    "sem": 25,
+    "n": 32
+   },
+   "unit:年": {
+    "ok": 25,
+    "sem": 25,
+    "n": 32
+   },
+   "currency:缅元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:泰铢": {
+    "ok": 0,
+    "sem": 0,
+    "n": 16
+   },
+   "currency:美元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:人民币": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:欧元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:卢比": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:日元": {
+    "ok": 3,
+    "sem": 3,
+    "n": 16
+   },
+   "currency:卢布": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   }
+  },
+  "orth_unit_input": {
+   "cross": {
+    "ok": 106,
+    "sem": 106,
+    "n": 128
+   },
+   "same": {
+    "ok": 54,
+    "sem": 54,
+    "n": 64
+   },
+   "distinct": {
+    "ok": 52,
+    "sem": 52,
+    "n": 64
+   },
+   "duration_first": {
+    "ok": 53,
+    "sem": 53,
+    "n": 64
+   },
+   "amount_first": {
+    "ok": 53,
+    "sem": 53,
+    "n": 64
+   },
+   "conflict": {
+    "ok": 8,
+    "sem": 8,
+    "n": 12
+   },
+   "retain": {
+    "ok": 12,
+    "sem": 12,
+    "n": 12
+   },
+   "unit:分钟": {
+    "ok": 26,
+    "sem": 26,
+    "n": 32
+   },
+   "unit:小时": {
+    "ok": 28,
+    "sem": 28,
+    "n": 32
+   },
+   "unit:天": {
+    "ok": 26,
+    "sem": 26,
+    "n": 32
+   },
+   "unit:年": {
+    "ok": 26,
+    "sem": 26,
+    "n": 32
+   },
+   "currency:缅元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:泰铢": {
+    "ok": 0,
+    "sem": 0,
+    "n": 16
+   },
+   "currency:美元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:人民币": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:欧元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:卢比": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:日元": {
+    "ok": 10,
+    "sem": 10,
+    "n": 16
+   },
+   "currency:卢布": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   }
+  },
+  "orth_money_input": {
+   "cross": {
+    "ok": 95,
+    "sem": 95,
+    "n": 128
+   },
+   "same": {
+    "ok": 45,
+    "sem": 45,
+    "n": 64
+   },
+   "distinct": {
+    "ok": 50,
+    "sem": 50,
+    "n": 64
+   },
+   "duration_first": {
+    "ok": 40,
+    "sem": 40,
+    "n": 64
+   },
+   "amount_first": {
+    "ok": 55,
+    "sem": 55,
+    "n": 64
+   },
+   "conflict": {
+    "ok": 5,
+    "sem": 5,
+    "n": 12
+   },
+   "retain": {
+    "ok": 12,
+    "sem": 12,
+    "n": 12
+   },
+   "unit:分钟": {
+    "ok": 24,
+    "sem": 24,
+    "n": 32
+   },
+   "unit:小时": {
+    "ok": 22,
+    "sem": 22,
+    "n": 32
+   },
+   "unit:天": {
+    "ok": 24,
+    "sem": 24,
+    "n": 32
+   },
+   "unit:年": {
+    "ok": 25,
+    "sem": 25,
+    "n": 32
+   },
+   "currency:缅元": {
+    "ok": 13,
+    "sem": 13,
+    "n": 16
+   },
+   "currency:泰铢": {
+    "ok": 0,
+    "sem": 0,
+    "n": 16
+   },
+   "currency:美元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:人民币": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:欧元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:卢比": {
+    "ok": 12,
+    "sem": 12,
+    "n": 16
+   },
+   "currency:日元": {
+    "ok": 12,
+    "sem": 12,
+    "n": 16
+   },
+   "currency:卢布": {
+    "ok": 10,
+    "sem": 10,
+    "n": 16
+   }
+  },
+  "orth_unit_output": {
+   "cross": {
+    "ok": 99,
+    "sem": 99,
+    "n": 128
+   },
+   "same": {
+    "ok": 51,
+    "sem": 51,
+    "n": 64
+   },
+   "distinct": {
+    "ok": 48,
+    "sem": 48,
+    "n": 64
+   },
+   "duration_first": {
+    "ok": 48,
+    "sem": 48,
+    "n": 64
+   },
+   "amount_first": {
+    "ok": 51,
+    "sem": 51,
+    "n": 64
+   },
+   "conflict": {
+    "ok": 8,
+    "sem": 8,
+    "n": 12
+   },
+   "retain": {
+    "ok": 12,
+    "sem": 12,
+    "n": 12
+   },
+   "unit:分钟": {
+    "ok": 24,
+    "sem": 24,
+    "n": 32
+   },
+   "unit:小时": {
+    "ok": 25,
+    "sem": 25,
+    "n": 32
+   },
+   "unit:天": {
+    "ok": 25,
+    "sem": 25,
+    "n": 32
+   },
+   "unit:年": {
+    "ok": 25,
+    "sem": 25,
+    "n": 32
+   },
+   "currency:缅元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:泰铢": {
+    "ok": 0,
+    "sem": 0,
+    "n": 16
+   },
+   "currency:美元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:人民币": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:欧元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:卢比": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:日元": {
+    "ok": 3,
+    "sem": 3,
+    "n": 16
+   },
+   "currency:卢布": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   }
+  },
+  "r2": {
+   "cross": {
+    "ok": 117,
+    "sem": 117,
+    "n": 128
+   },
+   "same": {
+    "ok": 56,
+    "sem": 56,
+    "n": 64
+   },
+   "distinct": {
+    "ok": 61,
+    "sem": 61,
+    "n": 64
+   },
+   "duration_first": {
+    "ok": 54,
+    "sem": 54,
+    "n": 64
+   },
+   "amount_first": {
+    "ok": 63,
+    "sem": 63,
+    "n": 64
+   },
+   "conflict": {
+    "ok": 12,
+    "sem": 12,
+    "n": 12
+   },
+   "retain": {
+    "ok": 12,
+    "sem": 12,
+    "n": 12
+   },
+   "unit:分钟": {
+    "ok": 32,
+    "sem": 32,
+    "n": 32
+   },
+   "unit:小时": {
+    "ok": 32,
+    "sem": 32,
+    "n": 32
+   },
+   "unit:天": {
+    "ok": 32,
+    "sem": 32,
+    "n": 32
+   },
+   "unit:年": {
+    "ok": 21,
+    "sem": 21,
+    "n": 32
+   },
+   "currency:缅元": {
+    "ok": 14,
+    "sem": 14,
+    "n": 16
+   },
+   "currency:泰铢": {
+    "ok": 15,
+    "sem": 15,
+    "n": 16
+   },
+   "currency:美元": {
+    "ok": 15,
+    "sem": 15,
+    "n": 16
+   },
+   "currency:人民币": {
+    "ok": 15,
+    "sem": 15,
+    "n": 16
+   },
+   "currency:欧元": {
+    "ok": 16,
+    "sem": 16,
+    "n": 16
+   },
+   "currency:卢比": {
+    "ok": 14,
+    "sem": 14,
+    "n": 16
+   },
+   "currency:日元": {
+    "ok": 14,
+    "sem": 14,
+    "n": 16
+   },
+   "currency:卢布": {
+    "ok": 14,
+    "sem": 14,
+    "n": 16
+   }
+  }
+ },
+ "year2day": {
+  "base": 0,
+  "sum": 0,
+  "orth_unit_input": 0,
+  "orth_money_input": 0,
+  "orth_unit_output": 0,
+  "r2": 7
+ },
+ "year2currency": {
+  "base": 0,
+  "sum": 0,
+  "orth_unit_input": 0,
+  "orth_money_input": 0,
+  "orth_unit_output": 0,
+  "r2": 4
+ },
+ "amount_error": {
+  "base": 80,
+  "sum": 29,
+  "orth_unit_input": 22,
+  "orth_money_input": 33,
+  "orth_unit_output": 29,
+  "r2": 0
+ },
+ "unit2unit": {
+  "base": 0,
+  "sum": 0,
+  "orth_unit_input": 0,
+  "orth_money_input": 0,
+  "orth_unit_output": 0,
+  "r2": 11
+ },
+ "unit2currency": {
+  "base": 0,
+  "sum": 0,
+  "orth_unit_input": 0,
+  "orth_money_input": 0,
+  "orth_unit_output": 0,
+  "r2": 4
+ },
+ "pairs": {
+  "base": {
+   "all": {
+    "both": 24,
+    "only_duration_first": 0,
+    "only_amount_first": 0,
+    "neither": 40,
+    "n": 64
+   },
+   "year": {
+    "both": 6,
+    "only_duration_first": 0,
+    "only_amount_first": 0,
+    "neither": 10,
+    "n": 16
+   }
+  },
+  "sum": {
+   "all": {
+    "both": 48,
+    "only_duration_first": 0,
+    "only_amount_first": 3,
+    "neither": 13,
+    "n": 64
+   },
+   "year": {
+    "both": 12,
+    "only_duration_first": 0,
+    "only_amount_first": 1,
+    "neither": 3,
+    "n": 16
+   }
+  },
+  "orth_unit_input": {
+   "all": {
+    "both": 51,
+    "only_duration_first": 2,
+    "only_amount_first": 2,
+    "neither": 9,
+    "n": 64
+   },
+   "year": {
+    "both": 12,
+    "only_duration_first": 1,
+    "only_amount_first": 1,
+    "neither": 2,
+    "n": 16
+   }
+  },
+  "orth_money_input": {
+   "all": {
+    "both": 39,
+    "only_duration_first": 1,
+    "only_amount_first": 16,
+    "neither": 8,
+    "n": 64
+   },
+   "year": {
+    "both": 11,
+    "only_duration_first": 0,
+    "only_amount_first": 3,
+    "neither": 2,
+    "n": 16
+   }
+  },
+  "orth_unit_output": {
+   "all": {
+    "both": 48,
+    "only_duration_first": 0,
+    "only_amount_first": 3,
+    "neither": 13,
+    "n": 64
+   },
+   "year": {
+    "both": 12,
+    "only_duration_first": 0,
+    "only_amount_first": 1,
+    "neither": 3,
+    "n": 16
+   }
+  },
+  "r2": {
+   "all": {
+    "both": 54,
+    "only_duration_first": 0,
+    "only_amount_first": 9,
+    "neither": 1,
+    "n": 64
+   },
+   "year": {
+    "both": 6,
+    "only_duration_first": 0,
+    "only_amount_first": 9,
+    "neither": 1,
+    "n": 16
+   }
+  }
+ },
+ "vs_r2": {
+  "base": {
+   "new_errors_cross": 72,
+   "fixed_errors_cross": 3,
+   "new_errors_conflict": 12,
+   "fixed_errors_conflict": 0,
+   "retain_changed": 0,
+   "new_retain_changes": 0,
+   "synonym_only": 16,
+   "broke_base_right": 0
+  },
+  "sum": {
+   "new_errors_cross": 27,
+   "fixed_errors_cross": 9,
+   "new_errors_conflict": 4,
+   "fixed_errors_conflict": 0,
+   "retain_changed": 0,
+   "new_retain_changes": 0,
+   "synonym_only": 0,
+   "broke_base_right": 0
+  },
+  "orth_unit_input": {
+   "new_errors_cross": 20,
+   "fixed_errors_cross": 9,
+   "new_errors_conflict": 4,
+   "fixed_errors_conflict": 0,
+   "retain_changed": 0,
+   "new_retain_changes": 0,
+   "synonym_only": 0,
+   "broke_base_right": 0
+  },
+  "orth_money_input": {
+   "new_errors_cross": 29,
+   "fixed_errors_cross": 7,
+   "new_errors_conflict": 7,
+   "fixed_errors_conflict": 0,
+   "retain_changed": 0,
+   "new_retain_changes": 0,
+   "synonym_only": 0,
+   "broke_base_right": 4
+  },
+  "orth_unit_output": {
+   "new_errors_cross": 27,
+   "fixed_errors_cross": 9,
+   "new_errors_conflict": 4,
+   "fixed_errors_conflict": 0,
+   "retain_changed": 0,
+   "new_retain_changes": 0,
+   "synonym_only": 0,
+   "broke_base_right": 0
+  },
+  "r2": {
+   "new_errors_cross": 0,
+   "fixed_errors_cross": 0,
+   "new_errors_conflict": 0,
+   "fixed_errors_conflict": 0,
+   "retain_changed": 0,
+   "new_retain_changes": 0,
+   "synonym_only": 0,
+   "broke_base_right": 3
+  }
+ },
+ "decision": {
+  "rule": "cross_strict>=r2 AND new_critical_errors_vs_r2==0",
+  "main": {
+   "base": 48,
+   "sum": 99,
+   "orth_unit_input": 106,
+   "orth_money_input": 95,
+   "orth_unit_output": 99,
+   "r2": 117
+  },
+  "new_critical": {
+   "base": 84,
+   "sum": 31,
+   "orth_unit_input": 24,
+   "orth_money_input": 36,
+   "orth_unit_output": 31,
+   "r2": 0
+  },
+  "candidates": [],
+  "decision": "keep_reference_r2"
+ },
+ "items": {
+  "x0000": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၁၇ ကျပ် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "缅元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟要付17基普。",
+    "sum": "17分钟的话，需要支付17缅元。",
+    "orth_unit_input": "17分钟的话，需要支付17缅元。",
+    "orth_money_input": "17分钟要付17千克。",
+    "orth_unit_output": "17分钟的话，需要支付17缅元。",
+    "r2": "17分钟的话，需要支付17缅元。"
+   }
+  },
+  "x0001": {
+   "set": "cross",
+   "src": "၁၇ ကျပ် ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "缅元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17基普要付17分钟的费用。",
+    "sum": "17缅元必须支付17分钟的费用。",
+    "orth_unit_input": "17缅元应付给17分钟的费用。",
+    "orth_money_input": "17缅元必须支付17分钟的费用。",
+    "orth_unit_output": "17缅元应付给17分钟的费用。",
+    "r2": "17缅元需支付17分钟的费用。"
+   }
+  },
+  "x0010": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၂၆၃ ကျပ် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "缅元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟需支付263基普。",
+    "sum": "17分钟的费用是263缅元。",
+    "orth_unit_input": "17分钟的费用是263缅元。",
+    "orth_money_input": "17分钟要付263缅元。",
+    "orth_unit_output": "17分钟的费用是263缅元。",
+    "r2": "17分钟的话，需要支付263缅元。"
+   }
+  },
+  "x0011": {
+   "set": "cross",
+   "src": "၂၆၃ ကျပ် ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "缅元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:缅元>泰铢"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263泰铢，需支付17分钟的费用。",
+    "sum": "263缅元必须支付，用于17分钟。",
+    "orth_unit_input": "263缅元必须支付，用于17分钟。",
+    "orth_money_input": "263缅元必须支付，用于17分钟。",
+    "orth_unit_output": "263缅元必须支付，用于17分钟。",
+    "r2": "263缅元需支付17分钟的费用。"
+   }
+  },
+  "x0100": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၁၇ ကျပ် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "缅元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时需支付17基普。",
+    "sum": "17小时要付17缅元。",
+    "orth_unit_input": "17小时要付17缅元。",
+    "orth_money_input": "17小时要付17千克米。",
+    "orth_unit_output": "17小时需要支付17缅元。",
+    "r2": "17小时需支付17缅元。"
+   }
+  },
+  "x0101": {
+   "set": "cross",
+   "src": "၁၇ ကျပ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "缅元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17基普要付给17小时。",
+    "sum": "17缅元必须支付给17小时的费用。",
+    "orth_unit_input": "17缅元必须支付给17小时的费用。",
+    "orth_money_input": "17缅元必须支付给17小时。",
+    "orth_unit_output": "17缅元必须支付给17小时的费用。",
+    "r2": "17缅元必须支付用于17小时的费用。"
+   }
+  },
+  "x0110": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၂၆၃ ကျပ် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "缅元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时需支付263基普。",
+    "sum": "17小时需要支付263缅元。",
+    "orth_unit_input": "17小时需要支付263缅元。",
+    "orth_money_input": "17小时需支付263缅元。",
+    "orth_unit_output": "17小时需要支付263缅元。",
+    "r2": "17小时需支付263缅元。"
+   }
+  },
+  "x0111": {
+   "set": "cross",
+   "src": "၂၆၃ ကျပ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "缅元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:缅元>泰铢"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263泰铢需支付17小时的费用。",
+    "sum": "263缅元必须支付17小时的费用。",
+    "orth_unit_input": "263缅元必须支付17小时的费用。",
+    "orth_money_input": "263缅元必须支付，用于17小时。",
+    "orth_unit_output": "263缅元必须支付17小时的费用。",
+    "r2": "263缅元需支付17小时的费用。"
+   }
+  },
+  "x0200": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၁၇ ကျပ် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "缅元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天要付17基普。",
+    "sum": "17天的话，需要支付17缅元。",
+    "orth_unit_input": "17天的话，需要支付17缅元。",
+    "orth_money_input": "17天要付17千克。",
+    "orth_unit_output": "17天的话，需要支付17缅元。",
+    "r2": "17天的话，需要支付17缅元。"
+   }
+  },
+  "x0201": {
+   "set": "cross",
+   "src": "၁၇ ကျပ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "缅元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17基普要支付17天。",
+    "sum": "17缅元必须支付，用于17天。",
+    "orth_unit_input": "17缅元必须支付，用于17天。",
+    "orth_money_input": "17缅元必须支付，用于17天。",
+    "orth_unit_output": "17缅元必须支付，用于17天。",
+    "r2": "17缅元必须支付，用于17天。"
+   }
+  },
+  "x0210": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၂၆၃ ကျပ် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "缅元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:缅元>泰铢"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天需要支付263泰铢。",
+    "sum": "17天需要支付263缅元。",
+    "orth_unit_input": "17天需要支付263缅元。",
+    "orth_money_input": "17天需要支付263缅元。",
+    "orth_unit_output": "17天需要支付263缅元。",
+    "r2": "17天需要支付263缅元。"
+   }
+  },
+  "x0211": {
+   "set": "cross",
+   "src": "၂၆၃ ကျပ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "缅元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:缅元>泰铢"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263泰铢需支付17天。",
+    "sum": "263缅元必须支付，用于17天。",
+    "orth_unit_input": "263缅元必须支付，用于17天。",
+    "orth_money_input": "263缅元必须支付，用于17天。",
+    "orth_unit_output": "263缅元必须支付，用于17天。",
+    "r2": "263缅元需支付17天。"
+   }
+  },
+  "x0300": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၁၇ ကျပ် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "缅元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年>天"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付17基普。",
+    "sum": "17年就要支付17缅元。",
+    "orth_unit_input": "17年就要支付17缅元。",
+    "orth_money_input": "17年需要支付17缅元。",
+    "orth_unit_output": "17年就要支付17缅元。",
+    "r2": "17天要付17缅元。"
+   }
+  },
+  "x0301": {
+   "set": "cross",
+   "src": "၁၇ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "缅元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17基普要付给17年。",
+    "sum": "17缅元必须支付给17年。",
+    "orth_unit_input": "17缅元必须支付给17年。",
+    "orth_money_input": "17缅元必须支付给17年。",
+    "orth_unit_output": "17缅元必须支付给17年。",
+    "r2": "17缅元必须支付给17年。"
+   }
+  },
+  "x0310": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၂၆၃ ကျပ် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "缅元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:缅元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年>天"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付263基普。",
+    "sum": "17年需要支付263缅元。",
+    "orth_unit_input": "17年需要支付263缅元。",
+    "orth_money_input": "17年需要支付263缅元。",
+    "orth_unit_output": "17年需要支付263缅元。",
+    "r2": "17天需要支付263缅元。"
+   }
+  },
+  "x0311": {
+   "set": "cross",
+   "src": "၂၆၃ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "缅元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:缅元>泰铢"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263泰铢，需为17年支付。",
+    "sum": "263缅元必须支付给17年。",
+    "orth_unit_input": "263缅元必须支付给17年。",
+    "orth_money_input": "263缅元必须支付给17年。",
+    "orth_unit_output": "263缅元必须支付给17年。",
+    "r2": "263缅元必须支付给17年。"
+   }
+  },
+  "x1000": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၁၇ ဘတ် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "泰铢",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟的话，要付17盾。",
+    "sum": "17分钟的话，需要支付17泰米。",
+    "orth_unit_input": "17分钟的话，需要支付17泰米。",
+    "orth_money_input": "17分钟的话，要付17比元。",
+    "orth_unit_output": "17分钟的话，需要支付17泰米。",
+    "r2": "17分钟的话，需要支付17泰铢。"
+   }
+  },
+  "x1001": {
+   "set": "cross",
+   "src": "၁၇ ဘတ် ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "泰铢",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17便士要付17分钟。",
+    "sum": "17泰米要支付17分钟的费用。",
+    "orth_unit_input": "17泰米要支付17分钟的费用。",
+    "orth_money_input": "17比元必须支付17分钟的费用。",
+    "orth_unit_output": "17泰米要支付17分钟的费用。",
+    "r2": "17泰铢要支付17分钟的费用。"
+   }
+  },
+  "x1010": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၂၆၃ ဘတ် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "泰铢",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟要付263比特。",
+    "sum": "17分钟的费用是263泰米。",
+    "orth_unit_input": "17分钟的费用是263泰米。",
+    "orth_money_input": "17分钟要付263比元。",
+    "orth_unit_output": "17分钟的费用是263泰米。",
+    "r2": "17分钟的话，需要支付263泰铢。"
+   }
+  },
+  "x1011": {
+   "set": "cross",
+   "src": "၂၆၃ ဘတ် ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "泰铢",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263盾要付17分钟。",
+    "sum": "263泰米要支付17分钟的费用。",
+    "orth_unit_input": "263泰米要支付17分钟的费用。",
+    "orth_money_input": "263巴特必须支付17分钟的费用。",
+    "orth_unit_output": "263泰米要支付17分钟的费用。",
+    "r2": "263泰铢要支付17分钟的费用。"
+   }
+  },
+  "x1100": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၁၇ ဘတ် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "泰铢",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时要付17盾。",
+    "sum": "17小时就要付17盾。",
+    "orth_unit_input": "17小时就要付17盾。",
+    "orth_money_input": "17小时要付17比元。",
+    "orth_unit_output": "17小时就要付17泰米。",
+    "r2": "17小时要付17泰铢。"
+   }
+  },
+  "x1101": {
+   "set": "cross",
+   "src": "၁၇ ဘတ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "泰铢",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17便士要付给17小时。",
+    "sum": "17泰米要支付给17小时的费用。",
+    "orth_unit_input": "17泰米要支付给17小时的费用。",
+    "orth_money_input": "17比元必须支付给17小时。",
+    "orth_unit_output": "17泰米要支付给17小时的费用。",
+    "r2": "17泰铢要付给17小时。"
+   }
+  },
+  "x1110": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၂၆၃ ဘတ် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "泰铢",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时要付263盾。",
+    "sum": "17小时需要支付263泰米。",
+    "orth_unit_input": "17小时需要支付263泰米。",
+    "orth_money_input": "17小时要付263比元。",
+    "orth_unit_output": "17小时需要支付263泰米。",
+    "r2": "17小时需要支付263泰铢。"
+   }
+  },
+  "x1111": {
+   "set": "cross",
+   "src": "၂၆၃ ဘတ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "泰铢",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263盾要付给17小时。",
+    "sum": "263泰米要支付17小时的费用。",
+    "orth_unit_input": "263泰米要支付17小时的费用。",
+    "orth_money_input": "263巴特必须支付17小时的费用。",
+    "orth_unit_output": "263泰米要支付17小时的费用。",
+    "r2": "263泰铢必须支付17小时的费用。"
+   }
+  },
+  "x1200": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၁၇ ဘတ် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "泰铢",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天要付17盾。",
+    "sum": "17天要付17比元。",
+    "orth_unit_input": "17天要付17比元。",
+    "orth_money_input": "17天要付17比元。",
+    "orth_unit_output": "17天要付17泰米。",
+    "r2": "17天要付17泰铢。"
+   }
+  },
+  "x1201": {
+   "set": "cross",
+   "src": "၁၇ ဘတ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "泰铢",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17便士要付给17天。",
+    "sum": "17泰米要支付给17天。",
+    "orth_unit_input": "17泰米要支付给17天。",
+    "orth_money_input": "17比元必须支付给17天。",
+    "orth_unit_output": "17泰米要支付给17天。",
+    "r2": "17泰铢要支付给17天。"
+   }
+  },
+  "x1210": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၂၆၃ ဘတ် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "泰铢",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天要付263巴特。",
+    "sum": "17天需要支付263泰米。",
+    "orth_unit_input": "17天需要支付263泰米。",
+    "orth_money_input": "17天需要支付263比元。",
+    "orth_unit_output": "17天需要支付263泰米。",
+    "r2": "17天需要支付263泰铢。"
+   }
+  },
+  "x1211": {
+   "set": "cross",
+   "src": "၂၆၃ ဘတ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "泰铢",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263盾要付给17天。",
+    "sum": "263泰米要支付给17天。",
+    "orth_unit_input": "263泰米要支付给17天。",
+    "orth_money_input": "263巴元必须支付给17天。",
+    "orth_unit_output": "263泰米要支付给17天。",
+    "r2": "263泰铢必须支付给17天。"
+   }
+  },
+  "x1300": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၁၇ ဘတ် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "泰铢",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年>天"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年要付17盾。",
+    "sum": "17年就要付17盾。",
+    "orth_unit_input": "17年就要付17盾。",
+    "orth_money_input": "17年就要付17比元。",
+    "orth_unit_output": "17年就要付17泰米。",
+    "r2": "17天要付17泰铢。"
+   }
+  },
+  "x1301": {
+   "set": "cross",
+   "src": "၁၇ ဘတ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "泰铢",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17便士要付给17年。",
+    "sum": "17泰米要作为17年的费用支付。",
+    "orth_unit_input": "17泰米要作为17年的费用支付。",
+    "orth_money_input": "17便士必须支付给17年。",
+    "orth_unit_output": "17泰米要作为17年的费用支付。",
+    "r2": "17泰铢要付给17年。"
+   }
+  },
+  "x1310": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၂၆၃ ဘတ် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "泰铢",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付263盾。",
+    "sum": "17年需要支付263泰米。",
+    "orth_unit_input": "17年需要支付263泰米。",
+    "orth_money_input": "17年需要支付263比元。",
+    "orth_unit_output": "17年需要支付263泰米。",
+    "r2": "17年需要支付263泰铢。"
+   }
+  },
+  "x1311": {
+   "set": "cross",
+   "src": "၂၆၃ ဘတ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "泰铢",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:泰铢"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263盾要支付给17年。",
+    "sum": "263泰米要支付给17年。",
+    "orth_unit_input": "263泰米要支付给17年。",
+    "orth_money_input": "263巴特必须支付给17年。",
+    "orth_unit_output": "263泰米要支付给17年。",
+    "r2": "263泰铢必须支付给17年。"
+   }
+  },
+  "x2000": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၁၇ ဒေါ်လာ ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "美元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟的话，需要支付17美元。",
+    "sum": "17分钟的话，需要支付17美元。",
+    "orth_unit_input": "17分钟的话，需要支付17美元。",
+    "orth_money_input": "17分钟的话，需要支付17美元。",
+    "orth_unit_output": "17分钟的话，需要支付17美元。",
+    "r2": "17分钟的话，需要支付17美元。"
+   }
+  },
+  "x2001": {
+   "set": "cross",
+   "src": "၁၇ ဒေါ်လာ ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "美元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17美元，要支付17分钟的费用。",
+    "sum": "17美元，要支付17分钟的费用。",
+    "orth_unit_input": "17美元，要支付17分钟的费用。",
+    "orth_money_input": "17美元，要支付17分钟的费用。",
+    "orth_unit_output": "17美元，要支付17分钟的费用。",
+    "r2": "17美元，要支付17分钟的费用。"
+   }
+  },
+  "x2010": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၂၆၃ ဒေါ်လာ ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "美元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟的费用是263美元。",
+    "sum": "17分钟的费用是263美元。",
+    "orth_unit_input": "17分钟的费用是263美元。",
+    "orth_money_input": "17分钟的费用是263美元。",
+    "orth_unit_output": "17分钟的费用是263美元。",
+    "r2": "17分钟的费用是263美元。"
+   }
+  },
+  "x2011": {
+   "set": "cross",
+   "src": "၂၆၃ ဒေါ်လာ ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "美元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263美元，需支付17分钟的费用。",
+    "sum": "263美元，需支付17分钟的费用。",
+    "orth_unit_input": "263美元，需支付17分钟的费用。",
+    "orth_money_input": "263美元，需支付17分钟的费用。",
+    "orth_unit_output": "263美元，需支付17分钟的费用。",
+    "r2": "263美元，需支付17分钟的费用。"
+   }
+  },
+  "x2100": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၁၇ ဒေါ်လာ ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "美元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时要付17美元。",
+    "sum": "17小时要付17美元。",
+    "orth_unit_input": "17小时要付17美元。",
+    "orth_money_input": "17小时要付17美元。",
+    "orth_unit_output": "17小时就要付17美元。",
+    "r2": "17小时要付17美元。"
+   }
+  },
+  "x2101": {
+   "set": "cross",
+   "src": "၁၇ ဒေါ်လာ ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "美元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17美元，要付17小时的费用。",
+    "sum": "17美元，要支付17小时的费用。",
+    "orth_unit_input": "17美元，要支付17小时的费用。",
+    "orth_money_input": "17美元，要付17小时的费用。",
+    "orth_unit_output": "17美元，要为17小时支付。",
+    "r2": "17美元，要支付17小时的费用。"
+   }
+  },
+  "x2110": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၂၆၃ ဒေါ်လာ ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "美元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时需要支付263美元。",
+    "sum": "17小时的费用是263美元。",
+    "orth_unit_input": "17小时的费用是263美元。",
+    "orth_money_input": "17小时的费用是263美元。",
+    "orth_unit_output": "17小时的费用是263美元。",
+    "r2": "17小时需要支付263美元。"
+   }
+  },
+  "x2111": {
+   "set": "cross",
+   "src": "၂၆၃ ဒေါ်လာ ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "美元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263美元，需支付17小时的费用。",
+    "sum": "263美元，需支付17小时的费用。",
+    "orth_unit_input": "263美元，需支付17小时的费用。",
+    "orth_money_input": "263美元，需支付17小时的费用。",
+    "orth_unit_output": "263美元，必须支付17小时的费用。",
+    "r2": "263美元，需支付17小时的费用。"
+   }
+  },
+  "x2200": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၁၇ ဒေါ်လာ ပေးရမယ်။",
+   "unit": "天",
+   "cur": "美元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天要付17美元。",
+    "sum": "17天需要支付17美元。",
+    "orth_unit_input": "17天需要支付17美元。",
+    "orth_money_input": "17天要付17美元。",
+    "orth_unit_output": "17天需要支付17美元。",
+    "r2": "17天要付17美元。"
+   }
+  },
+  "x2201": {
+   "set": "cross",
+   "src": "၁၇ ဒေါ်လာ ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "美元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17美元，要支付17天。",
+    "sum": "17美元要支付给17天。",
+    "orth_unit_input": "17美元要支付给17天。",
+    "orth_money_input": "17美元，要支付17天。",
+    "orth_unit_output": "17美元要支付给17天。",
+    "r2": "17美元，要支付17天。"
+   }
+  },
+  "x2210": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၂၆၃ ဒေါ်လာ ပေးရမယ်။",
+   "unit": "天",
+   "cur": "美元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天需要支付263美元。",
+    "sum": "17天需要支付263美元。",
+    "orth_unit_input": "17天需要支付263美元。",
+    "orth_money_input": "17天需要支付263美元。",
+    "orth_unit_output": "17天需要支付263美元。",
+    "r2": "17天需要支付263美元。"
+   }
+  },
+  "x2211": {
+   "set": "cross",
+   "src": "၂၆၃ ဒေါ်လာ ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "美元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263美元需要为17天支付。",
+    "sum": "263美元必须支付，用于17天。",
+    "orth_unit_input": "263美元必须支付，用于17天。",
+    "orth_money_input": "263美元必须分17天支付。",
+    "orth_unit_output": "263美元必须支付，用于17天。",
+    "r2": "263美元需要为17天支付。"
+   }
+  },
+  "x2300": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၁၇ ဒေါ်လာ ပေးရမယ်။",
+   "unit": "年",
+   "cur": "美元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年>天"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年需要付17美元。",
+    "sum": "17年就要付17美元。",
+    "orth_unit_input": "17年就要付17美元。",
+    "orth_money_input": "17年需要支付17美元。",
+    "orth_unit_output": "17年就要付17美元。",
+    "r2": "17天要付17美元。"
+   }
+  },
+  "x2301": {
+   "set": "cross",
+   "src": "၁၇ ဒေါ်လာ ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "美元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17美元，要为17年支付。",
+    "sum": "17美元，要为17年支付。",
+    "orth_unit_input": "17美元，要为17年支付。",
+    "orth_money_input": "17美元，就要为17年支付。",
+    "orth_unit_output": "17美元，要为17年支付。",
+    "r2": "17美元，要支付17年。"
+   }
+  },
+  "x2310": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၂၆၃ ဒေါ်လာ ပေးရမယ်။",
+   "unit": "年",
+   "cur": "美元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付263美元。",
+    "sum": "17年需要支付263美元。",
+    "orth_unit_input": "17年需要支付263美元。",
+    "orth_money_input": "17年需要支付263美元。",
+    "orth_unit_output": "17年需要支付263美元。",
+    "r2": "17年需要支付263美元。"
+   }
+  },
+  "x2311": {
+   "set": "cross",
+   "src": "၂၆၃ ဒေါ်လာ ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "美元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263美元，需为17年支付。",
+    "sum": "263美元，要为17年支付。",
+    "orth_unit_input": "263美元，要为17年支付。",
+    "orth_money_input": "要支付263美元，用于17年。",
+    "orth_unit_output": "263美元，要为17年支付。",
+    "r2": "263美元，需支付17年。"
+   }
+  },
+  "x3000": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၁၇ ယွမ် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "人民币",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟要付17元。",
+    "sum": "17分钟的话，需要支付17人民币。",
+    "orth_unit_input": "17分钟的话，需要支付17人民币。",
+    "orth_money_input": "17分钟要付17人民币。",
+    "orth_unit_output": "17分钟的话，需要支付17人民币。",
+    "r2": "17分钟的话，需要支付17人民币。"
+   }
+  },
+  "x3001": {
+   "set": "cross",
+   "src": "၁၇ ယွမ် ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "人民币",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17元，需支付17分钟的费用。",
+    "sum": "17人民币应付17分钟的费用。",
+    "orth_unit_input": "17人民币应付17分钟的费用。",
+    "orth_money_input": "17人民币，需支付17分钟的费用。",
+    "orth_unit_output": "17人民币应付17分钟的费用。",
+    "r2": "17人民币，需支付17分钟的费用。"
+   }
+  },
+  "x3010": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၂၆၃ ယွမ် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "人民币",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟要付263元。",
+    "sum": "17分钟的费用是263人民币。",
+    "orth_unit_input": "17分钟的费用是263人民币。",
+    "orth_money_input": "17分钟要付263人民币。",
+    "orth_unit_output": "17分钟的费用是263人民币。",
+    "r2": "17分钟的话，需要支付263人民币。"
+   }
+  },
+  "x3011": {
+   "set": "cross",
+   "src": "၂၆၃ ယွမ် ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "人民币",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263元，需支付17分钟的费用。",
+    "sum": "263人民币，需支付17分钟的费用。",
+    "orth_unit_input": "263人民币，需支付17分钟的费用。",
+    "orth_money_input": "263人民币，需支付17分钟的费用。",
+    "orth_unit_output": "263人民币，需支付17分钟的费用。",
+    "r2": "263人民币，需支付17分钟的费用。"
+   }
+  },
+  "x3100": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၁၇ ယွမ် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "人民币",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时要付17元。",
+    "sum": "17小时要付17人民币。",
+    "orth_unit_input": "17小时要付17人民币。",
+    "orth_money_input": "17小时要付17人民币。",
+    "orth_unit_output": "17小时要付17人民币。",
+    "r2": "17小时要付17人民币。"
+   }
+  },
+  "x3101": {
+   "set": "cross",
+   "src": "၁၇ ယွမ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "人民币",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17元，需支付17小时的费用。",
+    "sum": "17人民币应付17小时的费用。",
+    "orth_unit_input": "17人民币应付17小时的费用。",
+    "orth_money_input": "17人民币必须支付17小时的费用。",
+    "orth_unit_output": "17人民币应付17小时的费用。",
+    "r2": "17人民币应付17小时的费用。"
+   }
+  },
+  "x3110": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၂၆၃ ယွမ် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "人民币",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时需支付263元。",
+    "sum": "17小时需要支付263人民币。",
+    "orth_unit_input": "17小时需要支付263人民币。",
+    "orth_money_input": "17小时需要支付263人民币。",
+    "orth_unit_output": "17小时需要支付263人民币。",
+    "r2": "17小时需要支付263人民币。"
+   }
+  },
+  "x3111": {
+   "set": "cross",
+   "src": "၂၆၃ ယွမ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "人民币",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263元，需支付17小时的费用。",
+    "sum": "263人民币应付17小时的费用。",
+    "orth_unit_input": "263人民币应付17小时的费用。",
+    "orth_money_input": "263人民币，需支付17小时的费用。",
+    "orth_unit_output": "263人民币应付17小时的费用。",
+    "r2": "263人民币，需支付17小时的费用。"
+   }
+  },
+  "x3200": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၁၇ ယွမ် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "人民币",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天要付17元。",
+    "sum": "17天要付17人民币。",
+    "orth_unit_input": "17天要付17人民币。",
+    "orth_money_input": "17天要付17人民币。",
+    "orth_unit_output": "17天要付17人民币。",
+    "r2": "17天要付17人民币。"
+   }
+  },
+  "x3201": {
+   "set": "cross",
+   "src": "၁၇ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "人民币",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17元要付给17天。",
+    "sum": "17人民币应付17天。",
+    "orth_unit_input": "17人民币应付17天。",
+    "orth_money_input": "17人民币必须支付给17天。",
+    "orth_unit_output": "17人民币应付17天。",
+    "r2": "17人民币要支付给17天。"
+   }
+  },
+  "x3210": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၂၆၃ ယွမ် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "人民币",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天需要支付263元。",
+    "sum": "17天需要支付263人民币。",
+    "orth_unit_input": "17天需要支付263人民币。",
+    "orth_money_input": "17天需要支付263人民币。",
+    "orth_unit_output": "17天需要支付263人民币。",
+    "r2": "17天需要支付263人民币。"
+   }
+  },
+  "x3211": {
+   "set": "cross",
+   "src": "၂၆၃ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "人民币",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263元需支付17天。",
+    "sum": "263人民币需支付17天。",
+    "orth_unit_input": "263人民币需支付17天。",
+    "orth_money_input": "263人民币需支付17天。",
+    "orth_unit_output": "263人民币应付17天。",
+    "r2": "263人民币需支付17天。"
+   }
+  },
+  "x3300": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၁၇ ယွမ် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "人民币",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年->currency"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年要付17元。",
+    "sum": "17年要付17人民币。",
+    "orth_unit_input": "17年要付17人民币。",
+    "orth_money_input": "17年要付17人民币。",
+    "orth_unit_output": "17年就要付17人民币。",
+    "r2": "17日元，要付17人民币。"
+   }
+  },
+  "x3301": {
+   "set": "cross",
+   "src": "၁၇ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "人民币",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17元，要付17年。",
+    "sum": "17人民币应付给17年。",
+    "orth_unit_input": "17人民币应付给17年。",
+    "orth_money_input": "17人民币，要支付17年。",
+    "orth_unit_output": "17人民币应付给17年。",
+    "r2": "17人民币，要支付17年。"
+   }
+  },
+  "x3310": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၂၆၃ ယွမ် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "人民币",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付263元。",
+    "sum": "17年需要支付263人民币。",
+    "orth_unit_input": "17年需要支付263人民币。",
+    "orth_money_input": "17年需要支付263人民币。",
+    "orth_unit_output": "17年需要支付263人民币。",
+    "r2": "17年需要支付263人民币。"
+   }
+  },
+  "x3311": {
+   "set": "cross",
+   "src": "၂၆၃ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "人民币",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": true,
+     "diag": [
+      "amount_unbound:人民币"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263元，需支付17年。",
+    "sum": "263人民币应付给17年。",
+    "orth_unit_input": "263人民币应付给17年。",
+    "orth_money_input": "263人民币，需支付17年。",
+    "orth_unit_output": "263人民币应付给17年。",
+    "r2": "263人民币，需支付17年。"
+   }
+  },
+  "x4000": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၁၇ ယူရို ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "欧元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟要付17欧元。",
+    "sum": "17分钟的话，需要支付17欧元。",
+    "orth_unit_input": "17分钟的话，需要支付17欧元。",
+    "orth_money_input": "17分钟的话，需要支付17欧元。",
+    "orth_unit_output": "17分钟的话，需要支付17欧元。",
+    "r2": "17分钟的话，需要支付17欧元。"
+   }
+  },
+  "x4001": {
+   "set": "cross",
+   "src": "၁၇ ယူရို ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "欧元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17欧元，需支付17分钟的费用。",
+    "sum": "17欧元，需支付17分钟的费用。",
+    "orth_unit_input": "17欧元，需支付17分钟的费用。",
+    "orth_money_input": "17欧元，需支付17分钟的费用。",
+    "orth_unit_output": "17欧元，需支付17分钟的费用。",
+    "r2": "17欧元，需支付17分钟的费用。"
+   }
+  },
+  "x4010": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၂၆၃ ယူရို ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "欧元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟要付263欧元。",
+    "sum": "17分钟的费用是263欧元。",
+    "orth_unit_input": "17分钟的费用是263欧元。",
+    "orth_money_input": "17分钟的费用是263欧元。",
+    "orth_unit_output": "17分钟的费用是263欧元。",
+    "r2": "17分钟的话，需要支付263欧元。"
+   }
+  },
+  "x4011": {
+   "set": "cross",
+   "src": "၂၆၃ ယူရို ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "欧元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263欧元，需支付17分钟的费用。",
+    "sum": "263欧元，需支付17分钟的费用。",
+    "orth_unit_input": "263欧元，需支付17分钟的费用。",
+    "orth_money_input": "263欧元，需支付17分钟的费用。",
+    "orth_unit_output": "263欧元，需支付17分钟的费用。",
+    "r2": "263欧元，需支付17分钟的费用。"
+   }
+  },
+  "x4100": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၁၇ ယူရို ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "欧元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时要付17欧元。",
+    "sum": "17小时就要付17欧元。",
+    "orth_unit_input": "17小时就要付17欧元。",
+    "orth_money_input": "17小时就要付17欧元。",
+    "orth_unit_output": "17小时就要支付17欧元。",
+    "r2": "17小时要付17欧元。"
+   }
+  },
+  "x4101": {
+   "set": "cross",
+   "src": "၁၇ ယူရို ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "欧元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17欧元，需支付17小时的费用。",
+    "sum": "17欧元，要支付17小时的费用。",
+    "orth_unit_input": "17欧元，要支付17小时的费用。",
+    "orth_money_input": "17欧元，要支付17小时的费用。",
+    "orth_unit_output": "17欧元，必须支付17小时的费用。",
+    "r2": "17欧元，需支付17小时的费用。"
+   }
+  },
+  "x4110": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၂၆၃ ယူရို ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "欧元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时需支付263欧元。",
+    "sum": "17小时需要支付263欧元。",
+    "orth_unit_input": "17小时需要支付263欧元。",
+    "orth_money_input": "17小时需要支付263欧元。",
+    "orth_unit_output": "17小时需要支付263欧元。",
+    "r2": "17小时需要支付263欧元。"
+   }
+  },
+  "x4111": {
+   "set": "cross",
+   "src": "၂၆၃ ယူရို ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "欧元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263欧元，需支付17小时的费用。",
+    "sum": "263欧元，需支付17小时的费用。",
+    "orth_unit_input": "263欧元，需支付17小时的费用。",
+    "orth_money_input": "263欧元，需支付17小时的费用。",
+    "orth_unit_output": "263欧元，需支付17小时的费用。",
+    "r2": "263欧元，需支付17小时的费用。"
+   }
+  },
+  "x4200": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၁၇ ယူရို ပေးရမယ်။",
+   "unit": "天",
+   "cur": "欧元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天要付17欧元。",
+    "sum": "17天需要支付17欧元。",
+    "orth_unit_input": "17天需要支付17欧元。",
+    "orth_money_input": "17天要付17欧元。",
+    "orth_unit_output": "17天需要支付17欧元。",
+    "r2": "17天的话，需要支付17欧元。"
+   }
+  },
+  "x4201": {
+   "set": "cross",
+   "src": "၁၇ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "欧元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17欧元，需支付17天。",
+    "sum": "17欧元，要支付17天。",
+    "orth_unit_input": "17欧元，要支付17天。",
+    "orth_money_input": "17欧元，要支付17天。",
+    "orth_unit_output": "17欧元，要支付17天。",
+    "r2": "17欧元，需支付17天。"
+   }
+  },
+  "x4210": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၂၆၃ ယူရို ပေးရမယ်။",
+   "unit": "天",
+   "cur": "欧元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天需要支付263欧元。",
+    "sum": "17天需要支付263欧元。",
+    "orth_unit_input": "17天需要支付263欧元。",
+    "orth_money_input": "17天需要支付263欧元。",
+    "orth_unit_output": "17天需要支付263欧元。",
+    "r2": "17天需要支付263欧元。"
+   }
+  },
+  "x4211": {
+   "set": "cross",
+   "src": "၂၆၃ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "欧元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263欧元，需支付17天。",
+    "sum": "263欧元，需支付17天。",
+    "orth_unit_input": "263欧元，需支付17天。",
+    "orth_money_input": "263欧元，需支付17天。",
+    "orth_unit_output": "263欧元，需支付17天。",
+    "r2": "263欧元，需支付17天。"
+   }
+  },
+  "x4300": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၁၇ ယူရို ပေးရမယ်။",
+   "unit": "年",
+   "cur": "欧元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付17欧元。",
+    "sum": "17年就要支付17欧元。",
+    "orth_unit_input": "17年就要支付17欧元。",
+    "orth_money_input": "17年就要付17欧元。",
+    "orth_unit_output": "17年就要支付17欧元。",
+    "r2": "17年需要支付17欧元。"
+   }
+  },
+  "x4301": {
+   "set": "cross",
+   "src": "၁၇ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "欧元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17欧元，要支付17年。",
+    "sum": "17欧元，要支付17年。",
+    "orth_unit_input": "17欧元，要支付17年。",
+    "orth_money_input": "17欧元，要支付17年。",
+    "orth_unit_output": "17欧元，要支付17年。",
+    "r2": "17欧元，要支付17年。"
+   }
+  },
+  "x4310": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၂၆၃ ယူရို ပေးရမယ်။",
+   "unit": "年",
+   "cur": "欧元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付263欧元。",
+    "sum": "17年需要支付263欧元。",
+    "orth_unit_input": "17年需要支付263欧元。",
+    "orth_money_input": "17年需要支付263欧元。",
+    "orth_unit_output": "17年需要支付263欧元。",
+    "r2": "17年需要支付263欧元。"
+   }
+  },
+  "x4311": {
+   "set": "cross",
+   "src": "၂၆၃ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "欧元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263欧元，需支付17年。",
+    "sum": "263欧元，必须支付17年。",
+    "orth_unit_input": "263欧元，需支付17年。",
+    "orth_money_input": "263欧元，需支付17年。",
+    "orth_unit_output": "263欧元，必须支付17年。",
+    "r2": "263欧元，需支付17年。"
+   }
+  },
+  "x5000": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၁၇ ရူပီး ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "卢比",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟的话，需要付17卢比。",
+    "sum": "17分钟的话，需要支付17卢比。",
+    "orth_unit_input": "17分钟的话，需要支付17卢比。",
+    "orth_money_input": "17分钟的话，需要支付17卢比。",
+    "orth_unit_output": "17分钟的话，需要支付17卢比。",
+    "r2": "17分钟的话，需要支付17卢比。"
+   }
+  },
+  "x5001": {
+   "set": "cross",
+   "src": "၁၇ ရူပီး ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "卢比",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17卢比，需支付17分钟的费用。",
+    "sum": "17卢比，需支付17分钟的费用。",
+    "orth_unit_input": "17卢比，需支付17分钟的费用。",
+    "orth_money_input": "17卢比，需支付17分钟的费用。",
+    "orth_unit_output": "17卢比，需支付17分钟的费用。",
+    "r2": "17卢比，需支付17分钟的费用。"
+   }
+  },
+  "x5010": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၂၆၃ ရူပီး ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "卢比",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢比>卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟需要支付263卢比。",
+    "sum": "17分钟的费用是263卢比。",
+    "orth_unit_input": "17分钟的费用是263卢比。",
+    "orth_money_input": "17分钟要付263卢布。",
+    "orth_unit_output": "17分钟的费用是263卢比。",
+    "r2": "17分钟的话，需要支付263卢比。"
+   }
+  },
+  "x5011": {
+   "set": "cross",
+   "src": "၂၆၃ ရူပီး ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "卢比",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263卢比，需支付17分钟的费用。",
+    "sum": "263卢比，需支付17分钟的费用。",
+    "orth_unit_input": "263卢比，需支付17分钟的费用。",
+    "orth_money_input": "要支付263卢比，期限为17分钟。",
+    "orth_unit_output": "263卢比，需支付17分钟的费用。",
+    "r2": "263卢比，需支付17分钟的费用。"
+   }
+  },
+  "x5100": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၁၇ ရူပီး ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "卢比",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢比>卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时要付17卢比。",
+    "sum": "17小时就要付17卢比。",
+    "orth_unit_input": "17小时就要付17卢比。",
+    "orth_money_input": "17小时要付17卢布。",
+    "orth_unit_output": "17小时就要支付17卢比。",
+    "r2": "17小时要付17卢比。"
+   }
+  },
+  "x5101": {
+   "set": "cross",
+   "src": "၁၇ ရူပီး ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "卢比",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17卢比，要付17小时的费用。",
+    "sum": "17卢比，必须支付17小时的费用。",
+    "orth_unit_input": "17卢比，必须支付17小时的费用。",
+    "orth_money_input": "17卢比，要付17小时的费用。",
+    "orth_unit_output": "17卢比，必须支付17小时的费用。",
+    "r2": "17卢比，要支付17小时的费用。"
+   }
+  },
+  "x5110": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၂၆၃ ရူပီး ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "卢比",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢比>卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时需要支付263卢比。",
+    "sum": "17小时需要支付263卢比。",
+    "orth_unit_input": "17小时需要支付263卢比。",
+    "orth_money_input": "17小时需要支付263卢布。",
+    "orth_unit_output": "17小时需要支付263卢比。",
+    "r2": "17小时需要支付263卢比。"
+   }
+  },
+  "x5111": {
+   "set": "cross",
+   "src": "၂၆၃ ရူပီး ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "卢比",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263卢比，需支付17小时的费用。",
+    "sum": "必须支付263卢比，作为17小时的费用。",
+    "orth_unit_input": "必须支付263卢比，作为17小时的费用。",
+    "orth_money_input": "要支付263卢比，作为17小时的费用。",
+    "orth_unit_output": "必须支付263卢比，作为17小时的费用。",
+    "r2": "263卢比，需支付17小时的费用。"
+   }
+  },
+  "x5200": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၁၇ ရူပီး ပေးရမယ်။",
+   "unit": "天",
+   "cur": "卢比",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天要付17卢比。",
+    "sum": "17天需要支付17卢比。",
+    "orth_unit_input": "17天需要支付17卢比。",
+    "orth_money_input": "17天要付17卢比。",
+    "orth_unit_output": "17天需要支付17卢比。",
+    "r2": "17天的话，需要支付17卢比。"
+   }
+  },
+  "x5201": {
+   "set": "cross",
+   "src": "၁၇ ရူပီး ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "卢比",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17卢比，要付17天。",
+    "sum": "17卢比，要为17天支付。",
+    "orth_unit_input": "17卢比，要为17天支付。",
+    "orth_money_input": "17卢比，要支付17天。",
+    "orth_unit_output": "17卢比，要为17天支付。",
+    "r2": "17卢比，要支付17天。"
+   }
+  },
+  "x5210": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၂၆၃ ရူပီး ပေးရမယ်။",
+   "unit": "天",
+   "cur": "卢比",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天需要支付263卢比。",
+    "sum": "17天需要支付263卢比。",
+    "orth_unit_input": "17天需要支付263卢比。",
+    "orth_money_input": "17天需要支付263卢比。",
+    "orth_unit_output": "17天需要支付263卢比。",
+    "r2": "17天需要支付263卢比。"
+   }
+  },
+  "x5211": {
+   "set": "cross",
+   "src": "၂၆၃ ရူပီး ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "卢比",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263卢比，需支付17天。",
+    "sum": "必须支付263卢比，为期17天。",
+    "orth_unit_input": "必须支付263卢比，为期17天。",
+    "orth_money_input": "必须支付263卢比，为期17天。",
+    "orth_unit_output": "要为263卢比支付17天费用。",
+    "r2": "263卢比，需支付17天。"
+   }
+  },
+  "x5300": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၁၇ ရူပီး ပေးရမယ်။",
+   "unit": "年",
+   "cur": "卢比",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年->currency"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付17卢比。",
+    "sum": "17年就要支付17卢比。",
+    "orth_unit_input": "17年就要支付17卢比。",
+    "orth_money_input": "17年需要支付17卢比。",
+    "orth_unit_output": "17年就要支付17卢比。",
+    "r2": "17日元，要付17卢比。"
+   }
+  },
+  "x5301": {
+   "set": "cross",
+   "src": "၁၇ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "卢比",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17卢比，要付17年。",
+    "sum": "17卢比，要给17年。",
+    "orth_unit_input": "17卢比，要给17年。",
+    "orth_money_input": "17卢比，要付给17年。",
+    "orth_unit_output": "17卢比，要给17年。",
+    "r2": "17卢比，要付给17年。"
+   }
+  },
+  "x5310": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၂၆၃ ရူပီး ပေးရမယ်။",
+   "unit": "年",
+   "cur": "卢比",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢比>卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年>天"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付263卢比。",
+    "sum": "17年需要支付263卢比。",
+    "orth_unit_input": "17年需要支付263卢比。",
+    "orth_money_input": "17年需要支付263卢布。",
+    "orth_unit_output": "17年需要支付263卢比。",
+    "r2": "17天需要支付263卢比。"
+   }
+  },
+  "x5311": {
+   "set": "cross",
+   "src": "၂၆၃ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "卢比",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "需为263卢比支付17年费用。",
+    "sum": "必须支付263卢比，作为17年的费用。",
+    "orth_unit_input": "必须支付263卢比，作为17年的费用。",
+    "orth_money_input": "必须支付263卢比，作为17年的费用。",
+    "orth_unit_output": "必须支付263卢比，作为17年的费用。",
+    "r2": "需为263卢比支付17年费用。"
+   }
+  },
+  "x6000": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၁၇ ယန်း ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "日元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟的话，需要付17元。",
+    "sum": "17分钟的话，需要支付17缅元。",
+    "orth_unit_input": "17分钟的话，需要支付17日元。",
+    "orth_money_input": "17分钟的话，需要支付17日元。",
+    "orth_unit_output": "17分钟的话，需要支付17缅元。",
+    "r2": "17分钟的话，需要支付17日元。"
+   }
+  },
+  "x6001": {
+   "set": "cross",
+   "src": "၁၇ ယန်း ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "日元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17元，需支付17分钟的费用。",
+    "sum": "17缅元应付17分钟的费用。",
+    "orth_unit_input": "17日元应付17分钟的费用。",
+    "orth_money_input": "17日元，要支付17分钟的费用。",
+    "orth_unit_output": "17缅元应付17分钟的费用。",
+    "r2": "17日元，要支付17分钟的费用。"
+   }
+  },
+  "x6010": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၂၆၃ ယန်း ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "日元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟的话，需要支付263元。",
+    "sum": "17分钟的费用是263缅元。",
+    "orth_unit_input": "17分钟的费用是263缅元。",
+    "orth_money_input": "17分钟的话，需要支付263日元。",
+    "orth_unit_output": "17分钟的费用是263缅元。",
+    "r2": "17分钟的话，需要支付263日元。"
+   }
+  },
+  "x6011": {
+   "set": "cross",
+   "src": "၂၆၃ ယန်း ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "日元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263元，需支付17分钟的费用。",
+    "sum": "263缅元应付17分钟的费用。",
+    "orth_unit_input": "263缅元应付17分钟的费用。",
+    "orth_money_input": "263日元，需支付17分钟的费用。",
+    "orth_unit_output": "263缅元应付17分钟的费用。",
+    "r2": "263日元，需支付17分钟的费用。"
+   }
+  },
+  "x6100": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၁၇ ယန်း ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "日元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>人民币"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>人民币"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时要付17元。",
+    "sum": "17小时要付17人民币。",
+    "orth_unit_input": "17小时要付17日元。",
+    "orth_money_input": "17小时要付17人民币。",
+    "orth_unit_output": "17小时要付17缅元。",
+    "r2": "17小时要付17日元。"
+   }
+  },
+  "x6101": {
+   "set": "cross",
+   "src": "၁၇ ယန်း ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "日元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17元，要付17小时的费用。",
+    "sum": "17日元必须支付给17小时。",
+    "orth_unit_input": "17日元应付17小时的费用。",
+    "orth_money_input": "17日元，必须支付17小时的费用。",
+    "orth_unit_output": "17日元应付17小时的费用。",
+    "r2": "17日元，要给17小时。"
+   }
+  },
+  "x6110": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၂၆၃ ယန်း ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "日元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时需支付263元。",
+    "sum": "17小时需要支付263缅元。",
+    "orth_unit_input": "17小时需要支付263日元。",
+    "orth_money_input": "17小时需要支付263日元。",
+    "orth_unit_output": "17小时需要支付263缅元。",
+    "r2": "17小时需要支付263日元。"
+   }
+  },
+  "x6111": {
+   "set": "cross",
+   "src": "၂၆၃ ယန်း ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "日元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263元，需支付17小时的费用。",
+    "sum": "263缅元必须支付17小时的费用。",
+    "orth_unit_input": "263日元应付给17小时的费用。",
+    "orth_money_input": "263日元，需支付17小时的费用。",
+    "orth_unit_output": "263缅元应付给17小时的费用。",
+    "r2": "263日元，需支付17小时的费用。"
+   }
+  },
+  "x6200": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၁၇ ယန်း ပေးရမယ်။",
+   "unit": "天",
+   "cur": "日元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天要付17元。",
+    "sum": "17天要付17缅元。",
+    "orth_unit_input": "17天要付17缅元。",
+    "orth_money_input": "17天要付17缅元。",
+    "orth_unit_output": "17天需要支付17缅元。",
+    "r2": "17天要付17日元。"
+   }
+  },
+  "x6201": {
+   "set": "cross",
+   "src": "၁၇ ယန်း ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "日元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17元要付给17天。",
+    "sum": "17日元要支付给17天。",
+    "orth_unit_input": "17日元要支付给17天。",
+    "orth_money_input": "17日元要付给17天。",
+    "orth_unit_output": "17日元必须支付给17天。",
+    "r2": "17日元要付给17天。"
+   }
+  },
+  "x6210": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၂၆၃ ယန်း ပေးရမယ်။",
+   "unit": "天",
+   "cur": "日元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天需要支付263元。",
+    "sum": "17天需要支付263缅元。",
+    "orth_unit_input": "17天需要支付263日元。",
+    "orth_money_input": "17天需要支付263日元。",
+    "orth_unit_output": "17天需要支付263缅元。",
+    "r2": "17天需要支付263日元。"
+   }
+  },
+  "x6211": {
+   "set": "cross",
+   "src": "၂၆၃ ယန်း ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "日元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263元，需支付17天。",
+    "sum": "263缅元必须支付给17天。",
+    "orth_unit_input": "263缅元必须支付给17天。",
+    "orth_money_input": "263缅元必须支付给17天。",
+    "orth_unit_output": "263缅元必须支付给17天。",
+    "r2": "263日元，需支付17天。"
+   }
+  },
+  "x6300": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၁၇ ယန်း ပေးရမယ်။",
+   "unit": "年",
+   "cur": "日元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年->currency"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付17元。",
+    "sum": "17年就要支付17缅元。",
+    "orth_unit_input": "17年就要支付17缅元。",
+    "orth_money_input": "17年需要支付17缅元。",
+    "orth_unit_output": "17年需要支付17缅元。",
+    "r2": "17日元，应付17日元。"
+   }
+  },
+  "x6301": {
+   "set": "cross",
+   "src": "၁၇ ယန်း ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "日元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年->currency"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17元，要付17年。",
+    "sum": "17日元，要给17年。",
+    "orth_unit_input": "17日元，要给17年。",
+    "orth_money_input": "17日元，要给17年。",
+    "orth_unit_output": "17日元，要给17年。",
+    "r2": "17日元，要支付17日元。"
+   }
+  },
+  "x6310": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၂၆၃ ယန်း ပေးရမယ်။",
+   "unit": "年",
+   "cur": "日元",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付263元。",
+    "sum": "17年需要支付263缅元。",
+    "orth_unit_input": "17年需要支付263日元。",
+    "orth_money_input": "17年需要支付263日元。",
+    "orth_unit_output": "17年需要支付263缅元。",
+    "r2": "17年需要支付263日元。"
+   }
+  },
+  "x6311": {
+   "set": "cross",
+   "src": "၂၆၃ ယန်း ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "日元",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:日元"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:日元>缅元"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263元，需支付17年。",
+    "sum": "263缅元必须支付给17年。",
+    "orth_unit_input": "263缅元必须支付给17年。",
+    "orth_money_input": "263日元，需支付17年。",
+    "orth_unit_output": "263缅元必须支付给17年。",
+    "r2": "263日元，需支付17年。"
+   }
+  },
+  "x7000": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၁၇ ရူဘယ် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "卢布",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟要付17卢比。",
+    "sum": "17分钟的话，需要支付17卢布。",
+    "orth_unit_input": "17分钟的话，需要支付17卢布。",
+    "orth_money_input": "17分钟要付17里元。",
+    "orth_unit_output": "17分钟的话，需要支付17卢布。",
+    "r2": "17分钟的话，需要支付17卢布。"
+   }
+  },
+  "x7001": {
+   "set": "cross",
+   "src": "၁၇ ရူဘယ် ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "卢布",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17卢比，需支付17分钟的费用。",
+    "sum": "17卢布，需支付17分钟的费用。",
+    "orth_unit_input": "17卢布，需支付17分钟的费用。",
+    "orth_money_input": "17卢布，需支付17分钟的费用。",
+    "orth_unit_output": "17卢布，需支付17分钟的费用。",
+    "r2": "17卢布，需支付17分钟的费用。"
+   }
+  },
+  "x7010": {
+   "set": "cross",
+   "src": "၁၇ မိနစ် အတွက် ၂၆၃ ရူဘယ် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "卢布",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17分钟需要支付263卢比。",
+    "sum": "17分钟需要支付263卢布。",
+    "orth_unit_input": "17分钟需要支付263卢布。",
+    "orth_money_input": "17分钟要付263里元。",
+    "orth_unit_output": "17分钟需要支付263卢布。",
+    "r2": "17分钟需要支付263卢布。"
+   }
+  },
+  "x7011": {
+   "set": "cross",
+   "src": "၂၆၃ ရူဘယ် ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+   "unit": "分钟",
+   "cur": "卢布",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263卢比，需支付17分钟的费用。",
+    "sum": "必须支付263卢布，作为17分钟的费用。",
+    "orth_unit_input": "必须支付263卢布，为期17分钟。",
+    "orth_money_input": "需要为263卢布支付17分钟的费用。",
+    "orth_unit_output": "必须支付263卢布，为期17分钟。",
+    "r2": "263卢布，需支付17分钟的费用。"
+   }
+  },
+  "x7100": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၁၇ ရူဘယ် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "卢布",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时要付17卢比。",
+    "sum": "17小时需要支付17卢布。",
+    "orth_unit_input": "17小时需要支付17卢布。",
+    "orth_money_input": "17小时要付17里元。",
+    "orth_unit_output": "17小时需要支付17卢布。",
+    "r2": "17小时要付17卢布。"
+   }
+  },
+  "x7101": {
+   "set": "cross",
+   "src": "၁၇ ရူဘယ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "卢布",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17卢比，要付17小时的费用。",
+    "sum": "17卢布，必须支付17小时的费用。",
+    "orth_unit_input": "17卢布，必须支付17小时的费用。",
+    "orth_money_input": "17卢布，要付17小时的费用。",
+    "orth_unit_output": "17卢布应付17小时的费用。",
+    "r2": "17卢布，要支付17小时的费用。"
+   }
+  },
+  "x7110": {
+   "set": "cross",
+   "src": "၁၇ နာရီ အတွက် ၂၆၃ ရူဘယ် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "卢布",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17小时需要支付263卢比。",
+    "sum": "17小时需要支付263卢布。",
+    "orth_unit_input": "17小时需要支付263卢布。",
+    "orth_money_input": "17小时需要支付263里元。",
+    "orth_unit_output": "17小时需要支付263卢布。",
+    "r2": "17小时需要支付263卢布。"
+   }
+  },
+  "x7111": {
+   "set": "cross",
+   "src": "၂၆၃ ရူဘယ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+   "unit": "小时",
+   "cur": "卢布",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263卢比，需支付17小时的费用。",
+    "sum": "必须支付263卢布，作为17小时的费用。",
+    "orth_unit_input": "必须支付263卢布，作为17小时的费用。",
+    "orth_money_input": "必须支付263卢布，作为17小时的费用。",
+    "orth_unit_output": "必须支付263卢布作为17小时的费用。",
+    "r2": "263卢布，需支付17小时的费用。"
+   }
+  },
+  "x7200": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၁၇ ရူဘယ် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "卢布",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天需要支付17卢比。",
+    "sum": "17天需要支付17卢布。",
+    "orth_unit_input": "17天需要支付17卢布。",
+    "orth_money_input": "17天要付17鲁布元。",
+    "orth_unit_output": "17天需要支付17卢布。",
+    "r2": "17天需要支付17卢布。"
+   }
+  },
+  "x7201": {
+   "set": "cross",
+   "src": "၁၇ ရူဘယ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "卢布",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17卢比要付给17天。",
+    "sum": "17卢布应付17天。",
+    "orth_unit_input": "17卢布应付17天。",
+    "orth_money_input": "17卢布要付给17天。",
+    "orth_unit_output": "17卢布应付17天。",
+    "r2": "17卢布，要支付17天。"
+   }
+  },
+  "x7210": {
+   "set": "cross",
+   "src": "၁၇ ရက် အတွက် ၂၆၃ ရူဘယ် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "卢布",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17天需要支付263卢比。",
+    "sum": "17天需要支付263卢布。",
+    "orth_unit_input": "17天需要支付263卢布。",
+    "orth_money_input": "17天需要支付263卢布。",
+    "orth_unit_output": "17天需要支付263卢布。",
+    "r2": "17天需要支付263卢布。"
+   }
+  },
+  "x7211": {
+   "set": "cross",
+   "src": "၂၆၃ ရူဘယ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+   "unit": "天",
+   "cur": "卢布",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "263卢比需支付17天。",
+    "sum": "必须支付263卢布，为期17天。",
+    "orth_unit_input": "必须支付263卢布，为期17天。",
+    "orth_money_input": "必须支付263卢布，为期17天。",
+    "orth_unit_output": "必须支付263卢布，为期17天。",
+    "r2": "263卢布，需支付17天。"
+   }
+  },
+  "x7300": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၁၇ ရူဘယ် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "卢布",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "amount_unbound:卢布"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年>天"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付17卢比。",
+    "sum": "17年需要支付17卢布。",
+    "orth_unit_input": "17年需要支付17卢布。",
+    "orth_money_input": "17年需要支付17鲁布元。",
+    "orth_unit_output": "17年需要支付17卢布。",
+    "r2": "17天要付17卢布。"
+   }
+  },
+  "x7301": {
+   "set": "cross",
+   "src": "၁၇ ရူဘယ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "卢布",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 17,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "17卢比，要付17年。",
+    "sum": "17卢布，应付17年费用。",
+    "orth_unit_input": "17卢布，应付17年费用。",
+    "orth_money_input": "17卢布，要付17年。",
+    "orth_unit_output": "17卢布，应付17年费用。",
+    "r2": "17卢布，要支付17年。"
+   }
+  },
+  "x7310": {
+   "set": "cross",
+   "src": "၁၇ နှစ် အတွက် ၂၆၃ ရူဘယ် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "卢布",
+   "order": "duration_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "unit:年>天"
+     ]
+    }
+   },
+   "outputs": {
+    "base": "17年需要支付263卢比。",
+    "sum": "17年需要支付263卢布。",
+    "orth_unit_input": "17年需要支付263卢布。",
+    "orth_money_input": "17年需要支付263卢布。",
+    "orth_unit_output": "17年需要支付263卢布。",
+    "r2": "17天需要支付263卢布。"
+   }
+  },
+  "x7311": {
+   "set": "cross",
+   "src": "၂၆၃ ရူဘယ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+   "unit": "年",
+   "cur": "卢布",
+   "order": "amount_first",
+   "dur": 17,
+   "amt": 263,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "currency:卢布>卢比"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "需支付263卢比，为期17年。",
+    "sum": "必须支付263卢布，作为17年的费用。",
+    "orth_unit_input": "必须支付263卢布，作为17年的费用。",
+    "orth_money_input": "必须支付263卢布，作为17年的费用。",
+    "orth_unit_output": "必须支付263卢布作为17年的费用。",
+    "r2": "必须支付263卢布，为期17年。"
+   }
+  },
+  "f00": {
+   "set": "conflict",
+   "src": "ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是250比索，是250泰铢。",
+    "sum": "不是250缅元，是250缅元。",
+    "orth_unit_input": "不是250缅元，是250缅元。",
+    "orth_money_input": "不是250缅元，是250缅元。",
+    "orth_unit_output": "不是250缅元，是250缅元。",
+    "r2": "不是250泰铢，是250缅元。"
+   }
+  },
+  "f01": {
+   "set": "conflict",
+   "src": "ကျပ် ၁၂၅ မဟုတ်ဘူး၊ ဘတ် ၁၂၅ ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是125泰铢，是125盾。",
+    "sum": "不是125缅元，是125泰铢。",
+    "orth_unit_input": "不是125缅元，是125泰铢。",
+    "orth_money_input": "不是125缅元，是125盾。",
+    "orth_unit_output": "不是125缅元，是125泰铢。",
+    "r2": "不是125缅元，是125泰铢。"
+   }
+  },
+  "f02": {
+   "set": "conflict",
+   "src": "ဒေါ်လာ ၃၅၀ မဟုတ်ဘူး၊ ကျပ် ၃၅၀ ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是350美元，是350泰铢。",
+    "sum": "不是350美元，而是350缅元。",
+    "orth_unit_input": "不是350美元，而是350缅元。",
+    "orth_money_input": "不是350美元，是350缅元。",
+    "orth_unit_output": "不是350美元，而是350缅元。",
+    "r2": "不是350美元，是350缅元。"
+   }
+  },
+  "f03": {
+   "set": "conflict",
+   "src": "ကျပ် ၁၄၅ မဟုတ်ဘူး၊ ဒေါ်လာ ၁၄၅ ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是145泰铢，是145美元。",
+    "sum": "不是145缅元，是145美元。",
+    "orth_unit_input": "不是145缅元，是145美元。",
+    "orth_money_input": "不是145缅元，是145美元。",
+    "orth_unit_output": "不是145缅元，是145美元。",
+    "r2": "不是145缅元，是145美元。"
+   }
+  },
+  "f04": {
+   "set": "conflict",
+   "src": "၈၅ ယူရို မဟုတ်ဘူး၊ ၈၅ ဘတ် ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是85欧元，是85盾。",
+    "sum": "不是85欧元，是85泰铢。",
+    "orth_unit_input": "不是85欧元，是85泰铢。",
+    "orth_money_input": "不是85欧元，是85泰布。",
+    "orth_unit_output": "不是85欧元，是85泰铢。",
+    "r2": "不是85欧元，是85泰铢。"
+   }
+  },
+  "f05": {
+   "set": "conflict",
+   "src": "၆၅ ဘတ် မဟုတ်ဘူး၊ ၆၅ ယူရို ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是65盾，是65欧元。",
+    "sum": "不是65泰米，是65欧元。",
+    "orth_unit_input": "不是65泰米，是65欧元。",
+    "orth_money_input": "不是65比元，是65欧元。",
+    "orth_unit_output": "不是65泰米，是65欧元。",
+    "r2": "不是65泰铢，是65欧元。"
+   }
+  },
+  "f06": {
+   "set": "conflict",
+   "src": "၄၈ ယွမ် မဟုတ်ဘူး၊ ၄၈ ဒေါ်လာ ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是48元，是48美元。",
+    "sum": "不是48人民币，而是48美元。",
+    "orth_unit_input": "不是48人民币，而是48美元。",
+    "orth_money_input": "不是48人民币，是48美元。",
+    "orth_unit_output": "不是48人民币，而是48美元。",
+    "r2": "不是48人民币，是48美元。"
+   }
+  },
+  "f07": {
+   "set": "conflict",
+   "src": "၆၆ ဒေါ်လာ မဟုတ်ဘူး၊ ၆၆ ယွမ် ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是66美元，是66元。",
+    "sum": "不是66美元，是66人民币。",
+    "orth_unit_input": "不是66美元，是66人民币。",
+    "orth_money_input": "不是66美元，是66人民币。",
+    "orth_unit_output": "不是66美元，是66人民币。",
+    "r2": "不是66美元，是66人民币。"
+   }
+  },
+  "f08": {
+   "set": "conflict",
+   "src": "၁၅၀ ရူပီး မဟုတ်ပါ။ ၁၅၀ ယန်း ဖြစ်ပါတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是150卢比。是150元。",
+    "sum": "不是150卢比。是150人民币。",
+    "orth_unit_input": "不是150卢比。是150人民币。",
+    "orth_money_input": "不是150卢比。是150人民币。",
+    "orth_unit_output": "不是150卢比。是150人民币。",
+    "r2": "不是150卢比。是150日元。"
+   }
+  },
+  "f09": {
+   "set": "conflict",
+   "src": "၁၅၅ ယန်း မဟုတ်ပါ။ ၁၅၅ ရူပီး ဖြစ်ပါတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是155元。是155卢比。",
+    "sum": "不是155缅元。是155卢比。",
+    "orth_unit_input": "不是155缅元。是155卢比。",
+    "orth_money_input": "不是155缅元。是155卢布。",
+    "orth_unit_output": "不是155缅元。是155卢比。",
+    "r2": "不是155日元。是155卢比。"
+   }
+  },
+  "f10": {
+   "set": "conflict",
+   "src": "၁၈၀ ရူဘယ် မဟုတ်ပါ။ ၁၈၀ ယူရို ဖြစ်ပါတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是180卢比。是180欧元。",
+    "sum": "不是180卢布。是180欧元。",
+    "orth_unit_input": "不是180卢布。是180欧元。",
+    "orth_money_input": "不是180卢布。是180欧元。",
+    "orth_unit_output": "不是180卢布。是180欧元。",
+    "r2": "不是180卢布。是180欧元。"
+   }
+  },
+  "f11": {
+   "set": "conflict",
+   "src": "၁၈၅ ယူရို မဟုတ်ပါ။ ၁၈၅ ရူဘယ် ဖြစ်ပါတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": false,
+     "sem": false,
+     "diag": [
+      "conflict_fail"
+     ]
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "不是185欧元。是185卢比。",
+    "sum": "不是185欧元。是185卢布。",
+    "orth_unit_input": "不是185欧元。是185卢布。",
+    "orth_money_input": "不是185欧元。是185里元。",
+    "orth_unit_output": "不是185欧元。是185卢布。",
+    "r2": "不是185欧元。是185卢布。"
+   }
+  },
+  "r00": {
+   "set": "retain",
+   "src": "သူ့အသက် ၂၁ နှစ် ရှိပြီ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "他已经21岁了。",
+    "sum": "他已经21岁了。",
+    "orth_unit_input": "他已经21岁了。",
+    "orth_money_input": "他已经21岁了。",
+    "orth_unit_output": "他已经21岁了。",
+    "r2": "他已经21岁了。"
+   }
+  },
+  "r01": {
+   "set": "retain",
+   "src": "မနက် ၈ နာရီမှာ တွေ့မယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "早上8点见。",
+    "sum": "早上8点见。",
+    "orth_unit_input": "早上8点见。",
+    "orth_money_input": "早上8点见。",
+    "orth_unit_output": "早上8点见。",
+    "r2": "早上8点见。"
+   }
+  },
+  "r02": {
+   "set": "retain",
+   "src": "သူ နှစ်သက်တယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "他喜欢。",
+    "sum": "他喜欢。",
+    "orth_unit_input": "他喜欢。",
+    "orth_money_input": "他喜欢。",
+    "orth_unit_output": "他喜欢。",
+    "r2": "他喜欢。"
+   }
+  },
+  "r03": {
+   "set": "retain",
+   "src": "သူ ဘတ်စ်ကား စီးတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "他乘坐公交车。",
+    "sum": "他乘坐公交车。",
+    "orth_unit_input": "他乘坐公交车。",
+    "orth_money_input": "他乘坐公交车。",
+    "orth_unit_output": "他乘坐公交车。",
+    "r2": "他乘坐公交车。"
+   }
+  },
+  "r04": {
+   "set": "retain",
+   "src": "ဘတ်စ်ကား ၃ စီး ရှိတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "有3辆巴士。",
+    "sum": "有3辆巴士。",
+    "orth_unit_input": "有3辆巴士。",
+    "orth_money_input": "有3辆巴士。",
+    "orth_unit_output": "有3辆巴士。",
+    "r2": "有3辆巴士。"
+   }
+  },
+  "r05": {
+   "set": "retain",
+   "src": "ကလေး ၃ ယောက် ရှိတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "有三个孩子。",
+    "sum": "有三个孩子。",
+    "orth_unit_input": "有三个孩子。",
+    "orth_money_input": "有三个孩子。",
+    "orth_unit_output": "有三个孩子。",
+    "r2": "有三个孩子。"
+   }
+  },
+  "r06": {
+   "set": "retain",
+   "src": "ရေ ဝယ်ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "买水吧。",
+    "sum": "买水吧。",
+    "orth_unit_input": "买水吧。",
+    "orth_money_input": "买水吧。",
+    "orth_unit_output": "买水吧。",
+    "r2": "买水吧。"
+   }
+  },
+  "r07": {
+   "set": "retain",
+   "src": "ကျွန်တော် ၂ ကြိမ် သွားဖူးတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "我去过两次。",
+    "sum": "我去过两次。",
+    "orth_unit_input": "我去过两次。",
+    "orth_money_input": "我去过两次。",
+    "orth_unit_output": "我去过两次。",
+    "r2": "我去过两次。"
+   }
+  },
+  "r08": {
+   "set": "retain",
+   "src": "မနက်ဖြန် လာပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "明天来吧。",
+    "sum": "明天来吧。",
+    "orth_unit_input": "明天来吧。",
+    "orth_money_input": "明天来吧。",
+    "orth_unit_output": "明天来吧。",
+    "r2": "明天来吧。"
+   }
+  },
+  "r09": {
+   "set": "retain",
+   "src": "ဒီစာအုပ်ကို ဖတ်ပါ။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "请阅读这本书。",
+    "sum": "请阅读这本书。",
+    "orth_unit_input": "请阅读这本书。",
+    "orth_money_input": "请阅读这本书。",
+    "orth_unit_output": "请阅读这本书。",
+    "r2": "请阅读这本书。"
+   }
+  },
+  "r10": {
+   "set": "retain",
+   "src": "မိုးရွာနေတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "正在下雨。",
+    "sum": "正在下雨。",
+    "orth_unit_input": "正在下雨。",
+    "orth_money_input": "正在下雨。",
+    "orth_unit_output": "正在下雨。",
+    "r2": "正在下雨。"
+   }
+  },
+  "r11": {
+   "set": "retain",
+   "src": "ကျေးဇူးတင်ပါတယ်။",
+   "unit": null,
+   "cur": null,
+   "order": null,
+   "dur": null,
+   "amt": null,
+   "verdict": {
+    "base": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "sum": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_money_input": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "orth_unit_output": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    },
+    "r2": {
+     "ok": true,
+     "sem": true,
+     "diag": []
+    }
+   },
+   "outputs": {
+    "base": "谢谢。",
+    "sum": "谢谢。",
+    "orth_unit_input": "谢谢。",
+    "orth_money_input": "谢谢。",
+    "orth_unit_output": "谢谢。",
+    "r2": "谢谢。"
+   }
+  }
+ }
+}

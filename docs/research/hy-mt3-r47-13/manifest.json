@@ -1,0 +1,25 @@
+{
+ "manifest_sha256": "febd478e17f99066bfa5fc52ad6322cec5d99158c63c4ae47bc580ac77fda5ab",
+ "parts": {
+  "adapters": {
+   "money": "b284890680154fb607a603ec5a8b1262bca872c3bd7eb8fe91676cb8b0931224",
+   "r2": "086269dd83f290725875f90e17957156a1c82b005fde73b6118700c8e97c55a5",
+   "sum": "14cf83ff1b6de18675388feb76c657e1893416114ddaf99bff8162e9731f12ca",
+   "unit": "1a0f89a2fc52550c21d528fe4976942c42dd6e7f90982d49f0a4c00b84e1e2cd"
+  },
+  "code": {
+   "agent.py": "a7eb470244034d069ccee6c1271e9aaa83e448b619b58b21a22b7ed623daa15c",
+   "common.py": "30688fc9dbc160d943861e417b044836ffd998d3426ebf5ef3d047bbd0dc7c87",
+   "eval.py": "f8b6b25f267ae7dfbb888d30f4758ae368a360ac3dd70baeb4e570954b43e45d",
+   "inputs.py": "d319389c6e3200e10669096122f1b089411a86796ca373d12d3a85c5084a4e5f"
+  },
+  "config": "00786587914cc83ffe530b5ee630541dd3b8b101cb43c68a3fd856d26d192ebb",
+  "input": "e6e8f0d6afc3593d2c1e0cb34eda3ecf2a02c699c79f337faf617bd579ac0dfc",
+  "model": {
+   "chat_template.jinja": "b7491ec0e9c869dfce20f2176758099bf248d979dd05530ede99deb21698acee",
+   "config.json": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6",
+   "model.safetensors": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+   "tokenizer.json": "b475bbef1b0b2fd57dcb865332b546475bd1ede2deb3bb91bafd0c047a8a530a"
+  }
+ }
+}

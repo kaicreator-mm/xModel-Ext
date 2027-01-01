@@ -1,0 +1,32 @@
+{
+ "concat_order": "A[:,0]=money A[:,1]=unit; B[0]=money B[1]=unit (verified)",
+ "finite": true,
+ "residual": {
+  "orth_unit_input": {
+   "cos_before": 0.15537536419896497,
+   "cos_after": 1.3338937551398146e-07,
+   "norm_before": 2.237604856491089,
+   "norm_after": 1.678718090057373
+  },
+  "orth_money_input": {
+   "cos_before": 0.15537550671728168,
+   "cos_after": 9.471149832118284e-08,
+   "norm_before": 1.699354887008667,
+   "norm_after": 2.2104296684265137
+  },
+  "orth_unit_output": {
+   "cos_before": -0.05486311705982535,
+   "cos_after": 6.4703566632887415e-09,
+   "norm_before": 1.0725750923156738,
+   "norm_after": 0.939382016658783
+  }
+ },
+ "param_count": {
+  "base": 0,
+  "sum": 16384,
+  "orth_unit_input": 16384,
+  "orth_money_input": 16384,
+  "orth_unit_output": 16384,
+  "r2": 16384
+ }
+}
