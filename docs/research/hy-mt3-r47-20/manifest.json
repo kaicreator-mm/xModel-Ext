@@ -1,0 +1,8 @@
+{
+ "manifest_sha256": "35b7e578d0c3026bd42e58759e9e27c03043827295ccd509e19dace9b754ea2b",
+ "parts": {
+  "code": {},
+  "dev_lock_sha256": "73922b3019b70265f27cfe5bf4237971ba16a3e5c5310c2237e8939d5aa8b68a"
+ },
+ "round": "R47.20"
+}

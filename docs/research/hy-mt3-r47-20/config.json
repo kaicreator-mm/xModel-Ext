@@ -1,0 +1,40 @@
+{
+ "round": "R47.20",
+ "tasks": [
+  "A97",
+  "A98",
+  "A99",
+  "A100"
+ ],
+ "base_sha": "20a80d9",
+ "planning_sha": "b6899a75c5e09e018a637cdda03f8992cfb1303c",
+ "gate_G19": "NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED",
+ "gate_G20": "SKIPPED (A99 skipped)",
+ "skipped_by": "hy-mt3-r47-dag.json skip_on_negative.G19",
+ "seeds": [
+  47,
+  83,
+  131
+ ],
+ "frozen_candidate": null,
+ "evidence_packages": {
+  "R47-HyMT3-A77-A80": "d6103b74627d7cab05aeaa70d0a154e587f9471d076af5e411a73aff2fcc4869",
+  "R47-HyMT3-A81-A84": "5bdda9dec98a15407681f654e5f2f7de5af4b125624ce8a2f2ea275ff3be11f3",
+  "R47-HyMT3-A85-A88": "d5c373920beae742e291a90c827856e8392d6cd0614d8c342c2aafb00aea8117",
+  "R47-HyMT3-A89-A92": "b3a95cabb90817e045ab47c8ea578555d7b4b6520527804565784fdfd8ed8852",
+  "R47-HyMT3-A93-A96": "a55419c4fb6b777e67572ef2e207efd26419af4075b2bd2a3c3e909b093caa53"
+ },
+ "private_only": [
+  "dev_lock.json",
+  "d18.jsonl",
+  "stress.jsonl",
+  "d19_items.json",
+  "d19_hooks.jsonl",
+  "d19_lora.jsonl",
+  "d19_native.jsonl",
+  "d19_native_base.jsonl",
+  "cost32.json",
+  "*.safetensors",
+  "adapter files"
+ ]
+}

@@ -1,0 +1,16 @@
+2027-01-01T07:46:15Z
+cc
+Linux 7.0.0-48-generic
+Python 3.13.18
+torch 2.10.0+cu126 transformers 5.24.1 safetensors 0.8.0 sacrebleu 2.6.0 threads 8
+nproc(OMP_NUM_THREADS) 16
+               total        used        free      shared  buff/cache   available
+Mem:              61          14          28           0          19          47
+Model name:                              Genuine Intel(R) 0000 @ 1.80GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      8
+CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=4 nice=15 max_workers=2 short_cap=22 dev_cap=32 chunk=8
+base model.safetensors 60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6
+training cache f3882c09101751131239ab1197d532550db3f0a6d9e26dc863dba99f1c5e00f5
+dev_pool dev900 f415a0fb41ff70909d48c172c69b7b171139bec173e91fcefe1e9b06d5323614
+reference package R47-HyMT3-A73-A76.zip f17ce7d9f7bf207c73640296fb52574ec4fbc14855c294160480a1dd234f5a7a
