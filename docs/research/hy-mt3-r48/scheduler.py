@@ -134,6 +134,22 @@ class FileLock:
 def pid_alive(pid: int) -> bool:
     if not pid or pid <= 0:
         return False
+    if os.name == "nt":
+        # On Windows os.kill(pid, 0) calls TerminateProcess; query the exit code instead.
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+        STILL_ACTIVE = 259
+        handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+        if not handle:
+            return False
+        try:
+            code = ctypes.c_ulong()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return int(code.value) == STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
         return True
@@ -744,6 +760,28 @@ class Scheduler:
                 finished.append(tid)
         return finished
 
+    def reconcile_orphans(self):
+        """Adopt results of RUNNING tasks whose child finished while unowned.
+
+        Supports starting the new scheduler while a previous scheduler's node is
+        still running (takeover): CPU nodes proceed immediately, GPU nodes stay
+        queued by the lease, and the orphaned GPU result is ingested at exit.
+        """
+        changed = False
+        for tid, rec in self.state["tasks"].items():
+            if rec.get("status") != "RUNNING" or tid in self.procs:
+                continue
+            pid = int(rec.get("pid", 0) or 0)
+            if pid and pid_alive(pid):
+                continue
+            self._adopt_orphan_or_reset(tid, rec)
+            changed = True
+            self._progress(event="ADOPT_ORPHAN", task=tid, status=rec.get("status"),
+                           attempt=rec.get("attempt"), note=rec.get("note", ""))
+        if changed:
+            self._save_state()
+        return changed
+
     def _acquire_gpu_locks(self):
         locks = []
         paths = [self.locks_dir / "gpu-scheduler.lock", self.shared_gpu_lock_path]
@@ -826,11 +864,13 @@ class Scheduler:
                 return 0
             cycles = 0
             while True:
+                self.reconcile_orphans()
                 self.refresh()
                 if not once:
                     # release task locks for finished? finished handled in poll; locks kept until finish
                     pass
                 self.poll_children()
+                self.reconcile_orphans()
                 self.refresh()
                 self.dispatch()
                 cycles += 1
@@ -840,15 +880,16 @@ class Scheduler:
                 if not self.procs:
                     # nothing running: are there any READY/PENDING? dispatch already tried; GPU may be externally busy
                     ready = [t for t, s in statuses.items() if s == "READY"]
-                    if ready:
-                        # GPU queue may be waiting for external lease; sleep and retry
-                        busy, _ = self.gpu_busy()
-                        if not busy and all(self.dag.tasks[t]["queue"] == "CPU" for t in ready):
-                            # CPU ready but not started means locks/limits anomaly
-                            pass
+                    external_running = [t for t, s in statuses.items() if s == "RUNNING"]
+                    if ready or external_running:
+                        if ready:
+                            busy, _ = self.gpu_busy()
+                            if not busy and all(self.dag.tasks[t]["queue"] == "CPU" for t in ready):
+                                # CPU ready but not started means locks/limits anomaly
+                                pass
                         time.sleep(self.poll_s)
                         continue
-                    # no ready and no procs -> done or stuck on HOLD/BLOCKED/FAILED
+                    # no ready/running and no procs -> done or stuck on HOLD/BLOCKED/FAILED
                     break
                 time.sleep(self.poll_s)
             self._save_state()

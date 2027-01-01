@@ -386,6 +386,55 @@ class TestSchedulerRecoveryDelta(unittest.TestCase):
             self.assertEqual(rcpt["status"], "DONE")
             self.assertTrue(rcpt["adopted_orphan_result"])
 
+    def test_reconcile_orphans_adopts_result_mid_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            dag = Path(tmp) / "dag.json"
+            dag.write_text(json.dumps({"schema": 1, "queues": {"Q": ["R49G01"]},
+                                       "tasks": [{"id": "R49G01", "queue": "GPU", "depends": [], "gate": "always"}]}))
+            adir = root / "tasks" / "R49G01" / "attempt-2"
+            child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.3)"])
+            try:
+                self._write(root, "state.json", {
+                    "schema": S.SCHEMA, "root": str(root), "tasks": {
+                        "R49G01": {"status": "RUNNING", "attempt": 2, "pid": child.pid,
+                                   "attempt_dir": str(adir), "updated": "x"}}})
+                sch = S.Scheduler(root, dag, Path(tmp) / "runner.py")
+                self.assertEqual(sch.state["tasks"]["R49G01"]["status"], "RUNNING")
+                child.wait(timeout=5)
+                self._write(adir, "result.json", {
+                    "task": "R49G01", "status": "DONE", "attempt": 2, "note": "orphan done",
+                    "metrics": {}, "artifacts": {}, "duration_s": 5.0, "pid": child.pid,
+                    "time_utc": "2027-01-01T20:30:00Z"})
+                self.assertTrue(sch.reconcile_orphans())
+                self.assertEqual(sch.state["tasks"]["R49G01"]["status"], "DONE")
+                self.assertTrue((root / "receipts" / "R49G01.json").is_file())
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait(timeout=5)
+
+    def test_takeover_running_does_not_wait_for_child(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(5)"])
+            try:
+                self._write(root, "state.json", {"schema": S.SCHEMA,
+                                                 "tasks": {"T1": {"status": "RUNNING", "pid": child.pid}}})
+                t0 = time.time()
+                report = R.stop_scheduler_at_boundary(
+                    0, root / "state.json", timeout_s=10, poll_s=0.05,
+                    kill_fn=lambda pid, sig: None, alive_fn=lambda pid: pid == child.pid and child.poll() is None,
+                    wait_children=False)
+                self.assertLess(time.time() - t0, 1.5)
+                self.assertIsNone(child.poll())
+                self.assertEqual([e["event"] for e in report["events"]],
+                                 ["takeover_while_running"])
+                self.assertIn("T1", report["waited_children"])
+            finally:
+                child.kill()
+                child.wait(timeout=5)
+
     def test_reset_tasks_multiple_archives_receipts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "root"

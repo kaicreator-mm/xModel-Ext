@@ -23,20 +23,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common as C  # noqa: E402
-from scheduler import FileLock, read_json, now_utc  # noqa: E402
+from scheduler import FileLock, read_json, now_utc, pid_alive  # noqa: E402
 
 SIGSTOP = getattr(signal, "SIGSTOP", None)
 SIGKILL = getattr(signal, "SIGKILL", signal.SIGTERM)
-
-
-def pid_alive(pid: int) -> bool:
-    if not pid or pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-        return True
-    except OSError:
-        return False
 
 
 def read_cmdline(pid: int) -> str:
@@ -72,11 +62,14 @@ def running_task_pids(state_path: Path):
 
 
 def stop_scheduler_at_boundary(old_pid: int, state_path: Path, *, timeout_s: float = 12 * 3600,
-                               poll_s: float = 2.0, kill_fn=os.kill, alive_fn=pid_alive):
-    """SIGSTOP the scheduler, wait for running child nodes to exit, then kill it.
+                               poll_s: float = 2.0, kill_fn=os.kill, alive_fn=pid_alive,
+                               wait_children: bool = True):
+    """SIGSTOP the scheduler, optionally wait for running child nodes, then kill it.
 
-    Returns a report.  Raises TimeoutError if a child does not finish within
-    timeout_s (the scheduler stays paused; no new node is dispatched).
+    With wait_children=False the old scheduler is stopped and killed while a
+    child node keeps running; the new scheduler takes over via orphan-result
+    reconciliation (CPU work proceeds, GPU work stays queued by the live lease
+    until the child finishes).
     """
     events = []
     paused = False
@@ -88,18 +81,23 @@ def stop_scheduler_at_boundary(old_pid: int, state_path: Path, *, timeout_s: flo
         else:
             events.append({"event": "scheduler_pause_not_supported", "pid": old_pid, "time_utc": now_utc()})
     waited = {}
-    deadline = time.time() + timeout_s
-    while True:
-        tasks = running_task_pids(state_path)
-        alive = [t for t in tasks if alive_fn(t["pid"])]
-        if not alive:
-            break
-        if time.time() > deadline:
-            raise TimeoutError("running child did not finish within timeout: " +
-                               ",".join(f"{t['task']}:{t['pid']}" for t in alive))
-        time.sleep(poll_s)
-    waited = {t["task"]: t for t in running_task_pids(state_path)}
-    events.append({"event": "boundary_children_finished", "waited": waited, "time_utc": now_utc()})
+    if wait_children:
+        deadline = time.time() + timeout_s
+        while True:
+            tasks = running_task_pids(state_path)
+            alive = [t for t in tasks if alive_fn(t["pid"])]
+            if not alive:
+                break
+            if time.time() > deadline:
+                raise TimeoutError("running child did not finish within timeout: " +
+                                   ",".join(f"{t['task']}:{t['pid']}" for t in alive))
+            time.sleep(poll_s)
+        waited = {t["task"]: t for t in running_task_pids(state_path)}
+        events.append({"event": "boundary_children_finished", "waited": waited, "time_utc": now_utc()})
+    else:
+        still_running = [t for t in running_task_pids(state_path) if alive_fn(t["pid"])]
+        waited = {t["task"]: t for t in still_running}
+        events.append({"event": "takeover_while_running", "running": still_running, "time_utc": now_utc()})
     if old_pid and alive_fn(old_pid):
         kill_fn(old_pid, SIGKILL)
         for _ in range(100):
@@ -164,22 +162,27 @@ def main(argv=None):
     p.add_argument("--wait-seconds", type=float, default=10.0,
                    help="post-start observation window to verify the new scheduler is alive")
     p.add_argument("--timeout-seconds", type=float, default=12 * 3600)
+    p.add_argument("--takeover-running", action="store_true",
+                   help="do not wait for running child nodes; new scheduler adopts their result when they exit")
     a = p.parse_args(argv)
     root = Path(a.root)
     code_dir = Path(a.code_dir)
     out_path = Path(a.out) if a.out else root / "ops" / "recovery-result.json"
     log_path = Path(a.log) if a.log else root / "scheduler-r3-recovery.log"
     started = now_utc()
-    result = {"schema": "hy-mt3-r48-r49-recovery-v2", "mode": "safe_node_boundary",
+    result = {"schema": "hy-mt3-r48-r49-recovery-v2",
+              "mode": "safe_node_boundary_takeover_running" if a.takeover_running else "safe_node_boundary",
               "started_at_utc": started, "root": str(root), "code_dir": str(code_dir),
               "old_scheduler_pid": a.old_scheduler_pid,
               "old_scheduler_was_valid": bool(a.old_scheduler_pid and is_scheduler_pid(a.old_scheduler_pid, root)),
+              "takeover_running": bool(a.takeover_running),
               "reset_tasks_requested": [t for t in a.reset_tasks.split(",") if t.strip()]}
     try:
         before_state = read_json(root / "state.json", {}) or {}
         result["status_before"] = {t: (r or {}).get("status") for t, r in (before_state.get("tasks") or {}).items()}
         boundary = stop_scheduler_at_boundary(a.old_scheduler_pid, root / "state.json",
-                                              timeout_s=a.timeout_seconds)
+                                              timeout_s=a.timeout_seconds,
+                                              wait_children=not a.takeover_running)
         result["boundary"] = boundary
         if not wait_root_lock_free(root, timeout_s=60):
             raise RuntimeError("root.lock still held after old scheduler stop")
