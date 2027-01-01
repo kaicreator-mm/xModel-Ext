@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common as C
 import modeling as M
+import preflight as P
 
 ROOT_CACHE = M.ROOT_CACHE
 R47_NNP = ROOT_CACHE / "r47-nnp"
@@ -99,6 +100,18 @@ def _resume_dir(ctx, out_dir):
                 shutil.copy2(src / "steps.jsonl", out_dir / "steps.jsonl")
             return True
     return False
+
+
+# =========================================================================== R48C00
+def task_R48C00(ctx):
+    out = P.run_preflight()
+    ctx.write_json("preflight.json", out)
+    status = out["status"]
+    return {"status": status,
+            "note": "historical model/data/environment preflight passed" if status == "DONE"
+                    else "preflight missing: " + ",".join(out["missing"]),
+            "metrics": {"missing": len(out["missing"]),
+                        "r44_reuse_eligible": [a for a, d in out["r44_reuse"].items() if d.get("eligible")]}}
 
 
 # =========================================================================== R48C01
@@ -212,9 +225,9 @@ def _norm_text(s):
 
 
 def task_R48C02(ctx):
-    handoff = ctx.done_json("R48C01", "handoff.json")
-    if handoff["status"] != "DONE":
-        return {"status": "BLOCKED", "note": "handoff not DONE"}
+    preflight = ctx.done_json("R48C00", "preflight.json")
+    if preflight["status"] != "DONE":
+        return {"status": "BLOCKED", "note": "R48C00 preflight not DONE"}
     rows = []
     meta = []
     with open(FIT_Q07, encoding="utf-8") as f:
@@ -301,46 +314,16 @@ def task_R48C02(ctx):
                 batch.append(pools[d][cursor[d] % len(pools[d])])
                 cursor[d] += 1
         schedule.append(batch)
-    models = {}
-    def sha(p):
-        p = Path(p)
-        return C.sha256_file(p) if p.is_file() else None
-    paths = {
-        "base_model": M.BASE18 / "model.safetensors",
-        "base_tokenizer": M.BASE18 / "tokenizer.json",
-        "q07_adapter": M.Q07_DIR / "pilot/out/adapter/adapter_model.safetensors",
-        "q07_config": M.Q07_DIR / "pilot/out/adapter/adapter_config.json",
-        "q04_adapter": M.Q04_DIR / "pilot/out/adapter/adapter_model.safetensors",
-        "q04_rows": M.Q04_DIR / "pilot/out/rows.safetensors",
-        "q04_tokenizer": M.Q04_DIR / "tokenizer.json",
-        "q05_adapter": M.Q05_DIR / "pilot/out/adapter/adapter_model.safetensors",
-        "q05_rows": M.Q05_DIR / "pilot/out/rows.safetensors",
-        "q05_tokenizer": M.Q05_DIR / "tokenizer.json",
-        "m64_adapter": M.M64_ADAPTER / "adapter_model.safetensors",
-        "m64_config": M.M64_ADAPTER / "adapter_config.json",
-        "model7b_index": M.MODEL7B / "model.safetensors.index.json",
-        "dev900": M.DEV900_PATH, "budgets": M.BUDGETS_PATH,
-        "fit_tokens_q07": FIT_Q07, "fit_tokens_q04": FIT_Q04,
-        "merges_1024": M.MERGES_1024,
-        "quick100": quick_path,
-        "comet_checkpoint_sha_file": ROOT_CACHE / "comet-eval-v1/checkpoint.sha256",
-        "q07_plan": M.Q07_DIR / "pilot/plan.json",
-        "q04_summary": M.Q04_DIR / "summary.json",
-        "q05_summary": M.Q05_DIR / "summary.json",
-        "m64_receipt": ROOT_CACHE / "r42-queue-v2/jobs/m64clip2/output/receipt.json",
-    }
-    missing = []
-    for k, p in paths.items():
-        h = sha(p)
-        models[k] = h
-        if h is None:
-            missing.append(k)
+    models = dict(preflight["identities"])
+    missing = list(preflight["missing"])
     # q07 recipe history
     q07_plan = C.read_json(M.Q07_DIR / "pilot/plan.json", {}) or {}
     lock = {
         "schema": "hy-mt3-r48-r49-contract-lock-v1", "status": "LOCKED" if not missing else "PARTIAL",
         "plan_sha": C.PLAN_SHA, "planning_branch": C.PLANNING_BRANCH, "planning_pr": C.PLANNING_PR,
-        "base_sha": C.PLAN_SHA, "r47_result_sha": handoff["r47_result_sha"],
+        "base_sha": C.PLAN_SHA, "r47_result_sha": None,
+        "r47_result_sha_binding": "deferred to independent R48C01 handoff and R48C14 final",
+        "preflight_sha256": C.sha256_obj(preflight), "r44_reuse": preflight.get("r44_reuse", {}),
         "created_utc": C.now_utc(),
         "identities": models, "missing": missing,
         "dev_eval": {"path": str(M.DEV900_PATH), "rows": 900, "per_direction": 450,
@@ -403,8 +386,15 @@ def task_R48C02(ctx):
 # =========================================================================== R48G01
 def task_R48G01(ctx):
     lock = ctx.done_json("R48C02", "lock.json")
+    P.assert_identities_current(lock["identities"])
     rows = M.load_dev900()
     arms = ["q07", "q04", "q05", "base18", "m64clip2", "7b"]
+    identity_sha = C.sha256_obj(lock["identities"])
+    rows_by_id = {r["id"]: r for r in rows}
+    row_sha = {rid: C.sha256_obj(r) for rid, r in rows_by_id.items()}
+    def valid_resume(rec):
+        return (rec.get("contract_identity_sha256") == identity_sha
+                and rec.get("input_row_sha256") == row_sha.get(rec.get("id")))
     existing = {}
     copied = ctx.copy_previous(["baseline.partial.jsonl", "baseline_meta.json"])
     if copied:
@@ -413,65 +403,58 @@ def task_R48G01(ctx):
     if partial.is_file():
         by_arm = {}
         for r in C.read_jsonl(partial):
-            by_arm.setdefault(r["arm"], {})[r["id"]] = r
+            if valid_resume(r):
+                by_arm.setdefault(r["arm"], {})[r["id"]] = r
         existing = by_arm
     meta = C.read_json(ctx.path("baseline_meta.json"), {}) or {"arms": {}, "batch_size": None}
-    meta["batch_size"] = batch_size
+    meta.setdefault("arms", {})
+    meta.setdefault("batch_size", None)
     missing_arms = []
-    # identity-matched reuse of complete R44 mobile-dev raw records for base18 / m64clip2 / 7b
-    r44 = ROOT_CACHE / "r44-candidates-v2/eval/mobile"
-    reuse_ok = False
-    try:
-        panel_sha = C.sha256_file(M.DEV900_PATH.__class__(str(ROOT_CACHE / "r45-w25-quick-v1/mobile-dev.jsonl")))
-        panel_ok = panel_sha == "c4de63043bf7d0a1e69139cc3e01bd9ea71faa6cd89de04b1e9066517988247f"
-        reuse_ok = panel_ok
-    except Exception:
-        reuse_ok = False
+    # C00 verified model, quantization, tokenizer, prompts/budgets, raw inputs and scoring receipts.
+    # G01 re-binds the manifest to the frozen lock, current rows and unchanged raw records.
     reuse_map = {}
-    if reuse_ok:
-        # verify adapter/model identities from lock against R44 identity files
-        for arm in ("base18", "m64clip2", "7b"):
-            idp = r44 / arm / "identity.json"
-            if not idp.is_file():
-                continue
-            ident = C.read_json(idp, {}) or {}
-            good = ident.get("panel") == "c4de63043bf7d0a1e69139cc3e01bd9ea71faa6cd89de04b1e9066517988247f"
-            if arm == "m64clip2":
-                good = good and ident.get("adapter") == lock["identities"].get("m64_adapter")
-            reuse_map[arm] = good
+    for arm in ("base18", "m64clip2", "7b"):
+        manifest = (lock.get("r44_reuse") or {}).get(arm)
+        reuse_map[arm] = bool(manifest and manifest.get("eligible")
+                              and manifest.get("identity_sha256") == C.sha256_obj(lock["identities"])
+                              and manifest.get("input_rows_sha256") == C.sha256_obj(rows))
     for arm in arms:
         done = existing.get(arm, {})
         if len(done) == 900:
             ctx.log(f"arm {arm} complete (resume)")
             continue
         if arm in reuse_map and reuse_map[arm]:
-            recs = {}
-            want = {r["token_record_sha256"] for r in rows}
-            # index by token_record_sha256 from numeric json files
-            files = [p_ for p_ in (r44 / arm).glob("*.json") if p_.name[0].isdigit()]
-            for fp in files:
-                d_ = C.read_json(fp, {}) or {}
-                if d_.get("id") in want:
-                    recs[d_["id"]] = d_
-            if len(recs) == 900:
+            manifest = lock["r44_reuse"][arm]
+            try:
+                recs = P.read_r44_records(P.R44_ROOT, arm, rows)
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                ctx.log("R44 reuse rejected", arm, str(exc))
+                recs = {}
+            if len(recs) == 900 and P.manifest_matches_current(manifest, lock["identities"], rows, recs):
+                source = f"R44_eval_mobile/{manifest['r44_directory']}"
                 with open(partial, "a", encoding="utf-8") as f:
                     for r in rows:
                         d_ = recs[r["token_record_sha256"]]
-                        rec = {"id": r["id"], "direction": r["direction"], "source": r["source"],
+                        rec = {"id": r["id"], "token_record_sha256": r["token_record_sha256"],
+                               "direction": r["direction"], "source": r["source"],
                                "reference": r["reference"], "semantic_family": r["semantic_family"],
-                               "domain": r["domain"], "arm": arm, "translation": d_.get("translation", ""),
-                               "generated": 0, "capped": bool(d_.get("capped", False)), "ended": not bool(d_.get("capped", False)),
-                               "new_ids": 0, "seconds": float(d_.get("seconds", 0.0) or 0.0),
-                               "reused_from": f"R44_eval_mobile/{arm}", "reuse_identity_verified": True}
+                               "domain": r["domain"], "arm": arm, "translation": d_["translation"],
+                               "generated": None, "capped": d_["capped"], "ended": not d_["capped"],
+                               "new_ids": None, "seconds": float(d_["seconds"]),
+                               "contract_identity_sha256": C.sha256_obj(lock["identities"]),
+                               "input_row_sha256": C.sha256_obj(r),
+                               "reused_from": source, "reuse_identity_verified": True,
+                               "reuse_manifest_sha256": C.sha256_obj(manifest)}
                         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                         done[rec["id"]] = rec
                     f.flush(); os.fsync(f.fileno())
                 meta["arms"][arm] = {"seconds": float(sum(x["seconds"] for x in done.values())),
-                                     "records": 900, "reused_from": f"R44_eval_mobile/{arm}", "missing": False}
-                ctx.log(f"reused identity-matched R44 records for {arm} (900/900)")
+                                     "records": 900, "reused_from": source, "missing": False,
+                                     "reuse_manifest_sha256": C.sha256_obj(manifest)}
+                ctx.log(f"reused fully verified R44 records for {arm} (900/900)")
                 continue
             else:
-                ctx.log(f"R44 reuse incomplete for {arm}: {len(recs)}/900; generating fresh")
+                ctx.log(f"R44 reuse identity check failed for {arm}; generating fresh")
         t0 = time.time()
         try:
             tok, model, minfo = M.load_arm(arm)
@@ -484,6 +467,10 @@ def task_R48G01(ctx):
                 out = M.generate_rows(arm, tok, model, todo, batch_size=bs, log=ctx.log)
                 with open(partial, "a", encoding="utf-8") as f:
                     for rec in out:
+                        source_row = rows_by_id[rec["id"]]
+                        rec.update({"token_record_sha256": source_row["token_record_sha256"],
+                                    "contract_identity_sha256": identity_sha,
+                                    "input_row_sha256": row_sha[rec["id"]]})
                         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     f.flush()
                     os.fsync(f.fileno())
@@ -517,7 +504,8 @@ def task_R48G01(ctx):
     by_arm = {}
     if partial.is_file():
         for r in C.read_jsonl(partial):
-            by_arm.setdefault(r["arm"], {})[r["id"]] = r
+            if valid_resume(r):
+                by_arm.setdefault(r["arm"], {})[r["id"]] = r
     for arm in arms:
         recs = by_arm.get(arm, {})
         for r in rows:
@@ -1461,7 +1449,7 @@ def task_R48G03(ctx):
                 h.remove()
         grad_mean = {key: {L: (grad_sum[key][L] / max(1, grad_cnt[key][L])).float().numpy() for L in sel_layers} for key in grad_sum}
         # ---- 3) mask ablation teacher-forced loss (subset)
-        def eval_loss(group_items, mask_layer=None, mask_idx=None):
+        def eval_loss(group_items, mask_layer=None, mask_idx=None, model=model):
             losses = []
             with torch.inference_mode():
                 for k in range(0, len(group_items), 8):
@@ -2695,7 +2683,7 @@ def task_R48G06(ctx):
                     finally:
                         for h in hooks:
                             h.remove()
-                    effects.append({"edge": edge, "pair": pair["id"], "l1_change": float((lg - base_logits).abs().mean())})
+                    effects.append({"edge": e, "pair": pair["id"], "l1_change": float((lg - base_logits).abs().mean())})
         del model
         return effects
     cand_eff = ablate_effect(top_edges[:6])
@@ -2720,13 +2708,13 @@ def task_R48G06(ctx):
 
 # =========================================================================== R48C12
 def task_R48C12(ctx):
+    import numpy as np
     lock = ctx.done_json("R48C02", "lock.json")
     errors = ctx.done_json("R48C11", "errors.json")
     edges = ctx.done_json("R48G06", "edges.json")
     alloc = ctx.done_json("R48C09", "allocation.json")
     lr_meta = ctx.done_json("R48G04", "lr_meta.json")
     masks = ctx.done_json("R48C07", "masks.json")
-    import trainlib as T
     causal_layers = errors["predicted_layers"][:4]
     if len(causal_layers) < 4:
         for L in (23, 16, 31, 8):
@@ -2757,10 +2745,10 @@ def task_R48C12(ctx):
             k = 32
         else:
             k = len(layers)
-        units = T.allocate_rank_units(k, 256)
+        units = C.allocate_rank_units(k, 256)
         return {"name": name, "kind": kind, "layers": layers, "total_units": 256,
                 "units_by_layer": (dict(zip(layers, units)) if layers != "all" else {str(L): 8 for L in range(32)}),
-                "trainable_lora_params": sum(units) * T.UNIT_COST,
+                "trainable_lora_params": sum(units) * C.RANK_UNIT_COST,
                 "modules": "all 7 projections; attn rank=unit, mlp rank=2*unit"}
     schemes = {
         "causal": spec("causal", sorted(causal_layers), "rank_selection"),

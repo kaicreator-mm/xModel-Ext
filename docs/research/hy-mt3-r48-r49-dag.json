@@ -1,14 +1,20 @@
 {
   "schema": 1,
-  "revision": 1,
+  "revision": 2,
   "status": "PLANNED",
-  "entry": "R48C01",
+  "entry": "R48C00",
   "external": {
     "A100": "R47.20 final.json + archive + remote result commit"
   },
   "policy": "hy-mt3-r48-r49-dag.md",
   "cpu_workers": 2,
+  "cpu_workers_while_r47_unfinished": 1,
   "gpu_workers": 1,
+  "require_gpu_probe": true,
+  "gpu_lease_dirs": [
+    "~/.cache/mt-pruning/r48-r49-v1/locks",
+    "~/.cache/mt-pruning/r47-nnp/locks"
+  ],
   "seeds": [
     47,
     83,
@@ -17,6 +23,7 @@
   "dependency_rule": "All dependencies DONE or explicitly SKIPPED by listed gate. HOLD/BLOCKED/FAILED are not terminal evidence. No data read from skipped task.",
   "queues": {
     "R48_CPU": [
+      "R48C00",
       "R48C01",
       "R48C02",
       "R48C03",
@@ -78,6 +85,16 @@
   },
   "tasks": [
     {
+      "id": "R48C00",
+      "round": "R48.0",
+      "queue": "CPU",
+      "depends": [],
+      "name": "历史模型数据环境预检",
+      "work": "核验 R44/R46 历史身份、模型与词表摘要、Dev900/预算/训练数据、评分器及运行环境；生成 R44 可复用性派生清单，不读取或等待 A100",
+      "accept": "preflight.json，全部必需身份与环境检查通过；历史缓存失配只拒绝复用，不伪造合格状态",
+      "gate": "always"
+    },
+    {
       "id": "R48C01",
       "round": "R48.1",
       "queue": "CPU",
@@ -94,7 +111,7 @@
       "round": "R48.1",
       "queue": "CPU",
       "depends": [
-        "R48C01"
+        "R48C00"
       ],
       "name": "冻结实验合同",
       "work": "核对 Base、M64Clip2、Q07、Q04、Q05、7B 和训练及 Dev 语义族，冻结样本、解码、资源与评分",
@@ -227,7 +244,8 @@
       "round": "R48.4",
       "queue": "CPU",
       "depends": [
-        "R48G04"
+        "R48G04",
+        "R48C03"
       ],
       "name": "生成参数候选",
       "work": "结合谱、梯度、损失与方向退化筛选学习率，构造静态秩和等参数梯度分配",
@@ -290,7 +308,8 @@
       "queue": "CPU",
       "depends": [
         "R48G06",
-        "R48C11"
+        "R48C11",
+        "R48C07"
       ],
       "name": "制定训练预测",
       "work": "冻结因果、回路变化、梯度、随机、均匀五种选层或秩方案，预测留出集方向和排序",
@@ -330,7 +349,8 @@
         "R48C13",
         "R48C05",
         "R48C09",
-        "R48C11"
+        "R48C11",
+        "R48C01"
       ],
       "name": "汇总R48",
       "work": "归档逐项假设、证据、失败与适用边界，回读结果提交",
@@ -585,7 +605,8 @@
         "R49G12",
         "R49C07",
         "R49G11",
-        "R49C06"
+        "R49C06",
+        "R48C01"
       ],
       "name": "全轮结论",
       "work": "分机制、训练、模型、设备列出证据强度、增量价值、总成本、回滚点与R50输入",

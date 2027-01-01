@@ -174,39 +174,55 @@ class Dag:
 
 
 # --------------------------------------------------------------------------- GPU occupancy
-def external_gpu_active(lease_dir: Path, own_pid: int | None = None):
-    """Return (active: bool, detail: str). Checks lease files with live foreign PIDs
-    and nvidia-smi compute apps when available."""
-    lease_dir = Path(lease_dir)
+def external_gpu_active(lease_dir, own_pid: int | None = None, fail_closed: bool = False):
+    """Return (active, detail), checking all lease directories and GPU compute apps.
+
+    Stale leases are removed. When fail_closed is true, a failed nvidia-smi probe
+    blocks dispatch instead of silently allowing an unverified GPU start.
+    """
+    lease_dirs = [Path(p) for p in lease_dir] if isinstance(lease_dir, (list, tuple)) else [Path(lease_dir)]
     details = []
     active = False
-    if lease_dir.is_dir():
-        for p in sorted(lease_dir.glob("gpu*.json")):
+    for directory in lease_dirs:
+        if not directory.is_dir():
+            continue
+        for p in sorted(directory.glob("gpu*.json")):
             d = read_json(p, {}) or {}
             pid = int(d.get("pid", 0) or 0)
             if pid and pid != own_pid and pid_alive(pid):
-                # a live lease owned by another process
                 active = True
-                details.append(f"lease:{p.name}:pid={pid}")
-    # nvidia-smi can be absent or fail in containers
+                details.append(f"lease:{p}:pid={pid}")
+            elif pid and not pid_alive(pid):
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+    # nvidia-smi can be absent on CPU-only test hosts; production DAGs fail closed.
     try:
         out = subprocess.run(
             ["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader"],
             capture_output=True, text=True, timeout=5)
-        for line in out.stdout.splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            parts = [x.strip() for x in line.split(",")]
-            try:
-                pid = int(parts[0])
-            except Exception:
-                continue
-            if pid != own_pid and pid_alive(pid):
+        if out.returncode != 0:
+            if fail_closed:
                 active = True
-                details.append("nvidia-smi:" + line)
-    except Exception:
-        pass
+                details.append("nvidia-smi-query-failed:" + (out.stderr or str(out.returncode)))
+        else:
+            for line in out.stdout.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                parts = [x.strip() for x in line.split(",")]
+                try:
+                    pid = int(parts[0])
+                except Exception:
+                    continue
+                if pid != own_pid and pid_alive(pid):
+                    active = True
+                    details.append("nvidia-smi:" + line)
+    except Exception as exc:
+        if fail_closed:
+            active = True
+            details.append("nvidia-smi-unavailable:" + str(exc))
     return active, ";".join(details)
 
 
@@ -326,6 +342,14 @@ class Scheduler:
         self.poll_s = poll_s
         self.max_steps = max_steps
         self.child_env = child_env or {}
+        self.r47_cpu_workers = int(self.dag.spec.get("cpu_workers_while_r47_unfinished", 1))
+        self.require_gpu_probe = bool(self.dag.spec.get("require_gpu_probe", False))
+        configured_dirs = self.dag.spec.get("gpu_lease_dirs", [])
+        env_dirs = os.environ.get("R48R49_GPU_LEASE_DIRS", "")
+        self.configured_gpu_lease_dirs = [Path(os.path.expanduser(p)) for p in configured_dirs]
+        self.configured_gpu_lease_dirs += [Path(p) for p in env_dirs.split(os.pathsep) if p]
+        self.shared_gpu_lock_path = Path(os.path.expanduser(self.dag.spec.get(
+            "gpu_shared_lock", str(self.root.parent / "gpu-scheduler.lock"))))
         self.state_path = self.root / "state.json"
         self.progress_path = self.root / "progress.jsonl"
         self.receipts_dir = self.root / "receipts"
@@ -338,6 +362,25 @@ class Scheduler:
         self.state = self._load_state()
         self.procs = {}  # task id -> dict(proc, attempt, pid, queue, log_fh, lease)
         self._task_locks = {}
+
+    def gpu_lease_dirs(self):
+        out = []
+        for path in [self.locks_dir, *self.configured_gpu_lease_dirs]:
+            path = Path(path)
+            if path not in out:
+                out.append(path)
+        return out
+
+    def effective_cpu_workers(self):
+        """Reserve one CPU for the active R47 line until its handoff is validated."""
+        if "R48C01" not in self.dag.tasks:
+            return self.cpu_workers
+        handoff_done = self.state["tasks"]["R48C01"].get("status") == "DONE"
+        return self.cpu_workers if handoff_done else min(self.cpu_workers, self.r47_cpu_workers)
+
+    def gpu_busy(self):
+        return external_gpu_active(self.gpu_lease_dirs(), own_pid=os.getpid(),
+                                   fail_closed=self.require_gpu_probe)
 
     # ----- state
     def _load_state(self):
@@ -468,7 +511,7 @@ class Scheduler:
         out = [tid for tid in self.dag.tasks if self.state["tasks"][tid]["status"] == "READY"]
         return sorted(out, key=self.dag.sort_key)
 
-    def _spawn(self, tid, attempt, queue):
+    def _spawn(self, tid, attempt, queue, gpu_locks=None):
         rec = self.state["tasks"][tid]
         d = self._start_attempt(tid, attempt)
         log_path = self.logs_dir / f"{tid}.attempt-{attempt}.log"
@@ -478,6 +521,14 @@ class Scheduler:
         env = os.environ.copy()
         env.setdefault("PYTHONUNBUFFERED", "1")
         env.update(self.child_env)
+        if queue == "CPU":
+            env["CUDA_VISIBLE_DEVICES"] = ""
+            for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                         "NUMEXPR_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+                env[name] = "1"
+            env["TOKENIZERS_PARALLELISM"] = "false"
+        elif not env.get("CUDA_VISIBLE_DEVICES"):
+            env["CUDA_VISIBLE_DEVICES"] = "0"
         env["R48R49_TASK"] = tid
         env["R48R49_ATTEMPT"] = str(attempt)
         env["R48R49_ROOT"] = str(self.root)
@@ -501,7 +552,8 @@ class Scheduler:
                     "attempt_dir": str(d), "started": now_utc(), "log": str(log_path),
                     "lease": str(lease) if lease else None})
         self.procs[tid] = {"proc": proc, "attempt": attempt, "queue": queue, "log_fh": fh,
-                           "pid": proc.pid, "lease": lease, "started": time.time()}
+                           "pid": proc.pid, "lease": lease, "started": time.time(),
+                           "gpu_locks": gpu_locks or []}
         self._save_state()
         self._progress(event="START", task=tid, attempt=attempt, pid=proc.pid, queue=queue,
                        lease=str(lease) if lease else None, resume_from=None)
@@ -519,6 +571,8 @@ class Scheduler:
                 Path(info["lease"]).unlink()
             except FileNotFoundError:
                 pass
+        for lock in info.get("gpu_locks", []):
+            lock.release()
         rec = self.state["tasks"][tid]
         attempt = info["attempt"]
         adir = Path(rec.get("attempt_dir") or self._attempt_dir(tid, attempt))
@@ -578,6 +632,18 @@ class Scheduler:
                 finished.append(tid)
         return finished
 
+    def _acquire_gpu_locks(self):
+        locks = []
+        paths = [self.locks_dir / "gpu-scheduler.lock", self.shared_gpu_lock_path]
+        for path in dict.fromkeys(paths):
+            lock = FileLock(path)
+            if not lock.acquire(blocking=False):
+                for held in locks:
+                    held.release()
+                return None
+            locks.append(lock)
+        return locks
+
     def dispatch(self):
         """Start ready tasks within worker limits. Returns list of started ids."""
         started = []
@@ -588,7 +654,7 @@ class Scheduler:
             task = self.dag.tasks[tid]
             q = task.get("queue", "CPU")
             if q == "CPU":
-                if active_cpu >= self.cpu_workers:
+                if active_cpu >= self.effective_cpu_workers():
                     continue
                 rec = self.state["tasks"][tid]
                 next_attempt = int(rec.get("attempt", 0)) or 1
@@ -603,15 +669,25 @@ class Scheduler:
             else:
                 if active_gpu >= self.gpu_workers:
                     continue
-                busy, detail = external_gpu_active(self.locks_dir, own_pid=os.getpid())
-                # also ignore leases created by ourselves for running tasks (already excluded by active_gpu limit)
+                gpu_locks = self._acquire_gpu_locks()
+                if gpu_locks is None:
+                    self._progress(event="GPU_QUEUE", task=tid, detail="gpu scheduler lease held")
+                    continue
+                busy, detail = self.gpu_busy()
                 if busy:
+                    for lock in gpu_locks:
+                        lock.release()
                     self._progress(event="GPU_QUEUE", task=tid, detail=detail)
                     continue
                 rec = self.state["tasks"][tid]
                 next_attempt = int(rec.get("attempt", 0)) or 1
                 rec["attempt"] = next_attempt
-                self._spawn(tid, next_attempt, q)
+                try:
+                    self._spawn(tid, next_attempt, q, gpu_locks=gpu_locks)
+                except Exception:
+                    for lock in gpu_locks:
+                        lock.release()
+                    raise
                 active_gpu += 1
                 started.append(tid)
                 if self.max_steps is not None and len(started) >= self.max_steps:
@@ -654,7 +730,7 @@ class Scheduler:
                     ready = [t for t, s in statuses.items() if s == "READY"]
                     if ready:
                         # GPU queue may be waiting for external lease; sleep and retry
-                        busy, _ = external_gpu_active(self.locks_dir, own_pid=os.getpid())
+                        busy, _ = self.gpu_busy()
                         if not busy and all(self.dag.tasks[t]["queue"] == "CPU" for t in ready):
                             # CPU ready but not started means locks/limits anomaly
                             pass

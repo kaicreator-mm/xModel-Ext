@@ -254,9 +254,69 @@ class TestScheduler(BaseCase):
         self.set_dag(tasks, {"Q_CPU": ["T1"]})
         self.set_plan({"T1": {"sleep": 0.2}})
         s = self.sched(dry_run=True)
-        rc = s.run()
+        rc = s.run(once=True)
         self.assertEqual(rc, 0)
         self.assertEqual(self.executions(), [])
+
+    def test_r47_unfinished_limits_cpu_but_not_independent_research(self):
+        tasks = [
+            {"id": "R48C00", "queue": "CPU", "depends": [], "gate": "always"},
+            {"id": "R48C01", "queue": "CPU", "depends": ["A100"], "gate": "always"},
+            {"id": "R48C02", "queue": "CPU", "depends": ["R48C00"], "gate": "always"},
+            {"id": "R48C99", "queue": "CPU", "depends": [], "gate": "always"},
+        ]
+        queues = {"Q_CPU": ["R48C00", "R48C01", "R48C02", "R48C99"]}
+        self.set_dag(tasks, queues)
+        self.set_plan({"R48C00": {}, "R48C02": {}, "R48C99": {}})
+        s = self.sched(cpu_workers=2)
+        self.assertEqual(s.effective_cpu_workers(), 1)
+        self.assertEqual(s.run(), 4)
+        st = read_json(self.root / "state.json")["tasks"]
+        self.assertEqual(st["R48C01"]["status"], "BLOCKED")
+        self.assertEqual(st["R48C00"]["status"], "DONE")
+        self.assertEqual(st["R48C02"]["status"], "DONE")
+        self.assertEqual(st["R48C99"]["status"], "DONE")
+        self.assertNotIn("R48C01", [e["task"] for e in self.executions()])
+
+        s2 = self.sched(cpu_workers=2)
+        s2.state["tasks"]["R48C01"]["status"] = "DONE"
+        self.assertEqual(s2.effective_cpu_workers(), 2)
+
+    def test_cpu_children_hide_cuda_and_limit_blas_threads(self):
+        tasks = [
+            {"id": "T1", "queue": "CPU", "depends": [], "gate": "always"},
+            {"id": "T2", "queue": "GPU", "depends": [], "gate": "always"},
+        ]
+        self.set_dag(tasks, {"Q_CPU": ["T1"], "Q_GPU": ["T2"]})
+        self.set_plan({"T1": {}, "T2": {}})
+        s = self.sched(child_env={"R48R49_TEST_CHILD": "yes"})
+        self.assertEqual(s.run(), 0)
+        envs = {e["task"]: e for e in self.executions()}
+        self.assertEqual(envs["T1"]["cuda_visible_devices"], "")
+        self.assertEqual(envs["T1"]["omp_num_threads"], "1")
+        self.assertEqual(envs["T1"]["mkl_num_threads"], "1")
+        self.assertNotEqual(envs["T2"]["cuda_visible_devices"], "")
+        self.assertEqual(envs["T1"]["test_marker"], "yes")
+
+    def test_gpu_lease_competition_prevents_double_dispatch(self):
+        tasks = [{"id": "T1", "queue": "GPU", "depends": [], "gate": "always"}]
+        self.set_dag(tasks, {"Q_GPU": ["T1"]})
+        self.set_plan({"T1": {"sleep": 0.05}})
+        s = self.sched()
+        s.refresh()
+        contender = FileLock(self.root / "locks" / "gpu-scheduler.lock")
+        self.assertTrue(contender.acquire())
+        try:
+            self.assertEqual(s.dispatch(), [])
+            self.assertNotIn("T1", s.procs)
+        finally:
+            contender.release()
+        self.assertEqual(s.dispatch(), ["T1"])
+        self.assertIn("T1", s.procs)
+        while s.procs:
+            time.sleep(0.02)
+            s.poll_children()
+        self.assertEqual(read_json(self.root / "receipts" / "T1.json")["status"], "DONE")
 
 
 if __name__ == "__main__":

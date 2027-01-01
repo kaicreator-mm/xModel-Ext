@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import glob
 import hashlib
+import importlib.metadata
 import json
 import os
 import platform
@@ -32,6 +33,9 @@ class Ctx:
         self.root = Path(root)
         self.attempt = attempt
         self.dag_path = Path(dag_path)
+        dag = C.read_json(self.dag_path, {}) or {}
+        task_spec = next((t for t in dag.get("tasks", []) if t.get("id") == task), {})
+        self.queue = task_spec.get("queue", "CPU")
         self.attempt_dir = self.root / "tasks" / task / f"attempt-{attempt}"
         self.attempt_dir.mkdir(parents=True, exist_ok=True)
         self.code_dir = HERE
@@ -112,16 +116,23 @@ class Ctx:
 
     def env_facts(self):
         facts = {"python": platform.python_version(), "platform": platform.platform(),
-                 "task": self.task, "attempt": self.attempt, "pid": os.getpid(),
+                 "task": self.task, "attempt": self.attempt, "pid": os.getpid(), "queue": self.queue,
                  "time_utc": C.now_utc(), "plan_sha": C.PLAN_SHA, "planning_branch": C.PLANNING_BRANCH,
-                 "code_dir": str(self.code_dir)}
+                 "code_dir": str(self.code_dir), "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES")}
         try:
-            import torch
-            facts.update({"torch": torch.__version__, "cuda_available": torch.cuda.is_available()})
-            if torch.cuda.is_available():
-                facts["gpu"] = torch.cuda.get_device_name(0)
-        except Exception:
-            pass
+            facts["torch"] = importlib.metadata.version("torch")
+        except importlib.metadata.PackageNotFoundError:
+            facts["torch"] = None
+        if self.queue == "GPU":
+            try:
+                import torch
+                facts.update({"cuda_available": torch.cuda.is_available(), "cuda_probed": True})
+                if torch.cuda.is_available():
+                    facts["gpu"] = torch.cuda.get_device_name(0)
+            except Exception as exc:
+                facts["cuda_probe_error"] = str(exc)
+        else:
+            facts["cuda_probed"] = False
         return facts
 
 
@@ -173,12 +184,13 @@ def main():
         note = ("OOM: " if is_oom else "exception: ") + msg[:500]
         err = tb[-4000:]
         retry = is_oom
-        try:
-            import torch
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
-        except Exception:
-            pass
+        if ctx.queue == "GPU":
+            try:
+                import torch
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+            except Exception:
+                pass
     # ensure node.log / env recorded as artifacts
     try:
         ctx.register_file("node.log")

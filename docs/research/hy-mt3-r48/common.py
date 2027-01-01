@@ -23,6 +23,7 @@ UPSTREAM_PR = 143
 PLANNING_PR = 144
 R47_BASE_SHA = "38e7b7f36d2a7f279e38dd79d2fdd09beab2b476"
 DEFAULT_PRIVATE_ROOT = "~/.cache/mt-pruning/r48-r49-v1"
+RANK_UNIT_COST = 62464
 
 MY_DIGITS = "၀၁၂၃၄၅၆၇၈၉"
 CN_NUM = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
@@ -185,6 +186,15 @@ def old_rows_unchanged(before: list[float] | str, after: list[float] | str, eps:
         return False, {"reason": "length_mismatch", "before": len(before), "after": len(after)}
     mx = max((abs(a - b) for a, b in zip(before, after)), default=0.0)
     return mx <= eps, {"max_abs_delta": mx, "tolerance": eps}
+
+
+def allocate_rank_units(n_layers_or_k: int, total_units: int = 256):
+    """Distribute equal rank units without importing the GPU training stack."""
+    k = int(n_layers_or_k)
+    if k <= 0:
+        return []
+    base, rem = divmod(total_units, k)
+    return [base + (1 if i < rem else 0) for i in range(k)]
 
 
 def fixed_denominator_summary(items: dict, expected_n: int, direction: str = "all") -> dict:

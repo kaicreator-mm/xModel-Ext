@@ -29,7 +29,11 @@ def main():
         return 2
     try:
         log = root / "executions.log"
-        append_jsonl(log, {"task": a.task, "attempt": a.attempt, "pid": os.getpid(), "t": time.time()})
+        append_jsonl(log, {"task": a.task, "attempt": a.attempt, "pid": os.getpid(), "t": time.time(),
+                           "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
+                           "omp_num_threads": os.environ.get("OMP_NUM_THREADS"),
+                           "mkl_num_threads": os.environ.get("MKL_NUM_THREADS"),
+                           "test_marker": os.environ.get("R48R49_TEST_CHILD")})
         sleep_s = cfg.get("sleep", 0.05)
         if cfg.get("hold_lock_file"):
             # hold long enough for another process to collide
