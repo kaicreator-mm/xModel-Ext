@@ -1,0 +1,48 @@
+{
+ "manifest_sha256": "1d07f4eca3c592a460db6572ae42e59b9a01ea7ff7ef883b4bdacafdd018aa97",
+ "parts": {
+  "adapters": {
+   "money_s131": "15cea2a017b03a8ee4c56db3c5b615b8b92db1c0bf97daabc8751977fba7b839",
+   "money_s47": "b284890680154fb607a603ec5a8b1262bca872c3bd7eb8fe91676cb8b0931224",
+   "money_s83": "23e16ee45331a25f8df4026d50f1813af096bae278a0dd484af0e7e2d3536b12",
+   "r2_s131": "44f5fa8a7bfb38ad40d8ffc36e4604acfc97d730d56dca42d7f11aa397a18922",
+   "r2_s47": "086269dd83f290725875f90e17957156a1c82b005fde73b6118700c8e97c55a5",
+   "r2_s83": "4c47005fe115b71f8b2409a28a17b6cbbed4f6075ee430139a536434108b74ae",
+   "sum_s131": "78670ad4b27e52ceddf9852ceef10f57a9d1d40b70206a134f5b28256673ca5d",
+   "sum_s47": "14cf83ff1b6de18675388feb76c657e1893416114ddaf99bff8162e9731f12ca",
+   "sum_s83": "b32a50e986c0b0cb8baf18ba24efdb09f12c5ec9bd8c20cdcb21129657ff357b",
+   "unit_s131": "7f82ed03d3284c4779484c131a5f5d1d801df64b50017c197221be972fcf5dd6",
+   "unit_s47": "1a0f89a2fc52550c21d528fe4976942c42dd6e7f90982d49f0a4c00b84e1e2cd",
+   "unit_s83": "a5b40533325f69de940cccc38a13a130ce7b878959a31fe58101959b353ff20f"
+  },
+  "cache": "f3882c09101751131239ab1197d532550db3f0a6d9e26dc863dba99f1c5e00f5",
+  "code": {
+   "agent14.py": "b1d84a1c308d9fa16659428192173a2c743dcc79f397037a8b31f8ec65aa9e16",
+   "common.py": "30688fc9dbc160d943861e417b044836ffd998d3426ebf5ef3d047bbd0dc7c87",
+   "eval14.py": "515a991b3619c331e74b03d11f0db319ea22fcf9641af20ca348ce0518169140",
+   "inputs14.py": "25505a7cb938ff2782ad13e5543cec8a678b7b44b83ac6d3a11c3b1eaa016581",
+   "score14.py": "55ba095eb043f14afce7641a969794aba2162308fae63353a60040e197dfb06d",
+   "semantic.py": "5638ace51fac0206f29c07f49bb0382665c48bd91b833512f794b3071bb853ef",
+   "train14.py": "72012f6564fb3435f9e6dd8dde35aeb6eef6c32ffb0c13a0ab8b0b548a4c2ce0"
+  },
+  "config": "e9acb9bbaa101bf3355be9fbfac0066f832eadec3fa95684e025dd4aaa3e0848",
+  "input": "b6adebf4aacfd1e5ae278e9d3740719bac2d1b7cf42dcbe069df8bcd89a10ff3",
+  "lock": "2d7df61ad82bc79a4856df2dc2c9ebf08ddf070dd482c29f7ca30c34111aec95",
+  "model": {
+   "chat_template.jinja": "b7491ec0e9c869dfce20f2176758099bf248d979dd05530ede99deb21698acee",
+   "config.json": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6",
+   "model.safetensors": "60f9eeed302c887606f4fee9e96a3113b751123a5132651fdcfd39f2a82bf9f6",
+   "tokenizer.json": "b475bbef1b0b2fd57dcb865332b546475bd1ede2deb3bb91bafd0c047a8a530a"
+  },
+  "training": {
+   "init_distinct_all": true,
+   "seed47_byte_identical_to_reference": true,
+   "seeds": [
+    47,
+    83,
+    131
+   ],
+   "steps": 24
+  }
+ }
+}

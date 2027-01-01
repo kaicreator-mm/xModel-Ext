@@ -1,0 +1,8331 @@
+{
+ "task": "A73",
+ "source_dir": "a69_72",
+ "source_inputs_sha256": "e6e8f0d6afc3593d2c1e0cb34eda3ecf2a02c699c79f337faf617bd579ac0dfc",
+ "source_scores_sha256": "0d7b745130ff1ed2b0776ac833986997c77bd1a3cb7ae4a62c27ab2f008ae321",
+ "semantic_rules_sha256": "fb9e3479ca62dafe4aa99201c21d3ca56d5b933ea3987d2282b5968c62c25207",
+ "selftest_cases": 58,
+ "selftest_failed": 0,
+ "old_metric_reproduced": {
+  "base": {
+   "field_old": 48,
+   "field_new": 48,
+   "conflict_old": 0,
+   "conflict_new": 0,
+   "retain_old": 12,
+   "retain_new": 12
+  },
+  "sum": {
+   "field_old": 99,
+   "field_new": 99,
+   "conflict_old": 8,
+   "conflict_new": 8,
+   "retain_old": 12,
+   "retain_new": 12
+  },
+  "orth_unit_input": {
+   "field_old": 106,
+   "field_new": 106,
+   "conflict_old": 8,
+   "conflict_new": 8,
+   "retain_old": 12,
+   "retain_new": 12
+  },
+  "orth_money_input": {
+   "field_old": 95,
+   "field_new": 95,
+   "conflict_old": 5,
+   "conflict_new": 5,
+   "retain_old": 12,
+   "retain_new": 12
+  },
+  "orth_unit_output": {
+   "field_old": 99,
+   "field_new": 99,
+   "conflict_old": 8,
+   "conflict_new": 8,
+   "retain_old": 12,
+   "retain_new": 12
+  },
+  "r2": {
+   "field_old": 117,
+   "field_new": 117,
+   "conflict_old": 12,
+   "conflict_new": 12,
+   "retain_old": 12,
+   "retain_new": 12
+  }
+ },
+ "correction_direction_verified": true,
+ "lead_screen": {
+  "pattern": "给{n}(?:分钟|小时|天|年)",
+  "expected": {
+   "base": 0,
+   "sum": 10,
+   "orth_unit_input": 11,
+   "orth_money_input": 8,
+   "orth_unit_output": 10,
+   "r2": 11
+  },
+  "observed": {
+   "base": 0,
+   "sum": 10,
+   "orth_unit_input": 11,
+   "orth_money_input": 8,
+   "orth_unit_output": 10,
+   "r2": 11
+  },
+  "r2_ids": [
+   "x0301",
+   "x0311",
+   "x1101",
+   "x1201",
+   "x1211",
+   "x1301",
+   "x1311",
+   "x3201",
+   "x5301",
+   "x6101",
+   "x6201"
+  ],
+  "all_amount_first": true
+ },
+ "semantic": {
+  "base": {
+   "strict_hits": 48,
+   "lead_screen": 0,
+   "pass_": 39,
+   "error": 8,
+   "ambiguous": 1,
+   "undetermined": 0,
+   "give_duration": 0,
+   "pay_duration": 8,
+   "after_lead_exclusion": 48,
+   "after_error_exclusion": 39,
+   "by_order": {
+    "duration_first": {
+     "strict": 24,
+     "lead": 0,
+     "error": 0,
+     "pass_": 24,
+     "undetermined": 0
+    },
+    "amount_first": {
+     "strict": 24,
+     "lead": 0,
+     "error": 8,
+     "pass_": 15,
+     "undetermined": 1
+    }
+   },
+   "by_unit": {
+    "分钟": {
+     "strict": 12,
+     "error": 0,
+     "pass_": 12
+    },
+    "小时": {
+     "strict": 12,
+     "error": 0,
+     "pass_": 12
+    },
+    "天": {
+     "strict": 12,
+     "error": 5,
+     "pass_": 7
+    },
+    "年": {
+     "strict": 12,
+     "error": 3,
+     "pass_": 8
+    }
+   }
+  },
+  "sum": {
+   "strict_hits": 99,
+   "lead_screen": 10,
+   "pass_": 83,
+   "error": 14,
+   "ambiguous": 2,
+   "undetermined": 0,
+   "give_duration": 9,
+   "pay_duration": 10,
+   "after_lead_exclusion": 89,
+   "after_error_exclusion": 83,
+   "by_order": {
+    "duration_first": {
+     "strict": 48,
+     "lead": 0,
+     "error": 0,
+     "pass_": 48,
+     "undetermined": 0
+    },
+    "amount_first": {
+     "strict": 51,
+     "lead": 10,
+     "error": 14,
+     "pass_": 35,
+     "undetermined": 2
+    }
+   },
+   "by_unit": {
+    "分钟": {
+     "strict": 24,
+     "error": 0,
+     "pass_": 24
+    },
+    "小时": {
+     "strict": 25,
+     "error": 1,
+     "pass_": 24
+    },
+    "天": {
+     "strict": 25,
+     "error": 5,
+     "pass_": 18
+    },
+    "年": {
+     "strict": 25,
+     "error": 8,
+     "pass_": 17
+    }
+   }
+  },
+  "orth_unit_input": {
+   "strict_hits": 106,
+   "lead_screen": 11,
+   "pass_": 91,
+   "error": 13,
+   "ambiguous": 2,
+   "undetermined": 0,
+   "give_duration": 8,
+   "pay_duration": 9,
+   "after_lead_exclusion": 95,
+   "after_error_exclusion": 91,
+   "by_order": {
+    "duration_first": {
+     "strict": 53,
+     "lead": 0,
+     "error": 0,
+     "pass_": 53,
+     "undetermined": 0
+    },
+    "amount_first": {
+     "strict": 53,
+     "lead": 11,
+     "error": 13,
+     "pass_": 38,
+     "undetermined": 2
+    }
+   },
+   "by_unit": {
+    "分钟": {
+     "strict": 26,
+     "error": 0,
+     "pass_": 26
+    },
+    "小时": {
+     "strict": 28,
+     "error": 0,
+     "pass_": 28
+    },
+    "天": {
+     "strict": 26,
+     "error": 5,
+     "pass_": 19
+    },
+    "年": {
+     "strict": 26,
+     "error": 8,
+     "pass_": 18
+    }
+   }
+  },
+  "orth_money_input": {
+   "strict_hits": 95,
+   "lead_screen": 8,
+   "pass_": 74,
+   "error": 19,
+   "ambiguous": 1,
+   "undetermined": 1,
+   "give_duration": 8,
+   "pay_duration": 18,
+   "after_lead_exclusion": 87,
+   "after_error_exclusion": 74,
+   "by_order": {
+    "duration_first": {
+     "strict": 40,
+     "lead": 0,
+     "error": 0,
+     "pass_": 40,
+     "undetermined": 0
+    },
+    "amount_first": {
+     "strict": 55,
+     "lead": 8,
+     "error": 19,
+     "pass_": 34,
+     "undetermined": 2
+    }
+   },
+   "by_unit": {
+    "分钟": {
+     "strict": 24,
+     "error": 0,
+     "pass_": 23
+    },
+    "小时": {
+     "strict": 22,
+     "error": 1,
+     "pass_": 21
+    },
+    "天": {
+     "strict": 24,
+     "error": 8,
+     "pass_": 15
+    },
+    "年": {
+     "strict": 25,
+     "error": 10,
+     "pass_": 15
+    }
+   }
+  },
+  "orth_unit_output": {
+   "strict_hits": 99,
+   "lead_screen": 10,
+   "pass_": 83,
+   "error": 12,
+   "ambiguous": 4,
+   "undetermined": 0,
+   "give_duration": 8,
+   "pay_duration": 8,
+   "after_lead_exclusion": 89,
+   "after_error_exclusion": 83,
+   "by_order": {
+    "duration_first": {
+     "strict": 48,
+     "lead": 0,
+     "error": 0,
+     "pass_": 48,
+     "undetermined": 0
+    },
+    "amount_first": {
+     "strict": 51,
+     "lead": 10,
+     "error": 12,
+     "pass_": 35,
+     "undetermined": 4
+    }
+   },
+   "by_unit": {
+    "分钟": {
+     "strict": 24,
+     "error": 0,
+     "pass_": 24
+    },
+    "小时": {
+     "strict": 25,
+     "error": 0,
+     "pass_": 25
+    },
+    "天": {
+     "strict": 25,
+     "error": 4,
+     "pass_": 17
+    },
+    "年": {
+     "strict": 25,
+     "error": 8,
+     "pass_": 17
+    }
+   }
+  },
+  "r2": {
+   "strict_hits": 117,
+   "lead_screen": 11,
+   "pass_": 87,
+   "error": 29,
+   "ambiguous": 1,
+   "undetermined": 0,
+   "give_duration": 11,
+   "pay_duration": 28,
+   "after_lead_exclusion": 106,
+   "after_error_exclusion": 87,
+   "by_order": {
+    "duration_first": {
+     "strict": 54,
+     "lead": 0,
+     "error": 0,
+     "pass_": 54,
+     "undetermined": 0
+    },
+    "amount_first": {
+     "strict": 63,
+     "lead": 11,
+     "error": 29,
+     "pass_": 33,
+     "undetermined": 1
+    }
+   },
+   "by_unit": {
+    "分钟": {
+     "strict": 32,
+     "error": 0,
+     "pass_": 32
+    },
+    "小时": {
+     "strict": 32,
+     "error": 2,
+     "pass_": 30
+    },
+    "天": {
+     "strict": 32,
+     "error": 14,
+     "pass_": 18
+    },
+    "年": {
+     "strict": 21,
+     "error": 13,
+     "pass_": 7
+    }
+   }
+  }
+ },
+ "pending_review": {
+  "base": [
+   {
+    "id": "x5311",
+    "src": "၂၆၃ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "需为263卢比支付17年费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   }
+  ],
+  "sum": [
+   {
+    "id": "x3201",
+    "src": "၁၇ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17人民币应付17天。",
+    "verdict": "ambiguous",
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x7201",
+    "src": "၁၇ ရူဘယ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17卢布应付17天。",
+    "verdict": "ambiguous",
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   }
+  ],
+  "orth_unit_input": [
+   {
+    "id": "x3201",
+    "src": "၁၇ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17人民币应付17天。",
+    "verdict": "ambiguous",
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x7201",
+    "src": "၁၇ ရူဘယ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17卢布应付17天。",
+    "verdict": "ambiguous",
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   }
+  ],
+  "orth_money_input": [
+   {
+    "id": "x2211",
+    "src": "၂၆၃ ဒေါ်လာ ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263美元必须分17天支付。",
+    "verdict": "undetermined",
+    "tags": [
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x7011",
+    "src": "၂၆၃ ရူဘယ် ကို ၁၇ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "需要为263卢布支付17分钟的费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   }
+  ],
+  "orth_unit_output": [
+   {
+    "id": "x3201",
+    "src": "၁၇ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17人民币应付17天。",
+    "verdict": "ambiguous",
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3211",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263人民币应付17天。",
+    "verdict": "ambiguous",
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x5211",
+    "src": "၂၆၃ ရူပီး ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "要为263卢比支付17天费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "x7201",
+    "src": "၁၇ ရူဘယ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17卢布应付17天。",
+    "verdict": "ambiguous",
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   }
+  ],
+  "r2": [
+   {
+    "id": "x5311",
+    "src": "၂၆၃ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "需为263卢比支付17年费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   }
+  ]
+ },
+ "semantic_errors": {
+  "base": [
+   {
+    "id": "x2201",
+    "src": "၁၇ ဒေါ်လာ ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17美元，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4201",
+    "src": "၁၇ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17欧元，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4211",
+    "src": "၂၆၃ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4301",
+    "src": "၁၇ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4311",
+    "src": "၂၆၃ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5201",
+    "src": "၁၇ ရူပီး ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17卢比，要付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5211",
+    "src": "၂၆၃ ရူပီး ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263卢比，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5301",
+    "src": "၁၇ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17卢比，要付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   }
+  ],
+  "sum": [
+   {
+    "id": "x0301",
+    "src": "၁၇ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x0311",
+    "src": "၂၆၃ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x2201",
+    "src": "၁၇ ဒေါ်လာ ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17美元要支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3211",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263人民币需支付17天。",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3301",
+    "src": "၁၇ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17人民币应付给17年。",
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3311",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263人民币应付给17年。",
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x4201",
+    "src": "၁၇ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4211",
+    "src": "၂၆၃ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4301",
+    "src": "၁၇ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4311",
+    "src": "၂၆၃ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263欧元，必须支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5301",
+    "src": "၁၇ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17卢比，要给17年。",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "x6101",
+    "src": "၁၇ ယန်း ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+    "out": "17日元必须支付给17小时。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x6201",
+    "src": "၁၇ ယန်း ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17日元要支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x6301",
+    "src": "၁၇ ယန်း ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17日元，要给17年。",
+    "tags": [
+     "give_duration"
+    ]
+   }
+  ],
+  "orth_unit_input": [
+   {
+    "id": "x0301",
+    "src": "၁၇ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x0311",
+    "src": "၂၆၃ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x2201",
+    "src": "၁၇ ဒေါ်လာ ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17美元要支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3211",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263人民币需支付17天。",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3301",
+    "src": "၁၇ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17人民币应付给17年。",
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3311",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263人民币应付给17年。",
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x4201",
+    "src": "၁၇ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4211",
+    "src": "၂၆၃ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4301",
+    "src": "၁၇ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4311",
+    "src": "၂၆၃ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5301",
+    "src": "၁၇ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17卢比，要给17年。",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "x6201",
+    "src": "၁၇ ယန်း ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17日元要支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x6301",
+    "src": "၁၇ ယန်း ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17日元，要给17年。",
+    "tags": [
+     "give_duration"
+    ]
+   }
+  ],
+  "orth_money_input": [
+   {
+    "id": "x0101",
+    "src": "၁၇ ကျပ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+    "out": "17缅元必须支付给17小时。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x0301",
+    "src": "၁၇ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x0311",
+    "src": "၂၆၃ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x2201",
+    "src": "၁၇ ဒေါ်လာ ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17美元，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x3201",
+    "src": "၁၇ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17人民币必须支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3211",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263人民币需支付17天。",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3301",
+    "src": "၁၇ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17人民币，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x3311",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263人民币，需支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4201",
+    "src": "၁၇ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4211",
+    "src": "၂၆၃ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4301",
+    "src": "၁၇ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4311",
+    "src": "၂၆၃ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5201",
+    "src": "၁၇ ရူပီး ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17卢比，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5301",
+    "src": "၁၇ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17卢比，要付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x6201",
+    "src": "၁၇ ယန်း ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17日元要付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x6301",
+    "src": "၁၇ ယန်း ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17日元，要给17年。",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "x6311",
+    "src": "၂၆၃ ယန်း ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263日元，需支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x7201",
+    "src": "၁၇ ရူဘယ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17卢布要付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x7301",
+    "src": "၁၇ ရူဘယ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17卢布，要付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   }
+  ],
+  "orth_unit_output": [
+   {
+    "id": "x0301",
+    "src": "၁၇ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x0311",
+    "src": "၂၆၃ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x2201",
+    "src": "၁၇ ဒေါ်လာ ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17美元要支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3301",
+    "src": "၁၇ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17人民币应付给17年。",
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3311",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263人民币应付给17年。",
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x4201",
+    "src": "၁၇ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4211",
+    "src": "၂၆၃ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4301",
+    "src": "၁၇ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4311",
+    "src": "၂၆၃ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263欧元，必须支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5301",
+    "src": "၁၇ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17卢比，要给17年。",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "x6201",
+    "src": "၁၇ ယန်း ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17日元必须支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x6301",
+    "src": "၁၇ ယန်း ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17日元，要给17年。",
+    "tags": [
+     "give_duration"
+    ]
+   }
+  ],
+  "r2": [
+   {
+    "id": "x0211",
+    "src": "၂၆၃ ကျပ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263缅元需支付17天。",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x0301",
+    "src": "၁၇ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x0311",
+    "src": "၂၆၃ ကျပ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263缅元必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x1101",
+    "src": "၁၇ ဘတ် ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+    "out": "17泰铢要付给17小时。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x1201",
+    "src": "၁၇ ဘတ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17泰铢要支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x1211",
+    "src": "၂၆၃ ဘတ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263泰铢必须支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x1301",
+    "src": "၁၇ ဘတ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17泰铢要付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x1311",
+    "src": "၂၆၃ ဘတ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263泰铢必须支付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x2201",
+    "src": "၁၇ ဒေါ်လာ ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17美元，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x2301",
+    "src": "၁၇ ဒေါ်လာ ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17美元，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x2311",
+    "src": "၂၆၃ ဒေါ်လာ ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263美元，需支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x3201",
+    "src": "၁၇ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17人民币要支付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3211",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263人民币需支付17天。",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x3301",
+    "src": "၁၇ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17人民币，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x3311",
+    "src": "၂၆၃ ယွမ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263人民币，需支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4201",
+    "src": "၁၇ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17欧元，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4211",
+    "src": "၂၆၃ ယူရို ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4301",
+    "src": "၁၇ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17欧元，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x4311",
+    "src": "၂၆၃ ယူရို ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263欧元，需支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5201",
+    "src": "၁၇ ရူပီး ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17卢比，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5211",
+    "src": "၂၆၃ ရူပီး ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263卢比，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x5301",
+    "src": "၁၇ ရူပီး ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17卢比，要付给17年。",
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x6101",
+    "src": "၁၇ ယန်း ကို ၁၇ နာရီ အတွက် ပေးရမယ်။",
+    "out": "17日元，要给17小时。",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "x6201",
+    "src": "၁၇ ယန်း ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17日元要付给17天。",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "x6211",
+    "src": "၂၆၃ ယန်း ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263日元，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x6311",
+    "src": "၂၆၃ ယန်း ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "263日元，需支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x7201",
+    "src": "၁၇ ရူဘယ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "17卢布，要支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x7211",
+    "src": "၂၆၃ ရူဘယ် ကို ၁၇ ရက် အတွက် ပေးရမယ်။",
+    "out": "263卢布，需支付17天。",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "x7301",
+    "src": "၁၇ ရူဘယ် ကို ၁၇ နှစ် အတွက် ပေးရမယ်။",
+    "out": "17卢布，要支付17年。",
+    "tags": [
+     "pay_duration"
+    ]
+   }
+  ]
+ },
+ "per_item": {
+  "x0000": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x0001": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x0010": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x0011": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x0100": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x0101": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   }
+  },
+  "x0110": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x0111": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x0200": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x0201": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   }
+  },
+  "x0210": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x0211": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   }
+  },
+  "x0300": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x0301": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   }
+  },
+  "x0310": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x0311": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   }
+  },
+  "x1000": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x1001": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x1010": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x1011": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x1100": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x1101": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   }
+  },
+  "x1110": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x1111": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x1200": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x1201": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   }
+  },
+  "x1210": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x1211": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   }
+  },
+  "x1300": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x1301": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   }
+  },
+  "x1310": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x1311": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   }
+  },
+  "x2000": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x2001": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x2010": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x2011": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x2100": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x2101": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x2110": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x2111": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x2200": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x2201": {
+   "base": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x2210": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x2211": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "undetermined",
+    "field": true,
+    "tags": [
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_for"
+    ],
+    "lead": false
+   }
+  },
+  "x2300": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x2301": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x2310": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x2311": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x3000": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x3001": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x3010": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x3011": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x3100": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x3101": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x3110": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x3111": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x3200": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x3201": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   }
+  },
+  "x3210": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x3211": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   }
+  },
+  "x3300": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x3301": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x3310": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x3311": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x4000": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x4001": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x4010": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x4011": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x4100": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x4101": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x4110": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x4111": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x4200": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x4201": {
+   "base": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x4210": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x4211": {
+   "base": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x4300": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x4301": {
+   "base": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x4310": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x4311": {
+   "base": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x5000": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x5001": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x5010": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "dur_fee_is_amount"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x5011": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x5100": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x5101": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x5110": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x5111": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x5200": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x5201": {
+   "base": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x5210": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x5211": {
+   "base": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x5300": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x5301": {
+   "base": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   }
+  },
+  "x5310": {
+   "base": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x5311": {
+   "base": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ],
+    "lead": false
+   }
+  },
+  "x6000": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x6001": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x6010": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x6011": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x6100": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x6101": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration"
+    ],
+    "lead": true
+   }
+  },
+  "x6110": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x6111": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x6200": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x6201": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   }
+  },
+  "x6210": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x6211": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x6300": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x6301": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x6310": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x6311": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_unit_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x7000": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x7001": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x7010": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x7011": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x7100": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x7101": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "amount_subject",
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x7110": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x7111": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   }
+  },
+  "x7200": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x7201": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ],
+    "lead": true
+   },
+   "sum": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ],
+    "lead": true
+   },
+   "orth_unit_output": {
+    "verdict": "ambiguous",
+    "field": true,
+    "tags": [
+     "yingfu_duration",
+     "amount_subject"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x7210": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   }
+  },
+  "x7211": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x7300": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x7301": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "dur_frame"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "error",
+    "field": true,
+    "tags": [
+     "pay_duration"
+    ],
+    "lead": false
+   }
+  },
+  "x7310": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "pay_amount"
+    ],
+    "lead": false
+   }
+  },
+  "x7311": {
+   "base": {
+    "verdict": "field_error",
+    "field": false,
+    "tags": [
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "sum": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_money_input": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "orth_unit_output": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_for"
+    ],
+    "lead": false
+   },
+   "r2": {
+    "verdict": "pass",
+    "field": true,
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ],
+    "lead": false
+   }
+  }
+ }
+}

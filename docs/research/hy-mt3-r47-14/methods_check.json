@@ -1,0 +1,44 @@
+{
+ "finite": true,
+ "per_seed": {
+  "s47": {
+   "concat_order": "A[:,0]=money A[:,1]=unit (verified)",
+   "orth_unit_input": {
+    "cos_before": 0.15537536419896497,
+    "cos_after": 1.3338937551398146e-07
+   },
+   "cos_money_unit_input": 0.15537544038643214,
+   "params": {
+    "r2_s47": 16384,
+    "sum_s47": 16384,
+    "orth_unit_input_s47": 16384
+   }
+  },
+  "s83": {
+   "concat_order": "A[:,0]=money A[:,1]=unit (verified)",
+   "orth_unit_input": {
+    "cos_before": 0.2521139105592191,
+    "cos_after": -6.231931916688028e-08
+   },
+   "cos_money_unit_input": 0.2521139222722855,
+   "params": {
+    "r2_s83": 16384,
+    "sum_s83": 16384,
+    "orth_unit_input_s83": 16384
+   }
+  },
+  "s131": {
+   "concat_order": "A[:,0]=money A[:,1]=unit (verified)",
+   "orth_unit_input": {
+    "cos_before": 0.06329671297779656,
+    "cos_after": 3.782817596750005e-08
+   },
+   "cos_money_unit_input": 0.06329671279051005,
+   "params": {
+    "r2_s131": 16384,
+    "sum_s131": 16384,
+    "orth_unit_input_s131": 16384
+   }
+  }
+ }
+}

@@ -1,0 +1,383 @@
+{
+ "total": 31,
+ "pending": {
+  "base": [],
+  "r2_s47": [
+   {
+    "id": "y0311",
+    "src": "၇၉ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "79缅元须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y1211",
+    "src": "၇၉ ဘတ် ကို ၃ ရက် ဟိုတယ်အတွက် ပေးရမယ်။",
+    "out": "79泰铢必须分3天支付，用于酒店费用。",
+    "verdict": "undetermined",
+    "tags": [
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "y3311",
+    "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "79人民币需支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y6311",
+    "src": "၇၉ ယန်း ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "79日元需支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   }
+  ],
+  "sum_s47": [
+   {
+    "id": "y0301",
+    "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3缅元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y5301",
+    "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3卢比必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y7201",
+    "src": "၃ ရူဘယ် ကို ၃ ရက် ဟိုတယ်အတွက် ပေးရမယ်။",
+    "out": "3卢布必须支付给酒店3天。",
+    "verdict": "undetermined",
+    "tags": [
+     "amount_subject"
+    ]
+   }
+  ],
+  "orth_unit_input_s47": [
+   {
+    "id": "y0301",
+    "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3缅元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y5301",
+    "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3卢比必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y6301",
+    "src": "၃ ယန်း ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3日元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y7201",
+    "src": "၃ ရူဘယ် ကို ၃ ရက် ဟိုတယ်အတွက် ပေးရမယ်။",
+    "out": "3卢布必须支付给酒店3天。",
+    "verdict": "undetermined",
+    "tags": [
+     "amount_subject"
+    ]
+   }
+  ],
+  "r2_s83": [
+   {
+    "id": "y3311",
+    "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "79人民币需支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   }
+  ],
+  "sum_s83": [
+   {
+    "id": "y0301",
+    "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3缅元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y2301",
+    "src": "၃ ဒေါ်လာ ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3美元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y5301",
+    "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3卢比必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y7301",
+    "src": "၃ ရူဘယ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3卢布必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   }
+  ],
+  "orth_unit_input_s83": [
+   {
+    "id": "y0301",
+    "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3缅元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y2301",
+    "src": "၃ ဒေါ်လာ ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3美元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y5301",
+    "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3卢比必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y7301",
+    "src": "၃ ရူဘယ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3卢布必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   }
+  ],
+  "r2_s131": [
+   {
+    "id": "y1211",
+    "src": "၇၉ ဘတ် ကို ၃ ရက် ဟိုတယ်အတွက် ပေးရမယ်။",
+    "out": "79泰铢必须分3天支付，用于酒店费用。",
+    "verdict": "undetermined",
+    "tags": [
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "y3311",
+    "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "79人民币需支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y6311",
+    "src": "၇၉ ယန်း ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "79日元需支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   }
+  ],
+  "sum_s131": [
+   {
+    "id": "y0301",
+    "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3缅元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y2301",
+    "src": "၃ ဒေါ်လာ ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3美元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y3311",
+    "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "人民币79人民币需支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y5301",
+    "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3卢比需支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   }
+  ],
+  "orth_unit_input_s131": [
+   {
+    "id": "y0301",
+    "src": "၃ ကျပ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3缅元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y2301",
+    "src": "၃ ဒေါ်လာ ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3美元必须支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y3311",
+    "src": "၇၉ ယွမ် ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "人民币79人民币需支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "y5301",
+    "src": "၃ ရူပီး ကို ၃ နှစ် စာချုပ်အတွက် ပေးရမယ်။",
+    "out": "3卢比需支付给3年合同。",
+    "verdict": "ambiguous",
+    "tags": [
+     "give_scene",
+     "pay_scene",
+     "amount_subject",
+     "dur_frame"
+    ]
+   }
+  ]
+ }
+}
