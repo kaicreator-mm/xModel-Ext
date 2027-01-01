@@ -11,7 +11,7 @@
 
 ## 本地交接
 
-- [R47.13 编码 Agent 提示词](hy-mt3-r47-13-prompt.md) · [A69–A72 参数和摘要](hy-mt3-r47-13.json)
+- [R47.13 编码 Agent 提示词](hy-mt3-r47-13-prompt.md) · [A69–A72 参数和摘要](hy-mt3-r47-13.json) · [R47.13 脱敏脚本、配置与结果](hy-mt3-r47-13/README.md)
 
 ## 执行和交付
 
