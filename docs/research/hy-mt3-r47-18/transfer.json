@@ -23,52 +23,52 @@
    "digits_ok": 54,
    "term_wrong": 1,
    "truncated": 0,
-   "chrf": 20.88,
+   "chrf": 18.58,
    "fact_ok": 0
   },
   "retrieval": {
-   "n": 80,
-   "critical": 22,
-   "digits_ok": 58,
-   "term_wrong": 1,
-   "truncated": 0,
-   "chrf": 20.29,
-   "fact_ok": 0
-  },
-  "L31_s47": {
-   "n": 80,
-   "critical": 24,
-   "digits_ok": 57,
-   "term_wrong": 2,
-   "truncated": 0,
-   "chrf": 20.68,
-   "fact_ok": 0
-  },
-  "comp_s47": {
    "n": 80,
    "critical": 24,
    "digits_ok": 56,
    "term_wrong": 1,
    "truncated": 0,
-   "chrf": 20.87,
+   "chrf": 18.22,
+   "fact_ok": 0
+  },
+  "L31_s47": {
+   "n": 80,
+   "critical": 23,
+   "digits_ok": 58,
+   "term_wrong": 2,
+   "truncated": 0,
+   "chrf": 18.78,
+   "fact_ok": 0
+  },
+  "comp_s47": {
+   "n": 80,
+   "critical": 26,
+   "digits_ok": 54,
+   "term_wrong": 1,
+   "truncated": 0,
+   "chrf": 18.76,
    "fact_ok": 0
   },
   "L16_s47": {
    "n": 80,
-   "critical": 22,
-   "digits_ok": 59,
+   "critical": 25,
+   "digits_ok": 56,
    "term_wrong": 2,
    "truncated": 0,
-   "chrf": 19.62,
+   "chrf": 17.57,
    "fact_ok": 0
   },
   "readout_s47": {
    "n": 80,
-   "critical": 24,
-   "digits_ok": 57,
+   "critical": 25,
+   "digits_ok": 56,
    "term_wrong": 2,
    "truncated": 0,
-   "chrf": 21.27,
+   "chrf": 18.81,
    "fact_ok": 0
   }
  },
@@ -98,7 +98,7 @@
     "digits_ok": 12,
     "term_wrong": 0,
     "truncated": 0,
-    "chrf": 21.63,
+    "chrf": 12.43,
     "fact_ok": 0
    },
    "travel": {
@@ -132,11 +132,11 @@
    },
    "transaction": {
     "n": 20,
-    "critical": 6,
-    "digits_ok": 14,
+    "critical": 8,
+    "digits_ok": 12,
     "term_wrong": 0,
     "truncated": 0,
-    "chrf": 20.89,
+    "chrf": 12.61,
     "fact_ok": 0
    },
    "travel": {
@@ -170,11 +170,11 @@
    },
    "transaction": {
     "n": 20,
-    "critical": 6,
-    "digits_ok": 14,
+    "critical": 5,
+    "digits_ok": 15,
     "term_wrong": 0,
     "truncated": 0,
-    "chrf": 20.48,
+    "chrf": 12.89,
     "fact_ok": 0
    },
    "travel": {
@@ -208,11 +208,11 @@
    },
    "transaction": {
     "n": 20,
-    "critical": 6,
-    "digits_ok": 14,
+    "critical": 8,
+    "digits_ok": 12,
     "term_wrong": 0,
     "truncated": 0,
-    "chrf": 21.35,
+    "chrf": 12.89,
     "fact_ok": 0
    },
    "travel": {
@@ -246,11 +246,11 @@
    },
    "transaction": {
     "n": 20,
-    "critical": 4,
-    "digits_ok": 16,
+    "critical": 7,
+    "digits_ok": 13,
     "term_wrong": 0,
     "truncated": 0,
-    "chrf": 19.76,
+    "chrf": 11.55,
     "fact_ok": 0
    },
    "travel": {
@@ -284,11 +284,11 @@
    },
    "transaction": {
     "n": 20,
-    "critical": 5,
-    "digits_ok": 15,
+    "critical": 6,
+    "digits_ok": 14,
     "term_wrong": 0,
     "truncated": 0,
-    "chrf": 21.89,
+    "chrf": 12.05,
     "fact_ok": 0
    },
    "travel": {
@@ -306,100 +306,93 @@
   "retrieval": {
    "new_critical": [],
    "fixed": [
-    "D18-tra-05",
-    "D18-tra-18",
-    "D18-tra-05",
-    "D18-tra-18"
+    "D18-trv-05",
+    "D18-trv-18"
    ],
-   "chrf_delta": -0.59,
-   "chrf_per_item_delta": -0.59,
-   "chrf_items_up": 10,
-   "chrf_items_down": 14,
-   "net": 4
+   "chrf_delta": -0.36,
+   "chrf_per_item_delta": -0.36,
+   "chrf_items_up": 9,
+   "chrf_items_down": 12,
+   "net": 2
   },
   "L31_s47": {
    "new_critical": [
-    "D18-ser-02",
-    "D18-ser-05",
-    "D18-ser-08"
+    "D18-srv-02",
+    "D18-srv-05",
+    "D18-srv-08"
    ],
    "fixed": [
-    "D18-tra-11",
-    "D18-tra-18",
-    "D18-tra-11",
-    "D18-tra-18",
-    "D18-ser-14"
+    "D18-trx-00",
+    "D18-trx-02",
+    "D18-trx-07",
+    "D18-trv-11",
+    "D18-trv-18",
+    "D18-srv-14"
    ],
-   "chrf_delta": -0.2,
-   "chrf_per_item_delta": -0.2,
-   "chrf_items_up": 18,
-   "chrf_items_down": 25,
-   "net": 2
+   "chrf_delta": 0.2,
+   "chrf_per_item_delta": 0.2,
+   "chrf_items_up": 21,
+   "chrf_items_down": 22,
+   "net": 3
   },
   "comp_s47": {
    "new_critical": [
     "D18-dai-01",
-    "D18-ser-02"
+    "D18-srv-02"
    ],
    "fixed": [
-    "D18-tra-05",
-    "D18-tra-11",
-    "D18-tra-05",
-    "D18-tra-11"
+    "D18-trv-05",
+    "D18-trv-11"
    ],
-   "chrf_delta": -0.01,
-   "chrf_per_item_delta": -0.01,
-   "chrf_items_up": 13,
-   "chrf_items_down": 21,
-   "net": 2
+   "chrf_delta": 0.18,
+   "chrf_per_item_delta": 0.18,
+   "chrf_items_up": 17,
+   "chrf_items_down": 17,
+   "net": 0
   },
   "L16_s47": {
    "new_critical": [
     "D18-dai-12",
-    "D18-ser-02",
-    "D18-ser-05",
-    "D18-ser-08"
+    "D18-srv-02",
+    "D18-srv-05",
+    "D18-srv-08"
    ],
    "fixed": [
-    "D18-tra-05",
-    "D18-tra-07",
-    "D18-tra-11",
-    "D18-tra-14",
-    "D18-tra-05",
-    "D18-tra-07",
-    "D18-tra-11",
-    "D18-tra-14"
+    "D18-trx-02",
+    "D18-trv-05",
+    "D18-trv-07",
+    "D18-trv-11",
+    "D18-trv-14"
    ],
-   "chrf_delta": -1.26,
-   "chrf_per_item_delta": -1.26,
-   "chrf_items_up": 18,
-   "chrf_items_down": 36,
-   "net": 4
+   "chrf_delta": -1.01,
+   "chrf_per_item_delta": -1.01,
+   "chrf_items_up": 22,
+   "chrf_items_down": 31,
+   "net": 1
   },
   "readout_s47": {
    "new_critical": [
     "D18-dai-00",
     "D18-dai-01",
-    "D18-ser-02",
-    "D18-ser-08"
+    "D18-srv-02",
+    "D18-srv-08"
    ],
    "fixed": [
-    "D18-tra-05",
-    "D18-tra-11",
-    "D18-tra-18",
-    "D18-tra-05",
-    "D18-tra-11",
-    "D18-tra-18"
+    "D18-trx-02",
+    "D18-trx-11",
+    "D18-trv-05",
+    "D18-trv-11",
+    "D18-trv-18"
    ],
-   "chrf_delta": 0.39,
-   "chrf_per_item_delta": 0.39,
-   "chrf_items_up": 18,
-   "chrf_items_down": 9,
-   "net": 2
+   "chrf_delta": 0.23,
+   "chrf_per_item_delta": 0.23,
+   "chrf_items_up": 21,
+   "chrf_items_down": 13,
+   "net": 1
   }
  },
  "retrieval": {
-  "items_with_hits": 26,
+  "items_with_hits": 22,
   "false_triggers": []
  },
  "items": {
@@ -1243,9 +1236,849 @@
     "term_wrong": []
    }
   },
-  "D18-tra-00": {
+  "D18-trx-00": {
    "cat": "transaction",
    "domain": "street_shopping",
+   "outputs": {
+    "base": "请提供8个塑料纽扣，请选择结实不易断裂的款式。",
+    "retrieval": "请提供8个塑料纽扣，请选择结实不易断裂的款式。",
+    "L31_s47": "请提供8个塑料纽扣，不要易坏的，请选择结实一点的。",
+    "comp_s47": "请提供8个塑料衣扣，请选择结实不易断裂的款式。",
+    "L16_s47": "请提供8个塑料纽扣，请选择结实厚实的，而不是容易断裂的。",
+    "readout_s47": "请提供8个塑料衣扣，请选择结实厚实的，不要易坏的。"
+   },
+   "base": {
+    "chrf": 10.58296640112656,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 10.58296640112656,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 13.918863885008124,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 13.585119059382656,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 14.216793148080795,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 14.71263475002789,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-01": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "请当面仔细清点返款，因为要是离开店里的话，就很难说清楚了。",
+    "retrieval": "请当面仔细清点返款，因为要是离开店里的话，就很难说清楚了。",
+    "L31_s47": "请当面仔细清点返款金额哦，因为要是离开店铺的话，就很难说清楚了。",
+    "comp_s47": "请当面仔细清点返款，因为要是离开店里的话，就很难说清楚了。",
+    "L16_s47": "请当面仔细清点返款金额哦，因为离开店铺的时候很难说清楚。",
+    "readout_s47": "请当面仔细清点返款金额哦，因为要是离开店里的话，就很难说清楚了。"
+   },
+   "base": {
+    "chrf": 10.796851328468142,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 10.796851328468142,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 10.479899040298081,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 10.796851328468142,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 10.90681282162816,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 10.479899040298081,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-02": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "这道沙拉刚刚做好，所以可以根据需要加一点咸味来调整。",
+    "retrieval": "这道沙拉刚刚做好，所以可以根据需要加一点咸味来调整。",
+    "L31_s47": "这道沙拉刚刚做好，所以可以根据需要调整咸度。",
+    "comp_s47": "这道沙拉现在刚做好，所以可以根据需要加一点咸味来调整。",
+    "L16_s47": "这道沙拉刚刚做好，所以可以根据需要调整咸度。",
+    "readout_s47": "这道沙拉现在刚做好，所以可以根据需要调整咸度。"
+   },
+   "base": {
+    "chrf": 6.395987944899987,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 6.395987944899987,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 6.695835085141133,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 7.110109703920438,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 6.695835085141133,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 7.439285054579681,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-03": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "请提供两盘山竹面拌饭和两杯热茶。",
+    "retrieval": "请提供两盘山粉拌饭和两杯热茶。",
+    "L31_s47": "请提供两盘山蕨菜拌饭和两杯热茶。",
+    "comp_s47": "请提供两盘鲜香米粉拌饭和两杯热茶。",
+    "L16_s47": "请提供两份炒面拌饭和两杯热茶。",
+    "readout_s47": "请提供两盘山包面拌饭和两杯热茶。"
+   },
+   "base": {
+    "chrf": 16.75816458929564,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 16.041339612768184,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 15.8183130677043,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 15.601529870962375,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 18.966509680795394,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 16.75816458929564,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-04": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "有用于浴室的防滑拖鞋出售吗？",
+    "retrieval": "有用于浴室的防滑拖鞋出售吗？",
+    "L31_s47": "有用于浴室的不滑拖鞋出售吗？",
+    "comp_s47": "有用于浴室的防滑拖鞋出售吗？",
+    "L16_s47": "有用于浴室的防滑拖鞋出售吗？",
+    "readout_s47": "有用于浴室的不滑拖鞋出售吗？"
+   },
+   "base": {
+    "chrf": 11.823989426148257,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 11.823989426148257,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 9.418761699405257,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 11.823989426148257,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 11.823989426148257,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 9.418761699405257,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-05": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "各位，请坐到里面来。",
+    "retrieval": "各位，请坐到里面来。",
+    "L31_s47": "各位，请坐到里面来。",
+    "comp_s47": "请问有几位？请坐到里面来。",
+    "L16_s47": "请问有几个人呢，请坐到里面来。",
+    "readout_s47": "各位，请坐到里面来。"
+   },
+   "base": {
+    "chrf": 14.76190476190476,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 14.76190476190476,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 14.76190476190476,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 18.082236817526322,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 15.974852295106803,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 14.76190476190476,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-06": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "如果再减500的话，我就接受。",
+    "retrieval": "如果再减500的话，我就接受。",
+    "L31_s47": "如果再减500的话，我就接受。",
+    "comp_s47": "如果再减500的话，我就接受。",
+    "L16_s47": "如果再减500的话，我就接受。",
+    "readout_s47": "如果再减500的话，我就接受。"
+   },
+   "base": {
+    "chrf": 4.5592705167173255,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 4.5592705167173255,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 4.5592705167173255,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 4.5592705167173255,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 4.5592705167173255,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 4.5592705167173255,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-07": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "这些青芒果酸爽又脆，拌上辣椒盐和酸奶一起吃，非常美味。",
+    "retrieval": "这些青芒果酸爽又脆，拌上辣椒盐和酸奶一起吃非常好吃。",
+    "L31_s47": "这些青芒果酸爽又脆，蘸上辣椒盐吃非常好吃。",
+    "comp_s47": "这些青芒果酸爽又脆，拌上辣椒盐和酸奶一起吃，非常美味。",
+    "L16_s47": "这些青芒果酸爽又脆，搭配辣椒盐和酸奶一起吃，非常美味。",
+    "readout_s47": "这些青芒果酸爽又脆，拌上辣椒盐和酸奶一起吃，非常美味。"
+   },
+   "base": {
+    "chrf": 15.776173917370908,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 18.88588062505803,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 21.41207592339636,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 15.776173917370908,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 15.776173917370908,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 15.776173917370908,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-08": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "一袋300基普，里面会分装好面糊和汤。",
+    "retrieval": "一袋有300缅元，会分装进面饼和汤里哦。",
+    "L31_s47": "一袋300缅元，里面会分装好面糊和汤。",
+    "comp_s47": "一袋300缅元，里面会分装好面饼和汤料哦。",
+    "L16_s47": "一袋300缅元，里面会分装好面糊和汤哦。",
+    "readout_s47": "一包300缅元，里面会分装好面糊和汤。"
+   },
+   "base": {
+    "chrf": 7.876829081213502,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 6.437161559706849,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 8.520331281351694,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 8.366619845173247,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 8.442771405710985,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 9.163833263401505,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-09": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "我不吃猪肉，请务必确保这炸饭里不含猪油和猪肠。",
+    "retrieval": "我不吃猪肉，请务必确保这炸饭里不含猪油和猪肠。",
+    "L31_s47": "我不吃猪肉，请务必确保这道炸饭里不含猪油和猪肠。",
+    "comp_s47": "我不吃猪肉，请务必确保这道炸饭里不含猪油和猪肠。",
+    "L16_s47": "我不吃猪肉，请务必确保这道炸饭里不含猪油和猪肠。",
+    "readout_s47": "我不吃猪肉，请务必确保这炸饭里没有猪油和猪肠。"
+   },
+   "base": {
+    "chrf": 19.413114944334296,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 19.413114944334296,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 19.238368332142073,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 19.238368332142073,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 19.238368332142073,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 32.024574894793915,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-10": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "今天刚煎好的伊克拉奎和姜饼还有热乎的吗？",
+    "retrieval": "今天刚煎好的伊克拉奎和姜饼还有热乎的吗？",
+    "L31_s47": "今天刚煎好的伊克拉克和姜饼还有热乎的吗？",
+    "comp_s47": "今天刚煎好的伊卡瓜和姜饼还有热乎的吗？",
+    "L16_s47": "今天刚炸好的伊克拉奎和烤焦的姜饼，还有热乎的姜饼吗？",
+    "readout_s47": "今天刚煎好的伊克拉克和姜饼，还有热乎的吗？"
+   },
+   "base": {
+    "chrf": 20.40613150697451,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 20.40613150697451,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 20.40613150697451,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 20.652561761475006,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 16.395252306216946,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 17.4456038767781,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-11": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "刚才买的这个水瓶，可以暂时放进冰箱里降温吗？",
+    "retrieval": "刚才买的这个水瓶，可以暂时放进冰箱里降温吗？",
+    "L31_s47": "刚才买的这个水瓶，可以暂时放进冰箱里降温吗？",
+    "comp_s47": "刚才买的这个水瓶，可以暂时放进冰箱里降温吗？",
+    "L16_s47": "刚才买的这个水瓶，可以暂时放进冰箱里降温吗？",
+    "readout_s47": "刚才买的这个水瓶，可以暂时放进冰箱里让它凉一凉吗？"
+   },
+   "base": {
+    "chrf": 9.988345807611227,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 9.988345807611227,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 9.988345807611227,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 9.988345807611227,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 9.988345807611227,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 10.377812175204747,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-12": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "因为肠胃不太好，所以不会再点那些和冰特别接近的菜肴了。",
+    "retrieval": "因为肠胃不太好，所以不会再点那些和冰特别接近的菜肴了。",
+    "L31_s47": "因为肠胃不太好，所以不会再点那些和冰特别接近的菜肴了。",
+    "comp_s47": "因为肠胃不太好，所以不会再点那些和冰特别接近的菜肴了。",
+    "L16_s47": "因为肠胃不太好，我不会再点那些和冰特别接近的菜肴了。",
+    "readout_s47": "因为肠胃不太好，所以不会再点那些和冰特别接近的菜肴了。"
+   },
+   "base": {
+    "chrf": 9.512921619801018,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 9.512921619801018,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 9.512921619801018,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 9.512921619801018,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 10.278197463807517,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 9.512921619801018,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-13": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "这一小包橙子价格为2,000基普。",
+    "retrieval": "这小橙子一包是2,000缅元。",
+    "L31_s47": "这小橙子一包是2,000缅元。",
+    "comp_s47": "这小橙子一包是2,000缅元。",
+    "L16_s47": "一小包橙子的价格是2,000缅元。",
+    "readout_s47": "这一小包橙子价格为2,000缅元。"
+   },
+   "base": {
+    "chrf": 5.494505494505495,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 8.034309686118812,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 8.034309686118812,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 8.034309686118812,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 5.494505494505495,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 6.593406593406592,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-14": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "今天椰子奶面条刚煮好，特别香。",
+    "retrieval": "今天椰子奶面条刚煮好，特别香。",
+    "L31_s47": "今天椰子奶面条刚煮好，特别香。",
+    "comp_s47": "今天椰子奶面条刚煮好，特别香。",
+    "L16_s47": "今天椰子奶面条刚煮好，非常香。",
+    "readout_s47": "今天椰子奶面条刚煮好，非常香。"
+   },
+   "base": {
+    "chrf": 19.089137476963717,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 19.089137476963717,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 19.089137476963717,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 19.089137476963717,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 19.089137476963717,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 19.089137476963717,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-15": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "要带茶吗，还是带点心？",
+    "retrieval": "要带茶吗，还是带点心？",
+    "L31_s47": "要带茶吗，还是带点心？",
+    "comp_s47": "要带茶吗，还是带点心？",
+    "L16_s47": "拿茶来吗，还是拿轻一点的？",
+    "readout_s47": "要喝红茶还是淡茶？"
+   },
+   "base": {
+    "chrf": 8.586685520782941,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 8.586685520782941,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 8.586685520782941,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 8.586685520782941,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 9.576796789492887,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 11.786699847237966,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-16": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "无法按下点火开关按钮，每个按钮都有，请再给一个。",
+    "retrieval": "无法按下点火开关按钮，每个按钮都有，请再给一个。",
+    "L31_s47": "无法按下点火开关按钮，每个按钮都有，请再给一个。",
+    "comp_s47": "无法按下点火开关按钮，每个按钮都有，请再给一个。",
+    "L16_s47": "无法按下点火开关按钮，每个按钮都有，请给我一个。",
+    "readout_s47": "无法按下点火开关按钮，每个按钮都有，请再给一个。"
+   },
+   "base": {
+    "chrf": 8.41893816247938,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 8.41893816247938,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 8.41893816247938,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 8.41893816247938,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 9.8272569180837,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 8.41893816247938,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-17": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "现在刚做好的非常热，要注意别烫到嘴哦。",
+    "retrieval": "现在刚做好的非常热，要注意别烫到嘴哦。",
+    "L31_s47": "现在刚做好的非常热，要注意别烫到嘴哦。",
+    "comp_s47": "现在刚做好的非常热，要注意别烫到嘴，慢慢吃哦。",
+    "L16_s47": "现在刚做好的食物非常热，要注意别烫到嘴哦。",
+    "readout_s47": "现在刚做好的非常热，要注意别烫到嘴，慢慢吃哦。"
+   },
+   "base": {
+    "chrf": 6.482773558308567,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 6.482773558308567,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 6.482773558308567,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 6.112786431822984,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 6.2923395985072865,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 6.112786431822984,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-18": {
+   "cat": "transaction",
+   "domain": "street_shopping",
+   "outputs": {
+    "base": "这个12,000个装的便携袋价格很贵，请以9,000基普的价格出售。",
+    "retrieval": "这12,000个便携袋很贵，请以9,000缅元出售。",
+    "L31_s47": "这个12,000个装的便携袋价格很贵，请以9,000缅元的价格出售。",
+    "comp_s47": "这个12,000件装的便携袋价格很贵，请以9,000缅元出售。",
+    "L16_s47": "这个12,000个易拉罐很贵，请以9,000缅元出售。",
+    "readout_s47": "这个12,000个装的便携袋价格很贵，请以9,000缅元的价格出售。"
+   },
+   "base": {
+    "chrf": 3.537929323726763,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 3.759398496240602,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 4.123410248576693,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 4.228026393889373,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 4.376066387467039,
+    "digits_ok": false,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 4.123410248576693,
+    "digits_ok": false,
+    "term_wrong": []
+   }
+  },
+  "D18-trx-19": {
+   "cat": "transaction",
+   "domain": "dining",
+   "outputs": {
+    "base": "请在入口处的收银台结账。",
+    "retrieval": "请在入口处的收银台结账。",
+    "L31_s47": "请在入口处的收银台结账。",
+    "comp_s47": "请在入口处的收银台结账。",
+    "L16_s47": "请在入口处的收银台付款。",
+    "readout_s47": "请在入口处的收银台办理付款。"
+   },
+   "base": {
+    "chrf": 38.306148388495124,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "retrieval": {
+    "chrf": 38.306148388495124,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L31_s47": {
+    "chrf": 38.306148388495124,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "comp_s47": {
+    "chrf": 38.306148388495124,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "L16_s47": {
+    "chrf": 12.982425074151136,
+    "digits_ok": true,
+    "term_wrong": []
+   },
+   "readout_s47": {
+    "chrf": 12.47674328247757,
+    "digits_ok": true,
+    "term_wrong": []
+   }
+  },
+  "D18-trv-00": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "已经在停车场3号柱旁等候车辆了。",
     "retrieval": "已经在停车场3号柱旁等候车辆了。",
@@ -1285,9 +2118,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-01": {
-   "cat": "transaction",
-   "domain": "street_shopping",
+  "D18-trv-01": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "这趟市内电车准点的话，会在11点20分到达车站。",
     "retrieval": "这市内电车准点将在11小时20分到达车站。",
@@ -1327,9 +2160,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-02": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-02": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "这辆车还没到大学门口，你已经走错路了。",
     "retrieval": "这辆车还没到大学门口，你已经走错路了。",
@@ -1369,9 +2202,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-03": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-03": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "来吧，系好安全带。",
     "retrieval": "来吧，系好安全带。",
@@ -1411,9 +2244,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-04": {
-   "cat": "transaction",
-   "domain": "street_shopping",
+  "D18-trv-04": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "A：去蒲甘的夜间长途巴士今晚几点检票呢？\nB：晚上8点30分检票，9点整出发。",
     "retrieval": "A：今晚去蒲甘的夜间长途巴士什么时候检票呢？\nB：晚上8点30分检票，正好9点出发。",
@@ -1453,9 +2286,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-05": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-05": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "窗边的座位，在靠后的那一排只剩下两把。",
     "retrieval": "窗边的座位，后排只剩下两个座位了。",
@@ -1495,9 +2328,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-06": {
-   "cat": "transaction",
-   "domain": "street_shopping",
+  "D18-trv-06": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "请开车从河边过来，此时城里的大路应该会堵得满满的。",
     "retrieval": "请开车从河边过来，此时城里的大路应该会堵得满满的。",
@@ -1537,9 +2370,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-07": {
-   "cat": "transaction",
-   "domain": "street_shopping",
+  "D18-trv-07": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。",
     "retrieval": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。",
@@ -1579,9 +2412,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-08": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-08": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "路口太窄了，没法转弯，就在路口下车，然后步行过去。",
     "retrieval": "路口太窄了，没法转弯，就在路口下车，然后步行过去。",
@@ -1621,9 +2454,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-09": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-09": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "司机，前桥顶端有路障，高度受限，大车无法通行，请提前改道。",
     "retrieval": "司机，前桥顶端有路障，高度受限，大车无法通行，请提前改道。",
@@ -1663,9 +2496,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-10": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-10": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "车上人很多，请把背包放在胸前，注意好自己的物品。",
     "retrieval": "车上人很多，请将背包放在胸前，注意好自己的物品。",
@@ -1705,9 +2538,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-11": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-11": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
     "retrieval": "这条线路晚上8点之后就不开了，千万别错过哦。",
@@ -1747,9 +2580,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-12": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-12": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "请把收音机音量调大一点，我正要打电话呢。",
     "retrieval": "请把收音机音量调大一点，我正要打电话呢。",
@@ -1789,9 +2622,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-13": {
-   "cat": "transaction",
-   "domain": "street_shopping",
+  "D18-trv-13": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "骑电动自行车的话，最多也就12分钟，比坐公交车快得多。",
     "retrieval": "骑电动自行车的话最多只有12分钟，比坐公交车快得多。",
@@ -1831,9 +2664,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-14": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-14": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕过桥过去。",
     "retrieval": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕过桥过去。",
@@ -1873,9 +2706,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-15": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-15": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "前面的木桥太窄了，汽车无法通过，只能骑摩托车或步行。",
     "retrieval": "前面的木桥太窄了，汽车无法通过，只能骑摩托车或步行。",
@@ -1915,9 +2748,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-16": {
-   "cat": "transaction",
-   "domain": "street_shopping",
+  "D18-trv-16": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "就在那棵大树下面停下来吧，走几步就能到家了。",
     "retrieval": "就在那棵大树底下站住吧，走几步就到家了。",
@@ -1957,9 +2790,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-17": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-17": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "今天风很大，渡轮已经晚了一个半小时，估计大概4点10分才能靠岸。",
     "retrieval": "今天风很大，渡轮已经晚了一个半小时，估计要到4小时10分钟才能靠港。",
@@ -1999,9 +2832,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-18": {
-   "cat": "transaction",
-   "domain": "street_shopping",
+  "D18-trv-18": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
     "retrieval": "迪米尼巴士在道路中段工业区入口处挥手，可以下车吗？",
@@ -2041,9 +2874,9 @@
     "term_wrong": []
    }
   },
-  "D18-tra-19": {
-   "cat": "transaction",
-   "domain": "dining",
+  "D18-trv-19": {
+   "cat": "travel",
+   "domain": "transport",
    "outputs": {
     "base": "邮局就在银行的视线范围内，是白色的建筑。",
     "retrieval": "邮局就在银行的视线范围内，是白色的建筑。",
@@ -2083,7 +2916,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-00": {
+  "D18-srv-00": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2125,7 +2958,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-01": {
+  "D18-srv-01": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2167,7 +3000,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-02": {
+  "D18-srv-02": {
    "cat": "service",
    "domain": "work",
    "outputs": {
@@ -2209,7 +3042,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-03": {
+  "D18-srv-03": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2251,7 +3084,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-04": {
+  "D18-srv-04": {
    "cat": "service",
    "domain": "work",
    "outputs": {
@@ -2293,7 +3126,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-05": {
+  "D18-srv-05": {
    "cat": "service",
    "domain": "work",
    "outputs": {
@@ -2335,7 +3168,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-06": {
+  "D18-srv-06": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2377,7 +3210,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-07": {
+  "D18-srv-07": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2419,7 +3252,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-08": {
+  "D18-srv-08": {
    "cat": "service",
    "domain": "work",
    "outputs": {
@@ -2467,7 +3300,7 @@
     ]
    }
   },
-  "D18-ser-09": {
+  "D18-srv-09": {
    "cat": "service",
    "domain": "work",
    "outputs": {
@@ -2509,7 +3342,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-10": {
+  "D18-srv-10": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2551,7 +3384,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-11": {
+  "D18-srv-11": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2593,7 +3426,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-12": {
+  "D18-srv-12": {
    "cat": "service",
    "domain": "work",
    "outputs": {
@@ -2635,7 +3468,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-13": {
+  "D18-srv-13": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2677,7 +3510,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-14": {
+  "D18-srv-14": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2719,7 +3552,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-15": {
+  "D18-srv-15": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2761,7 +3594,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-16": {
+  "D18-srv-16": {
    "cat": "service",
    "domain": "work",
    "outputs": {
@@ -2815,7 +3648,7 @@
     ]
    }
   },
-  "D18-ser-17": {
+  "D18-srv-17": {
    "cat": "service",
    "domain": "life_services",
    "outputs": {
@@ -2857,7 +3690,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-18": {
+  "D18-srv-18": {
    "cat": "service",
    "domain": "work",
    "outputs": {
@@ -2899,7 +3732,7 @@
     "term_wrong": []
    }
   },
-  "D18-ser-19": {
+  "D18-srv-19": {
    "cat": "service",
    "domain": "work",
    "outputs": {

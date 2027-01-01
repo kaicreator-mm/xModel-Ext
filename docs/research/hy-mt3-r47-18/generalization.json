@@ -334,16 +334,14 @@
    "D18": {
     "new_critical": [],
     "fixed": [
-     "D18-tra-05",
-     "D18-tra-18",
-     "D18-tra-05",
-     "D18-tra-18"
+     "D18-trv-05",
+     "D18-trv-18"
     ],
-    "chrf_delta": -0.59,
-    "chrf_per_item_delta": -0.59,
-    "chrf_items_up": 10,
-    "chrf_items_down": 14,
-    "net": 4
+    "chrf_delta": -0.36,
+    "chrf_per_item_delta": -0.36,
+    "chrf_items_up": 9,
+    "chrf_items_down": 12,
+    "net": 2
    },
    "stress": {
     "new_critical": [
@@ -388,25 +386,13 @@
     "D18_new": [],
     "D18_fixed": [
      {
-      "id": "D18-tra-05",
+      "id": "D18-trv-05",
       "out": "窗边的座位，后排只剩下两个座位了。",
       "base": "窗边的座位，在靠后的那一排只剩下两把。",
       "ref": "REDACTED_PRIVATE_DEV"
      },
      {
-      "id": "D18-tra-18",
-      "out": "迪米尼巴士在道路中段工业区入口处挥手，可以下车吗？",
-      "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-05",
-      "out": "窗边的座位，后排只剩下两个座位了。",
-      "base": "窗边的座位，在靠后的那一排只剩下两把。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-18",
+      "id": "D18-trv-18",
       "out": "迪米尼巴士在道路中段工业区入口处挥手，可以下车吗？",
       "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
       "ref": "REDACTED_PRIVATE_DEV"
@@ -587,22 +573,23 @@
   "L31_s47": {
    "D18": {
     "new_critical": [
-     "D18-ser-02",
-     "D18-ser-05",
-     "D18-ser-08"
+     "D18-srv-02",
+     "D18-srv-05",
+     "D18-srv-08"
     ],
     "fixed": [
-     "D18-tra-11",
-     "D18-tra-18",
-     "D18-tra-11",
-     "D18-tra-18",
-     "D18-ser-14"
+     "D18-trx-00",
+     "D18-trx-02",
+     "D18-trx-07",
+     "D18-trv-11",
+     "D18-trv-18",
+     "D18-srv-14"
     ],
-    "chrf_delta": -0.2,
-    "chrf_per_item_delta": -0.2,
-    "chrf_items_up": 18,
-    "chrf_items_down": 25,
-    "net": 2
+    "chrf_delta": 0.2,
+    "chrf_per_item_delta": 0.2,
+    "chrf_items_up": 21,
+    "chrf_items_down": 22,
+    "net": 3
    },
    "stress": {
     "new_critical": [
@@ -643,7 +630,7 @@
    "details": {
     "D18_new": [
      {
-      "id": "D18-ser-02",
+      "id": "D18-srv-02",
       "src": "REDACTED_PRIVATE_DEV",
       "out": {
        "chrf": 13.247438060796707,
@@ -656,7 +643,7 @@
       "base": "这批物品因为贴膜粘在一起了，需要重新贴上新膜。"
      },
      {
-      "id": "D18-ser-05",
+      "id": "D18-srv-05",
       "src": "REDACTED_PRIVATE_DEV",
       "out": {
        "chrf": 17.74697143576585,
@@ -669,7 +656,7 @@
       "base": "刚才进货那边打电话来了，说原材料价格涨了，得先和经理商量好才能回复。"
      },
      {
-      "id": "D18-ser-08",
+      "id": "D18-srv-08",
       "src": "REDACTED_PRIVATE_DEV",
       "out": {
        "chrf": 18.45670329521998,
@@ -686,31 +673,37 @@
     ],
     "D18_fixed": [
      {
-      "id": "D18-tra-11",
+      "id": "D18-trx-00",
+      "out": "请提供8个塑料纽扣，不要易坏的，请选择结实一点的。",
+      "base": "请提供8个塑料纽扣，请选择结实不易断裂的款式。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trx-02",
+      "out": "这道沙拉刚刚做好，所以可以根据需要调整咸度。",
+      "base": "这道沙拉刚刚做好，所以可以根据需要加一点咸味来调整。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trx-07",
+      "out": "这些青芒果酸爽又脆，蘸上辣椒盐吃非常好吃。",
+      "base": "这些青芒果酸爽又脆，拌上辣椒盐和酸奶一起吃，非常美味。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-11",
       "out": "这条线路晚上8点之后就不开了，别错过哦。",
       "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
       "ref": "REDACTED_PRIVATE_DEV"
      },
      {
-      "id": "D18-tra-18",
+      "id": "D18-trv-18",
       "out": "迪米尼巴斯在道路中段工业区入口处挥手示意，可以下车吗？",
       "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
       "ref": "REDACTED_PRIVATE_DEV"
      },
      {
-      "id": "D18-tra-11",
-      "out": "这条线路晚上8点之后就不开了，别错过哦。",
-      "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-18",
-      "out": "迪米尼巴斯在道路中段工业区入口处挥手示意，可以下车吗？",
-      "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-ser-14",
+      "id": "D18-srv-14",
       "out": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加点润滑油。",
       "base": "自行车链条经常掉下来，请重新拧紧，另外也请稍微加一点润滑油。",
       "ref": "REDACTED_PRIVATE_DEV"
@@ -874,19 +867,17 @@
    "D18": {
     "new_critical": [
      "D18-dai-01",
-     "D18-ser-02"
+     "D18-srv-02"
     ],
     "fixed": [
-     "D18-tra-05",
-     "D18-tra-11",
-     "D18-tra-05",
-     "D18-tra-11"
+     "D18-trv-05",
+     "D18-trv-11"
     ],
-    "chrf_delta": -0.01,
-    "chrf_per_item_delta": -0.01,
-    "chrf_items_up": 13,
-    "chrf_items_down": 21,
-    "net": 2
+    "chrf_delta": 0.18,
+    "chrf_per_item_delta": 0.18,
+    "chrf_items_up": 17,
+    "chrf_items_down": 17,
+    "net": 0
    },
    "stress": {
     "new_critical": [],
@@ -936,7 +927,7 @@
       "base": "A：换了新电池后，手机还是热吗？\nB：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微有点热。"
      },
      {
-      "id": "D18-ser-02",
+      "id": "D18-srv-02",
       "src": "REDACTED_PRIVATE_DEV",
       "out": {
        "chrf": 13.247438060796707,
@@ -951,25 +942,13 @@
     ],
     "D18_fixed": [
      {
-      "id": "D18-tra-05",
+      "id": "D18-trv-05",
       "out": "窗边座位区，靠后边只剩下两座位了。",
       "base": "窗边的座位，在靠后的那一排只剩下两把。",
       "ref": "REDACTED_PRIVATE_DEV"
      },
      {
-      "id": "D18-tra-11",
-      "out": "这条线路晚上8点以后就不开了，别错过哦。",
-      "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-05",
-      "out": "窗边座位区，靠后边只剩下两座位了。",
-      "base": "窗边的座位，在靠后的那一排只剩下两把。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-11",
+      "id": "D18-trv-11",
       "out": "这条线路晚上8点以后就不开了，别错过哦。",
       "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
       "ref": "REDACTED_PRIVATE_DEV"
@@ -1114,25 +1093,22 @@
    "D18": {
     "new_critical": [
      "D18-dai-12",
-     "D18-ser-02",
-     "D18-ser-05",
-     "D18-ser-08"
+     "D18-srv-02",
+     "D18-srv-05",
+     "D18-srv-08"
     ],
     "fixed": [
-     "D18-tra-05",
-     "D18-tra-07",
-     "D18-tra-11",
-     "D18-tra-14",
-     "D18-tra-05",
-     "D18-tra-07",
-     "D18-tra-11",
-     "D18-tra-14"
+     "D18-trx-02",
+     "D18-trv-05",
+     "D18-trv-07",
+     "D18-trv-11",
+     "D18-trv-14"
     ],
-    "chrf_delta": -1.26,
-    "chrf_per_item_delta": -1.26,
-    "chrf_items_up": 18,
-    "chrf_items_down": 36,
-    "net": 4
+    "chrf_delta": -1.01,
+    "chrf_per_item_delta": -1.01,
+    "chrf_items_up": 22,
+    "chrf_items_down": 31,
+    "net": 1
    },
    "stress": {
     "new_critical": [
@@ -1181,7 +1157,7 @@
       "base": "忘了取原始登记资料，回到家后才取回来，又得重新来一次。"
      },
      {
-      "id": "D18-ser-02",
+      "id": "D18-srv-02",
       "src": "REDACTED_PRIVATE_DEV",
       "out": {
        "chrf": 10.492558836558308,
@@ -1194,7 +1170,7 @@
       "base": "这批物品因为贴膜粘在一起了，需要重新贴上新膜。"
      },
      {
-      "id": "D18-ser-05",
+      "id": "D18-srv-05",
       "src": "REDACTED_PRIVATE_DEV",
       "out": {
        "chrf": 17.74697143576585,
@@ -1207,7 +1183,7 @@
       "base": "刚才进货那边打电话来了，说原材料价格涨了，得先和经理商量好才能回复。"
      },
      {
-      "id": "D18-ser-08",
+      "id": "D18-srv-08",
       "src": "REDACTED_PRIVATE_DEV",
       "out": {
        "chrf": 20.1096295286145,
@@ -1224,49 +1200,31 @@
     ],
     "D18_fixed": [
      {
-      "id": "D18-tra-05",
+      "id": "D18-trx-02",
+      "out": "这道沙拉刚刚做好，所以可以根据需要调整咸度。",
+      "base": "这道沙拉刚刚做好，所以可以根据需要加一点咸味来调整。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-05",
       "out": "窗边的座位，在后排只剩下两个座位了。",
       "base": "窗边的座位，在靠后的那一排只剩下两把。",
       "ref": "REDACTED_PRIVATE_DEV"
      },
      {
-      "id": "D18-tra-07",
+      "id": "D18-trv-07",
       "out": "沿着这条树荫小径走到尽头，就会看到高速客运站的标志。",
       "base": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。",
       "ref": "REDACTED_PRIVATE_DEV"
      },
      {
-      "id": "D18-tra-11",
+      "id": "D18-trv-11",
       "out": "这条线路晚上8点之后不再发车了，不要错过哦。",
       "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
       "ref": "REDACTED_PRIVATE_DEV"
      },
      {
-      "id": "D18-tra-14",
-      "out": "从地图上看好像很近，但实际上因为中间隔着河流，所以得绕桥过去。",
-      "base": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕过桥过去。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-05",
-      "out": "窗边的座位，在后排只剩下两个座位了。",
-      "base": "窗边的座位，在靠后的那一排只剩下两把。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-07",
-      "out": "沿着这条树荫小径走到尽头，就会看到高速客运站的标志。",
-      "base": "沿着这条树荫小径一直走到底，就会看到高速公路收费站的标志。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-11",
-      "out": "这条线路晚上8点之后不再发车了，不要错过哦。",
-      "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-14",
+      "id": "D18-trv-14",
       "out": "从地图上看好像很近，但实际上因为中间隔着河流，所以得绕桥过去。",
       "base": "从地图上看好像很近，但实际上中间隔着一条河，所以得绕过桥过去。",
       "ref": "REDACTED_PRIVATE_DEV"
@@ -1428,22 +1386,21 @@
     "new_critical": [
      "D18-dai-00",
      "D18-dai-01",
-     "D18-ser-02",
-     "D18-ser-08"
+     "D18-srv-02",
+     "D18-srv-08"
     ],
     "fixed": [
-     "D18-tra-05",
-     "D18-tra-11",
-     "D18-tra-18",
-     "D18-tra-05",
-     "D18-tra-11",
-     "D18-tra-18"
+     "D18-trx-02",
+     "D18-trx-11",
+     "D18-trv-05",
+     "D18-trv-11",
+     "D18-trv-18"
     ],
-    "chrf_delta": 0.39,
-    "chrf_per_item_delta": 0.39,
-    "chrf_items_up": 18,
-    "chrf_items_down": 9,
-    "net": 2
+    "chrf_delta": 0.23,
+    "chrf_per_item_delta": 0.23,
+    "chrf_items_up": 21,
+    "chrf_items_down": 13,
+    "net": 1
    },
    "stress": {
     "new_critical": [
@@ -1509,7 +1466,7 @@
       "base": "A：换了新电池后，手机还是热吗？\nB：正常阅读时就不热了，不过如果地图长时间开着，还是会稍微有点热。"
      },
      {
-      "id": "D18-ser-02",
+      "id": "D18-srv-02",
       "src": "REDACTED_PRIVATE_DEV",
       "out": {
        "chrf": 11.942592499657806,
@@ -1522,7 +1479,7 @@
       "base": "这批物品因为贴膜粘在一起了，需要重新贴上新膜。"
      },
      {
-      "id": "D18-ser-08",
+      "id": "D18-srv-08",
       "src": "REDACTED_PRIVATE_DEV",
       "out": {
        "chrf": 20.1096295286145,
@@ -1539,37 +1496,31 @@
     ],
     "D18_fixed": [
      {
-      "id": "D18-tra-05",
+      "id": "D18-trx-02",
+      "out": "这道沙拉现在刚做好，所以可以根据需要调整咸度。",
+      "base": "这道沙拉刚刚做好，所以可以根据需要加一点咸味来调整。",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trx-11",
+      "out": "刚才买的这个水瓶，可以暂时放进冰箱里让它凉一凉吗？",
+      "base": "刚才买的这个水瓶，可以暂时放进冰箱里降温吗？",
+      "ref": "REDACTED_PRIVATE_DEV"
+     },
+     {
+      "id": "D18-trv-05",
       "out": "窗边座位，靠后边只剩下两把。",
       "base": "窗边的座位，在靠后的那一排只剩下两把。",
       "ref": "REDACTED_PRIVATE_DEV"
      },
      {
-      "id": "D18-tra-11",
+      "id": "D18-trv-11",
       "out": "这条线路晚上8点之后就不开了，别错过哦。",
       "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
       "ref": "REDACTED_PRIVATE_DEV"
      },
      {
-      "id": "D18-tra-18",
-      "out": "迪米尼巴斯在道路中段工业区入口处挥手示意，可以下车吗？",
-      "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-05",
-      "out": "窗边座位，靠后边只剩下两把。",
-      "base": "窗边的座位，在靠后的那一排只剩下两把。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-11",
-      "out": "这条线路晚上8点之后就不开了，别错过哦。",
-      "base": "这条线路晚上8点之后就不开了，千万别错过哦。",
-      "ref": "REDACTED_PRIVATE_DEV"
-     },
-     {
-      "id": "D18-tra-18",
+      "id": "D18-trv-18",
       "out": "迪米尼巴斯在道路中段工业区入口处挥手示意，可以下车吗？",
       "base": "迪米尼巴斯在道路一半处的工业区入口处挥手示意，可以下车吗？",
       "ref": "REDACTED_PRIVATE_DEV"
@@ -1728,37 +1679,37 @@
  "G18": {
   "retrieval": {
    "new_critical_total": 2,
-   "net_D18": 4,
+   "net_D18": 2,
    "net_stress": 28,
-   "chrf_delta": -0.59,
+   "chrf_delta": -0.36,
    "passes": false
   },
   "L31_s47": {
    "new_critical_total": 4,
-   "net_D18": 2,
+   "net_D18": 3,
    "net_stress": 27,
-   "chrf_delta": -0.2,
+   "chrf_delta": 0.2,
    "passes": false
   },
   "comp_s47": {
    "new_critical_total": 2,
-   "net_D18": 2,
+   "net_D18": 0,
    "net_stress": 26,
-   "chrf_delta": -0.01,
+   "chrf_delta": 0.18,
    "passes": false
   },
   "L16_s47": {
    "new_critical_total": 11,
-   "net_D18": 4,
+   "net_D18": 1,
    "net_stress": 10,
-   "chrf_delta": -1.26,
+   "chrf_delta": -1.01,
    "passes": false
   },
   "readout_s47": {
    "new_critical_total": 5,
-   "net_D18": 2,
+   "net_D18": 1,
    "net_stress": 26,
-   "chrf_delta": 0.39,
+   "chrf_delta": 0.23,
    "passes": false
   }
  },

@@ -39,16 +39,23 @@ D18 cap = max reference tokens + 8; stress cap 22; greedy.
 
 | arm | D18 critical/80 | D18 digits ok/80 | D18 term wrong | D18 chrF++ (Δ, up/down items) | D18 new crit / fixed / net | stress fact ok/96 | stress new crit / fixed / net | G18 |
 |---|---|---|---|---|---|---|---|---|
-| base | 26 | 54 | 1 | 20.88 | — | 58 | — | — |
-| retrieval | 22 | 58 | 1 | 20.29 (−0.59, 10/14) | 0 / 4 / +4 | 86 | 2 / 30 / +28 | False |
-| L31_s47 | 24 | 57 | 2 | 20.68 (−0.20, 18/25) | 3 / 5 / +2 | 85 | 1 / 28 / +27 | False |
-| comp_s47 | 24 | 56 | 1 | 20.87 (−0.01, 13/21) | 2 / 4 / +2 | 84 | 0 / 26 / +26 | False |
-| L16_s47 | 22 | 59 | 2 | 19.62 (−1.26) | 4 / 8 / +4 | 68 | 7 / 17 / +10 | False |
-| readout_s47 | 24 | 57 | 2 | 21.27 (+0.39, 18/9) | 4 / 6 / +2 | 84 | 1 / 27 / +26 | False |
+| base | 26 | 54 | 1 | 18.58 | — | 58 | — | — |
+| retrieval | 24 | 56 | 1 | 18.22 (−0.36, 9/12) | 0 / 2 / +2 | 86 | 2 / 30 / +28 | False |
+| L31_s47 | 23 | 58 | 2 | 18.78 (+0.20, 21/22) | 3 / 6 / +3 | 85 | 1 / 28 / +27 | False |
+| comp_s47 | 26 | 54 | 1 | 18.76 (+0.18, 17/17) | 2 / 2 / +0 | 84 | 0 / 26 / +26 | False |
+| L16_s47 | 25 | 56 | 2 | 17.57 (−1.01) | 4 / 5 / +1 | 68 | 7 / 17 / +10 | False |
+| readout_s47 | 25 | 56 | 2 | 18.81 (+0.23, 21/13) | 4 / 5 / +1 | 84 | 1 / 27 / +26 | False |
 
-- **Real D18**: every arm is within ±1.3 chrF++ of base; the trained arms break 2–4 real items the base had right (digit fidelity on unseen
-  real sentences) and fix 4–6; retrieval breaks 0 but fixes 4, yet its corpus chrF++ is 0.59 below base (−0.59, 10 up / 14 down) and it has
-  2 new critical on the stress set → fails G18 on three counts. G18 requires zero new critical on both sets AND ≥1 net fact gain AND D18
+**Correction (implementation bug found after the first archive):** `dev18.py` derived item ids from the first three letters of the category, so
+`transaction` and `travel` both became `tra` — 20 duplicate ids per split (80 items / 60 unique ids); the first R47.18 archive
+(`R47-HyMT3-A89-A92.zip d87bf0dc…`) scored the D18 set with 20 travel records overwriting 20 transaction records. Fixed: unique tags
+(`dai/trx/trv/srv`), same 160 sentences and same split re-locked, D18 re-evaluated and re-scored. D18 chrF++ drops from 20.88 to 18.58
+because the transaction sentences are now actually included (their chrF++ ≈ 12.4). The stress set was unaffected. The corrected package
+is `R47-HyMT3-A89-A92.zip` (new sha, below); G18 decision is unchanged (NO_QUALIFIED_INTERVENTION).
+
+- **Real D18 (corrected set)**: every arm is within ±1.3 chrF++ of base; the trained arms break 2–4 real items the base had right and fix 2–6;
+  retrieval breaks 0 and fixes 2, yet its corpus chrF++ is 0.36 below base (−0.36) and it has 2 new critical on the stress set → fails G18.
+  L31_s47 (+0.20) and comp_s47 (+0.18) are marginally above base in chrF++ but break 3 / 2 real items base had right → fail G18. G18 requires zero new critical on both sets AND ≥1 net fact gain AND D18
   chrF++ not below base → **no arm passes**.
 - **Stress (synthetic 96)**: all trained arms and retrieval lift the fact rate from 58 to 84–86/96 (amount/duration/negation/action);
   comp_s47 breaks 0 base-right items, L31_s47 1, retrieval 2. This is the clearest positive signal for the additive edits — on synthetic

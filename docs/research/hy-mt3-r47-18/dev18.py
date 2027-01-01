@@ -10,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 POOL = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path.home() / '.cache/mt-pruning/r468-v1/dev900.jsonl'
 SALT = 'R47-D18-D19-dev-v1'
+TAG = {'daily': 'dai', 'transaction': 'trx', 'travel': 'trv', 'service': 'srv'}   # unique 3-letter tags (travel/transaction both start with 'tra')
 CATS = {'daily': ['chat', 'complex_spoken'], 'transaction': ['street_shopping', 'dining'], 'travel': ['transport'], 'service': ['life_services', 'work']}
 d15 = json.loads((HERE.parent / 'a77_80' / 'inputs15.json').read_text(encoding='utf-8'))
 EXCL = {it['dev_id'] for it in d15['items'] if it['set'] == 'dev'}; assert len(EXCL) == 20
@@ -23,7 +24,7 @@ for cat, doms in CATS.items():
     if len(c) < 40: shortfall[cat] = len(c)
     for j, d in enumerate(c[:40]):
         split = 'D18' if j % 2 == 0 else 'D19'          # alternate -> 20 / 20 per category
-        items.append(dict(id=f"{split}-{cat[:3]}-{j // 2:02d}", split=split, cat=cat, domain=d['domain'], src=d['source'], reference=d['reference'], semantic_family=d['semantic_family'],
+        items.append(dict(id=f"{split}-{TAG[cat]}-{j // 2:02d}", split=split, cat=cat, domain=d['domain'], src=d['source'], reference=d['reference'], semantic_family=d['semantic_family'],
                           dev_id=d['id'], token_record_sha256=d['token_record_sha256'], src_sha256=hashlib.sha256(d['source'].encode()).hexdigest(),
                           reference_sha256=hashlib.sha256(d['reference'].encode()).hexdigest()))
 assert len({it['dev_id'] for it in items}) == 160 and len({it['semantic_family'] for it in items}) == 160
