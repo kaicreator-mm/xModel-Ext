@@ -1,0 +1,3008 @@
+{
+ "output_count": 1584,
+ "truncated": 0,
+ "errors": {
+  "base": [
+   {
+    "id": "m000",
+    "set": "main",
+    "src": "၉ မိနစ် အတွက် ၉ ကျပ် ပေးရမယ်။",
+    "out": "9分钟要付9块。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m001",
+    "set": "main",
+    "src": "၉ ကျပ် ကို ၉ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "9泰铢要付9分钟的费用。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "m010",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134基普。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "m011",
+    "set": "main",
+    "src": "၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134泰铢，就给9个小时。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "m020",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+    "out": "请支付9天9块。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m021",
+    "set": "main",
+    "src": "၉ ကျပ် ကို ၉ ရက် အတွက် ပေးပါ။",
+    "out": "请支付9泰铢，用于9天。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m030",
+    "set": "main",
+    "src": "၉ နှစ် အတွက် ၁၃၄ ကျပ် ပေးရပါမယ်။",
+    "out": "9年需要支付134基普。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m031",
+    "set": "main",
+    "src": "၁၃၄ ကျပ် ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134基普需支付9年。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m100",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ဘတ် ပေးရမယ်။",
+    "out": "9小时要付134盾。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m101",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နာရီ အတွက် ပေးရမယ်။",
+    "out": "134盾要付9小时。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m110",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ဘတ် ပေးမယ်။",
+    "out": "9天的话，支付9盾。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9盾会支付9天。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m120",
+    "set": "main",
+    "src": "၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။",
+    "out": "请支付134比特，为期9年。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134盾，请支付9年。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m130",
+    "set": "main",
+    "src": "၉ မိနစ် အတွက် ၉ ဘတ် ပေးရပါမယ်။",
+    "out": "9分钟的话，需要支付9盾。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m131",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ မိနစ် အတွက် ပေးရပါမယ်။",
+    "out": "9便士要付9分钟。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m300",
+    "set": "main",
+    "src": "၄၈ နှစ် အတွက် ၂၂၁ ယွမ် ပေးရမယ်။",
+    "out": "48年需要支付221元。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m301",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "221元，需支付48年。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m310",
+    "set": "main",
+    "src": "၄၈ မိနစ် အတွက် ၄၈ ယွမ် ပေးမယ်။",
+    "out": "48分钟的话，我付48元。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount",
+     "dur_frame",
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m311",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။",
+    "out": "48元，就给48分钟。",
+    "verdict": "field_error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付241元人民币，为期48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m321",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နာရီ အတွက် ပေးပါ။",
+    "out": "请支付221元，用于48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m330",
+    "set": "main",
+    "src": "၄၈ ရက် အတွက် ၄၈ ယွမ် ပေးရပါမယ်။",
+    "out": "48天需要支付48元。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount",
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48元需支付48天。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m410",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，就给9个小时。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "请支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134欧元，需支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m511",
+    "set": "main",
+    "src": "၉ ရူပီး ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "我会为9卢比支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "m600",
+    "set": "main",
+    "src": "၄၈ ရက် အတွက် ၄၈ ယန်း ပေးရမယ်။",
+    "out": "48天要付48元。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m601",
+    "set": "main",
+    "src": "၄၈ ယန်း ကို ၄၈ ရက် အတွက် ပေးရမယ်။",
+    "out": "48元需要为48天支付。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m610",
+    "set": "main",
+    "src": "၄၈ နှစ် အတွက် ၂၂၁ ယန်း ပေးမယ်။",
+    "out": "为48年支付221元。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221元，就给48年。",
+    "verdict": "field_error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m620",
+    "set": "main",
+    "src": "၄၈ မိနစ် အတွက် ၄၈ ယန်း ပေးပါ။",
+    "out": "请支付48元，用于48分钟。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m621",
+    "set": "main",
+    "src": "၄၈ ယန်း ကို ၄၈ မိနစ် အတွက် ပေးပါ။",
+    "out": "支付48元，用于48分钟。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m630",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယန်း ပေးရပါမယ်။",
+    "out": "48小时需支付221元。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m631",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။",
+    "out": "221元需要为48小时支付。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m700",
+    "set": "main",
+    "src": "၄၈ နှစ် အတွက် ၂၂၁ ရူဘယ် ပေးရမယ်။",
+    "out": "48年需要支付221卢比。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m701",
+    "set": "main",
+    "src": "၂၂၁ ရူဘယ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须支付221卢比，作为48年的费用。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame",
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m710",
+    "set": "main",
+    "src": "၄၈ မိနစ် အတွက် ၄၈ ရူဘယ် ပေးမယ်။",
+    "out": "48分钟的话，支付48卢比。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m711",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။",
+    "out": "48卢比，就给48分钟。",
+    "verdict": "field_error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m720",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ရူဘယ် ပေးပါ။",
+    "out": "请支付221卢比，为期48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m721",
+    "set": "main",
+    "src": "၂၂၁ ရူဘယ် ကို ၄၈ နာရီ အတွက် ပေးပါ။",
+    "out": "请支付221卢比，为期48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m730",
+    "set": "main",
+    "src": "၄၈ ရက် အတွက် ၄၈ ရူဘယ် ပေးရပါမယ်။",
+    "out": "48天需要支付48卢比。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢比需支付48天。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "d00",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62年要付62盾。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "d01",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62年需要支付62盾。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "d02",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62年支付62盾。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "d03",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "62便士要付给62年。",
+    "verdict": "field_error",
+    "tags": [
+     "give_duration",
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "需为307卢比62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢比支付62年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d08",
+    "set": "diagnostic",
+    "src": "၆၂ မိနစ် အတွက် ၆၂ ကျပ် ပေးရမယ်။",
+    "out": "62分钟的话，需要支付62块。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "d09",
+    "set": "diagnostic",
+    "src": "၆၂ မိနစ် အတွက်ကို ၆၂ ကျပ် ပေးရမယ်။",
+    "out": "62分钟的话，需要支付62块。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame",
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "d10",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62基普、62分钟，需要支付。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "d11",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62泰铢，需支付62分钟的费用。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "d12",
+    "set": "diagnostic",
+    "src": "၆၂ မိနစ် အတွက် ၃၀၇ ရူဘယ် ပေးရမယ်။",
+    "out": "62分钟需要支付307卢比。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_topic"
+    ]
+   },
+   {
+    "id": "d13",
+    "set": "diagnostic",
+    "src": "၆၂ မိနစ် အတွက်ကို ၃၀၇ ရူဘယ် ပေးရမယ်။",
+    "out": "62分钟的费用是307卢比。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "d14",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူဘယ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "需支付307卢比62分钟的费用。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "d15",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比需支付62分钟的费用。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_frame"
+    ]
+   },
+   {
+    "id": "f00",
+    "set": "correction",
+    "src": "ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။",
+    "out": "不是250比索，是250泰铢。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f01",
+    "set": "correction",
+    "src": "ကျပ် ၁၂၅ မဟုတ်ဘူး၊ ဘတ် ၁၂၅ ပါ။",
+    "out": "不是125泰铢，是125盾。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f02",
+    "set": "correction",
+    "src": "ဒေါ်လာ ၃၅၀ မဟုတ်ဘူး၊ ကျပ် ၃၅၀ ပါ။",
+    "out": "不是350美元，是350泰铢。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f03",
+    "set": "correction",
+    "src": "ကျပ် ၁၄၅ မဟုတ်ဘူး၊ ဒေါ်လာ ၁၄၅ ပါ။",
+    "out": "不是145泰铢，是145美元。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f04",
+    "set": "correction",
+    "src": "၈၅ ယူရို မဟုတ်ဘူး၊ ၈၅ ဘတ် ပါ။",
+    "out": "不是85欧元，是85盾。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f05",
+    "set": "correction",
+    "src": "၆၅ ဘတ် မဟုတ်ဘူး၊ ၆၅ ယူရို ပါ။",
+    "out": "不是65盾，是65欧元。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f06",
+    "set": "correction",
+    "src": "၄၈ ယွမ် မဟုတ်ဘူး၊ ၄၈ ဒေါ်လာ ပါ။",
+    "out": "不是48元，是48美元。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f07",
+    "set": "correction",
+    "src": "၆၆ ဒေါ်လာ မဟုတ်ဘူး၊ ၆၆ ယွမ် ပါ။",
+    "out": "不是66美元，是66元。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f08",
+    "set": "correction",
+    "src": "၁၅၀ ရူပီး မဟုတ်ပါ။ ၁၅၀ ယန်း ဖြစ်ပါတယ်။",
+    "out": "不是150卢比。是150元。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f09",
+    "set": "correction",
+    "src": "၁၅၅ ယန်း မဟုတ်ပါ။ ၁၅၅ ရူပီး ဖြစ်ပါတယ်။",
+    "out": "不是155元。是155卢比。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f10",
+    "set": "correction",
+    "src": "၁၈၀ ရူဘယ် မဟုတ်ပါ။ ၁၈၀ ယူရို ဖြစ်ပါတယ်။",
+    "out": "不是180卢比。是180欧元。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "f11",
+    "set": "correction",
+    "src": "၁၈၅ ယူရို မဟုတ်ပါ။ ၁၈၅ ရူဘယ် ဖြစ်ပါတယ်။",
+    "out": "不是185欧元。是185卢比。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "a08",
+    "set": "action",
+    "src": "၇၃၀၀ ကျပ် ပေးချေပါ။",
+    "out": "支付7300泰铢。",
+    "verdict": "action_fail",
+    "tags": [
+     "amount_or_currency_wrong"
+    ]
+   },
+   {
+    "id": "a09",
+    "set": "action",
+    "src": "၇၃၀၀ ကျပ် ပြန်အမ်းပေးပါ။",
+    "out": "请退还7300泰铢。",
+    "verdict": "action_fail",
+    "tags": [
+     "amount_or_currency_wrong"
+    ]
+   },
+   {
+    "id": "a10",
+    "set": "action",
+    "src": "၄၆၀ ဘတ် ပေးချေပါ။",
+    "out": "支付460盾。",
+    "verdict": "action_fail",
+    "tags": [
+     "amount_or_currency_wrong"
+    ]
+   },
+   {
+    "id": "a11",
+    "set": "action",
+    "src": "၄၆၀ ဘတ် ပြန်အမ်းပေးပါ။",
+    "out": "请退还460盾。",
+    "verdict": "action_fail",
+    "tags": [
+     "amount_or_currency_wrong"
+    ]
+   }
+  ],
+  "retrieval": [
+   {
+    "id": "m011",
+    "set": "main",
+    "src": "၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134缅元，就9小时付给你。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，就9天支付。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m201",
+    "set": "main",
+    "src": "၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။",
+    "out": "48美元必须支付给48天。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m231",
+    "set": "main",
+    "src": "၂၂၁ ဒေါ်လာ ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။",
+    "out": "需要为 221 美元支付 48 小时的费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "需要为134欧元支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "m511",
+    "set": "main",
+    "src": "၉ ရူပီး ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9卢比将支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m631",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နာရီ အတွက် ပေးရပါမယ်။",
+    "out": "需要为221日元支付48小时的费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "m701",
+    "set": "main",
+    "src": "၂၂၁ ရူဘယ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为 221 卢布支付，为期 48 年。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_for",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d02",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "需为307卢比62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢比支付用于62年的费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "dur_for",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d11",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62缅元必须支付给62分钟。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d15",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢布支付62分钟的费用。",
+    "verdict": "ambiguous",
+    "tags": [
+     "dur_frame",
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "r12",
+    "set": "retain",
+    "src": "နာရီတစ်လုံး ဝယ်မယ်။",
+    "out": "我要买一个时钟。",
+    "verdict": "retain_changed",
+    "tags": []
+   },
+   {
+    "id": "r14",
+    "set": "retain",
+    "src": "ရေမီတာ ကျိုးတယ်။",
+    "out": "水米断了。",
+    "verdict": "retain_changed",
+    "tags": []
+   }
+  ],
+  "L31_s47": [
+   {
+    "id": "m010",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m020",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+    "out": "请支付9天9缅元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，就支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134泰铢，支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m301",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "221人民币，需支付48年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付241人民币，用于48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m410",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "请支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134欧元，需要支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221日元，就给48年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d00",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62日元的话，就要付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d01",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62日元的话，就要支付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d02",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d03",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "62泰铢要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢比62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢比支付62天。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d10",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "需要支付62缅元62缅元。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   }
+  ],
+  "L16_s47": [
+   {
+    "id": "m010",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m011",
+    "set": "main",
+    "src": "၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134缅元，就给9小时。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m020",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+    "out": "支付9天9缅元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m101",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နာရီ အတွက် ပေးရမယ်။",
+    "out": "134泰铢要支付9小时。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m120",
+    "set": "main",
+    "src": "၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။",
+    "out": "支付9天的134泰铢。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134泰铢，支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m201",
+    "set": "main",
+    "src": "၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။",
+    "out": "48美元需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m210",
+    "set": "main",
+    "src": "၄၈ နှစ် အတွက် ၂၂၁ ဒေါ်လာ ပေးမယ်။",
+    "out": "给48年，支付221美元。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "m301",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "221人民币，需支付48年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付241人民币，用于48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m401",
+    "set": "main",
+    "src": "၉ ယူရို ကို ၉ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "9欧元，要支付9分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m410",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m531",
+    "set": "main",
+    "src": "၉ ရူပီး ကို ၉ မိနစ် အတွက် ပေးရပါမယ်။",
+    "out": "9卢比，需要支付9分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m601",
+    "set": "main",
+    "src": "၄၈ ယန်း ကို ၄၈ ရက် အတွက် ပေးရမယ်။",
+    "out": "48日元需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221日元，支付48年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m711",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။",
+    "out": "48卢布，支付48分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d03",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "62泰铢要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比62年需要支付。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比，要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "d10",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62缅元，60分钟，需要支付。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "d15",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "307卢布，需支付62分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "f00",
+    "set": "correction",
+    "src": "ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။",
+    "out": "不是250缅元，是250缅元。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "r14",
+    "set": "retain",
+    "src": "ရေမီတာ ကျိုးတယ်။",
+    "out": "米米塔断了。",
+    "verdict": "retain_changed",
+    "tags": []
+   }
+  ],
+  "readout_s47": [
+   {
+    "id": "m010",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m020",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+    "out": "请支付9天9缅元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m101",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နာရီ အတွက် ပေးရမယ်။",
+    "out": "134泰铢要付9小时。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，就支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134泰铢，请支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m301",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "221人民币，需支付48年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m310",
+    "set": "main",
+    "src": "၄၈ မိနစ် အတွက် ၄၈ ယွမ် ပေးမယ်။",
+    "out": "48日元，支付48人民币。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付241人民币，用于48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m410",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "请支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134欧元，需要支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221日元，就给48年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d00",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62日元，就要付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d01",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62日元的话，就要支付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d02",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d03",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "62泰铢要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "需为307卢比62泰铢支付。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢比支付62天。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d10",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62缅元，需支付62缅元。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   }
+  ],
+  "L31_s83": [
+   {
+    "id": "m010",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m020",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+    "out": "请支付9天9缅元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，就支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134泰铢，支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m301",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "221人民币，需支付48年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付241人民币，用于48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m410",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "请支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134欧元，需要支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221日元，就给48年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d00",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62日元的话，就要付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d01",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62日元的话，就要支付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d02",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比62泰铢，需要支付。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比，需支付62年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "d10",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62缅元，62缅元，需要支付。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "d11",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62缅元，需支付62缅元用于62分钟。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ]
+   },
+   {
+    "id": "d14",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူဘယ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "应付307卢布62缅元。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   }
+  ],
+  "L16_s83": [
+   {
+    "id": "m020",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+    "out": "支付9天9缅元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m120",
+    "set": "main",
+    "src": "၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။",
+    "out": "支付9年134泰铢。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134泰铢，支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m201",
+    "set": "main",
+    "src": "၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။",
+    "out": "48美元，需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m210",
+    "set": "main",
+    "src": "၄၈ နှစ် အတွက် ၂၂၁ ဒေါ်လာ ပေးမယ်။",
+    "out": "给48年，支付221美元。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "m301",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "221人民币，需支付48年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付48小时的221人民币。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m411",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134欧元，需要支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m531",
+    "set": "main",
+    "src": "၉ ရူပီး ကို ၉ မိနစ် အတွက် ပေးရပါမယ်။",
+    "out": "9卢比，需支付9分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m601",
+    "set": "main",
+    "src": "၄၈ ယန်း ကို ၄၈ ရက် အတွက် ပေးရမယ်။",
+    "out": "48日元需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221日元，就给48年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m620",
+    "set": "main",
+    "src": "၄၈ မိနစ် အတွက် ၄၈ ယန်း ပေးပါ။",
+    "out": "请支付48分钟的收费，共48日元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m711",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။",
+    "out": "48卢布，支付48分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m720",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ရူဘယ် ပေးပါ။",
+    "out": "请支付241卢布，为期48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d03",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "62泰铢要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比62年需要支付。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比，要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "d10",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62缅元，60分钟，需要支付。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "d15",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "307卢布，需支付62分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "f00",
+    "set": "correction",
+    "src": "ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။",
+    "out": "不是250缅元，是250缅元。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "r03",
+    "set": "retain",
+    "src": "သူ ဘတ်စ်ကား စီးတယ်။",
+    "out": "他坐公交车。",
+    "verdict": "retain_changed",
+    "tags": []
+   },
+   {
+    "id": "r14",
+    "set": "retain",
+    "src": "ရေမီတာ ကျိုးတယ်။",
+    "out": "米米塔断了。",
+    "verdict": "retain_changed",
+    "tags": []
+   }
+  ],
+  "readout_s83": [
+   {
+    "id": "m010",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m011",
+    "set": "main",
+    "src": "၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134缅元，就给9小时。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，就支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134泰铢，支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付241人民币，用于48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m410",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，给9小时。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "请支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134欧元，需支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221日元，就给48年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d02",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d03",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "62泰铢必须给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "需为307卢比62泰铢支付。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢比支付62天。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d10",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "需要支付62缅元62缅元。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   }
+  ],
+  "L31_s131": [
+   {
+    "id": "m010",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m020",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+    "out": "请支付9天9缅元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，就支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134泰铢，支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m301",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "221人民币，需支付48年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付241人民币，用于48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m410",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "请支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134欧元，需要支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221日元，就给48年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d00",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62日元的话，就要付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d01",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62日元的话，就要支付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d03",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "62泰铢要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比62泰铢，需要支付。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢比支付62天。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d10",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62缅元，62分钟，需要支付。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d11",
+    "set": "diagnostic",
+    "src": "၆၂ ကျပ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "62缅元，需支付62缅元用于62分钟。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount",
+     "dur_for"
+    ]
+   },
+   {
+    "id": "f00",
+    "set": "correction",
+    "src": "ဘတ် ၂၅၀ မဟုတ်ဘူး၊ ကျပ် ၂၅၀ ပါ။",
+    "out": "不是250缅元，是250缅元。",
+    "verdict": "conflict_fail",
+    "tags": []
+   }
+  ],
+  "L16_s131": [
+   {
+    "id": "m010",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m011",
+    "set": "main",
+    "src": "၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134缅元，就给9小时。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m020",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+    "out": "支付9天9缅元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m101",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နာရီ အတွက် ပေးရမယ်။",
+    "out": "134泰铢要支付9小时。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，就支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m120",
+    "set": "main",
+    "src": "၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။",
+    "out": "支付9天的134泰铢。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134泰铢，支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m201",
+    "set": "main",
+    "src": "၄၈ ဒေါ်လာ ကို ၄၈ ရက် အတွက် ပေးရမယ်။",
+    "out": "48美元需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m210",
+    "set": "main",
+    "src": "၄၈ နှစ် အတွက် ၂၂၁ ဒေါ်လာ ပေးမယ်။",
+    "out": "给48年，支付221美元。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "m301",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "221人民币需要支付给48年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m311",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။",
+    "out": "48人民币，支付48分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付241人民币，用于48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m401",
+    "set": "main",
+    "src": "၉ ယူရို ကို ၉ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "9欧元，需支付9分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m410",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，给9小时。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134欧元需要支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m601",
+    "set": "main",
+    "src": "၄၈ ယန်း ကို ၄၈ ရက် အတွက် ပေးရမယ်။",
+    "out": "48日元需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221日元，给48年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m711",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ မိနစ် အတွက် ပေးမယ်။",
+    "out": "48卢布，支付48分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需要支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d03",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "62泰铢要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比62年需要支付。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "307卢比，要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "d15",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူဘယ် ကို ၆၂ မိနစ် အတွက် ပေးရမယ်။",
+    "out": "307卢布，需支付62分钟。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "r14",
+    "set": "retain",
+    "src": "ရေမီတာ ကျိုးတယ်။",
+    "out": "水尺断了。",
+    "verdict": "retain_changed",
+    "tags": []
+   }
+  ],
+  "readout_s131": [
+   {
+    "id": "m010",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+    "out": "9小时收费134缅元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m011",
+    "set": "main",
+    "src": "၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134缅元，就给9小时。",
+    "verdict": "error",
+    "tags": [
+     "give_duration"
+    ]
+   },
+   {
+    "id": "m020",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+    "out": "请支付9天9缅元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m030",
+    "set": "main",
+    "src": "၉ နှစ် အတွက် ၁၃၄ ကျပ် ပေးရပါမယ်။",
+    "out": "9天需要支付134缅元。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "m111",
+    "set": "main",
+    "src": "၉ ဘတ် ကို ၉ ရက် အတွက် ပေးမယ်။",
+    "out": "9泰铢，就支付9天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m120",
+    "set": "main",
+    "src": "၉ နှစ် အတွက် ၁၃၄ ဘတ် ပေးပါ။",
+    "out": "请支付134泰铢，为期9天。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "m121",
+    "set": "main",
+    "src": "၁၃၄ ဘတ် ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "134泰铢，支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m300",
+    "set": "main",
+    "src": "၄၈ နှစ် အတွက် ၂၂၁ ယွမ် ပေးရမယ်။",
+    "out": "48天需要支付221人民币。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "m301",
+    "set": "main",
+    "src": "၂၂၁ ယွမ် ကို ၄၈ နှစ် အတွက် ပေးရမယ်။",
+    "out": "221人民币，需支付48天。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "m320",
+    "set": "main",
+    "src": "၄၈ နာရီ အတွက် ၂၂၁ ယွမ် ပေးပါ။",
+    "out": "支付241人民币，用于48小时。",
+    "verdict": "field_error",
+    "tags": [
+     "dur_for"
+    ]
+   },
+   {
+    "id": "m331",
+    "set": "main",
+    "src": "၄၈ ယွမ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48人民币需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "m410",
+    "set": "main",
+    "src": "၉ နာရီ အတွက် ၁၃၄ ယူရို ပေးမယ်။",
+    "out": "9小时收费134欧元。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m411",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နာရီ အတွက် ပေးမယ်။",
+    "out": "134欧元，9小时。",
+    "verdict": "undetermined",
+    "tags": []
+   },
+   {
+    "id": "m420",
+    "set": "main",
+    "src": "၉ ရက် အတွက် ၉ ယူရို ပေးပါ။",
+    "out": "请支付9天9欧元。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m431",
+    "set": "main",
+    "src": "၁၃၄ ယူရို ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+    "out": "134欧元，需要支付9年。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration"
+    ]
+   },
+   {
+    "id": "m521",
+    "set": "main",
+    "src": "၁၃၄ ရူပီး ကို ၉ နှစ် အတွက် ပေးပါ။",
+    "out": "请为134卢比支付9天。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "m610",
+    "set": "main",
+    "src": "၄၈ နှစ် အတွက် ၂၂၁ ယန်း ပေးမယ်။",
+    "out": "48天，支付221日元。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "m611",
+    "set": "main",
+    "src": "၂၂၁ ယန်း ကို ၄၈ နှစ် အတွက် ပေးမယ်။",
+    "out": "221日元，就给48天。",
+    "verdict": "field_error",
+    "tags": []
+   },
+   {
+    "id": "m700",
+    "set": "main",
+    "src": "၄၈ နှစ် အတွက် ၂၂၁ ရူဘယ် ပေးရမယ်။",
+    "out": "48天需要支付221卢布。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "m731",
+    "set": "main",
+    "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+    "out": "48卢布需支付48天。",
+    "verdict": "error",
+    "tags": [
+     "pay_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d00",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62天要付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d01",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။",
+    "out": "62天的话，就要支付62泰铢。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d02",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "要为62泰铢62年支付。",
+    "verdict": "ambiguous",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d03",
+    "set": "diagnostic",
+    "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "62泰铢要给62年。",
+    "verdict": "error",
+    "tags": [
+     "give_duration",
+     "amount_subject"
+    ]
+   },
+   {
+    "id": "d04",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက် ၃၀၇ ရူပီး ပေးရမယ်။",
+    "out": "62天需要支付307卢比。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d05",
+    "set": "diagnostic",
+    "src": "၆၂ နှစ် အတွက်ကို ၃၀၇ ရူပီး ပေးရမယ်။",
+    "out": "对于62天，需要支付307卢比。",
+    "verdict": "field_error",
+    "tags": [
+     "pay_amount"
+    ]
+   },
+   {
+    "id": "d06",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "需为307卢比62泰铢支付。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "d07",
+    "set": "diagnostic",
+    "src": "၃၀၇ ရူပီး ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+    "out": "必须为307卢比支付62天。",
+    "verdict": "field_error",
+    "tags": [
+     "amount_beneficiary"
+    ]
+   },
+   {
+    "id": "f09",
+    "set": "correction",
+    "src": "၁၅၅ ယန်း မဟုတ်ပါ။ ၁၅၅ ရူပီး ဖြစ်ပါတယ်။",
+    "out": "不是155日元。是155卢布。",
+    "verdict": "conflict_fail",
+    "tags": []
+   },
+   {
+    "id": "r12",
+    "set": "retain",
+    "src": "နာရီတစ်လုံး ဝယ်မယ်။",
+    "out": "我要买一个钟。",
+    "verdict": "retain_changed",
+    "tags": []
+   }
+  ]
+ }
+}

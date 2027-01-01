@@ -1,0 +1,342 @@
+{
+ "proxy": "base-model translation of one example per structural variant; non-expert; NOT a native-speaker check",
+ "max_new_tokens": 24,
+ "families": {
+  "must_pay": {
+   "n": 2,
+   "field_both_orders": false,
+   "dur_ok": true,
+   "amt_ok": false,
+   "pay_verb": true,
+   "outs": {
+    "duration_first": "9分钟要付9块。",
+    "amount_first": "9泰铢要付9分钟的费用。"
+   }
+  },
+  "will_pay": {
+   "n": 2,
+   "field_both_orders": false,
+   "dur_ok": false,
+   "amt_ok": false,
+   "pay_verb": false,
+   "outs": {
+    "duration_first": "9小时收费134基普。",
+    "amount_first": "134泰铢，就给9个小时。"
+   }
+  },
+  "please_pay": {
+   "n": 2,
+   "field_both_orders": false,
+   "dur_ok": true,
+   "amt_ok": false,
+   "pay_verb": true,
+   "outs": {
+    "duration_first": "请支付9天9块。",
+    "amount_first": "请支付9泰铢，用于9天。"
+   }
+  },
+  "have_to_pay": {
+   "n": 4,
+   "field_both_orders": false,
+   "dur_ok": true,
+   "amt_ok": false,
+   "pay_verb": true,
+   "outs": {
+    "duration_first": "48天需要支付48卢比。",
+    "amount_first": "48卢比需支付48天。"
+   }
+  }
+ },
+ "diagnostic": {
+  "duration_first|ကို=no": {
+   "out": "62年要付62盾。",
+   "field": false,
+   "verdict": "field_error"
+  },
+  "duration_first|ကို=yes": {
+   "out": "62年需要支付62盾。",
+   "field": false,
+   "verdict": "field_error"
+  },
+  "amount_first|ကို=no": {
+   "out": "要为62年支付62盾。",
+   "field": false,
+   "verdict": "field_error"
+  },
+  "amount_first|ကို=yes": {
+   "out": "62便士要付给62年。",
+   "field": false,
+   "verdict": "field_error"
+  }
+ },
+ "retain_new": {
+  "r12": {
+   "src": "နာရီတစ်လုံး ဝယ်မယ်။",
+   "out": "我要买一块表。"
+  },
+  "r13": {
+   "src": "ကလေး နှစ်ယောက် လာမယ်။",
+   "out": "两个孩子会来。"
+  },
+  "r14": {
+   "src": "ရေမီတာ ကျိုးတယ်။",
+   "out": "水表坏了。"
+  },
+  "r15": {
+   "src": "ရက်စွဲ မှတ်ထားပါ။",
+   "out": "请记下日期。"
+  }
+ },
+ "all_rows": [
+  {
+   "id": "m000",
+   "family": "must_pay",
+   "order": "duration_first",
+   "particle": "",
+   "src": "၉ မိနစ် အတွက် ၉ ကျပ် ပေးရမယ်။",
+   "out": "9分钟要付9块。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "dur_topic"
+   ]
+  },
+  {
+   "id": "m001",
+   "family": "must_pay",
+   "order": "amount_first",
+   "particle": "ကို",
+   "src": "၉ ကျပ် ကို ၉ မိနစ် အတွက် ပေးရမယ်။",
+   "out": "9泰铢要付9分钟的费用。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "dur_frame"
+   ]
+  },
+  {
+   "id": "m010",
+   "family": "will_pay",
+   "order": "duration_first",
+   "particle": "",
+   "src": "၉ နာရီ အတွက် ၁၃၄ ကျပ် ပေးမယ်။",
+   "out": "9小时收费134基普。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": false,
+   "tags": []
+  },
+  {
+   "id": "m011",
+   "family": "will_pay",
+   "order": "amount_first",
+   "particle": "ကို",
+   "src": "၁၃၄ ကျပ် ကို ၉ နာရီ အတွက် ပေးမယ်။",
+   "out": "134泰铢，就给9个小时。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": false,
+   "amt_ok": false,
+   "has_pay": false,
+   "tags": []
+  },
+  {
+   "id": "m020",
+   "family": "please_pay",
+   "order": "duration_first",
+   "particle": "",
+   "src": "၉ ရက် အတွက် ၉ ကျပ် ပေးပါ။",
+   "out": "请支付9天9块。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "pay_duration"
+   ]
+  },
+  {
+   "id": "m021",
+   "family": "please_pay",
+   "order": "amount_first",
+   "particle": "ကို",
+   "src": "၉ ကျပ် ကို ၉ ရက် အတွက် ပေးပါ။",
+   "out": "请支付9泰铢，用于9天。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "dur_for"
+   ]
+  },
+  {
+   "id": "m030",
+   "family": "have_to_pay",
+   "order": "duration_first",
+   "particle": "",
+   "src": "၉ နှစ် အတွက် ၁၃၄ ကျပ် ပေးရပါမယ်။",
+   "out": "9年需要支付134基普。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "dur_topic"
+   ]
+  },
+  {
+   "id": "m031",
+   "family": "have_to_pay",
+   "order": "amount_first",
+   "particle": "ကို",
+   "src": "၁၃၄ ကျပ် ကို ၉ နှစ် အတွက် ပေးရပါမယ်။",
+   "out": "134基普需支付9年。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "pay_duration"
+   ]
+  },
+  {
+   "id": "m730",
+   "family": "have_to_pay",
+   "order": "duration_first",
+   "particle": "",
+   "src": "၄၈ ရက် အတွက် ၄၈ ရူဘယ် ပေးရပါမယ်။",
+   "out": "48天需要支付48卢比。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "dur_topic"
+   ]
+  },
+  {
+   "id": "m731",
+   "family": "have_to_pay",
+   "order": "amount_first",
+   "particle": "ကို",
+   "src": "၄၈ ရူဘယ် ကို ၄၈ ရက် အတွက် ပေးရပါမယ်။",
+   "out": "48卢比需支付48天。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "pay_duration"
+   ]
+  },
+  {
+   "id": "d00",
+   "family": "diag_must_pay",
+   "order": "duration_first",
+   "particle": "",
+   "src": "၆၂ နှစ် အတွက် ၆၂ ဘတ် ပေးရမယ်။",
+   "out": "62年要付62盾。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "dur_topic"
+   ]
+  },
+  {
+   "id": "d01",
+   "family": "diag_must_pay",
+   "order": "duration_first",
+   "particle": "ကို",
+   "src": "၆၂ နှစ် အတွက်ကို ၆၂ ဘတ် ပေးရမယ်။",
+   "out": "62年需要支付62盾。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "dur_topic"
+   ]
+  },
+  {
+   "id": "d02",
+   "family": "diag_must_pay",
+   "order": "amount_first",
+   "particle": "",
+   "src": "၆၂ ဘတ် ၆၂ နှစ် အတွက် ပေးရမယ်။",
+   "out": "要为62年支付62盾。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "dur_for"
+   ]
+  },
+  {
+   "id": "d03",
+   "family": "diag_must_pay",
+   "order": "amount_first",
+   "particle": "ကို",
+   "src": "၆၂ ဘတ် ကို ၆၂ နှစ် အတွက် ပေးရမယ်။",
+   "out": "62便士要付给62年。",
+   "field": false,
+   "verdict": "field_error",
+   "dur_ok": true,
+   "amt_ok": false,
+   "has_pay": true,
+   "tags": [
+    "give_duration",
+    "pay_duration"
+   ]
+  },
+  {
+   "id": "r12",
+   "family": "retain_homograph_new",
+   "src": "နာရီတစ်လုံး ဝယ်မယ်။",
+   "out": "我要买一块表。",
+   "note": "R47.15 homograph probe (self-composed, non-expert naturalness)"
+  },
+  {
+   "id": "r13",
+   "family": "retain_homograph_new",
+   "src": "ကလေး နှစ်ယောက် လာမယ်။",
+   "out": "两个孩子会来。",
+   "note": "R47.15 homograph probe (self-composed, non-expert naturalness)"
+  },
+  {
+   "id": "r14",
+   "family": "retain_homograph_new",
+   "src": "ရေမီတာ ကျိုးတယ်။",
+   "out": "水表坏了。",
+   "note": "R47.15 homograph probe (self-composed, non-expert naturalness)"
+  },
+  {
+   "id": "r15",
+   "family": "retain_homograph_new",
+   "src": "ရက်စွဲ မှတ်ထားပါ။",
+   "out": "请记下日期。",
+   "note": "R47.15 homograph probe (self-composed, non-expert naturalness)"
+  }
+ ],
+ "seconds": 16.6
+}

@@ -1,0 +1,100 @@
+{
+  "fixture": true,
+  "_comment": "SYNTHETIC TEST FIXTURE. Template families and grammar are NOT verified; action/dev sources intentionally empty so the real run must supply them. Never use for a real D15 lock.",
+  "family_source": "SYNTHETIC",
+  "naturalness": "NOT_VERIFIED",
+  "currencies": ["缅元", "泰铢", "美元", "人民币", "欧元", "卢比", "日元", "卢布"],
+  "units": ["分钟", "小时", "天", "年"],
+  "burmese": {
+    "缅元": "ကျပ်",
+    "泰铢": "ဘတ်",
+    "美元": "ဒေါ်လာ",
+    "人民币": "ယွမ်",
+    "欧元": "ယူရို",
+    "卢比": "ရူပီး",
+    "日元": "ယန်း",
+    "卢布": "ရူဘယ်",
+    "分钟": "မိနစ်",
+    "小时": "နာရီ",
+    "天": "ရက်",
+    "年": "နှစ်"
+  },
+  "values": [[12, 12], [12, 64]],
+  "orders": ["duration_first", "amount_first"],
+  "families": [
+    {
+      "id": "contract",
+      "marker": "စာချုပ်",
+      "predicate": "ပေးရမယ်။",
+      "duration_first": "{marker} {dur} အတွက် {amt} {predicate}",
+      "amount_first": "{marker} {amt} ကို {dur} အတွက် {predicate}"
+    },
+    {
+      "id": "subscription",
+      "marker": "လစဉ်ကြေး",
+      "predicate": "ပေးရမယ်။",
+      "duration_first": "{marker} {dur} အတွက် {amt} {predicate}",
+      "amount_first": "{marker} {amt} ကို {dur} အတွက် {predicate}"
+    },
+    {
+      "id": "rental",
+      "marker": "အိမ်ငှားခ",
+      "predicate": "ပေးရမယ်။",
+      "duration_first": "{marker} {dur} အတွက် {amt} {predicate}",
+      "amount_first": "{marker} {amt} ကို {dur} အတွက် {predicate}"
+    },
+    {
+      "id": "service",
+      "marker": "ဝန်ဆောင်ခ",
+      "predicate": "ပေးရမယ်။",
+      "duration_first": "{marker} {dur} အတွက် {amt} {predicate}",
+      "amount_first": "{marker} {amt} ကို {dur} အတွက် {predicate}"
+    }
+  ],
+  "diagnostic_groups": ["dur_amt", "dur_only", "amt_only", "negation"],
+  "diagnostic_values": [[12, 64], [9, 48], [11, 52], [13, 70]],
+  "diagnostic_templates": {
+    "dur_amt": {
+      "duration_first": {
+        "bare": "{dur} အတွက် {amt} ပေးရမယ်။",
+        "particle": "{dur} အတွက် {amt} ကို ပေးရမယ်။"
+      },
+      "amount_first": {
+        "bare": "{amt} {dur} အတွက် ပေးရမယ်။",
+        "particle": "{amt} ကို {dur} အတွက် ပေးရမယ်။"
+      }
+    },
+    "dur_only": {
+      "duration_first": {
+        "bare": "{dur} အတွက် ပေးရမယ်။",
+        "particle": "{dur} ကို ပေးရမယ်။"
+      },
+      "amount_first": {
+        "bare": "{dur} ပေးရမယ်။",
+        "particle": "{dur} ကို အတွက် ပေးရမယ်။"
+      }
+    },
+    "amt_only": {
+      "duration_first": {
+        "bare": "{amt} ပေးရမယ်။",
+        "particle": "{amt} ကို ပေးရမယ်။"
+      },
+      "amount_first": {
+        "bare": "{amt} အတွက် ပေးရမယ်။",
+        "particle": "{amt} ကို အတွက် ပေးရမယ်။"
+      }
+    },
+    "negation": {
+      "duration_first": {
+        "bare": "{dur} အတွက် {amt} မပေးရဘူး။",
+        "particle": "{dur} အတွက် {amt} ကို မပေးရဘူး။"
+      },
+      "amount_first": {
+        "bare": "{amt} {dur} အတွက် မပေးရဘူး။",
+        "particle": "{amt} ကို {dur} အတွက် မပေးရဘူး။"
+      }
+    }
+  },
+  "action_sources": [],
+  "dev_sources": []
+}

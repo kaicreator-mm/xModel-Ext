@@ -1,0 +1,218 @@
+{
+  "base_sha": "b6899a75c5e09e018a637cdda03f8992cfb1303c",
+  "estimates": {},
+  "gates": {},
+  "parallel_work": [
+    {
+      "id": "P1",
+      "name": "scorer_offline_reimplementation",
+      "status": "DONE",
+      "artifacts": ["scorer.py", "tests/test_scorer.py"]
+    },
+    {
+      "id": "P2",
+      "name": "d15_constructor",
+      "status": "DONE",
+      "artifacts": ["d15.py", "tests/test_d15.py", "fixtures/d15_config_synthetic.json"]
+    },
+    {
+      "id": "P3",
+      "name": "deterministic_cpu_scheduler",
+      "status": "DONE",
+      "artifacts": ["scheduler.py", "tests/test_scheduler.py"]
+    },
+    {
+      "id": "P4",
+      "name": "a77_audit_and_lock_builder",
+      "status": "DONE_OFFLINE",
+      "artifacts": ["audit.py", "tests/test_audit.py", "fixtures/make_synthetic_package.py"],
+      "note": "offline path exercised on synthetic fixtures; real package path unexecuted"
+    }
+  ],
+  "round": "R47.15",
+  "schema": 1,
+  "tasks": {
+    "A100": {
+      "depends": [
+        "A99"
+      ],
+      "round": "R47.20",
+      "status": "LOCKED"
+    },
+    "A77": {
+      "blocked_on": [
+        "private_package:R47-HyMT3-A73-A76.zip",
+        "training_cache:a61_64 (private, read-only)",
+        "action_sources:R47.10 private",
+        "real_dev_pool:admitted, training-isolated",
+        "verified_template_families:naturalness not verified"
+      ],
+      "depends": [],
+      "reason": "private package unavailable in isolated checkout",
+      "round": "R47.15",
+      "status": "BLOCKED",
+      "updated_at": 1798786157.833516
+    },
+    "A78": {
+      "depends": [
+        "A77"
+      ],
+      "round": "R47.15",
+      "status": "LOCKED"
+    },
+    "A79": {
+      "depends": [
+        "A77"
+      ],
+      "round": "R47.15",
+      "status": "LOCKED"
+    },
+    "A80": {
+      "depends": [
+        "A78",
+        "A79"
+      ],
+      "round": "R47.15",
+      "status": "LOCKED"
+    },
+    "A81": {
+      "depends": [
+        "A80"
+      ],
+      "round": "R47.16",
+      "status": "LOCKED"
+    },
+    "A82": {
+      "depends": [
+        "A81"
+      ],
+      "round": "R47.16",
+      "status": "LOCKED"
+    },
+    "A83": {
+      "depends": [
+        "A81"
+      ],
+      "round": "R47.16",
+      "status": "LOCKED"
+    },
+    "A84": {
+      "depends": [
+        "A82",
+        "A83"
+      ],
+      "round": "R47.16",
+      "status": "LOCKED"
+    },
+    "A85": {
+      "depends": [
+        "A84"
+      ],
+      "round": "R47.17",
+      "status": "LOCKED"
+    },
+    "A86": {
+      "depends": [
+        "A85"
+      ],
+      "round": "R47.17",
+      "status": "LOCKED"
+    },
+    "A87": {
+      "depends": [
+        "A85"
+      ],
+      "round": "R47.17",
+      "status": "LOCKED"
+    },
+    "A88": {
+      "depends": [
+        "A86",
+        "A87"
+      ],
+      "round": "R47.17",
+      "status": "LOCKED"
+    },
+    "A89": {
+      "depends": [
+        "A80"
+      ],
+      "round": "R47.18",
+      "status": "LOCKED"
+    },
+    "A90": {
+      "depends": [
+        "A84",
+        "A88",
+        "A89"
+      ],
+      "round": "R47.18",
+      "status": "LOCKED"
+    },
+    "A91": {
+      "depends": [
+        "A89"
+      ],
+      "round": "R47.18",
+      "status": "LOCKED"
+    },
+    "A92": {
+      "depends": [
+        "A90",
+        "A91"
+      ],
+      "round": "R47.18",
+      "status": "LOCKED"
+    },
+    "A93": {
+      "depends": [
+        "A92"
+      ],
+      "round": "R47.19",
+      "status": "LOCKED"
+    },
+    "A94": {
+      "depends": [
+        "A93"
+      ],
+      "round": "R47.19",
+      "status": "LOCKED"
+    },
+    "A95": {
+      "depends": [
+        "A93"
+      ],
+      "round": "R47.19",
+      "status": "LOCKED"
+    },
+    "A96": {
+      "depends": [
+        "A94",
+        "A95"
+      ],
+      "round": "R47.19",
+      "status": "LOCKED"
+    },
+    "A97": {
+      "depends": [
+        "A96"
+      ],
+      "round": "R47.20",
+      "status": "LOCKED"
+    },
+    "A98": {
+      "depends": [
+        "A97"
+      ],
+      "round": "R47.20",
+      "status": "LOCKED"
+    },
+    "A99": {
+      "depends": [
+        "A98"
+      ],
+      "round": "R47.20",
+      "status": "LOCKED"
+    }
+  }
+}
