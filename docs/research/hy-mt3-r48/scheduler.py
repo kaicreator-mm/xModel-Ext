@@ -25,6 +25,7 @@ import datetime as _dt
 import errno
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -32,6 +33,8 @@ from pathlib import Path
 
 SCHEMA = "hy-mt3-r48-r49-scheduler-v1"
 DEFAULT_DAG_NAME = "hy-mt3-r48-r49-dag.json"
+HANDOFF_MANIFEST_SCHEMA = "hy-mt3-r48-a100-handoff-manifest-v1"
+EXPECTED_R47_STAGES = {"a77_80", "a81_84", "a85_88", "a89_92", "a93_96", "a97_100"}
 TERMINAL = {"DONE", "SKIPPED"}
 BLOCKING = {"FAILED", "BLOCKED", "HOLD"}
 RESULT_STATUSES = TERMINAL | BLOCKING
@@ -226,6 +229,54 @@ def external_gpu_active(lease_dir, own_pid: int | None = None, fail_closed: bool
     return active, ";".join(details)
 
 
+def _hex_digest(value, n):
+    return isinstance(value, str) and len(value) == n and re.fullmatch(r"[0-9a-f]+", value) is not None
+
+
+def handoff_manifest_ready(ready):
+    """Structural readiness check for the independent R47.20 handoff manifest.
+
+    A bare status boolean is not accepted: the manifest must bind the result
+    commit, final.json sha256/git-blob and all six stage ZIP digests.
+    """
+    if not isinstance(ready, dict) or ready.get("schema") != HANDOFF_MANIFEST_SCHEMA:
+        return False, "not_manifest"
+    if ready.get("task") != "A100":
+        return False, "task_mismatch"
+    if ready.get("r47_result_ref") != "refs/heads/docs/hy-mt3-r47-results":
+        return False, "ref_mismatch"
+    if not _hex_digest(ready.get("r47_result_sha"), 40):
+        return False, "result_sha_missing"
+    final_info = ready.get("final_json")
+    remote = ready.get("remote")
+    if not isinstance(final_info, dict) or not isinstance(remote, dict):
+        return False, "final_or_remote_missing"
+    if not _hex_digest(final_info.get("sha256"), 64) or not _hex_digest(final_info.get("git_blob_oid"), 40):
+        return False, "final_binding_missing"
+    if remote.get("commit_sha") != ready.get("r47_result_sha") or remote.get("remote_sha") != ready.get("r47_result_sha"):
+        return False, "remote_sha_mismatch"
+    if not _hex_digest(remote.get("commit_tree_sha"), 40):
+        return False, "remote_tree_missing"
+    if remote.get("final_sha256") != final_info.get("sha256") or remote.get("final_git_blob_oid") != final_info.get("git_blob_oid"):
+        return False, "remote_final_binding_mismatch"
+    for key in ("transport", "final_path", "observed_at_utc"):
+        if not remote.get(key):
+            return False, "remote_field_missing:" + key
+    archives = ready.get("archives")
+    if not isinstance(archives, list) or len(archives) != 6:
+        return False, "archives_count"
+    stages = set()
+    for item in archives:
+        if not isinstance(item, dict) or not _hex_digest(item.get("sha256"), 64):
+            return False, "archive_digest_missing"
+        if not isinstance(item.get("member_digests"), dict) or not item["member_digests"]:
+            return False, "archive_members_missing"
+        stages.add(item.get("stage"))
+    if stages != EXPECTED_R47_STAGES:
+        return False, "archive_stages_mismatch"
+    return True, "manifest_binding_ok"
+
+
 # --------------------------------------------------------------------------- gates
 def default_gates(dag: "Dag", root: Path, state: dict, task: dict):
     """Return (decision, reason, evidence).
@@ -235,12 +286,17 @@ def default_gates(dag: "Dag", root: Path, state: dict, task: dict):
     R48/R49 gate semantics are documented in hy-mt3-r48-r49-dag.json "gates".
     """
     gate = task.get("gate", "always")
-    # external A100 handoff gate: R48C01 only starts after the orchestrator has verified
-    # and staged the R47 A100 result (handoff/A100_READY.json).
+    # external A100 handoff gate: R48C01 only starts after the orchestrator has staged
+    # the verified independent R47 A100 handoff manifest (handoff/A100_READY.json).
     if "A100" in task.get("depends", []):
-        ready = read_json(Path(root) / "handoff" / "A100_READY.json")
-        if not ready or ready.get("status") != "DONE":
-            return None, "R47 A100 handoff not staged", {"task": "A100", "artifact": str(Path(root) / "handoff" / "A100_READY.json")}
+        ready_path = Path(root) / "handoff" / "A100_READY.json"
+        ready = read_json(ready_path)
+        if isinstance(ready, dict) and ready.get("schema") == HANDOFF_MANIFEST_SCHEMA:
+            ok, why = handoff_manifest_ready(ready)
+            if not ok:
+                return None, "R47 A100 handoff manifest invalid: " + why, {"task": "A100", "artifact": str(ready_path)}
+        elif not ready or ready.get("status") != "DONE" or not _hex_digest(ready.get("r47_result_sha"), 40):
+            return None, "R47 A100 handoff not staged", {"task": "A100", "artifact": str(ready_path)}
     if gate == "always":
         return True, "mandatory task", {}
 
@@ -403,10 +459,58 @@ class Scheduler:
             elif rec.get("status") == "RUNNING":
                 pid = int(rec.get("pid", 0) or 0)
                 if not pid_alive(pid):
-                    rec["status"] = "PENDING"
-                    rec["note"] = "resume after dead runner"
-                    rec["updated"] = now_utc()
+                    self._adopt_orphan_or_reset(tid, rec)
         return st
+
+    def _adopt_orphan_or_reset(self, tid, rec):
+        """Adopt a completed attempt whose scheduler stopped at the node boundary.
+
+        Safe-boundary recovery pauses the old scheduler (SIGSTOP) while its child
+        finishes.  The child still writes attempt-N/result.json; a new scheduler
+        must ingest that terminal result instead of re-running the node.
+        """
+        attempt = int(rec.get("attempt", 1) or 1)
+        adir = Path(rec.get("attempt_dir") or self._attempt_dir(tid, attempt))
+        result = read_json(adir / "result.json")
+        if not isinstance(result, dict) or result.get("task") != tid:
+            rec["status"] = "PENDING"
+            rec["note"] = "resume after dead runner"
+            rec["updated"] = now_utc()
+            return
+        status = result.get("status")
+        if status not in RESULT_STATUSES:
+            rec["status"] = "PENDING"
+            rec["note"] = "resume after dead runner (invalid result)"
+            rec["updated"] = now_utc()
+            return
+        if status == "FAILED" and result.get("retryable_oom") and attempt < 3:
+            new_attempt = attempt + 1
+            atomic_write_json(self.receipts_dir / f"{tid}.attempt-{attempt}.json",
+                              {**result, "time_utc": now_utc()})
+            rec.update({"status": "READY", "attempt": new_attempt,
+                        "note": f"OOM retry scheduled (attempt {new_attempt})",
+                        "attempt_dir": str(self._start_attempt(tid, new_attempt)),
+                        "auto_blocked": False, "updated": now_utc(),
+                        "adopted_orphan_result": True})
+            return
+        rec.update({
+            "status": status, "attempt": attempt, "attempt_dir": str(adir),
+            "note": result.get("note", ""), "metrics": result.get("metrics", {}),
+            "artifacts": result.get("artifacts", {}), "auto_blocked": False,
+            "updated": result.get("time_utc", now_utc()),
+            "adopted_orphan_result": True,
+        })
+        receipt = {
+            "task": tid, "status": status, "attempt": attempt,
+            "note": result.get("note", ""), "artifacts": result.get("artifacts", {}),
+            "metrics": result.get("metrics", {}), "gate_evidence": result.get("gate_evidence"),
+            "error": result.get("error"), "attempt_dir": str(adir),
+            "pid": result.get("pid", rec.get("pid")),
+            "duration_s": result.get("duration_s"), "exit": 0 if status == "DONE" else 1,
+            "time_utc": now_utc(), "code_sha": result.get("code_sha"),
+            "resume": result.get("resume"), "adopted_orphan_result": True,
+        }
+        atomic_write_json(self.receipts_dir / f"{tid}.json", receipt)
 
     def _save_state(self):
         self.state["updated"] = now_utc()
@@ -772,25 +876,38 @@ def main(argv=None):
     p.add_argument("--once", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--reset-task", default=None, help="reset a FAILED/HOLD/BLOCKED task to PENDING (new attempt)")
+    p.add_argument("--reset-tasks", default=None, help="comma-separated tasks to reset in one locked operation")
     a = p.parse_args(argv)
     dag_path = Path(a.dag) if a.dag else Path(__file__).resolve().parent.parent / DEFAULT_DAG_NAME
     sch = Scheduler(Path(a.root), dag_path, Path(a.runner), a.cpu_workers, a.gpu_workers,
                     dry_run=a.dry_run, nice_cpu=a.nice, poll_s=a.poll)
+    reset_tasks = []
     if a.reset_task:
+        reset_tasks.append(a.reset_task)
+    if a.reset_tasks:
+        reset_tasks.extend(t.strip() for t in a.reset_tasks.split(",") if t.strip())
+    if reset_tasks:
         sch.root_lock = FileLock(sch.locks_dir / "root.lock")
         if not sch.root_lock.acquire(blocking=False):
             print("LOCK_CONFLICT", file=sys.stderr); return 3
         try:
-            rec = sch.state["tasks"][a.reset_task]
-            previous_attempt = int(rec.get("attempt", 0))
-            receipt_path = sch.receipts_dir / f"{a.reset_task}.json"
-            previous_receipt = sch._read_receipt(a.reset_task)
-            if previous_receipt:
-                archived = sch.receipts_dir / f"{a.reset_task}.before-reset-attempt-{previous_attempt}.json"
-                atomic_write_json(archived, previous_receipt)
-                receipt_path.unlink(missing_ok=True)
-            rec["status"] = "PENDING"; rec["attempt"] = previous_attempt + 1
-            rec["updated"] = now_utc(); rec["note"] = "manual reset; previous receipt archived"
+            for tid in reset_tasks:
+                if tid not in sch.state["tasks"]:
+                    print("UNKNOWN_TASK " + tid, file=sys.stderr); return 2
+                rec = sch.state["tasks"][tid]
+                if rec.get("status") in TERMINAL:
+                    print("REFUSE_RESET_TERMINAL " + tid, file=sys.stderr); return 2
+                previous_attempt = int(rec.get("attempt", 0))
+                receipt_path = sch.receipts_dir / f"{tid}.json"
+                previous_receipt = sch._read_receipt(tid)
+                if previous_receipt:
+                    archived = sch.receipts_dir / f"{tid}.before-reset-attempt-{previous_attempt}.json"
+                    atomic_write_json(archived, previous_receipt)
+                    receipt_path.unlink(missing_ok=True)
+                rec["status"] = "PENDING"; rec["attempt"] = previous_attempt + 1
+                rec["updated"] = now_utc(); rec["note"] = "manual reset; previous receipt archived"
+                rec["auto_blocked"] = False
+                rec.pop("gate_evidence", None)
             sch._save_state()
         finally:
             sch.release_root_lock()

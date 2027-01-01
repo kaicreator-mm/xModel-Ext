@@ -23,6 +23,7 @@ import torch
 from torch import nn
 import torch.nn.functional as F
 
+import common as C
 import modeling
 
 ORIG_VOCAB = modeling.ORIG_VOCAB
@@ -187,11 +188,71 @@ def inner_and_head(model):
     return causal, inner, head
 
 
-def build_lora_model(spec, retry_level=0):
+def seed_before_lora(seed):
+    """Seed every RNG that can influence PEFT LoRA parameter initialization.
+
+    Must be called immediately BEFORE `get_peft_model` creates the LoRA tensors.
+    train_loop() seeds again later for dropout/order, but that is too late for
+    parameter initialization.
+    """
+    import random
+    seed = int(seed)
+    random.seed(seed)
+    torch.manual_seed(seed)
+    try:
+        torch.cuda.manual_seed_all(seed)
+    except Exception:
+        pass
+    return seed
+
+
+def _tensor_raw_bytes(p):
+    data = p.detach() if hasattr(p, "detach") else p
+    try:
+        data = data.float().cpu().contiguous()
+    except Exception:
+        pass
+    try:
+        return data.numpy().tobytes()
+    except Exception:
+        pass
+    try:
+        tobytes = getattr(data, "tobytes", None)
+        if callable(tobytes):
+            return tobytes()
+    except Exception:
+        pass
+    return b""
+
+
+def lora_init_identity(model, seed, spec, trainable=None):
+    """Digest the freshly initialized LoRA weights for reproducibility/identity checks."""
+    trainable_ids = {id(p) for p in (trainable or [])} if trainable is not None else None
+    items = []
+    total = 0
+    for name, p in model.named_parameters():
+        if "lora_" not in name:
+            continue
+        if trainable_ids is not None and id(p) not in trainable_ids:
+            continue
+        raw = _tensor_raw_bytes(p)
+        shape = tuple(getattr(p, "shape", ())) or tuple(getattr(getattr(p, "data", None), "shape", ()))
+        dtype = str(getattr(p, "dtype", getattr(getattr(p, "data", None), "dtype", "")))
+        items.append((name, shape, dtype, raw))
+        try:
+            total += int(p.numel())
+        except Exception:
+            total += len(raw) // 2
+    return C.make_init_identity(seed, spec, items, total_params=total)
+
+
+def build_lora_model(spec, retry_level=0, seed=None):
     """Build base fp16 + LoRA scheme.
 
     spec: {name, layers: [int] or 'all', total_units: 256, mode: 'lora'|'uniform'}
-    returns (model, tok, meta) where meta has trainable params/ranks/peak.
+    seed: when provided, RNGs are seeded immediately before get_peft_model so the
+          initial LoRA tensors have a reproducible identity recorded in meta.
+    returns (model, tok, trainable, meta) where meta has trainable params/ranks.
     """
     from transformers import AutoTokenizer, AutoModelForCausalLM
     from peft import LoraConfig, get_peft_model
@@ -233,6 +294,8 @@ def build_lora_model(spec, retry_level=0):
     lconf = LoraConfig(r=1, lora_alpha=2, lora_dropout=0.0, bias="none", task_type="CAUSAL_LM",
                        target_modules=ALL_MODULES, rank_pattern=full_rank,
                        alpha_pattern={k: 2 * v for k, v in full_rank.items()})
+    if seed is not None:
+        seed_before_lora(seed)
     model = get_peft_model(model, lconf)
     # freeze LoRA params in non-selected layers; keep selected trainable
     selected_prefixes = tuple(f"layers.{lay}." for lay in layers)
@@ -245,10 +308,12 @@ def build_lora_model(spec, retry_level=0):
                 trainable.append(p)
     for p in trainable:
         p.data = p.data.float()
+    init_identity = lora_init_identity(model, seed, spec, trainable) if seed is not None else None
     meta = {"spec": spec, "layers": layers, "units": units, "total_units": sum(units),
             "units_by_layer": {str(L): int(u) for L, u in zip(layers, units)},
             "trainable_lora_params": sum(p.numel() for p in trainable),
-            "retry_level": retry_level, "rows": None}
+            "retry_level": retry_level, "rows": None,
+            "init_seed": seed, "init_identity": init_identity}
     return model, tok, trainable, meta
 
 
@@ -271,9 +336,9 @@ def build_rows_base_model(n_new, init_rows, tok_dir=None, retry_level=0):
     return model, tok, rows_param, meta
 
 
-def build_rows_plus_lora(n_new, init_rows, lora_spec, tok_dir=None, retry_level=0):
+def build_rows_plus_lora(n_new, init_rows, lora_spec, tok_dir=None, retry_level=0, seed=None):
     from transformers import AutoTokenizer
-    model, _base_tok, trainable, meta = build_lora_model(lora_spec, retry_level)
+    model, _base_tok, trainable, meta = build_lora_model(lora_spec, retry_level, seed=seed)
     tok_dir_used = str(tok_dir or modeling.Q04_DIR)
     tok = AutoTokenizer.from_pretrained(tok_dir_used, local_files_only=True)
     if len(tok) != ORIG_VOCAB + n_new:
@@ -293,7 +358,7 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
                max_sup_tokens=512, direction_weights=None, rows_param=None,
                td_cache=None, td_layer=16, td_mode=None, td_dynamic=False,
                nt_weight_fixed=1.0, save_adapter=True, log_fn=print, combined=True,
-               row_lr=None, schedule_steps=None):
+               row_lr=None, schedule_steps=None, init_identity=None):
     """Train LoRA and/or new rows for `steps` steps on frozen schedule.
 
     td_cache: optional dict row_id -> dict(positions=list[int], vectors=Tensor[n,2048])
@@ -308,6 +373,8 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
     rng = random.Random(seed)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    if init_identity is not None:
+        C.write_json_atomic(out_dir / "init_identity.json", init_identity)
     rows_by_id = {r["id"]: r for r in rows_list}
     direction_weights = direction_weights or {"zh-my": 0.75, "my-zh": 0.25}
     params = list(trainable_params) + ([rows_param] if rows_param is not None else [])
@@ -337,6 +404,8 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
     # resume support
     if ckpt.is_file():
         state = torch.load(ckpt, map_location="cpu")
+        if init_identity is not None and state.get("init_identity") != init_identity:
+            raise RuntimeError("checkpoint init_identity differs from seeded initialization; start a new attempt")
         model.load_state_dict(state["model"], strict=False)
         if rows_param is not None and state.get("rows") is not None:
             rows_param.data.copy_(state["rows"].to(rows_param.device))
@@ -505,7 +574,8 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
             _save_checkpoint(ckpt, model, opt, scaler, step + 1, rows_param,
                              history=history, seconds=ckpt_total_s, session_seconds=ckpt_elapsed,
                              schedule_steps=sched_steps, seed=seed, start_step=start_step,
-                             peak_mib=torch.cuda.max_memory_allocated() / 1048576, last_loss=last_loss)
+                             peak_mib=torch.cuda.max_memory_allocated() / 1048576, last_loss=last_loss,
+                             init_identity=init_identity)
             log_fn(f"step {step+1}/{steps} loss {loss_value:.4f} lr {cur_lr:.2e} grad {float(norm):.2f} td {td_value:.4f}")
     session_seconds = time.monotonic() - started
     total_seconds = prior_seconds + session_seconds
@@ -513,7 +583,8 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
     _save_checkpoint(ckpt, model, opt, scaler, steps, rows_param,
                      history=history, seconds=total_seconds, session_seconds=session_seconds,
                      schedule_steps=sched_steps, seed=seed, start_step=start_step,
-                     peak_mib=torch.cuda.max_memory_allocated() / 1048576, last_loss=last_loss)
+                     peak_mib=torch.cuda.max_memory_allocated() / 1048576, last_loss=last_loss,
+                     init_identity=init_identity)
     # save adapter + rows
     adapter_dir = out_dir / "adapter"
     if save_adapter and hasattr(model, "save_pretrained"):
@@ -521,6 +592,8 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
             model.save_pretrained(adapter_dir, safe_serialization=True, save_embedding_layers=False)
         except TypeError:
             model.save_pretrained(adapter_dir, safe_serialization=True)
+        if init_identity is not None:
+            C.write_json_atomic(adapter_dir / "init_identity.json", init_identity)
     rows_path = None
     if rows_param is not None:
         from safetensors.torch import save_file
@@ -532,7 +605,7 @@ def train_loop(model, tok, trainable_params, rows_list, schedule, out_dir, seed=
             "microbatch": int(microbatch), "effective_batch": (len(schedule[0]) if schedule else 0),
             "accumulation_rule": ACCUMULATION_RULE,
             "accumulation_mode": ("combined_weighted" if (combined and microbatch >= 8) else "per_direction_partitioned_weighted"),
-            "steps": steps, "history": history,
+            "steps": steps, "history": history, "init_identity": init_identity,
             "adapter_dir": str(adapter_dir), "rows_path": str(rows_path) if rows_path else None,
             "peak_mib": torch.cuda.max_memory_allocated() / 1048576}
 
@@ -549,7 +622,8 @@ def _write_history_file(hist_path, payload):
 
 def _save_checkpoint(path, model, opt, scaler, step, rows_param=None, *,
                      history=None, seconds=0.0, session_seconds=0.0, schedule_steps=None,
-                     seed=None, start_step=None, peak_mib=None, last_loss=None):
+                     seed=None, start_step=None, peak_mib=None, last_loss=None,
+                     init_identity=None):
     path = Path(path)
     tmp = Path(str(path) + ".tmp")
     # Save only trainable tensors (adapter LoRA params) plus optional new rows; base weights are immutable.
@@ -561,13 +635,16 @@ def _save_checkpoint(path, model, opt, scaler, step, rows_param=None, *,
              "opt": opt.state_dict(), "scaler": scaler.state_dict()}
     if rows_param is not None:
         state["rows"] = rows_param.detach().cpu()
+    if init_identity is not None:
+        state["init_identity"] = init_identity
     hist_payload = None
     if history is not None:
         hist_payload = {"history": list(history), "steps": int(step), "seed": seed,
                         "seconds": round(float(seconds or 0.0), 3),
                         "session_seconds": round(float(session_seconds or 0.0), 3),
                         "schedule_steps": schedule_steps, "start_step": start_step,
-                        "peak_mib": peak_mib, "last_loss": last_loss}
+                        "peak_mib": peak_mib, "last_loss": last_loss,
+                        "init_identity": init_identity}
         state["history"] = list(history)
         state["seconds"] = float(seconds or 0.0)
         state["session_seconds"] = float(session_seconds or 0.0)

@@ -353,3 +353,74 @@ def critical_error(ref: str, hyp: str, direction: str, truncated: bool = False) 
     return {"critical": bool(issues), "issues": issues, "ref_facts": rf, "hyp_facts": hf,
             "ambiguous": bool(ambiguous), "truncated": bool(truncated),
             "method": "rule_based_screening_v1"}
+
+
+# --------------------------------------------------------------------------- LoRA initialization identity
+INIT_IDENTITY_SCHEMA = "hy-mt3-lora-init-v1"
+INIT_METHOD = "seed_before_lora: random.seed + torch.manual_seed + torch.cuda.manual_seed_all before peft.get_peft_model"
+
+
+def lora_init_digest(items) -> tuple[str, int, int]:
+    """Canonical SHA-256 over (name, shape, dtype, raw-bytes) tensor entries.
+
+    `items` is an iterable of (name, shape, dtype, raw_bytes).  Sorting by name
+    makes the digest independent of container order; identical seeded weights
+    yield identical digests across processes.
+    """
+    h = hashlib.sha256()
+    count = 0
+    params = 0
+    for name, shape, dtype, raw in sorted(items, key=lambda x: str(x[0])):
+        raw = bytes(raw or b"")
+        h.update(str(name).encode("utf-8"))
+        h.update(b"\0")
+        h.update(json.dumps(list(shape), separators=(",", ":")).encode("ascii"))
+        h.update(b"\0")
+        h.update(str(dtype).encode("utf-8"))
+        h.update(b"\0")
+        h.update(len(raw).to_bytes(8, "big"))
+        h.update(raw)
+        count += 1
+        params += len(raw)
+    return h.hexdigest(), count, params
+
+
+def make_init_identity(seed: int, spec, tensor_items, *, total_params=None, method=INIT_METHOD) -> dict:
+    digest, count, raw_bytes = lora_init_digest(tensor_items)
+    return {
+        "schema": INIT_IDENTITY_SCHEMA,
+        "seed": int(seed),
+        "method": method,
+        "seeded_before_lora": True,
+        "spec_digest": sha256_obj(spec),
+        "digest": digest,
+        "tensor_count": int(count),
+        "total_params": int(total_params if total_params is not None else raw_bytes // 2),
+        "digest_scope": "all trainable lora_ tensors sorted by name (name,shape,dtype,raw bytes)",
+    }
+
+
+def validate_init_identity(record, seed: int, spec) -> dict:
+    """Fail-closed check of a recorded LoRA initialization identity."""
+    problems = []
+    if not isinstance(record, dict):
+        return {"ok": False, "problems": ["init_identity_missing"]}
+    if record.get("schema") != INIT_IDENTITY_SCHEMA:
+        problems.append("schema_mismatch")
+    if record.get("seed") != int(seed):
+        problems.append("seed_mismatch")
+    if record.get("seeded_before_lora") is not True:
+        problems.append("not_seeded_before_lora")
+    method = str(record.get("method", ""))
+    if "manual_seed" not in method or "before" not in method:
+        problems.append("method_missing_manual_seed_order")
+    if record.get("spec_digest") != sha256_obj(spec):
+        problems.append("spec_mismatch")
+    digest = str(record.get("digest") or "")
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        problems.append("digest_missing")
+    if not isinstance(record.get("tensor_count"), int) or record.get("tensor_count", 0) <= 0:
+        problems.append("empty_tensor_set")
+    if not isinstance(record.get("total_params"), int) or record.get("total_params", 0) <= 0:
+        problems.append("empty_param_count")
+    return {"ok": not problems, "problems": problems}

@@ -82,8 +82,12 @@ def _get_schedule(lock):
     return lock["training_short"]["schedule"]
 
 
-def _resume_dir(ctx, out_dir):
-    """Copy previous attempt checkpoint/history into the new attempt dir so train_loop resumes."""
+def _resume_dir(ctx, out_dir, expected_init_identity=None):
+    """Copy previous attempt checkpoint/history into the new attempt dir so train_loop resumes.
+
+    When `expected_init_identity` is provided, a prior checkpoint is copied only
+    if its recorded initialization identity matches exactly (seeded LoRA init).
+    """
     out_dir = Path(out_dir)
     if ctx.attempt <= 1:
         return False
@@ -94,14 +98,21 @@ def _resume_dir(ctx, out_dir):
         except Exception:
             rel = out_dir.name
         src = prev / rel
-        if (src / "checkpoint.pt").is_file():
-            out_dir.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src / "checkpoint.pt", out_dir / "checkpoint.pt")
-            if (src / "history.json").is_file():
-                shutil.copy2(src / "history.json", out_dir / "history.json")
-            if (src / "steps.jsonl").is_file():
-                shutil.copy2(src / "steps.jsonl", out_dir / "steps.jsonl")
-            return True
+        if not (src / "checkpoint.pt").is_file():
+            continue
+        if expected_init_identity is not None:
+            prior_identity = C.read_json(src / "init_identity.json", None)
+            if prior_identity != expected_init_identity:
+                continue
+        out_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / "checkpoint.pt", out_dir / "checkpoint.pt")
+        if (src / "history.json").is_file():
+            shutil.copy2(src / "history.json", out_dir / "history.json")
+        if (src / "steps.jsonl").is_file():
+            shutil.copy2(src / "steps.jsonl", out_dir / "steps.jsonl")
+        if (src / "init_identity.json").is_file():
+            shutil.copy2(src / "init_identity.json", out_dir / "init_identity.json")
+        return True
     return False
 
 
@@ -135,8 +146,11 @@ def task_R48C01(ctx):
     if out["status"] != "DONE":
         return {"status": out["status"], "note": "; ".join(out["problems"][:8]),
                 "metrics": {"reconciled": out["nodes_reconciled"], "problems": len(out["problems"])}}
-    return {"status": "DONE", "note": f"24/24 final nodes and 6/6 archives verified; R47_RESULT_SHA={out['r47_result_sha']}",
+    derived = ((out.get("adapter") or {}).get("derived_skips") or [])
+    return {"status": "DONE",
+            "note": f"24/24 final nodes and 6/6 archives verified; R47_RESULT_SHA={out['r47_result_sha']}; derived_skips={derived}",
             "metrics": {"reconciled": 24, "archives": len(out["archives"]),
+                        "derived_skips": derived,
                         "archive_summary_sha256": out["archive_summary_sha256"]}}
 
 
@@ -1214,6 +1228,24 @@ def _r48g03_batch_sizes(attempt):
     return 2, 1
 
 
+def _prepare_r48g03_grad_model(model):
+    """Freeze base weights and enable checkpointing for activation-gradient probes.
+
+    Layer activation gradients still flow because input embeddings are forced to
+    require grad; parameter gradients for the 1.8B base are never allocated.
+    """
+    for p in model.parameters():
+        p.requires_grad_(False)
+    base_model = model.get_base_model() if hasattr(model, "get_base_model") else model
+    if hasattr(base_model, "enable_input_require_grads"):
+        base_model.enable_input_require_grads()
+    if hasattr(base_model, "gradient_checkpointing_enable"):
+        base_model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    if hasattr(model, "config"):
+        model.config.use_cache = False
+    return base_model
+
+
 def task_R48G03(ctx):
     import numpy as np
     import torch
@@ -1225,11 +1257,9 @@ def task_R48G03(ctx):
     results = {}
     for model_name in ("base18", "q07"):
         tok, model, minfo = M.load_arm(model_name)
-        model.enable_input_require_grads() if hasattr(model, "enable_input_require_grads") else None
         tl = __import__("trainlib")
         dec = tl.decoder_layers(model)
-        base_model = model.get_base_model() if hasattr(model, "get_base_model") else model
-        base_model.enable_input_require_grads()
+        base_model = _prepare_r48g03_grad_model(model)
         model.eval()
         # ---- 1) activation stats over all 32 layers, both splits
         act_sum = {}
@@ -1364,6 +1394,8 @@ def task_R48G03(ctx):
                                 loss = tl.sentence_loss(logits, labels)
                             loss.backward()
                         for L in sel_layers:
+                            if gcap.get(L) is None or gcap[L].grad is None:
+                                raise RuntimeError(f"activation gradient missing at layer {L}")
                             g = gcap[L].grad.detach().float()
                             s_abs = (g.abs() * pm.unsqueeze(-1)).sum(dim=1) / pm.sum(dim=1, keepdim=True).clamp(min=1)
                             for j, it in enumerate(batch):
@@ -2455,6 +2487,27 @@ def task_R48C11(ctx):
 
 
 # =========================================================================== R48G06
+UNIFORM_SPEC = {"name": "uniform", "layers": "all", "total_units": 256}
+
+
+def audit_uniform_adapter_init(adapter_dir, spec=None, seed=47):
+    """Check whether an existing uniform adapter carries a valid seeded-init identity.
+
+    Adapters produced before seeding-before-LoRA have no init_identity.json and
+    are reported as unverified (fail closed), so only that arm needs a rerun.
+    """
+    spec = spec or UNIFORM_SPEC
+    adir = Path(adapter_dir)
+    record = C.read_json(adir / "init_identity.json", None)
+    chk = C.validate_init_identity(record, seed, spec)
+    problems = list(chk["problems"])
+    if not (adir / "adapter_model.safetensors").is_file():
+        problems.append("adapter_file_missing")
+    return {"adapter_dir": str(adir), "ok": not problems, "problems": problems,
+            "record": record, "affected_arm": None if not problems else f"uniform|seed{seed}",
+            "requirement": "seed RNGs before peft.get_peft_model; record init digest"}
+
+
 def _load_sched_rows(ids=None):
     out = {}
     with open(FIT_Q07, encoding="utf-8") as f:
@@ -2481,29 +2534,47 @@ def task_R48G06(ctx):
     rows_list = list(rows_by.values())
     # train uniform LoRA: 256 attn-rank units over all 32 layers -> attn rank 8, mlp 16
     spec = {"name": "uniform", "layers": "all", "total_units": 256}
+    seed = 47
     out_dir = ctx.path("train_uniform")
     resume_dir = None
+    prior_identity = None
     if ctx.attempt > 1:
         prev = ctx.root / "tasks" / "R48G06" / f"attempt-{ctx.attempt - 1}" / "train_uniform"
-        if (prev / "adapter" / "adapter_model.safetensors").is_file():
+        prior_identity = C.read_json(prev / "init_identity.json", None)
+        if ((prev / "adapter" / "adapter_model.safetensors").is_file()
+                and C.validate_init_identity(prior_identity, seed, spec)["ok"]):
             resume_dir = prev
     if resume_dir is not None:
         adapter_dir = resume_dir / "adapter"
         hist = C.read_json(resume_dir / "history.json", {})
         rows_n = 0
+        init_identity = prior_identity
         receipt = {"reused_from_previous_attempt": str(resume_dir), "seconds": hist.get("seconds"),
-                   "steps": hist.get("steps"), "adapter_dir": str(adapter_dir)}
+                   "steps": hist.get("steps"), "adapter_dir": str(adapter_dir),
+                   "init_identity": init_identity}
     else:
         microbatch = 8 if ctx.attempt == 1 else 4
-        _resume_dir(ctx, out_dir)
-        model, tok, trainable, meta = T.build_lora_model(spec, retry_level=ctx.attempt - 1)
-        res = T.train_loop(model, tok, trainable, rows_list, schedule, out_dir, seed=47, steps=200,
+        # Seed RNGs BEFORE LoRA parameter creation; record the seed/init digest so
+        # the uniform arm has a verifiable initialization identity.
+        T.seed_before_lora(seed)
+        model, tok, trainable, meta = T.build_lora_model(spec, retry_level=ctx.attempt - 1, seed=seed)
+        init_identity = meta.get("init_identity")
+        chk = C.validate_init_identity(init_identity, seed, spec)
+        if not chk["ok"]:
+            raise RuntimeError("seeded uniform LoRA init_identity invalid: " + ",".join(chk["problems"]))
+        # Resume only from an earlier attempt whose checkpoint shares this exact seeded init identity.
+        # The pre-seeding-fix attempt-1 adapter lacks init_identity.json and is deliberately not reused.
+        _resume_dir(ctx, out_dir, expected_init_identity=init_identity)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        C.write_json_atomic(out_dir / "init_identity.json", init_identity)
+        res = T.train_loop(model, tok, trainable, rows_list, schedule, out_dir, seed=seed, steps=200,
                            lr=1e-4, warmup_share=0.05, clip=1.0, microbatch=microbatch,
                            max_sup_tokens=1024 if ctx.attempt == 1 else 512, direction_weights={"zh-my": 0.75, "my-zh": 0.25},
-                           save_adapter=True, log_fn=ctx.log)
+                           save_adapter=True, log_fn=ctx.log, init_identity=init_identity)
         adapter_dir = Path(res["adapter_dir"])
         receipt = {"reused_from_previous_attempt": None, "seconds": res["seconds"], "steps": 200,
                    "peak_mib": res["peak_mib"], "adapter_dir": str(adapter_dir), "meta": meta,
+                   "init_identity": init_identity,
                    "schedule_sha": lock["training_short"]["schedule_sha256"]}
         del model
         gc.collect()
@@ -2621,10 +2692,11 @@ def task_R48G06(ctx):
     cand_eff = ablate_effect(top_edges[:6])
     rand_eff = ablate_effect(random_edges[:6])
     out = {"schema": "hy-mt3-r48-edges-v1", "task": "R48G06", "status": "DONE",
-           "uniform_spec": spec, "training": receipt,
+           "uniform_spec": spec, "training": receipt, "init_identity": init_identity,
            "checkpoint": {"adapter_dir": str(adapter_dir), "adapter_sha256": adapter_sha,
                           "seed": 47, "steps": 200, "schedule_sha256": lock["training_short"]["schedule_sha256"],
-                          "lr": 1e-4, "spec": spec},
+                          "lr": 1e-4, "spec": spec, "init_seed": seed,
+                          "init_identity": init_identity},
            "candidate_edges": top_edges, "random_edges": random_edges,
            "ablation_candidate_effect": {"mean_l1": float(np.mean([e["l1_change"] for e in cand_eff])), "n": len(cand_eff)},
            "ablation_random_effect": {"mean_l1": float(np.mean([e["l1_change"] for e in rand_eff])), "n": len(rand_eff)},
@@ -2634,6 +2706,7 @@ def task_R48G06(ctx):
     ctx.write_json("edges.json", out)
     return {"status": "DONE", "note": f"uniform LoRA trained (200 steps) and {len(top_edges)} candidate edges evaluated",
             "metrics": {"adapter_sha256": adapter_sha, "train_seconds": receipt.get("seconds"),
+                        "init_identity_digest": (init_identity or {}).get("digest"),
                         "ablation_candidate_l1": out["ablation_candidate_effect"]["mean_l1"],
                         "ablation_random_l1": out["ablation_random_effect"]["mean_l1"]}}
 
@@ -2726,6 +2799,46 @@ def task_R48C12(ctx):
 
 
 # =========================================================================== R48G07
+REQUIRED_SEEDS = (47, 83, 131)
+RANK_ARMS = ("causal", "circuit", "gradient")
+MECHANISM_CONTROLS = {
+    "causal": ("uniform", "random", "gradient"),
+    "circuit": ("uniform", "random", "gradient"),
+    "gradient": ("uniform", "random"),
+    "language_mask": ("random_mask",),
+}
+
+
+def seed47_passes_screening(rec):
+    """Screening rule applied to a seed47 pilot arm (same as the frozen contract)."""
+    try:
+        s = rec["scores"]
+        zh = s["zh-my"]
+        my = s["my-zh"]
+        return (float(zh["paired_diff_vs_base"]["mean"]) > 0
+                and float(my["paired_diff_vs_base"]["mean"]) >= -0.005
+                and int(zh.get("new_critical_count", 1)) == 0)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def select_extra_seed_arms(seed47_results):
+    """Pick arms requiring seeds 83/131 so mechanism candidates have matched controls.
+
+    Causal/circuit comparisons require uniform, random and gradient at the same
+    three seeds; language_mask requires random_mask.  Missing controls are not
+    silently waived later in R48C13.
+    """
+    candidates = [a for a in ("causal", "circuit", "gradient", "language_mask")
+                  if a in seed47_results and seed47_passes_screening(seed47_results[a])]
+    needed = []
+    for arm in candidates:
+        for name in (arm,) + tuple(MECHANISM_CONTROLS.get(arm, ())):
+            if name not in needed:
+                needed.append(name)
+    return candidates, needed
+
+
 def _score_outputs_against_base(ctx, arm, seed, records, base_scores, base_crit, lock):
     # COMET scoring on GPU
     scores, summary, score_dir = M.comet_chrf(records, ctx.path(f"pilot/{arm}/seed{seed}/scores_work"),
@@ -2797,32 +2910,50 @@ def task_R48G07(ctx):
     def train_or_reuse(arm, seed):
         rec_key = f"{arm}|seed{seed}"
         if rec_key in pilot["arms"] and pilot["arms"][rec_key].get("status") == "DONE":
-            return pilot["arms"][rec_key]
+            cached = pilot["arms"][rec_key]
+            if C.validate_init_identity(cached.get("init_identity"), seed, schemes[arm])["ok"]:
+                return cached
         spec = schemes[arm]
         out_dir = ctx.path(f"pilot/{arm}/seed{seed}/train")
         reused = False
         adapter_dir = None
+        init_identity = None
         if seed == 47 and arm == "uniform":
             ck = edges["checkpoint"]
             ck_spec = ck.get("spec", {})
             spec_match = (ck_spec.get("layers") == spec.get("layers") and
                           int(ck_spec.get("total_units", -1)) == int(spec.get("total_units", -2)) and
                           ck_spec.get("name") == "uniform" and spec.get("name") == "uniform")
+            ck_identity = ck.get("init_identity")
+            identity_ok = C.validate_init_identity(ck_identity, 47, spec)["ok"]
+            cand_dir = Path(ck["adapter_dir"])
+            sidecar_ok = (C.read_json(cand_dir / "init_identity.json", None) == ck_identity
+                          and C.read_json(Path(ck["adapter_dir"]).parent / "init_identity.json", None) == ck_identity)
             if (spec_match and ck["seed"] == 47 and ck["steps"] == 200
-                    and ck["schedule_sha256"] == lock["training_short"]["schedule_sha256"]):
-                cand_dir = Path(ck["adapter_dir"])
+                    and ck["schedule_sha256"] == lock["training_short"]["schedule_sha256"]
+                    and identity_ok and sidecar_ok):
                 if (cand_dir / "adapter_model.safetensors").is_file() and C.sha256_file(cand_dir / "adapter_model.safetensors") == ck["adapter_sha256"]:
                     adapter_dir = cand_dir
+                    init_identity = ck_identity
                     reused = True
                     tsec = edges["training"].get("seconds")
         if adapter_dir is None:
             microbatch = 8 if ctx.attempt == 1 else 4
-            _resume_dir(ctx, out_dir)
-            model, tok, trainable, meta = T.build_lora_model(spec, retry_level=ctx.attempt - 1)
+            # Seed RNGs BEFORE LoRA parameter creation (same seed per arm/seed).
+            torch.manual_seed(int(seed))
+            torch.cuda.manual_seed_all(int(seed))
+            model, tok, trainable, meta = T.build_lora_model(spec, retry_level=ctx.attempt - 1, seed=seed)
+            init_identity = meta.get("init_identity")
+            chk = C.validate_init_identity(init_identity, seed, spec)
+            if not chk["ok"]:
+                raise RuntimeError(f"seeded init_identity invalid for {arm}|seed{seed}: " + ",".join(chk["problems"]))
+            _resume_dir(ctx, out_dir, expected_init_identity=init_identity)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            C.write_json_atomic(out_dir / "init_identity.json", init_identity)
             res = T.train_loop(model, tok, trainable, rows_list, schedule, out_dir, seed=seed, steps=200,
                                lr=1e-4, warmup_share=0.05, clip=1.0, microbatch=microbatch,
                                max_sup_tokens=1024 if ctx.attempt == 1 else 512, direction_weights={"zh-my": 0.75, "my-zh": 0.25},
-                               save_adapter=True, log_fn=ctx.log)
+                               save_adapter=True, log_fn=ctx.log, init_identity=init_identity)
             adapter_dir = Path(res["adapter_dir"])
             tsec = res["seconds"]
             peak = res["peak_mib"]
@@ -2847,6 +2978,7 @@ def task_R48G07(ctx):
                 f.write(json.dumps({"id": r["id"], **per[r["id"]]}) + "\n")
         rec = {"status": "DONE", "arm": arm, "seed": seed, "kind": spec["kind"],
                "spec": spec, "reused": reused, "adapter_dir": str(adapter_dir),
+               "initialization_seed": int(seed), "init_identity": init_identity,
                "adapter_sha256": C.sha256_file(adapter_dir / "adapter_model.safetensors"),
                "train_seconds": tsec, "peak_mib": peak, "samples_drawn": 3200, "steps": 200,
                "scores": {d: {k: v for k, v in metrics[d].items() if k not in ("scores", "critical_items")} for d in ("my-zh", "zh-my")},
@@ -2858,23 +2990,15 @@ def task_R48G07(ctx):
         pilot["arms"][f"{arm}|seed47"] = rec
         ctx.write_json("pilot.json", pilot)
         ctx.log("pilot arm done", arm, rec["scores"]["zh-my"]["paired_diff_vs_base"], rec["scores"]["zh-my"]["new_critical_count"])
-    # decide extra seeds: candidate arms whose seed47 zh-my diff > 0, my-zh >= -0.005, no new critical
-    cand = []
-    for arm in schemes:
-        s = pilot["arms"][f"{arm}|seed47"]["scores"]
-        if s["zh-my"]["paired_diff_vs_base"]["mean"] > 0 and s["my-zh"]["paired_diff_vs_base"]["mean"] >= -0.005 and s["zh-my"]["new_critical_count"] == 0:
-            cand.append((s["zh-my"]["paired_diff_vs_base"]["mean"], arm))
-    cand.sort(reverse=True)
-    extra_arms = []
-    for _, arm in cand[:2]:
-        extra_arms.append(arm)
-        matched = "uniform" if schemes[arm]["kind"] == "rank_selection" else ("random_mask" if arm == "language_mask" else "language_mask")
-        if matched not in extra_arms:
-            extra_arms.append(matched)
-    # cap extra runs
-    extra_arms = extra_arms[:4]
+    # Extra seeds must be matched with every required control so R48C13 can
+    # compare causal/circuit against uniform/random/gradient on the same seeds.
+    seed47_results = {arm: pilot["arms"][f"{arm}|seed47"] for arm in schemes
+                      if f"{arm}|seed47" in pilot["arms"] and pilot["arms"][f"{arm}|seed47"].get("status") == "DONE"}
+    candidates, extra_arms = select_extra_seed_arms(seed47_results)
+    pilot["seed47_candidates"] = candidates
     pilot["extra_seed_arms"] = extra_arms
-    pilot["seed47_candidates"] = [a for _, a in cand]
+    pilot["matched_control_plan"] = {a: {"controls": list(MECHANISM_CONTROLS.get(a, ())),
+                                          "seeds": list(REQUIRED_SEEDS)} for a in candidates}
     ctx.write_json("pilot.json", pilot)
     for arm in extra_arms:
         for seed in (83, 131):
@@ -2887,10 +3011,85 @@ def task_R48G07(ctx):
     ctx.write_json("pilot.json", pilot)
     return {"status": "DONE", "note": f"pilot complete; runs={len(pilot['arms'])}; extra_seed_arms={extra_arms}",
             "metrics": {"runs": len(pilot["arms"]), "extra_seed_arms": extra_arms,
+                        "seed47_candidates": candidates,
+                        "matched_control_plan": pilot["matched_control_plan"],
                         "seed47": {a: pilot["arms"][f"{a}|seed47"]["scores"]["zh-my"]["paired_diff_vs_base"]["mean"] for a in schemes}}}
 
 
 # =========================================================================== R48C13
+GATE48_CONTROLS = {
+    "causal": ("uniform", "random", "gradient"),
+    "circuit": ("uniform", "random", "gradient"),
+    "gradient": ("uniform", "random"),
+    "language_mask": ("random_mask",),
+}
+
+
+def finalize_gate48_verdicts(scheme_results, required_seeds=REQUIRED_SEEDS):
+    """Strict matched-seed verdicts for mechanism vs simple controls.
+
+    * causal/circuit must beat ALL of uniform, random and gradient on the same
+      three seeds (47/83/131) after passing the 3-seed shortlist;
+    * gradient_supported is only a simple-rank verdict (beats uniform+random)
+      and never implies mechanism analysis won;
+    * mechanism_incremental_gain requires causal_supported or circuit_supported,
+      so gradient winning alone leaves it False;
+    * a missing matched control seed never grants support.
+    """
+    required = {int(x) for x in required_seeds}
+    for arm, controls in GATE48_CONTROLS.items():
+        rec = scheme_results.setdefault(arm, {"kind": "unknown", "seeds": [], "per_seed": {},
+                                              "improving_seeds": 0, "other_direction_ok": False,
+                                              "no_new_critical": False, "shortlist_passes": False})
+        vs = dict(rec.get("vs_controls") or {})
+        for ctrl in controls:
+            comp = vs.get(ctrl)
+            if not isinstance(comp, dict):
+                comp = {"per_seed": {}}
+            per_seed = comp.get("per_seed") or {}
+            try:
+                matched = sorted(int(k) for k in per_seed.keys())
+            except (TypeError, ValueError):
+                matched = []
+            missing = sorted(required - set(matched))
+            complete = bool(not missing and set(matched) >= required)
+            beats = False
+            if complete:
+                try:
+                    beats = all(float(v["diff"]) > 0 and float(v["ci95"][0]) > 0
+                                for v in per_seed.values())
+                except (KeyError, TypeError, ValueError, IndexError):
+                    beats = False
+            comp = {"control": ctrl, "per_seed": per_seed, "matched_seeds": matched,
+                    "missing_seeds": missing, "evidence_complete": complete,
+                    "required_seeds": sorted(required),
+                    "beats_control": bool(beats),
+                    "reason": None if complete else "missing_matched_three_seeds"}
+            vs[ctrl] = comp
+        rec["vs_controls"] = vs
+        rec["beats_all_controls"] = bool(controls and all(vs[c]["beats_control"] for c in controls))
+        rec["beats_control"] = rec["beats_all_controls"]  # legacy alias
+        rec["missing_required_controls"] = sorted({m for c in controls for m in vs[c]["missing_seeds"]})
+    def _supported(arm):
+        rec = scheme_results.get(arm) or {}
+        return bool(rec.get("shortlist_passes") and rec.get("beats_all_controls"))
+    gradient_supported = _supported("gradient")
+    causal_supported = _supported("causal")
+    circuit_supported = _supported("circuit")
+    language_supported = _supported("language_mask")
+    adaptive_rank_supported = bool(causal_supported or circuit_supported or gradient_supported)
+    mechanism_incremental_gain = bool(causal_supported or circuit_supported)
+    return {
+        "adaptive_rank_supported": adaptive_rank_supported,
+        "gradient_supported": gradient_supported,
+        "causal_supported": causal_supported,
+        "circuit_supported": circuit_supported,
+        "mechanism_incremental_gain": mechanism_incremental_gain,
+        "language_supported": language_supported,
+        "rank_supported": adaptive_rank_supported,
+    }
+
+
 def task_R48C13(ctx):
     import numpy as np
     preds = ctx.done_json("R48C12", "predictions.json")
@@ -2943,38 +3142,35 @@ def task_R48C13(ctx):
         improving = sum(1 for s in seeds if per_seed[s]["zh_my_diff"] > 0)
         other_ok = all(per_seed[s]["my_zh_diff"] >= -0.005 for s in seeds)
         no_crit = all(per_seed[s]["zh_new_crit"] == 0 and per_seed[s]["my_new_crit"] == 0 for s in seeds)
-        seeds_ok = len(seeds) >= 3 and improving >= 2 and other_ok and no_crit
+        seeds_ok = set(seeds) >= set(REQUIRED_SEEDS) and improving >= 2 and other_ok and no_crit
         scheme_results[arm] = {"kind": preds["schemes"][arm]["kind"], "seeds": seeds,
                                "per_seed": per_seed, "improving_seeds": improving,
                                "other_direction_ok": other_ok, "no_new_critical": no_crit,
                                "shortlist_passes": bool(seeds_ok)}
-    # comparisons against strongest simple control for rank schemes and language mask
-    def control_for(arm):
-        kind = preds["schemes"][arm]["kind"]
-        if kind == "rank_selection":
-            return "uniform"
-        if arm == "language_mask":
-            return "random_mask"
-        return None
-    for arm in ("causal", "circuit", "gradient", "language_mask"):
-        ctrl = control_for(arm)
-        comps = {}
-        seeds = scheme_results[arm]["seeds"]
-        for s in seeds:
-            ka, kc = f"{arm}|seed{s}", f"{ctrl}|seed{s}"
-            if kc in run_scores:
-                d = paired_diff(ka, kc, "zh-my")
-                comps[s] = {"ctrl": ctrl, "diff": d["mean"], "ci95": [d["lo"], d["hi"]]}
-        scheme_results[arm]["vs_control"] = comps
-        if comps:
-            means = [v["diff"] for v in comps.values()]
-            los = [v["ci95"][0] for v in comps.values()]
-            scheme_results[arm]["beats_control"] = bool(min(means) > 0 and min(los) > 0)
-        else:
-            scheme_results[arm]["beats_control"] = False
-    rank_supported = any(scheme_results[a]["shortlist_passes"] and scheme_results[a]["beats_control"]
-                         for a in ("causal", "circuit", "gradient"))
-    language_supported = bool(scheme_results["language_mask"]["shortlist_passes"] and scheme_results["language_mask"]["beats_control"])
+    # Per-arm matched comparisons against EVERY required control on the same seeds.
+    for arm, controls in GATE48_CONTROLS.items():
+        rec = scheme_results.setdefault(arm, {"kind": preds["schemes"].get(arm, {}).get("kind", "unknown"),
+                                              "seeds": [], "per_seed": {}, "improving_seeds": 0,
+                                              "other_direction_ok": False, "no_new_critical": False,
+                                              "shortlist_passes": False})
+        vs = {}
+        for ctrl in controls:
+            per_seed = {}
+            for s in rec["seeds"]:
+                ka, kc = f"{arm}|seed{s}", f"{ctrl}|seed{s}"
+                if ka in run_scores and kc in run_scores:
+                    d = paired_diff(ka, kc, "zh-my")
+                    per_seed[str(s)] = {"diff": d["mean"], "ci95": [d["lo"], d["hi"]]}
+            vs[ctrl] = {"control": ctrl, "per_seed": per_seed}
+        rec["vs_controls"] = vs
+    verdicts = finalize_gate48_verdicts(scheme_results, REQUIRED_SEEDS)
+    adaptive_rank_supported = verdicts["adaptive_rank_supported"]
+    gradient_supported = verdicts["gradient_supported"]
+    causal_supported = verdicts["causal_supported"]
+    circuit_supported = verdicts["circuit_supported"]
+    mechanism_incremental_gain = verdicts["mechanism_incremental_gain"]
+    rank_supported = adaptive_rank_supported
+    language_supported = verdicts["language_supported"]
     # prediction value
     pred_order = preds["predicted_order"]
     actual_order = sorted(scheme_results, key=lambda a: (-(np.mean([v["zh_my_diff"] for v in scheme_results[a]["per_seed"].values()]) if scheme_results[a]["per_seed"] else -9), a))
@@ -2996,21 +3192,49 @@ def task_R48C13(ctx):
                 direction_reversal.append({"arm": arm, "zh_my": z, "my_zh": m})
     gate = {"schema": "hy-mt3-r48-gate48-v1", "task": "R48C13", "status": "DONE",
             "rank_supported": rank_supported, "language_supported": language_supported,
+            "adaptive_rank_supported": adaptive_rank_supported,
+            "gradient_supported": gradient_supported,
+            "causal_supported": causal_supported,
+            "circuit_supported": circuit_supported,
+            "mechanism_incremental_gain": mechanism_incremental_gain,
             "pending_review": False,
-            "verdicts": {"rank": ("supported" if rank_supported else "negated_or_uncertain"),
-                         "language": ("supported" if language_supported else "negated_or_uncertain")},
+            "verdicts": {
+                "rank": ("supported" if rank_supported else "negated_or_uncertain"),
+                "language": ("supported" if language_supported else "negated_or_uncertain"),
+                "adaptive_rank": ("supported" if adaptive_rank_supported else "negated_or_uncertain"),
+                "gradient": ("supported" if gradient_supported else "negated_or_uncertain"),
+                "causal": ("supported" if causal_supported else "negated_or_uncertain"),
+                "circuit": ("supported" if circuit_supported else "negated_or_uncertain"),
+                "mechanism_incremental_gain": ("supported" if mechanism_incremental_gain else "negated_or_uncertain"),
+            },
+            "matched_seed_policy": {
+                "required_seeds": list(REQUIRED_SEEDS),
+                "controls": {a: list(c) for a, c in GATE48_CONTROLS.items()},
+                "rule": "causal/circuit must beat uniform, random AND gradient on the same three seeds; "
+                        "gradient winning does not imply mechanism analysis winning; missing matched "
+                        "control never grants mechanism gain",
+            },
             "schemes": scheme_results,
             "prediction_value": {"predicted_order": pred_order, "actual_order_by_target_gain": actual_order,
                                  "spearman": spearman(pred_order, actual_order),
-                                 "rank_schemes_beat_strongest_control": {a: scheme_results[a].get("beats_control", False) for a in ("causal", "circuit", "gradient")},
-                                 "language_mask_beats_random_mask": scheme_results["language_mask"].get("beats_control", False),
+                                 "rank_schemes_beat_strongest_control": {a: scheme_results[a].get("beats_all_controls", False) for a in ("causal", "circuit", "gradient")},
+                                 "language_mask_beats_random_mask": scheme_results["language_mask"].get("beats_all_controls", False),
                                  "direction_reversals": direction_reversal},
             "thresholds": lock["thresholds_frozen"]["shortlist"],
-            "note": "rule-based screening; 3-seed requirement applied strictly; only seed47 arms without 3 seeds cannot pass shortlist",
+            "note": "rule-based screening; matched 3-seed controls required for all mechanism gain claims; "
+                    "gradient_supported is distinct from causal/circuit/mechanism_incremental_gain",
             "time_utc": C.now_utc()}
     ctx.write_json("gate48.json", gate)
-    return {"status": "DONE", "note": f"rank_supported={rank_supported}; language_supported={language_supported}",
+    return {"status": "DONE",
+            "note": f"adaptive_rank={adaptive_rank_supported}; gradient={gradient_supported}; "
+                    f"causal={causal_supported}; circuit={circuit_supported}; "
+                    f"mechanism_incremental_gain={mechanism_incremental_gain}; language={language_supported}",
             "metrics": {"rank_supported": rank_supported, "language_supported": language_supported,
+                        "adaptive_rank_supported": adaptive_rank_supported,
+                        "gradient_supported": gradient_supported,
+                        "causal_supported": causal_supported,
+                        "circuit_supported": circuit_supported,
+                        "mechanism_incremental_gain": mechanism_incremental_gain,
                         "schemes": {a: scheme_results[a]["shortlist_passes"] for a in scheme_results}}}
 
 
@@ -3142,8 +3366,18 @@ def task_R48C14(ctx):
         "r47_handoff_sha256": C.sha256_file(ctx.done_artifact("R48C01", "handoff.json")),
         "tasks": states,
         "hypotheses": {
-            "H_mechanism_predicts_training": {"evidence": "R48G05/R48C11 localisation effects; R48G07 pilot", "gate48": {"rank_supported": gate["rank_supported"], "language_supported": gate["language_supported"]}},
-            "H_rank_beats_simple": {"result": "supported" if gate["rank_supported"] else "not_supported", "details": gate["prediction_value"]},
+            "H_mechanism_predicts_training": {"evidence": "R48G05/R48C11 localisation effects; R48G07 pilot",
+                "gate48": {k: gate.get(k) for k in ("rank_supported", "adaptive_rank_supported",
+                                                     "gradient_supported", "causal_supported",
+                                                     "circuit_supported", "mechanism_incremental_gain",
+                                                     "language_supported")}},
+            "H_rank_beats_simple": {"result": "supported" if gate["rank_supported"] else "not_supported",
+                                    "adaptive_rank_supported": gate.get("adaptive_rank_supported"),
+                                    "gradient_supported": gate.get("gradient_supported"),
+                                    "details": gate["prediction_value"]},
+            "H_mechanism_incremental_gain": {"result": "supported" if gate.get("mechanism_incremental_gain") else "not_supported",
+                                             "causal_supported": gate.get("causal_supported"),
+                                             "circuit_supported": gate.get("circuit_supported")},
             "H_language_mask": {"result": "supported" if gate["language_supported"] else "not_supported"},
         },
         "key_results": {
@@ -3165,6 +3399,11 @@ def task_R48C14(ctx):
         "receipts": {k: v for k, v in states.items()},
         "failures_and_negatives": {
             "rank_supported": gate["rank_supported"], "language_supported": gate["language_supported"],
+            "adaptive_rank_supported": gate.get("adaptive_rank_supported"),
+            "gradient_supported": gate.get("gradient_supported"),
+            "causal_supported": gate.get("causal_supported"),
+            "circuit_supported": gate.get("circuit_supported"),
+            "mechanism_incremental_gain": gate.get("mechanism_incremental_gain"),
             "dict_admitted": errors["dict_admitted"], "invalid_trace_pairs": errors["invalid_count"],
             "methods": gate["schemes"],
         },
@@ -3213,7 +3452,7 @@ def task_R48C14(ctx):
                 f"- PLAN_SHA: `{C.PLAN_SHA}`", f"- R47_RESULT_SHA: `{handoff['r47_result_sha']}`",
                 f"- fixed reference: `{baseline['fixed_reference']}`",
                 f"- short-training uniform scheme: 256 attn-rank units (15,990,784 LoRA params), 200 steps, effective batch 16, seed 47 (+83/131 for finalists)",
-                f"- rank gate: `{gate['rank_supported']}`; language gate: `{gate['language_supported']}`; dict admitted: `{errors['dict_admitted']}`",
+                f"- rank gate: `{gate['rank_supported']}` (`adaptive_rank_supported={gate.get('adaptive_rank_supported')}`, `gradient_supported={gate.get('gradient_supported')}`, `causal_supported={gate.get('causal_supported')}`, `circuit_supported={gate.get('circuit_supported')}`, `mechanism_incremental_gain={gate.get('mechanism_incremental_gain')}`); language gate: `{gate['language_supported']}`; dict admitted: `{errors['dict_admitted']}`",
                 "- Dev900 is a repeated development evaluation, not independent validation.", ""]
     for arm in ("q07", "q04", "q05", "base18", "m64clip2", "7b"):
         a = baseline["arms"][arm]["directions"]
@@ -3223,9 +3462,19 @@ def task_R48C14(ctx):
     ledger = {"round": "R48", "tasks": "R48C01-R48C14+G01-G07", "plan_sha": C.PLAN_SHA,
               "r47_result_sha": handoff["r47_result_sha"], "result": "R48 complete; see R48-final.json",
               "rank_supported": gate["rank_supported"], "language_supported": gate["language_supported"],
+              "adaptive_rank_supported": gate.get("adaptive_rank_supported"),
+              "gradient_supported": gate.get("gradient_supported"),
+              "causal_supported": gate.get("causal_supported"),
+              "circuit_supported": gate.get("circuit_supported"),
+              "mechanism_incremental_gain": gate.get("mechanism_incremental_gain"),
               "archives": [{"zip": os.path.basename(a["zip"]), "sha256": a["sha256"]} for a in archives],
               "limitations": summary["limits"]}
     ctx.write_text("hy-mt3-r48.jsonl", json.dumps(ledger, ensure_ascii=False) + "\n")
     return {"status": "DONE", "note": f"R48 summarized; archives={len(archives)} verified={summary['archives_verified']}",
             "metrics": {"archives": len(archives), "rank_supported": gate["rank_supported"],
-                        "language_supported": gate["language_supported"]}}
+                        "language_supported": gate["language_supported"],
+                        "adaptive_rank_supported": gate.get("adaptive_rank_supported"),
+                        "gradient_supported": gate.get("gradient_supported"),
+                        "causal_supported": gate.get("causal_supported"),
+                        "circuit_supported": gate.get("circuit_supported"),
+                        "mechanism_incremental_gain": gate.get("mechanism_incremental_gain")}}
