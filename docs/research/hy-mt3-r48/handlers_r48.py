@@ -3239,13 +3239,88 @@ def task_R48C13(ctx):
 
 
 # =========================================================================== archive helper
+def verify_stage_archive(zip_path):
+    """Verify the archived bytes, sizes, manifest, and SHA256SUMS by read-back."""
+    zip_path = Path(zip_path)
+    verify = {"zip": str(zip_path), "verified": False, "bad": [], "errors": []}
+    if not zip_path.is_file():
+        verify["error"] = "archive_missing"
+        return verify
+    verify.update({"sha256": C.sha256_file(zip_path), "size": zip_path.stat().st_size})
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            names = z.namelist()
+            if len(names) != len(set(names)):
+                verify["errors"].append("duplicate_zip_members")
+            if "SHA256SUMS" not in names or "manifest.json" not in names:
+                verify["errors"].append("manifest_or_sums_missing")
+                return verify
+            manifest_doc = json.loads(z.read("manifest.json").decode("utf-8"))
+            manifest = manifest_doc.get("files") or []
+            sums = {}
+            for line in z.read("SHA256SUMS").decode("utf-8").splitlines():
+                if not line.strip():
+                    continue
+                digest, path = line.split("  ", 1)
+                if path in sums:
+                    verify["errors"].append(f"duplicate_sum:{path}")
+                sums[path] = digest
+            expected_paths = [m["path"] for m in manifest]
+            if set(sums) != set(expected_paths) or len(sums) != len(expected_paths):
+                verify["errors"].append("manifest_sums_path_mismatch")
+            verify["files_checked"] = len(expected_paths)
+            for item in manifest:
+                path = item["path"]
+                try:
+                    data = z.read(path)
+                except KeyError:
+                    verify["bad"].append(path)
+                    continue
+                if len(data) != int(item["size"]) or C.sha256_bytes(data) != item["sha256"] or sums.get(path) != item["sha256"]:
+                    verify["bad"].append(path)
+            verify["verified"] = not verify["bad"] and not verify["errors"]
+    except Exception as e:
+        verify["error"] = f"{type(e).__name__}: {e}"
+    return verify
+
+
+def archive_final_status(archives):
+    """A failed archive read-back fails closed; an empty DAG has no archives to verify."""
+    return "DONE" if all(a.get("verified") for a in archives) else "FAILED"
+
+
+def _previous_stage_archives(ctx, prefix):
+    """Load prior final-summary archive records without mutating the old attempts."""
+    filename = "R48-final.json" if prefix == "R48" else "R49-final.json"
+    records = {}
+    for attempt in range(int(ctx.attempt), 0, -1):
+        path = ctx.root / "tasks" / ctx.task / f"attempt-{attempt}" / filename
+        doc = C.read_json(path, {}) or {}
+        for rec in doc.get("archives") or []:
+            name = Path(rec.get("zip") or "").name
+            marker = f"{prefix}-HyMT3-"
+            stage = rec.get("stage")
+            if not stage and name.startswith(marker) and name.endswith(".zip"):
+                stage = name[len(marker):-4].split(".snapshot-", 1)[0]
+            if stage and stage not in records:
+                records[stage] = rec
+        if records:
+            break
+    return records
+
+
+def _next_archive_path(out_dir, prefix, stage):
+    """Never overwrite an old package, including packages that failed verification."""
+    base = out_dir / f"{prefix}-HyMT3-{stage}.zip"
+    if not base.exists():
+        return base
+    return out_dir / f"{prefix}-HyMT3-{stage}.snapshot-{time.time_ns()}-{os.getpid()}.zip"
+
+
 def make_stage_archive(ctx, prefix, stage, task_ids, out_dir=None, exclude_names=("checkpoint.pt",)):
-    """Create a private evidence zip for a stage, with SHA256SUMS, and verify by read-back."""
+    """Snapshot every source once; hash and archive exactly those immutable bytes."""
     out_dir = Path(out_dir or (ctx.root / "archives"))
     out_dir.mkdir(parents=True, exist_ok=True)
-    zip_path = out_dir / f"{prefix}-HyMT3-{stage}.zip"
-    if zip_path.exists():
-        zip_path.unlink()
     files = []  # (arcname, abs_path)
     # code snapshot
     for p in sorted(ctx.code_dir.glob("*.py")):
@@ -3263,63 +3338,58 @@ def make_stage_archive(ctx, prefix, stage, task_ids, out_dir=None, exclude_names
         rp = ctx.root / "receipts" / f"{tid}.json"
         if rp.is_file():
             files.append((f"receipts/{tid}.json", rp))
-    # global lock/state/progress
+    # global lock/state/progress may still be active; their snapshots are immutable.
     for name in ("state.json", "progress.jsonl"):
         p = ctx.root / name
         if p.is_file():
             files.append((name, p))
-    # environment & commands
-    env_txt = json.dumps({"task": ctx.task, "stage": stage, "time_utc": C.now_utc(),
-                          "tasks": task_ids, "note": "private evidence package; raw corpus/weights stay on host"},
-                         ensure_ascii=False, indent=1)
     with tempfile_dir() as td:
-        envp = Path(td) / "environment.json"
+        td = Path(td)
+        env_txt = json.dumps({"task": ctx.task, "stage": stage, "time_utc": C.now_utc(),
+                              "tasks": task_ids, "note": "private evidence package; raw corpus/weights stay on host"},
+                             ensure_ascii=False, indent=1)
+        envp = td / "environment.json"
         envp.write_text(env_txt, encoding="utf-8")
         files.append(("environment.json", envp))
-        cmdp = Path(td) / "commands.json"
+        cmdp = td / "commands.json"
         cmdp.write_text(json.dumps({"scheduler": "python scheduler.py --root <root> --dag hy-mt3-r48-r49-dag.json --runner node_runner.py",
                                     "tasks": task_ids, "plan_sha": C.PLAN_SHA}, ensure_ascii=False, indent=1), encoding="utf-8")
         files.append(("commands.json", cmdp))
-        # manifest of files
+        snapshot_dir = td / "snapshots"
+        snapshot_dir.mkdir()
         manifest = []
+        snapshots = {}
         seen = set()
-        for arc, p in files:
+        for arc, source in files:
             if arc in seen:
                 continue
             seen.add(arc)
-            manifest.append({"path": arc, "size": p.stat().st_size, "sha256": C.sha256_file(p)})
-        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as z:
+            snapshot = snapshot_dir / f"{len(manifest):06d}.bin"
+            digest = hashlib.sha256()
+            size = 0
+            with Path(source).open("rb") as src, snapshot.open("xb") as dst:
+                for chunk in iter(lambda: src.read(1 << 20), b""):
+                    dst.write(chunk)
+                    digest.update(chunk)
+                    size += len(chunk)
+                dst.flush()
+                os.fsync(dst.fileno())
+            manifest.append({"path": arc, "size": size, "sha256": digest.hexdigest()})
+            snapshots[arc] = snapshot
+        zip_path = _next_archive_path(out_dir, prefix, stage)
+        with zipfile.ZipFile(zip_path, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as z:
             for item in manifest:
-                # find source
-                for arc, p in files:
-                    if arc == item["path"]:
-                        z.write(p, arcname=arc)
-                        break
-            z.writestr("manifest.json", json.dumps({"schema": "hy-mt3-r48-r49-stage-archive-v1",
+                z.write(snapshots[item["path"]], arcname=item["path"])
+            z.writestr("manifest.json", json.dumps({"schema": "hy-mt3-r48-r49-stage-archive-v2",
+                                                    "snapshot": "source bytes copied once; manifest and ZIP use the same immutable snapshot",
                                                     "stage": stage, "tasks": task_ids, "plan_sha": C.PLAN_SHA,
                                                     "files": manifest}, ensure_ascii=False, indent=1))
             sha_lines = "".join(f"{m['sha256']}  {m['path']}\n" for m in manifest)
             z.writestr("SHA256SUMS", sha_lines)
-    sha_zip = C.sha256_file(zip_path)
-    # verify by read-back
-    verify = {"zip": str(zip_path), "sha256": sha_zip, "size": zip_path.stat().st_size, "verified": False}
-    try:
-        with zipfile.ZipFile(zip_path) as z:
-            names = set(z.namelist())
-            assert "SHA256SUMS" in names and "manifest.json" in names
-            bad = []
-            for line in z.read("SHA256SUMS").decode("utf-8").splitlines():
-                if not line.strip():
-                    continue
-                h, path = line.split("  ", 1)
-                data = z.read(path)
-                if C.sha256_bytes(data) != h:
-                    bad.append(path)
-            verify["files_checked"] = len([l for l in z.read("SHA256SUMS").decode().splitlines() if l.strip()])
-            verify["bad"] = bad
-            verify["verified"] = not bad
-    except Exception as e:
-        verify["error"] = str(e)
+    verify = verify_stage_archive(zip_path)
+    verify.update({"stage": stage, "prefix": prefix, "reused": False,
+                   "snapshot": "immutable_per_file_v1"})
+    C.write_json_atomic(Path(str(zip_path) + ".verification.json"), verify)
     return verify
 
 
@@ -3438,14 +3508,24 @@ def task_R48C14(ctx):
         if t["id"].startswith("R48"):
             by_round.setdefault(t["round"], []).append(t["id"])
     archives = []
+    previous_archives = _previous_stage_archives(ctx, "R48")
     for rnd, tids in sorted(by_round.items()):
         # only archive if at least one task has a receipt
         if any((root / "receipts" / f"{t}.json").is_file() for t in tids):
-            v = make_stage_archive(ctx, "R48", rnd.replace(".", "_"), tids)
+            stage = rnd.replace(".", "_")
+            old = previous_archives.get(stage) or {}
+            v = verify_stage_archive(old["zip"]) if old.get("verified") and old.get("zip") else None
+            if v and v.get("verified"):
+                v.update({"stage": stage, "prefix": "R48", "reused": True})
+                ctx.log("archive reused", rnd, v["sha256"], v["size"], v["verified"])
+            else:
+                v = make_stage_archive(ctx, "R48", stage, tids)
+                ctx.log("archive rebuilt", rnd, v["sha256"], v["size"], v["verified"])
             archives.append(v)
-            ctx.log("archive", rnd, v["sha256"], v["size"], v["verified"])
     summary["archives"] = archives
     summary["archives_verified"] = all(a["verified"] for a in archives)
+    final_status = archive_final_status(archives)
+    summary["status"] = final_status
     ctx.write_json("R48-final.json", summary)
     # ledger snippets for Git sync (desensitized)
     md_lines = ["# Hy-MT3 R48 · 模型机制理解与训练策略发现", "",
@@ -3460,7 +3540,7 @@ def task_R48C14(ctx):
     md_lines += ["", "## Archives", ""] + [f"- `{a['zip']}` sha256 `{a['sha256']}` verified={a['verified']}" for a in archives]
     ctx.write_text("hy-mt3-r48.md", "\n".join(md_lines) + "\n")
     ledger = {"round": "R48", "tasks": "R48C01-R48C14+G01-G07", "plan_sha": C.PLAN_SHA,
-              "r47_result_sha": handoff["r47_result_sha"], "result": "R48 complete; see R48-final.json",
+              "r47_result_sha": handoff["r47_result_sha"], "result": f"R48 {final_status.lower()}; see R48-final.json",
               "rank_supported": gate["rank_supported"], "language_supported": gate["language_supported"],
               "adaptive_rank_supported": gate.get("adaptive_rank_supported"),
               "gradient_supported": gate.get("gradient_supported"),
@@ -3470,11 +3550,18 @@ def task_R48C14(ctx):
               "archives": [{"zip": os.path.basename(a["zip"]), "sha256": a["sha256"]} for a in archives],
               "limitations": summary["limits"]}
     ctx.write_text("hy-mt3-r48.jsonl", json.dumps(ledger, ensure_ascii=False) + "\n")
-    return {"status": "DONE", "note": f"R48 summarized; archives={len(archives)} verified={summary['archives_verified']}",
-            "metrics": {"archives": len(archives), "rank_supported": gate["rank_supported"],
-                        "language_supported": gate["language_supported"],
-                        "adaptive_rank_supported": gate.get("adaptive_rank_supported"),
-                        "gradient_supported": gate.get("gradient_supported"),
-                        "causal_supported": gate.get("causal_supported"),
-                        "circuit_supported": gate.get("circuit_supported"),
-                        "mechanism_incremental_gain": gate.get("mechanism_incremental_gain")}}
+    result = {"status": final_status,
+              "note": f"R48 summarized; archives={len(archives)} verified={summary['archives_verified']}",
+              "metrics": {"archives": len(archives), "archives_verified": summary["archives_verified"],
+                          "archives_failed": [a.get("stage") for a in archives if not a.get("verified")],
+                          "archives_reused": [a.get("stage") for a in archives if a.get("reused")],
+                          "rank_supported": gate["rank_supported"],
+                          "language_supported": gate["language_supported"],
+                          "adaptive_rank_supported": gate.get("adaptive_rank_supported"),
+                          "gradient_supported": gate.get("gradient_supported"),
+                          "causal_supported": gate.get("causal_supported"),
+                          "circuit_supported": gate.get("circuit_supported"),
+                          "mechanism_incremental_gain": gate.get("mechanism_incremental_gain")}}
+    if final_status != "DONE":
+        result["error"] = "archive_verification_failed"
+    return result

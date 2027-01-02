@@ -4969,13 +4969,23 @@ def task_R49C08(ctx):
         if t["id"].startswith("R49"):
             by_round.setdefault(t["round"], []).append(t["id"])
     archives = []
+    previous_archives = H48._previous_stage_archives(ctx, "R49")
     for rnd, tids in sorted(by_round.items()):
         if any((ctx.root / "receipts" / f"{t}.json").is_file() for t in tids):
-            v = H48.make_stage_archive(ctx, "R49", rnd.replace(".", "_"), tids)
+            stage = rnd.replace(".", "_")
+            old = previous_archives.get(stage) or {}
+            v = H48.verify_stage_archive(old["zip"]) if old.get("verified") and old.get("zip") else None
+            if v and v.get("verified"):
+                v.update({"stage": stage, "prefix": "R49", "reused": True})
+                ctx.log("archive reused", rnd, v["sha256"], v["size"], v["verified"])
+            else:
+                v = H48.make_stage_archive(ctx, "R49", stage, tids)
+                ctx.log("archive rebuilt", rnd, v["sha256"], v["size"], v["verified"])
             archives.append(v)
-            ctx.log("archive", rnd, v["sha256"], v["size"], v["verified"])
     out["archives"] = archives
     out["archives_verified"] = all(a["verified"] for a in archives)
+    final_status = H48.archive_final_status(archives)
+    out["status"] = final_status
     ctx.write_json("R49-final.json", out)
     md = ["# Hy-MT3 R49 · 机制指导的微调、扩词与知识注入", "",
           f"- PLAN_SHA: `{C.PLAN_SHA}`", f"- R47_RESULT_SHA: `{handoff['r47_result_sha']}`",
@@ -4986,13 +4996,20 @@ def task_R49C08(ctx):
           "- Dev900 is repeated development evaluation, not independent validation.", ""]
     ctx.write_text("hy-mt3-r49.md", "\n".join(md) + "\n")
     ledger = {"round": "R49", "plan_sha": C.PLAN_SHA, "r47_result_sha": handoff["r47_result_sha"],
-              "result": "R49 complete; see R49-final.json",
+              "result": f"R49 {final_status.lower()}; see R49-final.json",
               "joint_admission": jl["any_passed"], "qualified_float_candidate": fp["qualified_float_candidate"],
               "rollback_verified": rollback_out["verified"],
               "archives": [{"zip": os.path.basename(a["zip"]), "sha256": a["sha256"]} for a in archives],
               "limitations": ["Dev900 repeated development evaluation; shortlist is 3-seed short training while full joint runs only when the joint gate opens",
                               "Dev900 repeated development evaluation", "rule-based critical fact screening"]}
     ctx.write_text("hy-mt3-r49.jsonl", json.dumps(ledger, ensure_ascii=False) + "\n")
-    return {"status": "DONE", "note": f"R49 finalized; archives={len(archives)} verified={out['archives_verified']}",
-            "metrics": {"archives": len(archives), "joint_admission": jl["any_passed"],
-                        "qualified_float_candidate": fp["qualified_float_candidate"]}}
+    result = {"status": final_status,
+              "note": f"R49 finalized; archives={len(archives)} verified={out['archives_verified']}",
+              "metrics": {"archives": len(archives), "archives_verified": out["archives_verified"],
+                          "archives_failed": [a.get("stage") for a in archives if not a.get("verified")],
+                          "archives_reused": [a.get("stage") for a in archives if a.get("reused")],
+                          "joint_admission": jl["any_passed"],
+                          "qualified_float_candidate": fp["qualified_float_candidate"]}}
+    if final_status != "DONE":
+        result["error"] = "archive_verification_failed"
+    return result
