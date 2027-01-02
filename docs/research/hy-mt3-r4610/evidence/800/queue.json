@@ -1,0 +1,14 @@
+{
+  "order": [
+    "G03",
+    "G04",
+    "G01",
+    "G02"
+  ],
+  "stage": 800,
+  "horizon": 8000,
+  "approval": "95cfac75802021bdddb20d15360d474779444a1f77062345f1dbca7489bb8959",
+  "mix_schedule": "97b623c8dc29dc9577a0aef2b5aad9280ddb1822e4adcef636703b655994678e",
+  "unique_new_directions": 96000,
+  "release": false
+}

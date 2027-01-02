@@ -1,0 +1,16 @@
+{
+  "training_admitted": true,
+  "scope": "R4610 paired zh-my research only",
+  "counts": {
+    "fit": 49992,
+    "duplicate": 8
+  },
+  "coverage": 982,
+  "manifest": "b941f953b8b9609cbbd8fd818e0e8391173cee93d08194bde2f71c720313b201",
+  "audit": "5566a77594efaf39c0dd0eae5da3b64317b6caf0721591a298303f99afa867f0",
+  "lineage": "b6ac0ac8f179a61d4e1a143da66522fd82a7609e2ef5f4637c8c528219b763cc",
+  "frozen": "f727feddadf698f91ac6835182a8fb18f6f0759d502ba1b349df6ee1f09fdf5d",
+  "family": "cb593e08d082da567ab726e19813b4844cffc070a8a6550e43e90951252c96ee",
+  "Q04": "4ccab855ae87fd6fb05d0704d3689c2a32b0986868a49b4a32e035eb869cf74d",
+  "Q07": "e9e7f9747ab712e5bc5c4896d26d02899c4299e3e7bb479722f5809e669c0e1b"
+}

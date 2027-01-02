@@ -1,0 +1,13 @@
+{
+  "plan": "fba93d1e1bed3f6403e43bac7689b5a22c5cd6bce335192a02d0905003680abe",
+  "checkpoint800": "ec7d4b8405626bb3c33af30cf9a1464d5fe8d85b294fd8243eb2adee22418dca",
+  "params": 448,
+  "new_rows": 1,
+  "trainer": "adapt.py",
+  "source": {
+    "parent_plan": "350ce689977df397b6f6cc85b4056d54e1a23c96d1045d6d81ff3efc3cfb84d2",
+    "checkpoint": "100110f1fd053c1df08460379c83dc899d4b44ea74090fe228784b1ca19f572c",
+    "pause_at": 3200,
+    "previous_step": 800
+  }
+}

@@ -1,0 +1,747 @@
+{
+  "R47": {
+    "version": "94d3b17a9dc215cd6937dbcbbd397402cc057c30",
+    "final": "1ed7b6aca74ab999414b8db172bb77663f77d447b0cb07e6b296703686a308f0",
+    "nodes": {
+      "A77": {
+        "status": "DONE",
+        "note": "R47.15"
+      },
+      "A78": {
+        "status": "DONE",
+        "note": "R47.15"
+      },
+      "A79": {
+        "status": "DONE",
+        "note": "R47.15"
+      },
+      "A80": {
+        "status": "DONE",
+        "note": "R47.15"
+      },
+      "A81": {
+        "status": "DONE",
+        "note": "R47.16"
+      },
+      "A82": {
+        "status": "DONE",
+        "note": "R47.16"
+      },
+      "A83": {
+        "status": "DONE",
+        "note": "R47.16"
+      },
+      "A84": {
+        "status": "DONE",
+        "note": "R47.16"
+      },
+      "A85": {
+        "status": "DONE",
+        "note": "R47.17 ran: G16 site found"
+      },
+      "A86": {
+        "status": "DONE",
+        "note": "R47.17 ran: G16 site found"
+      },
+      "A87": {
+        "status": "DONE",
+        "note": "R47.17 ran: G16 site found"
+      },
+      "A88": {
+        "status": "DONE",
+        "note": "R47.17 ran: G16 site found"
+      },
+      "A89": {
+        "status": "DONE",
+        "note": "R47.18"
+      },
+      "A90": {
+        "status": "DONE",
+        "note": "R47.18"
+      },
+      "A91": {
+        "status": "DONE",
+        "note": "R47.18"
+      },
+      "A92": {
+        "status": "DONE",
+        "note": "R47.18"
+      },
+      "A93": {
+        "status": "DONE",
+        "note": "R47.19"
+      },
+      "A94": {
+        "status": "DONE",
+        "note": "R47.19"
+      },
+      "A95": {
+        "status": "DONE",
+        "note": "R47.19"
+      },
+      "A96": {
+        "status": "DONE",
+        "note": "R47.19"
+      },
+      "A97": {
+        "status": "SKIPPED",
+        "note": "G19 negative (NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED): skip_on_negative per hy-mt3-r47-dag.json"
+      },
+      "A98": {
+        "status": "SKIPPED",
+        "note": "G19 negative (NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED): skip_on_negative per hy-mt3-r47-dag.json"
+      },
+      "A99": {
+        "status": "SKIPPED",
+        "note": "G19 negative (NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED): skip_on_negative per hy-mt3-r47-dag.json"
+      },
+      "A100": {
+        "status": "DONE",
+        "note": "this file"
+      }
+    },
+    "verdict": {
+      "mechanism": {
+        "g15_direction": "L31",
+        "single_body_seed": 47,
+        "readout_control_within_2_seeds": 2,
+        "readout_worst_net": 25,
+        "l31_worst_net": 32,
+        "l16_worst_net": 23,
+        "retrieval_net": 35,
+        "note": "L31 gain is reproducible by an equal-parameter Rank-4 readout control at seeds 47/83 (within 2 points; strict G15 advantage_every_seed false because readout seed 131 broke 4 items) -> not evidence of internal knowledge rewriting; L16 intermediate arm adds role errors; source-position activation swaps have zero effect (R47.16); G16 site L23 prediction is a late last-token decision state"
+      },
+      "intermediate_site": {
+        "g16": "SITE_FOUND",
+        "source_position_effect": "~0 at L8/15/16/23/31",
+        "l23_prediction": {
+          "nec": 0.985,
+          "suf": 0.979
+        },
+        "l31_prediction": "readout only"
+      },
+      "composition": {
+        "g17": "COMPOSITION_PASSES",
+        "sum_vs_joint": [
+          2,
+          2,
+          2
+        ],
+        "note": "plus 2 pts over joint R2 at every seed; reverse-order equivalent; unload exact; retention projection no benefit; at a late prediction-position decision state, not a source-position knowledge module"
+      },
+      "generalisation": {
+        "g18": "NO_QUALIFIED_INTERVENTION",
+        "D18_chrFpp": "see a89_92/generalization.json",
+        "note": "no arm has zero new critical errors on both D18 and the stress set; stress big gains +26..+28 for retrieval/L31/comp (synthetic only)"
+      },
+      "product": "NO_CANDIDATE_FROM_G18:A97-A99_SKIPPED",
+      "deployment": "SKIPPED (G19 no candidate)"
+    },
+    "zip_index": {
+      "R47-HyMT3-A69-A72.zip": "7fe52d7ae1f2542e3e39bc5b78bb7acc79db309a3a40282e23205d77313f2eff",
+      "R47-HyMT3-A73-A76.zip": "f17ce7d9f7bf207c73640296fb52574ec4fbc14855c294160480a1dd234f5a7a",
+      "R47-HyMT3-A77-A80.zip": "d6103b74627d7cab05aeaa70d0a154e587f9471d076af5e411a73aff2fcc4869",
+      "R47-HyMT3-A81-A84.zip": "5bdda9dec98a15407681f654e5f2f7de5af4b125624ce8a2f2ea275ff3be11f3",
+      "R47-HyMT3-A85-A88.zip": "d5c373920beae742e291a90c827856e8392d6cd0614d8c342c2aafb00aea8117",
+      "R47-HyMT3-A89-A92.zip": "b3a95cabb90817e045ab47c8ea578555d7b4b6520527804565784fdfd8ed8852",
+      "R47-HyMT3-A93-A96.zip": "a55419c4fb6b777e67572ef2e207efd26419af4075b2bd2a3c3e909b093caa53",
+      "R47-HyMT3-A97-A100.zip": "fc00994dac07d191b3aa66c98446101067786cc01359d11b3a34c661b844bedd"
+    }
+  },
+  "R48": {
+    "final": "2acf98bb9413dd83dcc7a9b5f974bdfe9d0a3ffaa513d20e19c474fb83b8d75a",
+    "archives": {
+      "R48-HyMT3-R48_0.zip": {
+        "sha256": "4d53325ee517506737abe9aa8b97597d1b9f1521529722aeb84d8abda7742d2c",
+        "files_checked": 21,
+        "verified": true,
+        "size": 330972
+      },
+      "R48-HyMT3-R48_1.zip": {
+        "sha256": "83208921af188e977759ffd1c0ec778ea3f51b931de1003e750c22dd42557eb0",
+        "files_checked": 44,
+        "verified": true,
+        "size": 4797077
+      },
+      "R48-HyMT3-R48_2.zip": {
+        "sha256": "cc3a2f47007fdf1afecedf9256549d6c04ceb2e8193df1828e1e17c2738a10fb",
+        "files_checked": 34,
+        "verified": true,
+        "size": 6897357
+      },
+      "R48-HyMT3-R48_3.zip": {
+        "sha256": "237e48324911313f3d01b0d0fb8cb6562e6a1de8e8d117411974f40776ea2c1d",
+        "files_checked": 32,
+        "verified": true,
+        "size": 2848256
+      },
+      "R48-HyMT3-R48_4.zip": {
+        "sha256": "4cf0036394ad5c2ea470e7402f248980ae2378ac9d93011d4f1486d5b68092d4",
+        "files_checked": 32,
+        "verified": true,
+        "size": 579604
+      },
+      "R48-HyMT3-R48_5.zip": {
+        "sha256": "3e4c888728ed5bec36b1826ed47debbe8709d706fafb916278e6c59e23b9423b",
+        "files_checked": 31,
+        "verified": true,
+        "size": 395638
+      },
+      "R48-HyMT3-R48_6.snapshot-1798859688482226415-14025.zip": {
+        "sha256": "e975811eacb14af48030712c06a3a14f66e58a1f882d3dcea0810bcb899b55aa",
+        "files_checked": 33,
+        "verified": true,
+        "size": 59745905
+      },
+      "R48-HyMT3-R48_7.snapshot-1798859691251740195-14025.zip": {
+        "sha256": "561448ecdd0a274869dc770ce1069c2e41db11f2c08cbb18db5c7e0d34fb4df3",
+        "files_checked": 110,
+        "verified": true,
+        "size": 426153984
+      }
+    },
+    "nodes": {
+      "R48C00": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "historical model/data/environment preflight passed",
+        "receipt": "579da51f66161f9db3f54436c35cb79b57dd7434d5b937e6d6231feb1da252f9"
+      },
+      "R48C01": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "24/24 final nodes and 6/6 archives verified; R47_RESULT_SHA=94d3b17a9dc215cd6937dbcbbd397402cc057c30; derived_skips=['A97', 'A98', 'A99']",
+        "receipt": "19f2ed985e3ad61d805ed8c58d531c14f96bad31753d9fc4d79388ba176d9a61"
+      },
+      "R48C02": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "contract frozen; train kept=58050; overlaps dev=0 quick=0",
+        "receipt": "1b2460bef6004690d55dc89cb334b80a520315acd83ae07ed85998c178b13647"
+      },
+      "R48C03": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "baseline analyzed",
+        "receipt": "87fbd027fb0bb96a7cf60c411cdc2cf8b417d614438454f0fb79004ca100ea21"
+      },
+      "R48C04": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "offsets for 58050 rows; skipped=0; coverage=1.0",
+        "receipt": "afa56ffec2bf26dce322c7f1de1125c78967cc1e46046c40be8f1e6b42f4dec7"
+      },
+      "R48C05": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "locked 256 probe words, layers=[0, 6, 16, 23, 31], unrecovered=33",
+        "receipt": "7ea4885a031c2a91ab75c286314f5b6540879576e745658f8c55a12e1aec6115"
+      },
+      "R48C06": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "language probes built; dev_overlap=0",
+        "receipt": "77904431e4aec3cc83e8e116f7dda96c98ea42538931596728511867c8d37b94"
+      },
+      "R48C07": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "language mask layers=[4, 8, 16, 23]; preliminary_support=True",
+        "receipt": "613e73556e59987df11ce9763d443bd606f3c1b554f638f7a075726da0f2f3ca"
+      },
+      "R48C08": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "effective rank audit complete",
+        "receipt": "cddf9f4a1553a11befe885f67c88ca2005b813efc8e5dfed4b772445312ccfbc"
+      },
+      "R48C09": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "selected multiplier=3; static/gradient allocations budget=256 units",
+        "receipt": "110cd81bb7c6e524aaebb0b48d92a6aebf5cdbfa2ef162fec0539c49e9f6b004"
+      },
+      "R48C10": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "synthetic pairs=64, matched real pairs=32, dev_overlap=0",
+        "receipt": "ae2bfbe38e12ba019ca93decd8beb282fb78d69b4d9e5890168b0ae00560ac71"
+      },
+      "R48C11": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "predictions frozen; predicted_layers=[15, 16, 8]; dict_admitted=False",
+        "receipt": "e31c54b33ef91e33cbe91ced338bc7f579d93757ceced151df72d167b14cdbde"
+      },
+      "R48C12": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "5 schemes + 2 masks frozen; budget_diff=0.0000; predicted_order=['gradient', 'language_mask', 'circuit', 'causal', 'random', 'random_mask', 'uniform']",
+        "receipt": "041600615d3a15b35265ea399e53f5f652f06eb7229c10fac6a03acdc0e0927f"
+      },
+      "R48C13": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "adaptive_rank=False; gradient=False; causal=False; circuit=False; mechanism_incremental_gain=False; language=False",
+        "receipt": "2975ed5c3895b63de568889561fcd0cc35affb3b51620a09da77acdfdca6eb51"
+      },
+      "R48C14": {
+        "status": "DONE",
+        "attempt": 2,
+        "note": "R48 summarized; archives=8 verified=True",
+        "receipt": "68469a54bdd1f2a6a531c8dc6e6c9533494ebfc3f75dee0f986f5ddf45c4d56c"
+      },
+      "R48G01": {
+        "status": "DONE",
+        "attempt": 2,
+        "note": "generated 5400/5400 records; missing_arms=0",
+        "receipt": "8b72aab334a7a712d0e76d6719e51cb1a3722846db258facd6d5317ddab3552b"
+      },
+      "R48G02": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "lexical recoverability computed for 256 words, 930 probes",
+        "receipt": "3d198e776fc785ff968078cb90c6b9b2c570fe9e4c6c45aeb6ef626dd93e5d25"
+      },
+      "R48G03": {
+        "status": "DONE",
+        "attempt": 4,
+        "note": "language specificity stats and mask ablation computed",
+        "receipt": "97a13d26f71b49c1c003889fe4a8e9247709923e4a901d24b6592aea7a93d9f9"
+      },
+      "R48G04": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "new-row gradient/LR fork 1/3/10 computed",
+        "receipt": "81ad89febdd18fb288feba2d0c8a564900e1f85751bc01269b8b5b077f3fe1fe"
+      },
+      "R48G05": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "trace over 64 discriminable synthetic pairs",
+        "receipt": "2fcf75274a8df0aa70faa450c2195a7d396bd8e801f1393280b13fd52284cb45"
+      },
+      "R48G06": {
+        "status": "DONE",
+        "attempt": 2,
+        "note": "uniform LoRA trained (200 steps) and 12 candidate edges evaluated",
+        "receipt": "e7508a79bde409403f701d403bc0526d6016ae99b1f166c4a52cdc4f0f9eef7e"
+      },
+      "R48G07": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "pilot complete; runs=7; extra_seed_arms=[]",
+        "receipt": "665e6e67f7b18a0594051927bb972bdce81f7659105b4cc762ee9e27b3220d7a"
+      }
+    },
+    "statuses": {
+      "DONE": 22
+    }
+  },
+  "R49": {
+    "final": "bd0e797959f4dd0a410d215e6fe7a8e8272b9dc710a43e562782bbcde95ea794",
+    "archives": {
+      "R49-HyMT3-R49_1.zip": {
+        "sha256": "b635a8aa7574dc0d1bb80cd9243b976d69fbafd61a73ecd36af8190e2ad8ee32",
+        "files_checked": 149,
+        "verified": true,
+        "size": 583992677
+      },
+      "R49-HyMT3-R49_10.zip": {
+        "sha256": "6d8fc9089b47e6f50d0d614aac7e1f754e5ab264e686afa4dceef4518c56969c",
+        "files_checked": 21,
+        "verified": true,
+        "size": 404883
+      },
+      "R49-HyMT3-R49_2.zip": {
+        "sha256": "f94d95f2b4c249229b290fba12633f8fc3bd86030cee07568628c9bd879f4076",
+        "files_checked": 114,
+        "verified": true,
+        "size": 191676659
+      },
+      "R49-HyMT3-R49_3.zip": {
+        "sha256": "4dc9809be47a375e4b956e730598fc308f37ec0f3381a0bf4843e96b154dc14e",
+        "files_checked": 29,
+        "verified": true,
+        "size": 1592385
+      },
+      "R49-HyMT3-R49_4.zip": {
+        "sha256": "a5f72cee24ca84cb6c248e52b1b8ff092acba8b853b9ec072f17500d49f79acc",
+        "files_checked": 136,
+        "verified": true,
+        "size": 620920537
+      },
+      "R49-HyMT3-R49_5.zip": {
+        "sha256": "9f898103ef094492a40a10cee8bf327906cf9872fa6ab173939b19d0cd79038f",
+        "files_checked": 19,
+        "verified": true,
+        "size": 404004
+      },
+      "R49-HyMT3-R49_6.zip": {
+        "sha256": "e082f817783222a139c2ef248ca4acb98218ff6c309fa4341dbcbfc19506f0ef",
+        "files_checked": 19,
+        "verified": true,
+        "size": 404009
+      },
+      "R49-HyMT3-R49_7.zip": {
+        "sha256": "d2f717f68a9e1d50a6f7e62ccdce054fe91313fa1d81198a5369abdb49bbc708",
+        "files_checked": 20,
+        "verified": true,
+        "size": 404458
+      },
+      "R49-HyMT3-R49_8.zip": {
+        "sha256": "7a20e6b1e0d3a3ee657d5e3770a79e57da950770d81d0ba4067098188a936d30",
+        "files_checked": 24,
+        "verified": true,
+        "size": 553947
+      },
+      "R49-HyMT3-R49_9.zip": {
+        "sha256": "08af574fd27ee2bc0d6659fb46474a464e1ac8628a4abfebdbc2c3ab9979358d",
+        "files_checked": 24,
+        "verified": true,
+        "size": 409572
+      }
+    },
+    "nodes": {
+      "R49C01": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "vocab sets locked; old_ids_unchanged=True; rep/freq overlap=148",
+        "receipt": "b36fc9c04167f3380a1181dd2525b2960886d9dea17f4933677c14fdccebe5ae"
+      },
+      "R49C02": {
+        "status": "DONE",
+        "attempt": 2,
+        "note": "numerically_stable=['ntp_mean', 'pure_td', 'td_plus_ntp_dynamic']; functional_expansion=[]; eliminated=[]",
+        "receipt": "00b9ce2dfb3701a519f622f1a918d1b068d0a51478c7357c5b1b09a23fd9c9eb"
+      },
+      "R49C03": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "recipe screening: passes=[]",
+        "receipt": "c9af1e3ec8f0b9c827cb6b76c1934de2db818bc499ec8954a7bdd238f9e10a40"
+      },
+      "R49C04": {
+        "status": "SKIPPED",
+        "attempt": 0,
+        "note": "R48C11 dict_admitted=False",
+        "receipt": "5c65cf39db60fcfd5a07f627d9b15b7242f8703afb7783d66c5009a358085171"
+      },
+      "R49C05": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "joint admission any_passed=False; confirmed=0; negative=8 not_confirmed=0 blocked=3",
+        "receipt": "e6572a98b997b4ecacc16e8f56abfae3dc95444ce6dd074ec6e2e9af5d6e6a6c"
+      },
+      "R49C06": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "locked=Q07_reference; qualified=False; status=UNVERIFIED; quant_runtime=False",
+        "receipt": "f57dc8fa6a426105aed5656070d20b3679aee0ffa3348e2eae2ffed52b7cf763"
+      },
+      "R49C07": {
+        "status": "SKIPPED",
+        "attempt": 0,
+        "note": "R49G11 SKIPPED by quant gate",
+        "receipt": "8122adedb42fefa4a2b28022f7768deb0913c6dd8fb5d87265c04c605f0f8838"
+      },
+      "R49C08": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "R49 finalized; archives=10 verified=True",
+        "receipt": "d374b043ca9b6dc21c3a895e3ff1465b071f9b3328de3b3e71d631949922ac37"
+      },
+      "R49G01": {
+        "status": "DONE",
+        "attempt": 2,
+        "note": "3-vocab x 3-seed training and Dev900 scoring complete",
+        "receipt": "ef4920e96a7baecc9b83a2778200db91f3affade4c4e7817308efc0c43972dc3"
+      },
+      "R49G02": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "teacher cache layer 16: 1600 rows, 40135 target positions, 165.1 MB",
+        "receipt": "61c9706e0492a2567c89c2b65e17cb0e8725ffae9544a05607a405ab0baa90a0"
+      },
+      "R49G03": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "3 TD/NTP arms x 3 seeds trained and evaluated",
+        "receipt": "479c074f748827f3e294dc882d1b902b86aa1aa2eb45c9b6bb165abb95c90209"
+      },
+      "R49G04": {
+        "status": "DONE",
+        "attempt": 1,
+        "note": "stability re-verification complete; arms=['ntp_mean', 'pure_td', 'td_plus_ntp_dynamic']; reload_consistent=True; binding_ok=True",
+        "receipt": "06f7a197dcd23f5943d6e7d6bf773c4919dc73a6d178f0fde807566ccc394cec"
+      },
+      "R49G05": {
+        "status": "DONE",
+        "attempt": 2,
+        "note": "layer adaptation arms=['new_rows_only', 'first2_lora', 'first_last2_lora', 'diagnostic_lora', 'all_lora'] trained/evaluated on seeds 47/83/131",
+        "receipt": "1cfb87935ae63ef85d1cbc0e8506ee6f947d56f5789b450c493bdc0c110677b6"
+      },
+      "R49G06": {
+        "status": "SKIPPED",
+        "attempt": 0,
+        "note": "R48C13 rank_supported=False",
+        "receipt": "4b5d0ec4ca0ebced507579f4d7f3cfd6ea4fab65602e2bd5f4d7b40671202058"
+      },
+      "R49G07": {
+        "status": "SKIPPED",
+        "attempt": 0,
+        "note": "R48C13 language_supported=False",
+        "receipt": "b3eac41b8d11c05dcbc45918078d8cb0b6a8c44b25d95529c019c2c87605e874"
+      },
+      "R49G08": {
+        "status": "SKIPPED",
+        "attempt": 0,
+        "note": "R48C11 dict_admitted=False",
+        "receipt": "0f8f11bf464079c8496676ba5158797de30a7eae25037d2026de23727c3646a4"
+      },
+      "R49G09": {
+        "status": "SKIPPED",
+        "attempt": 0,
+        "note": "R49C05 any_passed=False",
+        "receipt": "1b4d816457c18a14737c30e65255d2a321f5a4f7aa0c5f907ea25a848d6fcf55"
+      },
+      "R49G10": {
+        "status": "SKIPPED",
+        "attempt": 0,
+        "note": "R49C05 any_passed=False",
+        "receipt": "dea0a6b238ac8e6fcda6bbabf84a08fccb6fb182b61a732a747cbe644ba5e0ce"
+      },
+      "R49G11": {
+        "status": "SKIPPED",
+        "attempt": 0,
+        "note": "qualified=False runtime=False",
+        "receipt": "c3650b0a1b967a85f0adf0f9740a4cf4a21bc66452c68bbc00d6bdaaf7055871"
+      },
+      "R49G12": {
+        "status": "SKIPPED",
+        "attempt": 0,
+        "note": "independent Test admission absent or not authorized (default SKIPPED)",
+        "receipt": "751f5bee3ae3f2598c7054eb44856f70dae7db99b725ca8fd06660cd6b456bc8"
+      }
+    },
+    "statuses": {
+      "DONE": 11,
+      "SKIPPED": 9
+    },
+    "candidates": {
+      "vocab:rep256": {
+        "status": "NEGATIVE",
+        "failed_criteria": [
+          "no_confirmed_new_critical_error"
+        ],
+        "mean_target_diff": 0.056152673948694165,
+        "improving_seeds": 3,
+        "admitted": false,
+        "dev900": {
+          "my-zh": {
+            "comet_mean_cand": 0.777930646472507,
+            "comet_mean_ref": 0.6684296220320243,
+            "chrfpp_mean_cand": 16.493631119792532,
+            "chrfpp_mean_ref": 10.388338766380832
+          },
+          "zh-my": {
+            "comet_mean_cand": 0.6083735131444754,
+            "comet_mean_ref": 0.5522208391957812,
+            "chrfpp_mean_cand": 21.615757977938614,
+            "chrfpp_mean_ref": 18.282718365928872
+          }
+        }
+      },
+      "vocab:freq256": {
+        "status": "NEGATIVE",
+        "failed_criteria": [
+          "no_confirmed_new_critical_error"
+        ],
+        "mean_target_diff": 0.0372074118256569,
+        "improving_seeds": 3,
+        "admitted": false,
+        "dev900": {
+          "my-zh": {
+            "comet_mean_cand": 0.7334774209614153,
+            "comet_mean_ref": 0.6684296220320243,
+            "chrfpp_mean_cand": 13.755305574187156,
+            "chrfpp_mean_ref": 10.388338766380832
+          },
+          "zh-my": {
+            "comet_mean_cand": 0.5894282510214381,
+            "comet_mean_ref": 0.5522208391957812,
+            "chrfpp_mean_cand": 21.00433747580644,
+            "chrfpp_mean_ref": 18.282718365928872
+          }
+        }
+      },
+      "td:td_plus_ntp_dynamic": {
+        "status": "NEGATIVE",
+        "failed_criteria": [
+          "target_direction_improving_seeds_min",
+          "no_confirmed_new_critical_error",
+          "new_token_functional_generation"
+        ],
+        "mean_target_diff": 0,
+        "improving_seeds": 0,
+        "admitted": false,
+        "dev900": {
+          "my-zh": {
+            "comet_mean_cand": 0.33877184056573445,
+            "comet_mean_ref": 0.339232520185135,
+            "chrfpp_mean_cand": 0.24787066380652428,
+            "chrfpp_mean_ref": 0.2504655170103773
+          },
+          "zh-my": {
+            "comet_mean_cand": 0.8467787584993575,
+            "comet_mean_ref": 0.8467787584993575,
+            "chrfpp_mean_cand": 35.98008696412767,
+            "chrfpp_mean_ref": 35.98008696412767
+          }
+        }
+      },
+      "td:pure_td": {
+        "status": "NEGATIVE",
+        "failed_criteria": [
+          "target_direction_improving_seeds_min",
+          "no_confirmed_new_critical_error",
+          "new_token_functional_generation"
+        ],
+        "mean_target_diff": 0,
+        "improving_seeds": 0,
+        "admitted": false,
+        "dev900": {
+          "my-zh": {
+            "comet_mean_cand": 0.47216176242740066,
+            "comet_mean_ref": 0.339232520185135,
+            "chrfpp_mean_cand": 2.8568168139167978,
+            "chrfpp_mean_ref": 0.2504655170103773
+          },
+          "zh-my": {
+            "comet_mean_cand": 0.8467787584993575,
+            "comet_mean_ref": 0.8467787584993575,
+            "chrfpp_mean_cand": 35.98008696412767,
+            "chrfpp_mean_ref": 35.98008696412767
+          }
+        }
+      },
+      "layers:first2_lora": {
+        "status": "NEGATIVE",
+        "failed_criteria": [
+          "target_direction_improving_seeds_min",
+          "no_confirmed_new_critical_error"
+        ],
+        "mean_target_diff": -0.38138781747332323,
+        "improving_seeds": 0,
+        "admitted": false,
+        "dev900": {
+          "my-zh": {
+            "comet_mean_cand": 0.6759475121674714,
+            "comet_mean_ref": 0.339232520185135,
+            "chrfpp_mean_cand": 10.15130530537925,
+            "chrfpp_mean_ref": 0.2504655170103773
+          },
+          "zh-my": {
+            "comet_mean_cand": 0.4653909410260342,
+            "comet_mean_ref": 0.8467787584993575,
+            "chrfpp_mean_cand": 13.664227317991777,
+            "chrfpp_mean_ref": 35.98008696412767
+          }
+        }
+      },
+      "layers:first_last2_lora": {
+        "status": "NEGATIVE",
+        "failed_criteria": [
+          "target_direction_improving_seeds_min",
+          "no_confirmed_new_critical_error"
+        ],
+        "mean_target_diff": -0.37819005735494476,
+        "improving_seeds": 0,
+        "admitted": false,
+        "dev900": {
+          "my-zh": {
+            "comet_mean_cand": 0.6874935368255333,
+            "comet_mean_ref": 0.339232520185135,
+            "chrfpp_mean_cand": 11.058158388364275,
+            "chrfpp_mean_ref": 0.2504655170103773
+          },
+          "zh-my": {
+            "comet_mean_cand": 0.4685887011444127,
+            "comet_mean_ref": 0.8467787584993575,
+            "chrfpp_mean_cand": 15.19994467578398,
+            "chrfpp_mean_ref": 35.98008696412767
+          }
+        }
+      },
+      "layers:diagnostic_lora": {
+        "status": "NEGATIVE",
+        "failed_criteria": [
+          "target_direction_improving_seeds_min",
+          "no_confirmed_new_critical_error"
+        ],
+        "mean_target_diff": -0.3931349839104547,
+        "improving_seeds": 0,
+        "admitted": false,
+        "dev900": {
+          "my-zh": {
+            "comet_mean_cand": 0.5332681100898319,
+            "comet_mean_ref": 0.339232520185135,
+            "chrfpp_mean_cand": 4.556555773447496,
+            "chrfpp_mean_ref": 0.2504655170103773
+          },
+          "zh-my": {
+            "comet_mean_cand": 0.45364377458890276,
+            "comet_mean_ref": 0.8467787584993575,
+            "chrfpp_mean_cand": 13.186070319324072,
+            "chrfpp_mean_ref": 35.98008696412767
+          }
+        }
+      },
+      "layers:all_lora": {
+        "status": "NEGATIVE",
+        "failed_criteria": [
+          "target_direction_improving_seeds_min",
+          "no_confirmed_new_critical_error"
+        ],
+        "mean_target_diff": -0.29455791930357617,
+        "improving_seeds": 0,
+        "admitted": false,
+        "dev900": {
+          "my-zh": {
+            "comet_mean_cand": 0.6684296220320243,
+            "comet_mean_ref": 0.339232520185135,
+            "chrfpp_mean_cand": 10.388338766380832,
+            "chrfpp_mean_ref": 0.2504655170103773
+          },
+          "zh-my": {
+            "comet_mean_cand": 0.5522208391957812,
+            "comet_mean_ref": 0.8467787584993575,
+            "chrfpp_mean_cand": 18.282718365928872,
+            "chrfpp_mean_ref": 35.98008696412767
+          }
+        }
+      },
+      "rank:shortlisted_rank": {
+        "status": "BLOCKED",
+        "failed_criteria": null,
+        "mean_target_diff": null,
+        "improving_seeds": 0,
+        "admitted": false
+      },
+      "language:language_mask": {
+        "status": "BLOCKED",
+        "failed_criteria": null,
+        "mean_target_diff": null,
+        "improving_seeds": 0,
+        "admitted": false
+      },
+      "dict:injection": {
+        "status": "BLOCKED",
+        "failed_criteria": null,
+        "mean_target_diff": null,
+        "improving_seeds": 0,
+        "admitted": false
+      }
+    }
+  }
+}

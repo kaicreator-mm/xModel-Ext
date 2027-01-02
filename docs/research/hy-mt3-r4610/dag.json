@@ -1,0 +1,249 @@
+{
+  "schema": "hy-mt3/4610/2",
+  "issue": 92,
+  "base": "af583a4c26eb19626136fcb9d992e8d34e5101a6",
+  "seed": 47,
+  "scope": "Dev900; no independent Test, quantization or release",
+  "resource": {
+    "gpu": 1,
+    "cpu_scores": 2
+  },
+  "nodes": [
+    {
+      "id": "C01",
+      "needs": [],
+      "queue": "CPU",
+      "job": "verify selected v11 shards, isolate families, freeze matched data and schedules"
+    },
+    {
+      "id": "G03-800",
+      "needs": [
+        "C01"
+      ],
+      "queue": "GPU",
+      "job": "initial train to 800"
+    },
+    {
+      "id": "G04-800",
+      "needs": [
+        "G03-800"
+      ],
+      "queue": "GPU",
+      "job": "initial train to 800"
+    },
+    {
+      "id": "G01-800",
+      "needs": [
+        "G04-800"
+      ],
+      "queue": "GPU",
+      "job": "initial train to 800"
+    },
+    {
+      "id": "G02-800",
+      "needs": [
+        "G01-800"
+      ],
+      "queue": "GPU",
+      "job": "initial train to 800"
+    },
+    {
+      "id": "D800G01",
+      "needs": [
+        "G02-800"
+      ],
+      "queue": "GPU",
+      "job": "greedy Dev900"
+    },
+    {
+      "id": "S800G01",
+      "needs": [
+        "D800G01"
+      ],
+      "queue": "CPU",
+      "job": "COMET, sentence chrF++, U+FFFD, truncation, facts"
+    },
+    {
+      "id": "D800G02",
+      "needs": [
+        "D800G01"
+      ],
+      "queue": "GPU",
+      "job": "greedy Dev900"
+    },
+    {
+      "id": "S800G02",
+      "needs": [
+        "D800G02"
+      ],
+      "queue": "CPU",
+      "job": "COMET, sentence chrF++, U+FFFD, truncation, facts"
+    },
+    {
+      "id": "D800G03",
+      "needs": [
+        "D800G02"
+      ],
+      "queue": "GPU",
+      "job": "greedy Dev900"
+    },
+    {
+      "id": "S800G03",
+      "needs": [
+        "D800G03"
+      ],
+      "queue": "CPU",
+      "job": "COMET, sentence chrF++, U+FFFD, truncation, facts"
+    },
+    {
+      "id": "D800G04",
+      "needs": [
+        "D800G03"
+      ],
+      "queue": "GPU",
+      "job": "greedy Dev900"
+    },
+    {
+      "id": "S800G04",
+      "needs": [
+        "D800G04"
+      ],
+      "queue": "CPU",
+      "job": "COMET, sentence chrF++, U+FFFD, truncation, facts"
+    },
+    {
+      "id": "A800",
+      "needs": [
+        "S800G01",
+        "S800G02",
+        "S800G03",
+        "S800G04"
+      ],
+      "queue": "CPU",
+      "job": "validate identity, paired bootstrap and compare Q04/Q07"
+    },
+    {
+      "id": "G01-3200",
+      "needs": [
+        "A800"
+      ],
+      "queue": "GPU",
+      "job": "resume optimizer, scaler and RNG, preserve full LR schedule"
+    },
+    {
+      "id": "G02-3200",
+      "needs": [
+        "G01-3200"
+      ],
+      "queue": "GPU",
+      "job": "resume optimizer, scaler and RNG, preserve full LR schedule"
+    },
+    {
+      "id": "G03-3200",
+      "needs": [
+        "G02-3200"
+      ],
+      "queue": "GPU",
+      "job": "resume optimizer, scaler and RNG, preserve full LR schedule"
+    },
+    {
+      "id": "G04-3200",
+      "needs": [
+        "G03-3200"
+      ],
+      "queue": "GPU",
+      "job": "resume optimizer, scaler and RNG, preserve full LR schedule"
+    },
+    {
+      "id": "D3200G01",
+      "needs": [
+        "G04-3200"
+      ],
+      "queue": "GPU",
+      "job": "greedy Dev900"
+    },
+    {
+      "id": "S3200G01",
+      "needs": [
+        "D3200G01"
+      ],
+      "queue": "CPU",
+      "job": "COMET, sentence chrF++, U+FFFD, truncation, facts"
+    },
+    {
+      "id": "D3200G02",
+      "needs": [
+        "D3200G01"
+      ],
+      "queue": "GPU",
+      "job": "greedy Dev900"
+    },
+    {
+      "id": "S3200G02",
+      "needs": [
+        "D3200G02"
+      ],
+      "queue": "CPU",
+      "job": "COMET, sentence chrF++, U+FFFD, truncation, facts"
+    },
+    {
+      "id": "D3200G03",
+      "needs": [
+        "D3200G02"
+      ],
+      "queue": "GPU",
+      "job": "greedy Dev900"
+    },
+    {
+      "id": "S3200G03",
+      "needs": [
+        "D3200G03"
+      ],
+      "queue": "CPU",
+      "job": "COMET, sentence chrF++, U+FFFD, truncation, facts"
+    },
+    {
+      "id": "D3200G04",
+      "needs": [
+        "D3200G03"
+      ],
+      "queue": "GPU",
+      "job": "greedy Dev900"
+    },
+    {
+      "id": "S3200G04",
+      "needs": [
+        "D3200G04"
+      ],
+      "queue": "CPU",
+      "job": "COMET, sentence chrF++, U+FFFD, truncation, facts"
+    },
+    {
+      "id": "A3200",
+      "needs": [
+        "S3200G01",
+        "S3200G02",
+        "S3200G03",
+        "S3200G04"
+      ],
+      "queue": "CPU",
+      "job": "validate identity, paired bootstrap and compare Q04/Q07"
+    },
+    {
+      "id": "H8000",
+      "needs": [
+        "A3200"
+      ],
+      "queue": "REVIEW",
+      "job": "hold for 3200 evidence before selecting matched pairs for 8000"
+    },
+    {
+      "id": "R46.11",
+      "needs": [
+        "H8000"
+      ],
+      "queue": "PLANNED",
+      "job": "rep256 vs freq256, orig and 1024 controls, identical base and fit schedule"
+    }
+  ]
+}

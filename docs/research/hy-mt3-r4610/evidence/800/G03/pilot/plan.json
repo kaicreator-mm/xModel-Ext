@@ -1,0 +1,130 @@
+{
+  "schema": "r39-r2-paired-plan-v1",
+  "release_ready": false,
+  "experiment": {
+    "name": "G03",
+    "parent": "Q04",
+    "inherit": true,
+    "extra": 1024
+  },
+  "model_config_sha256": "478ada4b2ad7673c55fb76c1fa2501a2751bf55d545c32807275e3198428f0f6",
+  "trainer_sha256": "e6a8f73ada845856a4060aafae7f5ee6a4e4138475fcfa4acd8924970b0c28b5",
+  "checkpoint_sha256": "8dbc1f37e7978669bf328cfa39ae58f1e769db2f3bf9d8559c64eb7c4960159f",
+  "planner_sha256": "419989b2728e3fdb86693c8160a01c32853f9e546a5aa2ca395c91d04d5d070d",
+  "prepared_summary_sha256": "ef1c23a20689ba8ef473cff7eeab48c079b7826b57ac22c05046702707a8498c",
+  "tokens_sha256": "b4401baa15950d98ebbd0166392df347221108cb6f4c181a8068838942834fb8",
+  "steps": 8000,
+  "per_direction": 8,
+  "seed": 47,
+  "recipe": {
+    "rank": 32,
+    "alpha": 64,
+    "dropout": 0.0,
+    "lr": 1e-05,
+    "weight_decay": 0.0,
+    "microbatch": 4,
+    "clip": 4,
+    "warmup_share": 0.03,
+    "loss_weighting": "mean_of_sentence_means",
+    "modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "active_directions": [
+      "my-zh",
+      "zh-my"
+    ],
+    "direction_weights": {
+      "zh-my": 0.75,
+      "my-zh": 0.25
+    },
+    "max_supervised_tokens_per_microbatch": 512,
+    "layer_ranks": [
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32,
+      32
+    ],
+    "only": null,
+    "module_ranks": {
+      "gate_proj": 64,
+      "up_proj": 64,
+      "down_proj": 64
+    }
+  },
+  "arms": {
+    "reviewed_augmented": {
+      "schedule_sha256": "6964212a54b1f8955fac10e4d8421b5a45ff985c4ae0283d53cbc83ae3e5f595",
+      "pool_rows": 58050,
+      "scheduled_draws": 128000,
+      "used_draws": 128000
+    }
+  },
+  "settings": {
+    "steps": 8000,
+    "mlp": 64,
+    "clip": 4,
+    "seed": 47,
+    "percentages": [
+      0,
+      0,
+      0
+    ]
+  },
+  "snapshots": [
+    800,
+    1600,
+    2400,
+    3200,
+    4000,
+    4800,
+    5600,
+    6400,
+    7200
+  ],
+  "schedule_builder_sha256": "419989b2728e3fdb86693c8160a01c32853f9e546a5aa2ca395c91d04d5d070d",
+  "only_rows": 0,
+  "init": "7dee750991d12f98eb3717f9addca59a8d3efab30076385a1bff0f03e26f7347",
+  "extra": "df1e5159ac95dbe2dbadc7011718caf320d8a90f9915de3e3745b286ff2b13e3",
+  "joint_steps": 8000,
+  "d00": "a86bb698950f1c012c05cacf2d04c9d8c06ab7dbccf645aa9fbf3154a1dceb5c",
+  "row_lr": 0.0001,
+  "source": "Q04",
+  "inherit": true,
+  "multiplier": 10,
+  "separate": false,
+  "parent_adapter": "/home/cc/.cache/mt-pruning/r469-v1/Q04/pilot/out/adapter/adapter_model.safetensors"
+}
