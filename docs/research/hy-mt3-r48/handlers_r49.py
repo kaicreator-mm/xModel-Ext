@@ -845,35 +845,39 @@ def task_R49C02(ctx):
                                                    ("prob_concentration>0.5", conc is not None and conc > 0.5),
                                                    ("trunc_rate>0.05", trunc_rate > 0.05)) if f]}
     stable_arms = [a for a in status if status[a]["stable"]]
-    out = {"schema": "hy-mt3-r49-stability-v1", "task": "R49C02", "status": "DONE",
+    functionality = {arm: _output_expansion_functionality(_per_seed_runs(rec)) for arm, rec in td["arms"].items()}
+    functional_arms = [arm for arm, rec in functionality.items() if rec["effective"]]
+    diag_path = ctx.root / "analysis" / "R49G03" / "functional-diagnostics-v1.json"
+    diagnostics = C.read_json(diag_path, None)
+    verdict = (diagnostics or {}).get("verdict") or {}
+    if not diagnostics or not all(isinstance(verdict.get(k), bool) for k in ("binding_ok", "stability_ok", "effectiveness_ok")):
+        return {"status": "BLOCKED", "note": "complete R49G03 functional diagnostics required before tied-row downstream tasks",
+                "metrics": {"diagnostics": str(diag_path), "stable_arms": stable_arms,
+                            "functional_arms": functional_arms}}
+    ctx.write_json("functional-diagnostics.json", diagnostics)
+    out = {"schema": "hy-mt3-r49-stability-v2", "task": "R49C02", "status": "DONE",
            "shared_weights": "input embedding rows and output projection share the same SplitEmbedding row tensor (tied by construction, verified in training)",
            "init_norm_stats": {"mean": float(init_norm.mean()), "min": float(init_norm.min()), "max": float(init_norm.max())},
            "arms": status, "anomalies": anomalies, "stable_arms": stable_arms,
+           "functional_arms": functional_arms, "functional_expansion": functionality,
+           "functional_diagnostics": {"path": str(diag_path), "sha256": C.sha256_file(diag_path),
+                                      "verdict": verdict},
            "eliminated_arms": [a for a in status if status[a]["eliminated"]],
-           "criteria": "eliminate arm if norm outlier (>3x or <0.1x median), duplicate row cos>0.999, prob concentration >0.5, or truncation rate >5%",
-           "note": "rule-based screening", "time_utc": C.now_utc()}
+           "criteria": "numerical stability: eliminate arm if norm outlier (>3x or <0.1x median), duplicate row cos>0.999, prob concentration >0.5, or truncation rate >5%; functional efficacy is judged separately from actual generated new IDs and teacher-forced diagnostics",
+           "note": "rule-based numerical screening; stable_arms does not imply effective vocabulary expansion", "time_utc": C.now_utc()}
     ctx.write_json("stability.json", out)
-    return {"status": "DONE", "note": f"stable={stable_arms}; eliminated={out['eliminated_arms']}",
-            "metrics": {"stable_arms": stable_arms, "eliminated_arms": out["eliminated_arms"]}}
+    return {"status": "DONE", "note": f"numerically_stable={stable_arms}; functional_expansion={functional_arms}; eliminated={out['eliminated_arms']}",
+            "metrics": {"stable_arms": stable_arms, "functional_arms": functional_arms,
+                        "effectiveness_ok": verdict["effectiveness_ok"], "eliminated_arms": out["eliminated_arms"]}}
 
 
 # =========================================================================== R49G04
 def task_R49G04(ctx):
     import torch
     import trainlib as T
-    lock = ctx.done_json("R48C02", "lock.json")
-    sched = ctx.done_json("R48C02", "schedule.json")["schedule"]
     td = ctx.done_json("R49G03", "td.json")
     stability = ctx.done_json("R49C02", "stability.json")
-    srows = {}
-    with open(ctx.done_artifact("R49G02", "student_rows_q04.jsonl"), encoding="utf-8") as f:
-        for line in f:
-            r = json.loads(line)
-            srows[r["id"]] = r
-    rows_list = list(srows.values())
-    init = _init_rows_q04()
     dev = M.load_dev900()
-    data_sha = _short_data_sha(rows_list, sched, lock)
     runs_by_arm = {}
     # Reuse only genuinely recorded matching per-seed G03 checkpoints whose row SHAs verify.
     for arm in stability["stable_arms"]:
@@ -889,20 +893,10 @@ def task_R49G04(ctx):
             rc["reused"] = True
             rc["reused_from"] = "R49G03"
             runs_by_arm[arm][seed] = rc
-    # Decayed NTP arm is genuinely trained and evaluated on all three seeds.
-    teacher_layer = int(td.get("teacher_layer", 16))
-    td_cfg_decay = {"td_mode": "ntp", "td_dynamic": True, "nt_weight_fixed": 1.0, "td_layer": teacher_layer}
-    runs_by_arm.setdefault("ntp_decay", {})
-    for seed in REQUIRED_SEEDS:
-        ctx.log("R49G04 ntp_decay train/eval seed", seed)
-        run = _run_short_arm(
-            ctx, arm="ntp_decay", seed=seed, mode="rows_only", spec=None, rows_list=rows_list,
-            schedule=sched, lock=lock, dev=dev, lr=float(lock["training_short"]["lr"]), row_lr=None,
-            n_new=1024, init_rows=init, tok_dir=str(M.Q04_DIR), td_config=td_cfg_decay,
-            data_sha=data_sha, extra_meta={"ntp_schedule": "dynamic_1.0_to_0.1", "reused": False})
-        runs_by_arm["ntp_decay"][seed] = run
-        ctx.write_json("tied.json", {"schema": "hy-mt3-r49-tied-v1", "task": "R49G04", "status": "RUNNING",
-                                     "arms": _merge_short_arms(runs_by_arm)})
+    # Do not train ntp_decay: scalar NTP scaling under AdamW was shown by the
+    # completed G03 diagnostic to be nearly scale-invariant and functionally identical.
+    # Existing G03 runs remain negative evidence; no completed training is repeated.
+    diagnostics = stability["functional_diagnostics"]
 
     fixed = dev[::56][:16]
     reload_runs, reload_by_arm = {}, {}
@@ -935,17 +929,30 @@ def task_R49G04(ctx):
         reload_by_arm[arm] = {"consistent": bool(per and all(per.values())),
                               "seeds_checked": sorted(per), "per_seed": per}
     arms = _merge_short_arms(runs_by_arm)
-    out = {"schema": "hy-mt3-r49-tied-v1", "task": "R49G04", "status": "DONE",
+    out = {"schema": "hy-mt3-r49-tied-v2", "task": "R49G04", "status": "DONE",
            "arms": arms, "runs": _flat_short_runs(runs_by_arm), "seeds": list(REQUIRED_SEEDS),
            "reload_consistency": reload_by_arm, "reload_consistency_runs": reload_runs,
-           "unrun_variants": [{"arm": "ntp_norm_limited", "status": "NOT_RUN",
+           "functional_expansion": stability["functional_expansion"],
+           "functional_diagnostics": diagnostics,
+           "unrun_variants": [{"arm": "ntp_decay", "status": "NOT_RUN_REDUNDANT",
+                               "reason": "G03 dynamic-NTP diagnostic showed near-exact AdamW scale cancellation; repeating three seeds would not test an independent schedule"},
+                              {"arm": "ntp_norm_limited", "status": "NOT_RUN",
                               "reason": "dedicated norm-cap optimizer path not invoked; not reported as an evaluated arm"}],
-           "note": "stable G03 checkpoints reused only with matching per-seed row SHAs; ntp_decay genuinely trained at 47/83/131; reload consistency verified on each present checkpoint",
+           "note": "stable G03 checkpoints reused only with matching per-seed row SHAs; no training repeated; numerical stability and functional expansion are reported independently",
            "time_utc": C.now_utc()}
-    ctx.write_json("tied.json", out)
     all_cons = all(v["consistent"] for v in reload_by_arm.values()) if reload_by_arm else False
-    return {"status": "DONE", "note": f"stability re-verification complete; arms={list(arms)}; reload_consistent={all_cons}",
-            "metrics": {"arms": list(arms), "reload_consistent": all_cons}}
+    binding_ok = bool(diagnostics.get("verdict", {}).get("binding_ok"))
+    final_status = "DONE" if all_cons and binding_ok else "FAILED"
+    out["status"] = final_status
+    ctx.write_json("tied.json", out)
+    result = {"status": final_status,
+              "note": f"stability re-verification complete; arms={list(arms)}; reload_consistent={all_cons}; binding_ok={binding_ok}",
+              "metrics": {"arms": list(arms), "reload_consistent": all_cons, "binding_ok": binding_ok,
+                          "functional_arms": stability.get("functional_arms", []),
+                          "effectiveness_ok": diagnostics.get("verdict", {}).get("effectiveness_ok")}}
+    if final_status != "DONE":
+        result["error"] = "tied_row_binding_or_reload_verification_failed"
+    return result
 
 
 # =========================================================================== R49G05
@@ -962,6 +969,12 @@ def task_R49G05(ctx):
     rows_list = list(srows.values())
     dev = M.load_dev900()
     data_sha = _short_data_sha(rows_list, sched, lock)
+    td = ctx.done_json("R49G03", "td.json")
+    selection = ctx.done_json("R49G01", "selection.json")
+    reuse_sources = {
+        "new_rows_only": ("R49G03:ntp_mean", _per_seed_runs(td["arms"]["ntp_mean"])),
+        "all_lora": ("R49G01:orig1024", _per_seed_runs(selection["arms"]["orig1024"])),
+    }
     diag_layers = errors48.get("predicted_layers") or [16, 23, 31, 8]
     diag_layers = sorted(set(int(x) for x in diag_layers))[:4]
     if len(diag_layers) < 4:
@@ -979,13 +992,42 @@ def task_R49G05(ctx):
         "all_lora": {"name": "all_layers", "kind": "uniform", "layers": "all", "total_units": 256},
     }
     runs_by_arm = {arm: {} for arm in specs}
+    reuse_report = {}
     for arm, spec in specs.items():
         canon = _canonical_lora_spec(spec) if spec is not None else None
         lora_params = sum(canon["units_by_layer"].values()) * C.RANK_UNIT_COST if canon else 0
         params_info = {"new_rows": 1024 * 2048, "lora": lora_params, "total": 1024 * 2048 + lora_params}
         mode = "rows_only" if spec is None else "rows_lora"
         lr = float(lock["training_short"]["lr"])
+        source_name, source_runs = reuse_sources.get(arm, (None, {}))
+        reuse_report[arm] = {"source": source_name, "reused_seeds": [], "trained_seeds": []}
         for seed in REQUIRED_SEEDS:
+            source = _lookup_seed(source_runs, seed)
+            if source is not None:
+                ok, why = _seed_eval_valid(source, seed, lock)
+                td_src = source.get("td_config") or {}
+                same_recipe = (
+                    source.get("status") == "DONE" and int(source.get("seed", -1)) == int(seed)
+                    and source.get("mode") == mode and int(source.get("n_new", 0)) == 1024
+                    and source.get("data_sha256") == data_sha
+                    and source.get("schedule_sha256") == lock["training_short"]["schedule_sha256"]
+                    and int(source.get("steps", 0)) == int(lock["training_short"]["steps"])
+                    and float(source.get("lr", 0.0)) == lr and source.get("row_lr") is None
+                    and _run_lora_units(source) == (_run_lora_units({"lora_spec": canon, "spec": canon}) if canon else {})
+                    and not bool(td_src.get("td_dynamic", False))
+                    and float(td_src.get("nt_weight_fixed", 1.0)) == 1.0
+                    and td_src.get("td_mode") in (("ntp",) if spec is None else (None, "ntp"))
+                    and _verify_recorded_weights(source)
+                )
+                if not ok or not same_recipe:
+                    raise RuntimeError(f"refusing unmatched {arm} reuse from {source_name} seed{seed}: {why}")
+                run = dict(source)
+                run.update({"reused": True, "reused_from": source_name, "run_alias": arm})
+                runs_by_arm[arm][seed] = run
+                reuse_report[arm]["reused_seeds"].append(seed)
+                continue
+            if source_name is not None:
+                raise RuntimeError(f"missing required reusable run {source_name} seed{seed}")
             ctx.log("R49G05 train/eval", arm, "seed", seed)
             run = _run_short_arm(
                 ctx, arm=arm, seed=seed, mode=mode, spec=canon, rows_list=rows_list,
@@ -996,13 +1038,16 @@ def task_R49G05(ctx):
                 extra_meta={"params": params_info, "diagnostic_layers": diag_layers, "reused": False,
                             "matched_control_arm": "new_rows_only" if spec is not None else None})
             runs_by_arm[arm][seed] = run
-        ctx.write_json("layers.json", {"schema": "hy-mt3-r49-layers-v1", "task": "R49G05", "status": "RUNNING",
-                                       "arms": _merge_short_arms(runs_by_arm), "diagnostic_layers": diag_layers})
+            reuse_report[arm]["trained_seeds"].append(seed)
+        ctx.write_json("layers.json", {"schema": "hy-mt3-r49-layers-v2", "task": "R49G05", "status": "RUNNING",
+                                       "arms": _merge_short_arms(runs_by_arm), "diagnostic_layers": diag_layers,
+                                       "reuse_report": reuse_report})
     arms = _merge_short_arms(runs_by_arm)
-    out = {"schema": "hy-mt3-r49-layers-v1", "task": "R49G05", "status": "DONE",
+    out = {"schema": "hy-mt3-r49-layers-v2", "task": "R49G05", "status": "DONE",
            "diagnostic_layers": diag_layers, "equal_lora_budget_units": 256, "seeds": list(REQUIRED_SEEDS),
            "new_rows_params_separate": 1024 * 2048, "arms": arms, "runs": _flat_short_runs(runs_by_arm),
-           "note": "fixed NTP new_rows_only comparator plus four equal-256-unit LoRA schemes, each genuinely trained/evaluated at seeds 47/83/131; per_seed holds all seeds",
+           "reuse_report": reuse_report,
+           "note": "new_rows_only and all_lora reuse identity-verified G03/G01 runs; only first2, first_last2 and diagnostic LoRA schemes are newly trained at 47/83/131; per_seed holds all seeds",
            "time_utc": C.now_utc()}
     ctx.write_json("layers.json", out)
     return {"status": "DONE", "note": f"layer adaptation arms={list(arms)} trained/evaluated on seeds 47/83/131",
@@ -1042,8 +1087,10 @@ def task_R49C03(ctx):
         z = compare(s, s_orig, "zh-my")
         m = compare(s, s_orig, "my-zh")
         new_crit = len(set(sel["arms"][arm]["metrics"]["directions"]["zh-my"]["critical_ids"]) - set(sel["arms"]["orig1024"]["metrics"]["directions"]["zh-my"]["critical_ids"]))
-        passed = bool(z["mean"] > 0 and m["mean"] >= -0.005 and new_crit == 0)
+        functionality = _output_expansion_functionality(_per_seed_runs(sel["arms"][arm]))
+        passed = bool(z["mean"] > 0 and m["mean"] >= -0.005 and new_crit == 0 and functionality["effective"])
         results["vocab"][arm] = {"vs": "orig1024", "zh_my_diff": z, "my_zh_diff": m, "new_critical": new_crit,
+                                 "functional_expansion": functionality,
                                  "train_seconds": sel["arms"][arm]["train_seconds"], "passes_seed47_screening": passed}
     # td: compare pure_td/td_plus_ntp vs ntp_mean
     s_ntp = load_scores(td["arms"]["ntp_mean"]["scores_path"])
@@ -1053,8 +1100,11 @@ def task_R49C03(ctx):
         m = compare(s, s_ntp, "my-zh")
         base_c = set(td["arms"]["ntp_mean"]["metrics"]["directions"]["zh-my"].get("critical_ids", []))
         new_c = len(set(td["arms"][arm]["metrics"]["directions"]["zh-my"].get("critical_ids", [])) - base_c)
-        passed = bool(z["mean"] > 0 and m["mean"] >= -0.005 and new_c == 0)
-        results["td"][arm] = {"vs": "ntp_mean", "zh_my_diff": z, "my_zh_diff": m, "new_critical": new_c, "train_seconds": td["arms"][arm]["train_seconds"], "passes_seed47_screening": passed}
+        functionality = _output_expansion_functionality(_per_seed_runs(td["arms"][arm]))
+        passed = bool(z["mean"] > 0 and m["mean"] >= -0.005 and new_c == 0 and functionality["effective"])
+        results["td"][arm] = {"vs": "ntp_mean", "zh_my_diff": z, "my_zh_diff": m, "new_critical": new_c,
+                              "functional_expansion": functionality,
+                              "train_seconds": td["arms"][arm]["train_seconds"], "passes_seed47_screening": passed}
     # layers: compare LoRA arms vs new_rows_only
     nro = layers["arms"].get("new_rows_only")
     if nro:
@@ -1068,9 +1118,11 @@ def task_R49C03(ctx):
             cost_ratio = layers["arms"][arm]["train_seconds"] / max(1e-9, nro["train_seconds"] or 1)
             base_c = set(nro["metrics"]["directions"]["zh-my"].get("critical_ids", []))
             new_c = len(set(layers["arms"][arm]["metrics"]["directions"]["zh-my"].get("critical_ids", [])) - base_c)
-            passed = bool(z["mean"] > 0 and m["mean"] >= -0.005 and cost_ratio <= 1.5 and new_c == 0)
+            functionality = _output_expansion_functionality(_per_seed_runs(layers["arms"][arm]))
+            passed = bool(z["mean"] > 0 and m["mean"] >= -0.005 and cost_ratio <= 1.5 and new_c == 0 and functionality["effective"])
             results["layers"][arm] = {"vs": "new_rows_only", "zh_my_diff": z, "my_zh_diff": m,
-                                      "new_critical": new_c, "cost_ratio": cost_ratio, "passes_seed47_screening": passed}
+                                      "new_critical": new_c, "functional_expansion": functionality,
+                                      "cost_ratio": cost_ratio, "passes_seed47_screening": passed}
     # also compare short arms vs full Q07 reference for context (not promotion)
     passed_arms = []
     for family in results:
@@ -1398,6 +1450,33 @@ def _run_outputs_and_scores(run):
     return outputs, scores
 
 
+def _output_expansion_functionality(candidate_runs, target_direction="zh-my"):
+    """Measure actual generated new IDs; numerical stability is not functional efficacy."""
+    per_seed = {}
+    for seed, run in (candidate_runs or {}).items():
+        if not isinstance(run, dict):
+            continue
+        outputs, _scores = _run_outputs_and_scores(run)
+        if isinstance(outputs, dict):
+            outputs = list(outputs.values())
+        rows = [r for r in (outputs or []) if r.get("direction") == target_direction]
+        known = bool(rows) and all("new_ids" in r or "new_token_ids" in r for r in rows)
+        new_tokens = sum(int(r.get("new_ids", len(r.get("new_token_ids") or [])) or 0) for r in rows)
+        rows_with = sum(1 for r in rows if int(r.get("new_ids", len(r.get("new_token_ids") or [])) or 0) > 0)
+        n_new = int(run.get("n_new", 0) or 0)
+        per_seed[str(int(seed))] = {
+            "n_new": n_new, "target_direction": target_direction, "target_rows": len(rows),
+            "known": known, "generated_new_tokens": new_tokens, "rows_with_new_tokens": rows_with,
+            "effective": (not n_new) or bool(known and rows and new_tokens > 0),
+        }
+    expanded = any(v["n_new"] > 0 for v in per_seed.values())
+    return {
+        "target_direction": target_direction, "expanded": expanded, "per_seed": per_seed,
+        "effective": (not expanded) or bool(per_seed and all(v["effective"] for v in per_seed.values())),
+        "criterion": "every expanded-vocabulary seed must generate at least one real new token ID in the target direction",
+    }
+
+
 def _num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
 
@@ -1712,6 +1791,10 @@ def evaluate_candidate_shortlist(candidate_runs, control_runs, dev_rows, lock, *
     }
     cand_runs = candidate_runs or {}
     ctrl_runs = control_runs or {}
+    functionality = _output_expansion_functionality(cand_runs, target_d)
+    functional_required = kind_eff in ("vocab_recipe", "td_recipe", "ntp_schedule", "layer_recipe") and functionality["expanded"]
+    base["functional_expansion"] = functionality
+    base["functional_expansion_required"] = functional_required
 
     seed47_info = {"available": False, "passed_screen": False}
     c47 = _lookup_seed(cand_runs, 47)
@@ -1725,10 +1808,14 @@ def evaluate_candidate_shortlist(candidate_runs, control_runs, dev_rows, lock, *
             z47 = cmp47["directions"][target_d]
             m47 = cmp47["directions"][other_d]
             nc47 = sum(cmp47["directions"][d]["new_critical_count"] for d in (target_d, other_d))
-            p47 = bool(z47["comet_diff"] > 0 and m47["comet_diff"] >= other_min and (nc47 == 0 or not short["no_confirmed_new_critical_error"]))
+            functional47 = functionality["per_seed"].get("47", {}).get("effective", False)
+            p47 = bool(z47["comet_diff"] > 0 and m47["comet_diff"] >= other_min
+                       and (nc47 == 0 or not short["no_confirmed_new_critical_error"])
+                       and (functional47 or not functional_required))
             seed47_info = {"available": True, "passed_screen": p47,
                            "target_diff": z47["comet_diff"], "other_diff": m47["comet_diff"],
-                           "new_critical": nc47, "zh_my_ci95": z47["ci95"], "my_zh_ci95": m47["ci95"]}
+                           "new_critical": nc47, "zh_my_ci95": z47["ci95"], "my_zh_ci95": m47["ci95"],
+                           "functional_expansion": functional47}
     elif c47 and r47:
         seed47_info = {"available": True, "passed_screen": None, "note": "not evaluated: frozen contract incomplete"}
     base["seed47"] = seed47_info
@@ -1881,6 +1968,8 @@ def evaluate_candidate_shortlist(candidate_runs, control_runs, dev_rows, lock, *
         failed.append("no_confirmed_new_critical_error")
     if simple_require and not beats_simple:
         failed.append("rank_and_mask_must_beat_strongest_simple_control")
+    if functional_required and not functionality["effective"]:
+        failed.append("new_token_functional_generation")
     base.update({
         "improving_seeds": improving, "other_direction_ok": other_ok, "no_new_critical": no_crit,
         "failed_criteria": failed, "reasons": failed,
@@ -4946,6 +5035,8 @@ def task_R49C08(ctx):
                              "note": "R48 conclusion carried; short-training screening"},
                "training": {"vocab_selection": {arm: sel["arms"][arm]["metrics"]["directions"] for arm in sel["arms"]},
                             "td_arms": {arm: td["arms"][arm]["metrics"]["directions"] for arm in td["arms"]},
+                            "td_functional_expansion": tied.get("functional_expansion"),
+                            "td_functional_diagnostics": tied.get("functional_diagnostics"),
                             "layer_arms": {arm: layers["arms"][arm]["metrics"]["directions"] for arm in layers["arms"]} if layers.get("arms") else {},
                             "vocab_gate": vg["comparisons"], "joint_admission": jl["any_passed"],
                             "joint_reason": jl["reason"],

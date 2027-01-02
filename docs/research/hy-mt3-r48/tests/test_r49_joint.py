@@ -249,7 +249,9 @@ def make_run(root: Path, arm: str, seed: int, dev_rows: list, lock: dict, *,
         capped = False
         outputs.append({"id": r["id"], "direction": d, "reference": r["reference"],
                         "semantic_family": r["semantic_family"], "domain": r.get("domain", "general"),
-                        "translation": tr, "capped": capped, "seconds": 0.5, "arm": arm})
+                        "translation": tr, "capped": capped, "seconds": 0.5, "arm": arm,
+                        "new_ids": int(bool(n_new and d == "zh-my")),
+                        "new_token_ids": ([120818] if n_new and d == "zh-my" else [])})
         item_scores[r["id"]] = {"comet": cm, "chrfpp": 50.0 + chrf_diff}
     odir = rdir / "eval"
     odir.mkdir(parents=True, exist_ok=True)
@@ -1127,7 +1129,7 @@ class TestThreeSeedProducers:
         src = Path(H49.__file__).read_text(encoding="utf-8")
         tree = ast.parse(src)
         fns = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
-        for name in ("task_R49G01", "task_R49G03", "task_R49G04", "task_R49G05", "task_R49G06", "task_R49G07"):
+        for name in ("task_R49G01", "task_R49G03", "task_R49G05", "task_R49G06", "task_R49G07"):
             fn = fns[name]
             calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call)]
             short_calls = [c for c in calls if isinstance(c.func, ast.Name) and c.func.id == "_run_short_arm"]
@@ -1143,6 +1145,11 @@ class TestThreeSeedProducers:
             # All training in these nodes goes through the per-seed executor, not direct seed-47 train_loop calls.
             direct_train = [c for c in calls if isinstance(c.func, ast.Attribute) and c.func.attr == "train_loop"]
             assert not direct_train, f"{name} still calls train_loop directly instead of per-seed _run_short_arm"
+        g04_calls = [c for c in ast.walk(fns["task_R49G04"]) if isinstance(c, ast.Call)]
+        assert not [c for c in g04_calls if isinstance(c.func, ast.Name) and c.func.id == "_run_short_arm"], \
+            "G04 must reuse the completed G03 runs instead of repeating equivalent training"
+        assert any(isinstance(n, ast.For) and isinstance(n.iter, ast.Name) and n.iter.id == "REQUIRED_SEEDS"
+                   for n in ast.walk(fns["task_R49G04"]))
 
 
 class TestC05ComboPlanGateAndGpuConsumption:

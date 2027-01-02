@@ -16,9 +16,11 @@
 | `common.py` | 哈希/原子写、纯 CPU 秩预算、偏移往返、旧行冻结、双向固定分母、语义族 paired bootstrap、规则关键事实筛查、LoRA 初始化身份摘要 |
 | `modeling.py` | Base/Q07/Q04/Q05/M64Clip2/7B(NF4) 加载、Dev900 固定预算贪心生成、COMET+chrF++ 调用 |
 | `trainlib.py` | Q07 配方短训、LoRA 等参数预算、建 LoRA 前随机种子与初始化身份记录、SplitEmbedding 旧行冻结、TD 蒸馏、检查点/恢复 |
-| `handlers_r48.py` | R48 的 22 个节点（C00–C14、G01–G07）实现；C13 区分 adaptive_rank/gradient/causal/circuit/mechanism_incremental_gain；G06/G07 建 LoRA 前设种子并记录初始化身份 |
-| `handlers_r49.py` | R49 的 20 个节点（C01–C08、G01–G12）实现；条件分支由调度器 gate 决定 SKIPPED 或执行 |
-| `tests/` | 178 项单元/最小真实 handler 回归，含静态未定义名、DAG 输入可达性、R44 负向身份、真实 R47 格式与清单绑定、机制选层不优于梯度负向回归、参数初始化可复现、安全边界恢复、三种子、真实联合/消融资格、部署负向路径、GPU 租约竞争及 R47 未完独立执行 |
+| `handlers_r48.py` | R48 的 22 个节点（C00–C14、G01–G07）实现；C13 区分 adaptive_rank/gradient/causal/circuit/mechanism_incremental_gain；G06/G07 建 LoRA 前设种子并记录初始化身份；终态归档使用同一不可变快照计算摘要和 ZIP，失败不得 DONE |
+| `handlers_r49.py` | R49 的 20 个节点（C01–C08、G01–G12）实现；条件分支由调度器 gate 决定 SKIPPED 或执行；数值稳定与新增词元功能有效性独立判定 |
+| `diag_r49g03.py` | 只读新增词元诊断：训练标签覆盖、逐行权重/重载绑定、teacher-forced logit/prob/rank/旧词元竞争、自由生成及不 step 的输入/输出梯度分解 |
+| `postprocess_r49g01.py` | 只读 G01 配对 CI、截断/事实错误、双向 token 压缩与 rep512/rep1024 候选清单 sidecar；不替代冻结评分或正式配方 |
+| `tests/` | 212 项单元/最小真实 handler 回归，含静态未定义名、DAG 输入可达性、归档活跃写入快照、R44 负向身份、真实 R47 格式与清单绑定、机制选层不优于梯度负向回归、参数初始化可复现、安全边界恢复、三种子、真实联合/消融资格、部署负向路径、新增词元零生成功能负向、GPU 租约竞争及 R47 未完独立执行 |
 
 ## 实现验证（非正式实验结论）
 
@@ -32,13 +34,15 @@
 - LAN200 实测：`git ls-remote https://github.com/...` 间歇 `Recv failure: Connection reset by peer`（39s 失败），而 `gh api` 可直接读取 GitHub；因此 R48C01 优先实时 GitHub API 校验，网络不可用时仅接受清单内已绑定本地字节的具体 GitHub 证据，拒绝 `{"ok": true}` 式自签布尔证明。
 - R48C13 同时输出 `adaptive_rank_supported`、`gradient_supported`、`causal_supported`、`circuit_supported`、`mechanism_incremental_gain`；因果/回路必须逐种子同时胜过 uniform、random、gradient 三种子匹配对照，缺失对照不授予机制收益，梯度获胜不视为机制分析获胜。
 - R48G06/G07 在建 LoRA 前设置随机种子并记录初始化身份；旧 uniform adapter 无 `init_identity.json` 被判未验证，仅 `uniform|seed47` 受影响重跑。R48G03 梯度阶段冻结 1.8B 基座参数并启用检查点，避免全量参数梯度 OOM。
+- Runtime delta 3：R48C14 attempt 2 仅重建 R48.6/R48.7，6 个合格包原样复用，8/8 回读通过；旧失败包与 `DONE + archives_verified=false` 回执保留。R49G03 实测 `binding_ok=true`、`stability_ok=true`、`effectiveness_ok=false`：9 个 run 的 zh-my 新词元生成均为 0，rows-only NTP teacher-forced 新词元 top-1 仅 0.545%，不得以数值稳定认定扩词有效。G04 不重复近似等价的 `ntp_decay`；G05 仅新增三个选层臂，身份匹配的 rows-only/all-LoRA 对照经逐 seed 校验后复用。
+- G01 sidecar 保留原始评分并补全逐 seed 配对 CI、截断/事实筛查与双向 token 压缩。rep256 的优势是质量而非压缩；rep512/rep1024 仅为候选清单，1024 集合等同原 Q04 新增全集，未替代正式配方。
 
 ## 运行
 
 ```bash
 python scheduler.py --root ~/.cache/mt-pruning/r48-r49-v1 \
-  --dag ~/.cache/mt-pruning/r48-r49-v1/code-r3-<sha>/hy-mt3-r48-r49-dag.json \
-  --runner ~/.cache/mt-pruning/r48-r49-v1/code-r3-<sha>/node_runner.py \
+  --dag ~/.cache/mt-pruning/r48-r49-v1/code-r5-<sha>/hy-mt3-r48-r49-dag.json \
+  --runner ~/.cache/mt-pruning/r48-r49-v1/code-r5-<sha>/node_runner.py \
   --cpu-workers 2 --gpu-workers 1
 
 # 编排端构建独立 R47.20 handoff 清单（真实 GitHub API 读取 + 本地产物绑定）
@@ -49,7 +53,7 @@ python3 handoff.py --r47-root ~/.cache/mt-pruning/r47-nnp \
 # 安全节点边界恢复（暂停旧调度器、等待在跑节点结束、重置失败节点后只启动一个新调度器）
 python3 recover.py --root ~/.cache/mt-pruning/r48-r49-v1 \
   --old-scheduler-pid <pid> --reset-tasks R48G03,R48G06 \
-  --code-dir ~/.cache/mt-pruning/r48-r49-v1/code-r3-<sha> \
+  --code-dir ~/.cache/mt-pruning/r48-r49-v1/code-r5-<sha> \
   --python ~/venvs/mt-r39-dense-r1/bin/python
 ```
 
