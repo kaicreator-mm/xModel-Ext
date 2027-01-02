@@ -1,0 +1,596 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "status": "PLANNED",
+  "entry": "R48C01",
+  "external": {
+    "A100": "R47.20 final.json + archive + remote result commit"
+  },
+  "policy": "hy-mt3-r48-r49-dag.md",
+  "cpu_workers": 2,
+  "gpu_workers": 1,
+  "seeds": [
+    47,
+    83,
+    131
+  ],
+  "dependency_rule": "All dependencies DONE or explicitly SKIPPED by listed gate. HOLD/BLOCKED/FAILED are not terminal evidence. No data read from skipped task.",
+  "queues": {
+    "R48_CPU": [
+      "R48C01",
+      "R48C02",
+      "R48C03",
+      "R48C04",
+      "R48C05",
+      "R48C06",
+      "R48C07",
+      "R48C08",
+      "R48C09",
+      "R48C10",
+      "R48C11",
+      "R48C12",
+      "R48C13",
+      "R48C14"
+    ],
+    "R48_GPU": [
+      "R48G01",
+      "R48G02",
+      "R48G03",
+      "R48G04",
+      "R48G05",
+      "R48G06",
+      "R48G07"
+    ],
+    "R49_CPU": [
+      "R49C01",
+      "R49C02",
+      "R49C03",
+      "R49C04",
+      "R49C05",
+      "R49C06",
+      "R49C07",
+      "R49C08"
+    ],
+    "R49_GPU": [
+      "R49G01",
+      "R49G02",
+      "R49G03",
+      "R49G04",
+      "R49G05",
+      "R49G06",
+      "R49G07",
+      "R49G08",
+      "R49G09",
+      "R49G10",
+      "R49G11",
+      "R49G12"
+    ]
+  },
+  "gates": {
+    "always": "必做。缺输入时 BLOCKED，不把缺件当负结果。",
+    "rank": "R48C13 证实秩方案优于匹配对照。",
+    "language": "R48C13 证实语言方案有独立收益。",
+    "dict": "R48C11 确认词义错误且有准入词典。无合格补丁仅做常规对照。",
+    "joint": "R49C05 至少一项通过，且适配器及词表兼容。",
+    "quant": "R49C06 有合格锁定浮点候选且量化运行时支持。",
+    "device": "R49G11 通过且有目标真机与预算。",
+    "test": "R49C06 有锁定候选，独立执行者及一次性Test准入凭证均已核验。默认跳过。"
+  },
+  "tasks": [
+    {
+      "id": "R48C01",
+      "round": "R48.1",
+      "queue": "CPU",
+      "depends": [
+        "A100"
+      ],
+      "name": "核验上游",
+      "work": "逐项验证 A77–100 终态、G16–20 分支、final.json 与 ZIP 摘要，绑定 R47_RESULT_SHA",
+      "accept": "handoff.json，24/24 对账",
+      "gate": "always"
+    },
+    {
+      "id": "R48C02",
+      "round": "R48.1",
+      "queue": "CPU",
+      "depends": [
+        "R48C01"
+      ],
+      "name": "冻结实验合同",
+      "work": "核对 Base、M64Clip2、Q07、Q04、Q05、7B 和训练及 Dev 语义族，冻结样本、解码、资源与评分",
+      "accept": "lock.json，按方向列出交集、排除数和缺件",
+      "gate": "always"
+    },
+    {
+      "id": "R48G01",
+      "round": "R48.1",
+      "queue": "GPU",
+      "depends": [
+        "R48C02"
+      ],
+      "name": "统一基线",
+      "work": "按 Q07→Q04→Q05→Base→M64Clip2→7B 逐模型生成 Dev900，另测 1.8B 同机延迟",
+      "accept": "baseline.jsonl，每臂每向450条或显式缺项",
+      "gate": "always"
+    },
+    {
+      "id": "R48C03",
+      "round": "R48.1",
+      "queue": "CPU",
+      "depends": [
+        "R48G01"
+      ],
+      "name": "基线与错误分桶",
+      "work": "按方向配对计分，分新词命中及频段、场景、长度和关键事实，选定固定参照",
+      "accept": "baseline.json，配对区间和错误 ID",
+      "gate": "always"
+    },
+    {
+      "id": "R48C04",
+      "round": "R48.2",
+      "queue": "CPU",
+      "depends": [
+        "R48C02"
+      ],
+      "name": "分词映射",
+      "work": "从训练构造原词表与1024扩词的同文偏移表，区分词尾与后续共享位置，留出探针族",
+      "accept": "offsets.json，往返一致且无跨族泄漏",
+      "gate": "always"
+    },
+    {
+      "id": "R48G02",
+      "round": "R48.2",
+      "queue": "GPU",
+      "depends": [
+        "R48C04"
+      ],
+      "name": "内部词汇提取",
+      "work": "Q07/Q04 在同一文本按层抽取词尾和后续状态，比较完整词、错义和随机等长串",
+      "accept": "lexical.npz，分层可恢复率与对照",
+      "gate": "always"
+    },
+    {
+      "id": "R48C05",
+      "round": "R48.2",
+      "queue": "CPU",
+      "depends": [
+        "R48G02"
+      ],
+      "name": "选择词元和层",
+      "work": "按频率分层比较可恢复率、上下文稳定性和节省量，锁256词探针与早层对照",
+      "accept": "tokens.json，记录未恢复词及选择偏差",
+      "gate": "always"
+    },
+    {
+      "id": "R48C06",
+      "round": "R48.3",
+      "queue": "CPU",
+      "depends": [
+        "R48C02"
+      ],
+      "name": "构建语言探针",
+      "work": "中缅同义、异义、改写、数字控制，英文只用合格三语交集",
+      "accept": "language.json，语义族和方向平衡",
+      "gate": "always"
+    },
+    {
+      "id": "R48G03",
+      "round": "R48.3",
+      "queue": "GPU",
+      "depends": [
+        "R48C06"
+      ],
+      "name": "语言特异性",
+      "work": "对 Base/Q07 逐层统计激活和梯度，控制长度、文字和方向，比较共享与特异掩码消融",
+      "accept": "language.npz，含等量随机掩码",
+      "gate": "always"
+    },
+    {
+      "id": "R48C07",
+      "round": "R48.3",
+      "queue": "CPU",
+      "depends": [
+        "R48G03"
+      ],
+      "name": "语言干扰分析",
+      "work": "留出语义族复核选择性和跨方向损伤，区分语言与文字系统，英语缺失单列",
+      "accept": "masks.json，稳定性和反例",
+      "gate": "always"
+    },
+    {
+      "id": "R48C08",
+      "round": "R48.4",
+      "queue": "CPU",
+      "depends": [
+        "R48C02"
+      ],
+      "name": "有效秩审计",
+      "work": "分层按模块用低秩因子 QR/SVD 分析缩放后增量，记录90/95/99%能量秩、谱尾、参数和历史裁剪",
+      "accept": "rank.json，核对小矩阵直接SVD",
+      "gate": "always"
+    },
+    {
+      "id": "R48G04",
+      "round": "R48.4",
+      "queue": "GPU",
+      "depends": [
+        "R48C04",
+        "R48C08"
+      ],
+      "name": "梯度与学习率",
+      "work": "固定批次分叉新行倍率1/3/10，共用裁剪设置，测两向梯度夹角、更新比、行范数和重复",
+      "accept": "lr.jsonl，同起点同样本三臂",
+      "gate": "always"
+    },
+    {
+      "id": "R48C09",
+      "round": "R48.4",
+      "queue": "CPU",
+      "depends": [
+        "R48G04"
+      ],
+      "name": "生成参数候选",
+      "work": "结合谱、梯度、损失与方向退化筛选学习率，构造静态秩和等参数梯度分配",
+      "accept": "allocation.json，分模块成本复算",
+      "gate": "always"
+    },
+    {
+      "id": "R48C10",
+      "round": "R48.5",
+      "queue": "CPU",
+      "depends": [
+        "R48C03"
+      ],
+      "name": "错误最小对",
+      "work": "金额、单位、否定、动作和新词误解，各取真实失败与匹配成功对，另建合成反事实",
+      "accept": "pairs.json，发现与复现族分离",
+      "gate": "always"
+    },
+    {
+      "id": "R48G05",
+      "round": "R48.5",
+      "queue": "GPU",
+      "depends": [
+        "R48C10",
+        "R48C05"
+      ],
+      "name": "错误因果追踪",
+      "work": "在源位、词尾、预测位双向交换激活，比较早层、L16、L23、L31、随机层位和读出",
+      "accept": "trace.json，按可判别分母报告翻转和完整生成",
+      "gate": "always"
+    },
+    {
+      "id": "R48C11",
+      "round": "R48.5",
+      "queue": "CPU",
+      "depends": [
+        "R48G05"
+      ],
+      "name": "诊断复核",
+      "work": "复现实验排除位置及读出混淆，逐类提出能被训练否定的预测",
+      "accept": "errors.json，含无效和未决项",
+      "gate": "always"
+    },
+    {
+      "id": "R48G06",
+      "round": "R48.6",
+      "queue": "GPU",
+      "depends": [
+        "R48C09",
+        "R48C10"
+      ],
+      "name": "短训回路变化",
+      "work": "均匀LoRA短训前后测注意力头与MLP输出贡献，干预验证候选边，区分节点变化和边变化",
+      "accept": "edges.json，含随机边与检查点",
+      "gate": "always"
+    },
+    {
+      "id": "R48C12",
+      "round": "R48.6",
+      "queue": "CPU",
+      "depends": [
+        "R48G06",
+        "R48C11"
+      ],
+      "name": "制定训练预测",
+      "work": "冻结因果、回路变化、梯度、随机、均匀五种选层或秩方案，预测留出集方向和排序",
+      "accept": "predictions.json，预算差≤1%",
+      "gate": "always"
+    },
+    {
+      "id": "R48G07",
+      "round": "R48.7",
+      "queue": "GPU",
+      "depends": [
+        "R48C12",
+        "R48C07"
+      ],
+      "name": "真实可训练性",
+      "work": "从同一父模型等样本短训五臂，额外对比语言掩码与等量随机掩码",
+      "accept": "pilot.json，逐臂每种子和资源",
+      "gate": "always"
+    },
+    {
+      "id": "R48C13",
+      "round": "R48.7",
+      "queue": "CPU",
+      "depends": [
+        "R48G07"
+      ],
+      "name": "判定预测价值",
+      "work": "检验预测排名、留出增益、关键错误与额外成本，分别给出秩和语言掩码结论",
+      "accept": "gate48.json，明确支持、否定或不确定",
+      "gate": "always"
+    },
+    {
+      "id": "R48C14",
+      "round": "R48.8",
+      "queue": "CPU",
+      "depends": [
+        "R48C13",
+        "R48C05",
+        "R48C09",
+        "R48C11"
+      ],
+      "name": "汇总R48",
+      "work": "归档逐项假设、证据、失败与适用边界，回读结果提交",
+      "accept": "R48-final.json，可复用配方与禁用项",
+      "gate": "always"
+    },
+    {
+      "id": "R49C01",
+      "round": "R49.1",
+      "queue": "CPU",
+      "depends": [
+        "R48C05",
+        "R48C03"
+      ],
+      "name": "固定词表实验",
+      "work": "锁原有1024映射做训练对照，另建内部表示选择与频率选择两套等规模256词表",
+      "accept": "vocab.json，旧ID不变、拆分与覆盖可查",
+      "gate": "always"
+    },
+    {
+      "id": "R49G01",
+      "round": "R49.1",
+      "queue": "GPU",
+      "depends": [
+        "R49C01"
+      ],
+      "name": "候选词表验证",
+      "work": "相同初始化和短训比较两套256及原词表，独立测压缩与质量，不混入1024归因",
+      "accept": "selection.json，按域和方向计分",
+      "gate": "always"
+    },
+    {
+      "id": "R49G02",
+      "round": "R49.2",
+      "queue": "GPU",
+      "depends": [
+        "R49C01",
+        "R48C09"
+      ],
+      "name": "教师缓存",
+      "work": "冻结Q07，在训练上下文按已锁层和后续共享位置分块缓存，留出抽检",
+      "accept": "teacher.json，索引、摘要、磁盘与重算成本",
+      "gate": "always"
+    },
+    {
+      "id": "R49G03",
+      "round": "R49.2",
+      "queue": "GPU",
+      "depends": [
+        "R49G02"
+      ],
+      "name": "词元蒸馏",
+      "work": "固定1024新行，比较均值初始化加NTP、纯TD、TD加动态NTP，冻结旧行及主体",
+      "accept": "td.json，逐层误差、预测与耗时",
+      "gate": "always"
+    },
+    {
+      "id": "R49C02",
+      "round": "R49.3",
+      "queue": "CPU",
+      "depends": [
+        "R49G03",
+        "R49G01"
+      ],
+      "name": "共享权重诊断",
+      "work": "核验输入输出共享，检查新旧行范数、概率集中、重复及截断，淘汰失稳臂",
+      "accept": "stability.json，列出异常词元ID",
+      "gate": "always"
+    },
+    {
+      "id": "R49G04",
+      "round": "R49.3",
+      "queue": "GPU",
+      "depends": [
+        "R49C02"
+      ],
+      "name": "稳定性复验",
+      "work": "复测NTP与最优稳定方案，对照固定及衰减NTP，必要时单独验证范数限制",
+      "accept": "tied.json，保存卸载及重载一致性",
+      "gate": "always"
+    },
+    {
+      "id": "R49G05",
+      "round": "R49.4",
+      "queue": "GPU",
+      "depends": [
+        "R49G04",
+        "R48C11"
+      ],
+      "name": "选层适配",
+      "work": "同预算比较仅新行、前两层、首尾各两层、诊断层、全层LoRA，单列仅新行成本",
+      "accept": "layers.json，参数与样本实数",
+      "gate": "always"
+    },
+    {
+      "id": "R49C03",
+      "round": "R49.4",
+      "queue": "CPU",
+      "depends": [
+        "R49G05"
+      ],
+      "name": "筛选扩词配方",
+      "work": "结合训练成本与双向质量逐项淘汰，保留最强常规扩词参照",
+      "accept": "vocab-gate.json，记录退回方案",
+      "gate": "always"
+    },
+    {
+      "id": "R49G06",
+      "round": "R49.5",
+      "queue": "GPU",
+      "depends": [
+        "R48C13"
+      ],
+      "name": "自适应秩复验",
+      "work": "在原词表独立比较入围秩、均匀秩、梯度分配，保持可训练参数及数据可比",
+      "accept": "rank-trial.json，含谱变化和两向退化",
+      "gate": "rank"
+    },
+    {
+      "id": "R49G07",
+      "round": "R49.6",
+      "queue": "GPU",
+      "depends": [
+        "R48C13"
+      ],
+      "name": "语言适配器复验",
+      "work": "比较共享LoRA、语言独立和掩码，检查方向干扰及中英保持，列明总容量与激活容量",
+      "accept": "language-trial.json，含切换成本",
+      "gate": "language"
+    },
+    {
+      "id": "R49C04",
+      "round": "R49.7",
+      "queue": "CPU",
+      "depends": [
+        "R48C11"
+      ],
+      "name": "词典准备",
+      "work": "核对MM-Dict来源与准入，去重并构建多义、外来词、同形冲突与不触发样例",
+      "accept": "dictionary.json，按词条族隔离",
+      "gate": "dict"
+    },
+    {
+      "id": "R49G08",
+      "round": "R49.7",
+      "queue": "GPU",
+      "depends": [
+        "R49C04"
+      ],
+      "name": "词典知识注入",
+      "work": "同样例比较无干预、检索、普通SFT及通过R47门槛的局部干预，记录误触和卸载恢复",
+      "accept": "terms.json，逐义项及保留结果",
+      "gate": "dict"
+    },
+    {
+      "id": "R49C05",
+      "round": "R49.8",
+      "queue": "CPU",
+      "depends": [
+        "R49C03",
+        "R49G06",
+        "R49G07",
+        "R49G08",
+        "R48C14"
+      ],
+      "name": "联合训练准入",
+      "work": "逐项汇总负结果与跳过依据，冻结主参照、可组合臂及去一项消融",
+      "accept": "joint-lock.json，重叠参数与冲突说明",
+      "gate": "always"
+    },
+    {
+      "id": "R49G09",
+      "round": "R49.8",
+      "queue": "GPU",
+      "depends": [
+        "R49C05"
+      ],
+      "name": "联合训练",
+      "work": "同一起点重训常规原词表、常规扩词、入围组合，先小规模再按完整日程，保留检查点",
+      "accept": "joint.json，多种子与恢复证据",
+      "gate": "joint"
+    },
+    {
+      "id": "R49G10",
+      "round": "R49.9",
+      "queue": "GPU",
+      "depends": [
+        "R49G09"
+      ],
+      "name": "组合消融",
+      "work": "固定其他项逐个移除新增方法，生成完整Dev900并同机计时，核对训练成本",
+      "accept": "ablation.json，逐臂质量与效率",
+      "gate": "joint"
+    },
+    {
+      "id": "R49C06",
+      "round": "R49.9",
+      "queue": "CPU",
+      "depends": [
+        "R49G10",
+        "R49C05"
+      ],
+      "name": "浮点裁定",
+      "work": "锁定一个候选或保留原参照，清点全部失败和未决配对",
+      "accept": "fp-gate.json，锁定模型与词表摘要",
+      "gate": "always"
+    },
+    {
+      "id": "R49G11",
+      "round": "R49.10",
+      "queue": "GPU",
+      "depends": [
+        "R49C06"
+      ],
+      "name": "整模型量化",
+      "work": "导出入围模型及对照Q4，验证新增token、模板、共享权重、实际加载与Dev回归",
+      "accept": "q4.json，保留浮点回退点",
+      "gate": "quant"
+    },
+    {
+      "id": "R49C07",
+      "round": "R49.10",
+      "queue": "CPU",
+      "depends": [
+        "R49G11",
+        "R49C06"
+      ],
+      "name": "目标设备验收",
+      "work": "在可用真机测冷启动、峰值内存、首词、整句延迟与关键事实，CPU代理单列",
+      "accept": "device.json，缺设备记未验证",
+      "gate": "device"
+    },
+    {
+      "id": "R49G12",
+      "round": "R49.10",
+      "queue": "GPU",
+      "depends": [
+        "R49C07",
+        "R49C06",
+        "R49G11"
+      ],
+      "name": "冻结独立评测",
+      "work": "仅获独立Test准入后对锁定候选与参照一次盲测，禁止调参或回灌",
+      "accept": "test.json，独立执行身份及封存摘要",
+      "gate": "test"
+    },
+    {
+      "id": "R49C08",
+      "round": "R49.10",
+      "queue": "CPU",
+      "depends": [
+        "R49G12",
+        "R49C07",
+        "R49G11",
+        "R49C06"
+      ],
+      "name": "全轮结论",
+      "work": "分机制、训练、模型、设备列出证据强度、增量价值、总成本、回滚点与R50输入",
+      "accept": "R49-final.json，完整终态及归档回读",
+      "gate": "always"
+    }
+  ]
+}
